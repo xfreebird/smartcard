@@ -40,6 +40,7 @@ private struct GeneralSettings: View {
                 }.accessibilityIdentifier("settings.card")
                 PhoneSignerSettingsRow()
             }
+            ExperimentalTokenSettings()
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")

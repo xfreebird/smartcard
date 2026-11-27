@@ -654,6 +654,9 @@ enum L10n {
         case computer_pair_code_body
         case computer_request_hint_nfc
         case computer_activity_signed
+        case token_experimental_title
+        case token_experimental_detail
+        case token_recognized_unsupported
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

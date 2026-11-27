@@ -21,6 +21,7 @@ import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.*
 import md.moldsign.app.ui.features.AppearanceSettings
 import md.moldsign.app.ui.features.BrowserSigningSettings
+import md.moldsign.app.ui.features.ExperimentalTokenSettings
 import md.moldsign.app.ui.features.DocumentSettings
 
 /** Preferences stay together; focused card, PIN and help tasks return to the same place. */
@@ -44,6 +45,8 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
                     onClick = { onPageChange("computer") }, modifier = Modifier.testTag("settings.computer"))
+                SettingsDivider()
+                ExperimentalTokenSettings(vm, enabled && !vm.demoMode)
             }
             SettingsSection(stringResource(R.string.settings_appearance_language)) { AppearanceSettings(enabled) }
             SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }

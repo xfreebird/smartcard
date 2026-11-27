@@ -510,4 +510,7 @@ eSemnBun</value></data>
   <data name="phone_error_card_changed" xml:space="preserve"><value>Another card was held to the phone. Use the card shown here.</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Open Settings</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Connected on {0}</value></data>
+  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB tokens (experimental)</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. Signing with USB tokens is not available yet.</value></data>
 </root>

@@ -510,4 +510,7 @@ eSemnBun</value></data>
   <data name="phone_error_card_changed" xml:space="preserve"><value>La telefon a fost apropiat alt card. Folosește cardul afișat aici.</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Deschide Setările</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Conectat pe {0}</value></data>
+  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Token-uri USB (experimental)</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Token USB recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</value></data>
 </root>

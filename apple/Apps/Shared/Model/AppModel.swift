@@ -367,6 +367,17 @@ final class AppModel {
         }
     }
 
+    /// Experimental USB token recognition (Phase TOK), off by default. Re-reads the inserted cards so a
+    /// token's message changes at once.
+    var experimentalTokens = false {
+        didSet {
+            guard experimentalTokens != oldValue else { return }
+            AppPreferencesStore.defaults.set(experimentalTokens, forKey: "experimentalTokensEnabled")
+            service.experimentalTokens = experimentalTokens
+            rereadCards()
+        }
+    }
+
     /// macOS brings the auth panel forward (the request may come from the menu bar or the browser).
     @ObservationIgnored var presentInsertedCard: (() -> Void)?
     @ObservationIgnored var presentAuthUI: (() -> Void)?
@@ -575,6 +586,9 @@ final class AppModel {
         #else
         bridgeEnabled = AppDistribution.browserBridge && (AppPreferencesStore.defaults.object(forKey: "bridgeEnabled") as? Bool ?? true)
         #endif
+        let tokens = AppPreferencesStore.defaults.bool(forKey: "experimentalTokensEnabled")
+        experimentalTokens = tokens
+        service.experimentalTokens = tokens
         library = DocumentLibraryModel(store: demo ? demoActivityStore : self.liveActivityStore,
                                        onDocumentsChanged: demo ? {} : { DocumentDiscovery.refresh() })
         restoreSavedCards()
@@ -1549,6 +1563,8 @@ final class AppModel {
             }
         case is PhoneSignerLinkFailure, is PhoneSignerHandshakeFailure:
             return PresentedError(messageText: .localized(.phone_error_connection), recoveryText: .localized(.phone_error_connection_recovery))
+        case let token as UnsupportedTokenError:
+            return PresentedError(messageText: .formatted(.token_recognized_unsupported, token.family.displayName), recoveryText: .localized(.ui_))
         #if os(iOS)
         case NFCSigningError.unavailable:
             return PresentedError(messageText: .localized(.nfc_unavailable), recoveryText: .localized(.ui_))

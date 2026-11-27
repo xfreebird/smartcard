@@ -572,4 +572,7 @@ eSemnBun</string>
   <string name="computer_scan_camera_denied">Permite camera pentru eSemnBun în setările telefonului sau scanează codul cu aplicația Cameră a telefonului.</string>
   <string name="computer_scan_other_code">Acesta nu este un cod de conectare eSemnBun.</string>
   <string name="computer_scan_unavailable">Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.</string>
+  <string name="token_experimental_title">Token-uri USB (experimental)</string>
+  <string name="token_experimental_detail">Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</string>
+  <string name="token_recognized_unsupported">%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</string>
 </resources>

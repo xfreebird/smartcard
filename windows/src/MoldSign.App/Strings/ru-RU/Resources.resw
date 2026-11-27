@@ -510,4 +510,7 @@ eSemnBun</value></data>
   <data name="phone_error_card_changed" xml:space="preserve"><value>К телефону приложили другую карту. Используйте карту, показанную здесь.</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Открыть Параметры</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Подключён {0}</value></data>
+  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB-токены (экспериментально)</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Подписание USB-токенами пока недоступно.</value></data>
 </root>
