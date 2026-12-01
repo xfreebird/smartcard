@@ -25,10 +25,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
-            Toggle(isOn: $launchAtLogin) {
-                Text(L10n.text(.ui_start_at_sign_in)).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            Toggle(L10n.text(.ui_start_at_sign_in), isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enabled in
                     do {
                         if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -49,8 +46,22 @@ struct OnboardingView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
-        .toggleStyle(.switch)
+        .toggleStyle(OnboardingSwitchStyle())
         .padding(24)
         .frame(width: 440)
+    }
+}
+
+/// Outside a `Form` a switch hugs its label, so rows with different titles end at different
+/// places and a long title is truncated. Every toggle in the sheet, including the shared
+/// `ReaderActivationToggle`, gets a wrapping full-width label and a switch on the trailing edge.
+private struct OnboardingSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(isOn: configuration.$isOn) {
+            configuration.label
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
     }
 }
