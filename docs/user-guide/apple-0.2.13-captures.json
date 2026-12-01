@@ -1951,14 +1951,14 @@
       "asset": "website/static/img/guide/macos/en/onboarding.png",
       "dimensions": [
         428,
-        321
+        312
       ],
-      "assetSHA256": "98056de3122049d4a7b8b271c33f8202398aeee1f56919f21d3c863e04da81d4",
+      "assetSHA256": "cbe5370c87d340a43793466306d9c9dae6d063f04b9335b6a261816ea3d4277a",
       "sourceDimensions": [
-        1018,
-        636
+        1960,
+        1504
       ],
-      "sourceSHA256": "970da999f3f232fc7cdd2900575d7b353ca19af51879922e9dfffee2b258ac6a",
+      "sourceSHA256": "5fa9d9babe9d61779ca57ac3ed370859415257d547453eabbd33442ad27c4676",
       "localCapture": "Native window"
     },
     {
@@ -2335,14 +2335,14 @@
       "asset": "website/static/img/guide/macos/ro/onboarding.png",
       "dimensions": [
         428,
-        330
+        329
       ],
-      "assetSHA256": "5b9567b9472e95c224db59c51008e6f605085c811f72d41e8aebe6e4748a3c55",
+      "assetSHA256": "7e6e9bad24d1a8681cc80424d77b789865b9f20de1f7aa442f4745c2b5258bb5",
       "sourceDimensions": [
-        1018,
-        636
+        1960,
+        1504
       ],
-      "sourceSHA256": "ddc26fbdf5b61d7b573db5acbc4a2859d991c4772406d4ea85b1673cfa090474",
+      "sourceSHA256": "d848c4fad8117adb86b8910c4bf873bdba9acc8126f9054d5d09ca4f0e9cba65",
       "localCapture": "Native window"
     },
     {
@@ -2719,14 +2719,14 @@
       "asset": "website/static/img/guide/macos/ru/onboarding.png",
       "dimensions": [
         428,
-        330
+        329
       ],
-      "assetSHA256": "04770516fc2131c05438efb16b5eab7c31a8131f260ae705be3ef2c43ab2bde0",
+      "assetSHA256": "f0c5c1c261b6d5d4db66a5e740dba404e8598b097cf9e74a79ef217c3c777d4b",
       "sourceDimensions": [
-        1018,
-        636
+        1960,
+        1504
       ],
-      "sourceSHA256": "7c77942574d6e85b337868e517c8cb22fc51dec06a2e6e636275707b2593578b",
+      "sourceSHA256": "61c56826ac70ed3423b11f6e724e215d5d89b6ba4ca7ae3ffab2331791692429",
       "localCapture": "Native window"
     },
     {
@@ -3012,6 +3012,15 @@
         "macos"
       ],
       "assetCount": 30
+    },
+    {
+      "date": "2026-12-01",
+      "platforms": [
+        "macos"
+      ],
+      "assetCount": 3,
+      "sourceCommit": "bf592d83",
+      "note": "First-run sheet recaptured after the switch alignment fix (0.2.16): Debug demo build with MSIGN_CAPTURE_SHEET=onboarding, light appearance, isolated preferences, no hardware. The sheet is cropped from the native preview-window capture with the earlier inset and downsampled 2:1."
     }
   ]
 }

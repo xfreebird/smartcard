@@ -1897,3 +1897,4 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Mac App Store 0.2.16 (219) uploaded, processed VALID and submitted: WAITING_FOR_REVIEW, automatic release after approval. Review approval is still open.
 - Website downloads and `/updates/macos.json` advertise 0.2.16; Windows, Linux and Android stay on 0.2.15 and the package feeds are unchanged. Committed download metadata and the macOS feed refreshed from the live release.
 - CI's macOS job passed on the released commit before the release was dispatched; no UI suite was run for the release. Evidence and follow-ups: docs/reports/release-0.2.16-2026-12-01.md.
+- Website guide: the macOS Preferences page showed the old first-run sheet with the misaligned switches in EN, RO and RU. The three `onboarding.png` images were recaptured from the fixed Debug demo build (same crop and 428 px width), their capture records updated, and the guide validators pass.
