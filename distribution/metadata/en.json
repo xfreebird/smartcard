@@ -22,7 +22,7 @@
   "releaseNotesByPlatform": {
     "ios": "Security and reliability improvements, including stricter card-communication checks and safer navigation in the built-in browser. Updated components.",
     "android": "Smaller, faster app. NFC signing no longer lets the phone show an \"app not supported\" message for your card. Screens and the PIN dialog fit correctly between the system bars and above the keyboard. Security hardening and updated components.",
-    "macos": "Inserting a card while the main window is open now updates that window instead of opening it again. Security and reliability improvements, including stricter card-communication checks. Updated components.",
+    "macos": "The startup switches on the first-launch welcome screen now line up, and the longer option title is shown in full instead of being cut off.",
     "windows": "Security and reliability improvements for card communication and PDF processing. Updated components.",
     "linux": "Security and reliability improvements, including stricter card-communication checks. Updated components."
   },

@@ -1,1 +1,1 @@
-Inserting a card while the main window is open now updates that window instead of opening it again. Security and reliability improvements, including stricter card-communication checks. Updated components.
+The startup switches on the first-launch welcome screen now line up, and the longer option title is shown in full instead of being cut off.

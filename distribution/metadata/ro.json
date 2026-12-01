@@ -22,7 +22,7 @@
   "releaseNotesByPlatform": {
     "ios": "Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul și navigare mai sigură în browserul integrat. Componente actualizate.",
     "android": "Aplicație mai mică și mai rapidă. La semnarea prin NFC, telefonul nu mai afișează mesajul „aplicație neacceptată” pentru card. Ecranele și dialogul PIN se încadrează corect între barele sistemului și deasupra tastaturii. Securitate consolidată și componente actualizate.",
-    "macos": "Introducerea unui card cu fereastra principală deschisă actualizează acum fereastra, fără a o redeschide. Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul. Componente actualizate.",
+    "macos": "Comutatoarele de pornire din ecranul de bun venit de la prima lansare sunt acum aliniate, iar titlul mai lung al opțiunii se afișează complet, fără a fi trunchiat.",
     "windows": "Îmbunătățiri de securitate și fiabilitate pentru comunicarea cu cardul și procesarea PDF. Componente actualizate.",
     "linux": "Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul. Componente actualizate."
   },

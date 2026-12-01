@@ -1,1 +1,1 @@
-Introducerea unui card cu fereastra principală deschisă actualizează acum fereastra, fără a o redeschide. Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul. Componente actualizate.
+Comutatoarele de pornire din ecranul de bun venit de la prima lansare sunt acum aliniate, iar titlul mai lung al opțiunii se afișează complet, fără a fi trunchiat.
