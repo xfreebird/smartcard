@@ -1890,3 +1890,10 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - macOS release notes (EN/RO/RU) in the catalog describe the fix; store exports regenerated, metadata and localization checks pass.
 - Read before any change: Mac App Store 0.2.15 (218) is `READY_FOR_DISTRIBUTION` with no open submission (App Review workflow `status`, run 46733305545), so build 219 does not touch an active review. A simulated macOS-only `v0.2.16` release through `generate-downloads.py` and `generate-update-manifests.py` keeps the Windows, Linux and Android downloads and feeds on 0.2.15 and moves only macOS; the package feeds fall back to the last complete release (0.2.15), so the Homebrew formula stays there.
 - Apple UI journeys remain paused in CI (`APPLE_UI_TESTS` unset) and no UI suite was run locally. The catalog change still routes the push to every native CI job, by the selector's rules.
+
+### 2026-12-01 — eSemnBun 0.2.16 delivered for macOS
+
+- GitHub release `v0.2.16` on `2bb931f7` holds the notarized macOS DMG and CLI (build 219, Release run 46735341082, `only=macos`); checksums, signature, notarization and the fix's presence in the binary were checked on the downloaded DMG.
+- Mac App Store 0.2.16 (219) uploaded, processed VALID and submitted: WAITING_FOR_REVIEW, automatic release after approval. Review approval is still open.
+- Website downloads and `/updates/macos.json` advertise 0.2.16; Windows, Linux and Android stay on 0.2.15 and the package feeds are unchanged. Committed download metadata and the macOS feed refreshed from the live release.
+- CI's macOS job passed on the released commit before the release was dispatched; no UI suite was run for the release. Evidence and follow-ups: docs/reports/release-0.2.16-2026-12-01.md.
