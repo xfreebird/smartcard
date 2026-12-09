@@ -4,6 +4,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     `java-library`
+    // The phone-signer "test computer" is shared with the app's tests (src/testFixtures).
+    `java-test-fixtures`
     jacoco
 }
 
@@ -31,6 +33,10 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
+    // The simulated card checks the commands it receives with JUnit assertions.
+    testFixturesImplementation(libs.junit)
+    // Virtual time for the phone-signer session deadlines.
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 // Single source of truth for the bridge allow-list: package spec/bridge/allowed-origins.properties
