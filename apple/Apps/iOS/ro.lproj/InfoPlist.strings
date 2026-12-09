@@ -1,1 +1,2 @@
 "NFCReaderUsageDescription" = "Citește cartea de identitate și semnează documentele alese folosind NFC.";
+"NSBluetoothAlwaysUsageDescription" = "Conectează acest telefon la computerul tău, ca să semnezi acolo cu cardul de aici.";
