@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -221,16 +222,21 @@ private fun BrowserLaunchInputs(
     external: Boolean, chooseExternal: (Boolean) -> Unit, address: String, updateAddress: (String) -> Unit,
     enabled: Boolean, invalid: Boolean, submit: () -> Unit,
 ) {
-    val destinationPicker: @Composable () -> Unit = {
-        SingleChoiceSegmentedButtonRow {
+    // The row sizes itself to its narrowest wrapping, which broke "External browser" over two lines in a half that
+    // then stood taller than the other. Both halves now share the width they are given (the full width on phones,
+    // the longer label on one line beside the address) and one height, so very large text wraps evenly. No check
+    // mark: the fill shows the choice, as in the app's other switches, and the labels keep the room.
+    val destinationPicker: @Composable (Modifier) -> Unit = { modifier ->
+        SingleChoiceSegmentedButtonRow(modifier.height(IntrinsicSize.Min)) {
             listOf(R.string.browser_in_app, R.string.browser_external).forEachIndexed { index, label ->
                 val choice = index == 1
                 SegmentedButton(
                     selected = external == choice,
                     onClick = { chooseExternal(choice) },
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    modifier = Modifier.testTag(if (choice) "browser.external" else "browser.embedded"),
-                ) { Text(stringResource(label)) }
+                    icon = {},
+                    modifier = Modifier.fillMaxHeight().testTag(if (choice) "browser.external" else "browser.embedded"),
+                ) { Text(stringResource(label), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -255,10 +261,10 @@ private fun BrowserLaunchInputs(
         if (maxWidth >= 560.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 addressField(Modifier.weight(1f))
-                destinationPicker()
+                destinationPicker(Modifier.width(IntrinsicSize.Max))
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            destinationPicker()
+            destinationPicker(Modifier.fillMaxWidth())
             addressField(Modifier.fillMaxWidth())
         }
     }
