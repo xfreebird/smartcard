@@ -1,0 +1,383 @@
+using System.Text;
+using MoldSign.Core.PhoneSigner;
+
+namespace MoldSign.Core.Tests;
+
+/// <summary>
+/// The computer's end of a phone-signer link (spec/phone-signer.md §5–§7) against a test phone: no Bluetooth,
+/// no physical card. What the phone would decide with its owner is scripted per test.
+/// </summary>
+public class PhoneSignerSessionTests
+{
+    private static readonly PhoneSignerTimeouts s_quick =
+        new(TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(300));
+
+    private sealed record Rig(PhoneSignerComputerSession Session, TestPhoneSession Phone, TestCard Card, MemoryLink Link);
+
+    private static async Task<Rig> ConnectAsync(PhoneSignerTimeouts? timeouts = null)
+    {
+        var identity = new PhoneSignerIdentityKey();
+        var card = new TestCard();
+        var (computer, phone) = MemoryLink.Pair();
+        var testPhone = new TestPhone();
+        var served = new TestPhoneSession(phone, testPhone, [identity.PublicKey], card.Certificate);
+        var peer = new PhoneSignerPeer(testPhone.Identity.PublicPoint, testPhone.Name, DateTimeOffset.UtcNow);
+        var session = await PhoneSignerComputerSession.OpenAsync(computer, identity, peer, "Test PC", timeouts ?? TestTimeouts.Patient);
+        return new Rig(session, served, card, computer);
+    }
+
+    [Fact]
+    public async Task A_paired_phone_signs_and_the_signature_is_checked()
+    {
+        var rig = await ConnectAsync();
+        Assert.Equal("Test phone", rig.Session.PhoneName);
+        Assert.Equal(rig.Card.Certificate, rig.Session.Certificate);
+        rig.Phone.OnMessage = async (message, phone) =>
+        {
+            var request = Assert.IsType<PhoneSignerMessage.Sign>(message).Request;
+            Assert.True(request.IsWellFormed);
+            Assert.Equal(rig.Card.Sha256, request.CertificateSha256);
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForApproval));
+            await phone.SendAsync(new PhoneSignerMessage.Progress("another request", PhoneSignerStage.Signing));
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForCard));
+            await phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate));
+        };
+        var stages = new List<PhoneSignerStage>();
+        var request = rig.Card.Request();
+        var signature = await rig.Session.SignAsync(request, rig.Card.Certificate, stages.Add);
+        Assert.True(PhoneSignerDigestPolicy.Verify(signature, request.DigestInfo, rig.Card.Certificate));
+        Assert.Equal([PhoneSignerStage.WaitingForApproval, PhoneSignerStage.WaitingForCard], stages);
+        // The blocking form the document builders use gives the same result from a worker thread.
+        var again = await Task.Run(() => rig.Session.SignAndWait(rig.Card.Request("b.pdf"), rig.Card.Certificate));
+        Assert.Equal(256, again.Length);
+    }
+
+    [Fact]
+    public async Task A_signature_from_another_card_or_one_that_does_not_verify_is_refused()
+    {
+        var rig = await ConnectAsync();
+        using var other = new TestCard("CN=ALT TITULAR");
+        rig.Phone.OnMessage = (message, phone) =>
+        {
+            var request = ((PhoneSignerMessage.Sign)message).Request;
+            return request.Documents[0] == "swapped.pdf"
+                ? phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, other.Sign(request.DigestInfo), other.Certificate))
+                : phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, other.Sign(request.DigestInfo), rig.Card.Certificate));
+        };
+        var changed = await Assert.ThrowsAsync<PhoneSignerException>(
+            () => rig.Session.SignAsync(rig.Card.Request("swapped.pdf"), rig.Card.Certificate));
+        Assert.Equal(PhoneSignerFailureCode.CardChanged, changed.Code);
+        var forged = await Assert.ThrowsAsync<PhoneSignerException>(
+            () => rig.Session.SignAsync(rig.Card.Request("forged.pdf"), rig.Card.Certificate));
+        Assert.Equal(PhoneSignerFailureCode.CardError, forged.Code);
+    }
+
+    [Fact]
+    public async Task Failures_from_the_phone_read_like_local_card_errors()
+    {
+        var rig = await ConnectAsync();
+        var answers = new Queue<PhoneSignerMessage.Failure>([
+            new("", PhoneSignerFailureCode.WrongPin, 2), new("", PhoneSignerFailureCode.PinBlocked),
+            new("", PhoneSignerFailureCode.CardChanged), new("", PhoneSignerFailureCode.Declined),
+            new("", PhoneSignerFailureCode.NoCard)]);
+        rig.Phone.OnMessage = (message, phone) =>
+            phone.SendAsync(answers.Dequeue() with { Id = ((PhoneSignerMessage.Sign)message).Request.Id });
+        Task<byte[]> Ask() => rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate);
+
+        var wrongPin = await Assert.ThrowsAsync<CardException>(Ask);
+        Assert.Equal((CardErrorKind.WrongPin, 2), (wrongPin.Kind, wrongPin.RemainingAttempts));
+        Assert.Equal(CardErrorKind.PinBlocked, (await Assert.ThrowsAsync<CardException>(Ask)).Kind);
+        Assert.Equal(CardErrorKind.CardChanged, (await Assert.ThrowsAsync<CardException>(Ask)).Kind);
+        Assert.Equal(CardErrorKind.Cancelled, (await Assert.ThrowsAsync<CardException>(Ask)).Kind);
+        Assert.Equal(PhoneSignerFailureCode.NoCard, (await Assert.ThrowsAsync<PhoneSignerException>(Ask)).Code);
+        // One request reached the phone per ask: nothing is repeated on its own.
+        Assert.Empty(answers);
+        Assert.True(rig.Session.IsOpen);
+    }
+
+    [Fact]
+    public async Task Requests_outside_the_contract_never_reach_the_phone()
+    {
+        var rig = await ConnectAsync();
+        using var other = new TestCard();
+        var sent = rig.Link.Sent.Count;
+        async Task Refused(PhoneSignerSignRequest request, byte[] certificate) => Assert.Equal(
+            PhoneSignerFailureCode.InvalidRequest,
+            (await Assert.ThrowsAsync<PhoneSignerException>(() => rig.Session.SignAsync(request, certificate))).Code);
+        await Refused(rig.Card.Request(), other.Certificate);   // built for another certificate
+        await Refused(new PhoneSignerSignRequest("b", 0, ["a.pdf"], rig.Card.Sha256, new byte[32]), rig.Card.Certificate);   // a bare hash
+        await Refused(new PhoneSignerSignRequest("b", 3, ["a.pdf"], rig.Card.Sha256, DigestInfo.Sha256("x"u8)), rig.Card.Certificate);
+        Assert.Equal(sent, rig.Link.Sent.Count);
+    }
+
+    [Fact]
+    public async Task One_request_at_a_time_and_cancelling_tells_the_phone()
+    {
+        var rig = await ConnectAsync();
+        using var cancel = new CancellationTokenSource();
+        var first = rig.Card.Request(id: "first");
+        var waiting = rig.Session.SignAsync(first, rig.Card.Certificate, cancellation: cancel.Token);
+        Assert.Equal("first", Assert.IsType<PhoneSignerMessage.Sign>(await rig.Phone.Received.Reader.ReadAsync()).Request.Id);
+        var busy = await Assert.ThrowsAsync<PhoneSignerException>(() => rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate));
+        Assert.Equal(PhoneSignerFailureCode.Busy, busy.Code);
+
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        Assert.Equal("first", Assert.IsType<PhoneSignerMessage.Cancel>(await rig.Phone.Received.Reader.ReadAsync()).Id);
+        // A late answer for the withdrawn request is ignored and the next request works.
+        await rig.Phone.SendAsync(new PhoneSignerMessage.Signature("first", [1], rig.Card.Certificate));
+        rig.Phone.OnMessage = (message, phone) => message is PhoneSignerMessage.Sign { Request: var request }
+            ? phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate))
+            : Task.CompletedTask;
+        Assert.Equal(256, (await rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate)).Length);
+
+        // CancelPending is what the app's Cancel button calls.
+        rig.Phone.OnMessage = null;
+        var second = rig.Session.SignAsync(rig.Card.Request(id: "second"), rig.Card.Certificate);
+        while (await rig.Phone.Received.Reader.ReadAsync() is not PhoneSignerMessage.Sign { Request.Id: "second" }) { }
+        rig.Session.CancelPending();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        using var already = new CancellationTokenSource();
+        already.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate, cancellation: already.Token));
+    }
+
+    [Fact]
+    public async Task Losing_the_link_fails_the_waiting_request_and_nothing_is_sent_again()
+    {
+        var rig = await ConnectAsync();
+        var ended = new TaskCompletionSource();
+        rig.Session.Observe(_ => { }, () => ended.TrySetResult());
+        var waiting = rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate);
+        await rig.Phone.Received.Reader.ReadAsync();
+        var sent = rig.Link.Sent.Count;
+        rig.Phone.Drop();
+        Assert.Equal(PhoneSignerFailureCode.ConnectionLost, (await Assert.ThrowsAsync<PhoneSignerException>(() => waiting)).Code);
+        await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(rig.Session.IsOpen);
+        Assert.Equal(sent, rig.Link.Sent.Count);
+        var after = await Assert.ThrowsAsync<PhoneSignerException>(() => rig.Session.SignAsync(rig.Card.Request(), rig.Card.Certificate));
+        Assert.Equal(PhoneSignerFailureCode.ConnectionLost, after.Code);
+        // Observing a session that already ended reports it at once.
+        var late = false;
+        rig.Session.Observe(_ => { }, () => late = true);
+        Assert.True(late);
+    }
+
+    [Fact]
+    public async Task A_request_the_owner_never_answers_is_withdrawn()
+    {
+        var rig = await ConnectAsync(s_quick);
+        var failure = await Assert.ThrowsAsync<PhoneSignerException>(
+            () => rig.Session.SignAsync(rig.Card.Request(id: "slow"), rig.Card.Certificate));
+        Assert.Equal(PhoneSignerFailureCode.Cancelled, failure.Code);
+        Assert.IsType<PhoneSignerMessage.Sign>(await rig.Phone.Received.Reader.ReadAsync());
+        Assert.Equal("slow", Assert.IsType<PhoneSignerMessage.Cancel>(await rig.Phone.Received.Reader.ReadAsync()).Id);
+        Assert.True(rig.Session.IsOpen);
+    }
+
+    [Fact]
+    public async Task The_phone_announces_another_card_over_the_same_link()
+    {
+        var rig = await ConnectAsync();
+        using var other = new TestCard("CN=ALT TITULAR");
+        var seen = System.Threading.Channels.Channel.CreateUnbounded<byte[]?>();
+        rig.Session.Observe(certificate => seen.Writer.TryWrite(certificate), () => { });
+        await rig.Phone.SendAsync(new PhoneSignerMessage.Identity(other.Certificate, "Renamed phone"));
+        Assert.Equal(other.Certificate, await seen.Reader.ReadAsync());
+        Assert.Equal("Renamed phone", rig.Session.PhoneName);
+        await rig.Phone.SendAsync(new PhoneSignerMessage.Identity(null, "Renamed phone"));
+        Assert.Null(await seen.Reader.ReadAsync());
+        Assert.Null(rig.Session.Certificate);
+    }
+
+    [Fact]
+    public async Task A_phone_that_is_not_the_paired_one_or_never_answers_is_left()
+    {
+        var identity = new PhoneSignerIdentityKey();
+        var stranger = new TestPhone();
+        var peer = new PhoneSignerPeer(PhoneSignerEcKey.Create().PublicPoint, "My phone", DateTimeOffset.UtcNow);
+
+        var (computer, phone) = MemoryLink.Pair();
+        _ = new TestPhoneSession(phone, stranger, [], null);
+        var refused = await Assert.ThrowsAsync<PhoneSignerHandshakeException>(
+            () => PhoneSignerComputerSession.OpenAsync(computer, identity, peer, "Test PC", TestTimeouts.Patient));
+        Assert.Equal(PhoneSignerHandshakeFailure.UnknownPeer, refused.Failure);
+
+        // It knows this computer, but the offer is sealed for the stored phone's key: another phone cannot even
+        // read who is asking, so it answers like any stranger.
+        (computer, phone) = MemoryLink.Pair();
+        _ = new TestPhoneSession(phone, stranger, [identity.PublicKey], null);
+        var other = await Assert.ThrowsAsync<PhoneSignerHandshakeException>(
+            () => PhoneSignerComputerSession.OpenAsync(computer, identity, peer, "Test PC", TestTimeouts.Patient));
+        Assert.Equal(PhoneSignerHandshakeFailure.UnknownPeer, other.Failure);
+
+        (computer, _) = MemoryLink.Pair();
+        await Assert.ThrowsAsync<PhoneSignerLinkException>(
+            () => PhoneSignerComputerSession.OpenAsync(computer, identity, peer, "Test PC", s_quick));
+        Assert.False(computer.IsOpen);
+    }
+
+    /// <summary>The phone's side of a pairing: scans the link, answers, and "types" what <paramref name="codes"/> yields.</summary>
+    private static async Task<(bool Stored, PhoneSignerChannel Channel)> PairPhoneAsync(
+        MemoryLink link, TestPhone phone, PhoneSignerPairingOffer scanned, Func<int, Task<string>> codes)
+    {
+        var (answer, channel, accepts) = phone.AnswerPairing(await link.ReceiveAsync(), scanned.ComputerKey, scanned.Secret);
+        await link.SendAsync(answer);
+        Assert.Equal("Test PC", Assert.IsType<PhoneSignerMessage.Pair>(channel.Open(await link.ReceiveAsync())).Name);
+        for (var attempt = 0; ; attempt++)
+        {
+            var typed = await codes(attempt);
+            await link.SendAsync(channel.Seal(new PhoneSignerMessage.PairingCode(typed)));
+            switch (channel.Open(await link.ReceiveAsync()))
+            {
+                case PhoneSignerMessage.Paired { Nonce: { } nonce }:
+                    // The phone stores the computer only when the revealed nonce matches the commitment and the code.
+                    if (!accepts(typed, nonce)) return (false, channel);
+                    await link.SendAsync(channel.Seal(new PhoneSignerMessage.Paired(null)));
+                    Assert.IsType<PhoneSignerMessage.Hello>(channel.Open(await link.ReceiveAsync()));
+                    await link.SendAsync(channel.Seal(new PhoneSignerMessage.Identity(null, phone.Name)));
+                    return (true, channel);
+                case PhoneSignerMessage.Failure { Code: PhoneSignerFailureCode.WrongCode, AttemptsLeft: > 0 }:
+                    continue;
+                default:
+                    return (false, channel);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Pairing_completes_only_with_the_code_typed_on_the_phone()
+    {
+        var identity = new PhoneSignerIdentityKey();
+        var pairing = new PhoneSignerComputerPairing(identity, "Test PC");
+        var (computer, phoneLink) = MemoryLink.Pair();
+        var phone = new TestPhone { Name = "Telefonul Anei" };
+        var shown = System.Threading.Channels.Channel.CreateUnbounded<(string Phone, string Code, int? Left)>();
+        var phoneSide = PairPhoneAsync(phoneLink, phone, pairing.Pairing, async attempt =>
+        {
+            var screen = await shown.Reader.ReadAsync();
+            Assert.Equal("Telefonul Anei", screen.Phone);
+            Assert.Equal(attempt == 0 ? null : 2, screen.Left);
+            return attempt == 0 ? (screen.Code == "000000" ? "000001" : "000000") : screen.Code;
+        });
+        var session = await PhoneSignerComputerSession.PairAsync(computer, pairing, "Test PC", (name, code, left) =>
+        {
+            shown.Writer.TryWrite((name, code, left));
+            return Task.CompletedTask;
+        }, TestTimeouts.Patient);
+        Assert.True((await phoneSide).Stored);
+        Assert.Equal(phone.Identity.PublicPoint, session.PhoneKey);
+        Assert.Equal("Telefonul Anei", session.PhoneName);
+        Assert.Null(session.Certificate);
+        Assert.Matches("^[0-9]{6}$", (await PairedCode(pairing, phone)));
+    }
+
+    /// <summary>The code of a fresh run of the same pairing: always six digits.</summary>
+    private static async Task<string> PairedCode(PhoneSignerComputerPairing pairing, TestPhone phone)
+    {
+        var (computer, phoneLink) = MemoryLink.Pair();
+        await computer.SendAsync(pairing.Offer);
+        var (answer, _, _) = phone.AnswerPairing(await phoneLink.ReceiveAsync(), pairing.Pairing.ComputerKey, pairing.Pairing.Secret);
+        return pairing.Finish(answer).Code;
+    }
+
+    [Fact]
+    public async Task Three_wrong_codes_end_the_pairing()
+    {
+        var pairing = new PhoneSignerComputerPairing(new PhoneSignerIdentityKey(), "Test PC");
+        var (computer, phoneLink) = MemoryLink.Pair();
+        var shown = new List<int?>();
+        var phoneSide = PairPhoneAsync(phoneLink, new TestPhone(), pairing.Pairing, _ => Task.FromResult("12345x"[..5] + "0"));
+        var screenCode = "";
+        var failure = await Assert.ThrowsAsync<PhoneSignerException>(() =>
+            PhoneSignerComputerSession.PairAsync(computer, pairing, "Test PC", (_, code, left) =>
+            {
+                screenCode = code;
+                lock (shown) shown.Add(left);
+                return Task.CompletedTask;
+            }, TestTimeouts.Patient));
+        if (screenCode == "123450") return;   // one in a million: the scripted wrong code was the right one
+        Assert.Equal((PhoneSignerFailureCode.WrongCode, 0), (failure.Code, failure.AttemptsLeft));
+        Assert.Equal([null, 2, 1], shown);
+        Assert.False((await phoneSide).Stored);
+        Assert.False(computer.IsOpen);
+    }
+
+    [Fact]
+    public async Task A_phone_without_the_scanned_secret_or_one_that_gives_up_does_not_pair()
+    {
+        var pairing = new PhoneSignerComputerPairing(new PhoneSignerIdentityKey(), "Test PC");
+        var codeShown = false;
+        Task Show(string name, string code, int? left)
+        {
+            codeShown = true;
+            return Task.CompletedTask;
+        }
+
+        // A bystander's phone that saw the advertisement but not the code on the screen.
+        var (computer, phoneLink) = MemoryLink.Pair();
+        var bystander = Task.Run(async () =>
+        {
+            var (answer, _, _) = new TestPhone().AnswerPairing(await phoneLink.ReceiveAsync(), pairing.Pairing.ComputerKey, new byte[16]);
+            await phoneLink.SendAsync(answer);
+        });
+        var refused = await Assert.ThrowsAsync<PhoneSignerHandshakeException>(
+            () => PhoneSignerComputerSession.PairAsync(computer, pairing, "Test PC", Show, TestTimeouts.Patient));
+        Assert.Equal(PhoneSignerHandshakeFailure.AuthenticationFailed, refused.Failure);
+        await bystander;
+        Assert.False(codeShown);
+
+        // The owner closes the sheet on the phone instead of typing the code.
+        (computer, phoneLink) = MemoryLink.Pair();
+        var quitter = Task.Run(async () =>
+        {
+            var (answer, channel, _) = new TestPhone().AnswerPairing(await phoneLink.ReceiveAsync(), pairing.Pairing.ComputerKey, pairing.Pairing.Secret);
+            await phoneLink.SendAsync(answer);
+            channel.Open(await phoneLink.ReceiveAsync());
+            await phoneLink.SendAsync(channel.Seal(new PhoneSignerMessage.Failure("pair", PhoneSignerFailureCode.Cancelled)));
+        });
+        var gaveUp = await Assert.ThrowsAsync<PhoneSignerException>(
+            () => PhoneSignerComputerSession.PairAsync(computer, pairing, "Test PC", Show, TestTimeouts.Patient));
+        Assert.Equal(PhoneSignerFailureCode.Cancelled, gaveUp.Code);
+        await quitter;
+        Assert.True(codeShown);
+
+        // Nobody types anything: the computer stops waiting.
+        (computer, phoneLink) = MemoryLink.Pair();
+        var silent = Task.Run(async () =>
+        {
+            var (answer, _, _) = new TestPhone().AnswerPairing(await phoneLink.ReceiveAsync(), pairing.Pairing.ComputerKey, pairing.Pairing.Secret);
+            await phoneLink.SendAsync(answer);
+        });
+        await Assert.ThrowsAsync<PhoneSignerLinkException>(
+            () => PhoneSignerComputerSession.PairAsync(computer, pairing, "Test PC", Show, s_quick));
+        await silent;
+        Assert.False(computer.IsOpen);
+    }
+
+    [Fact]
+    public async Task A_record_link_reassembles_pieces_and_closes_on_a_bad_length()
+    {
+        var written = new List<byte[]>();
+        var closings = 0;
+        var link = new PhoneSignerRecordLink(framed => { written.Add(framed); return Task.CompletedTask; }, () => closings++);
+        await link.SendAsync([0x20, 1, 2, 3]);
+        Assert.Equal([0, 4, 0x20, 1, 2, 3], Assert.Single(written));
+
+        var record = Encoding.ASCII.GetBytes("a whole record");
+        foreach (var piece in PhoneSignerRecordStream.Pieces(PhoneSignerRecordStream.Frame(record), 5)) link.Received(piece);
+        Assert.Equal(record, await link.ReceiveAsync());
+
+        link.Received(PhoneSignerRecordStream.Frame([7]));
+        link.Received([0x00, 0x00, 0x01]);   // a zero length: nothing after it can be trusted
+        Assert.False(link.IsOpen);
+        Assert.Equal(1, closings);
+        Assert.Equal([7], await link.ReceiveAsync());   // what arrived before is still delivered
+        await Assert.ThrowsAsync<PhoneSignerLinkException>(link.ReceiveAsync);
+        await Assert.ThrowsAsync<PhoneSignerLinkException>(() => link.SendAsync([1]));
+        link.Close();
+        Assert.Equal(1, closings);
+    }
+}

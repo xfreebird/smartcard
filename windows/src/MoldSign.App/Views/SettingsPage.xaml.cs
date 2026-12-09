@@ -7,6 +7,58 @@ namespace MoldSign.App.Views;
 
 public sealed partial class SettingsPage : Page
 {
+    /// <summary>The phones this computer signs through (spec/phone-signer.md): forget one, or connect another.</summary>
+    private async void OnPhoneSettingsClick(object sender, RoutedEventArgs e)
+    {
+        var phone = App.Current.Services.Phone;
+        var list = new StackPanel { Spacing = 8, Width = 400 };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("phone_settings_title"), Content = list,
+            CloseButtonText = Loc.Get("saved_close"), DefaultButton = ContentDialogButton.Close,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(dialog, "SettingsPhoneDialog");
+        void Fill()
+        {
+            list.Children.Clear();
+            dialog.PrimaryButtonText = Loc.Get(phone.Phones.Count == 0 ? "phone_connect_action" : "phone_menu_another");
+            if (phone.Phones.Count == 0)
+            {
+                list.Children.Add(new TextBlock { Text = Loc.Get("phone_settings_none"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                list.Children.Add(new TextBlock { Text = Loc.Get("phone_intro_body"), Style = (Style)Application.Current.Resources["MsCaptionTextStyle"], TextWrapping = TextWrapping.Wrap });
+                return;
+            }
+            foreach (var paired in phone.Phones)
+            {
+                var row = new Grid { ColumnSpacing = 12, MinHeight = 44 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new FontIcon { Glyph = "\uE8EA", FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(new TextBlock { Text = paired.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock
+                {
+                    Text = Loc.Format("phone_settings_paired", paired.PairedAt.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture)),
+                    Style = (Style)Application.Current.Resources["MsCaptionTextStyle"],
+                });
+                Grid.SetColumn(text, 1);
+                row.Children.Add(text);
+                var forget = new Button { Content = new FontIcon { Glyph = "\uE74D", FontSize = 16 }, VerticalAlignment = VerticalAlignment.Center };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(forget, "SettingsPhoneForget");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(forget, Loc.Format("phone_menu_forget", paired.Name));
+                ToolTipService.SetToolTip(forget, Loc.Format("phone_menu_forget", paired.Name));
+                forget.Click += (_, _) => { phone.Forget(paired); Fill(); };
+                Grid.SetColumn(forget, 2);
+                row.Children.Add(forget);
+                list.Children.Add(row);
+            }
+        }
+        Fill();
+        // One ContentDialog at a time: the connection dialog opens after this one has closed.
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary) await PhonePairingDialog.ShowAsync(this, phone);
+    }
+
     private async void OnCardDetailsClick(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog {
@@ -28,6 +80,9 @@ public sealed partial class SettingsPage : Page
         GeneralCategoryLabel.Text = Loc.Get("Settings_General");
         CardDetailsLabel.Text = Loc.Get("settings_card_reader");
         PinsCategoryLabel.Text = Loc.Get("SettingsPins/Text");
+        PhoneSettingsLabel.Text = Loc.Get("phone_settings_title");
+        // Fictional cards have no phone to sign on (PS-15).
+        PhoneSettingsButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
         BrowserCategoryLabel.Text = Loc.Get("BridgeLabel/Text");
         AdvancedCategoryLabel.Text = Loc.Get("SignAdvanced/Header");
         BrowserAdvanced.Header = AdvancedCategoryLabel.Text;

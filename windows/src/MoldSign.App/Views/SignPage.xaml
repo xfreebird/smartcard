@@ -24,17 +24,31 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock
-            x:Uid="SignPageTitle" AutomationProperties.AutomationId="SignPageTitle"
-            Style="{StaticResource MsTitleTextStyle}"
-            Text="Semnează" />
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock
+                x:Uid="SignPageTitle" AutomationProperties.AutomationId="SignPageTitle"
+                Style="{StaticResource MsTitleTextStyle}" VerticalAlignment="Center"
+                Text="Semnează" />
+            <!-- Where the card is: in a reader on this computer, or on a paired phone (spec/phone-signer.md, PS-10). -->
+            <SelectorBar x:Name="SourceBar" Grid.Column="1" VerticalAlignment="Center" Visibility="Collapsed"
+                         AutomationProperties.AutomationId="SignSource" SelectionChanged="OnSourceChanged">
+                <SelectorBarItem x:Name="ReaderSource" AutomationProperties.AutomationId="SignSourceReader">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE8C7;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem x:Name="PhoneSource" AutomationProperties.AutomationId="SignSourcePhone">
+                    <SelectorBarItem.Icon><FontIcon Glyph="&#xE8EA;" /></SelectorBarItem.Icon>
+                </SelectorBarItem>
+            </SelectorBar>
+        </Grid>
 
             <StackPanel Grid.Row="1" HorizontalAlignment="Stretch" Padding="0,8" Spacing="20">
             <StackPanel x:Name="SignedResults" Spacing="8" Visibility="Collapsed">
                 <TextBlock x:Name="SignedResultsTitle" Style="{StaticResource MsSectionHeaderTextStyle}" />
                 <StackPanel x:Name="SignedFiles" Spacing="4" />
             </StackPanel>
-                <controls:CardWallet Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" HorizontalAlignment="Stretch" IsCompact="True" />
+                <controls:CardWallet x:Name="ReaderCards" Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" HorizontalAlignment="Stretch" IsCompact="True" />
+                <controls:PhonePanel x:Name="PhoneCard" Visibility="Collapsed" />
 
             <!-- Documents follow the selected card, in one vertical reading order. -->
             <Grid RowSpacing="12">
@@ -173,7 +187,10 @@
                     Style="{StaticResource MsCaptionTextStyle}"
                     Text="{x:Bind State.ProgressText, Mode=OneWay}" TextWrapping="Wrap" />
             </StackPanel>
-            <controls:StatusLightPill Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" Visibility="{x:Bind State.NotBusyVisibility, Mode=OneWay}" />
+            <Grid x:Name="ReaderStatus">
+                <controls:StatusLightPill Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" Visibility="{x:Bind State.NotBusyVisibility, Mode=OneWay}" />
+            </Grid>
+            <controls:StatusLightPill x:Name="PhoneStatus" Visibility="Collapsed" />
             <!-- Style set from code: accent only while enabled (a disabled accent button reads as broken). -->
             <Button
                 x:Name="SignButton" AutomationProperties.AutomationId="SignDocuments"

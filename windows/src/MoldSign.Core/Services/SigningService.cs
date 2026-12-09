@@ -198,6 +198,43 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         return SignPdf(input, SignatureFormats.OutputPath(input, format), consent, requester, reader, expectedCertificateSha1, placement);
     }
 
+    /// <summary>
+    /// Phone signer, computer side (spec/phone-signer.md): builds the document here for <paramref name="certificateDer"/>
+    /// and asks <paramref name="remoteSignature"/> for the card signature over each DigestInfo. No card of this computer
+    /// is opened and no PIN is asked here; timestamps, validation data and the output file stay on the computer.
+    /// </summary>
+    public SignResult SignRemote(string input, SignatureFormat format, XadesPackaging packaging, byte[] certificateDer,
+                                 Func<byte[], byte[]> remoteSignature, PdfStampPlacement? placement = null)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(certificateDer);
+        ArgumentNullException.ThrowIfNull(remoteSignature);
+        if (!SignatureFormats.Allowed(input).Contains(format))
+            throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
+        if (placement is not null && format != SignatureFormat.PadesT)
+            throw new ArgumentException("A visible stamp requires a PDF signature", nameof(format));
+        var summary = CertificateSummary.FromDer(certificateDer);
+        var output = SignatureFormats.OutputPath(input, format);
+        byte[] Remote(byte[] digestInfo)
+        {
+            Report(SigningStep.Signing);
+            return remoteSignature(digestInfo);
+        }
+        byte[] signed;
+        if (SignatureFormats.ToXades(format) is { } xades)
+        {
+            signed = _xades.Sign([input], xades, packaging, certificateDer, ChainCertificates.All, Remote);
+        }
+        else
+        {
+            signed = _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement);
+        }
+        Report(SigningStep.Writing);
+        WriteNew(output, signed);
+        Report(SigningStep.Done);
+        return new SignResult([output], summary, SignatureFormats.Label(format));
+    }
+
     private static byte[] ReadBoundedDocument(string path)
     {
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);

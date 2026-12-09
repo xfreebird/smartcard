@@ -9,6 +9,8 @@ public sealed class AppSettings : DesktopPreferences
     public bool BrowserOpenExternal { get; set; }
     public bool BrowserStampsEnabled { get; set; }
     public bool LegacyDesktopClientEnabled { get; set; }
+    /// <summary>The Sign page's "Phone" choice (spec/phone-signer.md): the card is on a paired phone.</summary>
+    public bool SignWithPhone { get; set; }
     internal static string PreferencesPath
     {
         get

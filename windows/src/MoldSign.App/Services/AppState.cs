@@ -52,6 +52,7 @@ public sealed class AppState : INotifyPropertyChanged
     private bool _busy;
     private bool _isDemo;
     private SigningStep? _step;
+    private string? _progressOverride;
     private StatusLight _light = StatusLight.Idle;
     private string _lightLabel = "";
     private bool _bridgeEnabled;
@@ -105,7 +106,9 @@ public sealed class AppState : INotifyPropertyChanged
     /// <summary>Tooltip / accessibility text of the light: it always says what the color says.</summary>
     public string LightLabel { get => _lightLabel; private set => Set(ref _lightLabel, value); }
 
-    public Brush LightBrush => WindowHelpers.ThemeBrush(Light switch
+    public Brush LightBrush => BrushFor(Light);
+
+    private static Brush BrushFor(StatusLight light) => WindowHelpers.ThemeBrush(light switch
     {
         StatusLight.Ready => "SuccessBrush",
         StatusLight.Reader => "WarningBrush",
@@ -117,10 +120,36 @@ public sealed class AppState : INotifyPropertyChanged
     /// <summary>Idle has no dot (docs/10 §0.1).</summary>
     public Visibility LightDotVisibility => Light == StatusLight.Idle ? Visibility.Collapsed : Visibility.Visible;
 
+    // MARK: - The title bar's light: the chosen signing source (PS-10)
+
+    private (StatusLight Light, string Label)? _source;
+
+    /// <summary>
+    /// With "Phone" chosen the title bar describes the phone ("iPhone is connected"), not the reader nobody is
+    /// using. Null hands it back to the reader. The reader's own light (tray, wallet, CanSign) is untouched.
+    /// </summary>
+    public void SetSourceStatus((StatusLight Light, string Label)? status)
+    {
+        if (_source == status) return;
+        _source = status;
+        Raise(nameof(SourceLightLabel));
+        Raise(nameof(SourceLightBrush));
+        Raise(nameof(SourceLightDotVisibility));
+    }
+
+    /// <summary>After the phone answered, the computer still stamps the time and writes the file.</summary>
+    private (StatusLight Light, string Label)? Source =>
+        _source is { } source && _busy && source.Light != StatusLight.Busy ? (StatusLight.Busy, Loc.Get("Light_Busy")) : _source;
+
+    public string SourceLightLabel => Source?.Label ?? LightLabel;
+    public Brush SourceLightBrush => BrushFor(Source?.Light ?? Light);
+    public Visibility SourceLightDotVisibility =>
+        (Source?.Light ?? Light) == StatusLight.Idle ? Visibility.Collapsed : Visibility.Visible;
+
     public bool IsBusy => _busy;
 
     /// <summary>Current signing step while busy ("Se verifică PIN-ul…").</summary>
-    public string ProgressText => _busy && _step is { } step ? StepText(step) : "";
+    public string ProgressText => !_busy ? "" : _progressOverride ?? (_step is { } step ? StepText(step) : "");
 
     public Visibility ProgressVisibility => _busy ? Visibility.Visible : Visibility.Collapsed;
 
@@ -236,10 +265,19 @@ public sealed class AppState : INotifyPropertyChanged
         if (reader != _wallet.Selected?.Reader && _wallet.Select(reader)) Refresh();
     }
 
+    /// <summary>What the paired phone is waiting for, shown instead of the local step while it lasts.</summary>
+    public void SetProgressOverride(string? text)
+    {
+        if (_progressOverride == text) return;
+        _progressOverride = text;
+        Raise(nameof(ProgressText));
+    }
+
     public void SetBusy(bool busy)
     {
         _busy = busy;
         _step = null;
+        _progressOverride = null;
         Refresh();
     }
 
