@@ -385,26 +385,13 @@
         1206,
         2622
       ],
-      "originalSha256": "a7fda7e14ca9495b2ae80e2afada085c26d1405d7765850ef957284945e1cb4a",
-      "originalTime": "13:33",
+      "originalSha256": "a10cc9944ce910e579bde53ba70e31efaa3b60ec85622e3b20f0bb880c5215b9",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        151,
-        74,
-        295,
-        120
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-phone.png",
-      "clockPosition": [
-        154,
-        77
-      ],
-      "clockSize": [
-        137,
-        40
-      ],
-      "sha256": "c66588853f13e15af7331a7410baf36ff4bc5d1dd2edeb6b370dee99115b5245"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "a10cc9944ce910e579bde53ba70e31efaa3b60ec85622e3b20f0bb880c5215b9",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/iphone/ru/verify.png",
@@ -773,26 +760,13 @@
         1206,
         2622
       ],
-      "originalSha256": "a99d8255bacbf49ebc2aa2bfad53a8ef2fd6af8247e08e564ef7baa9151cf9c2",
-      "originalTime": "13:31",
+      "originalSha256": "343eaa9c0e7eab3cbd5916b968b43a915d70885c327e56340774882936898651",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        149,
-        74,
-        292,
-        120
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-phone.png",
-      "clockPosition": [
-        152,
-        77
-      ],
-      "clockSize": [
-        137,
-        40
-      ],
-      "sha256": "b0eeee5d18ee8b8edad3e65b687b7777f7b8576d24b65b14259bdcfe12d3126f"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "343eaa9c0e7eab3cbd5916b968b43a915d70885c327e56340774882936898651",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/iphone/ro/verify.png",
@@ -1161,26 +1135,13 @@
         1206,
         2622
       ],
-      "originalSha256": "6a332d9bab38140949ee2f65c3082730b110d356a4442f008c1ad15a03a403e4",
-      "originalTime": "13:29",
+      "originalSha256": "8b73a10124546e47988a2193610927229d586504921366a97f996289ec67cf50",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        151,
-        74,
-        295,
-        120
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-phone.png",
-      "clockPosition": [
-        154,
-        77
-      ],
-      "clockSize": [
-        137,
-        40
-      ],
-      "sha256": "8eaf7e30f38f339b3dc85b2ec2130127436de3a69021053a47dd4072f13336e8"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "8b73a10124546e47988a2193610927229d586504921366a97f996289ec67cf50",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/iphone/en/verify.png",
@@ -1546,29 +1507,16 @@
     {
       "path": "website/static/img/guide/ipad/ru/browser.png",
       "dimensions": [
-        1668,
-        2420
+        1512,
+        2316
       ],
-      "originalSha256": "e236a3f7b86ac2ef6f7af5cd4a466f9cf4ec1a44bc8aefdc1f0eea139dd1b9df",
-      "originalTime": "13:35",
+      "originalSha256": "dc72ebc43d0c276c67b9b0e6bc9722e1f03662d88ef7ca0b300f0d3e979eae99",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        48,
-        19,
-        126,
-        46
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-compact.png",
-      "clockPosition": [
-        51,
-        22
-      ],
-      "clockSize": [
-        69,
-        21
-      ],
-      "sha256": "07ef143a5979b01eb6ab0841d8bd50899783ea399b1077d27df70015a99dd55d"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "dc72ebc43d0c276c67b9b0e6bc9722e1f03662d88ef7ca0b300f0d3e979eae99",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/ipad/ru/verify.png",
@@ -1934,29 +1882,16 @@
     {
       "path": "website/static/img/guide/ipad/ro/browser.png",
       "dimensions": [
-        1668,
-        2420
+        1512,
+        2316
       ],
-      "originalSha256": "c443c9c1d4d6d8e4f862455ff4247de3317d75e9b1e3fe583c942ac2d43297bc",
-      "originalTime": "13:33",
+      "originalSha256": "fa1875f271c26d8416ca6251179ee58a9c2086b77fc179acf3f7e28a6980e4a4",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        48,
-        19,
-        126,
-        46
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-compact.png",
-      "clockPosition": [
-        51,
-        22
-      ],
-      "clockSize": [
-        69,
-        21
-      ],
-      "sha256": "de631b0f9cf66471c5802797d4d4b8e1a4df2a5eefa265ae7cae62124cb221e3"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "fa1875f271c26d8416ca6251179ee58a9c2086b77fc179acf3f7e28a6980e4a4",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/ipad/ro/verify.png",
@@ -2322,29 +2257,16 @@
     {
       "path": "website/static/img/guide/ipad/en/browser.png",
       "dimensions": [
-        1668,
-        2420
+        1512,
+        2316
       ],
-      "originalSha256": "b9673e9dd02e62c882c283ae2c91d9b592470543696aef4d0e597751dd12c4ac",
-      "originalTime": "13:31",
+      "originalSha256": "be3d0d0f380fae3f1ace2e39bc7e75bcb88376b9e3a7470c45bffbe82359fa97",
+      "originalTime": "09:41",
       "time": "09:41",
-      "edited": true,
-      "rectangle": [
-        48,
-        19,
-        123,
-        46
-      ],
-      "clockCrop": "website/scripts/screenshot-clocks/apple-compact.png",
-      "clockPosition": [
-        51,
-        22
-      ],
-      "clockSize": [
-        69,
-        21
-      ],
-      "sha256": "f7e706e46ac29a67e165fb45dc6843079cca824307060ce3c4bb3949726a5189"
+      "edited": false,
+      "method": "Native simulator status-bar override",
+      "sha256": "be3d0d0f380fae3f1ace2e39bc7e75bcb88376b9e3a7470c45bffbe82359fa97",
+      "evidence": "docs/user-guide/browser-refresh-2026-12-09.json"
     },
     {
       "path": "website/static/img/guide/ipad/en/verify.png",
