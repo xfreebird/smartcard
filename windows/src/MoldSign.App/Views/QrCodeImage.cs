@@ -2,7 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
 using MoldSign.Core.PhoneSigner;
 
-namespace MoldSign.App.Controls;
+namespace MoldSign.App.Views;
 
 /// <summary>A QR code as a bitmap: black modules on white with the quiet zone, whatever the app theme (cameras need the contrast).</summary>
 internal static class QrCodeImage

@@ -404,7 +404,7 @@ card is left alone.
 | `MoldSign.Desktop/PhoneSigner/PhoneSignerComputer.cs`, `PhoneSignerViews.cs`, `PhoneSignerFileStore.cs` | Rules and view models without WinUI (pairing, reconnect, retry delays, what each state shows), tested with a fake central |
 | `MoldSign.App/Services/PhoneSignerCentral.cs` | WinRT radio: advertisement watcher filtered on the service UUID, uncached GATT, CCCD notify, one ATT write with response per piece |
 | `MoldSign.App/Services/UserDataProtection.cs` | DPAPI (current user) around the computer's key file |
-| `Controls/PhonePanel.cs`, `Views/PhonePairingDialog.cs`, `Controls/QrCodeImage.cs` | Panel, connection dialog (QR, three steps, six digits), Settings › Phone for signing |
+| `Views/PhonePanel.cs`, `Views/PhonePairingDialog.cs`, `Views/QrCodeImage.cs` (app-aware, so outside the design-system `Controls/`) | Panel, connection dialog (QR, three steps, six digits), Settings › Phone for signing |
 
 Bluetooth is used only while "Phone" is chosen and the main window is visible, or while the connection dialog is
 open; the package declares the `bluetooth` device capability. Debug builds render every state without a radio:

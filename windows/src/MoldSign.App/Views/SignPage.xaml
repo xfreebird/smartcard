@@ -48,7 +48,7 @@
                 <StackPanel x:Name="SignedFiles" Spacing="4" />
             </StackPanel>
                 <controls:CardWallet x:Name="ReaderCards" Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" HorizontalAlignment="Stretch" IsCompact="True" />
-                <controls:PhonePanel x:Name="PhoneCard" Visibility="Collapsed" />
+                <views:PhonePanel x:Name="PhoneCard" Visibility="Collapsed" />
 
             <!-- Documents follow the selected card, in one vertical reading order. -->
             <Grid RowSpacing="12">

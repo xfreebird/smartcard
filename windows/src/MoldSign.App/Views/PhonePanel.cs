@@ -3,12 +3,13 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using MoldSign.App.Controls;
 using MoldSign.App.Presentation;
 using MoldSign.App.Services;
 using MoldSign.Core.PhoneSigner;
 using MoldSign.Desktop.PhoneSigner;
 
-namespace MoldSign.App.Controls;
+namespace MoldSign.App.Views;
 
 /// <summary>
 /// The Sign page with "Phone" chosen (spec/phone-signer.md, PS-10): the phone's card or one symbol, one status
