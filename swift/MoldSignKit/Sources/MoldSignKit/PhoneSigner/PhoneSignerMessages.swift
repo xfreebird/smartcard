@@ -33,7 +33,11 @@ public enum PhoneSigner {
         guard !scalars.isEmpty else { return "-" }
         guard scalars.count > maxDocumentNameLength else { return String(String.UnicodeScalarView(scalars)) }
         let tail = 23, head = maxDocumentNameLength - tail - 1
-        return String(String.UnicodeScalarView(scalars.prefix(head) + "\u{2026}".unicodeScalars + scalars.suffix(tail)))
+        // Built step by step: Swift 6.2 (the Linux CI image) cannot infer the mixed slice-and-array sum.
+        var shortened = Array(scalars.prefix(head))
+        shortened.append("\u{2026}")
+        shortened.append(contentsOf: scalars.suffix(tail))
+        return String(String.UnicodeScalarView(shortened))
     }
 
     private static func printable(_ text: String) -> [Unicode.Scalar] {

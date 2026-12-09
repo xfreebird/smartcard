@@ -328,6 +328,8 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   only fixed-width wrappers. (The first shim used 64-bit DWORD on macOS and worked only by little-endian luck.)
 * `MOLDSIGN_PORTABLE` (automatic on Linux) selects OpenSSL + POSIX sockets. `scripts/test-portable-macos.sh` runs
   the whole suite that way on macOS, so most Linux bugs show up without a Linux box.
+* Linux CI compiles with `swift:6.2-noble`, older than the Mac's and the Fedora VM's toolchains: an expression they
+  infer (a slice plus an array literal plus a slice, for one) can fail only there. Build such values step by step.
 * The vendor suite ships the bridge identity only as `sslKeyStore2.jks` (real JKS, magic `FEEDFEED`), never a `.p12`;
   our apps bundle `localhost.p12` (D-03). On macOS, `SecPKCS12Import` without `kSecImportToMemoryOnly` stores the key in
   the login keychain bound to the importing build: the next build blocks every TLS handshake on a hidden keychain
