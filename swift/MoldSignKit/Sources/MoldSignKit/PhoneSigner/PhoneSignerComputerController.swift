@@ -30,7 +30,7 @@ public protocol PhoneSignerPeerStoring: AnyObject {
 
 /// The computer's view of its phone without any UI toolkit: the paired devices, the live link and the card
 /// the phone signs with. Nothing here holds a PIN; the computer only ever receives finished signatures
-/// (spec/phone-signer.md). The GNOME app drives it; the Mac app has the same logic as an `@Observable`.
+/// (spec/phone-signer.md). The GNOME app drives it, and the Mac app observes it through an `@Observable` wrapper.
 ///
 /// Every member is used on one thread, the one `home` runs its blocks on (the UI thread). `onChange` is
 /// called there too.

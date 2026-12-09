@@ -194,3 +194,34 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
         scanIfIdle()
     }
 }
+
+/// The central as the Bluetooth side of the core's `PhoneSignerComputerController`.
+final class PhoneSignerScanner: PhoneSignerScanning, @unchecked Sendable {
+    var radioChanged: ((PhoneSignerRadio) -> Void)?
+    var connected: ((PhoneSignerCarrierLink, String) -> Void)?
+    private lazy var central = PhoneSignerCentral(availabilityChanged: { [weak self] availability in
+        self?.radioChanged?(PhoneSignerRadio(availability))
+    }, connected: { [weak self] link, phone in
+        guard let connected = self?.connected else { return link.close() }
+        connected(link, phone.uuidString)
+    })
+
+    func start() { central.start() }
+    func stop() { central.stop() }
+    func ignore(_ phone: String, for seconds: TimeInterval) {
+        guard let id = UUID(uuidString: phone) else { return }
+        central.ignore(id, for: seconds)
+    }
+}
+
+extension PhoneSignerRadio {
+    init(_ availability: PhoneSignerBluetooth.Availability) {
+        switch availability {
+        case .unknown: self = .unknown
+        case .ready: self = .ready
+        case .poweredOff: self = .poweredOff
+        case .unauthorized: self = .unauthorized
+        case .unsupported: self = .unsupported
+        }
+    }
+}
