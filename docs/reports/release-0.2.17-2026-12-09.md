@@ -10,7 +10,7 @@ The release source is `2ded98dbfa729926a16d4ae71e4cf720f7aad8f5`, tagged `v0.2.1
 
 All platform jobs succeeded. Apple reports iOS build 220 as VALID. The macOS DMG and both CLI executables passed notarization. Local checks accepted the stapled DMG with Gatekeeper and verified the application signature, version 0.2.17/build 220 and the matching bundled resource.
 
-The Android APK signature matches the existing upload certificate. Android APK, Windows MSIX and Linux CLI archive were checked for the exact approved runtime resource. Windows package checksums match. The MSI signature verifies against the workflow's supplied self-signed certificate. This installer uses the self-signed workflow certificate. Earlier Certum-signed releases used a separate manual signing step.
+The Android APK signature matches the existing upload certificate. Android APK, Windows MSIX and Linux CLI archive were checked for the exact approved runtime resource. Windows package checksums match. The initial MSI signature verified against the workflow's supplied self-signed certificate. The local Certum follow-up below replaced that public installer.
 
 [The release](https://github.com/xfreebird/smartcard/releases/tag/v0.2.17) was published on 9 December 2026. All 12 payloads matched SHA256SUMS.txt and GitHub asset digests before publication. Production store submission has not been performed. The website and CLI package feeds were refreshed successfully.
 
@@ -29,4 +29,6 @@ Both outputs passed independent osslsigncode checks for file integrity, signatur
 | CLI ZIP | `b17a0fe37fcbceccb7efd83751530a1acff1fa0c12f4c136922f7c2b9045e60f` |
 | CLI executable | `ded2d231a337bec0c8687215eeb3c3b862315c3333aad3c6b82d758dd303aa19` |
 
-The public MSI/CLI files, release notes and checksum manifest are being replaced. CLI package feeds and website mirrors are refreshed from the replacement bytes.
+The public MSI/CLI files, release notes and checksum manifest were replaced. CLI package refresh [48286523822](https://github.com/xfreebird/smartcard/actions/runs/48286523822) passed. The downloaded release files, embedded Chocolatey executable and package-repository ZIP match the signed outputs exactly. All 15 final payload digests match the release checksum file. Website deployment [48286972389](https://github.com/xfreebird/smartcard/actions/runs/48286972389) succeeded from master.
+
+Downloaded both website mirrors with cache revalidation and verified their full SHA-256 values against the signed local outputs. Canonical download URLs subsequently reported the current signed file sizes.
