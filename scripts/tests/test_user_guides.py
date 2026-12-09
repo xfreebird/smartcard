@@ -268,17 +268,10 @@ class CaptureAndroidExtrasTests(TempCase):
         for folder in ('values', 'values-en', 'values-ru'):
             root = ET.parse(self.tmp / f'android/app/src/main/res/{folder}/strings.xml').getroot()
             strings = {n.get('name'): ''.join(n.itertext()) for n in root}
-            labels.update(strings[key] for key in ('file_options', 'nav_browser', 'browser_open_in_app', 'browser_services',
-                                                    'browser_bookmark_add', 'browser_clear_data', 'browser_bookmark_manage'))
-        def screen(device):
-            # The embedded-browser entry appears only after scrolling the Browser workspace once.
-            scrolled = any(call[:3] == ['shell', 'input', 'swipe'] for call in device.calls)
-            visible = [label for label in sorted(labels) if scrolled or label not in open_labels]
-            return layout(*[(label.replace('&', '&amp;').replace('"', '&quot;'), '', '[10,10][30,30]') for label in visible])
-        open_labels = set()
-        for folder in ('values', 'values-en', 'values-ru'):
-            root = ET.parse(self.tmp / f'android/app/src/main/res/{folder}/strings.xml').getroot()
-            open_labels.update(''.join(n.itertext()) for n in root if n.get('name') == 'browser_open_in_app')
+            labels.update(strings[key] for key in ('file_options', 'browser_bookmarks', 'browser_bookmark_add',
+                                                    'browser_clear_data', 'browser_bookmark_manage'))
+        screen = layout(*[(label.replace('&', '&amp;').replace('"', '&quot;'), '', '[10,10][30,30]')
+                          for label in sorted(labels)])
         device = FakeAndroid(self, screen)
         with patch('subprocess.check_output', device), patch('time.sleep'):
             result = run('scripts/docs/capture-android-guide-extras.py', root=self.tmp)
@@ -286,7 +279,8 @@ class CaptureAndroidExtrasTests(TempCase):
         records = json.loads(evidence.read_text())['screenshots']
         self.assertEqual(len(records), 2 * 3 * 5)
         self.assertEqual(sum(r['file'].endswith('android-phone/en/format.png') for r in records), 1)
-        self.assertTrue(all(r['synthetic'] == (r['file'].endswith('/format.png')) for r in records))
+        self.assertTrue(all(r['synthetic'] for r in records))
+        self.assertTrue(any('browser-window' in args for args in device.calls))
         self.assertTrue((self.tmp / '.local/guide-layouts/android/android-tablet-ru-bookmarks.xml').is_file())
 
     def test_missing_controls_are_reported(self):
@@ -303,6 +297,6 @@ class CaptureAndroidExtrasTests(TempCase):
         evidence.write_text('{"screenshots": []}')
         no_browser = layout(*[(strings[key], '', '[1,1][9,9]') for key in ('file_options', 'nav_browser')])
         with patch('subprocess.check_output', FakeAndroid(self, no_browser)), patch('time.sleep'), \
-                self.assertRaisesRegex(RuntimeError, 'No embedded-browser entry'):
+                self.assertRaisesRegex(RuntimeError, 'Cannot find ' + strings['browser_bookmarks']):
             run('scripts/docs/capture-android-guide-extras.py', root=self.tmp)
 

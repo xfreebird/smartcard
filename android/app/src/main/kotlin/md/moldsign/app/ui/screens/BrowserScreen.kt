@@ -1,133 +1,278 @@
 package md.moldsign.app.ui.screens
 
-import md.moldsign.app.presentation.toCardWalletContent
-
-import md.moldsign.app.hostActivity
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import md.moldsign.app.presentation.MainViewModel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import md.moldsign.app.DemoMode
 import md.moldsign.app.R
-import md.moldsign.app.ui.components.CardWallet
-import md.moldsign.app.ui.theme.LocalStatusColors
-import md.moldsign.app.ui.theme.Tokens
+import md.moldsign.app.application.BookmarkUrl
+import md.moldsign.app.application.BrowserBookmark
+import md.moldsign.app.hostActivity
+import md.moldsign.app.infrastructure.BrowserBookmarksStore
+import md.moldsign.app.presentation.MainViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit) {
-    val running by vm.bridgeRunning.collectAsStateWithLifecycle()
-    val startupFailed by vm.bridgeStartupFailed.collectAsStateWithLifecycle()
-    val wallet by vm.status.collectAsStateWithLifecycle()
-    val useNfc by vm.browserNfc.enabled.collectAsStateWithLifecycle()
+fun BrowserScreen(vm: MainViewModel) {
     val context = LocalContext.current
-    val status = LocalStatusColors.current
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.setBridge(true) }
-    val captureIntent = context.hostActivity()?.intent
-    val captureBrowser = md.moldsign.app.DemoMode.screenshotCapture(captureIntent) && captureIntent?.getStringExtra("capture_dialog") == "browser-window"
-    var inAppBrowser by remember(captureBrowser) { mutableStateOf(captureBrowser) }
-    LaunchedEffect(vm.demoMode) { if (vm.demoMode) inAppBrowser = false }
-    if (inAppBrowser && !vm.demoMode) {
-        InAppBrowser(vm = vm, onClose = { inAppBrowser = false })
-        return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val running by vm.bridgeRunning.collectAsStateWithLifecycle()
+    val failed by vm.bridgeStartupFailed.collectAsStateWithLifecycle()
+    val defaults = PortalService.all.map {
+        BrowserBookmark("builtin:${it.url}", it.name ?: stringResource(it.titleResource!!), it.url, builtinImage = it.imageResource)
     }
+    val store = remember(defaults) { BrowserBookmarksStore(context, defaults) }
+    var bookmarks by remember(store, vm.demoMode) { mutableStateOf(if (vm.demoMode) defaults else store.load()) }
+    val prefs = remember { context.getSharedPreferences("browser-launcher", 0) }
+    var external by remember { mutableStateOf(prefs.getBoolean("external", false)) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    val intent = context.hostActivity()?.intent
+    val capture = DemoMode.screenshotCapture(intent) && intent?.getStringExtra("capture_dialog") == "browser-window"
+    var page by rememberSaveable { mutableStateOf(if (capture && !vm.demoMode) defaults.first().url else null) }
+    var revision by rememberSaveable { mutableIntStateOf(0) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExternal by rememberSaveable { mutableStateOf(false) }
+    var starting by rememberSaveable { mutableStateOf(false) }
+    var timeout by rememberSaveable { mutableStateOf(false) }
+    var externalError by remember { mutableStateOf(false) }
 
-    ScreenColumn(padding, fullWidth = true) {
-        if (!useNfc) CardWallet(
-            wallet.wallet.toCardWalletContent(),
-            selectionEnabled = !wallet.busy,
-            onSelect = vm::selectCard,
-            onReread = vm::rereadCards,
-            onAllowUsb = vm::requestUsbPermission,
-            onOpen = onOpenCard,
+    fun open(url: String, inExternal: Boolean) {
+        externalError = false
+        if (inExternal) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: ActivityNotFoundException) {
+                externalError = true
+            }
+        } else {
+            page = url
+            revision++
+        }
+    }
+    fun request(url: String, inExternal: Boolean) {
+        if (vm.demoMode) return
+        if (vm.bridgeRunning.value) open(url, inExternal)
+        else {
+            pending = url
+            pendingExternal = inExternal
+            timeout = false
+        }
+    }
+    fun start() {
+        timeout = false
+        vm.setBridge(true)
+        starting = true
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
+    fun askToStart() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else start()
+    }
+    // Only the HTTPS listener's readiness releases a pending navigation. Cancel/failure never opens a site.
+    LaunchedEffect(starting) {
+        if (starting) {
+            val ready = withTimeoutOrNull(20_000) {
+                combine(vm.bridgeRunning, vm.bridgeStartupFailed) { active, error -> active to error }
+                    .first { (active, error) -> active || error }.first
+            }
+            if (ready == true) lifecycle.withResumed {
+                if (vm.bridgeRunning.value) {
+                    val url = pending
+                    pending = null
+                    if (url != null) open(url, pendingExternal)
+                }
+            }
+            starting = false
+            timeout = ready == null
+        }
+    }
+    val setService: (Boolean) -> Unit = { enabled ->
+        if (enabled) askToStart() else {
+            pending = null
+            starting = false
+            timeout = false
+            vm.setBridge(false)
+        }
+    }
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.browser_start_service)) },
+            text = {
+                Column {
+                    Text(Uri.parse(pending).host.orEmpty())
+                    if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else if (failed || timeout) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                if (vm.bridgeRunning.value) { val url = pending; pending = null; if (url != null) open(url, pendingExternal) }
+                else askToStart()
+            }, enabled = !starting, modifier = Modifier.testTag("browser.startAndOpen")) { Text(stringResource(R.string.browser_start_and_open)) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
-        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().then(Gutter), verticalArrangement = Arrangement.spacedBy(Tokens.S4)) {
-            BrowserAuthenticationControls(vm, externalHint = true)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                shape = RoundedCornerShape(Tokens.RadiusCard),
-            ) {
-                val itemColors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ListItem(
-                    leadingContent = { Icon(Icons.Outlined.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    headlineContent = { Text(stringResource(R.string.bridge_toggle)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(if (startupFailed) R.string.browser_bridge_failed else if (running) R.string.bridge_on else R.string.bridge_off),
-                            color = if (startupFailed) MaterialTheme.colorScheme.error else if (running) status.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    }
+    val header: @Composable (String?, String?, (() -> Unit)?) -> Unit = { currentUrl, title, clearData ->
+        TopAppBar(
+            title = {
+                if (page != null) BrowserServiceSwitch(running, !starting && !vm.demoMode, compact = true, onChange = setService)
+                else Text(stringResource(R.string.nav_browser), Modifier.testTag("navigation.title"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            actions = {
+                BrowserAuthenticationControls(vm)
+                if (!vm.demoMode) BrowserBookmarkMenu(bookmarks, store, { bookmarks = store.load() },
+                    onVisit = { request(it, page == null && external) }, pageUrl = currentUrl, pageTitle = title,
+                    onHome = { page = null }, onClearData = clearData)
+            },
+        )
+    }
+    val opened = page
+    if (opened != null && !vm.demoMode) {
+        InAppBrowser(vm, opened, revision, onClose = { page = null }, header = header)
+    } else Column(Modifier.fillMaxSize()) {
+        header(null, null, null)
+        ScreenColumn(PaddingValues(0.dp)) {
+            Column(Modifier.fillMaxWidth().then(Gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BrowserServiceSwitch(running, !starting && !vm.demoMode, compact = false, onChange = setService)
+                if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (failed || timeout) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)
+                BrowserLaunchInputs(
+                    external = external,
+                    chooseExternal = { value ->
+                        external = value
+                        prefs.edit().putBoolean("external", value).apply()
                     },
-                    trailingContent = {
-                        Switch(
-                            checked = running,
-                            enabled = !vm.demoMode,
-                            onCheckedChange = { on ->
-                                if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    vm.setBridge(on)
+                    address = address,
+                    updateAddress = { address = it; invalid = false },
+                    enabled = !vm.demoMode,
+                    invalid = invalid,
+                    submit = {
+                        val url = BookmarkUrl.normalize(address)
+                        invalid = url == null
+                        if (url != null) request(url, external)
+                    },
+                )
+                if (externalError) Text(stringResource(R.string.browser_external_unavailable), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.browser_bookmarks), style = MaterialTheme.typography.titleMedium)
+                if (bookmarks.isEmpty()) Text(stringResource(R.string.browser_bookmark_empty))
+                bookmarks.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { item ->
+                            OutlinedCard(onClick = { request(item.url, external) }, enabled = !vm.demoMode,
+                                modifier = Modifier.weight(1f).testTag("browser.tile.${item.id}")) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    BookmarkImage(item)
+                                    Column {
+                                        Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(Uri.parse(item.url).host.orEmpty(), style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
-                            },
-                        )
-                    },
-                    colors = itemColors,
-                )
-                Text(
-                    stringResource(R.string.bridge_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Tokens.S4, end = Tokens.S4, bottom = Tokens.S4),
-                )
-            }
-            md.moldsign.app.ui.features.GovernmentDisclosureLink()
-            Button(onClick = { inAppBrowser = true }, enabled = !vm.demoMode, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.browser_open_in_app))
-            }
-            FilledTonalButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, "https://msign.gov.md".toUri())) },
-                enabled = !vm.demoMode,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_open_portal))
-                Spacer(Modifier.width(Tokens.S2))
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                md.moldsign.app.ui.features.GovernmentDisclosureLink()
             }
         }
+    }
+}
+
+@Composable
+private fun BrowserLaunchInputs(
+    external: Boolean, chooseExternal: (Boolean) -> Unit, address: String, updateAddress: (String) -> Unit,
+    enabled: Boolean, invalid: Boolean, submit: () -> Unit,
+) {
+    val destinationPicker: @Composable () -> Unit = {
+        SingleChoiceSegmentedButtonRow {
+            listOf(R.string.browser_in_app, R.string.browser_external).forEachIndexed { index, label ->
+                val choice = index == 1
+                SegmentedButton(
+                    selected = external == choice,
+                    onClick = { chooseExternal(choice) },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                    modifier = Modifier.testTag(if (choice) "browser.external" else "browser.embedded"),
+                ) { Text(stringResource(label)) }
+            }
+        }
+    }
+    val addressField: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedTextField(
+            value = address, onValueChange = updateAddress, singleLine = true,
+            placeholder = { Text(stringResource(R.string.browser_enter_address)) },
+            leadingIcon = { Icon(Icons.Outlined.Language, null) },
+            trailingIcon = {
+                IconButton(onClick = submit, enabled = enabled && address.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.browser_go))
+                }
+            },
+            enabled = enabled, isError = invalid,
+            supportingText = if (invalid) ({ Text(stringResource(R.string.browser_invalid_address)) }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { submit() }),
+            modifier = modifier.testTag("browser.address"),
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 560.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                addressField(Modifier.weight(1f))
+                destinationPicker()
+            }
+        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            destinationPicker()
+            addressField(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun BrowserServiceSwitch(running: Boolean, enabled: Boolean, compact: Boolean, onChange: (Boolean) -> Unit) {
+    val label = stringResource(R.string.browser_service)
+    Row((if (compact) Modifier else Modifier.fillMaxWidth()).toggleable(value = running, enabled = enabled,
+        role = Role.Switch, onValueChange = onChange).testTag("browser.service").padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, if (compact) Modifier.widthIn(max = 92.dp) else Modifier.weight(1f),
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Switch(checked = running, onCheckedChange = null, enabled = enabled)
     }
 }

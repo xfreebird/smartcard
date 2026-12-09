@@ -296,6 +296,30 @@
       "level": "ui-interaction",
       "execution": "compiled-local-runtime-blocked-automation-authentication-2026-11-12",
       "boundary": "Four XCTest methods; injected signing services and fictional cards. Native execution pending local administrator authentication."
+    },
+    "mac-browser": {
+      "path": "apple/Tests/InteractionUITests/MacBrowserUITests.swift",
+      "platforms": [
+        "macos"
+      ],
+      "level": "ui-interaction",
+      "execution": "compiled-locally-native-accessibility-journey-exercised-separately"
+    },
+    "ios-browser": {
+      "path": "apple/Tests/InteractionUITests/FloatingActionUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "passed-local-iphone-ipad-2026-12-09"
+    },
+    "windows-browser": {
+      "path": "windows/scripts/test-browser-bookmarks.ps1",
+      "platforms": [
+        "windows"
+      ],
+      "level": "ui-interaction",
+      "execution": "requires-interactive-windows-desktop"
     }
   },
   "journeys": [
@@ -751,22 +775,30 @@
       "platforms": [
         "macos",
         "ios",
-        "android"
+        "android",
+        "windows",
+        "linux"
       ],
       "goal": "Bookmarks and browser data",
       "suites": [
         "apple-batch",
+        "mac-browser",
+        "ios-browser",
         "android-app",
-        "apple-presentation"
+        "windows-core",
+        "windows-browser",
+        "linux-app"
       ],
-      "acceptance": "Valid edited URLs persist, invalid schemes are rejected, selected browser data clears.",
+      "acceptance": "MPass opens from its bundled tile. Each platform persists valid edits from a separate form and confirms removals. Embedded pages offer Save this page or Edit this bookmark. Clearing selected browser data preserves bookmarks on platforms with the cleanup control.",
       "edge_cases": [
-        "blank URL",
-        "unsafe scheme",
+        "blank address or unsafe scheme",
         "duplicate bookmark",
-        "cancel clear"
+        "empty library across relaunch",
+        "custom names and icon choices during default migration",
+        "stopped signing connection on Android and Windows",
+        "cancel remove or clear"
       ],
-      "runtime_check": "Exercise native bookmark forms, actual navigation and data removal in WebKit/WebView.",
+      "runtime_check": "Exercise opening, saving, editing and reopening a controlled page on embedded platforms. Exercise external navigation via the system launcher on Linux. Verify address editing and visible signing status at compact widths.",
       "coverage": "partial"
     },
     {

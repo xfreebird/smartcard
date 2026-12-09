@@ -159,9 +159,10 @@ class WorkflowContracts(unittest.TestCase):
 
     def test_lifecycle_suites_remain_in_commit_ci(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
-        for script in ('test-first-launch.ps1', 'test-demo-mode.ps1',
+        for script in ('test-first-launch.ps1', 'test-demo-mode.ps1', 'test-browser-bookmarks.ps1',
                        'test-card-page-scroll.ps1', 'test-insertion-helper.ps1'):
             self.assertIn(script, ci)
+        self.assertRegex(ci, r'windows/scripts/test-browser-bookmarks\.ps1[^\n]+-WebView')
         apple = (ROOT / 'apple/scripts/run-mock-ui-tests.sh').read_text()
         for suite in ('CardCarouselUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'):
             self.assertIn(suite, apple)

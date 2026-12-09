@@ -1,1 +1,1 @@
-Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul și navigare mai sigură în browserul integrat. Componente actualizate.
+Deschide MPass și alte site-uri din Favorite. Câmpul de adresă se află jos pe iPhone și sus pe iPad. Verifică starea NFC sau a cititorului lângă Marcaje și salvează sau editează pagina în timpul navigării.

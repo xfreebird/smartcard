@@ -13,5 +13,6 @@ struct PortalService: Identifiable {
         .init(id: "evo", name: "EVO", titleKey: nil, url: URL(string: "https://evo.gov.md/")!, imageName: "PortalService_evo"),
         .init(id: "evms", name: "eVMS", titleKey: nil, url: URL(string: "https://evms.md/")!, imageName: "PortalService_evms"),
         .init(id: "mpay", name: "MPay", titleKey: nil, url: URL(string: "https://mpay.gov.md/")!, imageName: "PortalService_mpay"),
+        .init(id: "mpass", name: "MPass", titleKey: nil, url: URL(string: "https://mpass.gov.md/")!, imageName: "PortalService_mpass"),
     ]
 }

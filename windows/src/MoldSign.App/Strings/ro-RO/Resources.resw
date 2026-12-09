@@ -418,4 +418,43 @@ eSemnBun</value></data>
   <data name="protect_card_public_key" xml:space="preserve"><value>Compatibilitate cu cheia publică a cardului</value></data>
   <data name="protect_card_public_key_help" xml:space="preserve"><value>Pentru carduri care permit decriptarea RSA, inclusiv cu un certificat destinat doar semnării. Distribuie certificatul public pentru ca alții să poată cripta fișiere pentru tine. Activează opțiunea pe ambele părți. Decriptarea necesită cardul corespunzător și PIN-ul său.</value></data>
   <data name="protect_export_public_certificate" xml:space="preserve"><value>Exportă certificatul public</value></data>
+  <data name="browser_home" xml:space="preserve"><value>Pagina de pornire</value></data>
+  <data name="browser_bookmarks" xml:space="preserve"><value>Marcaje</value></data>
+  <data name="browser_in_app" xml:space="preserve"><value>În aplicație</value></data>
+  <data name="browser_external" xml:space="preserve"><value>Browser extern</value></data>
+  <data name="browser_enter_address" xml:space="preserve"><value>Introdu sau lipește o adresă</value></data>
+  <data name="browser_save_page" xml:space="preserve"><value>Salvează această pagină</value></data>
+  <data name="browser_start_service" xml:space="preserve"><value>Pornești serviciul browserului?</value></data>
+  <data name="browser_start_and_open" xml:space="preserve"><value>Pornește și deschide</value></data>
+  <data name="browser_remove_bookmark" xml:space="preserve"><value>Ștergi marcajul?</value></data>
+  <data name="browser_edit_current" xml:space="preserve"><value>Editează acest marcaj</value></data>
+  <data name="browser_bookmark_duplicate" xml:space="preserve"><value>Această adresă este deja în marcaje.</value></data>
+  <data name="browser_website_icon" xml:space="preserve"><value>Pictograma site-ului</value></data>
+  <data name="browser_remove_confirm" xml:space="preserve"><value>Marcajul va fi șters din lista ta.</value></data>
+  <data name="ui_edit" xml:space="preserve"><value>Editează</value></data>
+  <data name="ui_browser" xml:space="preserve"><value>Browser</value></data>
+  <data name="ui_open" xml:space="preserve"><value>Deschide</value></data>
+  <data name="ui_enter_a_valid_web_address_https" xml:space="preserve"><value>Introdu o adresă web validă (https://).</value></data>
+  <data name="browser_bookmark_add" xml:space="preserve"><value>Adaugă marcaj</value></data>
+  <data name="browser_bookmark_manage" xml:space="preserve"><value>Gestionează marcajele</value></data>
+  <data name="browser_bookmark_title" xml:space="preserve"><value>Titlu</value></data>
+  <data name="browser_bookmark_icon" xml:space="preserve"><value>Pictogramă</value></data>
+  <data name="browser_bookmark_invalid" xml:space="preserve"><value>Introdu un titlu și o adresă HTTP sau HTTPS validă.</value></data>
+  <data name="browser_bookmark_empty" xml:space="preserve"><value>Nu ai marcaje salvate.</value></data>
+  <data name="browser_bookmark_save" xml:space="preserve"><value>Salvează</value></data>
+  <data name="browser_bookmark_icon_globe" xml:space="preserve"><value>Glob</value></data>
+  <data name="browser_bookmark_icon_bookmark" xml:space="preserve"><value>Marcaj</value></data>
+  <data name="browser_bookmark_icon_document" xml:space="preserve"><value>Document</value></data>
+  <data name="browser_bookmark_icon_person" xml:space="preserve"><value>Persoană</value></data>
+  <data name="browser_bookmark_icon_building" xml:space="preserve"><value>Instituție</value></data>
+  <data name="browser_bookmark_icon_star" xml:space="preserve"><value>Stea</value></data>
+  <data name="browser_bookmark_edit" xml:space="preserve"><value>Editează marcajul</value></data>
+  <data name="browser_back" xml:space="preserve"><value>Înapoi</value></data>
+  <data name="browser_forward" xml:space="preserve"><value>Înainte</value></data>
+  <data name="browser_reload" xml:space="preserve"><value>Reîncarcă</value></data>
+  <data name="browser_address" xml:space="preserve"><value>Adresa site-ului</value></data>
+  <data name="browser_go" xml:space="preserve"><value>Accesează</value></data>
+  <data name="browser_invalid_address" xml:space="preserve"><value>Introdu o adresă HTTP sau HTTPS validă</value></data>
+  <data name="browser_load_error" xml:space="preserve"><value>Pagina nu a putut fi încărcată. Verifică adresa și conexiunea.</value></data>
+  <data name="ui_remove" xml:space="preserve"><value>Șterge</value></data>
 </root>

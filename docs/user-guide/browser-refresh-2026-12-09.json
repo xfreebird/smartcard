@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-09",
+  "baseCommit": "226eb019bc58919ac03ef4176bd886bc2daf1cb3",
+  "workingTreeBuild": true,
+  "capture": "Native Debug windows with isolated test preferences and fictional card or empty reader state.",
+  "limits": "The images show the interface. They do not establish physical signing, identity lookup through a live proxy or an authenticated portal transaction.",
+  "builds": {
+    "macos": {
+      "configuration": "Standalone macOS Debug in a separately identified local QA app, 1000 × 690 pt window, 2× display.",
+      "executableSHA256": "826a80af50c9edd62cc02b2ebd54d691838455b601220469659c8152a0e79629",
+      "debugDylibSHA256": "545e7073db77cefa449be1610993ad3d525ecd88164f2b45fa5a3111257a6b15"
+    },
+    "iphone": {
+      "configuration": "iPhone 18 Pro / iOS 27.2 Simulator, Debug",
+      "executableSHA256": "72307d2846f4b168d7105ef580ba9f2e5a707cbfa98ceadb97a1550989fe5aa4",
+      "debugDylibSHA256": "e5b5ba8b43d67f7f7335a143baa8230d6ebe37f337feb53c0636da25b0642386"
+    },
+    "ipad": {
+      "configuration": "iPad mini / iPadOS 27.2 Simulator, Debug",
+      "executableSHA256": "72307d2846f4b168d7105ef580ba9f2e5a707cbfa98ceadb97a1550989fe5aa4",
+      "debugDylibSHA256": "e01ba4a025573dd99e50d4e101ed2ae1d45c0a37349373742a33d8d05cdd1637"
+    }
+  },
+  "assets": {
+    "website/static/img/guide/macos/en/browser.png": {
+      "locale": "en",
+      "width": 2224,
+      "height": 1604,
+      "sha256": "927422edd7a2854e89a66cca0ee26bb731cecd980318ee9f4b7e641f34b58a7b"
+    },
+    "website/static/img/guide/macos/ro/browser.png": {
+      "locale": "ro",
+      "width": 2224,
+      "height": 1604,
+      "sha256": "6b0876a50adee0c512c3a10e96b69eb0a24be1e87feaffd332dcff97d3c3d555"
+    },
+    "website/static/img/guide/macos/ru/browser.png": {
+      "locale": "ru",
+      "width": 2224,
+      "height": 1604,
+      "sha256": "175081c7060565d25626dad466b2a9f09eae006b2278e2ff000aebb5294e6ab3"
+    },
+    "website/static/img/guide/iphone/en/browser.png": {
+      "locale": "en",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "8b73a10124546e47988a2193610927229d586504921366a97f996289ec67cf50"
+    },
+    "website/static/img/guide/iphone/ro/browser.png": {
+      "locale": "ro",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "343eaa9c0e7eab3cbd5916b968b43a915d70885c327e56340774882936898651"
+    },
+    "website/static/img/guide/iphone/ru/browser.png": {
+      "locale": "ru",
+      "width": 1206,
+      "height": 2622,
+      "sha256": "a10cc9944ce910e579bde53ba70e31efaa3b60ec85622e3b20f0bb880c5215b9"
+    },
+    "website/static/img/guide/ipad/en/browser.png": {
+      "locale": "en",
+      "width": 1512,
+      "height": 2316,
+      "sha256": "be3d0d0f380fae3f1ace2e39bc7e75bcb88376b9e3a7470c45bffbe82359fa97"
+    },
+    "website/static/img/guide/ipad/ro/browser.png": {
+      "locale": "ro",
+      "width": 1512,
+      "height": 2316,
+      "sha256": "fa1875f271c26d8416ca6251179ee58a9c2086b77fc179acf3f7e28a6980e4a4"
+    },
+    "website/static/img/guide/ipad/ru/browser.png": {
+      "locale": "ru",
+      "width": 1512,
+      "height": 2316,
+      "sha256": "dc72ebc43d0c276c67b9b0e6bc9722e1f03662d88ef7ca0b300f0d3e979eae99"
+    }
+  }
+}

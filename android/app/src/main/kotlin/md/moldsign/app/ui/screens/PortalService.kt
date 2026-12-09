@@ -10,6 +10,7 @@ internal data class PortalService(val name: String?, val titleResource: Int?, va
             PortalService("EVO", null, "https://evo.gov.md/", R.drawable.portal_service_evo),
             PortalService("eVMS", null, "https://evms.md/", R.drawable.portal_service_evms),
             PortalService("MPay", null, "https://mpay.gov.md/", R.drawable.portal_service_mpay),
+            PortalService("MPass", null, "https://mpass.gov.md/", R.drawable.portal_service_mpass),
         )
     }
 }

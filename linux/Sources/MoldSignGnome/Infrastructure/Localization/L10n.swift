@@ -432,6 +432,31 @@ enum L10n {
         case protect_card_public_key
         case protect_card_public_key_help
         case protect_export_public_certificate
+        case browser_bookmarks
+        case browser_enter_address
+        case browser_remove_bookmark
+        case browser_bookmark_duplicate
+        case browser_website_icon
+        case browser_default_hint
+        case browser_address_label
+        case browser_bookmark_write_failed
+        case ui_browser
+        case ui_open
+        case ui_enter_a_valid_web_address_https
+        case browser_bookmark_add
+        case browser_bookmark_manage
+        case browser_bookmark_title
+        case browser_bookmark_icon
+        case browser_bookmark_invalid
+        case browser_bookmark_empty
+        case browser_bookmark_save
+        case browser_bookmark_icon_globe
+        case browser_bookmark_icon_bookmark
+        case browser_bookmark_icon_document
+        case browser_bookmark_icon_person
+        case browser_bookmark_icon_building
+        case browser_bookmark_icon_star
+        case browser_bookmark_edit
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -2585,6 +2610,131 @@ enum L10n {
     "en": "Export public certificate",
     "ro": "Exportă certificatul public",
     "ru": "Экспорт открытого сертификата"
+  },
+  "browser_bookmarks": {
+    "ro": "Marcaje",
+    "en": "Bookmarks",
+    "ru": "Закладки"
+  },
+  "browser_enter_address": {
+    "ro": "Introdu sau lipește o adresă",
+    "en": "Enter or paste an address",
+    "ru": "Введите или вставьте адрес"
+  },
+  "browser_remove_bookmark": {
+    "ro": "Ștergi marcajul?",
+    "en": "Remove bookmark?",
+    "ru": "Удалить закладку?"
+  },
+  "browser_bookmark_duplicate": {
+    "ro": "Această adresă este deja în marcaje.",
+    "en": "This address is already bookmarked.",
+    "ru": "Этот адрес уже есть в закладках."
+  },
+  "browser_website_icon": {
+    "ro": "Pictograma site-ului",
+    "en": "Website icon",
+    "ru": "Значок сайта"
+  },
+  "browser_default_hint": {
+    "ro": "Se deschide în browserul implicit",
+    "en": "Opens in your default browser",
+    "ru": "Открывается в браузере по умолчанию"
+  },
+  "browser_address_label": {
+    "ro": "Adresa site-ului",
+    "en": "Website address",
+    "ru": "Адрес сайта"
+  },
+  "browser_bookmark_write_failed": {
+    "ro": "Nu s-au putut salva marcajele.",
+    "en": "Could not save bookmarks.",
+    "ru": "Не удалось сохранить закладки."
+  },
+  "ui_browser": {
+    "ro": "Browser",
+    "en": "Browser",
+    "ru": "Браузер"
+  },
+  "ui_open": {
+    "ro": "Deschide",
+    "en": "Open",
+    "ru": "Открыть"
+  },
+  "ui_enter_a_valid_web_address_https": {
+    "ro": "Introdu o adresă web validă (https://).",
+    "en": "Enter a valid web address (https://).",
+    "ru": "Введите допустимый веб-адрес (https://)."
+  },
+  "browser_bookmark_add": {
+    "ro": "Adaugă marcaj",
+    "en": "Add bookmark",
+    "ru": "Добавить закладку"
+  },
+  "browser_bookmark_manage": {
+    "ro": "Gestionează marcajele",
+    "en": "Manage bookmarks",
+    "ru": "Управление закладками"
+  },
+  "browser_bookmark_title": {
+    "ro": "Titlu",
+    "en": "Title",
+    "ru": "Название"
+  },
+  "browser_bookmark_icon": {
+    "ro": "Pictogramă",
+    "en": "Icon",
+    "ru": "Значок"
+  },
+  "browser_bookmark_invalid": {
+    "ro": "Introdu un titlu și o adresă HTTP sau HTTPS validă.",
+    "en": "Enter a title and a valid HTTP or HTTPS address.",
+    "ru": "Укажите название и корректный адрес HTTP или HTTPS."
+  },
+  "browser_bookmark_empty": {
+    "ro": "Nu ai marcaje salvate.",
+    "en": "No saved bookmarks.",
+    "ru": "Нет сохранённых закладок."
+  },
+  "browser_bookmark_save": {
+    "ro": "Salvează",
+    "en": "Save",
+    "ru": "Сохранить"
+  },
+  "browser_bookmark_icon_globe": {
+    "ro": "Glob",
+    "en": "Globe",
+    "ru": "Глобус"
+  },
+  "browser_bookmark_icon_bookmark": {
+    "ro": "Marcaj",
+    "en": "Bookmark",
+    "ru": "Закладка"
+  },
+  "browser_bookmark_icon_document": {
+    "ro": "Document",
+    "en": "Document",
+    "ru": "Документ"
+  },
+  "browser_bookmark_icon_person": {
+    "ro": "Persoană",
+    "en": "Person",
+    "ru": "Человек"
+  },
+  "browser_bookmark_icon_building": {
+    "ro": "Instituție",
+    "en": "Building",
+    "ru": "Здание"
+  },
+  "browser_bookmark_icon_star": {
+    "ro": "Stea",
+    "en": "Star",
+    "ru": "Звезда"
+  },
+  "browser_bookmark_edit": {
+    "ro": "Editează marcajul",
+    "en": "Edit bookmark",
+    "ru": "Изменить закладку"
   }
 }
 """#.utf8)

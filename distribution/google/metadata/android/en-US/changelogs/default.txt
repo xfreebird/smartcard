@@ -1,1 +1,1 @@
-Smaller, faster app. NFC signing no longer lets the phone show an "app not supported" message for your card. Screens and the PIN dialog fit correctly between the system bars and above the keyboard. Security hardening and updated components.
+Open MPass and other bookmarks in the app or an external browser. Start the signing service when prompted. The top bar shows your NFC or card reader status, and a separate editor makes it easier to add and change bookmarks.

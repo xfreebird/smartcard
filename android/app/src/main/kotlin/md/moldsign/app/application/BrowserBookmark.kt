@@ -22,6 +22,18 @@ enum class BookmarkIcon(val key: String) {
 
 /** Accepts ordinary web addresses only. Credentials, scripts, files and malformed hostnames are rejected. */
 object BookmarkUrl {
+    /** Compare web origins canonically, retaining the exact case, query and fragment of each route. */
+    fun sameAddress(first: String, second: String): Boolean {
+        val left = normalize(first)?.let(::URI) ?: return false
+        val right = normalize(second)?.let(::URI) ?: return false
+        fun effectivePort(uri: URI): Int =
+            if (uri.port != -1) uri.port else if (uri.scheme.equals("https", ignoreCase = true)) 443 else 80
+        return left.scheme.equals(right.scheme, ignoreCase = true) &&
+            left.host.equals(right.host, ignoreCase = true) && effectivePort(left) == effectivePort(right) &&
+            left.rawPath.ifEmpty { "/" } == right.rawPath.ifEmpty { "/" } &&
+            left.rawQuery == right.rawQuery && left.rawFragment == right.rawFragment
+    }
+
     fun normalize(input: String): String? {
         val trimmed = input.trim()
         if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null

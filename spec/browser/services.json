@@ -22,5 +22,11 @@
     "title": "MPay",
     "url": "https://mpay.gov.md/",
     "icon": "mpay"
+  },
+  {
+    "id": "mpass",
+    "title": "MPass",
+    "url": "https://mpass.gov.md/",
+    "icon": "mpass"
   }
 ]

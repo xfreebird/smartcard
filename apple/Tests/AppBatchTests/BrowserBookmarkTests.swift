@@ -18,6 +18,39 @@ final class BrowserBookmarkTests: XCTestCase {
         XCTAssertNil(BrowserBookmark.make(title: "  ", address: "https://example.md", icon: "globe"))
     }
 
+    func testPageMatchingPreservesMeaningfulPathsQueriesAndFragments() throws {
+        let saved = try XCTUnwrap(BrowserBookmark.make(title: "MPass", address: "https://MPASS.GOV.MD:443", icon: "globe"))
+        XCTAssertTrue(saved.links(to: try XCTUnwrap(URL(string: "https://mpass.gov.md/"))))
+        for other in ["http://mpass.gov.md/", "https://mpass.gov.md/#/login", "https://mpass.gov.md/?lang=en",
+                      "https://mpass.gov.md/auth", "https://mpass.gov.md:444/"] {
+            XCTAssertFalse(saved.links(to: try XCTUnwrap(URL(string: other))))
+        }
+    }
+
+    func testMPassUpgradePreservesLocalAndCloudEditsAndRemovals() throws {
+        let suite = "md.esemnbun.qa.bookmarks.upgrade.\(UUID().uuidString)"
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let cloud = InMemoryCloudStore()
+        let mpass = try XCTUnwrap(BrowserBookmark.make(id: "mpass", title: "MPass", address: "mpass.gov.md/", icon: "globe"))
+        let custom = try XCTUnwrap(BrowserBookmark.make(id: "custom", title: "My site", address: "example.md/", icon: "star"))
+        for source in ["local", "cloud"] {
+            let key = "upgrade." + source
+            let old = try JSONEncoder().encode([custom])
+            if source == "local" { preferences.set(old, forKey: key) } else { cloud.set(old, forKey: key) }
+            let repository = BookmarkRepository(preferences: preferences, cloud: cloud, key: key)
+            XCTAssertEqual(repository.load(defaults: [mpass]), [custom, mpass])
+            repository.save([custom])
+            XCTAssertEqual(BookmarkRepository(preferences: preferences, cloud: cloud, key: key).load(defaults: [mpass]), [custom])
+        }
+        let alternative = try XCTUnwrap(BrowserBookmark.make(title: "My login", address: "https://MPASS.gov.md", icon: "person"))
+        for library in [[], [alternative]] {
+            let key = UUID().uuidString
+            cloud.set(try JSONEncoder().encode(library), forKey: key)
+            XCTAssertEqual(BookmarkRepository(preferences: preferences, cloud: cloud, key: key).load(defaults: [mpass]), library)
+        }
+    }
+
     func testSavedEditsAndEmptyListSurviveRelaunch() throws {
         let suite = "md.esemnbun.qa.bookmarks.\(UUID().uuidString)"
         let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))

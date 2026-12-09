@@ -1,0 +1,20 @@
+name: Prepare release bridge resource
+description: Install the distribution bridge identity into the packaging workspace
+inputs:
+  identity:
+    description: Base64-encoded PKCS#12 resource approved for inclusion in downloadable packages
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BRIDGE_RESOURCE: ${{ inputs.identity }}
+      run: |
+        set -euo pipefail
+        : "${BRIDGE_RESOURCE:?Release bridge identity is not configured}"
+        umask 077
+        target=swift/MoldSignKit/Resources/localhost.p12
+        mkdir -p swift/MoldSignKit/Resources
+        printf '%s' "$BRIDGE_RESOURCE" | openssl base64 -d -A > "$target"
+        test -s "$target"

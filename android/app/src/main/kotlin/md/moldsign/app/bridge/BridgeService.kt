@@ -280,7 +280,15 @@ class BridgeService : Service() {
 
         fun start(context: Context) {
             _startupFailed.value = false
-            ContextCompat.startForegroundService(context, Intent(context, BridgeService::class.java))
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, BridgeService::class.java))
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Foreground browser service start restricted", e)
+                _startupFailed.value = true
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Foreground browser service permission denied", e)
+                _startupFailed.value = true
+            }
         }
 
         // Lint's ImplicitSamInstance fires here by mistake: stopService matches the component, not the instance.

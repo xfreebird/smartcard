@@ -3,10 +3,23 @@ title: Servicii publice
 ---
 # Folosește cardul pe site-uri compatibile
 
-Aplicația oferă scurtături către servicii precum MSign și EVO. Acestea sunt operate separat și au propriile condiții.
+Deschide **Browser**, alege o dală sau introdu adresa unui site, apoi deschide pagina. Lista inițială include MSign, EVO, eVMS, MPay și [MPass](https://mpass.gov.md/).
 
-Pe dispozitivele mobile compatibile, poți utiliza browserul din aplicație sau conexiunea cu browserul extern, unde este disponibilă. Browserul integrat oferă adresă URL, navigare înainte/înapoi și ștergerea datelor. Unele pagini de autentificare cu cardul necesită afișarea versiunii desktop.
+## Salvează sau modifică un marcaj
 
-Pe Mac, atât ediția Mac App Store, cât și ediția independentă detectează cititoare USB compatibile și cardurile introduse și permit Browser-ul integrat și browserele externe compatibile. Lasă eSemnBun pornit pe același Mac, activează **Configurări → Conexiune cu browserul** și acordă permisiunea de rețea locală cerută de browser. Urmează [configurarea browserului pe Mac](./platforms/macos/browser.md).
+1. Când pagina este deschisă în eSemnBun, alege **Marcaje → Salvează această pagină**. Verifică titlul, adresa și pictograma, apoi alege **Salvează**. Pentru o pagină salvată apare **Editează acest marcaj**.
+2. Pentru a deschide alt site salvat, alege-l din **Marcaje**. **Pagina de pornire** te readuce la dale.
+3. **Gestionează marcajele** deschide lista. Alege **Adaugă marcaj** pentru o adresă nouă sau editează o intrare existentă. Confirmă ștergerea pentru a elimina un marcaj. Dacă folosești un browser extern, copiază adresa paginii și adaug-o în eSemnBun.
 
-Verifică adresa site-ului, identitatea și operația înainte de autorizare. Ștergerea cookie-urilor te poate deconecta de pe site-uri, fără să șteargă documentele sau PIN-urile salvate.
+## Alege unde se deschide site-ul
+
+| Dispozitiv | Utilizare |
+| --- | --- |
+| iPhone | Site-urile se deschid în eSemnBun. Apasă indicatorul NFC sau Cititor de carduri de lângă Marcaje pentru a schimba metoda sau a verifica un avertisment. Câmpul de adresă se află deasupra filelor aplicației. |
+| iPad și iPhone Duo deschis | Alege **În aplicație** sau **Alături de aplicație**. Pentru semnare în browserul extern, menține eSemnBun vizibilă lângă acesta. Adresa rămâne în bara de sus a browserului. |
+| Android | Alege **În aplicație** sau **Browser extern**. Comutatorul serviciului de browser controlează conexiunea separat. Când apare solicitarea, **Pornește și deschide** continuă către site-ul ales. |
+| macOS | Alege browserul integrat sau extern. Secțiunea Card din bara laterală afișează cititoarele și identitățile. Apasă **⌘L** pentru a selecta adresa în bara de instrumente de sus. |
+| Windows | Alege browserul integrat sau implicit. Dacă serviciul este oprit, **Pornește și deschide** îl pornește înainte de a deschide site-ul. Apasă **Ctrl+L** pentru a selecta adresa în bara de instrumente de sus. |
+| Linux | Site-urile se deschid în browserul implicit. Gestionează marcajele aplicației din Browser în eSemnBun. |
+
+Lasă eSemnBun pornită când semnezi dintr-un browser extern. Verifică adresa site-ului, identitatea și cererea înainte de autorizare. Pentru setările conexiunii, consultă [configurarea browserului pe Mac](./platforms/macos/browser.md).

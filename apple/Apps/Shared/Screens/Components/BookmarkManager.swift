@@ -2,193 +2,306 @@ import SwiftUI
 
 @MainActor @Observable
 final class BrowserBookmarks {
-    private let repository = BookmarkRepository(preferences: AppPreferencesStore.defaults)
-    private var applyingCloudChange = false
-    var items: [BrowserBookmark] {
-        didSet {
-            if !applyingCloudChange { repository.save(items) }
-        }
-    }
+    private let repository: BookmarkRepository
+    private(set) var items: [BrowserBookmark]
+
     init() {
+        let preferences = AppPreferencesStore.defaults
+        // Dedicated screenshot/test domains must never read or overwrite the user's iCloud library.
+        let cloud = preferences === UserDefaults.standard ? NSUbiquitousKeyValueStore.default : nil
+        repository = BookmarkRepository(preferences: preferences, cloud: cloud)
         items = repository.load(defaults: PortalService.all.map {
             BrowserBookmark(id: $0.id, title: $0.title, url: $0.url, icon: "globe", assetName: $0.imageName)
         })
-        repository.observeChanges { [weak self] synced in
-            guard let self, self.items != synced else { return }
-            self.applyingCloudChange = true
-            self.items = synced
-            self.applyingCloudChange = false
-        }
+        repository.observeChanges { [weak self] synced in self?.items = synced }
     }
+
+    func item(for url: URL?) -> BrowserBookmark? {
+        guard let url else { return nil }
+        return items.first { $0.links(to: url) }
+    }
+
     func save(_ item: BrowserBookmark) {
         if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = item }
         else { items.append(item) }
+        repository.save(items)
     }
-    func remove(_ item: BrowserBookmark) { items.removeAll { $0.id == item.id } }
+
+    func remove(_ item: BrowserBookmark) {
+        items.removeAll { $0.id == item.id }
+        repository.save(items)
+    }
 }
 
 struct BookmarkIcon: View {
     let bookmark: BrowserBookmark
+    var size: CGFloat = 20
+
     var body: some View {
-        if let asset = bookmark.assetName {
-            #if os(macOS)
-            Image(nsImage: menuImage(asset)).renderingMode(.original)
-            #else
-            Image(asset).resizable().renderingMode(.original).scaledToFit().frame(width: 20, height: 20)
-            #endif
-        } else {
-            Image(systemName: bookmark.symbol)
+        Group {
+            if let asset = bookmark.assetName {
+                Image(asset).renderingMode(.original).resizable().scaledToFit()
+            } else {
+                Image(systemName: bookmark.symbol).resizable().scaledToFit()
+                    .padding(size * 0.12).foregroundStyle(Color.accentColor)
+            }
         }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
-    #if os(macOS)
-    private func menuImage(_ asset: String) -> NSImage {
-        let image = (NSImage(named: asset)?.copy() as? NSImage) ?? NSImage(size: NSSize(width: 18, height: 18))
-        image.size = NSSize(width: 18, height: 18)
-        return image
-    }
-    #endif
 }
 
-/// One editor for macOS, iPhone and iPad. Deletions are local and never affect browser history.
-struct BookmarkManager: View {
+struct BookmarkTiles: View {
     let bookmarks: BrowserBookmarks
-    let currentURL: URL?
-    let currentTitle: String?
+    let open: (URL) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if bookmarks.items.isEmpty {
+            Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
+        } else {
+            let column = GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 120 : 70), spacing: 12)
+            LazyVGrid(columns: [column], alignment: .center, spacing: 22) {
+                ForEach(bookmarks.items) { item in
+                    Button { open(item.url) } label: {
+                        VStack(spacing: 7) {
+                            BookmarkIcon(bookmark: item, size: 64)
+                                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                            Text(item.title).font(.subheadline).multilineTextAlignment(.center)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        }
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.title)
+                    .accessibilityHint(item.url.host ?? item.url.absoluteString)
+                    .accessibilityIdentifier("browser.tile.\(item.id)")
+                }
+            }
+        }
+    }
+}
+
+enum BookmarkSheet: Identifiable {
+    case manage
+    case add(title: String?, url: URL?)
+    case edit(BrowserBookmark)
+
+    var id: String {
+        switch self {
+        case .manage: return "manage"
+        case .add: return "add"
+        case let .edit(item): return "edit.\(item.id)"
+        }
+    }
+}
+
+struct BookmarkMenuContent: View {
+    let bookmarks: BrowserBookmarks
+    let pageURL: URL?
+    let pageTitle: String?
+    let open: (URL) -> Void
+    let present: (BookmarkSheet) -> Void
+    let showHome: (() -> Void)?
+
+    var body: some View {
+        if let url = pageURL.flatMap({ BrowserBookmark.webURL($0.absoluteString) }) {
+            if let saved = bookmarks.item(for: url) {
+                Button { present(.edit(saved)) } label: {
+                    Label(L10n.text(.browser_edit_current), systemImage: "pencil")
+                }.accessibilityIdentifier("bookmark.editCurrent")
+            } else {
+                Button { present(.add(title: pageTitle, url: url)) } label: {
+                    Label(L10n.text(.browser_save_page), systemImage: "bookmark")
+                }.accessibilityIdentifier("bookmark.savePage")
+            }
+        } else {
+            Button { present(.add(title: nil, url: nil)) } label: {
+                Label(L10n.text(.browser_bookmark_add), systemImage: "plus")
+            }.accessibilityIdentifier("bookmark.add")
+        }
+        Divider()
+        ForEach(bookmarks.items) { item in
+            Button { open(item.url) } label: {
+                Label { Text(item.title) } icon: { BookmarkIcon(bookmark: item) }
+            }.accessibilityIdentifier("bookmark.open.\(item.id)")
+        }
+        Divider()
+        Button { present(.manage) } label: {
+            Label(L10n.text(.browser_bookmark_manage), systemImage: "list.bullet")
+        }.accessibilityIdentifier("bookmark.manage")
+        if let showHome {
+            Button(action: showHome) { Label(L10n.text(.browser_home), systemImage: "square.grid.2x2") }
+                .accessibilityIdentifier("browser.home")
+        }
+    }
+}
+
+struct BookmarkSheetView: View {
+    let route: BookmarkSheet
+    let bookmarks: BrowserBookmarks
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: BrowserBookmark?
-    @State private var title = ""
-    @State private var address = ""
-    @State private var icon = "globe"
+    @State private var nestedEditor: BookmarkSheet?
+
+    var body: some View {
+        switch route {
+        case .manage:
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text(L10n.text(.browser_bookmark_manage)).font(.title2.bold())
+                    Spacer()
+                    Button(L10n.text(.ui_done)) { dismiss() }
+                }
+                Button { nestedEditor = .add(title: nil, url: nil) } label: {
+                    Label(L10n.text(.browser_bookmark_add), systemImage: "plus")
+                }.accessibilityIdentifier("bookmark.add")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if bookmarks.items.isEmpty {
+                            Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
+                        }
+                        ForEach(bookmarks.items) { item in
+                            Button { nestedEditor = .edit(item) } label: {
+                                HStack(spacing: 12) {
+                                    BookmarkIcon(bookmark: item, size: 24)
+                                    VStack(alignment: .leading) {
+                                        Text(item.title).fontWeight(.medium)
+                                        Text(item.url.absoluteString).font(.caption).foregroundStyle(.secondary)
+                                            .lineLimit(1).truncationMode(.middle)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "pencil").foregroundStyle(.secondary)
+                                }.frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("bookmark.edit.\(item.id)")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(20)
+            #if os(macOS)
+            .frame(minWidth: 400, idealWidth: 480, minHeight: 320, idealHeight: 440)
+            #endif
+            .sheet(item: $nestedEditor) { BookmarkSheetView(route: $0, bookmarks: bookmarks).appPreferences() }
+        case let .add(title, url):
+            BookmarkEditor(bookmarks: bookmarks, title: title, url: url, existing: nil)
+        case let .edit(item):
+            BookmarkEditor(bookmarks: bookmarks, title: item.title, url: item.url, existing: item)
+        }
+    }
+}
+
+private struct BookmarkEditor: View {
+    let bookmarks: BrowserBookmarks
+    let existing: BrowserBookmark?
+    let websiteAsset: String?
+    let itemID: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var address: String
+    @State private var icon: String
     @State private var selectedAsset: String?
+    @State private var confirmRemoval = false
+
+    init(bookmarks: BrowserBookmarks, title: String?, url: URL?, existing: BrowserBookmark?) {
+        self.bookmarks = bookmarks
+        self.existing = existing
+        itemID = existing?.id ?? UUID().uuidString
+        let asset = existing?.assetName ?? PortalService.all.first { $0.url.host == url?.host }?.imageName
+        websiteAsset = asset
+        let name = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        _title = State(initialValue: name.isEmpty ? url?.host ?? "" : name)
+        _address = State(initialValue: url?.absoluteString ?? "")
+        _icon = State(initialValue: existing?.icon ?? "globe")
+        _selectedAsset = State(initialValue: existing == nil ? asset : existing?.assetName)
+    }
 
     private var candidate: BrowserBookmark? {
-        BrowserBookmark.make(id: editing?.id ?? UUID().uuidString, title: title, address: address, icon: icon)
+        guard var item = BrowserBookmark.make(id: itemID, title: title, address: address, icon: icon) else { return nil }
+        item.assetName = selectedAsset
+        return item
+    }
+
+    private var duplicate: Bool {
+        guard let candidate else { return false }
+        return bookmarks.items.contains { $0.id != candidate.id && $0.links(to: candidate.url) }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(L10n.text(.browser_bookmark_manage)).font(.title2.bold())
-                Spacer()
-                Button(L10n.text(.ui_done)) { dismiss() }
-                    .nativeButtonStyle(.automatic)
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L10n.text(existing == nil ? .browser_bookmark_add : .browser_bookmark_edit)).font(.title2.bold())
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    bookmarkRows
-                    Divider()
-                    editorFields
-                }
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField(L10n.text(.browser_bookmark_title), text: $title).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("bookmark.title")
+                    TextField(L10n.text(.browser_enter_address), text: $address).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("bookmark.url")
+                        #if os(iOS)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        #endif
+                    Text(L10n.text(.browser_bookmark_icon)).font(.callout)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 52))], alignment: .leading) {
+                        if let asset = websiteAsset {
+                            iconButton(label: L10n.text(.browser_website_icon), selected: selectedAsset != nil) {
+                                selectedAsset = asset
+                            } image: { Image(asset).renderingMode(.original).resizable().scaledToFit().frame(width: 23, height: 23) }
+                        }
+                        ForEach(BrowserBookmark.icons, id: \.self) { value in
+                            iconButton(label: iconTitle(value), selected: icon == value && selectedAsset == nil) {
+                                icon = value
+                                selectedAsset = nil
+                            } image: { Image(systemName: BrowserBookmark.symbol(for: value)) }
+                        }
+                    }
+                    if duplicate {
+                        Text(L10n.text(.browser_bookmark_duplicate)).font(.callout).foregroundStyle(.secondary)
+                    } else if candidate == nil && (!title.isEmpty || !address.isEmpty) {
+                        Text(L10n.text(.browser_bookmark_invalid)).font(.callout).foregroundStyle(.secondary)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Button(L10n.text(.browser_bookmark_add)) { reset() }
-                    .nativeButtonStyle(.automatic)
-                Spacer()
-                Button(L10n.text(.browser_bookmark_save)) {
-                    guard var item = candidate else { return }
-                    item.assetName = selectedAsset
-                    bookmarks.save(item)
-                    reset()
+                if let existing {
+                    Button(role: .destructive) { confirmRemoval = true } label: { Image(systemName: "trash") }
+                        .accessibilityLabel(L10n.text(.ui_delete))
+                        .accessibilityIdentifier("bookmark.remove")
+                        .alert(L10n.text(.browser_remove_bookmark), isPresented: $confirmRemoval) {
+                            Button(L10n.text(.ui_delete), role: .destructive) { bookmarks.remove(existing); dismiss() }
+                            Button(L10n.text(.ui_cancel), role: .cancel) {}
+                        } message: { Text(existing.title) }
                 }
-                .nativeButtonStyle(.prominent)
-                .disabled(candidate == nil)
+                Spacer()
+                Button(L10n.text(.ui_cancel)) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text(.browser_bookmark_save)) {
+                    guard let candidate, !duplicate else { return }
+                    bookmarks.save(candidate)
+                    dismiss()
+                }
+                .nativeButtonStyle(.prominent).keyboardShortcut(.defaultAction)
+                .disabled(candidate == nil || duplicate)
                 .accessibilityIdentifier("bookmark.save")
             }
         }
-        .padding(24)
+        .padding(20)
         #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 540, minHeight: 520, idealHeight: 600)
+        .frame(minWidth: 390, idealWidth: 460, minHeight: 285, idealHeight: 340)
         #else
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
         #endif
-        .onAppear { reset() }
     }
 
-    private var bookmarkRows: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if bookmarks.items.isEmpty {
-                Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
-            }
-            ForEach(bookmarks.items) { item in
-                HStack(spacing: 12) {
-                    Button { edit(item) } label: {
-                        HStack(spacing: 12) {
-                            BookmarkIcon(bookmark: item).frame(width: 24)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(item.title).fontWeight(.medium)
-                                Text(item.url.absoluteString).font(.callout).foregroundStyle(.secondary)
-                                    .lineLimit(2).truncationMode(.middle)
-                            }
-                            Spacer(minLength: 0)
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    Button(role: .destructive) {
-                        bookmarks.remove(item)
-                        if editing?.id == item.id { reset() }
-                    } label: { Image(systemName: "trash").frame(minWidth: 44, minHeight: 44) }
-                        .nativeButtonStyle(.borderless)
-                        .accessibilityLabel("\(L10n.text(.ui_delete)): \(item.title)")
-                }.padding(.vertical, 4)
-            }
-        }.frame(maxWidth: .infinity)
+    private func iconButton<Content: View>(label: String, selected: Bool, action: @escaping () -> Void,
+                                          @ViewBuilder image: () -> Content) -> some View {
+        Button(action: action) {
+            image().font(.title3).frame(width: 44, height: 44)
+                .background(selected ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Color.accentColor : Color.clear))
+        }.buttonStyle(.plain).help(label).accessibilityLabel(label).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var editorFields: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.text(editing == nil ? .browser_bookmark_add : .browser_bookmark_edit)).font(.headline)
-            TextField(L10n.text(.browser_bookmark_title), text: $title).textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("bookmark.title")
-            TextField(L10n.text(.ui_https_example_md), text: $address).textFieldStyle(.roundedBorder)
-                .accessibilityLabel(L10n.text(.ui_open_an_address))
-                .accessibilityIdentifier("bookmark.url")
-                #if os(iOS)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                #endif
-            Text(L10n.text(.browser_bookmark_icon)).font(.callout)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { iconChoices }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) { iconChoices }
-            }
-            if candidate == nil && (!title.isEmpty || !address.isEmpty) {
-                Text(L10n.text(.browser_bookmark_invalid)).font(.callout).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var iconChoices: some View {
-        ForEach(BrowserBookmark.icons, id: \.self) { value in
-            Button {
-                icon = value
-                selectedAsset = nil
-            } label: {
-                Image(systemName: BrowserBookmark.symbol(for: value))
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-                    .background(icon == value && selectedAsset == nil ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08),
-                                in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(icon == value && selectedAsset == nil ? Color.accentColor : Color.clear, lineWidth: 2))
-            }
-            .buttonStyle(.plain)
-            .help(iconTitle(value))
-            .accessibilityLabel(iconTitle(value))
-            .accessibilityAddTraits(icon == value && selectedAsset == nil ? .isSelected : [])
-        }
-    }
-
-    private func reset() {
-        editing = nil
-        title = currentTitle ?? currentURL?.host ?? ""
-        address = currentURL?.absoluteString ?? ""
-        icon = "globe"
-        selectedAsset = nil
-    }
-    private func edit(_ item: BrowserBookmark) {
-        editing = item
-        title = item.title
-        address = item.url.absoluteString
-        icon = item.icon
-        selectedAsset = item.assetName
-    }
     private func iconTitle(_ icon: String) -> String {
         switch icon {
         case "bookmark": return L10n.text(.browser_bookmark_icon_bookmark)

@@ -8,7 +8,7 @@ import MoldSignKit
 /// AdwToolbarView
 ///  ├─ top:    AdwHeaderBar [re-read cards | AdwViewSwitcher | primary menu]
 ///  ├─ top:    AdwBanner (browser bridge could not bind its ports)
-///  ├─ content AdwToastOverlay → AdwViewStack: Semnează · Verifică · Activitate · Card
+///  ├─ content AdwToastOverlay → AdwViewStack: Sign · Verify · Documents · Browser
 ///  └─ bottom: AdwViewSwitcherBar (revealed on narrow windows by an AdwBreakpoint)
 /// ```
 ///
@@ -26,6 +26,7 @@ final class MainWindow {
     let signPage: SignPage
     let verifyPage: VerifyPage
     let activityPage: ActivityPage
+    let browserPage: BrowserPage
 
     init(app: UnsafeMutablePointer<AdwApplication>, controller: AppController) {
         self.controller = controller
@@ -43,12 +44,16 @@ final class MainWindow {
         verifyPage = VerifyPage(controller: controller, window: parent)
         activityPage = ActivityPage(controller: controller, window: parent)
 
+        let library = BrowserBookmarks(storageURL: controller.isDemo ? nil : Store.bookmarksURL)
+        browserPage = BrowserPage(bookmarks: library, window: parent, canLaunch: !controller.isDemo)
+
         stack = OpaquePointer(adw_view_stack_new()!)
         adw_view_stack_set_hhomogeneous(stack, 0)
         let pages: [(Widget, String, String, String)] = [
             (signPage.root, "sign", L10n.text(.ui_sign), "document-edit-symbolic"),
             (verifyPage.root, "verify", L10n.text(.ui_verify), "security-high-symbolic"),
             (activityPage.root, "activity", L10n.text(.ui_activity), "folder-documents-symbolic"),
+            (browserPage.root, "browser", L10n.text(.ui_browser), "web-browser-symbolic"),
         ]
         for (widget, name, title, icon) in pages {
             adw_view_stack_add_titled_with_icon(stack, widget, name, title, icon)
@@ -83,6 +88,12 @@ final class MainWindow {
         gtk_widget_set_tooltip_text(menuButton, L10n.text(.ui_main_menu))
         setAccessibleLabel(menuButton, L10n.text(.ui_main_menu))
         adw_header_bar_pack_end(header.opaque, menuButton)
+        adw_header_bar_pack_end(header.opaque, browserPage.menuButton)
+        let bookmarkMenu = browserPage.menuButton
+        setVisible(bookmarkMenu, false)
+        onSignal(stack, "notify::visible-child-name") { _ in
+            setVisible(bookmarkMenu, adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } == "browser")
+        }
         // docs/10 §0.2: re-read is a card context-menu action plus a small toolbar button
         let reread = iconButton("view-refresh-symbolic", tooltip: L10n.text(.ui_read_the_cards_again)) { controller.retryCard() }
         adw_header_bar_pack_start(header.opaque, reread)
@@ -124,7 +135,11 @@ final class MainWindow {
 
         windowRef = window
         onSignal(banner, "button-clicked") { [weak self] in self?.bannerAction?() }
-        controller.observe { [weak self] in self?.renderBanner() }
+        controller.observe { [weak self] in
+            guard let self else { return }
+            self.renderBanner()
+            self.browserPage.readerStatus.update(self.controller.statusLight)
+        }
     }
 
     var visiblePage: String {

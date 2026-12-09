@@ -463,3 +463,26 @@ CLI payload and an `esemnbun.exe` execution alias; Store installation/alias beha
 validation of the resulting signed package. See [`spec/mcp.md`](../spec/mcp.md) for schemas and
 privacy limits. No physical-card, Credential Manager ACL or 1Password authentication validation
 is implied by the simulated-card suite.
+
+## Browser
+
+Open **Browser** in the navigation pane. The compact **In app / External browser** choice applies to both
+the address field and bookmark tiles. One address field stays in the navigation bar on the launcher and
+open pages. Press **Ctrl+L** to select it and **Enter** to open the address. In-app pages use Microsoft Edge WebView2 and a per-user web
+profile. An external launch opens the Windows default browser. If the local signing connection is off,
+**Start and open** waits for its HTTPS listener before opening the selected address. The existing
+Settings switch controls the connection independently of the page.
+
+The bookmark button on the launcher offers **Add bookmark** and **Manage bookmarks**. On an embedded
+page it also lists saved sites and offers **Save this page** or **Edit this bookmark** for the current URL.
+Add and Edit use separate forms from the management list. To save a page from an external browser,
+copy its URL, return to the app and choose **Add bookmark**. The installed portals and artwork come
+from `spec/browser`, including MPass. Custom names, URLs and icons are saved in
+`browser-bookmarks.json` beside the Windows app preferences. WebView2 uses its own `BrowserProfile`
+directory there. Web content accesses signing through the existing origin-checked loopback protocol.
+
+For native UI automation, run `windows/scripts/test-browser-bookmarks.ps1 -App <Debug-exe> -Output <folder>`
+in a signed-in Windows desktop session. The script uses an isolated profile and exercises both launch
+cancellations and bookmark editing. Add `-WebView` to exercise the navigation bar, HTTPS service startup,
+and saving a local fixture page with the installed WebView2 runtime and bundled bridge identity. The
+fixture does not use a real card or request a signature.

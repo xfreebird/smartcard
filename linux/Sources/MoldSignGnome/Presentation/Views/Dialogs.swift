@@ -135,10 +135,11 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
 
 // MARK: - Confirmation (stored PIN: the consent step before a local signature)
 
-func presentConfirmDialog(parent: Widget, heading: String, body: String, action: String, defaultApprove: Bool = true, completion: @escaping (Bool) -> Void) {
+func presentConfirmDialog(parent: Widget, heading: String, body: String, action: String, defaultApprove: Bool = true,
+                          destructive: Bool = false, completion: @escaping (Bool) -> Void) {
     let dialog = alert(heading: heading, body: body)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
-    addResponse(dialog, "ok", action, ADW_RESPONSE_SUGGESTED)
+    addResponse(dialog, "ok", action, destructive ? ADW_RESPONSE_DESTRUCTIVE : ADW_RESPONSE_SUGGESTED)
     adw_alert_dialog_set_default_response(dialog.cast(), defaultApprove ? "ok" : "cancel")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     onResponse(dialog) { completion($0 == "ok") }

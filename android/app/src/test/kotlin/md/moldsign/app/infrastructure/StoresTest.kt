@@ -42,6 +42,8 @@ class StoresTest {
         assertFalse(store.addOrUpdate(null, "  ", "https://example.md", BookmarkIcon.Star, false))
         assertFalse(store.addOrUpdate(null, "Bad", "javascript:alert(1)", BookmarkIcon.Star, false))
         assertTrue(store.addOrUpdate(null, " Example ", "example.md", BookmarkIcon.Star, false))
+        assertFalse(store.addOrUpdate(null, "Another name", "https://example.md/", BookmarkIcon.Person, false))
+        assertFalse(store.addOrUpdate(builtin, "Replaced", "https://EXAMPLE.md", BookmarkIcon.Globe, false))
         val added = store.load().last()
         assertEquals("Example", added.title)
         assertEquals("https://example.md", added.url)
@@ -53,6 +55,24 @@ class StoresTest {
         assertTrue("an emptied list stays empty", BrowserBookmarksStore(app, listOf(builtin)).load().isEmpty())
         app.getSharedPreferences("browser-bookmarks", 0).edit().putString("items", "not json").commit()
         assertEquals(listOf(builtin), BrowserBookmarksStore(app, listOf(builtin)).load())
+    }
+
+    @Test fun mpassUpgradePreservesCustomEntriesEmptyListsAndSubsequentRemoval() {
+        val old = BrowserBookmark("builtin:https://msign.gov.md/", "MSign", "https://msign.gov.md/", builtinImage = 1)
+        val mpass = BrowserBookmark("builtin:https://mpass.gov.md/", "MPass", "https://mpass.gov.md/", builtinImage = 2)
+        val previous = BrowserBookmarksStore(app, listOf(old))
+        val upgraded = BrowserBookmarksStore(app, listOf(old, mpass))
+        assertTrue(previous.addOrUpdate(null, "Mine", "example.org", BookmarkIcon.Star, false))
+        assertEquals(listOf("MSign", "Mine", "MPass"), upgraded.load().map { it.title })
+        assertEquals(2, upgraded.load().last().builtinImage)
+        upgraded.remove(mpass)
+        assertEquals(listOf("MSign", "Mine"), upgraded.load().map { it.title })
+        app.getSharedPreferences("browser-bookmarks", 0).edit().clear().commit()
+        assertTrue(previous.addOrUpdate(null, "My login", "https://MPass.gov.md", BookmarkIcon.Person, false))
+        assertEquals(listOf("MSign", "My login"), upgraded.load().map { it.title })
+        app.getSharedPreferences("browser-bookmarks", 0).edit().clear().commit()
+        previous.remove(old)
+        assertTrue(upgraded.load().isEmpty())
     }
 
     @Test fun activityHistoryPersistsAndPrunesUnreachableDocuments() {

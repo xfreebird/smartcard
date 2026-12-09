@@ -34,6 +34,10 @@ install_gui() {
   for font_file in "$repo/swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/"*; do
     install -Dm644 "$font_file" "$root/share/moldsign/PDFStamp/$(basename "$font_file")"
   done
+  install -Dm644 "$repo/spec/browser/services.json" "$root/share/moldsign/browser/services.json"
+  for icon_file in "$repo/spec/browser/icons/"*.png; do
+    install -Dm644 "$icon_file" "$root/share/moldsign/browser/icons/$(basename "$icon_file")"
+  done
   install -Dm755 "$gui_bin" "$root/bin/esemnbun-gnome"
   install -Dm644 "$repo/linux/data/md.moldsign.MoldSign.desktop" "$root/share/applications/md.moldsign.MoldSign.desktop"
   install -Dm644 "$repo/linux/data/md.moldsign.MoldSign.metainfo.xml" "$root/share/metainfo/md.moldsign.MoldSign.metainfo.xml"

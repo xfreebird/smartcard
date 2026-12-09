@@ -1,6 +1,7 @@
 """Shared catalog exporters: generated resources, drift detection and validation failures."""
 from contextlib import redirect_stderr, redirect_stdout
 import io
+import hashlib
 import json
 import re
 from unittest.mock import patch
@@ -140,6 +141,26 @@ class BrowserExportTests(TempCase):
             [{'id': 'a', 'title': 'A', 'url': 'https://user:secret@example.md/', 'icon': 'evo'}]))
         with self.assertRaises(AssertionError):
             run('scripts/export-browser-services.py', root=self.tmp)
+
+    def test_builtin_mpass_and_original_website_icons(self):
+        browser = REPO / 'spec/browser'
+        services = json.loads((browser / 'services.json').read_text())
+        sources = json.loads((browser / 'icons/sources.json').read_text())
+        mpass = [item for item in services if item['url'] == 'https://mpass.gov.md/']
+        self.assertEqual(mpass, [{'id': 'mpass', 'title': 'MPass',
+                                  'url': 'https://mpass.gov.md/', 'icon': 'mpass'}])
+        self.assertEqual(sources['mpass']['url'], 'https://mpass.gov.md/favicon-96x96.png')
+        for item in services:
+            icon = item['icon']
+            with self.subTest(icon=icon):
+                data = (browser / 'icons' / f'{icon}.png').read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), sources[icon]['pngSha256'])
+                imageset = REPO / f'apple/Apps/Shared/Resources/PortalServices.xcassets/PortalService_{icon}.imageset'
+                metadata = json.loads((imageset / 'Contents.json').read_text())
+                self.assertEqual(metadata['properties']['template-rendering-intent'], 'original')
+                self.assertEqual((imageset / metadata['images'][0]['filename']).read_bytes(), data)
+                drawable = REPO / f'android/app/src/main/res/drawable-nodpi/portal_service_{icon}.png'
+                self.assertEqual(drawable.read_bytes(), data)
 
 
 class StoreMetadataTests(TempCase):

@@ -1,4 +1,5 @@
 import XCTest
+import Network
 
 extension XCUIElement {
     /// Avoid XCTest's first polling delay when the control is already present.
@@ -151,3 +152,27 @@ extension XCUIApplication {
     }
 }
 #endif
+
+extension XCTestCase {
+    func localBookmarkFixtureURL() throws -> String {
+        // Serve one local document so CI exercises a real WKWebView without contacting a portal.
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        let ready = expectation(description: "Local bookmark fixture is ready")
+        let queue = DispatchQueue(label: "md.esemnbun.qa.bookmark-page")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, _ in
+                let html = "<html><title>Bookmark fixture</title><body><h1>Local bookmark fixture</h1></body></html>"
+                let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
+                connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        wait(for: [ready], timeout: 10)
+        addTeardownBlock { listener.cancel() }
+        return "http://127.0.0.1:\(try XCTUnwrap(listener.port).rawValue)/saved-page"
+    }
+}

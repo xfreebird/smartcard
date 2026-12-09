@@ -15,9 +15,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebStorage
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Delete
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -25,25 +22,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import md.moldsign.app.R
 import md.moldsign.app.application.BookmarkUrl
-import md.moldsign.app.application.BrowserBookmark
-import md.moldsign.app.infrastructure.BrowserBookmarksStore
+import md.moldsign.app.infrastructure.PortalBrowserProxy
 import java.util.Locale
 
 private const val DESKTOP_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -53,11 +46,22 @@ private val desktopLoginHosts = setOf("mpass.gov.md", "testmpass.gov.md", "mpass
 private fun needsDesktopLogin(url: String): Boolean =
     Uri.parse(url).host?.lowercase(Locale.ROOT) in desktopLoginHosts
 
-private fun browserUrl(input: String): String? = BookmarkUrl.normalize(input)
-
 @Composable
-fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> Unit) {
+internal fun InAppBrowser(
+    vm: md.moldsign.app.presentation.MainViewModel,
+    initialUrl: String, navigationRevision: Int,
+    onClose: () -> Unit, header: @Composable (String?, String?, (() -> Unit)?) -> Unit,
+) {
     val context = LocalContext.current
+    val proxyReady by produceState(false, context.applicationContext) {
+        PortalBrowserProxy.prepare(context)
+        value = true
+    }
+    if (!proxyReady) {
+        BackHandler(onBack = onClose)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return
+    }
     val nfcCard by vm.browserNfc.certificate.collectAsState()
     val nfcEnabled by vm.browserNfc.enabled.collectAsState()
     DisposableEffect(vm) {
@@ -68,26 +72,15 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
     val language = (0 until locales.size()).asSequence().mapNotNull { locales[it]?.language }
         .firstOrNull { it in setOf("ro", "en", "ru") } ?: "ro"
     val languageHeaders = remember(language) { mapOf("Accept-Language" to language) }
-    var address by remember { mutableStateOf("https://msign.gov.md/#/") }
-    var servicesExpanded by remember { mutableStateOf(false) }
-    val defaultBookmarks = PortalService.all.map { service ->
-        BrowserBookmark("builtin:${service.url}", service.name ?: stringResource(service.titleResource!!),
-            service.url, builtinImage = service.imageResource)
-    }
-    val bookmarkStore = remember(context.applicationContext, defaultBookmarks) {
-        BrowserBookmarksStore(context, defaultBookmarks)
-    }
-    var bookmarks by remember(bookmarkStore) { mutableStateOf(bookmarkStore.load()) }
-    var showingBookmarkManager by remember { mutableStateOf(false) }
-    var showingBookmarkEditor by remember { mutableStateOf(false) }
-    var editingBookmark by remember { mutableStateOf<BrowserBookmark?>(null) }
+    var address by rememberSaveable { mutableStateOf(initialUrl) }
+    var title by remember { mutableStateOf<String?>(null) }
+    var lastNavigation by remember { mutableIntStateOf(navigationRevision) }
     var showingDataReset by remember { mutableStateOf(false) }
     var clearCache by remember { mutableStateOf(true) }
     var clearCookies by remember { mutableStateOf(true) }
     var clearHistory by remember { mutableStateOf(true) }
     var clearingData by remember { mutableStateOf(false) }
     var browserGeneration by remember { mutableIntStateOf(0) }
-    var invalidAddress by remember { mutableStateOf(false) }
     var canBack by remember { mutableStateOf(false) }
     var canForward by remember { mutableStateOf(false) }
     var desktopLogin by remember { mutableStateOf(false) }
@@ -139,6 +132,9 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
             settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webChromeClient = object : WebChromeClient() {
+                override fun onReceivedTitle(view: WebView, pageTitle: String?) {
+                    if (uploadView[0] === view) title = pageTitle
+                }
                 override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>,
                                                params: FileChooserParams): Boolean {
                     fileCallback?.onReceiveValue(null)
@@ -189,7 +185,7 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
                     desktopLogin = needsDesktopLogin(url)
                     loadFailed = false
                     address = url
-                    invalidAddress = false
+                    title = null
                     canBack = view.canGoBack()
                     canForward = view.canGoForward()
                 }
@@ -218,6 +214,7 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
                         uploadGeneration[0] = -1
                     }
                     address = url
+                    title = view.title
                     canBack = view.canGoBack()
                     canForward = view.canGoForward()
                 }
@@ -236,11 +233,10 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
         }
     }
     BackHandler { if (webView.canGoBack()) webView.goBack() else onClose() }
-    fun navigate() {
-        val url = browserUrl(address)
-        invalidAddress = url == null
-        if (url != null) {
-            webView.loadUrl(url, languageHeaders)
+    LaunchedEffect(navigationRevision, webView) {
+        if (lastNavigation != navigationRevision) {
+            lastNavigation = navigationRevision
+            webView.loadUrl(initialUrl, languageHeaders)
         }
     }
     fun resetBrowsingData() {
@@ -260,7 +256,7 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
                 canBack = false
                 canForward = false
                 desktopLogin = false
-                invalidAddress = false
+                title = null
                 loadFailed = false
                 browserGeneration++
             }
@@ -274,27 +270,6 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
                 finishReset()
             }
         } else finishReset()
-    }
-    if (showingBookmarkManager && !showingBookmarkEditor) {
-        ManageBookmarksDialog(
-            bookmarks = bookmarks,
-            onDismiss = { showingBookmarkManager = false },
-            onEdit = { bookmark -> editingBookmark = bookmark; showingBookmarkEditor = true },
-            onRemove = { bookmark -> bookmarkStore.remove(bookmark); bookmarks = bookmarkStore.load() },
-        )
-    }
-    if (showingBookmarkEditor) {
-        EditBookmarkDialog(
-            existing = editingBookmark,
-            initialUrl = address,
-            onDismiss = { showingBookmarkEditor = false },
-            onSave = { title, url, icon, keepWebsiteImage ->
-                if (bookmarkStore.addOrUpdate(editingBookmark, title, url, icon, keepWebsiteImage)) {
-                    bookmarks = bookmarkStore.load()
-                    showingBookmarkEditor = false
-                }
-            },
-        )
     }
     if (showingDataReset) {
         AlertDialog(
@@ -331,68 +306,34 @@ fun InAppBrowser(vm: md.moldsign.app.presentation.MainViewModel, onClose: () -> 
             },
         )
     }
-    LaunchedEffect(nfcCard?.sha1Hex, nfcEnabled) {
-        webView.url?.let { webView.loadUrl(it, languageHeaders) }
+    val authSelection = nfcEnabled to nfcCard?.sha1Hex
+    var displayedSelection by remember(webView) { mutableStateOf(authSelection) }
+    LaunchedEffect(authSelection, webView) {
+        if (displayedSelection != authSelection) {
+            displayedSelection = authSelection
+            webView.url?.takeIf { BookmarkUrl.normalize(it) != null }?.let { webView.loadUrl(it, languageHeaders) }
+        }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            BrowserAuthenticationControls(vm, compact = true)
+    Column(Modifier.fillMaxSize()) {
+        val pageUrl = BookmarkUrl.normalize(address)
+        val host = pageUrl?.let { Uri.parse(it).host }
+        header(pageUrl, title?.takeIf { it.isNotBlank() } ?: host) { showingDataReset = true }
+        if (host != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Text(host, Modifier.padding(horizontal = 16.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        if (desktopLogin) Text(stringResource(R.string.browser_login_desktop), style = MaterialTheme.typography.labelSmall)
+        if (loadFailed) Text(stringResource(R.string.browser_load_error), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall)
+        key(browserGeneration, language) {
+            AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             IconButton(onClick = { webView.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.browser_back)) }
             IconButton(onClick = { webView.goForward() }, enabled = canForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.browser_forward)) }
             IconButton(onClick = { webView.reload() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.browser_reload)) }
-            Box {
-                IconButton(onClick = { servicesExpanded = true }) {
-                    Icon(Icons.Outlined.Bookmarks, stringResource(R.string.browser_services))
-                }
-                DropdownMenu(expanded = servicesExpanded, onDismissRequest = { servicesExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browser_clear_data)) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                        onClick = { servicesExpanded = false; showingDataReset = true },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browser_bookmark_add)) },
-                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                        onClick = { servicesExpanded = false; editingBookmark = null; showingBookmarkEditor = true },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browser_bookmark_manage)) },
-                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                        onClick = { servicesExpanded = false; showingBookmarkManager = true },
-                    )
-                    HorizontalDivider()
-                    bookmarks.forEach { bookmark ->
-                        DropdownMenuItem(
-                            text = { Text(bookmark.title) },
-                            leadingIcon = { BookmarkImage(bookmark, Modifier.size(20.dp)) },
-                            onClick = {
-                                servicesExpanded = false
-                                invalidAddress = false
-                                address = bookmark.url
-                                webView.loadUrl(bookmark.url, languageHeaders)
-                            },
-                        )
-                    }
-                }
-            }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.browser_close)) }
-        }
-        OutlinedTextField(
-            value = address, onValueChange = { address = it; invalidAddress = false },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.browser_address)) },
-            isError = invalidAddress,
-            supportingText = if (invalidAddress) ({ Text(stringResource(R.string.browser_invalid_address)) }) else null,
-            trailingIcon = { TextButton(onClick = { navigate() }) { Text(stringResource(R.string.browser_go)) } },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { navigate() }),
-        )
-        if (desktopLogin) Text(stringResource(R.string.browser_login_desktop), style = MaterialTheme.typography.labelSmall)
-        if (loadFailed) Text(stringResource(R.string.browser_load_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        key(browserGeneration, language) {
-            AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().weight(1f))
+            TextButton(onClick = onClose) { Text(stringResource(R.string.browser_home)) }
         }
     }
 }

@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        BrowserNavItem.Content = Loc.Get("ui_browser");
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         if (Content is FrameworkElement root)
@@ -161,6 +162,7 @@ public sealed partial class MainWindow : Window
     {
         "verify" => typeof(VerifyPage),
         "activity" => typeof(ActivityPage),
+        "browser" => typeof(BrowserPage),
         "card" => typeof(SettingsPage),
         "settings" => typeof(SettingsPage),
         _ => typeof(SignPage),

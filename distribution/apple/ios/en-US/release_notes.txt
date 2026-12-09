@@ -1,1 +1,1 @@
-Security and reliability improvements, including stricter card-communication checks and safer navigation in the built-in browser. Updated components.
+Open Favorites from the browser start page, including MPass. The address field sits at the bottom on iPhone and at the top on iPad. Check the NFC or card reader status beside Bookmarks, and save or edit a page while browsing.

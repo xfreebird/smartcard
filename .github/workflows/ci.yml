@@ -398,6 +398,11 @@ jobs:
         run: |
           $app = (Resolve-Path 'windows/src/MoldSign.App/bin/x64/Debug/net10.0-windows10.0.19041.0/eSemnBun.exe').Path
           & windows/scripts/test-first-launch.ps1 -App $app -Output "$env:RUNNER_TEMP/windows-ui-first-launch"
+      - name: Native Windows browser bookmarks
+        shell: powershell
+        run: |
+          $app = (Resolve-Path 'windows/src/MoldSign.App/bin/x64/Debug/net10.0-windows10.0.19041.0/eSemnBun.exe').Path
+          & windows/scripts/test-browser-bookmarks.ps1 -App $app -Output "$env:RUNNER_TEMP/windows-ui-bookmarks" -WebView
       - name: Native Windows demo persistence
         shell: powershell
         run: |

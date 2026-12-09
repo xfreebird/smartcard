@@ -510,4 +510,19 @@ eSemnBun</string>
   <string name="protect_export_public_certificate">Экспорт открытого сертификата</string>
   <string name="verify_choose_another">Выбрать другой документ</string>
   <string name="browser_nfc_saved_cards">Известные карты</string>
+  <string name="browser_home">Главная браузера</string>
+  <string name="browser_bookmarks">Закладки</string>
+  <string name="browser_in_app">В приложении</string>
+  <string name="browser_external">Внешний браузер</string>
+  <string name="browser_enter_address">Введите или вставьте адрес</string>
+  <string name="browser_save_page">Сохранить эту страницу</string>
+  <string name="browser_start_service">Запустить службу браузера?</string>
+  <string name="browser_start_and_open">Запустить и открыть</string>
+  <string name="browser_service">Служба браузера</string>
+  <string name="browser_needs_attention">Требуется внимание</string>
+  <string name="browser_remove_bookmark">Удалить закладку?</string>
+  <string name="browser_external_unavailable">Нет браузера для открытия этого адреса.</string>
+  <string name="browser_edit_current">Изменить эту закладку</string>
+  <string name="browser_bookmark_duplicate">Этот адрес уже есть в закладках.</string>
+  <string name="browser_website_icon">Значок сайта</string>
 </resources>

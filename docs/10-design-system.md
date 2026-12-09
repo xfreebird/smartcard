@@ -346,8 +346,9 @@ ConnectionGuide sheet with the adapter tiles.
 *Semnează*: big **Alege document** button (Files), then the document preview (QuickLook thumbnail),
 an automatic FormatChip, and **Semnează cu Face ID**. Ends with a success screen offering
 **Partajează** / **Salvează în Fișiere**.
-*Browser*: in-app WKWebView opened on `msign.gov.md` with a slim bridge-status pill
-("Conexiune MoldSign activă") above the web content.
+*Browser*: show Favorites as a grid of square website icons with labels underneath. On iPhone, keep the compact address field above the app tabs on the start page and while browsing. On iPad and unfolded Duo, place the address field in the top browser toolbar. The top navigation bar shows the selected authentication method beside Bookmarks. On ordinary iPhone the selected site opens in WKWebView. On iPad and unfolded iPhone Duo, keep both actions visible even when the system tab bar moves into the title area. The [browser contract](../spec/browser/README.md) describes the compact destination picker and platform differences.
+
+On macOS, the window toolbar carries Back and Forward, a centered address field and Bookmarks. An open page shows its host until the user edits the address. Reload sits inside the field. Browser home uses a centered group of square website icons with labels beneath them. Keep the launch destination beside the bookmarks heading. Windows keeps address entry, navigation and Bookmarks together in its WinUI browser toolbar.
 
 ### 4.5 Android (AND-*)
 
@@ -436,6 +437,6 @@ On iOS, the card uses the available content width, up to 400 points. Phone headi
 
 Use centered readable content on tablets/foldable windows and native tab/rail adaptation. Sign and Verify have matching mobile backgrounds and persistent document actions. Their external-file drop handlers remain on the content areas; imported provider data must be copied before temporary access expires. File protection is offered only in Documents and per-file actions. Apple exposes a direct shield action; on macOS it sits beside the Saved documents/History selector, followed by a direct trash action. Clearing or deleting still requires confirmation.
 
-Desktop Sign retains its original layout. Remove Card from primary navigation while keeping Cards and readers inside Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
+Desktop Sign retains its original layout. macOS offers Card in the main sidebar as well as card management in Settings. Linux and Windows expose Cards and readers through Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
 
 macOS card management uses compact 288-point artwork, with PIN actions before expandable certificate and troubleshooting details. This size applies to the Settings sheet; the original desktop Sign card retains its dimensions.

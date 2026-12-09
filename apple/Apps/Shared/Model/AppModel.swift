@@ -367,7 +367,16 @@ final class AppModel {
         #else
         self.transportFactory = transportFactory
         #endif
+        #if os(iOS)
+        // Foreground signing is automatic on iOS. Isolated test profiles may suppress the listener.
+        #if DEBUG
+        bridgeEnabled = AppDistribution.browserBridge && (!offlineQA || (AppPreferencesStore.defaults.object(forKey: "bridgeEnabled") as? Bool ?? true))
+        #else
+        bridgeEnabled = AppDistribution.browserBridge
+        #endif
+        #else
         bridgeEnabled = AppDistribution.browserBridge && (AppPreferencesStore.defaults.object(forKey: "bridgeEnabled") as? Bool ?? true)
+        #endif
         library = DocumentLibraryModel(store: demo ? demoActivityStore : self.liveActivityStore,
                                        onDocumentsChanged: demo ? {} : { DocumentDiscovery.refresh() })
         restoreSavedCards()

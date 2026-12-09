@@ -133,9 +133,11 @@ Choose the trash control, read the confirmation and confirm only if you want to 
 
 ## Use a service and manage bookmarks
 
-Open Browser from the sidebar. Enter a trusted service’s HTTPS address and use the arrow to open it; back, forward and reload remain in the toolbar. Choose the bookmark menu for saved services, Add bookmark, Manage bookmarks and browser-data cleanup. In the bookmark dialog shown below, enter a title, URL and icon, then Save. Close with Done and select the saved service from the bookmark menu.
+Open **Browser** and choose a saved tile (including MPass) or enter a website address. Choose the in-app or external browser. In the sidebar, **Card** opens reader and card details. Built-in tiles use the service’s website icon. The address bar stays in the top toolbar on Browser home and on the open page. Press **⌘L** to select the address and **Enter** to open it.
 
-<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="Use a service and manage bookmarks" steps={[{"x": 51, "y": 57, "text": "Enter a memorable bookmark title."}, {"x": 48, "y": 60, "text": "Check the complete website address and choose an icon below it."}, {"x": 65, "y": 75, "text": "Choose Save once title and URL are valid; Done closes the manager."}]} />
+On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
+
+<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="The macOS Browser start page with five website icons and a centered address field." steps={[{"x": 84, "y": 24, "text": "Choose where to open the site."}, {"x": 74, "y": 33, "text": "Open MPass using its website icon."}, {"x": 60, "y": 8, "text": "Press ⌘L to enter another address."}, {"x": 93, "y": 8, "text": "Open Bookmarks to add or manage a saved site."}]} />
 
 ## Check every website signing request
 

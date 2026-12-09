@@ -504,4 +504,19 @@ eSemnBun</string>
   <string name="protect_export_public_certificate">Export public certificate</string>
   <string name="verify_choose_another">Choose another document</string>
   <string name="browser_nfc_saved_cards">Known cards</string>
+  <string name="browser_home">Browser home</string>
+  <string name="browser_bookmarks">Bookmarks</string>
+  <string name="browser_in_app">In app</string>
+  <string name="browser_external">External browser</string>
+  <string name="browser_enter_address">Enter or paste an address</string>
+  <string name="browser_save_page">Save this page</string>
+  <string name="browser_start_service">Start browser service?</string>
+  <string name="browser_start_and_open">Start and open</string>
+  <string name="browser_service">Browser service</string>
+  <string name="browser_needs_attention">Needs attention</string>
+  <string name="browser_remove_bookmark">Remove bookmark?</string>
+  <string name="browser_external_unavailable">No browser is available to open this address.</string>
+  <string name="browser_edit_current">Edit this bookmark</string>
+  <string name="browser_bookmark_duplicate">This address is already bookmarked.</string>
+  <string name="browser_website_icon">Website icon</string>
 </resources>

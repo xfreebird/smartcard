@@ -32,6 +32,22 @@ struct BrowserBookmark: Codable, Equatable, Identifiable {
         return url
     }
 
+    /// A host-only address and its slash form load the same document. Preserve paths,
+    /// queries and fragments: government portals use hash routes for distinct pages.
+    func links(to address: URL) -> Bool {
+        func normalized(_ value: URL) -> URLComponents? {
+            guard var parts = URLComponents(url: value, resolvingAgainstBaseURL: false) else { return nil }
+            parts.scheme = parts.scheme?.lowercased()
+            parts.host = parts.host?.lowercased()
+            if (parts.scheme == "https" && parts.port == 443) || (parts.scheme == "http" && parts.port == 80) {
+                parts.port = nil
+            }
+            if parts.percentEncodedPath.isEmpty { parts.percentEncodedPath = "/" }
+            return parts
+        }
+        return normalized(url) == normalized(address)
+    }
+
     static func make(id: String = UUID().uuidString, title: String, address: String, icon: String) -> BrowserBookmark? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, let url = webURL(address), icons.contains(icon) else { return nil }
@@ -56,10 +72,12 @@ extension NSUbiquitousKeyValueStore: BookmarkCloudStore {
 final class BookmarkRepository {
     let preferences: UserDefaults
     private let key: String
-    private let cloud: any BookmarkCloudStore
+    private let cloud: (any BookmarkCloudStore)?
+    private var mpassDefault: BrowserBookmark?
+    private var mpassMigrationKey: String { key + ".includesMPass" }
     private var changeObserver: NSObjectProtocol?
 
-    init(preferences: UserDefaults, cloud: any BookmarkCloudStore = NSUbiquitousKeyValueStore.default, key: String = "browserBookmarks.v1") {
+    init(preferences: UserDefaults, cloud: (any BookmarkCloudStore)? = NSUbiquitousKeyValueStore.default, key: String = "browserBookmarks.v1") {
         self.preferences = preferences
         self.cloud = cloud
         self.key = key
@@ -70,28 +88,33 @@ final class BookmarkRepository {
     }
 
     func load(defaults: [BrowserBookmark]) -> [BrowserBookmark] {
-        cloud.synchronize()
-        if let cloudItems = decoded(cloud.data(forKey: key)) {
-            persistLocally(cloudItems)
-            return cloudItems
+        mpassDefault = defaults.first { $0.id == "mpass" }
+        cloud?.synchronize()
+        if let cloudItems = decoded(cloud?.data(forKey: key)) {
+            let items = updatingCatalog(cloudItems, fromCloud: true)
+            persistLocally(items)
+            return items
         }
         if let localItems = decoded(preferences.data(forKey: key)) {
-            persistInCloud(localItems)
-            return localItems
+            let items = updatingCatalog(localItems, fromCloud: false)
+            persistInCloud(items)
+            return items
         }
         save(defaults)
         return defaults
     }
 
     func observeChanges(_ handler: @escaping ([BrowserBookmark]) -> Void) {
+        guard let cloud else { return }
         changeObserver = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: cloud.changeNotificationObject,
             queue: .main
         ) { [weak self] _ in
-            guard let self, let items = self.decoded(self.cloud.data(forKey: self.key)) else { return }
-            self.persistLocally(items)
-            handler(items)
+            guard let self, let items = self.decoded(self.cloud?.data(forKey: self.key)) else { return }
+            let migrated = self.updatingCatalog(items, fromCloud: true)
+            self.persistLocally(migrated)
+            handler(migrated)
         }
     }
 
@@ -107,21 +130,36 @@ final class BookmarkRepository {
         return valid.count == items.count ? valid : nil
     }
 
+    /// Existing nonempty libraries gain the new default once. The migration marker
+    /// travels with cloud preferences so removing MPass is respected on other devices.
+    private func updatingCatalog(_ items: [BrowserBookmark], fromCloud: Bool) -> [BrowserBookmark] {
+        guard let mpassDefault else { return items }
+        let migrated = fromCloud ? cloud?.data(forKey: mpassMigrationKey) != nil
+                                 : preferences.bool(forKey: mpassMigrationKey)
+        guard !migrated else { return items }
+        var result = items
+        if !items.isEmpty && !items.contains(where: { $0.id == mpassDefault.id || $0.links(to: mpassDefault.url) }) {
+            result.append(mpassDefault)
+        }
+        save(result)
+        return result
+    }
+
     func save(_ items: [BrowserBookmark]) {
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        preferences.set(data, forKey: key)
-        cloud.set(data, forKey: key)
-        cloud.synchronize()
+        persistLocally(items)
+        persistInCloud(items)
     }
 
     private func persistLocally(_ items: [BrowserBookmark]) {
         guard let data = try? JSONEncoder().encode(items) else { return }
         preferences.set(data, forKey: key)
+        if mpassDefault != nil { preferences.set(true, forKey: mpassMigrationKey) }
     }
 
     private func persistInCloud(_ items: [BrowserBookmark]) {
-        guard let data = try? JSONEncoder().encode(items) else { return }
+        guard let cloud, let data = try? JSONEncoder().encode(items) else { return }
         cloud.set(data, forKey: key)
+        if mpassDefault != nil { cloud.set(Data([1]), forKey: mpassMigrationKey) }
         cloud.synchronize()
     }
 }

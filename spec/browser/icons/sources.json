@@ -36,5 +36,14 @@
       192
     ],
     "conversion": "rsvg-convert -w 192 -h 192 source.svg -o icon.png"
+  },
+  "mpass": {
+    "url": "https://mpass.gov.md/favicon-96x96.png",
+    "sha256": "4921475d5124f3d448befc19c39659a2787345871aaa0cf91f334e9638953256",
+    "pngSha256": "4921475d5124f3d448befc19c39659a2787345871aaa0cf91f334e9638953256",
+    "dimensions": [
+      96,
+      96
+    ]
   }
 }

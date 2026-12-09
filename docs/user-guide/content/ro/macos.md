@@ -133,9 +133,11 @@ Apasă coșul, citește confirmarea și confirmă numai dacă dorești ștergere
 
 ## Folosește un serviciu și gestionează marcajele
 
-Deschide Browser din bara laterală. Introdu adresa HTTPS a unui serviciu de încredere și apasă săgeata; înapoi, înainte și reîncărcare rămân în bara de instrumente. Meniul de marcaje oferă serviciile salvate, Adaugă marcaj, Gestionează marcajele și curățarea datelor. În dialogul de mai jos introdu titlul, URL-ul și pictograma, apoi Salvează. Închide cu Gata și alege serviciul din meniul de marcaje.
+Deschide **Browser** și alege o dală salvată (inclusiv MPass) sau introdu adresa site-ului. Alege browserul integrat sau extern. În bara laterală, **Card** deschide detaliile despre cititor și card. Dalele predefinite folosesc pictogramele site-urilor. Bara de adrese rămâne în bara de instrumente de sus, atât pe pagina de pornire, cât și pe site. Apasă **⌘L** pentru a selecta adresa și **Enter** pentru a o deschide.
 
-<GuideScreenshot src="/img/guide/macos/ro/browser.png" alt="Folosește un serviciu și gestionează marcajele" steps={[{"x": 51, "y": 57, "text": "Introdu un titlu ușor de recunoscut."}, {"x": 48, "y": 60, "text": "Verifică adresa completă a site-ului și alege pictograma de dedesubt."}, {"x": 65, "y": 75, "text": "Alege Salvează după validarea titlului și URL-ului; Gata închide gestionarea."}]} />
+Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
+
+<GuideScreenshot src="/img/guide/macos/ro/browser.png" alt="Pagina de pornire a browserului pe macOS, cu cinci pictograme de site și câmpul de adresă centrat." steps={[{"x": 84, "y": 24, "text": "Alege unde să se deschidă site-ul."}, {"x": 74, "y": 33, "text": "Deschide MPass apăsând pictograma sa."}, {"x": 60, "y": 8, "text": "Apasă ⌘L pentru a introduce altă adresă."}, {"x": 93, "y": 8, "text": "Deschide Marcaje pentru a adăuga sau gestiona un site salvat."}]} />
 
 ## Verifică fiecare cerere de semnare de pe site
 

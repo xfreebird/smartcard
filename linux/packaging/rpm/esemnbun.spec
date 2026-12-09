@@ -83,6 +83,7 @@ cp -a %{moldsign_stage}/. %{buildroot}/
 %{_datadir}/icons/hicolor/symbolic/apps/md.moldsign.MoldSign-symbolic.svg
 %{_datadir}/moldsign/localhost.p12
 %{_datadir}/moldsign/PDFStamp
+%{_datadir}/moldsign/browser
 
 %files cli
 %{_bindir}/esemnbun

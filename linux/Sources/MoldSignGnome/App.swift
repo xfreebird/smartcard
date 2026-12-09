@@ -77,7 +77,7 @@ final class MoldSignApp {
         }
         addAction("sign", accels: ["<Control>Return"]) { [unowned self] in controller.signAll() }
         // Alt+1…4 switch pages (keyboard path for the view switcher, docs/10 §6).
-        addPageAction(pages: ["sign", "verify", "activity", "card"])
+        addPageAction(pages: ["sign", "verify", "activity", "card", "browser"])
         withCStringArray(["<Control>w"]) { gtk_application_set_accels_for_action(app.cast(), "window.close", $0) }
 
         let window = mainWindow

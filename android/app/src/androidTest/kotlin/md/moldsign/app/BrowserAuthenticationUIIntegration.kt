@@ -39,20 +39,20 @@ internal class BrowserAuthenticationUIIntegration(private val runner: Instrument
                 @Suppress("UNCHECKED_CAST")
                 (method.get(vm.browserNfc) as MutableStateFlow<Boolean>).value = true
             }
-            val authentication = activity.getString(R.string.browser_authentication_short)
+            val authentication = "browser.authentication"
             val disclosure = activity.getString(R.string.government_independence_title)
-            ui.await("browser entry or first-launch notice") { ui.text(authentication) != null || ui.text(disclosure) != null }
+            ui.await("browser entry or first-launch notice") { ui.id(authentication) != null || ui.text(disclosure) != null }
             if (ui.text(disclosure) != null) {
                 ui.clickTextAndAwait(activity.getString(R.string.government_notice_continue), "acknowledged first-launch notice") {
-                    ui.text(authentication) != null
+                    ui.id(authentication) != null
                 }
             }
-            ui.await("browser authentication entry") { ui.text(authentication) != null }
-            ui.clickTextAndAwait(authentication, "known-card choices") { ui.text(activity.getString(R.string.browser_nfc_saved_cards)) != null }
+            ui.await("browser authentication entry") { ui.id(authentication) != null }
+            ui.clickIdAndAwait(authentication, "known-card choices") { ui.text(activity.getString(R.string.browser_nfc_saved_cards)) != null }
             check(ui.textCount(card.commonName) == 1) { "A certificate must appear once: ${ui.describe()}" }
             check(ui.text("${activity.getString(R.string.card_serial)}: ${card.serialHex}") != null)
-            ui.clickTextAndAwait(activity.getString(R.string.browser_nfc_reader), "reader method") { ui.text(card.commonName) == null }
-            ui.clickTextAndAwait(activity.getString(R.string.action_close), "closed authentication sheet") { ui.text(authentication) != null }
+            ui.clickTextAndAwait(activity.getString(R.string.browser_nfc_reader), "reader method") { ui.text(activity.getString(R.string.browser_nfc_saved_cards)) == null }
+            ui.clickTextAndAwait(activity.getString(R.string.action_close), "closed authentication sheet") { ui.id(authentication) != null }
             check(!app.container.browserNfc.enabled.value)
             check(app.container.consentBroker.pending.value == null && app.container.nfc.phase.value == null)
             return "PASS: browser-authentication. One row per certificate, a serial number, method switching and sheet dismissal passed without NFC or PIN entry."

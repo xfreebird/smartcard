@@ -25,7 +25,6 @@ class DemoScenarioScreensTest : AppUiTest() {
         assertEquals(2, app.container.wallet.value.readyCards.size)
         assertTrue(shows(string(R.string.app_name)))
         visitAll()
-        // The Browser status chip opens Settings.
         navigate("browser")
         assertTrue(showsTag("navigation.title"))
     }

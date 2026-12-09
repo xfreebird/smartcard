@@ -132,6 +132,22 @@ Android 14 or older when changing compatibility behavior.
   while any card is inserted and not in error (reading, ready or signing); gray + "Niciun card conectat" (or the
   error's one-liner) otherwise. Strings for a Quick Settings tile are ready (`qs_tile_label`, `tray_*`).
 
+### Browser and bookmarks
+
+The phone and tablet Browser destinations open on saved tiles, including MSign, EVO, eVMS, MPay and MPass.
+Each built-in tile uses its bundled website artwork. Choose **In app** or **External browser**, then tap a
+tile or submit an HTTP(S) address in **Enter or paste an address**. The compact destination selector remembers
+the choice. **Browser service** independently starts and stops the foreground signing listener. If it is off
+when opening a site, **Start and open** waits for the secure listener before navigating to the selected address.
+Returning to Browser home leaves the service running.
+
+Tap the NFC or Reader indicator in the navigation bar to open browser authentication. Its attention badge
+applies to the selected method. Choose/read an NFC identity or connect a reader and select an inserted card.
+With a site open, **Bookmarks** offers the saved sites, **Save this page** (or **Edit this bookmark**), and
+**Manage bookmarks**. Saving the page pre-fills its loaded title and address and returns to the page. Add from
+Manage opens a fresh form. Removing a bookmark requires confirmation. The external browser maintains its own
+bookmarks; copy its page address into the eSemnBun Add bookmark form to create a launcher tile.
+
 ### Demo mode (debug builds only)
 
 `src/debug/kotlin/md/moldsign/app/DemoMode.kt` injects fake readers and cards (fictional holders, made-up SHA-1s); `src/release` compiles a no-op, so
@@ -235,6 +251,7 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
   open → `CardChanged`, no PIN sent; remove + re-insert within the 1 s poll is not detected (TODO(AND-02) interrupt endpoint).
 - `BridgeService` starts on API 34+ (FGS `connectedDevice` prerequisite). Test without Chrome: `adb forward tcp:28443 tcp:18443` (the Mac app may hold 18443/18480), then `curl --resolve localhost.cts.md:28443:127.0.0.1 -H 'Origin: https://msign.gov.md' https://localhost.cts.md:28443/certificates`; a `POST /sign/data` shows the heads-up notification, tapping it opens the PIN sheet.
 - Chrome on the phone: msign.gov.md → sign; `localhost.cts.md` resolves to 127.0.0.1, Chrome may ask for the Local Network Access permission (AND-08), the request shows as a heads-up notification.
+- With a manual Android HTTP proxy such as Charles on another computer, the embedded browser copies the proxy endpoint and exclusions and adds a direct route for `https://localhost.cts.md:18443`. This keeps identity discovery on the handset. WebView providers without proxy override support, automatic proxy configurations (PAC), and external browsers use their own routing. For an external browser using the Wi-Fi manual proxy, add `localhost.cts.md` to the Wi-Fi proxy bypass list. A PAC configuration can return `DIRECT` for that hostname.
 - XAdES on the phone: Sign tab → pick a text or XML file → XAdES-T (or -BES / -C) → PIN; the `<name>-semnat.xml` lands in Downloads/eSemnBun. Check it on the Mac with `esemnbun verify <sig.xml> <folder with the original file>` or on the phone's Verify tab (a detached signature asks for its document). XAdES-C needs the network (CRL + OCSP + MDQTSA); the OCSP gateway can take 13 s on the first request after an idle spell.
 - Verify tab: pick a signed PDF or XAdES → verdict and signature cards appear at once; flip a byte of the PDF → "Invalid signature".
 - Never test with the real PIN in automated runs; a wrong PIN burns the retry counter (R-07).

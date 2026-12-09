@@ -51,15 +51,69 @@ final class FloatingActionUITests: XCTestCase {
         attach(name: "floating-sign-accessibility-text")
     }
 
-    func testBrowserActionsRetainMinimumTouchTargets() {
-        let app = launch("ready", tab: "browser")
-        for title in ["Back", "Forward", "Reload"] {
-            let button = app.buttons[title].firstMatch
-            XCTAssertTrue(button.waitForPresence(timeout: 15), title)
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44, title)
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44, title)
+    func testBrowserActionsRetainMinimumTouchTargets() throws {
+        let url = try localBookmarkFixtureURL()
+        let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
+        app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_DEMO_TAB": "browser",
+                                 "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.browser.\(UUID().uuidString)"]
+        app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-bridgeEnabled", "NO"]
+        app.launch()
+        let menu = app.buttons["browser.bookmarks"].firstMatch
+        XCTAssertTrue(app.buttons["browser.tile.mpass"].waitForPresence(timeout: 15))
+        let authentication = app.buttons["browser.authentication"].firstMatch
+        XCTAssertEqual(authentication.label, "Card reader")
+        XCTAssertFalse((authentication.value as? String ?? "").isEmpty)
+        XCTAssertFalse(app.switches.firstMatch.exists, "The iOS signing connection is automatic")
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let destination = app.segmentedControls["browser.destination"].firstMatch
+            XCTAssertTrue(destination.exists)
+            destination.buttons["Alongside app"].tapWhenReady()
+            XCTAssertTrue(app.staticTexts["Keep eSemnBun visible beside your browser."].exists)
+            destination.buttons["In app"].tapWhenReady()
+        }
+        XCTAssertFalse(app.webViews.firstMatch.exists)
+        let field = app.textFields["browser.address"].firstMatch
+        let tile = app.buttons["browser.tile.mpass"].firstMatch
+        let wide = app.segmentedControls["browser.destination"].firstMatch.exists
+        if wide { XCTAssertLessThan(field.frame.midY, tile.frame.minY) }
+        else { XCTAssertGreaterThan(field.frame.midY, tile.frame.maxY) }
+        attach(name: "browser-native-launcher")
+        field.tapWhenReady()
+        field.typeText("ftp://example.org\n")
+        XCTAssertTrue(app.staticTexts["Enter a valid web address (https://)."].waitForPresence(timeout: 5))
+        field.tapWhenReady()
+        app.buttons["browser.clearAddress"].firstMatch.tapWhenReady()
+        field.typeText(url + "?first=1\n")
+        let page = app.webViews.firstMatch.staticTexts["Local bookmark fixture"]
+        XCTAssertTrue(page.waitForPresence(timeout: 15))
+        XCTAssertEqual(field.value as? String, "127.0.0.1")
+        field.tapWhenReady()
+        XCTAssertEqual(field.value as? String, url + "?first=1")
+        app.buttons["browser.clearAddress"].firstMatch.tapWhenReady()
+        field.typeText(url + "\n")
+        let back = app.buttons["browser.back"].firstMatch
+        XCTAssertTrue(back.waitUntilReady(), "Typing a new URL must add a history entry")
+        for button in [back, app.buttons["Reload"].firstMatch, app.buttons["browser.actions"].firstMatch] {
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         }
         attach(name: "browser-native-actions")
+        menu.tapWhenReady()
+        app.buttons["bookmark.savePage"].firstMatch.tapWhenReady()
+        XCTAssertEqual(app.textFields["bookmark.title"].firstMatch.value as? String, "Bookmark fixture")
+        XCTAssertEqual(app.textFields["bookmark.url"].firstMatch.value as? String, url)
+        app.buttons["bookmark.save"].firstMatch.tapWhenReady()
+        menu.tapWhenReady()
+        app.buttons["bookmark.editCurrent"].firstMatch.tapWhenReady()
+        app.buttons["Cancel"].firstMatch.tapWhenReady()
+        app.buttons["browser.actions"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.buttons["Share"].firstMatch.exists)
+        if !wide { XCTAssertTrue(app.buttons["Forward"].firstMatch.exists) }
+        app.buttons["browser.home"].firstMatch.tapWhenReady()
+        XCTAssertTrue(field.waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                       "browser.tile.", "Bookmark fixture")).firstMatch.exists)
+        XCTAssertFalse(app.webViews.firstMatch.exists)
     }
 
     private func assertFloating(_ button: XCUIElement, in app: XCUIApplication, hittable: Bool = true) {

@@ -1,1 +1,1 @@
-Comutatoarele de pornire din ecranul de bun venit de la prima lansare sunt acum aliniate, iar titlul mai lung al opțiunii se afișează complet, fără a fi trunchiat.
+Deschide MPass și alte site-uri apăsând pictogramele lor. Apasă ⌘L pentru a edita adresa în bara ferestrei. Salvează pagina din Marcaje sau deschide Card în bara laterală pentru detalii despre cititor și card.

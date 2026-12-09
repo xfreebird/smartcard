@@ -1,33 +1,30 @@
-# Official service shortcuts
+# Browser and bookmarks
 
-`services.json` is the shared list of HTTPS portal entry points. Run
-`python3 scripts/export-browser-services.py` after changing it; `--check` verifies
-that Swift and Kotlin browser lists match. User-facing generic labels are keys in
-`localization/catalog.json`. Selecting a shortcut navigates the current embedded
-browser, preserving its native back/forward history.
+`services.json` supplies the default tiles for MSign, EVO, eVMS, MPay and [MPass](https://mpass.gov.md/). A tile is a navigation shortcut. Bridge origin checks, card selection and consent still apply to requests from an opened site.
 
-The list is a navigation aid, not a claim that every operation on every site has
-been tested. Authentication and signing still require the normal consent flow.
+## Launch destinations
 
-The bundled icons are the actual artwork declared or displayed by each official website, fetched on 1 November 2026. `icons/sources.json` records source URLs and SHA-256 hashes. MSign uses its 96px favicon; eVMS uses its 180px Apple touch icon. EVO uses its official header SVG mark and MPay its declared favicon SVG, rasterized at 192px with librsvg for native asset use. Original SVG files are retained; artwork was not redrawn. Builds use bundled files without requesting remote icons.
+| Platform | Destinations | Signing connection |
+| --- | --- | --- |
+| iPhone | In app | Enabled automatically while eSemnBun is active |
+| iPad and unfolded iPhone Duo | In app or alongside eSemnBun | Keep the app visible beside the external browser |
+| Android phone and tablet | In app or external browser | The independent foreground-service switch is accessible from Browser. Opening a site while the service is stopped prompts to start it |
+| macOS | In app or external browser | The Card sidebar tab shows card and reader details |
+| Windows | In app (WebView2) or default browser | A stopped service prompts to start before opening the chosen address |
+| Linux | Default browser | Keep eSemnBun available to handle signing requests |
 
-The default list contains MSign, EVO, eVMS and MPay. MCabinet and Public Services are not separate shortcuts. Apple assets retain original colors and Android uses untinted Image rendering.
-
-Official references checked on 1 November 2026:
-
-- EVO integrated government portal: https://www.egov.md/ro/node/41043
-- MSign and ID-card authentication: https://egov.md/ro/node/40930
-- MPay authentication: https://mpay.gov.md/Info/TermsAndConditions
-- eVMS authentication guidance: https://evms.md/learn
+The destination applies to both bookmark tiles and the address field. On macOS and Windows, the address field stays in the browser navigation toolbar on the launcher and the open page. Use ⌘L on Mac or Ctrl+L on Windows to select the address, then Return or Enter to navigate. On iPhone, Favorites sits above a compact bottom address field. On iPad and unfolded iPhone Duo, the browser toolbar keeps the address field at the top. The field shows the site on an open page and reveals the full address for editing. On mobile, the top-bar method indicator opens the authentication picker. NFC and Card reader share the same placement and attention badge. An NFC method without a usable identity and a reader method without a ready card need different recovery actions.
 
 ## Personal bookmarks
 
-The Services/bookmark menu in macOS, iPhone/iPad and Android offers Add bookmark and Manage bookmarks.
-Users can add, edit or remove a bookmark's title, HTTP(S) URL and native icon. Six icon choices are
-available: globe, bookmark, document, person, building and star. The default entries can also be edited
-or removed; their website icons stay intact until the user selects a replacement.
+- From the embedded page, open **Bookmarks** to switch sites or choose **Save this page**. The editor starts with the current title and URL. A saved address offers **Edit this bookmark**.
+- **Manage bookmarks** opens the list. **Add bookmark** starts a separate empty form. Editing an entry opens its populated form. Save returns to the invoking page or list. Removal asks for confirmation.
+- From an external browser, copy its address and add it in eSemnBun. The system browser manages its own favorites.
+- Store HTTP(S) URLs and reject credentials, non-web schemes and whitespace. A missing scheme defaults to HTTPS. Keep user-edited names, addresses, artwork choices, order and intentionally empty collections across launches. Clearing browsing data is independent of bookmarks.
+- Built-in icons keep their original colors. Custom bookmarks can use globe, bookmark, document, person, building or star icons. Loading the bookmark list uses bundled artwork.
 
-Bookmarks are saved in local app preferences independently of cookies, cache and history. Removing
-the last entry preserves the empty list on relaunch. URLs with embedded credentials, non-web schemes
-or whitespace are rejected. Missing schemes default to HTTPS. No remote icon request is made when
-adding a bookmark.
+## Updating default sites
+
+Edit `services.json`, place official artwork in `icons/`, and record the source URL, dimensions and SHA-256 in `icons/sources.json`. Run `python3 scripts/export-browser-services.py` for the native Swift/Kotlin lists and assets. Windows and Linux package the shared catalog and icons. Use `--check` to detect stale exports.
+
+MPass supplies its 96-pixel PNG favicon. MSign also uses its favicon, eVMS uses its Apple touch icon, and EVO and MPay use rasterized versions of their official SVGs. The [artwork inventory](icons/sources.json) records each source and conversion.

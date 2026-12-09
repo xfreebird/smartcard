@@ -19,8 +19,7 @@ final class SignPage {
     private let errorRow: Widget
     private let resultGroup: Widget
     private let resultList: Widget
-    private let statusDot: Widget
-    private let statusLabel: Widget
+    private let readerStatus = ReaderStatusIndicator()
     private let signButton: Widget
     private let footer: Widget
     let wallet: CardWallet
@@ -78,16 +77,11 @@ final class SignPage {
         gtk_box_reorder_child_after(content.cast(), resultGroup, nil)
 
         // Footer: status light + the one primary button (docs/10 §4.2, §0.1)
-        statusDot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
-        addClasses(statusDot, ["status-dot"])
-        gtk_widget_set_valign(statusDot, GTK_ALIGN_CENTER)
-        statusLabel = label("", xalign: 0)
-        gtk_label_set_ellipsize(statusLabel.opaque, PANGO_ELLIPSIZE_END)
         signButton = button(L10n.text(.ui_sign), classes: ["suggested-action", "pill"]) { controller.signAll() }
         footer = hbox(spacing: 8)
         let actionBar = footer
         margins(actionBar, 8)
-        let statusBox = hbox(spacing: 8, [statusDot, statusLabel])
+        let statusBox = readerStatus.root
         gtk_widget_set_hexpand(statusBox, 1)
         gtk_widget_set_margin_start(statusBox, 6)
         gtk_widget_set_margin_end(signButton, 6)
@@ -137,13 +131,7 @@ final class SignPage {
         renderResults()
 
         // Footer: the status light, never color alone (the label says the same)
-        let light = c.statusLight
-        setLabel(statusLabel, light.text)
-        gtk_widget_set_tooltip_text(statusLabel, light.text)
-        for name in ["ready", "reader", "busy", "error"] {
-            setClass(statusDot, name, light.light.rawValue == name)
-        }
-        setVisible(statusDot, light.light != .idle)   // idle: no dot, the text alone (docs/10 §0.1)
+        readerStatus.update(c.statusLight)
         let count = c.signItems.count
         gtk_button_set_label(signButton.cast(), count > 1 ? localized(.ui_sign_value_documents, String(count)) : L10n.text(.ui_sign))
         setSensitive(signButton, c.canSign)

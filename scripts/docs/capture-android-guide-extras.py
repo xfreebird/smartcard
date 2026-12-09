@@ -29,17 +29,13 @@ for platform,w,h,d in [('android-phone',1080,2400,420),('android-tablet',1600,11
   sh('am','force-stop','md.esemnbun.app');sh('cmd','locale','set-app-locales','md.esemnbun.app','--locales',lang)
   sh('am','start','-W','-n','md.esemnbun.app/md.moldsign.app.MainActivity','--es','demo','documents','--es','demo_page','sign','--ez','store_capture','true');time.sleep(1)
   tap(strings['file_options']);save(platform,lang,'format','mock')
-  # A real empty emulator session is necessary because demo intentionally disables the browser.
-  # No accounts, card, PIN or user files are used. Stop the app bridge immediately after capture.
-  sh('am','force-stop','md.esemnbun.app');sh('am','start','-W','-n','md.esemnbun.app/md.moldsign.app.MainActivity');time.sleep(1)
-  tap(strings['nav_browser']);time.sleep(.5)
-  # Find the open action by scrolling the browser content; no navigation or bridge toggle is touched.
-  for attempt in range(3):
-   try:tap(strings['browser_open_in_app']);break
-   except RuntimeError:sh('input','swipe',int(w*.7),int(h*.75),int(w*.7),int(h*.3),'250');time.sleep(.3)
-  else:raise RuntimeError('No embedded-browser entry')
-  time.sleep(1);tap(strings['browser_services']);save(platform,lang,'browser-menu','empty')
-  tap(strings['browser_bookmark_add']);save(platform,lang,'bookmark','empty');sh('input','keyevent','4');time.sleep(.3)
-  tap(strings['browser_services']);tap(strings['browser_clear_data']);save(platform,lang,'browser-data','empty');sh('input','keyevent','4');time.sleep(.3)
-  tap(strings['browser_services']);tap(strings['browser_bookmark_manage']);save(platform,lang,'bookmarks','empty')
+  # The debug capture window supplies an empty fictional wallet and opens the real WebView chrome
+  # without starting the foreground service. Captures exercise controls, not a live signing session.
+  sh('am','force-stop','md.esemnbun.app')
+  sh('am','start','-W','-n','md.esemnbun.app/md.moldsign.app.MainActivity','--es','demo','empty','--es','demo_page','browser','--es','capture_dialog','browser-window','--ez','store_capture','true')
+  time.sleep(1);tap(strings['browser_bookmarks']);save(platform,lang,'browser-menu','mock')
+  tap(strings['browser_bookmark_manage']);save(platform,lang,'bookmarks','mock')
+  tap(strings['browser_bookmark_add']);save(platform,lang,'bookmark','mock')
+  sh('input','keyevent','4');time.sleep(.3);sh('input','keyevent','4');time.sleep(.3)
+  tap(strings['browser_bookmarks']);tap(strings['browser_clear_data']);save(platform,lang,'browser-data','mock')
 sh('am','force-stop','md.esemnbun.app');sh('wm','size','reset');sh('wm','density','reset')

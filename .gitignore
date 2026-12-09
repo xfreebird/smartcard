@@ -45,3 +45,9 @@ fastlane/Preview.html
 
 # Python bytecode left by local script and test runs
 __pycache__/
+
+# Maintainer-only bridge identity, debugger captures and vendor research archives.
+/swift/MoldSignKit/Resources/localhost.p12
+/re/*
+!/re/scan.py
+!/re/dump_regions.py

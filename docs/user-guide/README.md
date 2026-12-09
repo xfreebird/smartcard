@@ -38,3 +38,5 @@ current per-asset provenance. To refresh only these panels without replacing new
 then regenerate the focused task pages. Importing the panel generator no longer rewrites guides.
 
 The targeted [19 November UI-controls refresh](ui-controls-refresh-2026-11-19.json) records the current mobile actions, browser authentication and cross-platform RSA forms in all three locales. Its per-asset hashes, native clock overrides and interior/focus crops supersede only the named images in earlier capture manifests. Unaffected landing scenes and terminal illustrations retain their original evidence.
+
+The [December browser captures](browser-refresh-2026-12-09.json) document the native Apple start pages and the builds used for their localized guide images.

@@ -10,7 +10,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Nfc
-import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import md.moldsign.app.ui.components.CardWallet
+import md.moldsign.app.presentation.toCardWalletContent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -27,7 +31,7 @@ import md.moldsign.app.presentation.MainViewModel
 /** Embedded and external browsers share one saved method and certificate selection. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserAuthenticationControls(vm: MainViewModel, externalHint: Boolean = false, compact: Boolean = false) {
+internal fun BrowserAuthenticationControls(vm: MainViewModel) {
     if (vm.demoMode) return
     val nfc by vm.browserNfc.enabled.collectAsState()
     val card by vm.browserNfc.certificate.collectAsState()
@@ -37,20 +41,20 @@ fun BrowserAuthenticationControls(vm: MainViewModel, externalHint: Boolean = fal
     val enabled = !status.busy && !working
     val methodLabel = stringResource(if (nfc) R.string.browser_nfc_method else R.string.browser_reader_short)
     var showingOptions by remember { mutableStateOf(false) }
-    if (compact) {
-        IconButton(onClick = { showingOptions = true }, enabled = enabled,
-            modifier = Modifier.testTag("browser.authentication")) {
-            Icon(Icons.Outlined.VpnKey, stringResource(R.string.browser_authentication_method))
-        }
-    } else {
-        OutlinedCard(modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-            ChoiceRow(if (nfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard,
-                methodLabel, caption = stringResource(R.string.browser_authentication_short),
-                enabled = enabled, onClick = { showingOptions = true },
-                modifier = Modifier.testTag("browser.authentication"))
-        }
-    }
+    val needsAttention = if (nfc) card == null else status.wallet.readyCards.isEmpty()
+    val attention = stringResource(R.string.browser_needs_attention)
+    AssistChip(
+        onClick = { showingOptions = true }, enabled = enabled,
+        label = { Text(methodLabel, maxLines = 1) },
+        leadingIcon = { Icon(if (nfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard, null, Modifier.size(16.dp)) },
+        trailingIcon = if (needsAttention) ({
+            Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(16.dp),
+                tint = md.moldsign.app.ui.theme.LocalStatusColors.current.warning)
+        }) else null,
+        modifier = Modifier.testTag("browser.authentication").semantics {
+            if (needsAttention) stateDescription = attention
+        },
+    )
     if (showingOptions) ModalBottomSheet(
         onDismissRequest = { showingOptions = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -104,7 +108,9 @@ fun BrowserAuthenticationControls(vm: MainViewModel, externalHint: Boolean = fal
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            if (externalHint) Text(stringResource(R.string.browser_authentication_external),
+            if (!nfc) CardWallet(status.wallet.toCardWalletContent(), selectionEnabled = enabled,
+                onSelect = vm::selectCard, onReread = vm::rereadCards, onAllowUsb = vm::requestUsbPermission)
+            Text(stringResource(R.string.browser_authentication_external),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { showingOptions = false }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_close))

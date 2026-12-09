@@ -4,6 +4,8 @@ Per-platform commands, what each package script produces, and how signing is wir
 `dist/` (git-ignored). Signing material is **never** in the repo: scripts read it from the environment.
 Plan items: MAC-15, IOS-10, AND-10, WIN-08, CLI-04, LNX-07, LNX-13.
 
+The all-platform release workflow restores the distribution-approved PKCS#12 from the Actions secret `RELEASE_BRIDGE_P12_BASE64` before packaging each platform. Supply its standard single-line Base64 encoding. The value is the runtime identity delivered to recipients, not an application signing credential. Keep local development copies untracked.
+
 Both Apple app targets copy the existing vendor `swift/MoldSignKit/Resources/localhost.p12` into the app bundle (D-03). The iOS in-app browser needs the same HTTPS bridge as desktop portals; startup fails visibly if the identity is absent or invalid. This is the vendor localhost identity already distributed with the other platforms, not a user signing key. Keep the identity out of public repositories; bundling intentionally makes it available to app recipients. WebViews use normal system TLS validation, with no certificate-error bypass.
 
 | Platform | Build / test | Package | Output (`dist/…`) | Signing inputs |

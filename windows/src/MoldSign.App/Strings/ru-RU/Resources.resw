@@ -418,4 +418,43 @@ eSemnBun</value></data>
   <data name="protect_card_public_key" xml:space="preserve"><value>Совместимость с открытым ключом карты</value></data>
   <data name="protect_card_public_key_help" xml:space="preserve"><value>Для карт с подтверждённой поддержкой расшифровки RSA, в том числе с сертификатом только для подписи. Передайте открытый сертификат, чтобы другие могли зашифровать файлы для вас. Включите этот режим с обеих сторон. Для расшифровки нужны соответствующая карта и её PIN.</value></data>
   <data name="protect_export_public_certificate" xml:space="preserve"><value>Экспорт открытого сертификата</value></data>
+  <data name="browser_home" xml:space="preserve"><value>Главная браузера</value></data>
+  <data name="browser_bookmarks" xml:space="preserve"><value>Закладки</value></data>
+  <data name="browser_in_app" xml:space="preserve"><value>В приложении</value></data>
+  <data name="browser_external" xml:space="preserve"><value>Внешний браузер</value></data>
+  <data name="browser_enter_address" xml:space="preserve"><value>Введите или вставьте адрес</value></data>
+  <data name="browser_save_page" xml:space="preserve"><value>Сохранить эту страницу</value></data>
+  <data name="browser_start_service" xml:space="preserve"><value>Запустить службу браузера?</value></data>
+  <data name="browser_start_and_open" xml:space="preserve"><value>Запустить и открыть</value></data>
+  <data name="browser_remove_bookmark" xml:space="preserve"><value>Удалить закладку?</value></data>
+  <data name="browser_edit_current" xml:space="preserve"><value>Изменить эту закладку</value></data>
+  <data name="browser_bookmark_duplicate" xml:space="preserve"><value>Этот адрес уже есть в закладках.</value></data>
+  <data name="browser_website_icon" xml:space="preserve"><value>Значок сайта</value></data>
+  <data name="browser_remove_confirm" xml:space="preserve"><value>Закладка будет удалена из вашего списка.</value></data>
+  <data name="ui_edit" xml:space="preserve"><value>Изменить</value></data>
+  <data name="ui_browser" xml:space="preserve"><value>Браузер</value></data>
+  <data name="ui_open" xml:space="preserve"><value>Открыть</value></data>
+  <data name="ui_enter_a_valid_web_address_https" xml:space="preserve"><value>Введите допустимый веб-адрес (https://).</value></data>
+  <data name="browser_bookmark_add" xml:space="preserve"><value>Добавить закладку</value></data>
+  <data name="browser_bookmark_manage" xml:space="preserve"><value>Управление закладками</value></data>
+  <data name="browser_bookmark_title" xml:space="preserve"><value>Название</value></data>
+  <data name="browser_bookmark_icon" xml:space="preserve"><value>Значок</value></data>
+  <data name="browser_bookmark_invalid" xml:space="preserve"><value>Укажите название и корректный адрес HTTP или HTTPS.</value></data>
+  <data name="browser_bookmark_empty" xml:space="preserve"><value>Нет сохранённых закладок.</value></data>
+  <data name="browser_bookmark_save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="browser_bookmark_icon_globe" xml:space="preserve"><value>Глобус</value></data>
+  <data name="browser_bookmark_icon_bookmark" xml:space="preserve"><value>Закладка</value></data>
+  <data name="browser_bookmark_icon_document" xml:space="preserve"><value>Документ</value></data>
+  <data name="browser_bookmark_icon_person" xml:space="preserve"><value>Человек</value></data>
+  <data name="browser_bookmark_icon_building" xml:space="preserve"><value>Здание</value></data>
+  <data name="browser_bookmark_icon_star" xml:space="preserve"><value>Звезда</value></data>
+  <data name="browser_bookmark_edit" xml:space="preserve"><value>Изменить закладку</value></data>
+  <data name="browser_back" xml:space="preserve"><value>Назад</value></data>
+  <data name="browser_forward" xml:space="preserve"><value>Вперёд</value></data>
+  <data name="browser_reload" xml:space="preserve"><value>Обновить</value></data>
+  <data name="browser_address" xml:space="preserve"><value>Адрес сайта</value></data>
+  <data name="browser_go" xml:space="preserve"><value>Перейти</value></data>
+  <data name="browser_invalid_address" xml:space="preserve"><value>Введите корректный адрес HTTP или HTTPS</value></data>
+  <data name="browser_load_error" xml:space="preserve"><value>Не удалось загрузить страницу. Проверьте адрес и подключение.</value></data>
+  <data name="ui_remove" xml:space="preserve"><value>Удалить</value></data>
 </root>

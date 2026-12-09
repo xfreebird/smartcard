@@ -1,1 +1,1 @@
-The startup switches on the first-launch welcome screen now line up, and the longer option title is shown in full instead of being cut off.
+Open sites from a grid of website icons, including MPass. Press ⌘L to edit the address in the window toolbar. Save the current page from Bookmarks, or open Card in the sidebar to see your reader and card.

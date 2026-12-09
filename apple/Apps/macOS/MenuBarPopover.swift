@@ -330,7 +330,7 @@ struct StatusLightView: View {
 /// Sidebar window (docs/10 §4.2, UX-03).
 struct MainWindowView: View {
     enum Section: String, CaseIterable, Identifiable {
-        case sign, verify, browser, activity
+        case sign, verify, browser, activity, card
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -338,6 +338,7 @@ struct MainWindowView: View {
             case .verify: return L10n.text(.ui_verify)
             case .browser: return L10n.text(.ui_browser)
             case .activity: return L10n.text(.ui_activity)
+            case .card: return L10n.text(.ui_card)
             }
         }
         var symbol: String {
@@ -346,6 +347,7 @@ struct MainWindowView: View {
             case .verify: return "checkmark.seal"
             case .browser: return "globe"
             case .activity: return "folder"
+            case .card: return "person.text.rectangle"
             }
         }
     }
@@ -364,7 +366,14 @@ struct MainWindowView: View {
         NavigationSplitView {
             List(selection: selection) {
                 SwiftUI.Section(L10n.text(.ui_documents)) {
-                    ForEach([Section.sign, .verify, .activity, .browser]) { item in Label(item.title, systemImage: item.symbol).tag(item) }
+                    ForEach([Section.sign, .verify, .activity, .browser]) { item in
+                        Label(item.title, systemImage: item.symbol).tag(item)
+                            .accessibilityIdentifier("sidebar.\(item.rawValue)")
+                    }
+                }
+                SwiftUI.Section(L10n.text(.ui_account)) {
+                    Label(Section.card.title, systemImage: Section.card.symbol)
+                        .tag(Section.card).accessibilityIdentifier("sidebar.card")
                 }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
@@ -385,6 +394,7 @@ struct MainWindowView: View {
                     case .verify: VerifyScreen()
                     case .browser: MacBrowserScreen(browser: portalBrowser)
                     case .activity: ActivityScreen()
+                    case .card: CardScreen()
                     }
                 }
             }
@@ -392,22 +402,24 @@ struct MainWindowView: View {
         }
         .toolbar {
             // Keep native title/toolbar geometry when a section has no actions.
-            #if compiler(>=6.2)
-            if #available(macOS 26.0, *) {
+            if stored != Section.browser.rawValue {
+                #if compiler(>=6.2)
+                if #available(macOS 26.0, *) {
+                    ToolbarItem(placement: .principal) {
+                        toolbarHeightReservation
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .principal) {
+                        toolbarHeightReservation
+                    }
+                }
+                #else
                 ToolbarItem(placement: .principal) {
                     toolbarHeightReservation
                 }
-                .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .principal) {
-                    toolbarHeightReservation
-                }
+                #endif
             }
-            #else
-            ToolbarItem(placement: .principal) {
-                toolbarHeightReservation
-            }
-            #endif
         }
         #if DEBUG
         .task {

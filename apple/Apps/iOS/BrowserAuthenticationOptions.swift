@@ -46,6 +46,11 @@ struct BrowserAuthenticationOptions: View {
                     if let error = model.browserNFC.error {
                         Section { Text(error).foregroundStyle(.red) }
                     }
+                } else if !model.status.cardPresent {
+                    Section {
+                        Label(model.status.title, systemImage: "exclamationmark.circle")
+                            .foregroundStyle(Theme.warning)
+                    } footer: { Text(model.status.subtitle) }
                 }
             }
             .disabled(!model.canChangeSigningMethod)

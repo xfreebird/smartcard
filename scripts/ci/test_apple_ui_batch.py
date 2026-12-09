@@ -51,7 +51,7 @@ if [[ "$FAIL_FIRST" == 1 && "$name" == VerificationJourneyUITests ]]; then exit 
                                     capture_output=True, text=True)
             self.assertEqual(calls.read_text().splitlines(),
                              ['VerificationJourneyUITests', 'MockWorkflowUITests'] +
-                             (['CardCarouselUITests', 'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests', 'SettingsNavigationUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'] if platform == 'ios' else ['MacFloatingActionUITests']))
+                             (['CardCarouselUITests', 'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests', 'SettingsNavigationUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'] if platform == 'ios' else ['MacFloatingActionUITests', 'MacBrowserUITests']))
             if platform == 'ios':
                 self.assertEqual(installs.read_text().splitlines(), ['simctl install mac /unused/app'])
             else:

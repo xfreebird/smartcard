@@ -1,1 +1,1 @@
-Aplicație mai mică și mai rapidă. La semnarea prin NFC, telefonul nu mai afișează mesajul „aplicație neacceptată” pentru card. Ecranele și dialogul PIN se încadrează corect între barele sistemului și deasupra tastaturii. Securitate consolidată și componente actualizate.
+Deschide MPass și alte marcaje în aplicație sau în browserul extern. Pornește serviciul de semnare când ți se solicită. Bara de sus arată starea NFC sau a cititorului. Adaugă și editează marcaje în formulare separate.

@@ -1,0 +1,47 @@
+<Page
+    x:Class="MoldSign.App.Views.BrowserPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnFocusAddress"/>
+    </Page.KeyboardAccelerators>
+    <Grid RowSpacing="8" Padding="16,12,16,8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="3">
+                <Button x:Name="Back" Click="OnBack" IsEnabled="False"><FontIcon Glyph="&#xE72B;"/></Button>
+                <Button x:Name="Forward" Click="OnForward" IsEnabled="False"><FontIcon Glyph="&#xE72A;"/></Button>
+                <Button x:Name="Reload" Click="OnReload" IsEnabled="False"><FontIcon Glyph="&#xE72C;"/></Button>
+            </StackPanel>
+            <TextBox x:Name="Address" Grid.Column="1" AutomationProperties.AutomationId="BrowserAddress" KeyDown="OnAddressKey"/>
+            <Button x:Name="Go" Grid.Column="2" AutomationProperties.AutomationId="BrowserGo" Click="OnGo">
+                <FontIcon Glyph="&#xE72A;" FontSize="14"/>
+            </Button>
+            <Button x:Name="Bookmarks" Grid.Column="3" AutomationProperties.AutomationId="BrowserBookmarks" Click="OnBookmarks">
+                <FontIcon Glyph="&#xE8A4;"/>
+            </Button>
+            <Button x:Name="Home" Grid.Column="4" AutomationProperties.AutomationId="BrowserHome" Visibility="Collapsed" Click="OnHome">
+                <FontIcon Glyph="&#xE80F;"/>
+            </Button>
+        </Grid>
+        <InfoBar x:Name="Notice" Grid.Row="1" IsClosable="True" Severity="Error"/>
+        <ScrollViewer x:Name="Launcher" Grid.Row="2">
+            <StackPanel Spacing="14" MaxWidth="840" HorizontalAlignment="Stretch" Padding="0,4">
+                <SelectorBar x:Name="Destination" HorizontalAlignment="Left" AutomationProperties.AutomationId="BrowserDestination">
+                    <SelectorBarItem x:Name="Embedded" AutomationProperties.AutomationId="BrowserEmbedded" IsSelected="True"/>
+                    <SelectorBarItem x:Name="External" AutomationProperties.AutomationId="BrowserExternal"/>
+                </SelectorBar>
+                <TextBlock x:Name="BookmarksHeading" Style="{StaticResource SubtitleTextBlockStyle}"/>
+                <Grid x:Name="Tiles" RowSpacing="8" ColumnSpacing="8" SizeChanged="OnTileWidthChanged"/>
+                <TextBlock x:Name="Empty" Visibility="Collapsed"/>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid x:Name="WebHost" Grid.Row="2" Visibility="Collapsed"/>
+    </Grid>
+</Page>

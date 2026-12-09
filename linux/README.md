@@ -66,6 +66,19 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
   card's saved PIN does not change the signing selection. Appearance and background behavior remain inline;
   browser compatibility and HTTPS identity import are under Technical details. About opens the native dialog.
 
+### Browser and bookmarks
+
+Open **Browser** in the GNOME view switcher, then choose a bookmark tile or enter an HTTP(S) address and press Enter.
+Links open in your default browser through GTK’s URI launcher, including the Flatpak OpenURI portal. The header-bar
+bookmark button opens **Add bookmark** or **Manage bookmarks**. To save a page from the external browser, copy its
+address, choose **Add bookmark**, paste the address and enter a title. The manager opens a separate editor for each
+entry. **Save** returns to the list; removal requires confirmation. A missing scheme defaults to HTTPS.
+
+The built-ins are MSign, EVO, eVMS, MPay and MPass, with artwork bundled from
+[`spec/browser`](../spec/browser). Personal bookmarks live in `$XDG_DATA_HOME/moldsign/bookmarks.json`; removing
+all entries keeps the list empty across restarts. The interactive demo has an independent in-memory collection
+and leaves external sites unopened.
+
 ### Demo mode
 
 Preferences offers an interactive demo in a separate window (`esemnbun-gnome --demo`). The window is clearly

@@ -8,7 +8,7 @@ import MoldSignKit
 ///
 /// Values: `1`…`4` cards (all readable) · `0` or `empty` (reader, no card) · `noreader` · `error` (one card that
 /// does not answer) · `pcscd` (PC/SC service down). Signing and the browser bridge are disabled in this mode.
-/// For screenshots: `MSIGN_DEMO_PAGE=sign|verify|activity|card` opens that page, `MSIGN_DEMO_WINDOW=420x760`
+/// For screenshots: `MSIGN_DEMO_PAGE=sign|verify|activity|card|browser` opens that page, `MSIGN_DEMO_WINDOW=420x760`
 /// sets the window size (narrow layouts).
 struct DemoMode {
     /// Only automated screenshot fixtures suppress the demo label; interactive demo remains labelled.

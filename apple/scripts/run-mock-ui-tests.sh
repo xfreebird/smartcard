@@ -49,7 +49,7 @@ report_failure() {
     fi
 }
 suites=(VerificationJourneyUITests MockWorkflowUITests)
-if [[ "$platform" == macos ]]; then suites+=(MacFloatingActionUITests); fi
+if [[ "$platform" == macos ]]; then suites+=(MacFloatingActionUITests MacBrowserUITests); fi
 if [[ "$platform" == ios ]]; then suites+=(CardCarouselUITests NFCSigningChoiceUITests PINActionsUITests SharedCardPINUITests SettingsNavigationUITests DemoModeUITests ProtectionFlowUITests DocumentsUITests FloatingActionUITests); fi
 for suite in "${suites[@]}"; do
     result=Journeys.xcresult
@@ -69,7 +69,7 @@ for suite in "${suites[@]}"; do
         DocumentsUITests|SharedCardPINUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=7 ;;
         FloatingActionUITests|MacFloatingActionUITests) expected=4 ;;
-        DemoModeUITests|ProtectionFlowUITests|SettingsNavigationUITests) expected=1 ;;
+        DemoModeUITests|ProtectionFlowUITests|SettingsNavigationUITests|MacBrowserUITests) expected=1 ;;
     esac
     if ! xcrun xcresulttool get test-results summary --path "$out/$suite/$result" |
             python3 "$repo/scripts/ci/check-xctest-result.py" "$expected"; then

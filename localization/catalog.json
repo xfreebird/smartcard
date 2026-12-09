@@ -17087,6 +17087,870 @@
         "en": "Known cards",
         "ru": "Известные карты"
       }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_home",
+      "translations": {
+        "ro": "Pagina de pornire",
+        "en": "Browser home",
+        "ru": "Главная браузера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_home",
+      "translations": {
+        "ro": "Pagina de pornire",
+        "en": "Browser home",
+        "ru": "Главная браузера"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_home",
+      "translations": {
+        "ro": "Pagina de pornire",
+        "en": "Browser home",
+        "ru": "Главная браузера"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_bookmarks",
+      "translations": {
+        "ro": "Marcaje",
+        "en": "Bookmarks",
+        "ru": "Закладки"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_bookmarks",
+      "translations": {
+        "ro": "Marcaje",
+        "en": "Bookmarks",
+        "ru": "Закладки"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmarks",
+      "translations": {
+        "ro": "Marcaje",
+        "en": "Bookmarks",
+        "ru": "Закладки"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmarks",
+      "translations": {
+        "ro": "Marcaje",
+        "en": "Bookmarks",
+        "ru": "Закладки"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_in_app",
+      "translations": {
+        "ro": "În aplicație",
+        "en": "In app",
+        "ru": "В приложении"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_in_app",
+      "translations": {
+        "ro": "În aplicație",
+        "en": "In app",
+        "ru": "В приложении"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_in_app",
+      "translations": {
+        "ro": "În aplicație",
+        "en": "In app",
+        "ru": "В приложении"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_external",
+      "translations": {
+        "ro": "Browser extern",
+        "en": "External browser",
+        "ru": "Внешний браузер"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_external",
+      "translations": {
+        "ro": "Browser extern",
+        "en": "External browser",
+        "ru": "Внешний браузер"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_external",
+      "translations": {
+        "ro": "Browser extern",
+        "en": "External browser",
+        "ru": "Внешний браузер"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_enter_address",
+      "translations": {
+        "ro": "Introdu sau lipește o adresă",
+        "en": "Enter or paste an address",
+        "ru": "Введите или вставьте адрес"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_enter_address",
+      "translations": {
+        "ro": "Introdu sau lipește o adresă",
+        "en": "Enter or paste an address",
+        "ru": "Введите или вставьте адрес"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_enter_address",
+      "translations": {
+        "ro": "Introdu sau lipește o adresă",
+        "en": "Enter or paste an address",
+        "ru": "Введите или вставьте адрес"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_enter_address",
+      "translations": {
+        "ro": "Introdu sau lipește o adresă",
+        "en": "Enter or paste an address",
+        "ru": "Введите или вставьте адрес"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_save_page",
+      "translations": {
+        "ro": "Salvează această pagină",
+        "en": "Save this page",
+        "ru": "Сохранить эту страницу"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_save_page",
+      "translations": {
+        "ro": "Salvează această pagină",
+        "en": "Save this page",
+        "ru": "Сохранить эту страницу"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_save_page",
+      "translations": {
+        "ro": "Salvează această pagină",
+        "en": "Save this page",
+        "ru": "Сохранить эту страницу"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_start_service",
+      "translations": {
+        "ro": "Pornești serviciul browserului?",
+        "en": "Start browser service?",
+        "ru": "Запустить службу браузера?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_start_service",
+      "translations": {
+        "ro": "Pornești serviciul browserului?",
+        "en": "Start browser service?",
+        "ru": "Запустить службу браузера?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_start_and_open",
+      "translations": {
+        "ro": "Pornește și deschide",
+        "en": "Start and open",
+        "ru": "Запустить и открыть"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_start_and_open",
+      "translations": {
+        "ro": "Pornește și deschide",
+        "en": "Start and open",
+        "ru": "Запустить и открыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_service",
+      "translations": {
+        "ro": "Serviciu browser",
+        "en": "Browser service",
+        "ru": "Служба браузера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_needs_attention",
+      "translations": {
+        "ro": "Necesită atenție",
+        "en": "Needs attention",
+        "ru": "Требуется внимание"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_needs_attention",
+      "translations": {
+        "ro": "Necesită atenție",
+        "en": "Needs attention",
+        "ru": "Требуется внимание"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_remove_bookmark",
+      "translations": {
+        "ro": "Ștergi marcajul?",
+        "en": "Remove bookmark?",
+        "ru": "Удалить закладку?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_remove_bookmark",
+      "translations": {
+        "ro": "Ștergi marcajul?",
+        "en": "Remove bookmark?",
+        "ru": "Удалить закладку?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_remove_bookmark",
+      "translations": {
+        "ro": "Ștergi marcajul?",
+        "en": "Remove bookmark?",
+        "ru": "Удалить закладку?"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_remove_bookmark",
+      "translations": {
+        "ro": "Ștergi marcajul?",
+        "en": "Remove bookmark?",
+        "ru": "Удалить закладку?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_external_unavailable",
+      "translations": {
+        "ro": "Niciun browser nu poate deschide această adresă.",
+        "en": "No browser is available to open this address.",
+        "ru": "Нет браузера для открытия этого адреса."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_edit_current",
+      "translations": {
+        "ro": "Editează acest marcaj",
+        "en": "Edit this bookmark",
+        "ru": "Изменить эту закладку"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_edit_current",
+      "translations": {
+        "ro": "Editează acest marcaj",
+        "en": "Edit this bookmark",
+        "ru": "Изменить эту закладку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_edit_current",
+      "translations": {
+        "ro": "Editează acest marcaj",
+        "en": "Edit this bookmark",
+        "ru": "Изменить эту закладку"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_bookmark_duplicate",
+      "translations": {
+        "ro": "Această adresă este deja în marcaje.",
+        "en": "This address is already bookmarked.",
+        "ru": "Этот адрес уже есть в закладках."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_bookmark_duplicate",
+      "translations": {
+        "ro": "Această adresă este deja în marcaje.",
+        "en": "This address is already bookmarked.",
+        "ru": "Этот адрес уже есть в закладках."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_duplicate",
+      "translations": {
+        "ro": "Această adresă este deja în marcaje.",
+        "en": "This address is already bookmarked.",
+        "ru": "Этот адрес уже есть в закладках."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_duplicate",
+      "translations": {
+        "ro": "Această adresă este deja în marcaje.",
+        "en": "This address is already bookmarked.",
+        "ru": "Этот адрес уже есть в закладках."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_website_icon",
+      "translations": {
+        "ro": "Pictograma site-ului",
+        "en": "Website icon",
+        "ru": "Значок сайта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_website_icon",
+      "translations": {
+        "ro": "Pictograma site-ului",
+        "en": "Website icon",
+        "ru": "Значок сайта"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_website_icon",
+      "translations": {
+        "ro": "Pictograma site-ului",
+        "en": "Website icon",
+        "ru": "Значок сайта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_website_icon",
+      "translations": {
+        "ro": "Pictograma site-ului",
+        "en": "Website icon",
+        "ru": "Значок сайта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_alongside",
+      "translations": {
+        "ro": "Alături de aplicație",
+        "en": "Alongside app",
+        "ru": "Рядом с приложением"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_alongside_hint",
+      "translations": {
+        "ro": "Păstrează eSemnBun vizibilă lângă browser.",
+        "en": "Keep eSemnBun visible beside your browser.",
+        "ru": "Оставьте eSemnBun открытым рядом с браузером."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_remove_confirm",
+      "translations": {
+        "ro": "Marcajul va fi șters din lista ta.",
+        "en": "This bookmark will be removed from your list.",
+        "ru": "Закладка будет удалена из вашего списка."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_default_hint",
+      "translations": {
+        "ro": "Se deschide în browserul implicit",
+        "en": "Opens in your default browser",
+        "ru": "Открывается в браузере по умолчанию"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_address_label",
+      "translations": {
+        "ro": "Adresa site-ului",
+        "en": "Website address",
+        "ru": "Адрес сайта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_write_failed",
+      "translations": {
+        "ro": "Nu s-au putut salva marcajele.",
+        "en": "Could not save bookmarks.",
+        "ru": "Не удалось сохранить закладки."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_edit",
+      "translations": {
+        "ro": "Editează",
+        "en": "Edit",
+        "ru": "Изменить"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_browser",
+      "translations": {
+        "ro": "Browser",
+        "en": "Browser",
+        "ru": "Браузер"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_browser",
+      "translations": {
+        "ro": "Browser",
+        "en": "Browser",
+        "ru": "Браузер"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_open",
+      "translations": {
+        "ro": "Deschide",
+        "en": "Open",
+        "ru": "Открыть"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_open",
+      "translations": {
+        "ro": "Deschide",
+        "en": "Open",
+        "ru": "Открыть"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_enter_a_valid_web_address_https",
+      "translations": {
+        "ro": "Introdu o adresă web validă (https://).",
+        "en": "Enter a valid web address (https://).",
+        "ru": "Введите допустимый веб-адрес (https://)."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_enter_a_valid_web_address_https",
+      "translations": {
+        "ro": "Introdu o adresă web validă (https://).",
+        "en": "Enter a valid web address (https://).",
+        "ru": "Введите допустимый веб-адрес (https://)."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_add",
+      "translations": {
+        "ro": "Adaugă marcaj",
+        "en": "Add bookmark",
+        "ru": "Добавить закладку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_add",
+      "translations": {
+        "ro": "Adaugă marcaj",
+        "en": "Add bookmark",
+        "ru": "Добавить закладку"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_manage",
+      "translations": {
+        "ro": "Gestionează marcajele",
+        "en": "Manage bookmarks",
+        "ru": "Управление закладками"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_manage",
+      "translations": {
+        "ro": "Gestionează marcajele",
+        "en": "Manage bookmarks",
+        "ru": "Управление закладками"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_title",
+      "translations": {
+        "ro": "Titlu",
+        "en": "Title",
+        "ru": "Название"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_title",
+      "translations": {
+        "ro": "Titlu",
+        "en": "Title",
+        "ru": "Название"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon",
+      "translations": {
+        "ro": "Pictogramă",
+        "en": "Icon",
+        "ru": "Значок"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon",
+      "translations": {
+        "ro": "Pictogramă",
+        "en": "Icon",
+        "ru": "Значок"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_invalid",
+      "translations": {
+        "ro": "Introdu un titlu și o adresă HTTP sau HTTPS validă.",
+        "en": "Enter a title and a valid HTTP or HTTPS address.",
+        "ru": "Укажите название и корректный адрес HTTP или HTTPS."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_invalid",
+      "translations": {
+        "ro": "Introdu un titlu și o adresă HTTP sau HTTPS validă.",
+        "en": "Enter a title and a valid HTTP or HTTPS address.",
+        "ru": "Укажите название и корректный адрес HTTP или HTTPS."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_empty",
+      "translations": {
+        "ro": "Nu ai marcaje salvate.",
+        "en": "No saved bookmarks.",
+        "ru": "Нет сохранённых закладок."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_empty",
+      "translations": {
+        "ro": "Nu ai marcaje salvate.",
+        "en": "No saved bookmarks.",
+        "ru": "Нет сохранённых закладок."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_save",
+      "translations": {
+        "ro": "Salvează",
+        "en": "Save",
+        "ru": "Сохранить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_save",
+      "translations": {
+        "ro": "Salvează",
+        "en": "Save",
+        "ru": "Сохранить"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_globe",
+      "translations": {
+        "ro": "Glob",
+        "en": "Globe",
+        "ru": "Глобус"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_globe",
+      "translations": {
+        "ro": "Glob",
+        "en": "Globe",
+        "ru": "Глобус"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_bookmark",
+      "translations": {
+        "ro": "Marcaj",
+        "en": "Bookmark",
+        "ru": "Закладка"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_bookmark",
+      "translations": {
+        "ro": "Marcaj",
+        "en": "Bookmark",
+        "ru": "Закладка"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_document",
+      "translations": {
+        "ro": "Document",
+        "en": "Document",
+        "ru": "Документ"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_document",
+      "translations": {
+        "ro": "Document",
+        "en": "Document",
+        "ru": "Документ"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_person",
+      "translations": {
+        "ro": "Persoană",
+        "en": "Person",
+        "ru": "Человек"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_person",
+      "translations": {
+        "ro": "Persoană",
+        "en": "Person",
+        "ru": "Человек"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_building",
+      "translations": {
+        "ro": "Instituție",
+        "en": "Building",
+        "ru": "Здание"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_building",
+      "translations": {
+        "ro": "Instituție",
+        "en": "Building",
+        "ru": "Здание"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_icon_star",
+      "translations": {
+        "ro": "Stea",
+        "en": "Star",
+        "ru": "Звезда"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_icon_star",
+      "translations": {
+        "ro": "Stea",
+        "en": "Star",
+        "ru": "Звезда"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_bookmark_edit",
+      "translations": {
+        "ro": "Editează marcajul",
+        "en": "Edit bookmark",
+        "ru": "Изменить закладку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_bookmark_edit",
+      "translations": {
+        "ro": "Editează marcajul",
+        "en": "Edit bookmark",
+        "ru": "Изменить закладку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_back",
+      "translations": {
+        "ro": "Înapoi",
+        "en": "Back",
+        "ru": "Назад"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_forward",
+      "translations": {
+        "ro": "Înainte",
+        "en": "Forward",
+        "ru": "Вперёд"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_reload",
+      "translations": {
+        "ro": "Reîncarcă",
+        "en": "Reload",
+        "ru": "Обновить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_address",
+      "translations": {
+        "ro": "Adresa site-ului",
+        "en": "Website address",
+        "ru": "Адрес сайта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_go",
+      "translations": {
+        "ro": "Accesează",
+        "en": "Go",
+        "ru": "Перейти"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_invalid_address",
+      "translations": {
+        "ro": "Introdu o adresă HTTP sau HTTPS validă",
+        "en": "Enter a valid HTTP or HTTPS address",
+        "ru": "Введите корректный адрес HTTP или HTTPS"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_load_error",
+      "translations": {
+        "ro": "Pagina nu a putut fi încărcată. Verifică adresa și conexiunea.",
+        "en": "Could not load this page. Check the address and connection.",
+        "ru": "Не удалось загрузить страницу. Проверьте адрес и подключение."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_remove",
+      "translations": {
+        "ro": "Șterge",
+        "en": "Remove",
+        "ru": "Удалить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "nfc_choose_card",
+      "translations": {
+        "ro": "Alege cardul",
+        "en": "Choose a card",
+        "ru": "Выберите карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_favorites",
+      "translations": {
+        "ro": "Favorite",
+        "en": "Favorites",
+        "ru": "Избранное"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_page_actions",
+      "translations": {
+        "ro": "Acțiuni pentru pagină",
+        "en": "Page actions",
+        "ru": "Действия со страницей"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_address_prompt",
+      "translations": {
+        "ro": "Adresa site-ului",
+        "en": "Website address",
+        "ru": "Адрес сайта"
+      }
     }
   ],
   "storeMetadata": {
@@ -17096,7 +17960,7 @@
       "shortDescription": "Semnează și verifică documente cu buletinul electronic al Republicii Moldova.",
       "description": "ID-ul tău electronic. Documentele tale. Un flux simplu de semnare.\n\neSemnBun te ajută să semnezi PDF-uri și alte fișiere cu certificatul de pe cartea de identitate electronică a Republicii Moldova.\n\nCUM ÎNCEPI\n1. Conectează un cititor compatibil și introdu cardul.\n2. Alege cardul și adaugă documentele.\n3. Confirmă cererea de semnare și autorizează utilizarea PIN-ului.\n4. Verifică rezultatul și salvează sau distribuie fișierele semnate.\n\nCE POȚI FACE\n• Semnează PDF-uri în format PAdES și alte fișiere în format XAdES.\n• Pregătește mai multe documente într-un lot și autorizează lotul o singură dată.\n• Verifică semnături și consultă detaliile certificatului.\n• Folosește browserul integrat pentru semnare și autentificare cu ID-ul pe servicii compatibile.\n• Deschide rapid MSign, EVO, eVMS și MPay.\n• Alege româna, engleza sau rusa și o temă deschisă ori întunecată.\n• Gestionează PIN-urile salvate și șterge separat cache-ul, cookie-urile sau istoricul browserului.\n\nNECESAR\nAi nevoie de o carte de identitate electronică moldovenească activă, un certificat de semnare valabil și un cititor compatibil. Folosește un adaptor potrivit dispozitivului, dacă este necesar. Internetul este necesar pentru portaluri, marcarea temporală și verificări online ale certificatelor.\n\nCheia privată rămâne pe card. Un PIN greșit nu este reîncercat automat. Modul demonstrativ permite explorarea interfeței fără hardware; rezultatele lui nu sunt semnături reale.\n\neSemnBun este o aplicație independentă și nu reprezintă Guvernul Republicii Moldova sau operatorii serviciilor publice. Disponibilitatea portalurilor și metodele de autentificare depind de furnizorii lor.",
       "keywords": "semnătură,documente,PDF,PAdES,XAdES,Moldova,buletin",
-      "releaseNotes": "Îmbunătățiri de securitate și fiabilitate: verificări mai stricte ale comunicării cu cardul, gestionare mai sigură a fișierelor temporare și componente actualizate.",
+      "releaseNotes": "Deschide MPass și alte site-uri salvate din Browser. Adaugă și editează marcaje în formulare separate.",
       "promotionalText": "Conectează cititorul, alege documentele și semnează cu ID-ul electronic. Verifică rezultatul și folosește servicii publice în browserul integrat.",
       "features": [
         "Semnare PDF și XAdES",
@@ -17112,11 +17976,11 @@
         "windows": "Pentru Windows: conectează un cititor compatibil; adaugă documente prin glisare, selector sau comanda eSemnBun din Explorer. Poziția comenzii depinde de versiunea Windows și pachetul instalat."
       },
       "releaseNotesByPlatform": {
-        "ios": "Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul și navigare mai sigură în browserul integrat. Componente actualizate.",
-        "android": "Aplicație mai mică și mai rapidă. La semnarea prin NFC, telefonul nu mai afișează mesajul „aplicație neacceptată” pentru card. Ecranele și dialogul PIN se încadrează corect între barele sistemului și deasupra tastaturii. Securitate consolidată și componente actualizate.",
-        "macos": "Comutatoarele de pornire din ecranul de bun venit de la prima lansare sunt acum aliniate, iar titlul mai lung al opțiunii se afișează complet, fără a fi trunchiat.",
-        "windows": "Îmbunătățiri de securitate și fiabilitate pentru comunicarea cu cardul și procesarea PDF. Componente actualizate.",
-        "linux": "Îmbunătățiri de securitate și fiabilitate, inclusiv verificări mai stricte ale comunicării cu cardul. Componente actualizate."
+        "ios": "Deschide MPass și alte site-uri din Favorite. Câmpul de adresă se află jos pe iPhone și sus pe iPad. Verifică starea NFC sau a cititorului lângă Marcaje și salvează sau editează pagina în timpul navigării.",
+        "android": "Deschide MPass și alte marcaje în aplicație sau în browserul extern. Pornește serviciul de semnare când ți se solicită. Bara de sus arată starea NFC sau a cititorului. Adaugă și editează marcaje în formulare separate.",
+        "macos": "Deschide MPass și alte site-uri apăsând pictogramele lor. Apasă ⌘L pentru a edita adresa în bara ferestrei. Salvează pagina din Marcaje sau deschide Card în bara laterală pentru detalii despre cititor și card.",
+        "windows": "Deschide MPass și alte marcaje în aplicație sau în browserul implicit. Apasă Ctrl+L pentru a edita adresa, pornește serviciul de semnare când ți se solicită și salvează pagina din Marcaje.",
+        "linux": "Deschide MPass și alte site-uri salvate din Browser. Adaugă și editează marcaje în formulare separate."
       },
       "descriptionByPlatform": {
         "ios": "Cartea ta de identitate. Documentele tale. Semnare simplă, pas cu pas.\n\nÎNCEPE\n1. Alege un document sau trage-l pe ecranul Semnează.\n2. Alege NFC sau un cititor de carduri compatibil.\n3. Continuă, confirmă PIN-ul și ține cardul lângă telefon până la final. Cu un cititor, lasă cardul introdus.\n4. Verifică, salvează sau distribuie documentul semnat.\n\nSemnează PDF-uri cu PAdES și alte fișiere cu XAdES. Verifică semnăturile și consultă certificatele. Gestionează cardurile și PIN-urile salvate în Setări. Identitatea cardului și PIN-ul salvat sunt comune pentru NFC și cititor. Alege româna, engleza sau rusa și aspectul luminos sau întunecat. Portalurile compatibile sunt accesibile în browserul integrat; semnarea documentelor prin NFC nu garantează autentificarea NFC pe orice portal.\n\nAi nevoie de o carte de identitate electronică moldovenească acceptată, cu certificat de semnare valabil, și de PIN-ul ei. Semnarea NFC necesită un card fără contact compatibil și un dispozitiv cu NFC. Compatibilitatea poate varia între generațiile de carduri și dispozitive; poți folosi în continuare un cititor extern compatibil. Internetul este necesar pentru mărci temporale, verificări online ale certificatelor și portaluri.\n\nCheia privată rămâne pe card. Un PIN incorect nu este reîncercat automat. Modul demonstrativ folosește date fictive și nu creează semnături reale.\n\neSemnBun este o aplicație independentă și nu reprezintă Guvernul Republicii Moldova sau operatorii serviciilor publice.",
@@ -17144,7 +18008,7 @@
       "shortDescription": "Sign and verify documents with the Moldovan electronic identity card.",
       "description": "Your electronic ID. Your documents. A straightforward signing workflow.\n\neSemnBun helps you sign PDFs and other files using the certificate on your Moldovan electronic identity card.\n\nGET STARTED\n1. Connect a compatible reader and insert your card.\n2. Choose your card and add documents.\n3. Approve the signing request and authorize PIN use.\n4. Verify the result, then save or share your signed files.\n\nWHAT YOU CAN DO\n• Sign PDFs with PAdES and other files with XAdES.\n• Prepare a batch of documents and authorize that batch once.\n• Verify signatures and inspect certificate details.\n• Use the built-in browser for card signing and login on compatible services.\n• Open MSign, EVO, eVMS and MPay from service shortcuts.\n• Choose Romanian, English or Russian and a light or dark appearance.\n• Manage saved PINs and separately clear browser cache, cookies or history.\n\nREQUIREMENTS\nYou need an active Moldovan electronic identity card, a valid signing certificate and a compatible card reader. Use an appropriate adapter for your device when needed. Internet access is needed for portals, timestamps and online certificate checks.\n\nYour private key stays on the card. An incorrect PIN is never retried automatically. Demo mode lets you explore the interface without hardware; its outputs are not real signatures.\n\neSemnBun is an independent app. It does not represent the Government of Moldova or public-service operators. Portal availability and authentication methods are controlled by their providers.",
       "keywords": "signature,documents,PDF,PAdES,XAdES,Moldova,electronic ID",
-      "releaseNotes": "Security and reliability improvements: stricter card-communication checks, safer handling of temporary files and updated components.",
+      "releaseNotes": "Open MPass and other saved sites from Browser. Add and edit bookmarks in separate forms.",
       "promotionalText": "Connect your reader, choose your documents and sign with your electronic ID. Verify the result and access compatible services in the built-in browser.",
       "features": [
         "PDF and XAdES signing",
@@ -17160,11 +18024,11 @@
         "windows": "For Windows: connect a compatible reader and add documents by drag-and-drop, the file picker or the eSemnBun Explorer command. Command placement depends on the Windows version and installed package."
       },
       "releaseNotesByPlatform": {
-        "ios": "Security and reliability improvements, including stricter card-communication checks and safer navigation in the built-in browser. Updated components.",
-        "android": "Smaller, faster app. NFC signing no longer lets the phone show an \"app not supported\" message for your card. Screens and the PIN dialog fit correctly between the system bars and above the keyboard. Security hardening and updated components.",
-        "macos": "The startup switches on the first-launch welcome screen now line up, and the longer option title is shown in full instead of being cut off.",
-        "windows": "Security and reliability improvements for card communication and PDF processing. Updated components.",
-        "linux": "Security and reliability improvements, including stricter card-communication checks. Updated components."
+        "ios": "Open Favorites from the browser start page, including MPass. The address field sits at the bottom on iPhone and at the top on iPad. Check the NFC or card reader status beside Bookmarks, and save or edit a page while browsing.",
+        "android": "Open MPass and other bookmarks in the app or an external browser. Start the signing service when prompted. The top bar shows your NFC or card reader status, and a separate editor makes it easier to add and change bookmarks.",
+        "macos": "Open sites from a grid of website icons, including MPass. Press ⌘L to edit the address in the window toolbar. Save the current page from Bookmarks, or open Card in the sidebar to see your reader and card.",
+        "windows": "Open MPass and other bookmarks in the app or your default browser. Use Ctrl+L to edit an address, start the signing service when prompted, and save the current page from Bookmarks.",
+        "linux": "Open MPass and other saved sites from Browser. Add and edit bookmarks in separate forms."
       },
       "descriptionByPlatform": {
         "ios": "Your electronic ID. Your documents. A straightforward signing workflow.\n\nGET STARTED\n1. Choose a document or drop it onto Sign.\n2. Choose NFC or a compatible card reader.\n3. Continue, confirm your PIN, then hold the card near your phone until signing finishes. With a reader, leave the card inserted.\n4. Verify, save or share the signed document.\n\nSign PDFs with PAdES and other files with XAdES. Verify signatures and view certificate details. Manage cards and saved PINs in Settings. The same card identity and saved PIN work with NFC and a reader. Choose Romanian, English or Russian and a light or dark appearance. Compatible portals are available in the built-in browser; NFC document signing does not imply NFC login support for every portal.\n\nYou need a supported Moldovan electronic identity card with an active signing certificate and its PIN. NFC signing requires a compatible contactless card and an NFC-capable device. Card generations and devices can differ; a compatible external reader remains available. Internet access is needed for timestamps, online certificate checks and portals.\n\nThe private key stays on your card. An incorrect PIN is never retried automatically. Demo mode uses fictional data and does not create real signatures.\n\neSemnBun is an independent app and does not represent the Government of Moldova or public-service operators.",
@@ -17192,7 +18056,7 @@
       "shortDescription": "Подписывайте и проверяйте документы с электронной ID-картой Молдовы.",
       "description": "Ваша электронная ID-карта. Ваши документы. Понятный процесс подписания.\n\neSemnBun помогает подписывать PDF и другие файлы сертификатом электронной ID-карты Республики Молдова.\n\nКАК НАЧАТЬ\n1. Подключите совместимый считыватель и вставьте карту.\n2. Выберите карту и добавьте документы.\n3. Подтвердите запрос на подпись и использование PIN-кода.\n4. Проверьте результат, затем сохраните подписанные файлы или поделитесь ими.\n\nВОЗМОЖНОСТИ\n• Подписывайте PDF в формате PAdES и другие файлы в формате XAdES.\n• Подготовьте пакет документов и разрешите его подписание один раз.\n• Проверяйте подписи и просматривайте сведения о сертификате.\n• Подписывайте документы и входите на совместимые сайты во встроенном браузере.\n• Открывайте MSign, EVO, eVMS и MPay через быстрые ссылки.\n• Выберите румынский, английский или русский язык и светлую либо тёмную тему.\n• Управляйте сохранёнными PIN-кодами и отдельно удаляйте кэш, cookie или историю браузера.\n\nТРЕБОВАНИЯ\nНужны действующая электронная ID-карта Молдовы, сертификат подписи и совместимый считыватель. При необходимости используйте подходящий адаптер. Интернет нужен для порталов, меток времени и онлайн-проверки сертификатов.\n\nЗакрытый ключ остаётся на карте. Неверный PIN-код не вводится повторно автоматически. Деморежим позволяет изучить интерфейс без оборудования; его результаты не являются настоящими подписями.\n\neSemnBun — независимое приложение. Оно не представляет Правительство Молдовы или операторов государственных сервисов. Доступность порталов и способы входа определяют их поставщики.",
       "keywords": "подпись,документы,PDF,PAdES,XAdES,Молдова",
-      "releaseNotes": "Улучшения безопасности и надёжности: более строгие проверки обмена данными с картой, более безопасная работа с временными файлами и обновлённые компоненты.",
+      "releaseNotes": "Открывайте MPass и другие сохранённые сайты в разделе «Браузер». Для добавления и изменения закладок предусмотрены отдельные формы.",
       "promotionalText": "Подключите считыватель, выберите документы и подпишите их электронной ID-картой. Проверяйте результат и открывайте сервисы во встроенном браузере.",
       "features": [
         "Подписание PDF и XAdES",
@@ -17208,11 +18072,11 @@
         "windows": "Для Windows: подключите совместимый считыватель и добавляйте файлы перетаскиванием, через диалог выбора или команду eSemnBun в Проводнике. Расположение команды зависит от версии Windows и установленного пакета."
       },
       "releaseNotesByPlatform": {
-        "ios": "Улучшения безопасности и надёжности, включая более строгие проверки обмена данными с картой и более безопасную навигацию во встроенном браузере. Обновлённые компоненты.",
-        "android": "Приложение стало меньше и быстрее. При подписи через NFC телефон больше не показывает для карты сообщение «приложение не поддерживается». Экраны и диалог PIN правильно размещаются между системными панелями и над клавиатурой. Усиленная защита и обновлённые компоненты.",
-        "macos": "Переключатели запуска на экране приветствия при первом запуске теперь выровнены, а длинное название параметра отображается полностью, без обрезки.",
-        "windows": "Улучшения безопасности и надёжности при работе с картой и обработке PDF. Обновлённые компоненты.",
-        "linux": "Улучшения безопасности и надёжности, включая более строгие проверки обмена данными с картой. Обновлённые компоненты."
+        "ios": "Открывайте MPass и другие сайты из избранного. На iPhone адресная строка находится внизу, на iPad — вверху. Рядом с закладками виден статус NFC или считывателя. Сохранить страницу или изменить закладку можно во время просмотра.",
+        "android": "Открывайте MPass и другие закладки в приложении или во внешнем браузере. Если служба подписи выключена, её можно запустить при открытии сайта. Статус NFC или считывателя виден в верхней панели. Добавление и изменение закладок открываются в отдельных формах.",
+        "macos": "Открывайте MPass и другие сайты нажатием на их значки. Нажмите ⌘L, чтобы изменить адрес в панели окна. Сохраните страницу через «Закладки» или откройте раздел «Карта» в боковой панели, чтобы посмотреть сведения о карте и считывателе.",
+        "windows": "Открывайте MPass и другие закладки в приложении или в браузере по умолчанию. Нажмите Ctrl+L для ввода адреса. При необходимости запустите службу подписи и сохраните текущую страницу через «Закладки».",
+        "linux": "Открывайте MPass и другие сохранённые сайты в разделе «Браузер». Для добавления и изменения закладок предусмотрены отдельные формы."
       },
       "descriptionByPlatform": {
         "ios": "Ваше удостоверение личности. Ваши документы. Понятные шаги для подписания.\n\nНАЧАЛО РАБОТЫ\n1. Выберите документ или перетащите его на экран Подписать.\n2. Выберите NFC или совместимый считыватель.\n3. Нажмите Продолжить, подтвердите PIN и удерживайте карту у телефона до завершения. При работе со считывателем оставьте карту вставленной.\n4. Проверьте, сохраните или отправьте подписанный документ.\n\nПодписывайте PDF в формате PAdES и другие файлы в XAdES. Проверяйте подписи и просматривайте сертификаты. Управляйте картами и сохранёнными PIN в Настройках. Данные одной карты и сохранённый PIN доступны для NFC и считывателя. Выбирайте румынский, английский или русский язык, светлую или тёмную тему. Совместимые порталы доступны во встроенном браузере; подпись документов через NFC не означает поддержку входа через NFC на всех порталах.\n\nНужны поддерживаемое электронное удостоверение личности Молдовы с действующим сертификатом подписи и его PIN. Для NFC нужны совместимая бесконтактная карта и устройство с NFC. Совместимость поколений карт и устройств может различаться; совместимый внешний считыватель остаётся доступным. Интернет нужен для меток времени, онлайн-проверок сертификатов и порталов.\n\nЗакрытый ключ остаётся на карте. Неверный PIN не вводится повторно автоматически. Деморежим использует вымышленные данные и не создаёт настоящих подписей.\n\neSemnBun — независимое приложение, не представляющее Правительство Молдовы или операторов государственных услуг.",

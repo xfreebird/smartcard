@@ -6,6 +6,7 @@ namespace MoldSign.App.Services;
 public sealed class AppSettings : DesktopPreferences
 {
     public bool McpApprovalEnabled { get; set; }
+    public bool BrowserOpenExternal { get; set; }
     public bool BrowserStampsEnabled { get; set; }
     public bool LegacyDesktopClientEnabled { get; set; }
     internal static string PreferencesPath

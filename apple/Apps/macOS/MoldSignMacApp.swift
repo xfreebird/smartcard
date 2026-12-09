@@ -37,6 +37,7 @@ struct MoldSignMacApp: App {
                 .frame(minWidth: 860, minHeight: 580)
         }
         .windowToolbarStyle(.unified)
+        .commands { BrowserAddressCommands() }
         .defaultLaunchBehavior(WindowPresentation.shared.presentsMainWindowAtLaunch ? .presented : .suppressed)
         // URLs and files reach AppDelegate, which applies the presentation policy. SwiftUI's own scene
         // routing would otherwise close and re-present an open window for every external event.

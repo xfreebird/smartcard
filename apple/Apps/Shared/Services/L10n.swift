@@ -559,6 +559,23 @@ enum L10n {
         case protect_card_public_key
         case protect_card_public_key_help
         case protect_export_public_certificate
+        case browser_home
+        case browser_bookmarks
+        case browser_in_app
+        case browser_external
+        case browser_enter_address
+        case browser_save_page
+        case browser_needs_attention
+        case browser_remove_bookmark
+        case browser_edit_current
+        case browser_bookmark_duplicate
+        case browser_website_icon
+        case browser_alongside
+        case browser_alongside_hint
+        case nfc_choose_card
+        case browser_favorites
+        case browser_page_actions
+        case browser_address_prompt
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

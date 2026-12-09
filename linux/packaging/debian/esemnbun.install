@@ -5,3 +5,4 @@ usr/share/icons/hicolor/scalable/apps/md.moldsign.MoldSign.svg
 usr/share/icons/hicolor/symbolic/apps/md.moldsign.MoldSign-symbolic.svg
 usr/share/moldsign/localhost.p12
 usr/share/moldsign/PDFStamp/*
+usr/share/moldsign/browser/

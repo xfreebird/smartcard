@@ -507,4 +507,19 @@ eSemnBun</string>
   <string name="protect_export_public_certificate">Exportă certificatul public</string>
   <string name="verify_choose_another">Alege alt document</string>
   <string name="browser_nfc_saved_cards">Carduri cunoscute</string>
+  <string name="browser_home">Pagina de pornire</string>
+  <string name="browser_bookmarks">Marcaje</string>
+  <string name="browser_in_app">În aplicație</string>
+  <string name="browser_external">Browser extern</string>
+  <string name="browser_enter_address">Introdu sau lipește o adresă</string>
+  <string name="browser_save_page">Salvează această pagină</string>
+  <string name="browser_start_service">Pornești serviciul browserului?</string>
+  <string name="browser_start_and_open">Pornește și deschide</string>
+  <string name="browser_service">Serviciu browser</string>
+  <string name="browser_needs_attention">Necesită atenție</string>
+  <string name="browser_remove_bookmark">Ștergi marcajul?</string>
+  <string name="browser_external_unavailable">Niciun browser nu poate deschide această adresă.</string>
+  <string name="browser_edit_current">Editează acest marcaj</string>
+  <string name="browser_bookmark_duplicate">Această adresă este deja în marcaje.</string>
+  <string name="browser_website_icon">Pictograma site-ului</string>
 </resources>

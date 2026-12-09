@@ -108,11 +108,11 @@ In Documents, switch to History, choose Clear list and confirm. This clears the 
 
 ## Log in or sign on a website
 
-Open Browser, use Open an address or a saved service, and navigate to the site’s electronic-ID login or signing option. The browser requests desktop presentation for compatible identity-login flows. Keep eSemnBun foregrounded; the mobile connection stops when the app is backgrounded. Check the service and request before approving. The illustration keeps network and hardware inactive, so website navigation controls may be disabled.
+Open **Browser** and choose **In app** or **Alongside app**. Tap a site in **Favorites**, including MPass, or enter its address in the top toolbar. Tap the site name to edit its full address. The signing method appears beside Bookmarks. Keep eSemnBun visible when signing alongside another browser.
 
-<GuideScreenshot src="/img/guide/ipad/en/browser.png" alt="Open Browser and check the connection status." steps={[{"text": "Open Browser and check the connection status.", "x": 5, "y": 8}, {"text": "Use the address control to enter the service URL.", "x": 97, "y": 5}, {"text": "Use Services/Bookmarks to open, add or manage a saved address.", "x": 91, "y": 5}, {"text": "Use back, forward and reload while browsing.", "x": 6, "y": 97}]} />
+<GuideScreenshot src="/img/guide/ipad/en/browser.png" alt="Favorites, the address field and signing status on iPad." steps={[{"x": 62, "y": 24, "text": "Tap MPass in Favorites to open the site."}, {"x": 42, "y": 10, "text": "Tap the address field to open another website."}, {"x": 82, "y": 10, "text": "Check the active signing method. Tap the indicator if it needs attention."}, {"x": 95, "y": 10, "text": "Open Bookmarks to add or edit a saved site."}]} />
 
-To add a bookmark, open Services/Bookmarks → Add bookmark, then set its title, URL and icon and save it. Use Manage bookmarks to edit or remove one. To reset a session, open Clear browser data, select cache, cookies and/or history, then confirm. Clearing cookies can sign you out; it does not clear Documents or saved PINs. A website-side error needs the service’s own support, not repeated PIN attempts.
+On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
 
 ## Change language, appearance and privacy preferences
 

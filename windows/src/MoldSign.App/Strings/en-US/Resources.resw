@@ -418,4 +418,43 @@ eSemnBun</value></data>
   <data name="protect_card_public_key" xml:space="preserve"><value>Card public key compatibility</value></data>
   <data name="protect_card_public_key_help" xml:space="preserve"><value>For cards confirmed to support RSA decryption, including cards with a signing-only certificate. Share the public certificate so others can encrypt files for you. Enable this option on both sides. Decryption requires the matching card and PIN.</value></data>
   <data name="protect_export_public_certificate" xml:space="preserve"><value>Export public certificate</value></data>
+  <data name="browser_home" xml:space="preserve"><value>Browser home</value></data>
+  <data name="browser_bookmarks" xml:space="preserve"><value>Bookmarks</value></data>
+  <data name="browser_in_app" xml:space="preserve"><value>In app</value></data>
+  <data name="browser_external" xml:space="preserve"><value>External browser</value></data>
+  <data name="browser_enter_address" xml:space="preserve"><value>Enter or paste an address</value></data>
+  <data name="browser_save_page" xml:space="preserve"><value>Save this page</value></data>
+  <data name="browser_start_service" xml:space="preserve"><value>Start browser service?</value></data>
+  <data name="browser_start_and_open" xml:space="preserve"><value>Start and open</value></data>
+  <data name="browser_remove_bookmark" xml:space="preserve"><value>Remove bookmark?</value></data>
+  <data name="browser_edit_current" xml:space="preserve"><value>Edit this bookmark</value></data>
+  <data name="browser_bookmark_duplicate" xml:space="preserve"><value>This address is already bookmarked.</value></data>
+  <data name="browser_website_icon" xml:space="preserve"><value>Website icon</value></data>
+  <data name="browser_remove_confirm" xml:space="preserve"><value>This bookmark will be removed from your list.</value></data>
+  <data name="ui_edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="ui_browser" xml:space="preserve"><value>Browser</value></data>
+  <data name="ui_open" xml:space="preserve"><value>Open</value></data>
+  <data name="ui_enter_a_valid_web_address_https" xml:space="preserve"><value>Enter a valid web address (https://).</value></data>
+  <data name="browser_bookmark_add" xml:space="preserve"><value>Add bookmark</value></data>
+  <data name="browser_bookmark_manage" xml:space="preserve"><value>Manage bookmarks</value></data>
+  <data name="browser_bookmark_title" xml:space="preserve"><value>Title</value></data>
+  <data name="browser_bookmark_icon" xml:space="preserve"><value>Icon</value></data>
+  <data name="browser_bookmark_invalid" xml:space="preserve"><value>Enter a title and a valid HTTP or HTTPS address.</value></data>
+  <data name="browser_bookmark_empty" xml:space="preserve"><value>No saved bookmarks.</value></data>
+  <data name="browser_bookmark_save" xml:space="preserve"><value>Save</value></data>
+  <data name="browser_bookmark_icon_globe" xml:space="preserve"><value>Globe</value></data>
+  <data name="browser_bookmark_icon_bookmark" xml:space="preserve"><value>Bookmark</value></data>
+  <data name="browser_bookmark_icon_document" xml:space="preserve"><value>Document</value></data>
+  <data name="browser_bookmark_icon_person" xml:space="preserve"><value>Person</value></data>
+  <data name="browser_bookmark_icon_building" xml:space="preserve"><value>Building</value></data>
+  <data name="browser_bookmark_icon_star" xml:space="preserve"><value>Star</value></data>
+  <data name="browser_bookmark_edit" xml:space="preserve"><value>Edit bookmark</value></data>
+  <data name="browser_back" xml:space="preserve"><value>Back</value></data>
+  <data name="browser_forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="browser_reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="browser_address" xml:space="preserve"><value>Website address</value></data>
+  <data name="browser_go" xml:space="preserve"><value>Go</value></data>
+  <data name="browser_invalid_address" xml:space="preserve"><value>Enter a valid HTTP or HTTPS address</value></data>
+  <data name="browser_load_error" xml:space="preserve"><value>Could not load this page. Check the address and connection.</value></data>
+  <data name="ui_remove" xml:space="preserve"><value>Remove</value></data>
 </root>

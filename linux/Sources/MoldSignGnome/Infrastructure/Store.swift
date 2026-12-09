@@ -37,6 +37,10 @@ enum Store {
         write(documents, to: url)
     }
 
+    static var bookmarksURL: URL {
+        URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/bookmarks.json")
+    }
+
     static var bridgeIdentityURL: URL {
         URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/localhost.p12")
     }

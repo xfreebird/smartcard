@@ -1,6 +1,5 @@
 package md.moldsign.app.ui
 
-import md.moldsign.app.presentation.toStatusContent
 import md.moldsign.app.presentation.toPinPromptContent
 
 import md.moldsign.app.hostActivity
@@ -52,7 +51,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
@@ -113,7 +111,6 @@ import md.moldsign.app.R
 import md.moldsign.app.presentation.UiMessage
 import md.moldsign.app.presentation.messageText
 import md.moldsign.app.ui.components.PinSheet
-import md.moldsign.app.ui.components.StatusLightChip
 import md.moldsign.app.ui.screens.ActivityScreen
 import md.moldsign.app.ui.screens.AboutContent
 import md.moldsign.app.ui.screens.BrowserScreen
@@ -272,7 +269,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("app.window")) {
         val expanded = maxWidth >= 600.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
         val shortLandscape = maxHeight < 400.dp && maxWidth > maxHeight
-        val compactStatus = maxWidth < 400.dp
         val showsNfcChoice = signingMethod == MainViewModel.SigningMethod.NFC && (dest == Dest.Sign || dest == Dest.Settings)
         val navigationLabelWidth = maxWidth / Dest.entries.size - 4.dp
         Scaffold(
@@ -280,7 +276,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 Column {
-                TopAppBar(
+                if (dest != Dest.Browser) TopAppBar(
                     // Home shows the public name (UX-12); the other destinations their own title.
                     title = { Text(stringResource(if (dest == Dest.Sign) R.string.app_name else dest.label),
                         modifier = Modifier.testTag("navigation.title"),
@@ -304,13 +300,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                                 DropdownMenuItem(text = { Text(stringResource(R.string.protect_title)) }, onClick = { toolsOpen = false; protectionOpen = true })
                             }
                         }
-                        if (dest == Dest.Browser && status.wallet.cards.isNotEmpty()) {
-                            IconButton(onClick = vm::rereadCards, enabled = !status.busy) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_reread))
-                            }
-                        }
-                        if (dest == Dest.Browser) StatusLightChip(status.toStatusContent(context),
-                            onClick = { nav.go(Dest.Settings) }, compact = compactStatus)
                         Spacer(Modifier.width(Tokens.S3))
                     },
                     scrollBehavior = scrollBehavior,
@@ -364,7 +353,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                     }
                     composable(Dest.Verify.route) { VerifyScreen(vm, PaddingValues(0.dp)) }
                     composable(Dest.Activity.route) { ActivityScreen(vm, PaddingValues(0.dp), onVerify = { uri -> nav.go(Dest.Verify); vm.pickForVerify(uri) }) }
-                    composable(Dest.Browser.route) { BrowserScreen(vm, PaddingValues(0.dp), onOpenCard = { nav.go(Dest.Settings) }) }
+                    composable(Dest.Browser.route) { BrowserScreen(vm) }
                     composable(Dest.Settings.route) {
                         md.moldsign.app.ui.screens.SettingsScreen(vm,
                             enabled = !working && !status.busy && pending == null && stamp == null,

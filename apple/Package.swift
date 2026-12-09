@@ -35,7 +35,7 @@ let package = Package(
                           "BrowserAuthenticationOptions.swift", "BrowserScreen.swift", "DocumentActions.swift",
                           "HomeScreenQuickActions.swift", "MobileSettingsView.swift", "MoldSigniOSApp.swift",
                           "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
-                          "Services/SigningCardChoice.swift"],
+                          "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift"],
                 sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
