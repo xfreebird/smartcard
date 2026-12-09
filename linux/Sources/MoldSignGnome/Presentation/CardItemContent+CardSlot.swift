@@ -32,6 +32,8 @@ extension CardItemContent {
             parts = [localized(.linux_identity_in_reader, card.reader), L10n.text(.ui_reading)]
         case .problem(let problem):
             parts = [localized(.linux_identity_in_reader, card.reader), problem, L10n.text(.ui_remove_and_reinsert_the_card)]
+        case .away:
+            parts = []   // a card in a reader is never "away": that is the phone's card (PhonePanelContent)
         }
         if count > 1 { parts.append(localized(.linux_card_position, String(index + 1), String(count))) }
         label = parts.joined(separator: ", ")

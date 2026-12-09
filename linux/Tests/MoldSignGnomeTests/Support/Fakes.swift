@@ -214,6 +214,8 @@ final class ControllerHarness {
     let verifier = FakeVerifier()
     let settings: TestSettings
     let activity = TestActivityStore()
+    let phoneStore: MemoryPhoneStore
+    let phoneCentral = FakePhoneCentral()
     let controller: AppController
     var toasts: [String] = []
     var actionToasts: [(text: String, button: String, action: () -> Void)] = []
@@ -229,9 +231,11 @@ final class ControllerHarness {
 
     init(cards: Int = 1, settings: AppSettings = TestSettings.defaults, service: SigningService = SigningService(),
          activity seed: [ActivityItem] = [], documents: [ActivityItem] = [], vaultProblem: String? = nil,
-         hooks: Bool = true, start: Bool = true,
+         hooks: Bool = true, start: Bool = true, phones: [PhoneSignerPeer] = [],
          transport: @escaping (String?) throws -> CardTransport = { _ in throw CardError.noReader }) {
         cardData = Fixtures.cardData(max(cards, 1))
+        phoneStore = MemoryPhoneStore(phones)
+        let central = phoneCentral
         self.settings = TestSettings(settings)
         activity.activity = seed
         activity.documents = documents
@@ -239,7 +243,8 @@ final class ControllerHarness {
         controller = AppController(service: service, vault: vault, monitor: monitor, transportFactory: transport,
                                    batchSigner: BatchSigningService(signer: signer, vault: vault),
                                    documentVerifier: verifier, cardData: cardData, activityStore: activity,
-                                   settingsStore: self.settings, bridge: bridge)
+                                   settingsStore: self.settings, bridge: bridge,
+                                   phoneStore: phoneStore, phoneCentral: { central.created += 1; return central })
         if hooks { installHooks() }
         guard start else { return }
         controller.start()
@@ -278,5 +283,61 @@ final class ControllerHarness {
     @discardableResult
     func settle(until condition: () -> Bool = { false }, timeout: Double = 0.3) -> Bool {
         GTKTest.pump(until: condition, timeout: timeout)
+    }
+}
+
+// MARK: - Phone as the card (PS-12)
+
+/// The paired phones and this computer's key, in memory. `prepare` answers on the next main-loop turn, like
+/// the keyring does.
+final class MemoryPhoneStore: PhoneSignerPeerStoring, PhoneSignerKeyPreparing {
+    private(set) var peers: [PhoneSignerPeer]
+    private(set) var resets = 0
+    private(set) var prepares = 0
+    /// False: the keyring refuses, no key can be made.
+    var available = true
+    private var key: PhoneSignerIdentityKey?
+
+    init(_ peers: [PhoneSignerPeer] = []) { self.peers = peers }
+
+    func save(_ peers: [PhoneSignerPeer]) { self.peers = peers }
+    func identity() -> PhoneSignerIdentityKey? { key }
+    func reset() { peers = []; key = nil; resets += 1 }
+
+    func prepare(_ completion: @escaping () -> Void) {
+        prepares += 1
+        if available, key == nil { key = PhoneSignerIdentityKey() }
+        onMain(completion)
+    }
+}
+
+/// Bluetooth that only records what it was asked.
+final class FakePhoneCentral: PhoneSignerScanning {
+    var radioChanged: ((PhoneSignerRadio) -> Void)?
+    var connected: ((PhoneSignerCarrierLink, String) -> Void)?
+    var created = 0
+    private(set) var scanning = false
+    private(set) var stops = 0
+    private(set) var ignored: [String: TimeInterval] = [:]
+
+    func start() {
+        guard !scanning else { return }
+        scanning = true
+        radioChanged?(.ready)
+    }
+
+    func stop() {
+        if scanning { stops += 1 }
+        scanning = false
+    }
+
+    func ignore(_ phone: String, for seconds: TimeInterval) { ignored[phone] = seconds }
+}
+
+extension Fixtures {
+    /// A paired phone with a well-formed (random) key and, if asked, the card it announced last time.
+    static func phone(_ name: String = "iPhone 13 Pro", certificate: Data? = nil) -> PhoneSignerPeer {
+        PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: name,
+                        pairedAt: Date(timeIntervalSince1970: 1_780_000_000), certificate: certificate)
     }
 }

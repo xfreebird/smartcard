@@ -230,6 +230,9 @@ final class MoldSignApp {
         if controller.isDemo {
             if let size = DemoMode.windowSize { gtk_window_set_default_size(window.window, size.width, size.height) }
             if let page = DemoMode.page { window.show(page: page) }
+            if PhonePreview.pairing != nil {
+                after(milliseconds: 400) { [controller] in presentPhonePairing(parent: window.window.widget, controller: controller) }
+            }
         }
         #endif
         onSignalBool(window.window, "close-request") { [unowned self] in

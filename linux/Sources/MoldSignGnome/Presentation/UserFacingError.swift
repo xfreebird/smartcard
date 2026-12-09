@@ -4,6 +4,27 @@ import MoldSignKit
 enum UserFacingError {
     // MARK: - Errors (docs/09 §3.3)
 
+    /// A request answered by a paired phone (PS-12). Card errors keep their usual copy; nothing here suggests
+    /// typing a PIN on this computer.
+    static func describePhone(_ error: Error) -> (message: String, recovery: String) {
+        switch error {
+        case CardError.cardChanged:
+            return (L10n.text(.phone_error_card_changed), "")
+        case let failure as PhoneSignerFailure:
+            switch failure.code {
+            case .busy: return (L10n.text(.phone_error_busy), L10n.text(.phone_error_busy_recovery))
+            case .noCard: return (L10n.text(.phone_error_no_card), L10n.text(.phone_error_no_card_recovery))
+            case .unsupported: return (L10n.text(.phone_error_update), "")
+            case .connectionLost: return (L10n.text(.phone_error_connection), L10n.text(.phone_error_connection_recovery))
+            case .cardChanged: return (L10n.text(.phone_error_card_changed), "")
+            case .cancelled: return (L10n.text(.phone_error_timeout), L10n.text(.ui_try_again))
+            default: return (L10n.text(.phone_error_card), L10n.text(.ui_try_again))
+            }
+        default:
+            return describe(error)
+        }
+    }
+
     static func describe(_ error: Error) -> (message: String, recovery: String) {
         switch error {
         case CardError.wrongPIN(let remaining):

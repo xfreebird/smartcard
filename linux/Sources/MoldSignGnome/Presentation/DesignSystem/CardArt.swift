@@ -84,7 +84,8 @@ enum CardArt {
 
     /// What the face shows. Values are nil while the card is read (placeholder bars are drawn instead).
     struct Face: Equatable {
-        enum State: Equatable { case ready, reading, busy, problem(String) }
+        /// `away`: the card is on a paired phone that is not connected now; one neutral line (the phone's name).
+        enum State: Equatable { case ready, reading, busy, problem(String), away(String) }
         var surname: String?
         var givenNames: String?
         var validUntil: String?
@@ -111,6 +112,7 @@ enum CardArt {
     private static let statusAmber = RGB(0xB7791F)
     private static let statusBlue = RGB(0x2350D8)
     private static let statusRed = RGB(0xC62828)
+    private static let statusGrey = RGB(0x5E6673)
 
     /// `font`: the widget's font description (system font family; sizes are set here, relative to W).
     static func drawIDCard(_ cr: OpaquePointer, width W: Double, height H: Double, face: Face, font: OpaquePointer?) {
@@ -331,6 +333,7 @@ enum CardArt {
         case .reading: (color, line) = (statusAmber, L10n.text(.ui_reading_the_card))
         case .busy: (color, line) = (statusBlue, L10n.text(.ui_signing))
         case .problem(let message): (color, line) = (statusRed, message)
+        case .away(let phone): (color, line) = (statusGrey, phone)
         }
         let x = 0.32 * W, y = 0.80 * H
         let maxX = W - 0.045 * W
