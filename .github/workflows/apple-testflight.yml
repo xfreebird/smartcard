@@ -34,6 +34,9 @@ jobs:
       FASTLANE_OPT_OUT_USAGE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare-bridge-resource
+        with:
+          identity: ${{ secrets.RELEASE_BRIDGE_P12_BASE64 }}
       - name: Select iPhone Duo SDK
         if: matrix.platform == 'ios'
         env:
