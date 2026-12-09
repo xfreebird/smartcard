@@ -15,3 +15,18 @@ The Android APK signature matches the existing upload certificate. Android APK, 
 [The release](https://github.com/xfreebird/smartcard/releases/tag/v0.2.17) was published on 9 December 2026. All 12 payloads matched SHA256SUMS.txt and GitHub asset digests before publication. Production store submission has not been performed. The website and CLI package feeds were refreshed successfully.
 
 CLI package refresh [48284568601](https://github.com/xfreebird/smartcard/actions/runs/48284568601) succeeded for the signed APT/RPM repositories and Windows Chocolatey definition/package. It reused the release binaries. The initial website run caught stale screenshot-clock provenance for six refreshed Apple browser images. Updated the records to the reviewed native captures and ran all 74 website tests successfully. Website deployment from master [48285349055](https://github.com/xfreebird/smartcard/actions/runs/48285349055) passed. The live downloads page, Mac/Windows/Linux update feeds and iPhone browser guide were checked. The Mac DMG, Android APK and Windows MSI links on the website returned HTTP 200. All 15 final release payload digests, including the feed artifacts, match the final checksum manifest.
+
+
+## Local Certum signing of Windows standalone files
+
+The owner required the established local Certum signing step for the standalone release. Preserved the exact published inputs and signed copies of the MSI and the CLI executable using SimplySign Desktop and Jsign on this Mac. The cloud certificate matched the previously used Certum publisher, SHA-256 `8D08A4CC3503AF961C09A7FCB642C50D4582E6323E026583E0016151737D6CBD`. No private signing key was exported.
+
+Both outputs passed independent osslsigncode checks for file integrity, signature, RFC 3161 timestamp, chain and CRL using Homebrew's maintained trust store. The CLI ZIP retains the original entries and non-executable contents. The MSI container signature replaces the initial self-signed signature. This replacement leaves embedded application payloads as built. Native Windows SignTool was not rerun for this replacement.
+
+| Signed output | SHA-256 |
+| --- | --- |
+| MSI | `5f3c203a766c9639cd2bd06d3014662c284ed4fb88f864571e6168ab0f58298d` |
+| CLI ZIP | `b17a0fe37fcbceccb7efd83751530a1acff1fa0c12f4c136922f7c2b9045e60f` |
+| CLI executable | `ded2d231a337bec0c8687215eeb3c3b862315c3333aad3c6b82d758dd303aa19` |
+
+The public MSI/CLI files, release notes and checksum manifest are being replaced. CLI package feeds and website mirrors are refreshed from the replacement bytes.

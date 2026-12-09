@@ -1919,3 +1919,5 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Aligned the Apple, Android, Windows and Linux marketing versions and prepared English, Romanian and Russian release notes for each platform.
 
 - 0.2.17 published from master at 2ded98db by Release run 48282497053. All six platform jobs passed, with the explicitly approved vendor bridge resource embedded as in prior releases. The 12 public payloads match their checksums. Apple/Windows build is 220, Android code 1793624706. iOS TestFlight processing is VALID. The Windows MSI uses the workflow self-signed certificate. Website/feed refresh completed. All 74 website tests passed, deployment 48285349055 succeeded from master, and live desktop feeds advertise 0.2.17.
+
+- Windows standalone follow-up requires local Certum signing. The MSI and CLI executable were signed here with the same certificate used for prior releases and passed signature, timestamp, chain and CRL verification. Replacing the release files and refreshing derived packages/downloads.

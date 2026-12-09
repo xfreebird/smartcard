@@ -15,7 +15,7 @@ Distinguish build, artifact upload, draft preparation, submission for review and
 
 Inspect git status, remote, intended commit, current release assets and pending store submissions before mutations. On the owner's setup, push/gh/release dispatch run on the main Mac or the MacBook Air as the requested author; `GH_HOST=github.com` avoids the employer Enterprise session. On another developer's setup, verify their authorized publishing host and identity instead of impersonating the owner.
 
-For manual Certum signing of Windows MSI/CLI files from macOS, use [Certum signing](../esemnbun-certum-sign/SKILL.md). It signs local copies through SimplySign and Jsign; certificate connection, signing, verification and publication remain distinct operations.
+For this project, public standalone Windows MSI and CLI files require local Certum signing before publication. The workflow self-signed outputs are packaging inputs. Follow the same local signing step when replacing an existing release. For Certum signing of Windows MSI/CLI files from macOS, use [Certum signing](../esemnbun-certum-sign/SKILL.md). It signs local copies through SimplySign and Jsign; certificate connection, signing, verification and publication remain distinct operations.
 
 ## Build identity and workflows
 

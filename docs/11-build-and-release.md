@@ -19,6 +19,8 @@ Both Apple app targets copy the existing vendor `swift/MoldSignKit/Resources/loc
 | Windows app + installers | Visual Studio / `dotnet build src/MoldSign.App` **on Windows** | `windows/scripts/package-windows.ps1` (CI job `windows`; `-SelfSignForTesting` for local MSIX installs) | `eSemnBun-<ver>-x64.msi` (WiX v5, per machine, `Program Files\eSemnBun`, `bin\` on PATH, optional start at sign-in), `eSemnBun-<ver>-x64.msix` (startup task), `winget/<ver>/eSemnBun.eSemnBun*.yaml`, `SHA256SUMS.txt` | certificate thumbprint or Azure Trusted Signing via env vars; unsigned otherwise (an unsigned MSIX won't install) |
 | Linux CLI + GNOME app | see `linux/README.md` (Swift 6 toolchain + `libadwaita-1-dev libsecret-1-dev libpcsclite-dev libssl-dev`) | `scripts/package-linux.sh` (skips formats whose tools are missing; CI job `linux`) | `esemnbun_<ver>-1_<arch>.deb` + `esemnbun-cli_…deb`, `esemnbun-<ver>-1.<arch>.rpm` + `esemnbun-cli-…rpm`, `eSemnBun-<ver>.flatpak`, `esemnbun-<ver>-linux-<arch>.tar.gz` | Flathub / GPG for repos |
 
+Public standalone Windows MSI and CLI artifacts require the local Certum signing step in the [Certum signing skill](../.agents/skills/esemnbun-certum-sign/SKILL.md) before publishing or replacing release downloads. Workflow self-signed artifacts are inputs to that step. Refresh checksums and derived package feeds after signing.
+
 ## Release workflow (`.github/workflows/release.yml`)
 
 Every run ends in a GitHub Release with the installers and a `SHA256SUMS.txt` over all of them:
