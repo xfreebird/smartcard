@@ -51,7 +51,7 @@ extern void c_tls_close(void *session);
 /// 1 when the OpenSSL helpers above are compiled in.
 extern int32_t c_openssl_available(void);
 
-// Phone signer link (spec/phone-signer.md §3), OpenSSL builds only; 0 = success. Private keys are 32-byte
+// Phone signer link (spec/phone-signer.md §3), OpenSSL builds only (defined nowhere else); 0 = success. Private keys are 32-byte
 // scalars, public keys 33-byte compressed points, the shared secret is the raw 32-byte x coordinate.
 extern int32_t c_p256_generate(uint8_t private_out[32], uint8_t public_out[33]);
 extern int32_t c_p256_public(const uint8_t private_key[32], uint8_t public_out[33]);

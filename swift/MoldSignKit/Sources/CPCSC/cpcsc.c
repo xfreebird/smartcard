@@ -488,21 +488,7 @@ int32_t c_random_bytes(uint8_t *out, size_t len) {
 
 #else
 
-int32_t c_p256_generate(uint8_t p[32], uint8_t q[33]) { (void)p; (void)q; return -1; }
-int32_t c_p256_public(const uint8_t p[32], uint8_t q[33]) { (void)p; (void)q; return -1; }
-int32_t c_p256_valid_point(const uint8_t q[33]) { (void)q; return -1; }
-int32_t c_p256_agree(const uint8_t p[32], const uint8_t q[33], uint8_t s[32]) { (void)p; (void)q; (void)s; return -1; }
-int32_t c_hkdf_sha256(const uint8_t *k, size_t kl, const uint8_t *s, size_t sl, const uint8_t *i, size_t il, uint8_t *o, size_t ol) {
-    (void)k; (void)kl; (void)s; (void)sl; (void)i; (void)il; (void)o; (void)ol; return -1;
-}
-int32_t c_hmac_sha256(const uint8_t *k, size_t kl, const uint8_t *d, size_t l, uint8_t o[32]) { (void)k; (void)kl; (void)d; (void)l; (void)o; return -1; }
-int32_t c_aes256_gcm_seal(const uint8_t k[32], const uint8_t n[12], const uint8_t *a, size_t al, const uint8_t *p, size_t pl, uint8_t *o) {
-    (void)k; (void)n; (void)a; (void)al; (void)p; (void)pl; (void)o; return -1;
-}
-int32_t c_aes256_gcm_open(const uint8_t k[32], const uint8_t n[12], const uint8_t *a, size_t al, const uint8_t *s, size_t sl, uint8_t *o) {
-    (void)k; (void)n; (void)a; (void)al; (void)s; (void)sl; (void)o; return -1;
-}
-int32_t c_random_bytes(uint8_t *o, size_t l) { (void)o; (void)l; return -1; }
+// The phone-signer primitives have no stand-ins here: Apple builds use CryptoKit and never call them.
 
 int32_t c_openssl_available(void) { return 0; }
 void c_sha256(const uint8_t *data, size_t len, uint8_t out[32]) { (void)data; (void)len; memset(out, 0, 32); }
