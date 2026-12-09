@@ -9,6 +9,20 @@
     <!-- Foreground NFC signing on supported devices. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- "Sign on a computer" (spec/phone-signer.md, PS-09): the phone advertises one service and answers the paired
+         computers that connect. It never scans, so it needs no scan or location permission. Android 12+ asks the
+         owner ("Nearby devices") the first time; earlier versions grant the two legacy permissions at install. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Only to scan the connection code a computer shows; asked for on the scanner screen. No picture is kept. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- TSA / OCSP / CRL (AND-01) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Bridge foreground service (AND-04) -->
@@ -69,6 +83,15 @@
                 <data android:mimeType="application/*" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="text/*" />
+            </intent-filter>
+            <!-- The connection code of a computer, scanned with the phone's camera: esemnbun://pair?… The link only
+                 opens the question "Connect this phone to …?"; nothing is paired without the owner and the code
+                 the computer shows (spec/phone-signer.md §3.1). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="esemnbun" android:host="pair" />
             </intent-filter>
         </activity>
 

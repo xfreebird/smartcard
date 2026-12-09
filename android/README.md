@@ -162,6 +162,37 @@ adb shell am start -n md.moldsign.app/.MainActivity --es demo cards   # 2 ready 
 
 The demo stops following the USB monitor until the process restarts; "Recitește cardul" re-reads the fake cards.
 
+## Sign on a computer: Android as the phone (PS-09)
+
+A paired computer (macOS, Windows, GNOME) sends a DigestInfo over Bluetooth LE; the phone shows what is asked,
+takes the PIN, signs with the card and returns the signature. Contract: [spec/phone-signer.md](../spec/phone-signer.md).
+
+| Where | What |
+|---|---|
+| `:core` `md.moldsign.core.phonesigner` | Kotlin port of the contract: messages, the DigestInfo policy, P-256 + HKDF + AES-256-GCM handshakes and channel, the pairing offer, the record link, and `PhoneSignerPhoneSession.serve` (the phone's rules of §5). No Android types |
+| `:app` `phonesigner/PhoneSignerPhone` | The phone's model: paired computers, the connection sheet's steps, when the radio is on (a computer is paired or being paired, and the app is on screen; never in demo mode) |
+| `phonesigner/ComputerSigning` | One request: refused before asking when busy, without a card or for another card; one sheet and PIN per batch (computer, batch, card), kept in memory for at most 300 s and dropped on any failure or when the app leaves the screen; the exact certificate is compared before authentication and again before VERIFY; one VERIFY, nothing retried |
+| `phonesigner/PhoneSignerGattLinks` | GATT conversations without the radio: a subscribed computer's writes become one record link, answers leave one notification at a time cut to the negotiated MTU, at most 8 conversations per connection |
+| `phonesigner/AndroidPhoneSignerPeripheral` | `BluetoothGattServer` + LE advertiser (service UUID only, no device name), adapter state, permissions |
+| `phonesigner/PhoneSignerKeyStore` + `KeystoreSeal` | The phone's long-term key and its computers in `noBackupFilesDir/phone-signer`, both sealed with an AES-256-GCM key in the Android Keystore; forgetting the last computer discards the key. A key that computers depend on is never replaced silently |
+| `phonesigner/PairingCodeDecoder` + `PairingCodeCamera`, `ui/screens/PairingScanner` | In-app scanner for the computer's QR code: Camera2 frames, brightness plane only, decoded with ZXing core; nothing is stored |
+| `ui/screens/ComputerSigningScreen` | Settings › "Sign on a computer": status, the card used, computers (Forget), "Connect a computer"; the connection sheet (confirm, six digits, done or failed) |
+
+- **The card** is the one chosen for signing on the phone: the NFC identity (read with "Read the card" or learned
+  earlier) or the card in the selected reader. Computers hear at once when it changes.
+- **The sheet** is the app's PIN sheet with the computer (and the site it relays) as the requester and every
+  document of the batch. "Remember" is not offered; a saved PIN is used through the biometric prompt as usual.
+- **Permissions**: `BLUETOOTH_ADVERTISE` + `BLUETOOTH_CONNECT` (Android 12+, "Nearby devices"; `BLUETOOTH` /
+  `BLUETOOTH_ADMIN` up to Android 11) and `CAMERA` for the in-app scanner only. Each is asked after the screen
+  says what it is for, and only when the owner goes on. No location permission; the phone never scans.
+  Bluetooth and camera hardware are declared optional (`required="false"`), so store availability is unchanged.
+- **Link**: `esemnbun://pair?…` opens the app (the phone's Camera, or any QR app); the in-app scanner hands the
+  same text to the same check.
+- **Dependency**: `com.google.zxing:core` 3.5.4 (Apache-2.0, pure Java, no Play services: works on Huawei).
+
+Not verified on a device yet: advertising and the GATT server, the Keystore seal, the camera preview and a
+signature for a real computer. See the checklist below.
+
 ## What the tests cover
 
 `spec/vectors/card-crypto.json` (all byte-for-byte): constants, KDF, EXTERNAL AUTHENTICATE ciphertext + CMAC,
@@ -191,6 +222,18 @@ mode held after a card was seen until the activity pauses, and an immediate rele
 `:transport-usb` tests drive `CcidTransport` and `UsbReaderMonitor` against a simulated CCID reader.
 Coverage: `../scripts/gradle-ci.sh -PsonarCoverage=true :core:jacocoTestReport :transport-usb:createDebugUnitTestCoverageReport :app:createDebugUnitTestCoverageReport`.
 
+Sign on a computer (PS-09): `PhoneSignerVectorTest` reproduces `spec/vectors/phone-signer.json`;
+`PhoneSignerPhoneSessionTest` serves a computer that follows the contract over an in-memory link cut into 20-byte
+pieces (signature round trips, busy and cancel, invalid requests, unknown computers, replay, timeouts, pairing with
+wrong codes and withdrawals). In the app, `ComputerSigningTest` signs for a computer over NFC against the simulated
+card (shared with the core through `:core`'s test fixtures: `TestEidCard`, `TestComputer`) and in a faked reader:
+one sheet per batch, one VERIFY, another card never receives the PIN, a lost connection is not retried;
+`PhoneSignerPhoneTest`, `PhoneSignerGattLinksTest`, `PhoneSignerKeyStoreTest` and `PairingCodeDecoderTest` cover the
+model, the GATT conversations, the files and QR frames drawn by the test; `ComputerSigningViewModelTest` and
+`ComputerSigningUiTest` run the real app (non-demo) from a scanned code to a signature returned to the computer,
+including the Bluetooth and camera explanations and refusals. The radio, the Keystore and the camera are replaced by
+fakes: Robolectric has none.
+
 `XadesDocumentSignerTest` validates BES / T / C / enveloping output with the JDK's XML-DSig engine (an independent
 canonicalizer); `OfflineValidatorTest` signs with a software key and a test CA / root, then checks valid, tampered,
 re-timestamped, counter-signed and detached-without-document cases; `MdTrustServicesTest` runs the PKI client against a
@@ -202,6 +245,7 @@ local server (OCSP request, the one retry, unusable answers).
 |---|---|
 | Crypto, secure messaging, card flow (`CosmoXCard`) | **Real**: port of `Card.swift` / `SecureChannel.swift`, vector-tested; never run against a physical card from Android yet |
 | `CardSigningService.certificate()` / `signDigestInfo()` | **Real**: process-wide card lock, progress steps, consent callback |
+| Sign on a computer (PS-09): phone core, key store, GATT conversations, pairing and approval UI | **Real**, tested against an in-memory link and a simulated card. **Not run on a device**: Bluetooth advertising and the GATT server, the Keystore seal, the camera scanner |
 | CCID transport + reader monitor (several readers, card generations) | **Real code, unverified on hardware** (AND-02, AND-03) |
 | Card wallet, status light, identity guard, per-reader signing | **Real**; wallet/light/guard logic unit-tested in `:core`, UI checked on the emulator with the demo mode |
 | `BridgeOriginPolicy` + `BridgeServer` (HTTP 18480 + HTTPS 18443 with the vendor `localhost.cts.md` identity, OPTIONS/CORS/PNA) | **Real**, verified on a phone with curl (valid public chain) |
@@ -254,6 +298,11 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
 - With a manual Android HTTP proxy such as Charles on another computer, the embedded browser copies the proxy endpoint and exclusions and adds a direct route for `https://localhost.cts.md:18443`. This keeps identity discovery on the handset. WebView providers without proxy override support, automatic proxy configurations (PAC), and external browsers use their own routing. For an external browser using the Wi-Fi manual proxy, add `localhost.cts.md` to the Wi-Fi proxy bypass list. A PAC configuration can return `DIRECT` for that hostname.
 - XAdES on the phone: Sign tab → pick a text or XML file → XAdES-T (or -BES / -C) → PIN; the `<name>-semnat.xml` lands in Downloads/eSemnBun. Check it on the Mac with `esemnbun verify <sig.xml> <folder with the original file>` or on the phone's Verify tab (a detached signature asks for its document). XAdES-C needs the network (CRL + OCSP + MDQTSA); the OCSP gateway can take 13 s on the first request after an idle spell.
 - Verify tab: pick a signed PDF or XAdES → verdict and signature cards appear at once; flip a byte of the PDF → "Invalid signature".
+- Sign on a computer (PS-09), **not run on any device yet**: Settings › Sign on a computer › Connect a computer →
+  camera explanation and prompt → scan the code from the Mac, Windows or GNOME app → "Nearby devices" prompt →
+  six digits → connected. Then from the computer: one PDF and a batch over NFC and over the reader, XAdES, cancel
+  on each device, leaving the app mid-request, Bluetooth off or refused, forgetting the computer on either side,
+  a second computer, discovery time, Android 11 and 12+ permission paths, a Huawei phone (no Play services).
 - Never test with the real PIN in automated runs; a wrong PIN burns the retry counter (R-07).
 
 ## Tablets, architectures and batch signing (ADJ-13 / ADJ-14)

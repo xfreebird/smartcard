@@ -138,11 +138,14 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         (application as MoldSignApp).container.inForeground = true
+        (application as MoldSignApp).container.setComputerSigningActive(true)
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
     }
 
     override fun onStop() {
         (application as MoldSignApp).container.inForeground = false
+        // Nothing is signed for a computer from the background (spec/phone-signer.md §5).
+        (application as MoldSignApp).container.setComputerSigningActive(false)
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
         super.onStop()
     }
@@ -166,6 +169,8 @@ class MainActivity : AppCompatActivity() {
                 intent?.getStringExtra(md.moldsign.app.widget.DocumentsWidget.DOCUMENT_ID) else null)
         }
         sharedUris(intent).takeIf { it.isNotEmpty() }?.let(viewModel::receiveShared)
+        // A computer's connection code, scanned with the camera: esemnbun://pair?… (spec/phone-signer.md §3.1).
+        if (intent?.action == Intent.ACTION_VIEW) intent.dataString?.let(viewModel::receivePairingLink)
         DemoMode.apply(container, intent, viewModel)
         if (intent?.hasExtra("demo") == true) {
             demoPage = intent.getStringExtra("demo_page")

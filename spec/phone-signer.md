@@ -202,6 +202,13 @@ card or to none; the computer replaces what it knew.
 * **Phone**: the Camera opens the app on "Connect this phone to ‹computer›?", then six boxes for the
   computer's digits (sent when the last one is typed). Afterwards the phone only has to be open: a request appears as a sheet (computer, documents, holder; Refuse / Sign), then the PIN
   sheet or the biometric prompt, then the usual card step.
+  * **Android**: Settings › "Sign on a computer" › "Connect a computer" scans the code inside the app (the
+    camera is asked for there, after the screen says why); a code opened from the phone's own Camera app
+    arrives the same way. A request is one sheet: the computer (and the site it relays), the documents,
+    the holder and the PIN field, with the saved PIN behind the biometric prompt when there is one.
+    Bluetooth ("Nearby devices" on Android 12 and later) is asked for when the owner confirms the first
+    computer, after the sheet says what it is used for. Nothing is advertised before a computer is paired
+    or while the app is off screen.
 * Either device forgets the other from its settings. Forgetting the last peer also discards the
   device's long-term key.
 
@@ -213,12 +220,16 @@ card or to none; the computer replaces what it knew.
 | Computer | Windows | C# port `MoldSign.Core/PhoneSigner` (PS-10) | WinRT `BluetoothLEAdvertisementWatcher` + GATT |
 | Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus |
 | Phone | iOS | Swift core + `apple/Apps/Shared/Services/PhoneSigner` | CoreBluetooth peripheral |
+| Phone | Android | Kotlin port `md.moldsign.core.phonesigner` + `md.moldsign.app.phonesigner` (PS-09) | `BluetoothGattServer` + LE advertiser |
 
 `spec/vectors/phone-signer.json` (handshakes with fixed keys, channel records, messages) and
-`spec/vectors/qr-code.json` are written by the Swift reference and checked by the Swift and C# suites; a
+`spec/vectors/qr-code.json` are written by the Swift reference and checked by the Swift, C# and Kotlin
+suites (Kotlin: `phone-signer.json`; a phone draws no QR code); a
 port is not a port until it reproduces them (PS-11). The computer-side rules of §5 and §6 are the same in
 all three apps and are unit-tested against a fake Bluetooth side in each (`PhoneSignerComputerControllerTests`
-in the core for macOS and Linux, `PhoneSignerComputerTests` for Windows).
+in the core for macOS and Linux, `PhoneSignerComputerTests` for Windows). The phone-side rules of §5 run
+on Android against a computer that follows the contract over an in-memory link and a simulated card
+(`PhoneSignerPhoneSessionTest` in the core, `md.moldsign.app.phonesigner` in the app).
 
 Not covered: signing for the browser bridge (portal and MPass login) through the phone (PS-08), file
-decryption, the CLI, Android as the phone (PS-09).
+decryption, the CLI, Android as the computer.

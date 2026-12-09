@@ -97,6 +97,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.zxing.core) // Reads the connection code a computer shows (PS-09)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -107,6 +108,9 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // The computer's half of the phone-signer protocol, to drive the phone's side end to end.
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

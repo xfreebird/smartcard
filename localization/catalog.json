@@ -17467,6 +17467,456 @@
       }
     },
     {
+      "platform": "android",
+      "key": "computer_title",
+      "translations": {
+        "ro": "Semnează pe un computer",
+        "en": "Sign on a computer",
+        "ru": "Подпись на компьютере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_intro_title",
+      "translations": {
+        "ro": "Telefonul devine cititorul computerului",
+        "en": "Your phone becomes the computer's card reader",
+        "ru": "Телефон становится считывателем для компьютера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_intro_body",
+      "translations": {
+        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău.",
+        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card.",
+        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_open",
+      "translations": {
+        "ro": "Pe computer, deschide eSemnBun › Semnează › Telefon",
+        "en": "On the computer, open eSemnBun › Sign › Phone",
+        "ru": "На компьютере откройте eSemnBun › Подписать › Телефон"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_scan",
+      "translations": {
+        "ro": "Aici, apasă „Conectează un computer” și scanează codul afișat",
+        "en": "Here, tap \"Connect a computer\" and scan the code it shows",
+        "ru": "Здесь нажмите «Подключить компьютер» и отсканируйте показанный код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_confirm",
+      "translations": {
+        "ro": "Tastează aici codul din șase cifre de pe computer",
+        "en": "Type the six-digit code from the computer here",
+        "ru": "Введите здесь шестизначный код с компьютера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_connect",
+      "translations": {
+        "ro": "Conectează un computer",
+        "en": "Connect a computer",
+        "ru": "Подключить компьютер"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_ready",
+      "translations": {
+        "ro": "Gata de semnare",
+        "en": "Ready to sign",
+        "ru": "Готово к подписи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_ready_hint",
+      "translations": {
+        "ro": "Ține aplicația deschisă cât semnezi pe computer.",
+        "en": "Keep this app open while you sign on the computer.",
+        "ru": "Не закрывайте приложение, пока подписываете на компьютере."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_connected",
+      "translations": {
+        "ro": "Conectat la %1$s",
+        "en": "Connected to %1$s",
+        "ru": "Подключено к %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_hint",
+      "translations": {
+        "ro": "Computerul se conectează la acest telefon prin Bluetooth.",
+        "en": "The computer connects to this phone over Bluetooth.",
+        "ru": "Компьютер подключается к этому телефону по Bluetooth."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_off",
+      "translations": {
+        "ro": "Pornește Bluetooth",
+        "en": "Turn on Bluetooth",
+        "ru": "Включите Bluetooth"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_permission",
+      "translations": {
+        "ro": "Permite accesul la Bluetooth",
+        "en": "Allow Bluetooth access",
+        "ru": "Разрешите доступ к Bluetooth"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_permission_hint",
+      "translations": {
+        "ro": "eSemnBun folosește Bluetooth doar pentru a primi cereri de semnare de la computerele pe care le-ai conectat. Android numește această permisiune „Dispozitive din apropiere”.",
+        "en": "eSemnBun uses Bluetooth only to receive signing requests from the computers you connected. Android calls this permission \"Nearby devices\".",
+        "ru": "eSemnBun использует Bluetooth только для получения запросов на подпись от подключённых вами компьютеров. Android называет это разрешение «Устройства поблизости»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Permite „Dispozitive din apropiere” pentru eSemnBun în setările telefonului.",
+        "en": "Allow \"Nearby devices\" for eSemnBun in your phone settings.",
+        "ru": "Разрешите «Устройства поблизости» для eSemnBun в настройках телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_unsupported",
+      "translations": {
+        "ro": "Acest telefon nu poate primi cereri prin Bluetooth.",
+        "en": "This phone cannot receive requests over Bluetooth.",
+        "ru": "Этот телефон не может принимать запросы по Bluetooth."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_open_settings",
+      "translations": {
+        "ro": "Deschide setările",
+        "en": "Open settings",
+        "ru": "Открыть настройки"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_section_card",
+      "translations": {
+        "ro": "Cardul folosit",
+        "en": "Card used",
+        "ru": "Используемая карта"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_none",
+      "translations": {
+        "ro": "Niciun card ales",
+        "en": "No card chosen",
+        "ru": "Карта не выбрана"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_none_hint",
+      "translations": {
+        "ro": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul.",
+        "en": "The computer needs to know which card signs. No PIN is required.",
+        "ru": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read the card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_section_computers",
+      "translations": {
+        "ro": "Computere",
+        "en": "Computers",
+        "ru": "Компьютеры"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_connected_badge",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_paired_on",
+      "translations": {
+        "ro": "Adăugat pe %1$s",
+        "en": "Added on %1$s",
+        "ru": "Добавлен %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget",
+      "translations": {
+        "ro": "Uită",
+        "en": "Forget",
+        "ru": "Забыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget_title",
+      "translations": {
+        "ro": "Uiți %1$s?",
+        "en": "Forget %1$s?",
+        "ru": "Забыть %1$s?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget_message",
+      "translations": {
+        "ro": "Computerul nu va mai putea cere semnături până nu îl conectezi din nou.",
+        "en": "The computer can no longer ask for signatures until you connect it again.",
+        "ru": "Компьютер больше не сможет запрашивать подписи, пока вы не подключите его снова."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_title",
+      "translations": {
+        "ro": "Conectezi acest telefon la %1$s?",
+        "en": "Connect this phone to %1$s?",
+        "ru": "Подключить этот телефон к %1$s?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_body",
+      "translations": {
+        "ro": "Computerul îți va putea cere semnături. Fiecare cere aprobarea, PIN-ul și cardul tău pe acest telefon.",
+        "en": "The computer will be able to ask you for signatures. Each one needs your approval, your PIN and your card on this phone.",
+        "ru": "Компьютер сможет запрашивать у вас подписи. Для каждой нужны ваше подтверждение, PIN и карта на этом телефоне."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_warning",
+      "translations": {
+        "ro": "Conectează doar un computer pe care îl folosești chiar acum.",
+        "en": "Connect only a computer you are using right now.",
+        "ru": "Подключайте только компьютер, которым пользуетесь прямо сейчас."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_not_now",
+      "translations": {
+        "ro": "Nu acum",
+        "en": "Not now",
+        "ru": "Не сейчас"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_connect",
+      "translations": {
+        "ro": "Conectează",
+        "en": "Connect",
+        "ru": "Подключить"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_waiting_title",
+      "translations": {
+        "ro": "Se conectează…",
+        "en": "Connecting…",
+        "ru": "Подключение…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_waiting_body",
+      "translations": {
+        "ro": "Ține telefonul aproape de %1$s.",
+        "en": "Keep this phone near %1$s.",
+        "ru": "Держите телефон рядом с %1$s."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_title",
+      "translations": {
+        "ro": "Tastează codul afișat pe %1$s",
+        "en": "Type the code shown on %1$s",
+        "ru": "Введите код, показанный на %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_body",
+      "translations": {
+        "ro": "Computerul afișează acum un cod din șase cifre.",
+        "en": "The computer now shows a six-digit code.",
+        "ru": "Компьютер сейчас показывает код из шести цифр."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_field",
+      "translations": {
+        "ro": "Cod de conectare, %1$d din 6 cifre",
+        "en": "Connection code, %1$d of 6 digits",
+        "ru": "Код подключения, %1$d из 6 цифр"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_wrong",
+      "translations": {
+        "ro": "Cod greșit. Încercări rămase: %1$d",
+        "en": "Wrong code. Tries left: %1$d",
+        "ru": "Неверный код. Осталось попыток: %1$d"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_done_body",
+      "translations": {
+        "ro": "Acum poți semna de pe computer. Ține aplicația deschisă.",
+        "en": "You can now sign from the computer. Keep this app open.",
+        "ru": "Теперь можно подписывать с компьютера. Не закрывайте приложение."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_failed_title",
+      "translations": {
+        "ro": "Conectarea nu a reușit",
+        "en": "The connection did not succeed",
+        "ru": "Не удалось подключиться"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_failed_body",
+      "translations": {
+        "ro": "Afișează un cod nou pe computer și scanează-l din nou.",
+        "en": "Show a new code on the computer and scan it again.",
+        "ru": "Покажите новый код на компьютере и отсканируйте его снова."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_activity_signed",
+      "translations": {
+        "ro": "Semnat pentru %1$s",
+        "en": "Signed for %1$s",
+        "ru": "Подписано для %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_title",
+      "translations": {
+        "ro": "Scanează codul de pe computer",
+        "en": "Scan the code on the computer",
+        "ru": "Отсканируйте код на компьютере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_hint",
+      "translations": {
+        "ro": "Îndreaptă camera spre codul afișat de eSemnBun pe computer.",
+        "en": "Point the camera at the code eSemnBun shows on the computer.",
+        "ru": "Наведите камеру на код, который eSemnBun показывает на компьютере."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_title",
+      "translations": {
+        "ro": "Permite accesul la cameră",
+        "en": "Allow camera access",
+        "ru": "Разрешите доступ к камере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_hint",
+      "translations": {
+        "ro": "Camera este folosită doar pentru a citi codul de conectare. Nicio imagine nu este salvată sau trimisă.",
+        "en": "The camera is used only to read the connection code. No image is saved or sent.",
+        "ru": "Камера используется только для считывания кода подключения. Изображения не сохраняются и не отправляются."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_denied",
+      "translations": {
+        "ro": "Permite camera pentru eSemnBun în setările telefonului sau scanează codul cu aplicația Cameră a telefonului.",
+        "en": "Allow the camera for eSemnBun in your phone settings, or scan the code with your phone's Camera app.",
+        "ru": "Разрешите камеру для eSemnBun в настройках телефона или отсканируйте код приложением «Камера»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_other_code",
+      "translations": {
+        "ro": "Acesta nu este un cod de conectare eSemnBun.",
+        "en": "This is not an eSemnBun connection code.",
+        "ru": "Это не код подключения eSemnBun."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_unavailable",
+      "translations": {
+        "ro": "Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.",
+        "en": "The camera cannot be used right now. Scan the code with your phone's Camera app.",
+        "ru": "Камеру сейчас нельзя использовать. Отсканируйте код приложением «Камера»."
+      }
+    },
+    {
       "platform": "windows",
       "key": "browser_website_icon",
       "translations": {

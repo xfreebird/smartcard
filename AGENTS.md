@@ -98,6 +98,9 @@ phone returns the card signature over Bluetooth LE; the PIN exists only on the p
 controller per language (`PhoneSignerComputerController` in the Swift core for macOS and Linux, `PhoneSignerComputer` in
 `MoldSign.Desktop`), each tested against a fake Bluetooth side; the platform file is only the radio (CoreBluetooth,
 WinRT `PhoneSignerCentral`, BlueZ `BlueZCentral`). The test VMs have no Bluetooth adapter: use the previews above for screens.
+The phone is an iPhone or an Android phone (PS-09: `md.moldsign.core.phonesigner` + `md.moldsign.app.phonesigner`, one PIN
+sheet per batch, in-app QR scanner with ZXing core, `BluetoothGattServer`). Android's side is tested against an in-memory link and
+the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); its radio, Keystore seal and camera are unverified on devices.
 
 ---
 
