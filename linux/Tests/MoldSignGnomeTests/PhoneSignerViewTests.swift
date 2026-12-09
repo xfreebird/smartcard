@@ -128,8 +128,9 @@ final class PhoneSignerViewTests: GnomeTestCase {
         presentPhonePairing(parent: window.widget, controller: h.controller)
         let dialog = try XCTUnwrap(self.dialog)
         XCTAssertTrue(h.settle(until: { h.controller.phonePairing?.kind == .scan }, timeout: 3))
+        // libadwaita 1.5 (Ubuntu 24.04) ignores a close request during the opening animation; the dialog stays open.
+        GTKTest.pump(1)
         _ = adw_dialog_close(dialog)
-        // "closed" arrives after the closing animation, which takes longer on a busy runner.
         XCTAssertTrue(h.settle(until: { h.controller.phonePairing == nil }, timeout: 3))
         XCTAssertFalse(h.phoneCentral.scanning)
     }
