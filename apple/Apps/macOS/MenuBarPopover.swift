@@ -401,8 +401,13 @@ struct MainWindowView: View {
             .background(WindowReader { WindowPresentation.shared.register($0, for: .main) })
         }
         .toolbar {
-            // Keep native title/toolbar geometry when a section has no actions.
-            if stored != Section.browser.rawValue {
+            if (Section(rawValue: stored) ?? .sign) == .sign, !model.demoMode {
+                // Where the card is: a reader on this Mac or a paired phone (PS-05).
+                ToolbarItem(placement: .principal) {
+                    SigningSourcePicker().environment(model)
+                }
+            } else if stored != Section.browser.rawValue {
+                // Keep native title/toolbar geometry when a section has no actions.
                 #if compiler(>=6.2)
                 if #available(macOS 26.0, *) {
                     ToolbarItem(placement: .principal) {

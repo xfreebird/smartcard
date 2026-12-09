@@ -1,0 +1,331 @@
+import SwiftUI
+import CoreImage.CIFilterBuiltins
+import MoldSignKit
+
+/// "Card reader / Phone" in the toolbar of the Sign screen: where the card is, chosen like a view mode.
+/// The content below it is then only the card and the documents.
+struct SigningSourcePicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource },
+                                                                   set: { model.selectSigningSource($0) })) {
+            Text(L10n.text(.phone_source_reader)).tag(AppModel.SigningSource.reader)
+            Text(L10n.text(.phone_source_phone)).tag(AppModel.SigningSource.phone)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .disabled(!model.canChangeSigningMethod)
+        .help(L10n.text(.phone_source_label))
+        .accessibilityIdentifier("signing.source")
+    }
+}
+
+/// The card area of the Sign screen when the card is with a phone: the card it signs with and one line
+/// that always says what to do next. No PIN field: the PIN is typed on the phone.
+struct PhoneSignerPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmsForget = false
+    private var phone: PhoneSignerComputer { model.phoneSigner }
+    private let cardWidth: CGFloat = 392
+    private var cardHeight: CGFloat { cardWidth / IDCardFace.ratio }
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            if let device = phone.phone {
+                card(device)
+                statusLine(device)
+            } else {
+                introduction
+            }
+        }
+        .frame(maxWidth: cardWidth)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.connection)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.stage)
+        .sheet(isPresented: Binding(get: { phone.pairing != nil }, set: { if !$0 { phone.endPairing() } })) {
+            PhonePairingSheet().environment(model).appPreferences()
+        }
+        .accessibilityIdentifier("signing.phone")
+    }
+
+    // MARK: Not connected yet
+
+    private var introduction: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        return VStack(spacing: Theme.Space.m) {
+            Image(systemName: "iphone.radiowaves.left.and.right")
+                .font(.system(size: 34)).foregroundStyle(Theme.brand).accessibilityHidden(true)
+            Text(L10n.text(.phone_intro_title)).font(.headline).multilineTextAlignment(.center)
+            Text(L10n.text(.phone_intro_body)).font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button(L10n.text(.phone_connect_action)) { phone.beginPairing() }
+                .nativeButtonStyle(.prominent)
+                .controlSize(.large)
+                .padding(.top, Theme.Space.xs)
+                .accessibilityIdentifier("phone.connect")
+        }
+        .padding(Theme.Space.xl)
+        .frame(maxWidth: .infinity, minHeight: cardHeight)
+        .background(Theme.brandSoft.opacity(0.55), in: shape)
+        .overlay(shape.strokeBorder(Theme.brand.opacity(0.18)))
+    }
+
+    // MARK: Connected phone
+
+    @ViewBuilder private func card(_ device: PhoneSignerPeer) -> some View {
+        if let hint {
+            EmptyCardFace(content: hint, showsAction: true, onAction: openBluetoothSettings)
+                .frame(maxWidth: .infinity, minHeight: cardHeight)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let certificate = phone.certificate {
+            let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
+            IDCardFace(card: .init(card: slot), busy: phone.stage == .signing)
+                .frame(width: cardWidth, height: cardHeight)
+                .opacity(phone.connection == .connected ? 1 : 0.5)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(IdentityCardContent(card: slot).accessibilityLabel)
+        }
+    }
+
+    /// What replaces the card when there is nothing to show on it.
+    private var hint: EmptyCardContent? {
+        let name = phone.phone?.name ?? ""
+        switch phone.connection {
+        case .bluetoothOff, .unsupported:
+            return EmptyCardContent(title: L10n.text(.phone_bluetooth_off), subtitle: L10n.text(.phone_bluetooth_off_hint),
+                                    symbol: "antenna.radiowaves.left.and.right.slash", isError: false, isReading: false,
+                                    actionTitle: nil)
+        case .bluetoothDenied:
+            return EmptyCardContent(title: L10n.text(.phone_bluetooth_denied), subtitle: L10n.text(.phone_bluetooth_denied_hint),
+                                    symbol: "antenna.radiowaves.left.and.right.slash", isError: false, isReading: false,
+                                    actionTitle: L10n.text(.phone_open_settings))
+        case .connected where phone.certificate == nil:
+            return EmptyCardContent(title: L10n.text(.phone_status_no_card), subtitle: L10n.text(.phone_status_no_card_hint),
+                                    symbol: "creditcard", isError: false, isReading: false, actionTitle: nil)
+        case .searching where phone.certificate == nil, .off where phone.certificate == nil:
+            return EmptyCardContent(title: L10n.text(.phone_status_searching, name),
+                                    subtitle: L10n.text(.phone_status_searching_hint),
+                                    symbol: "iphone.radiowaves.left.and.right", isError: false, isReading: true,
+                                    actionTitle: nil)
+        default:
+            return nil
+        }
+    }
+
+    private func statusLine(_ device: PhoneSignerPeer) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            if let stage = phone.stage {
+                ProgressView().controlSize(.small)
+                Text(Self.text(stage)).font(.callout.weight(.semibold))
+            } else if phone.connection == .connected {
+                Circle().fill(Theme.success).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(L10n.text(.phone_status_connected, device.name)).font(.callout).foregroundStyle(.secondary)
+            } else if phone.connection == .searching {
+                ProgressView().controlSize(.small)
+                Text(L10n.text(.phone_status_searching, device.name)).font(.callout).foregroundStyle(.secondary)
+            } else {
+                Circle().fill(Theme.warning).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(device.name).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Theme.Space.s)
+            Menu {
+                Button(L10n.text(.phone_menu_another)) { phone.beginPairing() }
+                Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { confirmsForget = true }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(!model.canChangeSigningMethod)
+            .accessibilityLabel(L10n.text(.phone_options))
+            .accessibilityIdentifier("phone.options")
+        }
+        .lineLimit(2)
+        .frame(minHeight: 28)
+        .accessibilityElement(children: .contain)
+        .confirmationDialog(L10n.text(.phone_menu_forget, device.name), isPresented: $confirmsForget) {
+            Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { phone.forget(device) }
+            Button(L10n.text(.ui_cancel), role: .cancel) {}
+        }
+    }
+
+    static func text(_ stage: PhoneSignerStage) -> String {
+        switch stage {
+        case .waitingForApproval: return L10n.text(.phone_stage_approval)
+        case .waitingForCard: return L10n.text(.phone_stage_card)
+        case .signing: return L10n.text(.phone_stage_signing)
+        }
+    }
+
+    private func openBluetoothSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
+
+/// Connecting a phone: a code for the phone's Camera, then the phone's name to confirm. Two decisions,
+/// one on each device, and nothing to type.
+struct PhonePairingSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var phone: PhoneSignerComputer { model.phoneSigner }
+
+    var body: some View {
+        VStack(spacing: Theme.Space.xl) {
+            switch phone.pairing?.stage {
+            case .waiting?: scan
+            case .code(let name, let code, let attemptsLeft)?: typeCode(name, code, attemptsLeft)
+            case .connected(let name)?: connected(name)
+            case .expired?: problem(.phone_pair_expired)
+            case .failed?, nil: problem(.phone_pair_failed)
+            }
+        }
+        .padding(Theme.Space.xl)
+        .frame(width: 540)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.pairing?.stage)
+        .task(id: phone.pairing?.stage) {
+            // Success needs no button: show it, then get out of the way.
+            guard case .connected? = phone.pairing?.stage else { return }
+            try? await Task.sleep(for: .seconds(1.4))
+            if !Task.isCancelled { phone.endPairing() }
+        }
+        .accessibilityIdentifier("phone.pairing")
+    }
+
+    @ViewBuilder private var scan: some View {
+        HStack(alignment: .center, spacing: Theme.Space.xl) {
+            QRCode(text: phone.pairing?.url?.absoluteString ?? "")
+                .frame(width: 188, height: 188)
+                .padding(Theme.Space.m)
+                .background(.white, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(.black.opacity(0.08)))
+                .accessibilityLabel(L10n.text(.phone_pair_qr_label))
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                Text(L10n.text(.phone_pair_title)).font(.title2.bold())
+                step(1, .phone_pair_step_camera)
+                step(2, .phone_pair_step_scan)
+                step(3, .phone_pair_step_confirm)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        Divider()
+        HStack(spacing: Theme.Space.s) {
+            ProgressView().controlSize(.small)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.text(.phone_pair_waiting))
+                Text(L10n.text(.phone_pair_privacy)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L10n.text(.ui_cancel), role: .cancel) { phone.endPairing() }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("phone.pairing.cancel")
+        }
+    }
+
+    /// The phone scanned the code. Its owner now types these digits there; nothing to click here.
+    @ViewBuilder private func typeCode(_ name: String, _ code: String, _ attemptsLeft: Int?) -> some View {
+        Image(systemName: "iphone").font(.system(size: 40)).foregroundStyle(Theme.brand).accessibilityHidden(true)
+        VStack(spacing: Theme.Space.m) {
+            Text(L10n.text(.phone_pair_code_title, name)).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(Self.grouped(code))
+                .font(.system(size: 46, weight: .semibold, design: .rounded)).monospacedDigit()
+                .padding(.horizontal, Theme.Space.xl).padding(.vertical, Theme.Space.m)
+                .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                .accessibilityLabel(code.map(String.init).joined(separator: " "))
+                .accessibilityIdentifier("phone.pairing.code")
+            if let attemptsLeft {
+                Label(L10n.text(.phone_pair_code_wrong, String(attemptsLeft)), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(Theme.danger)
+            } else {
+                Text(L10n.text(.phone_pair_code_body)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        HStack {
+            ProgressView().controlSize(.small)
+            Text(L10n.text(.phone_pair_waiting)).foregroundStyle(.secondary)
+            Spacer()
+            Button(L10n.text(.ui_cancel), role: .cancel) { phone.endPairing() }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("phone.pairing.cancel")
+        }
+    }
+
+    /// "482 913": two groups read and type more easily than six digits in a row.
+    private static func grouped(_ code: String) -> String {
+        let half = code.count / 2
+        return String(code.prefix(half)) + "\u{2009}\u{2009}" + String(code.dropFirst(half))
+    }
+
+    @ViewBuilder private func connected(_ name: String) -> some View {
+        Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(Theme.success)
+            .accessibilityHidden(true)
+        Text(L10n.text(.phone_status_connected, name)).font(.title2.bold()).multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder private func problem(_ title: L10n.Key) -> some View {
+        Image(systemName: "qrcode").font(.system(size: 40)).foregroundStyle(.secondary).accessibilityHidden(true)
+        Text(L10n.text(title)).font(.title3.weight(.semibold))
+        HStack {
+            Button(L10n.text(.ui_cancel), role: .cancel) { phone.endPairing() }
+                .keyboardShortcut(.cancelAction)
+            Spacer()
+            Button(L10n.text(.phone_pair_new_code)) { phone.beginPairing() }
+                .nativeButtonStyle(.prominent)
+                .keyboardShortcut(.defaultAction)
+        }
+        .controlSize(.large)
+    }
+
+    private func step(_ number: Int, _ text: L10n.Key) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            Text("\(number)").font(.callout.weight(.semibold)).foregroundStyle(Theme.brand)
+                .frame(width: 24, height: 24).background(Theme.brandSoft, in: Circle())
+            Text(L10n.text(text)).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The pairing link as a code the phone's Camera reads. Always dark on white, whatever the appearance.
+private struct QRCode: View {
+    let text: String
+
+    var body: some View {
+        if let image = Self.image(text) {
+            Image(decorative: image, scale: 1).interpolation(.none).resizable().scaledToFit()
+        } else {
+            Color.clear
+        }
+    }
+
+    private static func image(_ text: String) -> CGImage? {
+        guard !text.isEmpty else { return nil }
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        return CIContext().createCGImage(output, from: output.extent)
+    }
+}
+
+/// Settings: the connected phone, and the way to disconnect it for good.
+struct PhoneSignerSettingsRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let device = model.phoneSigner.phone {
+            LabeledContent(L10n.text(.phone_settings_title)) {
+                HStack(spacing: Theme.Space.s) {
+                    Text(device.name).foregroundStyle(.secondary)
+                    Button(L10n.text(.computer_forget)) { model.phoneSigner.forget(device) }
+                        .disabled(!model.canChangeSigningMethod)
+                        .accessibilityIdentifier("settings.phone.forget")
+                }
+            }
+        }
+    }
+}

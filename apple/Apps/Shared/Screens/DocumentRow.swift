@@ -134,10 +134,17 @@ struct DocumentRow: View {
             #endif
             Section(L10n.text(.file_signing_type)) {
                 ForEach(SignFormat.choices(for: item.url)) { choice in
+                    #if os(macOS)
+                    // A menu toggle draws the system check mark; a label's icon is not shown in Mac menus.
+                    Toggle(choice.label, isOn: Binding(get: { choice == item.format },
+                                                       set: { _ in format.wrappedValue = choice }))
+                        .accessibilityIdentifier("sign.format." + choice.rawValue)
+                    #else
                     Button { format.wrappedValue = choice } label: {
                         if choice == item.format { Label(choice.label, systemImage: "checkmark") }
                         else { Text(choice.label) }
                     }.accessibilityIdentifier("sign.format." + choice.rawValue)
+                    #endif
                 }
             }
             if item.format == .padesT {

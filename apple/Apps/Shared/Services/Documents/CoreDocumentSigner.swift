@@ -30,7 +30,7 @@ struct CoreDocumentSigner: DocumentSigning {
         } onCancel: { operation.cancel() }
     }
 
-    private static func outputURL(for input: URL, format: SignFormat) -> URL {
+    static func outputURL(for input: URL, format: SignFormat) -> URL {
         let ext = format == .padesT ? "pdf" : "xml"
         #if os(macOS) && !APP_STORE
         return SigningService.outputURL(for: input, pathExtension: ext)

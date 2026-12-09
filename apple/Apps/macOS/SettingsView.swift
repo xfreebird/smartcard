@@ -38,6 +38,7 @@ private struct GeneralSettings: View {
                 Button { showsCards = true } label: {
                     Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
                 }.accessibilityIdentifier("settings.card")
+                PhoneSignerSettingsRow()
             }
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {

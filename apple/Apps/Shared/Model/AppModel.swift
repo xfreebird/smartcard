@@ -110,16 +110,159 @@ final class AppModel {
         hasChosenNFCCard = true
         lastError = nil
     }
+
+    // Phone signer, phone side (spec/phone-signer.md, PS-06): a paired computer asks for one signature.
+    struct ComputerSignRequest: Identifiable {
+        let id = UUID()
+        let computer: String
+        let documents: [String]
+        let origin: String?
+        let holder: String
+        let hasStoredPIN: Bool
+    }
+    let computerSigner = PhoneSignerPhone()
+    var computerSignRequest: ComputerSignRequest?
+    @ObservationIgnored private let computerDecision = DecisionChannel<Bool>()
+    /// One approval and one PIN entry serve the documents of one batch. Memory only; dropped on any
+    /// failure, when the app leaves the foreground and after `PhoneSigner.batchIdleLimit`.
+    @ObservationIgnored private var computerBatch: (key: String, pin: String, used: Date)?
+
+    func answerComputerRequest(_ approved: Bool) { computerDecision.resolve(approved) }
+
+    func setComputerSigningActive(_ active: Bool) {
+        if !active {
+            computerBatch = nil
+            computerDecision.resolve(false)
+        }
+        computerSigner.setForeground(active && !demoMode)
+    }
+
+    /// Reads the public certificate of a card held to the phone, so a computer can be told which card signs.
+    func identifyNFCCard() async {
+        guard canChangeSigningMethod, nfcAvailable, !demoMode, hardwareGate.begin() else { return }
+        defer { hardwareGate.end() }
+        let session = NFCSigningSession(purpose: "identify")
+        do {
+            let transport = try await session.open(message: L10n.text(.browser_nfc_read_hint))
+            let der = try await Task.detached { try ContactlessCertificateReader.read(using: transport) }.value
+            guard SecCertificateCreateWithData(nil, der as CFData) != nil else { throw CardError.cardNotResponding }
+            await session.close()
+            let card = SigningService.CertificateSummary(der: der)
+            rememberCard(card)
+            selectSigningMethod(.nfc)
+            selectNFCCard(card.sha1Hex)
+        } catch {
+            await session.close(error: error)
+            if !(error is CancellationError) { lastError = Self.describe(error) }
+        }
+    }
+
+    /// Approval and PIN once per batch, the card once per document. The PIN and the card never leave
+    /// this phone; the computer receives the signature only.
+    private func signForComputer(_ request: PhoneSignerSignRequest, computer: PhoneSignerPeer,
+                                 progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
+        guard !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
+            throw PhoneSignerFailure(.busy)
+        }
+        guard let certificate = signingCertificate else { throw PhoneSignerFailure(.noCard) }
+        guard certificate.der.sha256().hexString.lowercased() == request.certificateSHA256 else {
+            throw PhoneSignerFailure(.cardChanged)
+        }
+        let name = request.documents[request.index]
+        let key = [computer.id, request.batch, certificate.sha1Hex].joined(separator: "|")
+        let pin: String
+        var remember = false
+        if let batch = computerBatch, batch.key == key, Date().timeIntervalSince(batch.used) < PhoneSigner.batchIdleLimit {
+            pin = batch.pin
+        } else {
+            computerBatch = nil
+            let stored = hasStoredPIN(certID: certificate.sha1Hex)
+            let approved = await computerDecision.request(fallback: false, present: {
+                computerSignRequest = ComputerSignRequest(computer: computer.name, documents: request.documents,
+                                                          origin: request.origin, holder: certificate.holder,
+                                                          hasStoredPIN: stored)
+            }, dismiss: { [weak self] in self?.computerSignRequest = nil })
+            guard approved else { throw PhoneSignerFailure(.declined) }
+            guard let entry = await obtainPIN(certID: certificate.sha1Hex, holder: certificate.holder,
+                                              allowRemember: true, documentNames: request.documents) else {
+                throw PhoneSignerFailure(.cancelled)
+            }
+            pin = entry.pin
+            remember = entry.remember
+        }
+        try Task.checkCancellation()
+        signing = true
+        defer {
+            signing = false
+            if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
+            recomputeStatus()
+        }
+        lastError = nil
+        progress(.waitingForCard)
+        do {
+            let signature: Data
+            let digestInfo = request.digestInfo, der = certificate.der
+            if signingMethod == .nfc {
+                signature = try await NFCDigestSigner(hardwareGate: hardwareGate).sign(
+                    digestInfo, pin: pin, certificate: der, message: L10n.text(.nfc_hold_to_sign, name)) { progress(.signing) }
+            } else {
+                guard let reader = selectedCard?.reader else { throw PhoneSignerFailure(.noCard) }
+                let service = service
+                progress(.signing)
+                signature = try await Task.detached {
+                    try service.signDigestInfo(digestInfo, pin: pin, reader: reader, expectedCertificateDER: der)
+                }.value
+            }
+            computerBatch = (key, pin, Date())
+            if remember {
+                // Signing succeeded; a PIN that could not be saved is simply requested next time.
+                if (try? vault.save(pin, certID: certificate.sha1Hex)) != nil { vaultRevision += 1 }
+                rememberCard(certificate)
+            }
+            log(ActivityItem(title: name, subtitle: L10n.text(.computer_activity_signed, computer.name), ok: true))
+            return signature
+        } catch {
+            computerBatch = nil
+            if !(error is CancellationError) {
+                handleCardError(error, certID: certificate.sha1Hex)
+                log(ActivityItem(title: name, subtitle: lastError?.message ?? L10n.text(.ui_), ok: false))
+            }
+            throw error
+        }
+    }
     #endif
+    #if os(macOS)
+    /// Where the card is: in a reader on this Mac, or with a paired phone (spec/phone-signer.md, PS-05).
+    enum SigningSource: String, CaseIterable { case reader, phone }
+    let phoneSigner = PhoneSignerComputer()
+    private(set) var signingSource: SigningSource = .reader
+    func selectSigningSource(_ source: SigningSource) {
+        guard canChangeSigningMethod, signingSource != source else { return }
+        signingSource = source
+        AppPreferencesStore.defaults.set(source.rawValue, forKey: "signingSource")
+        lastError = nil
+        phoneSigner.setWanted(usesPhone)
+    }
+    #endif
+    /// The card is on a paired phone. Demo mode never touches Bluetooth or another device.
+    private var usesPhone: Bool {
+        #if os(macOS)
+        return signingSource == .phone && !demoMode
+        #else
+        return false
+        #endif
+    }
     var canChangeSigningMethod: Bool {
         #if os(iOS)
-        if browserNFC.busy { return false }
+        if browserNFC.busy || computerSignRequest != nil { return false }
         #endif
         return !signing && !obtainingPIN && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil
     }
     var signingCertificate: SigningService.CertificateSummary? {
         #if os(iOS)
         if signingMethod == .nfc { return nfcCertificate }
+        #else
+        if usesPhone { return phoneSigner.certificate }
         #endif
         return certificate
     }
@@ -127,6 +270,8 @@ final class AppModel {
         guard canChangeSigningMethod, !signItems.isEmpty else { return false }
         #if os(iOS)
         if signingMethod == .nfc { return nfcAvailable }
+        #else
+        if usesPhone { return phoneSigner.canSign }
         #endif
         return status.canSign
     }
@@ -383,6 +528,8 @@ final class AppModel {
         #if os(iOS)
         signingMethod = nfcAvailable ? .nfc : .reader
         nfcCertificate = knownSigningCertificates.count == 1 ? knownSigningCertificates.first : nil
+        #else
+        signingSource = AppPreferencesStore.defaults.string(forKey: "signingSource").flatMap(SigningSource.init) ?? .reader
         #endif
         pruneMissingFiles()
     }
@@ -407,6 +554,15 @@ final class AppModel {
             do { return GatedCardTransport(base: try connect(reader ?? selected.name), gate: gate) }
             catch { gate.end(); throw error }
         }
+        #if os(macOS)
+        phoneSigner.setWanted(usesPhone)
+        #else
+        computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
+        computerSigner.sign = { [weak self] request, computer, progress in
+            guard let self else { throw PhoneSignerFailure(.busy) }
+            return try await self.signForComputer(request, computer: computer, progress: progress)
+        }
+        #endif
         let readers = liveReaders
         service.readersWithCards = {
             guard gate.begin() else { return [] }
@@ -462,6 +618,9 @@ final class AppModel {
         #if os(iOS)
         browserNFC.certificate = nil
         nfcCertificate = nil; hasChosenNFCCard = false; signingMethod = nfcAvailable ? .nfc : .reader
+        setComputerSigningActive(!enabled)
+        #else
+        phoneSigner.setWanted(usesPhone)
         #endif
         restoreSavedCards()
         signItems = []; lastSigned = []; lastError = nil
@@ -725,7 +884,7 @@ final class AppModel {
         }
         let context: BatchContext
         do {
-            context = try prepareSigningContext()
+            context = try prepareSigningContext(documentNames: items.map { $0.url.lastPathComponent })
         } catch is CancellationError {
             return
         } catch {
@@ -745,8 +904,10 @@ final class AppModel {
         var didAttemptPINStorage = false
         _ = await batchRunner.run(
             items: items, context: context,
-            authorize: { context, batch in
-                await self.obtainPIN(certID: context.certificate?.sha1Hex,
+            authorize: { context, batch -> (pin: String, remember: Bool)? in
+                // The PIN is asked for and stays on the phone; this Mac never sees it.
+                if context.remote { return (pin: "", remember: false) }
+                return await self.obtainPIN(certID: context.certificate?.sha1Hex,
                                      holder: context.certificate?.holder ?? L10n.text(.nfc_pin_for_card),
                                      allowRemember: true, documentNames: batch.map { $0.url.lastPathComponent })
             },
@@ -779,7 +940,9 @@ final class AppModel {
             },
             didFail: { item, error in
                 if error is CancellationError { return }
-                self.handleCardError(error, certID: context.resolvedCertificate?.sha1Hex)
+                // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
+                if context.remote { self.lastError = Self.describe(error) }
+                else { self.handleCardError(error, certID: context.resolvedCertificate?.sha1Hex) }
                 #if os(iOS)
                 if context.contactless, case CardError.cardChanged = error {
                     self.lastError = PresentedError(messageText: .localized(.nfc_card_changed),
@@ -790,7 +953,7 @@ final class AppModel {
                     self.signItems[index].signingError = self.lastError?.message
                 }
                 self.log(ActivityItem(title: item.url.lastPathComponent, subtitle: self.lastError?.message ?? L10n.text(.ui_), ok: false))
-                if !context.contactless, case CardError.cardChanged = error { self.rereadCards() }
+                if !context.contactless, !context.remote, case CardError.cardChanged = error { self.rereadCards() }
             },
             shouldContinue: { error in
                 // A new NFC authentication must always be initiated by the owner after a failure.
@@ -883,11 +1046,26 @@ final class AppModel {
         let certificate: SigningService.CertificateSummary?
         let signer: any DocumentSigning
         var contactless = false
+        /// The card is with a paired phone, which also owns approval and the PIN.
+        var remote = false
         var scannedCertificate: @Sendable () -> SigningService.CertificateSummary? = { nil }
         var resolvedCertificate: SigningService.CertificateSummary? { scannedCertificate() ?? certificate }
     }
 
-    private func prepareSigningContext() throws -> BatchContext {
+    private func prepareSigningContext(documentNames: [String]) throws -> BatchContext {
+        #if os(macOS)
+        if usesPhone {
+            guard let session = phoneSigner.liveSession, let certificate = phoneSigner.certificate else {
+                throw PhoneSignerFailure(.connectionLost)
+            }
+            let phone = phoneSigner
+            let signer = PhoneDocumentSigner(service: service, session: session, certificate: certificate.der,
+                                             batch: PhoneSignerBatch(documents: documentNames)) { stage in
+                Task { @MainActor in phone.report(stage) }
+            }
+            return BatchContext(reader: session.phoneName, certificate: certificate, signer: signer, remote: true)
+        }
+        #endif
         #if os(iOS)
         if signingMethod == .nfc {
             guard nfcAvailable else { throw NFCSigningError.unavailable }
@@ -1213,6 +1391,21 @@ final class AppModel {
             return PresentedError(messageText: .verbatim("This document could not be signed. It may be damaged or use an unsupported format."), recoveryText: .verbatim(""))
         case is TrustServices.NetworkError:
             return PresentedError(messageText: .localized(.ui_pki_services_are_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
+        case let failure as PhoneSignerFailure:
+            switch failure.code {
+            case .busy:
+                return PresentedError(messageText: .localized(.phone_error_busy), recoveryText: .localized(.phone_error_busy_recovery))
+            case .noCard:
+                return PresentedError(messageText: .localized(.phone_error_no_card), recoveryText: .localized(.phone_error_no_card_recovery))
+            case .unsupported, .invalidRequest:
+                return PresentedError(messageText: .localized(.phone_error_update), recoveryText: .localized(.ui_))
+            case .cardError:
+                return PresentedError(messageText: .localized(.phone_error_card), recoveryText: .localized(.ui_try_again))
+            default:
+                return PresentedError(messageText: .localized(.phone_error_connection), recoveryText: .localized(.phone_error_connection_recovery))
+            }
+        case is PhoneSignerLinkFailure, is PhoneSignerHandshakeFailure:
+            return PresentedError(messageText: .localized(.phone_error_connection), recoveryText: .localized(.phone_error_connection_recovery))
         #if os(iOS)
         case NFCSigningError.unavailable:
             return PresentedError(messageText: .localized(.nfc_unavailable), recoveryText: .localized(.ui_))
