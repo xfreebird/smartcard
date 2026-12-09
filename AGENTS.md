@@ -334,6 +334,9 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   our apps bundle `localhost.p12` (D-03). On macOS, `SecPKCS12Import` without `kSecImportToMemoryOnly` stores the key in
   the login keychain bound to the importing build: the next build blocks every TLS handshake on a hidden keychain
   prompt (both bridge ports stop answering). Keep the import in memory.
+* GNOME CI runs in `swift:6.2-noble` with **libadwaita 1.5**, older than the Fedora VM's: it ignores `adw_dialog_close` while a
+  dialog is still opening (the dialog stays open), so a test that closes a dialog must let the opening animation finish first.
+  `~/VMs/ubuntu-ci` on the main Mac (podman, the same image) reproduces the CI GNOME job.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 
