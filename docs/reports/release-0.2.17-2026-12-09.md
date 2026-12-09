@@ -61,3 +61,5 @@ Mac App Review submission `efd514cc-e23e-4ea6-96f4-25a4afaf8d14` was confirmed W
 Independent Microsoft readback progressed to PreProcessing with no errors, with only the new package listed as Uploaded and parsed version 1.2.220.0. Certification/public availability remains subject to the store’s processing.
 
 Continuous status monitoring requested after submission. Microsoft Store independently reported Published for 1.2.220.0 on 9 December. Both Apple apps remained WAITING_FOR_REVIEW, Huawei state 5 with the previous version on shelf, and Play production retained 0.2.17 (1793624706) completed. Play review/public availability is not exposed by the track status.
+
+Safari Play Console verification confirmed production submission 23, version 0.2.17 (1793624706), Start full rollout, Published on 9 December 2026 at 13:48 in the console’s displayed time. This confirms Google publication beyond the track API’s completed flag. Google Play and Microsoft Store are now published. Apple and Huawei remain under monitoring.

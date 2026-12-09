@@ -1925,3 +1925,5 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Android 0.2.17 (1793624706) submitted to Google Play production and Huawei AppGallery using the exact Release 48282497053 artifacts. Play independently reports the production release as completed, with other tracks preserved. Huawei independently reports state 5 (Reviewing), prior build still on shelf. Store approval/user availability remain pending. Publisher checks passed (18 Play and six Huawei).
 
 - Remaining stores submitted. iOS and Mac App Store 0.2.17 build 220 confirmed WAITING_FOR_REVIEW, automatic release after approval. Mac Store upload run 48292186475 succeeded. Microsoft Store submission 1152921505702652728 accepted the existing MSIX 1.2.220.0 and subsequently reported Published with no errors. No new Windows binary or standalone release replacement was needed.
+
+- Continuous monitoring independently confirmed Microsoft Store Published and, in Safari Play Console submission 23, Google Play 0.2.17 (1793624706) Published with full production rollout. Apple and Huawei approvals are still being monitored.
