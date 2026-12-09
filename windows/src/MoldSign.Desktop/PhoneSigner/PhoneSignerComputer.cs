@@ -151,6 +151,15 @@ public sealed class PhoneSignerComputer
         Refresh();
     }
 
+    /// <summary>Stops the code's five-minute timer. The token stays readable after its source is disposed.</summary>
+    private void CancelExpiry()
+    {
+        if (_expiry is null) return;
+        _expiry.Cancel();
+        _expiry.Dispose();
+        _expiry = null;
+    }
+
     private async Task ExpireAsync(CancellationToken cancelled)
     {
         try
@@ -175,8 +184,7 @@ public sealed class PhoneSignerComputer
 
     private void StopPairing()
     {
-        _expiry?.Cancel();
-        _expiry = null;
+        CancelExpiry();
         _handshake = null;
         Pairing = null;
         _pairingLink?.Close();
@@ -326,7 +334,7 @@ public sealed class PhoneSignerComputer
                 session.Close();
                 return;
             }
-            _expiry?.Cancel();
+            CancelExpiry();
             _handshake = null;
             _misses.Remove(id);
             Pairing = Pairing with { Stage = PhonePairingStage.Connected, Phone = session.PhoneName };

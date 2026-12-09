@@ -63,11 +63,8 @@ public sealed class QrCode
         Append(0, Math.Min(4, capacity - bits.Count));
         Append(0, (8 - bits.Count % 8) % 8);
         for (var pad = 0xEC; bits.Count < capacity; pad ^= 0xEC ^ 0x11) Append(pad, 8);
-        var codewords = new byte[bits.Count / 8];
-        for (var index = 0; index < bits.Count; index++)
-        {
-            if (bits[index]) codewords[index >> 3] |= (byte)(0x80 >> (index & 7));
-        }
+        // Eight bits per codeword, most significant first (the padding above made the count a multiple of eight).
+        var codewords = bits.Chunk(8).Select(octet => (byte)octet.Aggregate(0, (value, bit) => value << 1 | (bit ? 1 : 0))).ToArray();
 
         var grid = new Grid(version);
         grid.DrawFunctionPatterns();
