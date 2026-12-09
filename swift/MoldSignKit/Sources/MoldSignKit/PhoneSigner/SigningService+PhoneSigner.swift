@@ -1,0 +1,69 @@
+import Foundation
+
+// Both ends of a phone-signer request (spec/phone-signer.md §5). The phone turns one accepted DigestInfo
+// into a card signature; the computer builds the document around a signature it receives from elsewhere.
+
+extension SigningService {
+    /// Phone side: one card signature for a paired computer. The card's exact certificate is compared
+    /// before VERIFY, the PIN is sent once, and the result is checked against that certificate before it
+    /// is returned. Same card order as the browser-bridge signature (docs/09 §3.1b).
+    public func signDigestInfo(_ digestInfo: Data, pin: String, reader: String? = nil, expectedCertificateDER: Data,
+                               progress: ((Step) -> Void)? = nil) throws -> Data {
+        guard PhoneSignerDigestPolicy.algorithm(of: digestInfo) != nil else {
+            throw PhoneSignerFailure(.invalidRequest)
+        }
+        return try withCard(reader: reader, progress: progress) { card in
+            try card.selectMF()
+            try card.selectGenericADF()
+            progress?(.readingCertificate)
+            guard try card.readCertificate() == expectedCertificateDER else { throw CardError.cardChanged }
+            try card.selectGenericADF()
+            progress?(.verifyingPIN)
+            try card.verifyPIN(pin)
+            try card.selectMF()
+            try card.selectGenericADF()
+            progress?(.signing)
+            let signature = try card.sign(digestInfo: digestInfo)
+            guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: digestInfo,
+                                                 certificateDER: expectedCertificateDER) else {
+                throw CardError.signFailed("The card returned a signature that does not verify")
+            }
+            progress?(.done)
+            return signature
+        }
+    }
+
+    /// Computer side: PAdES-T for `certificateDER`, with the card signature supplied by `remoteSignature`
+    /// (a paired phone). No local card is involved, so this does not take the card lock.
+    public func signPDF(_ pdf: Data, certificateDER: Data, appearance: PDFStampPlacement? = nil,
+                        progress: ((Step) -> Void)? = nil, remoteSignature: (Data) throws -> Data) throws -> Data {
+        let signed = try PAdESSigner().signPDF(pdf, certDER: certificateDER, appearance: appearance) { digestInfo in
+            progress?(.signing)
+            let signature = try remoteSignature(digestInfo)
+            progress?(.timestamping)
+            return signature
+        }
+        progress?(.done)
+        return signed
+    }
+
+    /// Computer side: XAdES for `certificateDER`, with the card signature supplied by `remoteSignature`.
+    public func signXAdES(files: [URL], format: XAdESSigner.Format, type: XAdESSigner.SigType = .detached,
+                          digest: XAdESSigner.DigestAlgorithm = .sha256, certificateDER: Data,
+                          progress: ((Step) -> Void)? = nil, remoteSignature: (Data) throws -> Data) throws -> Data {
+        let xml = try XAdESSigner().sign(
+            files: files, format: format, type: type, digest: digest, certDER: certificateDER,
+            chainDER: [ChainCerts.mdQSign],
+            signBlock: { bytes in
+                progress?(.signing)
+                return try remoteSignature(digest.digestInfo(of: bytes))
+            },
+            tsaBlock: { data in
+                progress?(.timestamping)
+                return try PAdESSigner.fetchTimestampToken(data: data)
+            },
+            ocspDerBlock: { issuer, certificate in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: certificate) })
+        progress?(.done)
+        return xml
+    }
+}

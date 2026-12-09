@@ -1,0 +1,224 @@
+# Phone signer contract
+
+A computer running eSemnBun asks a **paired phone** for one card signature. The phone holds the card
+(NFC or its own reader), asks its owner, collects the PIN and returns the signature. The computer builds
+the document, verifies the signature, adds the timestamp and writes the file.
+
+Reference implementation: `swift/MoldSignKit/Sources/MoldSignKit/PhoneSigner/`, tests in
+`Tests/MoldSignKitTests/PhoneSignerTests.swift`. Plan items: PS-01…PS-15 in [`../PLAN.md`](../PLAN.md),
+decision D-16. Version of this contract: **1**.
+
+## 1. What crosses the link, and what never does
+
+| Crosses (encrypted) | Never leaves the phone | Never leaves the computer |
+|---|---|---|
+| One PKCS#1 DigestInfo per signature | The PIN, in any form | The document |
+| Display names of the documents, the web origin if a portal asked | Card commands, secure-messaging keys | The timestamp and PKI traffic |
+| The card's public certificate | Saved-PIN records | |
+| The 512-byte signature, progress, a failure code | | |
+
+The phone signs a digest it cannot inspect. It therefore trusts a paired computer exactly as much as a
+card reader plugged into that computer would: pairing is deliberate, and every signature still needs
+approval, the PIN (or the device owner's biometric release of a saved PIN) and the card on the phone.
+
+## 2. Roles and link
+
+* **Computer**: starts every exchange. **Phone**: answers; it never contacts a computer on its own.
+* The link carries whole **records** in order, both ways (`PhoneSignerLink`). Version 1 defines one
+  carrier, Bluetooth LE (§6). Nothing above the carrier depends on it.
+* On a byte stream each record is framed as a 2-byte big-endian length followed by the record.
+  Length 0 and lengths above **16 384** are refused and end the link.
+* Record types (first byte): `01` session offer, `02` session answer, `11` pairing offer,
+  `12` pairing answer, `20` encrypted message, `0F` reject (phone → computer, one byte, instead of an answer).
+
+## 3. Keys and encryption
+
+Primitives: P-256 ECDH (raw 32-byte x coordinate), HKDF-SHA256, AES-256-GCM, SHA-256. Public keys are
+33-byte compressed points. `P = "eSemnBun phone signer v1"` (ASCII). `S` are long-term device keys, `E`
+keys made for one handshake; `d` is the computer, `p` the phone. `AEAD(k, x, aad)` is AES-256-GCM with a
+12-byte zero nonce (every such key is used once), output `ciphertext ‖ tag`.
+
+Each device creates its long-term key on first use and keeps it in the platform credential store, on
+that device only. It authenticates the device to its peers and nothing else.
+
+### 3.1 Pairing
+
+The computer shows a QR code with
+`esemnbun://pair?v=1&k=<base64url Sd, 33 bytes>&s=<base64url secret, 16 random bytes>&n=<computer name>`.
+A code is valid for **300 s** and for one pairing. The phone opens it from the system camera and asks its
+owner before anything is sent.
+
+```
+offer   computer → phone   11 ‖ Ed ‖ C          C = SHA256(P ‖ "pair-commit" ‖ Ed ‖ nonce), nonce = 16 random bytes
+answer  phone → computer   12 ‖ Ep ‖ AEAD(k, Sp ‖ phone name, th1)
+        th1 = SHA256(P ‖ offer ‖ 12 ‖ Ep)
+        k   = HKDF(ikm = secret ‖ DH(Ed,Ep) ‖ DH(Sd,Ep), salt = th1, info = "pair-m2", 32)
+        th2 = SHA256(th1 ‖ sealed)
+        ikm2 = secret ‖ DH(Ed,Ep) ‖ DH(Sd,Ep) ‖ DH(Ed,Sp)
+        keys    = HKDF(ikm2, salt = th2, info = "pair-session", 64)
+        codeKey = HKDF(ikm2, salt = th2, info = "pair-code", 32)
+        code    = the first 8 bytes of HMAC-SHA256(codeKey, nonce) as a big-endian number, mod 10^6,
+                  written with 6 digits
+```
+
+`keys` = `toPhone ‖ toComputer` (32 bytes each); channel associated data = `th2`. A phone without a
+scanned, accepted and unexpired code answers a pairing offer with `0F`.
+
+**Connection code.** The answer proves that the phone scanned this computer's code. Before either device
+stores the other, the owner types on the phone the six digits the computer shows:
+
+1. The computer shows `code` and the phone's name, and sends `pair`.
+2. The phone asks its owner for the digits and sends them in `pairCode`. Nothing else is answered on a
+   pairing link before that.
+3. Right digits: the computer answers `paired` with `nonce`. Wrong: `failure{id:"pair", code:"wrongCode",
+   attemptsLeft}`; after **3** wrong codes, or when the link ends for any reason once the digits were
+   shown, the scanned code is spent and a new one must be shown.
+4. The phone checks that `nonce` matches `C` from the offer and yields the digits its owner typed. Only
+   then it stores the computer and answers `paired` without a nonce; the computer stores the phone and the
+   link continues as a session (`hello`, §4). Otherwise the phone stores nothing and ends the link.
+5. The owner may give up on the phone (`failure{id:"pair", code:"cancelled"}`) or on the computer (it ends
+   the link; the phone stops asking).
+
+The digits are not a secret from an eavesdropper (the channel is already encrypted); they tie the pairing
+to the screen in front of the owner. A phone cannot learn them without its owner reading them (they
+depend on `nonce`), so a phone that only obtained a picture of the QR code cannot complete pairing. A
+computer cannot pick them (`C` fixes `nonce` before the phone's key exists), so a QR code printed or sent
+somewhere cannot come with digits that will be right.
+
+### 3.2 Session between paired devices
+
+```
+offer   computer → phone   01 ‖ Ed ‖ AEAD(k1, SHA256(Sd), Ed)
+        k1  = HKDF(ikm = DH(Ed,Sp), salt = SHA256(P ‖ 01 ‖ Ed), info = "m1", 32)
+answer  phone → computer   02 ‖ Ep ‖ AEAD(k2, "", th)
+        th  = SHA256(P ‖ offer ‖ 02 ‖ Ep)
+        okm = HKDF(ikm = DH(Ed,Sp) ‖ DH(Sd,Sp) ‖ DH(Ed,Ep) ‖ DH(Sd,Ep), salt = th, info = "session", 96)
+        k2 ‖ toPhone ‖ toComputer = okm
+```
+
+Channel associated data = `th`. The phone answers only when `SHA256(Sd)` matches a stored computer;
+otherwise `0F`. The answer proves the phone. The computer is proven by its first channel message
+(`hello`): **the phone shows nothing and starts nothing before that message opens.**
+
+### 3.3 Channel
+
+Record `20 ‖ AES-256-GCM(key, nonce, plaintext, aad)` with `ciphertext ‖ tag`. One key per direction;
+nonce = 4 zero bytes ‖ 8-byte big-endian counter starting at 0, one step per record. Records are strictly
+ordered: a record that does not open (altered, replayed, reordered, reflected) ends the link.
+
+## 4. Messages
+
+Plaintext is one JSON object, UTF-8, at most **15 360** bytes. Binary values are standard base64. Unknown
+fields are ignored; an unknown `type` ends the link. Lengths of names are counted in Unicode scalars.
+
+| `type` | Direction | Fields |
+|---|---|---|
+| `hello` | computer → phone | `name` (1…200), `version` (this contract: 1) |
+| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen) |
+| `pair` | computer → phone, pairing links only, first message | `name` |
+| `pairCode` | phone → computer, pairing links only | `code`: exactly 6 ASCII digits |
+| `paired` | pairing links only: computer → phone with `nonce` (16 bytes), then phone → computer without | `nonce` |
+| `sign` | computer → phone | `id`, `batch` (1…64 bytes each), `index`, `documents` (1…50 names, each 1…64), `origin` (optional, ≤ 200), `certificateSHA256` (64 lowercase hex), `digestInfo` |
+| `progress` | phone → computer | `id`, `stage`: `waitingForApproval`, `waitingForCard`, `signing` |
+| `signature` | phone → computer | `id`, `signature`, `certificate` (DER of the card that signed) |
+| `failure` | phone → computer | `id`, `code`, `attemptsLeft` (with `wrongPIN`) |
+| `cancel` | computer → phone | `id` |
+
+`documents` lists the display names of the whole batch and is identical in each of its requests; `index`
+is this request's position in it. Senders remove control characters and shorten a longer name to
+40 scalars + `…` + its last 23. A phone that speaks another `version` answers `hello` with
+`failure{id:"hello", code:"unsupported"}`.
+
+Failure codes: `declined`, `cancelled`, `busy`, `noCard`, `cardChanged`, `wrongPIN`, `pinBlocked`,
+`cardError`, `connectionLost`, `invalidRequest`, `unsupported`, `wrongCode` (pairing only). An unknown
+code reads as `cardError`.
+
+The phone sends `identity` in answer to `hello` and again, unasked, whenever its owner switches to another
+card or to none; the computer replaces what it knew.
+
+## 5. Rules
+
+### Phone
+
+1. Accept `digestInfo` only in these exact forms: SHA-256 (`3031300D060960864801650304020105000420` ‖ 32
+   bytes) or SHA-1 (`3021300906052B0E03021A05000414` ‖ 20 bytes; the portal asks for it in XAdES).
+   Anything else, including a bare hash or a raw RSA block, is `invalidRequest` before the owner is asked.
+2. Refuse a request whose `certificateSHA256` is not the card the phone currently signs with
+   (`cardChanged`), before the owner is asked.
+3. One request at a time (`busy` otherwise, also while the phone is in a flow of its own).
+4. Per batch (same computer, `batch`, card): one approval and one PIN entry; per request: one card
+   presentation. The approval names the computer, every document, the origin and the card holder. The
+   batch is forgotten after any failure, after 300 s without a signature, and when the app leaves the
+   foreground. The PIN of a batch lives in memory only.
+5. Card conversation: identify the card and compare its exact certificate before authentication over NFC,
+   and again before VERIFY; one VERIFY; never retry authentication or the PIN; the mobile NFC rules of
+   docs/16 and docs/17 apply unchanged.
+6. Return a signature only after verifying it against the certificate and the DigestInfo.
+7. Serve only while the app is on screen. Nothing is signed from the background.
+
+### Computer
+
+1. Build the document for the certificate the phone announced; send one DigestInfo per signature.
+2. Accept a signature only if the returned certificate is that same certificate **and** the signature
+   verifies against it; otherwise the document is not written.
+3. Never ask for, display or store a PIN for the phone's card.
+4. Timestamps, revocation data and file output stay on the computer, after the card step.
+5. A lost link fails the waiting request (`connectionLost`). The request is not repeated automatically:
+   the phone may already have used the card, so the owner decides.
+
+## 6. Bluetooth LE profile
+
+| | UUID | Properties |
+|---|---|---|
+| Service | `C19EFC63-1BA4-46FF-BB2F-55999BBA8864` | advertised by the phone |
+| To phone | `1CD9562E-5253-4A96-9CE7-3913EEC4552F` | write with response |
+| To computer | `008CA4F3-59A5-403D-9C3F-425C69157B08` | notify |
+
+* The phone is the peripheral and advertises the service (no device name) while the app is on screen and
+  either a computer is paired or a pairing code was just accepted. The computer is the central and scans
+  only while its owner has chosen the phone as the card source, or a pairing code is on screen.
+* The service identifier is the same for every phone, so an advertisement says "eSemnBun is open" and
+  nothing about whose phone it is. Bluetooth pairing/bonding is not used.
+* Framed records (§2) are cut to the negotiated packet size: one ATT write per piece toward the phone,
+  one notification per piece toward the computer. The bytes of one direction form one stream.
+* A conversation starts with the first write after subscription or after the previous conversation ended.
+  The phone allows at most 8 conversations per connection. A computer that receives `0F` for each of its
+  paired phones' keys leaves that peripheral alone for 5 minutes (3 s while a pairing code is on screen,
+  because the owner may be about to scan it). A link that merely broke, or a phone that did not answer,
+  is tried again after 1.5 s, doubling up to 2 minutes while it keeps failing.
+* A computer that is told the phone's services changed while it is still setting up the link reads them
+  again; with a live link it treats the change as the end of the link.
+* Timeouts: handshake 10 s, each try of the connection code 120 s, one request 180 s.
+
+## 7. What the owner sees
+
+* **Computer**: a "Card reader / Phone" choice in the toolbar of the Sign screen (macOS: a segmented
+  control in the middle of the toolbar, like a view mode; Windows: a selector in the Sign page's title row;
+  GNOME: a linked pair at the start of the header bar, icons only on narrow windows; the card area below
+  shows only the card). Without a phone: one button,
+  "Connect a phone…", which shows the QR code and three steps, then six large digits to type on the phone. With a phone: the card it signs with and one
+  status line ("Open eSemnBun on ‹phone›" → "‹phone› is connected" → "Confirm on your phone" → "Hold the
+  card to the phone" → "Signing…"). No PIN field.
+* **Phone**: the Camera opens the app on "Connect this phone to ‹computer›?", then six boxes for the
+  computer's digits (sent when the last one is typed). Afterwards the phone only has to be open: a request appears as a sheet (computer, documents, holder; Refuse / Sign), then the PIN
+  sheet or the biometric prompt, then the usual card step.
+* Either device forgets the other from its settings. Forgetting the last peer also discards the
+  device's long-term key.
+
+## 8. Ports and what version 1 leaves out
+
+| Role | Platform | Code | Bluetooth |
+|---|---|---|---|
+| Computer | macOS | Swift core + `apple/Apps/macOS/PhoneSigner` | CoreBluetooth central |
+| Computer | Windows | C# port `MoldSign.Core/PhoneSigner` (PS-10) | WinRT `BluetoothLEAdvertisementWatcher` + GATT |
+| Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus |
+| Phone | iOS | Swift core + `apple/Apps/Shared/Services/PhoneSigner` | CoreBluetooth peripheral |
+
+`spec/vectors/phone-signer.json` (handshakes with fixed keys, channel records, messages) and
+`spec/vectors/qr-code.json` are written by the Swift reference and checked by the Swift and C# suites; a
+port is not a port until it reproduces them (PS-11). The computer-side rules of §5 and §6 are the same in
+all three apps and are unit-tested against a fake Bluetooth side in each (`PhoneSignerComputerControllerTests`
+in the core for macOS and Linux, `PhoneSignerComputerTests` for Windows).
+
+Not covered: signing for the browser bridge (portal and MPass login) through the phone (PS-08), file
+decryption, the CLI, Android as the phone (PS-09).
