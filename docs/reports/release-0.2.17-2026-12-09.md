@@ -59,3 +59,5 @@ Microsoft Store reused the existing Release 48282497053 MSIX, version 1.2.220.0,
 Mac App Review submission `efd514cc-e23e-4ea6-96f4-25a4afaf8d14` was confirmed WAITING_FOR_REVIEW with build `2f6e3170-f7c8-455b-a338-3df957bc4cf0`, version 0.2.17/build 220. Release type is AFTER_APPROVAL. What’s New was set for en-GB, en-US, ro and ru.
 
 Independent Microsoft readback progressed to PreProcessing with no errors, with only the new package listed as Uploaded and parsed version 1.2.220.0. Certification/public availability remains subject to the store’s processing.
+
+Continuous status monitoring requested after submission. Microsoft Store independently reported Published for 1.2.220.0 on 9 December. Both Apple apps remained WAITING_FOR_REVIEW, Huawei state 5 with the previous version on shelf, and Play production retained 0.2.17 (1793624706) completed. Play review/public availability is not exposed by the track status.
