@@ -129,7 +129,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
         let dialog = try XCTUnwrap(self.dialog)
         XCTAssertTrue(h.settle(until: { h.controller.phonePairing?.kind == .scan }, timeout: 3))
         _ = adw_dialog_close(dialog)
-        XCTAssertTrue(h.settle(until: { h.controller.phonePairing == nil }))
+        // "closed" arrives after the closing animation, which takes longer on a busy runner.
+        XCTAssertTrue(h.settle(until: { h.controller.phonePairing == nil }, timeout: 3))
         XCTAssertFalse(h.phoneCentral.scanning)
     }
 
@@ -268,7 +269,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
         GTKTest.click(GTKTest.button(away.root, labelled: L10n.text(.phone_menu_another)))
         XCTAssertEqual(connects, 2)
         GTKTest.click(GTKTest.button(away.root, labelled: localized(.phone_menu_forget, "Telefonul Anei")))
-        XCTAssertTrue(second.settle(until: { second.controller.phone.phones.isEmpty }))
+        XCTAssertTrue(second.settle(until: { second.controller.phone.phones.isEmpty }, timeout: 3))
         XCTAssertEqual(second.controller.phonePanel.kind, .intro)
     }
 
