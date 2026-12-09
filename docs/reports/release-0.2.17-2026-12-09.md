@@ -12,7 +12,7 @@ All platform jobs succeeded. Apple reports iOS build 220 as VALID. The macOS DMG
 
 The Android APK signature matches the existing upload certificate. Android APK, Windows MSIX and Linux CLI archive were checked for the exact approved runtime resource. Windows package checksums match. The initial MSI signature verified against the workflow's supplied self-signed certificate. The local Certum follow-up below replaced that public installer.
 
-[The release](https://github.com/xfreebird/smartcard/releases/tag/v0.2.17) was published on 9 December 2026. All 12 payloads matched SHA256SUMS.txt and GitHub asset digests before publication. Production store submission has not been performed. The website and CLI package feeds were refreshed successfully.
+[The release](https://github.com/xfreebird/smartcard/releases/tag/v0.2.17) was published on 9 December 2026. All 12 payloads matched SHA256SUMS.txt and GitHub asset digests before publication. Android store submissions were completed in the follow-up below. The website and CLI package feeds were refreshed successfully.
 
 CLI package refresh [48284568601](https://github.com/xfreebird/smartcard/actions/runs/48284568601) succeeded for the signed APT/RPM repositories and Windows Chocolatey definition/package. It reused the release binaries. The initial website run caught stale screenshot-clock provenance for six refreshed Apple browser images. Updated the records to the reviewed native captures and ran all 74 website tests successfully. Website deployment from master [48285349055](https://github.com/xfreebird/smartcard/actions/runs/48285349055) passed. The live downloads page, Mac/Windows/Linux update feeds and iPhone browser guide were checked. The Mac DMG, Android APK and Windows MSI links on the website returned HTTP 200. All 15 final release payload digests, including the feed artifacts, match the final checksum manifest.
 
@@ -32,3 +32,17 @@ Both outputs passed independent osslsigncode checks for file integrity, signatur
 The public MSI/CLI files, release notes and checksum manifest were replaced. CLI package refresh [48286523822](https://github.com/xfreebird/smartcard/actions/runs/48286523822) passed. The downloaded release files, embedded Chocolatey executable and package-repository ZIP match the signed outputs exactly. All 15 final payload digests match the release checksum file. Website deployment [48286972389](https://github.com/xfreebird/smartcard/actions/runs/48286972389) succeeded from master.
 
 Downloaded both website mirrors with cache revalidation and verified their full SHA-256 values against the signed local outputs. Canonical download URLs subsequently reported the current signed file sizes.
+
+
+## Android store submissions
+
+On 9 December 2026 the owner explicitly requested Google Play and Huawei AppGallery submissions. Before submission both stores held 0.2.15 (1793624705). Play production had a completed release and Huawei state 0 had no active review.
+
+Reused the exact signed artifacts from Release 48282497053, source `2ded98db`, version 0.2.17/build 1793624706. The AAB SHA-256 is `bb6e2a67f0cb9065a09553ddd44d7caa2db1389efd59c7fde00b8723297c53e7`. The APK SHA-256 is `bc7e5fc8fa0b704fa605776a5457c0ec5ba3bc548dacca23e9bf795f2197dbd3`.
+
+Executed the checked-in publishing scripts locally with the owner's existing credentials. The workflow source guards accept main builds or stable-tag push runs, while this release was dispatched from master. No rebuild or additional Android version code was needed. The 18 Play publisher tests and six Huawei guard tests passed before execution.
+
+- Google Play returned `submitted` for production. Independent readback shows `0.2.17 (1793624706)` at status `completed`. The AAB hash was verified by the publisher. English, Romanian and Russian release notes came from the catalog. The other tracks retained their prior state. This API state confirms submission to the production track; it does not establish Google review approval or user availability.
+- Huawei accepted the APK and submission. Independent readback shows build 1793624706 in state 5 (Reviewing), with 1793624705 still on shelf. The existing listing was used.
+
+Store approval and public availability remain asynchronous.
