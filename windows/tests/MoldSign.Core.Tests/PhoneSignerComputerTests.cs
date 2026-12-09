@@ -518,6 +518,60 @@ public sealed class PhoneSignerComputerTests : IDisposable
     }
 
     [Fact]
+    public async Task The_stage_is_mirrored_once_and_forgetting_one_phone_keeps_the_others()
+    {
+        var computer = await PairedAsync();
+        await _ui.Run(computer.EndPairing);
+        var other = new PhoneSignerPeer(PhoneSignerEcKey.Create().PublicPoint, "Tableta", DateTimeOffset.UtcNow, [1, 2, 3]);
+        _store.Save([.. _store.Peers, other]);
+        var reopened = await CreateAsync();
+        var changes = 0;
+        await _ui.Run(() =>
+        {
+            reopened.Changed += () => changes++;
+            reopened.Report(PhoneSignerStage.Signing);
+            reopened.Report(PhoneSignerStage.Signing);
+        });
+        Assert.Equal(PhoneSignerStage.Signing, await _ui.Run(() => reopened.Stage));
+        Assert.Equal(1, changes);
+
+        await _ui.Run(() => reopened.Forget(reopened.Phone!));
+        Assert.Equal(["Tableta"], (await _ui.Run(() => reopened.Phones)).Select(phone => phone.Name));
+        Assert.Equal(["Tableta"], _store.Peers.Select(phone => phone.Name));
+        Assert.Equal(0, _store.Resets);
+        // Its last announced bytes are not a certificate: no card is shown for it.
+        Assert.Null(await _ui.Run(() => reopened.Certificate));
+    }
+
+    [Fact]
+    public void The_file_store_keeps_working_when_its_folder_cannot_be_written()
+    {
+        var root = Directory.CreateTempSubdirectory("esemnbun-store-").FullName;
+        try
+        {
+            static byte[] Same(byte[] bytes) => bytes;
+            // A file where the folder should be: nothing is written, nothing throws, and no key is made up.
+            var blocked = Path.Combine(root, "blocked");
+            File.WriteAllText(blocked, "");
+            var store = new PhoneSignerFileStore(blocked, Same, Same);
+            store.Save([new PhoneSignerPeer(PhoneSignerEcKey.Create().PublicPoint, "Telefon", DateTimeOffset.UnixEpoch)]);
+            Assert.Empty(store.Peers);
+            Assert.Null(store.Identity());
+
+            // Entries that are not files are left alone when the phones are forgotten.
+            var folder = Path.Combine(root, "folder");
+            Directory.CreateDirectory(Path.Combine(folder, "identity.bin"));
+            Directory.CreateDirectory(Path.Combine(folder, "phones.json"));
+            new PhoneSignerFileStore(folder, Same, Same).Reset();
+            Assert.True(Directory.Exists(Path.Combine(folder, "identity.bin")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void The_file_store_keeps_the_key_sealed_and_only_public_facts_about_phones()
     {
         var folder = Directory.CreateTempSubdirectory("esemnbun-store-").FullName;

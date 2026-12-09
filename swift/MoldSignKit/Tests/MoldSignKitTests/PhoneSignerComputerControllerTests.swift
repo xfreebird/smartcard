@@ -256,6 +256,68 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
         XCTAssertEqual(at { computer.connection }, .searching)
     }
 
+    func testAPhoneWithAnotherCodeIsAskedAgainSoonAndAnAbandonedCodeIsSpent() async throws {
+        let computer = make()
+        at {
+            computer.setWanted(true)
+            computer.beginPairing()
+        }
+        let pairing = try XCTUnwrap(at { computer.pairing })
+
+        // A phone that scanned another computer's code cannot finish the handshake: look again in a moment.
+        let elsewhere = PhoneSignerComputerPairing(identity: PhoneSignerIdentityKey(), computerName: "Other PC").pairing
+        let (link, otherLink) = Self.carrier()
+        let other = Task { [host = host()] in
+            try await PhoneSignerPhoneSession.serve(link: otherLink, identity: PhoneSignerIdentityKey(), computers: [],
+                                                    pairing: elsewhere, host: host)
+        }
+        central.connected?(link, "phone-2")
+        await eventually("asked again soon") { self.central.ignored.contains { $0.phone == "phone-2" && $0.seconds == 3 } }
+        XCTAssertEqual(at { computer.pairing?.stage }, .waiting)
+        _ = try? await other.value
+
+        // The phone that scanned this code shows the digits and its owner gives up there: the code is spent.
+        let scanned = try XCTUnwrap(PhoneSignerPairingOffer(url: try XCTUnwrap(pairing.url)))
+        var host = host()
+        host.pairingCode = { [self] _, _ in
+            await eventually("the code on screen") { PhoneSignerPairingView(computer)?.kind == .code }
+            return nil
+        }
+        let (ours, phoneLink) = Self.carrier()
+        let phone = Task { [host, phoneKey] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey, computers: [], pairing: scanned, host: host)
+        }
+        central.connected?(ours, "phone-1")
+        await eventually("code spent") { computer.pairing?.stage == .failed }
+        XCTAssertEqual(at { PhoneSignerPairingView(computer)?.kind }, .failed)
+        XCTAssertTrue(store.peers.isEmpty)
+        XCTAssertFalse(at { computer.canSign })
+        _ = try? await phone.value
+        at { computer.endPairing() }
+        XCTAssertNil(at { computer.pairing })
+    }
+
+    func testTheStageIsMirroredOnceAndForgettingOnePhoneKeepsTheOthers() {
+        pairedEarlier()
+        store.peers.append(PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: "Tableta"))
+        let computer = make()
+        let changes = TestBox<Int>(0)
+        at {
+            computer.onChange = { changes.set((changes.value ?? 0) + 1) }
+            computer.report(.signing)
+            computer.report(.signing)
+        }
+        XCTAssertEqual(at { computer.stage }, .signing)
+        XCTAssertEqual(changes.value, 1, "An unchanged stage is not redrawn")
+        XCTAssertEqual(at { computer.certificate?.der }, identity.certDER)
+
+        at { computer.forget(computer.phone!) }
+        XCTAssertEqual(at { computer.phones.map(\.name) }, ["Tableta"])
+        XCTAssertEqual(store.peers.map(\.name), ["Tableta"])
+        XCTAssertEqual(store.resets, 0, "The key stays while a phone still knows it")
+        XCTAssertNil(at { computer.certificate }, "The remaining phone never announced a card")
+    }
+
     func testACodeNobodyScansExpiresAndAMissingKeyStoreIsReported() async {
         let computer = make(pairingLifetime: 0.1)
         at { computer.beginPairing() }

@@ -566,7 +566,120 @@ final class PhoneSignerTests: XCTestCase {
         try await serving.value
         XCTAssertEqual(devices.card.verifyAttempts, 0)
     }
+
+    func testOneRequestAtATimeAndCancellingWithdrawsItOnThePhone() async throws {
+        let devices = Devices()
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let asked = Counter(), stopped = Counter()
+        let host = PhoneSignerPhoneHost(phoneName: "Test phone", certificate: { devices.identity.certDER }, sign: { _, _, _ in
+            asked.increment()
+            do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch {
+                stopped.increment()
+                throw error
+            }
+            throw PhoneSignerFailure(.declined)
+        })
+        let serving = Task {
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: devices.phoneKey,
+                                                    computers: [devices.computerPeer], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: devices.computerKey,
+                                                                phone: devices.phonePeer, computerName: "Test Mac")
+        let certificate = devices.identity.certDER
+        func code(_ error: Error) -> PhoneSignerFailureCode? { (error as? PhoneSignerFailure)?.code }
+        func until(_ reached: @escaping () -> Bool) async throws {
+            for _ in 0..<300 where !reached() { try await Task.sleep(nanoseconds: 10_000_000) }
+        }
+
+        // A request for another card is refused here, before anything is sent.
+        do {
+            _ = try await session.sign(request(devices, digestInfo: sha256Info), certificateDER: Data(certificate.reversed()))
+            XCTFail("A request for another certificate must not be sent")
+        } catch { XCTAssertEqual(code(error), .invalidRequest) }
+
+        // Withdrawn before it was sent: the phone never hears of it.
+        let early = Task { () async throws -> Data in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await session.sign(self.request(devices, digestInfo: self.sha256Info), certificateDER: certificate)
+        }
+        do { _ = try await early.value; XCTFail("Cancelled before it started") } catch { XCTAssertTrue(error is CancellationError) }
+
+        let first = Task { try await session.sign(self.request(devices, digestInfo: self.sha256Info), certificateDER: certificate) }
+        try await until { asked.value == 1 }
+        XCTAssertEqual(asked.value, 1)
+        do {
+            _ = try await session.sign(request(devices, digestInfo: sha256Info), certificateDER: certificate)
+            XCTFail("Only one request is in flight")
+        } catch { XCTAssertEqual(code(error), .busy) }
+
+        session.cancelPending()
+        do { _ = try await first.value; XCTFail("Withdrawn") } catch { XCTAssertTrue(error is CancellationError) }
+        try await until { stopped.value == 1 }
+        XCTAssertEqual(stopped.value, 1, "The phone stops asking its owner")
+
+        // Cancelling the caller's task withdraws the request the same way.
+        let second = Task { try await session.sign(self.request(devices, digestInfo: self.sha256Info), certificateDER: certificate) }
+        try await until { asked.value == 2 }
+        second.cancel()
+        do { _ = try await second.value; XCTFail("Withdrawn") } catch { XCTAssertTrue(error is CancellationError) }
+        try await until { stopped.value == 2 }
+        XCTAssertEqual(stopped.value, 2)
+        XCTAssertEqual(devices.card.verifyAttempts, 0)
+
+        session.close()
+        do {
+            _ = try await session.sign(request(devices, digestInfo: sha256Info), certificateDER: certificate)
+            XCTFail("The link is closed")
+        } catch { XCTAssertEqual(code(error), .connectionLost) }
+        try await serving.value
+    }
+
+    func testThePhoneNeverHandsOverASignatureThatDoesNotVerify() async throws {
+        let devices = Devices()
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let host = PhoneSignerPhoneHost(phoneName: "Test phone", certificate: { devices.identity.certDER }, sign: { _, _, _ in
+            Data(repeating: 0x5A, count: 512)
+        })
+        let serving = Task {
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: devices.phoneKey,
+                                                    computers: [devices.computerPeer], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: devices.computerKey,
+                                                                phone: devices.phonePeer, computerName: "Test Mac")
+        do {
+            _ = try await session.sign(request(devices, digestInfo: sha256Info), certificateDER: devices.identity.certDER)
+            XCTFail("Bytes that are not the card's signature must not arrive")
+        } catch {
+            XCTAssertEqual((error as? PhoneSignerFailure)?.code, .cardError)
+        }
+        let records = phoneLink.sent.count
+        XCTAssertTrue(session.isOpen, "The link stays usable for the next request")
+        session.close()
+        try await serving.value
+        XCTAssertGreaterThan(records, 2)
+    }
     #endif
+
+    func testARecordQueueHasOneReaderAndHonoursCancellation() async throws {
+        let queue = PhoneSignerRecordQueue()
+        let reader = Task { try await queue.next() }
+        for _ in 0..<20 { try await Task.sleep(nanoseconds: 5_000_000) }
+        do { _ = try await queue.next(); XCTFail("A second reader is refused") } catch {
+            XCTAssertEqual(error as? PhoneSignerLinkFailure, .busy)
+        }
+        queue.push(Data([1]))
+        let first = try await reader.value
+        XCTAssertEqual(first, Data([1]))
+
+        let cancelled = Task { () async throws -> Data in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await queue.next()
+        }
+        do { _ = try await cancelled.value; XCTFail("Cancelled before it waited") } catch { XCTAssertTrue(error is CancellationError) }
+        queue.push(Data([2]))
+        let second = try await queue.next()
+        XCTAssertEqual(second, Data([2]), "A cancelled reader takes nothing from the queue")
+    }
 }
 
 // MARK: - Support

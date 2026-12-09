@@ -101,6 +101,40 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertEqual(cosmo.readerName, "Simulated miniLector")
     }
 
+    /// The computer's side of the phone signer: the document is built here, the signature comes from elsewhere
+    /// (a phone), and the timestamp is still fetched here.
+    func testASignatureFromThePhoneMakesValidPAdESAndXAdESHere() throws {
+        let certificate = TestIdentity.shared.certDER
+        let phone: (Data) throws -> Data = { digestInfo in
+            try SigningService.shared.signDigestInfo(digestInfo, pin: "1234", expectedCertificateDER: certificate)
+        }
+        let original = try Fixtures.data("unsigned.pdf")
+        var steps: [SigningService.Step] = []
+        let pdf = try SigningService().signPDF(original, certificateDER: certificate, progress: { steps.append($0) },
+                                               remoteSignature: phone)
+        assertValidSignedPDF(pdf, original: original)
+        XCTAssertEqual(steps, [.signing, .timestamping, .done])
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("phone-\(UUID()).xml")
+        try Data("<document>phone</document>".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        steps = []
+        let xml = try SigningService().signXAdES(files: [url], format: .t, type: .enveloping, certificateDER: certificate,
+                                                 progress: { steps.append($0) }, remoteSignature: phone)
+        let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
+        XCTAssertTrue(report.signatureValid)
+        XCTAssertEqual(steps, [.signing, .timestamping, .done])
+        XCTAssertEqual(tsa.requests.count, 2)
+        XCTAssertEqual(card.verifyAttempts, 2)
+
+        // Only a complete DigestInfo is taken to the card.
+        XCTAssertThrowsError(try SigningService.shared.signDigestInfo(Data([1, 2, 3]), pin: "1234",
+                                                                      expectedCertificateDER: certificate)) {
+            XCTAssertEqual(($0 as? PhoneSignerFailure)?.code, .invalidRequest)
+        }
+        XCTAssertEqual(card.verifyAttempts, 2)
+    }
+
     func testTimestampOutageLeavesNoSignedOutput() throws {
         tsa.stop()
         XCTAssertThrowsError(try SigningService.shared.signPDF(try Fixtures.data("unsigned.pdf"), pin: "1234")) { error in
