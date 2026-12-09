@@ -27,7 +27,7 @@ offline validation, and a drop-in replica of the MoldSign Server used by msign.g
 | [16-ios-nfc.md](16-ios-nfc.md) | Verified NFC research, iOS reader/NFC signing choice, shared PIN flow, protocol constraints and pending acceptance |
 | [13-developer-onboarding.md](13-developer-onboarding.md) | Developer setup, host/device inventory, builds, UI validation, signing and release access |
 | [privacy-policy.txt](privacy-policy.txt) | Public privacy policy for the store listings (App Store, Google Play, Microsoft Store): what stays on the device, what goes to the Moldovan trust services |
-| [../spec/](../spec) | Cross-platform contracts: `vectors/card-crypto.json` (golden bytes every port must pass), `bridge/allowed-origins.properties`, `cli.md` |
+| [../spec/](../spec) | Cross-platform contracts: `vectors/card-crypto.json` (golden bytes every port must pass), `bridge/allowed-origins.properties`, `cli.md`, `phone-signer.md` (a paired phone signs for a computer over Bluetooth) |
 
 ## Quick start
 

@@ -30,6 +30,7 @@ spec/                        Cross-platform contracts every port must honour
   vectors/card-crypto.json   Golden bytes: KDF, ext-auth, session keys, SM wrap/unwrap, CMAC, padding
   bridge/allowed-origins.properties   Vendor origin allow-list for the browser bridge
   cli.md                     `esemnbun` CLI contract (commands, PIN rules, exit codes)
+  phone-signer.md            Phone as the card reader of a computer: pairing, encryption, messages, Bluetooth profile
 swift/MoldSignKit/           SwiftPM package — THE CORE (moved from MoldSignMac/, history kept), used by
                              the Apple apps AND the Linux CLI/GNOME app
   Sources/MoldSignKit/
@@ -83,11 +84,20 @@ swift build && swift test                                # MSIGN_NETWORK_TESTS=1
 # PIN: --pin-stdin → MSIGN_PIN → no-echo prompt. Never on the command line, never in code.
 xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS build   # or open in Xcode
 MSIGN_DEMO_CARDS=2|none [MSIGN_DEMO_SELECTED=1 MSIGN_DEMO_DARK=1] <Debug app binary>  # fictional cards, no PC/SC
+MSIGN_DEMO_PAIRING=code|wrong <Debug app binary>         # phone-connection sheet at the digits step (Mac and iOS; iOS also waiting|connected)
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none   # Windows/GNOME Debug: Sign with "Phone", no Bluetooth
+MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off                    # Windows/GNOME Debug: the connection dialog
 ```
 
 Java probes (in `/tmp/pk7/`): `Probe.java` = iText 9 + BouncyCastle `readSignatureData`
 (exact stack the MSign backend uses), `Probe3.java` = JDK XMLDSig validation.
 Run with `java -cp "/Applications/STISC/MoldSign/lib/*" Probe.java file.pdf`.
+
+**Phone as the card** ([spec/phone-signer.md](spec/phone-signer.md), PLAN phase PS): the computer builds the document, a paired
+phone returns the card signature over Bluetooth LE; the PIN exists only on the phone. The computer-side rules live in one
+controller per language (`PhoneSignerComputerController` in the Swift core for macOS and Linux, `PhoneSignerComputer` in
+`MoldSign.Desktop`), each tested against a fake Bluetooth side; the platform file is only the radio (CoreBluetooth,
+WinRT `PhoneSignerCentral`, BlueZ `BlueZCentral`). The test VMs have no Bluetooth adapter: use the previews above for screens.
 
 ---
 
