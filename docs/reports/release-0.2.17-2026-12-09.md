@@ -13,3 +13,5 @@ All platform jobs succeeded. Apple reports iOS build 220 as VALID. The macOS DMG
 The Android APK signature matches the existing upload certificate. Android APK, Windows MSIX and Linux CLI archive were checked for the exact approved runtime resource. Windows package checksums match. The MSI signature verifies against the workflow's supplied self-signed certificate. This installer uses the self-signed workflow certificate. Earlier Certum-signed releases used a separate manual signing step.
 
 [The release](https://github.com/xfreebird/smartcard/releases/tag/v0.2.17) was published on 9 December 2026. All 12 payloads matched SHA256SUMS.txt and GitHub asset digests before publication. Production store submission has not been performed. Website deployment and CLI package feed refresh are tracked below.
+
+CLI package refresh [48284568601](https://github.com/xfreebird/smartcard/actions/runs/48284568601) succeeded for the signed APT/RPM repositories and Windows Chocolatey definition/package. It reused the release binaries. Website deployment from master is [48285000045](https://github.com/xfreebird/smartcard/actions/runs/48285000045).
