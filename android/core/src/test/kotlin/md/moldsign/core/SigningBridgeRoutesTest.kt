@@ -7,9 +7,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
@@ -333,10 +331,6 @@ class BridgeTlsTest {
 
     @Test
     fun httpsListenerPresentsTheVendorIdentityAndAnswers() {
-        // The identity is a maintainer-provided file kept out of the repository: a checkout without it (validation CI,
-        // a new contributor) has nothing to package. With the file present, a jar without it is still a failure.
-        assumeTrue("No localhost.p12 in this checkout",
-            File(SpecFiles.repoRoot, "swift/MoldSignKit/Resources/localhost.p12").isFile)
         val tls = requireNotNull(BridgeTls.vendorContext()) { "localhost.p12 is not packaged into the core jar" }
         BridgeServer(policy, port = 0, tls = tls).use { server ->
             val port = server.start()
