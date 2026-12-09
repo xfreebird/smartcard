@@ -231,7 +231,7 @@ jobs:
         run: |
           : "${SONAR_TOKEN:?Configure the SONAR_TOKEN secret before enabling CI analysis.}"
           reports="$RUNNER_TEMP/coverage"
-          mapfile -t scope < <(grep -E '^sonar\.(inclusions|exclusions|test\.exclusions|sourceEncoding)=' .sonarcloud.properties)
+          mapfile -t scope < <(grep -E '^sonar\.(inclusions|exclusions|coverage\.exclusions|test\.exclusions|sourceEncoding)=' .sonarcloud.properties)
           "$RUNNER_TEMP/sonar-tools/dotnet-sonarscanner" begin /k:xfreebird_smartcard /o:xfreebird \
             /d:sonar.host.url=https://sonarcloud.io "/d:sonar.token=$SONAR_TOKEN" \
             "/d:sonar.projectBaseDir=$GITHUB_WORKSPACE" /d:sonar.scanner.scanAll=true "${scope[@]/#//d:}" \
