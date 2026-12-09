@@ -8,168 +8,168 @@
       "locale": "en",
       "topics": 12,
       "panels": 35,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "macos",
       "locale": "ro",
       "topics": 12,
       "panels": 35,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "macos",
       "locale": "ru",
       "topics": 12,
       "panels": 35,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "ios",
       "locale": "en",
       "topics": 11,
       "panels": 35,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "ios",
       "locale": "ro",
       "topics": 11,
       "panels": 35,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "ios",
       "locale": "ru",
       "topics": 11,
       "panels": 35,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "ipad",
       "locale": "en",
       "topics": 11,
       "panels": 34,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "ipad",
       "locale": "ro",
       "topics": 11,
       "panels": 34,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "ipad",
       "locale": "ru",
       "topics": 11,
       "panels": 34,
-      "originalSections": 20,
-      "redirects": 19
+      "originalSections": 21,
+      "redirects": 20
     },
     {
       "platform": "android",
       "locale": "en",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "android",
       "locale": "ro",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "android",
       "locale": "ru",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "android-tablet",
       "locale": "en",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "android-tablet",
       "locale": "ro",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "android-tablet",
       "locale": "ru",
       "topics": 10,
       "panels": 35,
-      "originalSections": 27,
-      "redirects": 27
+      "originalSections": 28,
+      "redirects": 28
     },
     {
       "platform": "linux",
       "locale": "en",
       "topics": 12,
       "panels": 31,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "linux",
       "locale": "ro",
       "topics": 12,
       "panels": 31,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "linux",
       "locale": "ru",
       "topics": 12,
       "panels": 31,
-      "originalSections": 30,
-      "redirects": 30
+      "originalSections": 31,
+      "redirects": 31
     },
     {
       "platform": "windows",
       "locale": "en",
       "topics": 11,
       "panels": 21,
-      "originalSections": 11,
-      "redirects": 11
+      "originalSections": 12,
+      "redirects": 12
     },
     {
       "platform": "windows",
       "locale": "ro",
       "topics": 11,
       "panels": 21,
-      "originalSections": 11,
-      "redirects": 11
+      "originalSections": 12,
+      "redirects": 12
     },
     {
       "platform": "windows",
       "locale": "ru",
       "topics": 11,
       "panels": 21,
-      "originalSections": 11,
-      "redirects": 11
+      "originalSections": 12,
+      "redirects": 12
     },
     {
       "platform": "macos-cli",

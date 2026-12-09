@@ -246,3 +246,19 @@ Open and check the saved output before relying on it. MoldSign-compatible encryp
 Choose **Encrypt** or **Decrypt**. The result is saved automatically in the app’s private storage and appears in **Documents → Saved documents**. Choose **Close** when finished, or **Save as…** to export it with the Android file picker. The original is kept.
 
 Saved documents includes signed, encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption does not create a digital signature; encrypted files must be decrypted before you can open or verify their contents.
+
+
+## Sign on a computer
+
+Your tablet can be the card reader of a computer that runs eSemnBun on macOS, Windows or Linux. The computer sends only what a signature needs: the names of the documents, the website if one asked, and a cryptographic hash. Documents stay on the computer and the PIN stays on this tablet. This journey is not illustrated yet. It applies to versions that show **Sign on a computer** in Settings.
+
+1. On the computer, open eSemnBun, then **Sign**, choose **Phone** and **Connect a phone…**. It shows a connection code.
+2. On this tablet, open **Settings → Sign on a computer → Connect a computer**. The app says that the camera is used only to read the code, then Android asks for camera access. Point the camera at the code. No image is saved or sent. A code opened from the device's own Camera app arrives the same way.
+3. In **Connect this phone to ‹computer›?** choose **Connect**. The first time, Android asks for **Nearby devices**, its name for Bluetooth access: eSemnBun uses it only to receive signing requests from the computers you connected. Connect only a computer you are using right now.
+4. Type the six digits that the computer now shows.
+5. **Card used** shows the card the computer will sign with: the card chosen for signing on this tablet. With NFC, choose **Read the card** and hold the card to the tablet if none is shown. With a USB reader, insert the card.
+6. Keep eSemnBun open while you sign on the computer. Each batch opens the PIN sheet with the computer, the documents and the card holder. Cancel to refuse, or enter the PIN (a saved PIN is offered as usual), then hold the card to the tablet for each document, or leave it in the USB reader. The PIN is asked once per batch.
+
+A computer can reach this tablet only while eSemnBun is open on its screen. Leaving the app ends the connection and forgets the PIN of the batch. A wrong PIN is never tried again automatically; the computer is told how many attempts remain. Connecting a computer is unavailable in Demo mode.
+
+What was signed appears in the app's history as **Signed for ‹computer›**. To stop trusting a computer, open **Settings → Sign on a computer** and choose **Forget** next to it. Forgetting the last computer also deletes this tablet's connection key.

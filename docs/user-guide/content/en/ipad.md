@@ -196,3 +196,19 @@ Open and check the saved output before relying on it. MoldSign-compatible encryp
 Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Saved documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
 
 Saved documents includes signed, encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption does not create a digital signature; encrypted files must be decrypted before you can open or verify their contents.
+
+
+## Sign on a computer
+
+Your iPad can be the card reader of a computer that runs eSemnBun on macOS, Windows or Linux. The computer sends only what a signature needs: the names of the documents, the website if one asked, and a cryptographic hash. Documents stay on the computer and the PIN stays on this iPad. This journey is not illustrated yet. It applies to versions that show **Sign on a computer** in Settings.
+
+1. On the computer, open eSemnBun, then **Sign**, choose **Phone** and **Connect a phone…**. It shows a connection code.
+2. Open the Camera on this iPad, point it at the code and open the eSemnBun link.
+3. In **Connect this phone to ‹computer›?** choose **Connect**. Allow Bluetooth when the system asks: eSemnBun uses it only to talk to the computers you connected. Connect only a computer you are using right now.
+4. Type the six digits that the computer now shows.
+5. Open **Settings → Sign on a computer**. **Card used** shows the card the computer will sign with. An iPad has no NFC: connect a card reader and insert the card, as for signing on the iPad itself.
+6. Keep eSemnBun open while you sign on the computer. Each batch arrives as a request that names the computer, the documents and the card holder. Refuse it or choose **Sign**, enter the PIN or use the saved one, then leave the card in the connected reader until the computer reports the result. The PIN is asked once per batch.
+
+A computer can reach this iPad only while eSemnBun is open on its screen. Leaving the app ends the connection and forgets the PIN of the batch. A wrong PIN is never tried again automatically; the computer is told how many attempts remain.
+
+What was signed appears in the app's history as **Signed for ‹computer›**. To stop trusting a computer, open **Settings → Sign on a computer** and choose **Forget** next to it. Forgetting the last computer also deletes this iPad's connection key.

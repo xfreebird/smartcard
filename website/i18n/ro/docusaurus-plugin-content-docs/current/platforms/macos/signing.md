@@ -55,3 +55,21 @@ Ediția macOS independentă scrie de obicei un fișier nou lângă sursă, cu su
 Un lot poate conține elemente reușite și eșuate. Păstrează rezultatele finalizate. Corectează fișierul sau conexiunea înainte de o nouă operațiune deliberată; PIN-ul nu se reîncearcă automat. Un PDF nevalid și nemodificat va eșua din nou.
 
 <GuideScreenshot src="/img/guide/macos/ro/file-error.png" alt="Rezolvă o eroare de document" steps={[{"x": 42, "y": 41, "text": "Citește eroarea fișierului afectat; elimină-l din meniul rândului dacă este necesar."}]} />
+
+## Semnează cu cardul de la telefon
+
+Folosește această metodă când computerul nu are cititor de carduri. Un telefon conectat de tine ține cardul și trimite semnătura prin Bluetooth. Documentele rămân pe computer. PIN-ul se tastează doar pe telefon: computerul nu îl cere, nu îl afișează și nu îl păstrează. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează alegerea **Cititor de carduri / Telefon** în ecranul Semnează.
+
+Ai nevoie de Bluetooth pe ambele dispozitive și de eSemnBun pe un telefon care poate semna cu cardul tău: un iPhone sau un telefon Android cu NFC ori cu cititor USB.
+
+1. Deschide **Semnează** și alege **Telefon** în alegerea **Cititor de carduri / Telefon** din mijlocul barei de instrumente. Prima dată, alege **Conectează un telefon…**. Pornește Bluetooth; dacă sistemul întreabă, permite aplicației eSemnBun să îl folosească.
+2. Computerul afișează un cod de conectare. Pe iPhone, deschide Camera, îndreapt-o spre cod și deschide legătura eSemnBun. Pe Android, deschide eSemnBun, apoi **Setări → Semnează pe un computer → Conectează un computer** și scanează codul acolo. Codul este valabil cinci minute și poate fi folosit o singură dată.
+3. Confirmă pe telefon, apoi tastează pe telefon cele șase cifre pe care computerul le afișează acum. Conectează doar un telefon pe care îl ții în mână.
+4. Ține eSemnBun deschis pe telefon cât semnezi. Linia de stare de sub card trece de la **Deschide eSemnBun pe ‹telefon›** la **‹telefon› este conectat**. Cardul afișat este cel ales pe telefon.
+5. Adaugă documente și semnează ca de obicei. Urmărește linia de stare: **Confirmă pe telefon**, **Apropie cardul de telefon**, apoi **Se semnează…**. Pentru mai multe documente, telefonul cere PIN-ul o singură dată și cardul o dată pentru fiecare document.
+
+Telefonul răspunde doar cât eSemnBun este deschis pe ecranul lui. Dacă este blocat sau altă aplicație este în față, legătura se încheie și computerul anunță acest lucru; deschide aplicația pe telefon și încearcă din nou. Un PIN greșit nu este reîncercat automat niciodată.
+
+Telefonul semnează documentele adăugate în ecranul Semnează. Semnarea pe site-uri din Browser și decriptarea fișierelor au nevoie în continuare de un cititor de carduri la acest computer.
+
+Pentru a elimina un telefon, folosește **Opțiuni pentru telefon** de lângă alegere sau **Configurări → Telefon pentru semnare**, apoi **Uită ‹telefon›**. Pe telefon, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul acestui computer. Când uiți ultimul telefon, se șterge și cheia de conectare a acestui computer.

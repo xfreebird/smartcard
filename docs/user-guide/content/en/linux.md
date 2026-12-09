@@ -222,3 +222,22 @@ Open the main menu in the window header, then **Protect files → Encrypt**, **D
 Desktop only. This permanently removes one supported regular local file after confirmation. It cannot guarantee erasure from SSDs, snapshots, backups or other copies. Unsupported locations and links are refused. Mobile document providers do not support this operation.
 
 <GuideScreenshot src="/img/guide/linux/en/protect-remove-light.png" alt="Remove a local file" steps={[{"text": "Choose the file and read its name and the removal warning.", "x": 50, "y": 29}, {"text": "Confirm removal only after checking the selected file.", "x": 36, "y": 85}, {"text": "Choose Remove file to complete the operation.", "x": 50, "y": 91}]} />
+
+
+## Sign with the card on your phone
+
+Use this when the computer has no card reader. A phone you connected holds the card and returns the signature over Bluetooth. Documents stay on the computer. The PIN is typed on the phone only: the computer never asks for it, shows it or stores it. This journey is not illustrated yet. It applies to versions that show the **Card reader / Phone** choice on the Sign screen.
+
+You need Bluetooth on both devices and eSemnBun on a phone that can sign with your card: an iPhone, or an Android phone with NFC or a USB reader.
+
+1. Open **Sign** and choose **Phone** in the **Card reader / Phone** choice in the header bar. The first time, choose **Connect a phone…**. Turn Bluetooth on; if the system asks, allow eSemnBun to use it.
+2. The computer shows a connection code. On an iPhone, open the Camera, point it at the code and open the eSemnBun link. On Android, open eSemnBun, then **Settings → Sign on a computer → Connect a computer**, and scan the code there. The code is valid for five minutes and works once.
+3. Confirm on the phone, then type on the phone the six digits that the computer now shows. Connect only a phone you are holding.
+4. Keep eSemnBun open on the phone while you sign. The status line under the card changes from **Open eSemnBun on ‹phone›** to **‹phone› is connected**. The card shown is the one chosen on the phone.
+5. Add documents and sign as usual. Follow the status line: **Confirm on your phone**, **Hold the card to the phone**, then **Signing…**. For several documents the phone asks for the PIN once and for the card once per document.
+
+The phone answers only while eSemnBun is open on its screen. If it is locked or another app is in front, the connection ends and the computer says so; open the app on the phone and try again. A wrong PIN is never tried again automatically.
+
+The phone signs the documents you add on the Sign screen. Website signing in Browser and file decryption still need a card reader on this computer.
+
+To remove a phone, use **Phone options** next to the choice or **Preferences → Phone for signing**, then **Forget ‹phone›**. On the phone, open **Settings → Sign on a computer** and choose **Forget** next to this computer. Forgetting the last phone also deletes this computer's connection key.
