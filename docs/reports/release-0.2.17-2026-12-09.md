@@ -46,3 +46,16 @@ Executed the checked-in publishing scripts locally with the owner's existing cre
 - Huawei accepted the APK and submission. Independent readback shows build 1793624706 in state 5 (Reviewing), with 1793624705 still on shelf. The existing listing was used.
 
 Store approval and public availability remain asynchronous.
+
+
+## Apple App Review and Microsoft Store follow-up
+
+The owner requested submission of the remaining three store apps. iOS reused the processed 0.2.17 build 220. Mac App Store build 220 was built and uploaded by [Apple TestFlight 48292186475](https://github.com/xfreebird/smartcard/actions/runs/48292186475) from master after restoring the approved bridge resource in that packaging workflow. The App Store submission guard tests passed (13 tests), as did the workflow contract tests.
+
+iOS submission `577bf989-6cd0-496d-9df0-d27858f26c6b` was confirmed WAITING_FOR_REVIEW with build `19497d4d-fc57-403f-b190-387337b2b5fd`, version 0.2.17/build 220. Release type is AFTER_APPROVAL. What's New was set for en-US, ro and ru.
+
+Microsoft Store reused the existing Release 48282497053 MSIX, version 1.2.220.0, SHA-256 `29f0d85c75d82d814a841767457dbccf96c58a03c6cb168b07bb71e46dd86ae2`. There was no pending submission. Created submission `1152921505702652728` by cloning the previous published submission, attached the package and updated only the release notes in ro-ro, en-us and ru-ru. The uploaded ZIP hash is `9cacc52744d5bc3280dd42164d7954954316fdbb4ea5c21002a7fb51ba53b5f6`. Readback confirmed the listing fields, free prices and existing immediate-release mode. Microsoft's [read-only pricing-model field](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions#pricing-resource), `isAdvancedPricingModel`, normalized from true to false on round trip, with the writable pricing fields preserved. Commit was accepted and returned CommitStarted with no errors. The API warned that its sales resource is unsupported.
+
+Mac App Review submission `efd514cc-e23e-4ea6-96f4-25a4afaf8d14` was confirmed WAITING_FOR_REVIEW with build `2f6e3170-f7c8-455b-a338-3df957bc4cf0`, version 0.2.17/build 220. Release type is AFTER_APPROVAL. What’s New was set for en-GB, en-US, ro and ru.
+
+Independent Microsoft readback progressed to PreProcessing with no errors, with only the new package listed as Uploaded and parsed version 1.2.220.0. Certification/public availability remains subject to the store’s processing.
