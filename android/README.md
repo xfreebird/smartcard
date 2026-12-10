@@ -245,7 +245,7 @@ local server (OCSP request, the one retry, unusable answers).
 |---|---|
 | Crypto, secure messaging, card flow (`CosmoXCard`) | **Real**: port of `Card.swift` / `SecureChannel.swift`, vector-tested; never run against a physical card from Android yet |
 | `CardSigningService.certificate()` / `signDigestInfo()` | **Real**: process-wide card lock, progress steps, consent callback |
-| Sign on a computer (PS-09): phone core, key store, GATT conversations, pairing and approval UI | **Real**, tested against an in-memory link and a simulated card. **Not run on a device**: Bluetooth advertising and the GATT server, the Keystore seal, the camera scanner |
+| Sign on a computer (PS-09): phone core, key store, GATT conversations, pairing and approval UI | **Real**, tested against an in-memory link and a simulated card. Run on the owner's Android 14 phone with the Mac (2026-12-10): pairing with the in-app scanner, the card announced, a document and a website request signed over NFC. Not run: a USB reader on the phone, Android 11, a Huawei phone |
 | CCID transport + reader monitor (several readers, card generations) | **Real code, unverified on hardware** (AND-02, AND-03) |
 | Card wallet, status light, identity guard, per-reader signing | **Real**; wallet/light/guard logic unit-tested in `:core`, UI checked on the emulator with the demo mode |
 | `BridgeOriginPolicy` + `BridgeServer` (HTTP 18480 + HTTPS 18443 with the vendor `localhost.cts.md` identity, OPTIONS/CORS/PNA) | **Real**, verified on a phone with curl (valid public chain) |
@@ -298,16 +298,22 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
 - With a manual Android HTTP proxy such as Charles on another computer, the embedded browser copies the proxy endpoint and exclusions and adds a direct route for `https://localhost.cts.md:18443`. This keeps identity discovery on the handset. WebView providers without proxy override support, automatic proxy configurations (PAC), and external browsers use their own routing. For an external browser using the Wi-Fi manual proxy, add `localhost.cts.md` to the Wi-Fi proxy bypass list. A PAC configuration can return `DIRECT` for that hostname.
 - XAdES on the phone: Sign tab → pick a text or XML file → XAdES-T (or -BES / -C) → PIN; the `<name>-semnat.xml` lands in Downloads/eSemnBun. Check it on the Mac with `esemnbun verify <sig.xml> <folder with the original file>` or on the phone's Verify tab (a detached signature asks for its document). XAdES-C needs the network (CRL + OCSP + MDQTSA); the OCSP gateway can take 13 s on the first request after an idle spell.
 - Verify tab: pick a signed PDF or XAdES → verdict and signature cards appear at once; flip a byte of the PDF → "Invalid signature".
-- Sign on a computer (PS-09), **not run on any device yet**: Settings › Sign on a computer › Connect a computer →
+- Sign on a computer (PS-09), run once with the Mac on the owner's Android 14 phone (pairing, one document and one
+  website request over NFC): Settings › Sign on a computer › Connect a computer →
   camera explanation and prompt → scan the code from the Mac, Windows or GNOME app → "Nearby devices" prompt →
-  six digits → connected. Then from the computer: one PDF and a batch over NFC and over the reader, XAdES, cancel
-  on each device, leaving the app mid-request, Bluetooth off or refused, forgetting the computer on either side,
+  six digits → connected. Still to run from the computer: a batch over NFC and over the reader, XAdES, cancel
+  on each device, turning the phone with the PIN dialog open and during the scan (nothing may be dismissed),
+  leaving the app mid-request, Bluetooth off or refused, forgetting the computer on either side,
   a second computer, discovery time, Android 11 and 12+ permission paths, a Huawei phone (no Play services).
 - Never test with the real PIN in automated runs; a wrong PIN burns the retry counter (R-07).
 
 ## Tablets, architectures and batch signing (ADJ-13 / ADJ-14)
 
-The activity supports rotation and resizable windows. Expanded windows use a native Material3 navigation rail
+The activity supports rotation and resizable windows, and handles those changes itself (`android:configChanges`:
+orientation, screen size and layout, keyboard, navigation): Compose lays the screen out again without a new
+activity, so a PIN being typed, an NFC scan and a computer's request are not interrupted by turning the phone.
+Changes that do recreate the activity (theme, language, font size) end nothing either (`isChangingConfigurations`
+in `MainActivity`, docs/17). Expanded windows use a native Material3 navigation rail
 and split signing workspace; compact windows keep phone navigation. Card selection remains centered and bounded
 in width, with explicit gutters. The layout responds to available window width rather than device model.
 
