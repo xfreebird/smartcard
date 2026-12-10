@@ -211,7 +211,7 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
             try session.signature(for: digestInfo, certificateDER: certificate, batch: PhoneSignerBatch(documents: ["contract.pdf"])) {
                 if let stage = $0 { stages.add(stage) }
             }
-        }.value
+        }.outcome
         XCTAssertTrue(PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: digestInfo, certificateDER: certificate))
         XCTAssertEqual(stages.values.last, .signing)
 

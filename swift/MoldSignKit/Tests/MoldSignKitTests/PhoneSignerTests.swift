@@ -283,7 +283,7 @@ final class PhoneSignerTests: XCTestCase {
                                                                digestInfo: digestInfo),
                                         certificateDER: certificate) { stages.add($0) }
             }
-        }.value
+        }.outcome
         let report = try XCTUnwrap(Validator.validateXAdES(signed, referencedFiles: [:]).first)
         XCTAssertTrue(report.signatureValid)
         XCTAssertTrue(report.contentIntact)
@@ -297,7 +297,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertFalse(wire.contains { $0.range(of: certificate.prefix(64)) != nil })
 
         session.close()
-        try await serving.value
+        try await serving.outcome
     }
 
     /// PS-08: a page asks the computer's bridge, and the card that answers is at the phone. The phone hears
@@ -340,12 +340,19 @@ final class PhoneSignerTests: XCTestCase {
             func session(_ created: String) -> String {
                 created.components(separatedBy: "/PKCS11/").last?.components(separatedBy: "/").first ?? ""
             }
+            // A page lists the identities before it signs. The listener may accept connections only after
+            // `start()` returned: ask until the bridge answers.
+            var asked = 0
+            while (try? send("GET", "/certificates", nil))?.hasPrefix("HTTP/1.1 200") != true, asked < 100 {
+                asked += 1
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
             let body = Data(#"{"data":"PGRvYz4xPC9kb2M+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded","algorithm":"SHA-1"}"#.utf8)
             let first = session(try send("POST", "/sign/data", body))
             let one = try send("GET", "/sign/data/PKCS11/\(first)/Any?keep_pin_session=1", nil)
             let second = session(try send("POST", "/sign/data?use_pin_session=\(first)", body))
             return [first, one, try send("GET", "/sign/data/PKCS11/\(second)/Any", nil)]
-        }.value
+        }.outcome
         for answer in results.dropFirst() {
             XCTAssertTrue(answer.hasPrefix("HTTP/1.1 200"), answer)
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(answer.components(separatedBy: "\r\n\r\n").last).utf8)) as? [String: Any])
@@ -363,7 +370,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertTrue(stages.values.contains(.waitingForCard))
 
         session.close()
-        try await serving.value
+        try await serving.outcome
     }
 
     func testWrongPINReachesTheCardOnceAndIsReportedWithAttemptsLeft() async throws {
@@ -384,7 +391,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertEqual(devices.card.verifyAttempts, 1)
         XCTAssertTrue(devices.card.signedDigestInfos.isEmpty)
         session.close()
-        try await serving.value
+        try await serving.outcome
     }
 
     func testPhoneNeverAsksTheOwnerForAnotherCardOrAMalformedDigest() async throws {
@@ -421,7 +428,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertEqual(approvals.value, 0)
         XCTAssertEqual(devices.card.verifyAttempts, 0)
         computerLink.close()
-        try await serving.value
+        try await serving.outcome
     }
 
     func testAStrangerIsToldToLeaveAndNothingIsShown() async throws {
@@ -473,7 +480,7 @@ final class PhoneSignerTests: XCTestCase {
             live.close()
         }
         do {
-            try await serving.value
+            try await serving.outcome
             return (session, .success(()))
         } catch {
             return (session, .failure(error))
@@ -547,7 +554,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertEqual(asking.value, true)
         computerLink.close()   // the owner cancelled on the computer
         do { _ = try await pairingTask.value; XCTFail("A closed link must not pair") } catch {}
-        try await serving.value
+        try await serving.outcome
         XCTAssertLessThan(Date().timeIntervalSince(started), 10)
         XCTAssertNil(stored.value)
     }
@@ -603,7 +610,7 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertNil(session.certificate)
         XCTAssertTrue(session.isOpen)
         session.close()
-        try await serving.value
+        try await serving.outcome
     }
 
     func testLosingTheLinkFailsTheWaitingRequest() async throws {
@@ -629,7 +636,7 @@ final class PhoneSignerTests: XCTestCase {
             XCTAssertEqual((error as? PhoneSignerFailure)?.code, .connectionLost)
         }
         XCTAssertFalse(session.isOpen)
-        try await serving.value
+        try await serving.outcome
         XCTAssertEqual(devices.card.verifyAttempts, 0)
     }
 
@@ -697,7 +704,7 @@ final class PhoneSignerTests: XCTestCase {
             _ = try await session.sign(request(devices, digestInfo: sha256Info), certificateDER: certificate)
             XCTFail("The link is closed")
         } catch { XCTAssertEqual(code(error), .connectionLost) }
-        try await serving.value
+        try await serving.outcome
     }
 
     func testThePhoneNeverHandsOverASignatureThatDoesNotVerify() async throws {
@@ -721,7 +728,7 @@ final class PhoneSignerTests: XCTestCase {
         let records = phoneLink.sent.count
         XCTAssertTrue(session.isOpen, "The link stays usable for the next request")
         session.close()
-        try await serving.value
+        try await serving.outcome
         XCTAssertGreaterThan(records, 2)
     }
     #endif
@@ -734,7 +741,7 @@ final class PhoneSignerTests: XCTestCase {
             XCTAssertEqual(error as? PhoneSignerLinkFailure, .busy)
         }
         queue.push(Data([1]))
-        let first = try await reader.value
+        let first = try await reader.outcome
         XCTAssertEqual(first, Data([1]))
 
         let cancelled = Task { () async throws -> Data in
@@ -749,6 +756,17 @@ final class PhoneSignerTests: XCTestCase {
 }
 
 // MARK: - Support
+
+extension Task where Failure == Error {
+    /// The task's result, for a test that hands its error on. XCTest reports the error of the last `throw`
+    /// statement it saw, and an error taken from a finished task arrives without one: the report would name
+    /// an earlier, unrelated error (the `CancellationError` of a deadline that was no longer needed).
+    var outcome: Success {
+        get async throws {
+            do { return try await value } catch { throw error }
+        }
+    }
+}
 
 /// Two ends of an in-memory link; everything sent is recorded for inspection.
 final class LoopbackLink: PhoneSignerLink, @unchecked Sendable {
