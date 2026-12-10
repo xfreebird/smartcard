@@ -1018,7 +1018,11 @@ final class AppModel {
     }
 
     #if os(macOS) && !APP_STORE
-    enum AgentSigningError: Error { case busy, noCard, cancelled }
+    enum AgentSigningError: Error {
+        case busy, noCard, cancelled
+        /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
+        case phone(String)
+    }
 
     /// A separate foreground approval is mandatory even when a PIN is saved. The exact
     /// bytes and certificate are frozen before approval; no request can reuse this decision.
@@ -1027,6 +1031,10 @@ final class AppModel {
                       stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
         guard !demoMode, !signing, !batchRunner.isRunning, !obtainingPIN,
               consentRequest == nil, bridgeStampRequest == nil else { throw AgentSigningError.busy }
+        if usesPhone {
+            return try await signAgentPDFWithPhone(pdf, name: name, approve: approve,
+                                                   stillAuthorized: stillAuthorized, willSign: willSign)
+        }
         guard let card = selectedCard, let cert = card.certificate, status.canSign else {
             throw AgentSigningError.noCard
         }
@@ -1056,6 +1064,58 @@ final class AppModel {
         } catch {
             handleCardError(error, certID: cert.sha1Hex)
             throw error
+        }
+    }
+
+    /// "Phone" is chosen (PS-13): this Mac shows the document and asks for approval as it does for a reader;
+    /// the phone then asks its owner again and takes the PIN there, so no PIN is asked for, used or deleted
+    /// here. `willSign` is reported once the phone's owner approved. Until then the request is withdrawn from
+    /// the phone as soon as the job stops being authorized; after that its outcome is kept.
+    private func signAgentPDFWithPhone(_ pdf: Data, name: String,
+                                       approve: (SigningService.CertificateSummary) async -> Bool,
+                                       stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
+        // The card the phone announced, or the one it had when it was last here.
+        guard let cert = phoneSigner.certificate else { throw AgentSigningError.noCard }
+        signing = true
+        defer {
+            signing = false
+            currentStep = nil
+            phoneSigner.report(nil)
+            recomputeStatus()
+        }
+        guard stillAuthorized(), await approve(cert), stillAuthorized() else { throw AgentSigningError.cancelled }
+        // The phone may have gone, or announced another card, while the document was reviewed.
+        guard let session = phoneSigner.liveSession else { throw AgentSigningError.noCard }
+        guard phoneSigner.certificate?.der == cert.der else { throw CardError.cardChanged }
+        let watch = PhoneAgentRequestWatch()
+        let phone = phoneSigner, service = service
+        let batch = PhoneSignerBatch(documents: [name])
+        let operation = Task.detached { () throws -> Data in
+            defer { watch.finish() }
+            return try service.signPDF(pdf, certificateDER: cert.der) { digestInfo in
+                let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
+                    watch.reached(stage)
+                    Task { @MainActor in phone.report(stage) }
+                }
+                watch.approved()
+                return signature
+            }
+        }
+        var started = false
+        while !watch.isFinished {
+            if !started, watch.isApproved { started = true; willSign() }
+            if !started, !stillAuthorized() { session.cancelPending() }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        if !started, watch.isApproved { willSign() }
+        do {
+            return try await operation.value
+        } catch {
+            switch PhoneSignerAgentFailure(error) {
+            case .cancelled?: throw AgentSigningError.cancelled
+            case .code(let code)?: throw AgentSigningError.phone(code)
+            case nil: throw error
+            }
         }
     }
     #endif

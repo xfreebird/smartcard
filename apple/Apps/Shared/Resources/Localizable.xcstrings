@@ -8845,6 +8845,28 @@
         }
       }
     },
+    "automation_approve_phone": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardul este pe telefon: după aprobare, confirmă pe %@ și introdu PIN-ul acolo."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card is on the phone: after approving, confirm on %@ and enter the PIN there."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта на телефоне: после одобрения подтвердите на %@ и введите PIN там."
+          }
+        }
+      }
+    },
     "discovery_search": {
       "localizations": {
         "ro": {

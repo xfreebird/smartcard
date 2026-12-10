@@ -87,6 +87,23 @@ private final class KeychainPeerStore: PhoneSignerPeerStoring {
 }
 
 /// Builds the document on the computer and asks the connected phone for the card signature.
+/// One agent request on the phone, followed from the Mac's side: whether the phone's owner approved it
+/// (the phone asks for the card, or the signature is here) and whether the document is finished.
+final class PhoneAgentRequestWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var approval = false
+    private var done = false
+
+    var isApproved: Bool { lock.withLock { approval } }
+    var isFinished: Bool { lock.withLock { done } }
+
+    func reached(_ stage: PhoneSignerStage?) {
+        if stage == .waitingForCard || stage == .signing { approved() }
+    }
+    func approved() { lock.withLock { approval = true } }
+    func finish() { lock.withLock { done = true } }
+}
+
 struct PhoneDocumentSigner: DocumentSigning {
     let service: SigningService
     let session: PhoneSignerComputerSession

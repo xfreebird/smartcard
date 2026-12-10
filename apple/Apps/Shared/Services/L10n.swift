@@ -405,6 +405,7 @@ enum L10n {
         case automation_approve
         case automation_reject
         case automation_approve_details
+        case automation_approve_phone
         case discovery_search
         case about_legal_title
         case about_terms

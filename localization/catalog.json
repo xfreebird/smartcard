@@ -12887,6 +12887,15 @@
     },
     {
       "platform": "apple",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: după aprobare, confirmă pe %@ și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: after approving, confirm on %@ and enter the PIN there.",
+        "ru": "Карта на телефоне: после одобрения подтвердите на %@ и введите PIN там."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "discovery_search",
       "translations": {
         "ro": "Caută documente",
@@ -13009,6 +13018,15 @@
         "ro": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nPDF-ul semnat va fi returnat clientului solicitant.",
         "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed PDF will be returned to the requesting client.",
         "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанный PDF будет возвращён запрашивающему клиенту."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: după aprobare, confirmă pe %1$s și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: after approving, confirm on %1$s and enter the PIN there.",
+        "ru": "Карта на телефоне: после одобрения подтвердите на %1$s и введите PIN там."
       }
     },
     {

@@ -80,8 +80,15 @@ final class AppController {
     /// docs/10 §0.2b two-state status for the Background portal (UX-11): the chosen source's, reader or phone.
     var trayStatus: TrayStatus {
         guard usesPhone else { return TrayStatus.from(cards: cards, selected: selectedCard, status: status) }
-        return TrayStatus.from(phone: phonePanel, light: signStatusLight,
-                               looking: phonePreview != nil || phone.connection != .off)
+        return TrayStatus.from(phone: phonePanel, light: signStatusLight, looking: looksForPhone)
+    }
+
+    /// Something is looking for the phone: the window is open, or a preview stands in for it.
+    private var looksForPhone: Bool {
+        #if MOLDSIGN_DEMO
+        if phonePreview != nil { return true }
+        #endif
+        return phone.connection != .off
     }
 
     /// The Background portal identifies an app by its scope, which a demo preview launched from the app shares:
