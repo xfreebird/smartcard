@@ -14,6 +14,10 @@ enum PhoneSignerBluetooth {
     /// Phone → computer, notifications.
     static let toComputer = CBUUID(string: "008CA4F3-59A5-403D-9C3F-425C69157B08")
 
+    /// The longest attribute value: no write or notification carries more, whatever packet size was
+    /// negotiated (a 517-byte packet has room for 514 bytes, and the other side refuses them).
+    static let maximumPiece = 512
+
     enum Availability: Equatable { case unknown, ready, poweredOff, unauthorized, unsupported }
 
     static func availability(_ state: CBManagerState) -> Availability {
@@ -28,7 +32,7 @@ enum PhoneSignerBluetooth {
 
     /// `data` cut to what one write or notification carries.
     static func pieces(_ data: Data, size: Int) -> [Data] {
-        let step = max(1, size)
+        let step = min(max(1, size), maximumPiece)
         return stride(from: 0, to: data.count, by: step).map { start in
             Data(data[(data.startIndex + start)..<(data.startIndex + min(start + step, data.count))])
         }

@@ -95,6 +95,23 @@ class PhoneSignerGattLinksTest {
     }
 
     @Test
+    fun noPacketIsLongerThanAnAttributeValue() = runTest {
+        links.subscribed("A")
+        links.written("A", framed(byteArrayOf(1)))
+        val link = accepted.single()
+        // What a Mac negotiates with an Android phone: 517 bytes, with room for 514 in a notification. Android
+        // refuses a notification above 512, so a record with a card certificate (about 2.5 kB) must not use them.
+        links.mtuChanged("A", 517)
+        val record = ByteArray(2500) { it.toByte() }
+        val sending = async { link.send(record) }
+        runCurrent()
+        repeat(5) { links.notificationSent("A", delivered = true) }
+        sending.await()
+        assertEquals(listOf(512, 512, 512, 512, 454), sent.map { it.second.size })
+        assertArrayEquals(framed(record), sent.flatMap { it.second.asList() }.toByteArray())
+    }
+
+    @Test
     fun recordsOfOneConversationLeaveInOrder() = runTest {
         links.subscribed("A")
         links.written("A", framed(byteArrayOf(1)))

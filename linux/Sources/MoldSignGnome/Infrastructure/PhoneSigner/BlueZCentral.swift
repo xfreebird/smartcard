@@ -360,8 +360,9 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
                 return
             }
             connection.socket = socket
-            // One ATT write carries the packet size minus its three header bytes.
-            connection.packet = max(20, Int(mtu) - 3)
+            // One ATT write carries the packet size minus its three header bytes, and never more than an
+            // attribute value holds (512 bytes; a 517-byte packet would have room for 514).
+            connection.packet = min(512, max(20, Int(mtu) - 3))
             self.opened(connection)
         }
         moldsign_bluez_acquire_notify(bus, characteristic, callback, data)

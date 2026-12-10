@@ -180,7 +180,9 @@ card or to none; the computer replaces what it knew.
 * The service identifier is the same for every phone, so an advertisement says "eSemnBun is open" and
   nothing about whose phone it is. Bluetooth pairing/bonding is not used.
 * Framed records (§2) are cut to the negotiated packet size: one ATT write per piece toward the phone,
-  one notification per piece toward the computer. The bytes of one direction form one stream.
+  one notification per piece toward the computer. The bytes of one direction form one stream. A piece is
+  never longer than 512 bytes, the largest attribute value: a 517-byte packet has room for 514, but a
+  write or notification that long is refused.
 * A conversation starts with the first write after subscription or after the previous conversation ended.
   The phone allows at most 8 conversations per connection. A computer that receives `0F` for each of its
   paired phones' keys leaves that peripheral alone for 5 minutes (3 s while a pairing code is on screen,

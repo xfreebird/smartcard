@@ -113,7 +113,9 @@ internal class PhoneSignerGattLinks(
             val done = CompletableDeferred<Unit>()
             val failed = synchronized(this) {
                 if (computers[device] !== computer || computer.link !== link || !computer.subscribed) throw PhoneSignerLinkClosed()
-                val size = maxOf(MINIMUM_CHUNK, computer.mtu - ATT_HEADER)
+                // A 517-byte packet has room for 514 bytes, but no notification may carry more than an attribute
+                // value holds: Android refuses the longer one, and the computer would wait for it for ever.
+                val size = (computer.mtu - ATT_HEADER).coerceIn(MINIMUM_CHUNK, MAX_ATTRIBUTE_BYTES)
                 val chunks = (framed.indices step size).map { framed.copyOfRange(it, minOf(it + size, framed.size)) }
                 computer.outgoing += Outgoing(link, ArrayDeque(chunks), done)
                 pump(device, computer)
@@ -153,6 +155,7 @@ internal class PhoneSignerGattLinks(
         const val DEFAULT_MTU = 23
         private const val ATT_HEADER = 3
         private const val MINIMUM_CHUNK = 20
-        private const val MAX_ATTRIBUTE_BYTES = 512
+        /** The longest attribute value of the Bluetooth specification: the limit of one write or notification. */
+        const val MAX_ATTRIBUTE_BYTES = 512
     }
 }

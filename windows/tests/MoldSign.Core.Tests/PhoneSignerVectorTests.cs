@@ -266,6 +266,9 @@ public class PhoneSignerVectorTests
             var seen = PhoneSignerRecordStream.Pieces(wire, size).SelectMany(piece => stream.Append(piece)).ToArray();
             Assert.Equal(records, seen);
         }
+        // No piece is longer than an attribute value, even when the packet size would allow it (517 - 3).
+        Assert.Equal([512, 512, 276], PhoneSignerRecordStream.Pieces(new byte[1300], 514).Select(piece => piece.Length));
+        Assert.Equal([512, 1], PhoneSignerRecordStream.Pieces(new byte[513], 4096).Select(piece => piece.Length));
         Assert.Throws<ArgumentException>(() => PhoneSignerRecordStream.Frame([]));
         Assert.Throws<ArgumentException>(() => PhoneSignerRecordStream.Frame(new byte[PhoneSignerRecordStream.MaxRecordBytes + 1]));
         Assert.Throws<InvalidDataException>(() => new PhoneSignerRecordStream().Append([0x00, 0x00]));

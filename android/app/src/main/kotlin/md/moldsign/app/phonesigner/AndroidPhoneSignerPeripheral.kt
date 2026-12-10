@@ -166,7 +166,8 @@ internal class AndroidPhoneSignerPeripheral(
                 @Suppress("DEPRECATION")
                 gatt.notifyCharacteristicChanged(target, characteristic, false)
             }
-        } catch (_: SecurityException) {
+        } catch (_: Exception) {
+            // Permission withdrawn, or a value the stack does not accept: the conversation ends, the app goes on.
             false
         }
     }

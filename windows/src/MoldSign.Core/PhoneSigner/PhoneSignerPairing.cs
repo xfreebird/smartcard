@@ -61,10 +61,16 @@ public sealed class PhoneSignerRecordStream
         return framed;
     }
 
+    /// <summary>
+    /// The longest attribute value: no write or notification carries more, whatever packet size was negotiated
+    /// (a 517-byte packet has room for 514 bytes, and the other side refuses them).
+    /// </summary>
+    public const int MaxPieceBytes = 512;
+
     /// <summary><paramref name="data"/> cut to what one write or notification carries.</summary>
     public static List<byte[]> Pieces(ReadOnlySpan<byte> data, int size)
     {
-        var step = Math.Max(1, size);
+        var step = Math.Clamp(size, 1, MaxPieceBytes);
         var pieces = new List<byte[]>((data.Length + step - 1) / step);
         for (var start = 0; start < data.Length; start += step) pieces.Add(data.Slice(start, Math.Min(step, data.Length - start)).ToArray());
         return pieces;
