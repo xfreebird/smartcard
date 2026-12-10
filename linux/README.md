@@ -160,7 +160,10 @@ The packaging definitions also work on their own: `cp -r linux/packaging/debian 
 from the repository root, or `rpmbuild -bb --define "moldsign_src $PWD" linux/packaging/rpm/esemnbun.spec`
 (`swift` on `PATH`; the swift.org toolchain is not a distro package, hence `-d` / `--nodeps`).
 The RPMs that CI builds on Ubuntu link against Ubuntu 24.04's libraries. Fedora users should build them on
-Fedora (glibc ≥ 2.39, same sonames).
+Fedora (glibc ≥ 2.39, same sonames). One difference is handled in the spec: Ubuntu's libcurl gives its symbols the
+version `CURL_OPENSSL_4` and Fedora's has no symbol versions, so that automatic requirement is excluded. With it
+`dnf` refuses the package (`nothing provides libcurl.so.4(CURL_OPENSSL_4)(64bit)`), although the loader accepts the
+library and only warns (`no version information available`). `package-linux.sh` fails if an RPM requires it again.
 
 ### Flatpak
 
