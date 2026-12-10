@@ -195,6 +195,17 @@ of Sign and of Card and in the popover's header; the foot of the sidebar and the
 choice as a pull-down that always names the source in use. With "Phone" chosen, Card and the popover show the phone's
 card and its status line instead of the readers' cards, and Card says that the PIN is typed on the phone.
 
+**Windows (PS-13).** The switch itself stays on the Sign page. With "Phone" chosen the tray flyout and the Card page
+(Settings › "Carduri și cititoare") show the phone panel where the card wallet is: its card, or the reason there is
+none, and one status line under it, so the status pill beside the title is left out. What belongs to a reader is
+hidden: "Recitește cardul", the saved-PIN button and the re-insert advice. Beside a card, Card says that the PIN is
+typed on the phone, and the "Cititor" row reads "Telefon". The flyout's Sign button follows the phone's card and the
+flyout takes the panel's height in each state. Connecting a phone from the flyout opens the Sign page; from Card,
+the cards dialog closes and the connection dialog opens (one dialog at a time).
+
+**A local agent's request follows the same choice (PS-13, spec/phone-signer.md "Local agents").** The document is
+still shown and approved on the computer, and the approval says that the confirmation and the PIN follow on the phone.
+
 **App icon (UX-13).** Same motif as the tray glyph: a white disc with the signature cut out (the plate shows through)
 on the brand-blue gradient plate (`#3F6EF5` → `#1A39A6`), finer signature strokes than the 16 px tray version. One
 generator, `scripts/make-app-icons.py`, writes every platform from the constants at its top (masters in

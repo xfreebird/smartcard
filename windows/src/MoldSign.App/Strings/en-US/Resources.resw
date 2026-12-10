@@ -460,6 +460,8 @@ eSemnBun</value></data>
   <data name="phone_source_label" xml:space="preserve"><value>Where the card is</value></data>
   <data name="phone_source_reader" xml:space="preserve"><value>Card reader</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>You enter the PIN on the phone; it never reaches this computer.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>The card is on the phone: next, confirm on {0} and enter the PIN there.</value></data>
   <data name="phone_intro_title" xml:space="preserve"><value>Sign with the card on your phone</value></data>
   <data name="phone_intro_body" xml:space="preserve"><value>Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.</value></data>
   <data name="phone_connect_action" xml:space="preserve"><value>Connect a phone…</value></data>

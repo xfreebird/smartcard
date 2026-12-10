@@ -189,6 +189,31 @@ While the owner has chosen the phone, the computer's browser bridge (docs/04) si
 6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
    computer keeps it.
 
+### Local agents
+
+While the owner has chosen the phone, a local agent's request to the approval broker (`prepare_signing`,
+docs/15) is signed by the phone's card (PS-13):
+
+1. The computer still shows the PDF and asks for approval first: the phone never sees the document, so this
+   is the only place its content can be reviewed. The approval names the document and says that the
+   confirmation and the PIN follow on the phone, which it names. The card is the one the phone announced, or
+   the one it had when it was last connected; the phone shows its holder before the PIN is asked.
+2. After that approval the request goes to the phone, which asks its owner and takes the PIN. The computer
+   asks for no PIN and leaves a PIN saved for the same card alone. If the phone is not connected by then the
+   job fails with `NO_CARD`; if it announces another card, `CARD_CHANGED`. No reader's card stands in.
+3. The job stays `awaiting_user` until the phone's owner approved (the phone reports `waitingForCard` or
+   `signing`, or the signature arrives) and is `signing` from then on. Until then a cancellation by the
+   agent, the job's deadline or turning the broker off withdraws the request from the phone (`cancel`);
+   afterwards the outcome is kept, as with a reader.
+4. The phone's answers become the broker's codes: `declined` and `cancelled` are `USER_CANCELLED` (or
+   `EXPIRED` past the deadline), `busy` `BUSY`, `noCard` `NO_CARD`, `cardChanged` `CARD_CHANGED`, `wrongPIN`
+   `PIN_INCORRECT`, `pinBlocked` `PIN_BLOCKED`, `invalidRequest` and `unsupported` `SIGNING_FAILED`. A lost
+   link or a card error the phone could not name (`connectionLost`, `cardError`) is `OUTCOME_UNKNOWN`: the
+   agent must not send the request again by itself (computer rule 5).
+5. Shortcuts and launcher actions only queue a document for the Sign screen, which follows the choice.
+   Unattended signing (`sign_document`) is a separate helper with its own reader and credential provider:
+   it has no link to the phone and does not follow the choice.
+
 ## 6. Bluetooth LE profile
 
 | | UUID | Properties |

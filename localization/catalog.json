@@ -19142,6 +19142,24 @@
     },
     {
       "platform": "windows",
+      "key": "phone_pin_on_phone",
+      "translations": {
+        "ro": "PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: apoi confirmă pe {0} și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: next, confirm on {0} and enter the PIN there.",
+        "ru": "Карта на телефоне: затем подтвердите на {0} и введите PIN там."
+      }
+    },
+    {
+      "platform": "windows",
       "key": "phone_intro_title",
       "translations": {
         "ro": "Semnează cu cardul de la telefon",

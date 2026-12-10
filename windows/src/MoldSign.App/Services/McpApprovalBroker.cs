@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using MoldSign.Cli;
 using MoldSign.Core;
+using MoldSign.Core.PhoneSigner;
 
 namespace MoldSign.App.Services;
 
@@ -145,6 +146,12 @@ internal sealed class McpApprovalBroker : IAsyncDisposable
                 CardErrorKind.NoCard or CardErrorKind.NoReader => "NO_CARD", CardErrorKind.Network => "NETWORK_FAILED",
                 _ => "OUTCOME_UNKNOWN" };
             Respond(id, error.Kind == CardErrorKind.Cancelled ? "cancelled" : "failed", hash, error: code);
+        }
+        catch (PhoneSignerException error)
+        {
+            // The card is with the phone (PS-13): its own answers; what it could not name stays unknown.
+            var code = PhoneSignerAgentFailure.Code(error);
+            Respond(id, code == PhoneSignerAgentFailure.Cancelled ? "cancelled" : "failed", hash, error: code);
         }
         catch { Respond(id, "failed", hash, error: "OUTCOME_UNKNOWN"); }
     }

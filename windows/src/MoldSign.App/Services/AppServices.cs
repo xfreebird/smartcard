@@ -329,6 +329,11 @@ public sealed class AppServices : IAsyncDisposable
                 cancellation.ThrowIfCancellationRequested();
                 if (_disposed || IsDemo) throw new OperationCanceledException();
                 if (IsOperationActive) throw new MoldSign.Cli.McpException("BUSY");
+                if (UsePhone)
+                {
+                    answer.TrySetResult(await SignMcpPdfWithPhoneAsync(pdf, name, cancellation, signing));
+                    return;
+                }
                 reader = State.SelectedReader;
                 var certificate = State.Certificate;
                 if (reader is null || certificate is null || !State.CanSign)
@@ -380,6 +385,71 @@ public sealed class AppServices : IAsyncDisposable
             }
         })) answer.TrySetCanceled();
         return answer.Task;
+    }
+
+    /// <summary>
+    /// "Phone" is chosen (PS-13): the PDF is shown and approved here as with a reader; the phone then asks its
+    /// owner again and takes the PIN there. No consent or PIN dialog opens on this computer, and a PIN saved here
+    /// for the same card is left alone. <paramref name="signing"/> is reported once the phone's owner approved;
+    /// until then a cancelled or expired job is withdrawn from the phone. Runs on the UI thread.
+    /// </summary>
+    private async Task<byte[]> SignMcpPdfWithPhoneAsync(byte[] pdf, string name, CancellationToken cancellation, Action signing)
+    {
+        // Nothing looks for the phone behind a closed window: open it, so that the phone is found while the
+        // document is reviewed, or by the next request when this one cannot go on.
+        var window = App.Current.EnsureMainWindow(activate: true);
+        // The card the phone announced, or the one it had when it was last here.
+        if (Phone.Certificate is not { } certificate)
+            throw new CardException(CardErrorKind.NoCard, "The phone has no signing card");
+        // The Sign page's Cancel while the phone is asked; the link also stays if the window is hidden meanwhile.
+        using var owner = new CancellationTokenSource();
+        using var review = CancellationTokenSource.CreateLinkedTokenSource(cancellation, owner.Token);
+        // Said under the document: pressing Sign here is not the last step.
+        var requester = "MCP · " + name;
+        if (PhonePanelState.From(Phone).Phone is { Length: > 0 } phone)
+            requester += "\n" + Loc.Format("automation_approve_phone", phone);
+        SetBusy(true);
+        Interlocked.Increment(ref _activeOperations);
+        _phoneCancel = owner;
+        Phone.SetWanted(true);
+        try
+        {
+            var previewId = Guid.NewGuid().ToString("D") + ".pdf";
+            var previewDirectory = Path.Combine(McpApprovalBroker.DefaultDirectory, "staging");
+            using (var staging = new MoldSign.Cli.McpTrustedRoot(previewDirectory, privateDirectory: true))
+            {
+                staging.Publish(previewId, pdf);
+                try
+                {
+                    using var presentation = WindowHelpers.PresentConsent(window, aboveBrowser: true);
+                    var row = new MoldSign.App.Views.FileRow(Path.Combine(previewDirectory, previewId));
+                    if (!await MoldSign.App.Views.PdfStampEditor.ShowAsync(window.Content.XamlRoot, row,
+                        requester: requester, cancellationToken: review.Token, previewOnly: true))
+                        throw new OperationCanceledException();
+                }
+                finally { staging.Remove(previewId); }
+            }
+            review.Token.ThrowIfCancellationRequested();
+            // The phone may have gone, or announced another card, while the document was reviewed.
+            if (Phone.LiveSession is not { } session)
+                throw new CardException(CardErrorKind.NoCard, "The phone that holds the card is not connected");
+            if (Phone.Certificate is not { } current || !current.Der.AsSpan().SequenceEqual(certificate.Der))
+                throw new CardException(CardErrorKind.CardChanged, "The phone announced another card");
+            var request = new PhoneAgentRequest(Signing, session, certificate.Der);
+            // The owner may stop here at any time, as on the Sign page; the agent only until the phone's owner approved.
+            using var stopped = owner.Token.Register(session.CancelPending);
+            return await Task.Run(() => request.SignPdf(pdf, name,
+                stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }),
+                signing, cancellation), CancellationToken.None);
+        }
+        finally
+        {
+            _phoneCancel = null;
+            Phone.Report(null);
+            ApplyPhoneWanted();
+            Interlocked.Decrement(ref _activeOperations);
+            SetBusy(false);
+        }
     }
 
     public Task SetBridgeEnabledAsync(bool enabled) => BrowserConnection.SetEnabledAsync(enabled);

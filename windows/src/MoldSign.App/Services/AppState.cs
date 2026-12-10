@@ -138,6 +138,7 @@ public sealed class AppState : INotifyPropertyChanged
         Raise(nameof(SourceLightLabel));
         Raise(nameof(SourceLightBrush));
         Raise(nameof(SourceLightDotVisibility));
+        Raise(nameof(SourceCanSign));
     }
 
     /// <summary>After the phone answered, the computer still stamps the time and writes the file.</summary>
@@ -148,6 +149,9 @@ public sealed class AppState : INotifyPropertyChanged
     public Brush SourceLightBrush => BrushFor(Source?.Light ?? Light);
     public Visibility SourceLightDotVisibility =>
         (Source?.Light ?? Light) == StatusLight.Idle ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>The chosen source can sign now: the phone's card while "Phone" is chosen, the selected reader's card otherwise (PS-13).</summary>
+    public bool SourceCanSign => Source is { } source ? source.Light == StatusLight.Ready : CanSign;
 
     public bool IsBusy => _busy;
 

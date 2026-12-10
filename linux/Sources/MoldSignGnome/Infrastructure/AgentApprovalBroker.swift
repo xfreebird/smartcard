@@ -129,6 +129,7 @@ final class AgentApprovalBroker {
                                 case AppController.AgentSigningError.cancelled: code = Date() >= self.deadline ? "EXPIRED" : "USER_CANCELLED"
                                 case AppController.AgentSigningError.unavailable: code = "BUSY"
                                 case AppController.AgentSigningError.noCard: code = "NO_CARD"
+                                case AppController.AgentSigningError.phone(let answer): code = answer
                                 case CardError.wrongPIN: code = "PIN_INCORRECT"
                                 case CardError.pinBlocked: code = "PIN_BLOCKED"
                                 case CardError.cardChanged: code = "CARD_CHANGED"

@@ -61,7 +61,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
     }
 
     /// A phone paired earlier connects; returns once the Sign page may use it.
-    private func connect(_ h: ControllerHarness, phoneKey: PhoneSignerIdentityKey,
+    private func connect(_ h: ControllerHarness, phoneKey: PhoneSignerIdentityKey, host: PhoneSignerPhoneHost? = nil,
                          file: StaticString = #filePath, line: UInt = #line) {
         h.controller.setSigningSource(phone: true)
         h.controller.setWindowVisible(true)
@@ -69,7 +69,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
                       file: file, line: line)
         let computer = PhoneSignerPeer(key: h.phoneStore.identity()!.publicKey, name: "Test PC")
         let (link, phoneLink) = Self.carrier()
-        let host = phoneHost()
+        let host = host ?? phoneHost()
         phones.append(Task {
             try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey, computers: [computer], host: host)
         })
@@ -418,5 +418,77 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 10))
         XCTAssertTrue(h.toasts.isEmpty, "A cancelled batch is not an error")
         XCTAssertFalse(h.controller.canCancelSigning)
+    }
+
+    /// PS-13: a local agent's request follows the chosen source. The document is reviewed and approved here,
+    /// then the phone asks its owner; this computer asks for no PIN.
+    func testAnAgentsRequestIsReviewedHereAndThenSentToThePhone() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])
+        let staged = try Fixtures.pdf(in: TestEnvironment.directory(), name: "agent.pdf")
+        let pdf = try Data(contentsOf: staged)
+        var results: [Result<Data, Error>] = []
+        var started = 0
+        func request() {
+            h.controller.signAgentPDF(pdf, name: "agent.pdf", stagingURL: staged, authorized: { true },
+                                      willSign: { started += 1 }, completion: { results.append($0) })
+        }
+        func code(_ result: Result<Data, Error>) -> String? {
+            if case .failure(AppController.AgentSigningError.phone(let code)) = result { return code }
+            return nil
+        }
+
+        // The phone is known but away. The window opens and the phone is looked for during the review; no
+        // reader's card stands in when it is still away afterwards.
+        h.controller.setSigningSource(phone: true)
+        request()
+        XCTAssertEqual(h.presented, 1)
+        XCTAssertTrue(h.controller.isSigning)
+        XCTAssertTrue(h.settle(until: { h.phoneCentral.scanning }, timeout: 3), "Looked for while the document is reviewed")
+        XCTAssertEqual(h.stamps.count, 1)
+        h.stamps[0].answer(.proceed(nil))
+        XCTAssertEqual(h.approvals.count, 1)
+        XCTAssertTrue(h.approvals[0].body.contains("agent.pdf"))
+        XCTAssertTrue(h.approvals[0].body.contains("Telefonul Anei"), "The approval says where the PIN is asked")
+        h.approvals[0].answer(true)
+        XCTAssertEqual(results.count, 1)
+        if case .failure(AppController.AgentSigningError.noCard)? = results.first {} else { XCTFail("Expected no card") }
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertFalse(h.phoneCentral.scanning, "The window decides again once the request ended")
+
+        // Connected: the phone's owner approves there and the job is reported as signing. (The fake phone has
+        // no card key; what it returns is refused, and nothing says whether a card was used.)
+        let waits = Locked(false)
+        var host = phoneHost()
+        host.sign = { _, _, progress in
+            if waits.value { try await Task.sleep(nanoseconds: 30_000_000_000) }
+            progress(.waitingForCard)
+            return Data(repeating: 0x5A, count: 512)
+        }
+        connect(h, phoneKey: phoneKey, host: host)
+        request()
+        h.stamps[1].answer(.proceed(nil))
+        h.approvals[1].answer(true)
+        XCTAssertTrue(h.settle(until: { results.count == 2 }, timeout: 10))
+        XCTAssertEqual(started, 1, "Reported once the phone's owner approved")
+        XCTAssertEqual(code(results[1]), "OUTCOME_UNKNOWN")
+        XCTAssertNil(h.controller.phone.stage)
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.controller.phone.canSign, "The link stays")
+
+        // Withdrawn by the agent (or the deadline) while the phone still shows the request.
+        waits.value = true
+        request()
+        h.stamps[2].answer(.proceed(nil))
+        h.approvals[2].answer(true)
+        XCTAssertTrue(h.controller.canCancelSigning)
+        h.controller.cancelAgentPreview()
+        XCTAssertTrue(h.settle(until: { results.count == 3 }, timeout: 10))
+        if case .failure(AppController.AgentSigningError.cancelled) = results[2] {} else { XCTFail("Expected cancelled") }
+        XCTAssertEqual(started, 1, "A withdrawn request never reached signing")
+        XCTAssertFalse(h.controller.isSigning)
+
+        XCTAssertTrue(h.pinRequests.isEmpty, "The PIN of the phone's card is typed on the phone only")
+        XCTAssertTrue(h.consents.isEmpty)
     }
 }

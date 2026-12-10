@@ -460,6 +460,8 @@ eSemnBun</value></data>
   <data name="phone_source_label" xml:space="preserve"><value>Unde este cardul</value></data>
   <data name="phone_source_reader" xml:space="preserve"><value>Cititor de carduri</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Telefon</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>Cardul este pe telefon: apoi confirmă pe {0} și introdu PIN-ul acolo.</value></data>
   <data name="phone_intro_title" xml:space="preserve"><value>Semnează cu cardul de la telefon</value></data>
   <data name="phone_intro_body" xml:space="preserve"><value>Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
   <data name="phone_connect_action" xml:space="preserve"><value>Conectează un telefon…</value></data>

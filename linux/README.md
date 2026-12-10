@@ -349,6 +349,12 @@ hardware first: that connecting to an iPhone raises no Bluetooth pairing request
 battery may read protected characteristics on their own; if so, they must be kept away from this device), the
 negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
 
+A local agent's request (`AgentApprovalBroker`) follows the choice (PS-13): `AppController.signAgentPDF` opens the
+window, looks for the phone while the PDF is reviewed and approved here, then sends the digest to the phone, which
+asks its owner again and takes the PIN. No PIN dialog opens on this computer. The job is reported as signing once
+the phone's owner approved; until then `cancelAgentPreview` withdraws it from the phone. The core's
+`PhoneSignerAgentFailure` maps the phone's answers to the broker's codes (a lost link is `OUTCOME_UNKNOWN`).
+
 ## Known gaps / TODO
 
 | ID | What |

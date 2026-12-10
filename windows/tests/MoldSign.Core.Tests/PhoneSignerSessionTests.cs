@@ -83,6 +83,114 @@ public class PhoneSignerSessionTests
         Assert.Equal("Wrong PIN entered on the phone", PhoneBridgeCard.Message(new PhoneSignerException(PhoneSignerFailureCode.WrongPin, 2).ToCardError()));
     }
 
+    /// <summary>PS-13: an agent's PDF, already reviewed on the computer, is signed by the phone's card.</summary>
+    [Fact]
+    public async Task An_agents_PDF_is_signed_by_the_phone_and_reported_as_signing_once_its_owner_approved()
+    {
+        var rig = await ConnectAsync();
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var service = new SigningService(() => throw new InvalidOperationException("no local card is opened"), pki.Trust);
+        var seen = new List<PhoneSignerSignRequest>();
+        rig.Phone.OnMessage = async (message, phone) =>
+        {
+            var request = Assert.IsType<PhoneSignerMessage.Sign>(message).Request;
+            lock (seen) seen.Add(request);
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForApproval));
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForCard));
+            await phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate));
+        };
+        var events = new List<string>();
+        var agent = new PhoneAgentRequest(service, rig.Session, rig.Card.Certificate);
+        var signed = await Task.Run(() => agent.SignPdf(SigningCoreTests.MinimalPdf(), "contract.pdf",
+            stage => { lock (events) events.Add(stage?.ToString() ?? "done"); },
+            () => { lock (events) events.Add("approved"); }));
+        Assert.Equal(["contract.pdf"], Assert.Single(seen).Documents);
+        // Signing is reported when the phone asks for the card, not while its owner still decides, and once.
+        Assert.Equal(["WaitingForApproval", "WaitingForCard", "approved", "done"], events);
+        Assert.Equal(1, pki.TimestampRequests);
+        Assert.True(SignatureValid(service, signed));
+    }
+
+    private static bool SignatureValid(SigningService service, byte[] pdf)
+    {
+        var folder = Directory.CreateTempSubdirectory("esemnbun-agent-phone-");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "signed.pdf");
+            File.WriteAllBytes(file, pdf);
+            return Assert.Single(service.Verify(file)).SignatureValid;
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task An_agents_request_is_withdrawn_from_the_phone_only_before_its_owner_approved()
+    {
+        var rig = await ConnectAsync();
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var service = new SigningService(() => throw new InvalidOperationException("no local card is opened"), pki.Trust);
+        var agent = new PhoneAgentRequest(service, rig.Session, rig.Card.Certificate);
+
+        // Still on the phone's screen: the agent cancels, the phone is told and nothing is signed.
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Phone.OnMessage = (message, _) =>
+        {
+            if (message is PhoneSignerMessage.Sign) asked.TrySetResult();
+            return Task.CompletedTask;
+        };
+        using (var withdraw = new CancellationTokenSource())
+        {
+            var approvals = 0;
+            var pending = Task.Run(() => agent.SignPdf(SigningCoreTests.MinimalPdf(), "contract.pdf", _ => { },
+                () => Interlocked.Increment(ref approvals), withdraw.Token));
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            withdraw.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            Assert.Equal(0, approvals);
+            Assert.Equal(0, pki.TimestampRequests);
+        }
+
+        // Approved on the phone: a cancellation that arrives now changes nothing, the signature is kept.
+        using (var late = new CancellationTokenSource())
+        {
+            rig.Phone.OnMessage = async (message, phone) =>
+            {
+                if (message is not PhoneSignerMessage.Sign { Request: var request }) return;
+                await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForCard));
+                await Task.Delay(150);
+                await phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate));
+            };
+            var signed = await Task.Run(() => agent.SignPdf(SigningCoreTests.MinimalPdf(), "contract.pdf", _ => { },
+                late.Cancel, late.Token));
+            Assert.True(SignatureValid(service, signed));
+        }
+    }
+
+    [Fact]
+    public void The_phones_answers_become_the_brokers_codes()
+    {
+        static string Code(PhoneSignerFailureCode code) => PhoneSignerAgentFailure.Code(new PhoneSignerException(code));
+        Assert.Equal("USER_CANCELLED", Code(PhoneSignerFailureCode.Declined));
+        Assert.Equal("USER_CANCELLED", Code(PhoneSignerFailureCode.Cancelled));
+        Assert.Equal("BUSY", Code(PhoneSignerFailureCode.Busy));
+        Assert.Equal("NO_CARD", Code(PhoneSignerFailureCode.NoCard));
+        Assert.Equal("CARD_CHANGED", Code(PhoneSignerFailureCode.CardChanged));
+        Assert.Equal("PIN_INCORRECT", Code(PhoneSignerFailureCode.WrongPin));
+        Assert.Equal("PIN_BLOCKED", Code(PhoneSignerFailureCode.PinBlocked));
+        Assert.Equal("SIGNING_FAILED", Code(PhoneSignerFailureCode.InvalidRequest));
+        Assert.Equal("SIGNING_FAILED", Code(PhoneSignerFailureCode.Unsupported));
+        Assert.Equal("SIGNING_FAILED", Code(PhoneSignerFailureCode.WrongCode));
+        // Nothing says whether the card was used: an agent must not repeat such a request by itself.
+        Assert.Equal("OUTCOME_UNKNOWN", Code(PhoneSignerFailureCode.CardError));
+        Assert.Equal("OUTCOME_UNKNOWN", Code(PhoneSignerFailureCode.ConnectionLost));
+        Assert.Equal(12, Enum.GetValues<PhoneSignerFailureCode>().Length);
+    }
+
     [Fact]
     public async Task A_signature_from_another_card_or_one_that_does_not_verify_is_refused()
     {

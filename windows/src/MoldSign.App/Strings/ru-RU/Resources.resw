@@ -460,6 +460,8 @@ eSemnBun</value></data>
   <data name="phone_source_label" xml:space="preserve"><value>Где находится карта</value></data>
   <data name="phone_source_reader" xml:space="preserve"><value>Считыватель</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Телефон</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>Карта на телефоне: затем подтвердите на {0} и введите PIN там.</value></data>
   <data name="phone_intro_title" xml:space="preserve"><value>Подписывайте картой с телефона</value></data>
   <data name="phone_intro_body" xml:space="preserve"><value>Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
   <data name="phone_connect_action" xml:space="preserve"><value>Подключить телефон…</value></data>

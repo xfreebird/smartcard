@@ -61,11 +61,17 @@ public sealed partial class SettingsPage : Page
 
     private async void OnCardDetailsClick(object sender, RoutedEventArgs e)
     {
+        var card = new CardPage { MaxHeight = 480 };
         var dialog = new ContentDialog {
             XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("settings_card_reader"),
-            Content = new CardPage { MaxHeight = 480 }, CloseButtonText = Loc.Get("saved_close")
+            Content = card, CloseButtonText = Loc.Get("saved_close")
         };
+        // "Phone" is chosen and the page offers to connect one (PS-13). One ContentDialog at a time: the
+        // connection dialog opens after this one has closed.
+        var connect = false;
+        card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
         await dialog.ShowAsync();
+        if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
     }
 
     private bool _loadingStartup;

@@ -770,13 +770,24 @@ final class AppController {
 
     /// A broker request never enters the normal file queue or borrows browser consent.
     /// The exact bytes and certificate are frozen before a fresh preview and approval.
-    func cancelAgentPreview() { cancelStamp?(); cancelStamp = nil }
+    /// Also withdraws a request the phone's owner has not approved yet (PS-13).
+    func cancelAgentPreview() {
+        cancelStamp?(); cancelStamp = nil
+        withdrawAgentPhoneRequest?()
+    }
+    /// Set while an agent's request is on the phone's screen and its owner has not approved it.
+    private var withdrawAgentPhoneRequest: (() -> Void)?
 
     func signAgentPDF(_ pdf: Data, name: String, stagingURL: URL,
                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
                       completion: @escaping (Result<Data, Error>) -> Void) {
         guard !isDemo, !isSigning, !bridgeSigning, let askStamp, let askAgentApproval, authorized() else {
             completion(.failure(AgentSigningError.unavailable)); return
+        }
+        if usesPhone {
+            signAgentPDFWithPhone(pdf, name: name, stagingURL: stagingURL, authorized: authorized,
+                                  willSign: willSign, completion: completion)
+            return
         }
         guard let card = selectedCard, let cert = card.certificate else {
             completion(.failure(AgentSigningError.noCard)); return
@@ -822,7 +833,118 @@ final class AppController {
         }
     }
 
-    enum AgentSigningError: Error { case unavailable, cancelled, noCard }
+    /// "Phone" is chosen (PS-13): the document is shown and approved here as with a reader; the phone then
+    /// asks its owner again and takes the PIN there, so no PIN is asked for, used or deleted on this computer.
+    /// `willSign` is reported once the phone's owner approved. Until then `cancelAgentPreview` withdraws the
+    /// request from the phone; after that its outcome is kept.
+    private func signAgentPDFWithPhone(_ pdf: Data, name: String, stagingURL: URL,
+                                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
+                                       completion: @escaping (Result<Data, Error>) -> Void) {
+        guard let askStamp, let askAgentApproval else {
+            completion(.failure(AgentSigningError.unavailable)); return
+        }
+        // Nothing looks for the phone behind a closed window: open it, so that the phone is found while the
+        // document is reviewed, or by the next request when this one cannot go on.
+        presentWindow?()
+        // The card the phone announced, or the one it had when it was last here.
+        guard let cert = phone.certificate else {
+            completion(.failure(AgentSigningError.noCard)); return
+        }
+        isSigning = true
+        lookForPhoneDuringReview()
+        changed()
+        func finish(_ result: Result<Data, Error>) {
+            self.isSigning = false
+            self.currentStep = nil
+            self.phoneSession = nil
+            self.phoneCancel = nil
+            self.withdrawAgentPhoneRequest = nil
+            self.phone.report(nil)
+            self.applyPhoneWanted()   // the window may have been closed meanwhile
+            self.changed()
+            completion(result)
+        }
+        let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
+        var details = localized(.automation_approve_details, name, cert.holder, hash, certificateHash)
+        if let device = phone.phones.first?.name {
+            details += "\n\n" + localized(.automation_approve_phone, device)
+        }
+        cancelStamp = askStamp(SignItem(url: stagingURL), cert.holder, nil) { [weak self] decision in
+            guard let self else { return }
+            self.cancelStamp = nil
+            guard case .proceed(let placement) = decision, authorized() else {
+                finish(.failure(AgentSigningError.cancelled)); return
+            }
+            askAgentApproval(L10n.text(.automation_approve_title), details, L10n.text(.automation_approve)) { approved in
+                guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
+                // The phone may have gone, or announced another card, while the document was reviewed.
+                guard let session = self.phone.liveSession else {
+                    finish(.failure(AgentSigningError.noCard)); return
+                }
+                guard self.phone.certificate?.der == cert.der else {
+                    finish(.failure(CardError.cardChanged)); return
+                }
+                let cancel = PhoneSigningCancel()
+                self.phoneCancel = cancel
+                self.phoneSession = session
+                self.withdrawAgentPhoneRequest = {
+                    cancel.set()
+                    session.cancelPending()
+                }
+                self.changed()
+                let service = self.service
+                let batch = PhoneSignerBatch(documents: [name])
+                // Runs on the main thread, once: the phone's owner approved, the job can no longer be withdrawn.
+                let approvedOnPhone: () -> Void = { [weak self] in
+                    guard let self, self.withdrawAgentPhoneRequest != nil else { return }
+                    self.withdrawAgentPhoneRequest = nil
+                    willSign()
+                }
+                self.phoneQueue.async {
+                    let result = Result<Data, Error> {
+                        try service.signPDF(pdf, certificateDER: cert.der, appearance: placement) { digestInfo in
+                            if cancel.isSet { throw CancellationError() }
+                            let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
+                                onMain {
+                                    self.phone.report(stage)
+                                    if stage == .waitingForCard || stage == .signing { approvedOnPhone() }
+                                }
+                            }
+                            onMain { approvedOnPhone() }
+                            return signature
+                        }
+                    }
+                    onMain {
+                        switch result {
+                        case .success: finish(result)
+                        case .failure(let error):
+                            switch PhoneSignerAgentFailure(error) {
+                            case .cancelled?: finish(.failure(AgentSigningError.cancelled))
+                            case .code(let code)?: finish(.failure(AgentSigningError.phone(code)))
+                            case nil: finish(result)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// An agent's request waits for its review: look for the phone meanwhile. `applyPhoneWanted` decides
+    /// nothing while a signature is in progress, and decides again from the window when the request ends.
+    private func lookForPhoneDuringReview() {
+        guard !phone.phones.isEmpty else { return }
+        preparePhoneKey { [weak self] in
+            guard let self, self.usesPhone, self.isSigning else { return }
+            self.phone.setWanted(true)
+        }
+    }
+
+    enum AgentSigningError: Error {
+        case unavailable, cancelled, noCard
+        /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
+        case phone(String)
+    }
 
     func setBrowserStampsEnabled(_ on: Bool) {
         preferences.update { $0.browserStampsEnabled = on }; changed()
