@@ -265,8 +265,9 @@ public sealed class AppServices : IAsyncDisposable
         var preview = PhonePreview.Panel;
         if (preview is null && !UsePhone) { State.SetSourceStatus(null); return; }
         var light = PhoneStatusLight.From(preview ?? PhonePanelState.From(Phone), Phone.Stage);
-        State.SetSourceStatus((light.Light,
-            light.Argument is { } argument ? Loc.Format(light.TextKey, argument) : Loc.Get(light.TextKey)));
+        var text = light.Argument is { } argument ? Loc.Format(light.TextKey, argument) : Loc.Get(light.TextKey);
+        State.SetSourceStatus((light.Light, text), light.TrayText(Loc.Get("phone_source_phone"), text,
+            looking: preview is not null || Phone.Connection != PhoneConnection.Off));
     }
 
     private void OnPhoneChanged()

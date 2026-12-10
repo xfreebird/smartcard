@@ -174,15 +174,26 @@ expanded/collapsed state. Expanded, each card is a button "Semnează cu {holder}
 signature cut out**, so the bar shows through the signature; macOS draws it in `labelColor` with SF Symbol
 `signature` punched out (`StatusIcon.swift`), Windows renders `windows/design/icons/tray.svg` per taskbar theme, the
 Android notification icon is the same disc without the dot (`android/design/ic_stat.svg`). Two states only, on the
-bottom-right dot of the glyph:
+bottom-right badge of the glyph:
 
-| Dot | When | Tooltip |
+| Badge | When | Tooltip |
 |---|---|---|
 | **green** | at least one card is inserted (reading, ready or signing) | "eSemnBun · Card conectat · {holder}" |
 | **gray** | no card (no reader, empty reader, or only cards in error) | "eSemnBun · Niciun card conectat" (or the error's one-liner) |
 
+**The badge's shape is the signing source (PS-13).** A dot: the card is in a reader on this computer. An upright
+handset: "Phone" is chosen (spec/phone-signer.md), and the badge is green only while that phone is connected and has
+announced its card. The tooltip then names the phone first: "eSemnBun · Card pe telefon · {holder}" on macOS,
+"eSemnBun · Telefon · {the phone's status}" otherwise. On Windows and GNOME nothing looks for the phone while the
+window is closed, so the hint to open the app on the phone is left out there and only "Telefon" is said.
+
 The richer five-state light (§0.1) stays inside the popover/flyout/window header. GNOME has no tray: the Background
 portal status text carries the same wording. Android: the bridge notification's accent color is green/gray the same way.
+
+**The source is visible wherever a card is used (macOS, PS-13).** The "Card reader | Phone" switch sits in the toolbar
+of Sign and of Card and in the popover's header; the foot of the sidebar and the Browser toolbar carry the same
+choice as a pull-down that always names the source in use. With "Phone" chosen, Card and the popover show the phone's
+card and its status line instead of the readers' cards, and Card says that the PIN is typed on the phone.
 
 **App icon (UX-13).** Same motif as the tray glyph: a white disc with the signature cut out (the plate shows through)
 on the brand-blue gradient plate (`#3F6EF5` → `#1A39A6`), finer signature strokes than the 16 px tray version. One
@@ -271,15 +282,15 @@ Windows: the system accent color for selection, `brand` for the primary button. 
 
 ### 4.1 macOS menu-bar popover (MAC-01) / Windows tray flyout
 
-Menu-bar / tray glyph: monochrome `signature` glyph with the two-state dot (§0.2b UX-11: green = card inserted,
-gray = none). No drop target on the popover/flyout: it closes as soon as Finder/Explorer takes focus, so a drag can
+Menu-bar / tray glyph: monochrome `signature` glyph with the two-state badge (§0.2b UX-11: green = card inserted,
+gray = none; a dot for a reader, a handset for a paired phone). No drop target on the popover/flyout: it closes as soon as Finder/Explorer takes focus, so a drag can
 never reach it. Files go to the main window or the Dock icon. Every action (Semnează…/Verifică…, Settings, open
 window, a recent document) closes the popover/flyout first. While the main window or Settings is open the macOS app
 is a regular app (Dock icon, Cmd-Tab); with only the menu-bar item it is an agent again.
 
 ```
 ┌──────────────────────────────────────────┐
-│  eSemnBun                             ⚙︎  │
+│  eSemnBun      [Cititor | Telefon]    ⚙︎  │  macOS: the signing source (PS-13)
 │ ╭──────────────────────────────────────╮ │
 │ │ REPUBLICA MOLDOVA ⛉ CARTE DE IDENT. ▦│ │  CardSelector (§0.2b): the card
 │ │ ┌───┐ Numele/Surname                 │ │  is the status and the switcher

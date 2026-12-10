@@ -123,15 +123,18 @@ public sealed class AppState : INotifyPropertyChanged
     // MARK: - The title bar's light: the chosen signing source (PS-10)
 
     private (StatusLight Light, string Label)? _source;
+    private string? _sourceTray;
 
     /// <summary>
     /// With "Phone" chosen the title bar describes the phone ("iPhone is connected"), not the reader nobody is
-    /// using. Null hands it back to the reader. The reader's own light (tray, wallet, CanSign) is untouched.
+    /// using, and the tray names the phone (<paramref name="tray"/>, PS-13). Null hands both back to the reader.
+    /// The reader's own light (wallet, CanSign) is untouched.
     /// </summary>
-    public void SetSourceStatus((StatusLight Light, string Label)? status)
+    public void SetSourceStatus((StatusLight Light, string Label)? status, string? tray = null)
     {
-        if (_source == status) return;
+        if (_source == status && _sourceTray == tray) return;
         _source = status;
+        _sourceTray = tray;
         Raise(nameof(SourceLightLabel));
         Raise(nameof(SourceLightBrush));
         Raise(nameof(SourceLightDotVisibility));
@@ -155,16 +158,25 @@ public sealed class AppState : INotifyPropertyChanged
 
     public Visibility NotBusyVisibility => _busy ? Visibility.Collapsed : Visibility.Visible;
 
-    // MARK: - Tray (docs/10 §0.2b, UX-11): two states only
+    // MARK: - Tray (docs/10 §0.2b, UX-11): two states only, for the chosen source
 
-    /// <summary>Green dot: at least one card is inserted and not failing (reading, ready or signing). Gray otherwise.</summary>
-    public bool TrayConnected => _wallet.Cards.Any(c => c.Problem is null);
+    /// <summary>The badge's shape: a handset while "Phone" is chosen, a dot for the readers (PS-13).</summary>
+    public bool TrayPhone => _source is not null;
+
+    /// <summary>
+    /// Green badge: at least one card is inserted and not failing (reading, ready or signing), or the chosen phone
+    /// is connected with its card. Gray otherwise.
+    /// </summary>
+    public bool TrayConnected => Source is { } source
+        ? source.Light is StatusLight.Ready or StatusLight.Busy
+        : _wallet.Cards.Any(c => c.Problem is null);
 
     /// <summary>"Card conectat · {holder}", "Niciun card conectat", or the error's one-liner (prefixed with the product name).</summary>
     public string TrayLabel
     {
         get
         {
+            if (Source is { } source) return _sourceTray ?? source.Label;
             if (TrayConnected)
             {
                 var holder = (_wallet.Selected is { Problem: null, Certificate: { } selected } ? selected : null)

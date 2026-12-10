@@ -92,7 +92,11 @@ struct CardScreen: View {
         #if os(iOS)
         SigningCardChoice(size: cardSize)
         #else
-        CardSelector(size: cardSize)
+        if model.cardIsOnPhone {
+            PhoneSignerPanel(cardWidth: 288).frame(maxWidth: .infinity)
+        } else {
+            CardSelector(size: cardSize)
+        }
         #endif
     }
 
@@ -111,7 +115,7 @@ struct CardScreen: View {
         #if os(iOS)
         model.signingMethod == .reader
         #else
-        true
+        !model.cardIsOnPhone
         #endif
     }
 
@@ -140,7 +144,13 @@ struct CardScreen: View {
     @ViewBuilder
     private var expandedDetails: some View {
         if let cert = model.signingCertificate {
-            pinSection(for: cert)
+            if model.cardIsOnPhone {
+                Section(L10n.text(.ui_pin)) {
+                    Label(L10n.text(.phone_pin_on_phone), systemImage: "iphone").accessibilityIdentifier("card.pin.phone")
+                }
+            } else {
+                pinSection(for: cert)
+            }
             #if os(macOS)
             Section {
                 SettingsDisclosure(title: .ui_signing_certificate) { certificateDetails(cert) }
@@ -192,11 +202,18 @@ struct CardScreen: View {
         if showsReaderCard, let reader = model.selectedCard?.reader {
             LabeledContent(L10n.text(.ui_reader), value: reader)
         }
+        #if os(macOS)
+        if model.cardIsOnPhone, let phone = model.phoneSigner.phone {
+            LabeledContent(L10n.text(.phone_source_phone), value: phone.name)
+        }
+        #endif
     }
 
     @ViewBuilder
     private var cardProblems: some View {
-        Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
+        if !model.cardIsOnPhone {
+            Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
+        }
         Label(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked), systemImage: "lock.shield")
         Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
     }

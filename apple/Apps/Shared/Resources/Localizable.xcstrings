@@ -14169,6 +14169,50 @@
         }
       }
     },
+    "phone_tray_card_value": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun · Card pe telefon · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun · Card on the phone · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun · Карта на телефоне · %@"
+          }
+        }
+      }
+    },
+    "phone_pin_on_phone": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You enter the PIN on the phone; it never reaches this computer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN вводится на телефоне и никогда не попадает на этот компьютер."
+          }
+        }
+      }
+    },
     "computer_pair_code_title": {
       "localizations": {
         "ro": {

@@ -2,16 +2,20 @@ import SwiftUI
 import CoreImage.CIFilterBuiltins
 import MoldSignKit
 
-/// "Card reader / Phone" in the toolbar of the Sign screen: where the card is, chosen like a view mode.
-/// The content below it is then only the card and the documents.
+extension AppModel.SigningSource {
+    var title: String { L10n.text(self == .phone ? .phone_source_phone : .phone_source_reader) }
+    var symbol: String { self == .phone ? "iphone" : "creditcard" }
+}
+
+/// "Card reader / Phone" in the toolbar of the screens that show the card (Sign, Card) and in the popover's
+/// header: where the card is, chosen like a view mode. The content below it is then only the card.
 struct SigningSourcePicker: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource },
                                                                    set: { model.selectSigningSource($0) })) {
-            Text(L10n.text(.phone_source_reader)).tag(AppModel.SigningSource.reader)
-            Text(L10n.text(.phone_source_phone)).tag(AppModel.SigningSource.phone)
+            ForEach(AppModel.SigningSource.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -22,6 +26,50 @@ struct SigningSourcePicker: View {
     }
 }
 
+/// The same choice where the switch has no room (the sidebar, the Browser toolbar): a pull-down that always
+/// names the source in use, so no screen leaves it to memory which card will sign (PS-13).
+struct SigningSourceMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu {
+            Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource },
+                                                                       set: { model.selectSigningSource($0) })) {
+                ForEach(AppModel.SigningSource.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(model.signingSource.title, systemImage: model.signingSource.symbol)
+        }
+        .disabled(!model.canChangeSigningMethod)
+        .help(L10n.text(.phone_source_label))
+        .accessibilityLabel("\(L10n.text(.phone_source_label)): \(model.signingSource.title)")
+    }
+}
+
+/// The foot of the sidebar, under every section: where the card is, then what it is doing.
+struct SidebarCardStatus: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if model.offersSigningSource {
+                SigningSourceMenu()
+                    .labelStyle(.titleAndIcon)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .accessibilityIdentifier("sidebar.source")
+            }
+            HStack(spacing: 8) {
+                StatusLightView(light: model.light)
+                Text(model.lightLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer()
+            }
+        }
+        .padding(12)
+    }
+}
+
 /// The card area of the Sign screen when the card is with a phone: the card it signs with and one line
 /// that always says what to do next. No PIN field: the PIN is typed on the phone.
 struct PhoneSignerPanel: View {
@@ -29,7 +77,10 @@ struct PhoneSignerPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmsForget = false
     private var phone: PhoneSignerComputer { model.phoneSigner }
-    private let cardWidth: CGFloat = 392
+    var cardWidth: CGFloat = 392
+    /// Set where a connection code has no room (the menu-bar popover): "Connect a phone…" goes there instead,
+    /// and the panel only shows the card and its status.
+    var connectElsewhere: (() -> Void)?
     private var cardHeight: CGFloat { cardWidth / IDCardFace.ratio }
 
     var body: some View {
@@ -44,7 +95,8 @@ struct PhoneSignerPanel: View {
         .frame(maxWidth: cardWidth)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.connection)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.stage)
-        .sheet(isPresented: Binding(get: { phone.pairing != nil }, set: { if !$0 { phone.endPairing() } })) {
+        .sheet(isPresented: Binding(get: { connectElsewhere == nil && phone.pairing != nil },
+                                    set: { if !$0 { phone.endPairing() } })) {
             PhonePairingSheet().environment(model).appPreferences()
         }
         .accessibilityIdentifier("signing.phone")
@@ -60,7 +112,9 @@ struct PhoneSignerPanel: View {
             Text(L10n.text(.phone_intro_title)).font(.headline).multilineTextAlignment(.center)
             Text(L10n.text(.phone_intro_body)).font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button(L10n.text(.phone_connect_action)) { phone.beginPairing() }
+            Button(L10n.text(.phone_connect_action)) {
+                if let connectElsewhere { connectElsewhere() } else { phone.beginPairing() }
+            }
                 .nativeButtonStyle(.prominent)
                 .controlSize(.large)
                 .padding(.top, Theme.Space.xs)
@@ -130,18 +184,20 @@ struct PhoneSignerPanel: View {
                 Text(device.name).font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: Theme.Space.s)
-            Menu {
-                Button(L10n.text(.phone_menu_another)) { phone.beginPairing() }
-                Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { confirmsForget = true }
-            } label: {
-                Image(systemName: "ellipsis.circle")
+            if connectElsewhere == nil {
+                Menu {
+                    Button(L10n.text(.phone_menu_another)) { phone.beginPairing() }
+                    Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { confirmsForget = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .disabled(!model.canChangeSigningMethod)
+                .accessibilityLabel(L10n.text(.phone_options))
+                .accessibilityIdentifier("phone.options")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .disabled(!model.canChangeSigningMethod)
-            .accessibilityLabel(L10n.text(.phone_options))
-            .accessibilityIdentifier("phone.options")
         }
         .lineLimit(2)
         .frame(minHeight: 28)

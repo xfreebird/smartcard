@@ -127,6 +127,31 @@ public sealed class PhoneSignerComputerTests : IDisposable
         Assert.Equal(new PhoneStatusLight(StatusLight.Busy, "phone_stage_card"), Light(PhonePanelKind.Connected, PhoneSignerStage.WaitingForCard));
     }
 
+    /// <summary>PS-13: the tray names the phone while it is the source, and is green only when its card can sign.</summary>
+    [Fact]
+    public void The_tray_names_the_phone_and_is_green_only_with_its_card()
+    {
+        static PhoneStatusLight Light(PhonePanelKind kind, PhoneSignerStage? stage = null) =>
+            PhoneStatusLight.From(new PhonePanelState(kind, "Telefonul Anei"), stage);
+
+        Assert.True(Light(PhonePanelKind.Connected).TrayConnected);
+        Assert.True(Light(PhonePanelKind.Connected, PhoneSignerStage.WaitingForApproval).TrayConnected);
+        foreach (var kind in new[] { PhonePanelKind.Intro, PhonePanelKind.Searching, PhonePanelKind.ChooseCard,
+                                     PhonePanelKind.BluetoothOff, PhonePanelKind.BluetoothDenied, PhonePanelKind.NoBluetooth })
+            Assert.False(Light(kind).TrayConnected);
+
+        Assert.Equal("Telefon · Telefonul Anei este conectat",
+            Light(PhonePanelKind.Connected).TrayText("Telefon", "Telefonul Anei este conectat", looking: true));
+        Assert.Equal("Telefon · Deschide eSemnBun pe Telefonul Anei",
+            Light(PhonePanelKind.Searching).TrayText("Telefon", "Deschide eSemnBun pe Telefonul Anei", looking: true));
+        // The window is closed, so nothing looks for the phone: opening the app there would connect nothing.
+        Assert.Equal("Telefon",
+            Light(PhonePanelKind.Searching).TrayText("Telefon", "Deschide eSemnBun pe Telefonul Anei", looking: false));
+        // What does not depend on the window is still said.
+        Assert.Equal("Telefon · Pornește Bluetooth",
+            Light(PhonePanelKind.BluetoothOff).TrayText("Telefon", "Pornește Bluetooth", looking: false));
+    }
+
     private readonly UiThread _ui = new();
     /// <summary>The central of the controller created last: each controller owns its own.</summary>
     private FakeCentral _central = new();

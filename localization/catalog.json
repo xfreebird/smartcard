@@ -19043,6 +19043,24 @@
     },
     {
       "platform": "apple",
+      "key": "phone_tray_card_value",
+      "translations": {
+        "ro": "eSemnBun · Card pe telefon · %@",
+        "en": "eSemnBun · Card on the phone · %@",
+        "ru": "eSemnBun · Карта на телефоне · %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pin_on_phone",
+      "translations": {
+        "ro": "PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "computer_pair_code_title",
       "translations": {
         "ro": "Tastează codul afișat pe %@",

@@ -69,7 +69,7 @@ struct SignScreen: View {
             ScrollView {
                 VStack(spacing: 24) {
                     // The card is in a reader on this Mac or with a paired phone; the toolbar chooses (PS-05).
-                    if model.signingSource == .phone && !model.demoMode {
+                    if model.cardIsOnPhone {
                         PhoneSignerPanel()
                     } else {
                         CardSelector(size: .large)

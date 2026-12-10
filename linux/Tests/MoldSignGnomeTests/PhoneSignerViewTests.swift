@@ -287,6 +287,26 @@ final class PhoneSignerViewTests: GnomeTestCase {
         }
     }
 
+    /// PS-13: the Background portal's status follows the chosen source, so it never reports a reader nobody uses.
+    func testTheBackgroundStatusFollowsTheChosenSource() {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])
+        let source = L10n.text(.phone_source_phone)
+        XCTAssertFalse(h.controller.trayStatus.text.hasPrefix(source), "The reader is the source")
+
+        h.controller.setSigningSource(phone: true)
+        XCTAssertEqual(h.controller.trayStatus, TrayStatus(connected: false, text: source),
+                       "No window yet, so nothing looks for the phone: only the source is named")
+        connect(h, phoneKey: phoneKey)
+        XCTAssertTrue(h.controller.trayStatus.connected)
+        XCTAssertTrue(h.controller.trayStatus.text.hasPrefix("\(source) · "))
+        XCTAssertTrue(h.controller.trayStatus.text.contains("Telefonul Anei"))
+        XCTAssertEqual(h.controller.backgroundStatusText, h.controller.trayStatus.text)
+
+        h.controller.setSigningSource(phone: false)
+        XCTAssertFalse(h.controller.trayStatus.text.hasPrefix(source))
+    }
+
     /// PS-08: while "Phone" is chosen a web page is offered the phone's card and no reader's card, and the
     /// phone is asked: no consent and no PIN on this computer.
     func testAWebPageIsOfferedThePhonesCardAndNothingIsAskedHere() throws {

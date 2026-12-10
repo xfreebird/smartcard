@@ -141,6 +141,12 @@ struct MacBrowserScreen: View {
         }
         principalAddress
         ToolbarItemGroup(placement: .primaryAction) {
+            if model.offersSigningSource {
+                // Pages are offered the card of this source and no other (spec/phone-signer.md §5).
+                SigningSourceMenu()
+                    .labelStyle(.titleAndIcon)
+                    .accessibilityIdentifier("browser.source")
+            }
             Button { showBookmarks.toggle() } label: {
                 Label(L10n.text(.browser_bookmarks), systemImage: "book")
             }

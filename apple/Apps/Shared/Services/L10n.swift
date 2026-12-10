@@ -647,6 +647,8 @@ enum L10n {
         case phone_pair_code_title
         case phone_pair_code_body
         case phone_pair_code_wrong
+        case phone_tray_card_value
+        case phone_pin_on_phone
         case computer_pair_code_title
         case computer_pair_code_body
         case computer_request_hint_nfc

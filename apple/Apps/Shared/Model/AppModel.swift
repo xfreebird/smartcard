@@ -244,6 +244,17 @@ final class AppModel {
         phoneSigner.setWanted(usesPhone)
     }
     #endif
+    /// The card that signs is with a paired phone. Everything that shows or names a card asks this, not only Sign:
+    /// the menu-bar icon, the popover, the sidebar, Card and Browser (PS-13).
+    var cardIsOnPhone: Bool { usesPhone }
+    /// Demo mode shows fictional cards in readers only, so there is nothing to choose.
+    var offersSigningSource: Bool {
+        #if os(macOS)
+        return !demoMode
+        #else
+        return false
+        #endif
+    }
     /// The card is on a paired phone. Demo mode never touches Bluetooth or another device.
     private var usesPhone: Bool {
         #if os(macOS)
@@ -441,8 +452,14 @@ final class AppModel {
     }
     #endif
 
-    /// Menu-bar dot (docs/10 §0.2b, UX-11): green while a card is inserted (reading, ready or signing), gray otherwise.
-    var cardConnected: Bool { cards.contains { $0.problem == nil } }
+    /// Menu-bar badge (docs/10 §0.2b, UX-11): green while the chosen source has a card to sign with, gray otherwise.
+    /// A reader: a card is inserted (reading, ready or signing). A phone: it is connected and has announced its card.
+    var cardConnected: Bool {
+        #if os(macOS)
+        if usesPhone { return phoneSigner.connection == .connected && phoneSigner.certificate != nil }
+        #endif
+        return cards.contains { $0.problem == nil }
+    }
 
     /// Only isolated Debug screenshot fixtures may hide the UI notice; real demo mode stays labelled.
     var isScreenshotCapture: Bool {
@@ -465,6 +482,12 @@ final class AppModel {
 
     var trayLabel: String {
         if showsDemoNotice { return "eSemnBun · \(L10n.text(.demo_banner))" }
+        #if os(macOS)
+        if usesPhone {
+            if cardConnected, let holder = phoneSigner.certificate?.holder { return L10n.text(.phone_tray_card_value, holder) }
+            return "eSemnBun · \(L10n.text(.phone_source_phone)) · \(phoneLight.label)"
+        }
+        #endif
         if cardConnected {
             let holder = certificate?.holder ?? cards.compactMap(\.certificate).first?.holder
             return holder.map { L10n.text(.ui_esemnbun_card_connected_value, $0) } ?? L10n.text(.ui_esemnbun_card_connected)

@@ -4,8 +4,9 @@
     python3 windows/scripts/make-icons.py [--rsvg /opt/homebrew/bin/rsvg-convert]
 
 Outputs (committed, so the Windows build needs neither rsvg-convert nor Python):
-  src/MoldSign.App/Assets/Tray/tray-<state>-<taskbar>.ico
-      state   = connected (green dot: a card is inserted) | none (gray dot)   (docs/10 §0.2b, UX-11)
+  src/MoldSign.App/Assets/Tray/tray-[phone-]<state>-<taskbar>.ico
+      badge   = a dot: the card is in a reader on this computer | "phone-", a handset: it is with a paired phone
+      state   = connected (green badge: a card can sign) | none (gray badge)   (docs/10 §0.2b, UX-11)
       taskbar = dark (white glyph) | light (near-black glyph): the glyph stays monochrome so it fits the
                 taskbar, only the dot carries color (TrayIconService picks the variant from SystemUsesLightTheme)
       frames  = 16, 20, 24, 32, 48 (32-bit BMP with alpha) + 256 (PNG)
@@ -40,6 +41,8 @@ TASKBARS = {
     "light": {"glyph": "#1F1F1F", "dots": {"connected": "#15803D", "none": "#6B7280"}},
 }
 STATES = ["connected", "none"]
+# File-name prefix -> the badge's elements in tray.svg (its fill, its knockout); the other pair is removed.
+BADGES = {"": ("dot", "knockout-hole"), "phone-": ("phone", "knockout-phone")}
 
 # MSIX logos: file name -> (canvas width, canvas height, icon size inside the canvas)
 MSIX_ASSETS = {
@@ -65,13 +68,21 @@ def render(rsvg, svg_text, width, height, tmp):
         return f.read()
 
 
-def tray_svg(source, taskbar, state):
+def tray_svg(source, taskbar, state, badge=""):
     ET.register_namespace("", SVG_NS)
     root = ET.fromstring(source)
     theme = TASKBARS[taskbar]
     root.set("color", theme["glyph"])
-    dot = root.find(f".//{{{SVG_NS}}}circle[@id='dot']")
-    dot.set("fill", theme["dots"][state])
+    parents = {child: parent for parent in root.iter() for child in parent}
+    for prefix, ids in BADGES.items():
+        for element in [e for e in root.iter() if e.get("id") in ids]:
+            if prefix == badge:
+                element.attrib.pop("display", None)
+            else:
+                parents[element].remove(element)
+    for element in root.iter():
+        if element.get("id") in ("dot", "phone-body"):
+            element.set("fill", theme["dots"][state])
     return ET.tostring(root, encoding="unicode")
 
 
@@ -182,10 +193,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for taskbar in TASKBARS:
             for state in STATES:
-                svg = tray_svg(tray_source, taskbar, state)
-                path = os.path.join(ASSETS, "Tray", f"tray-{state}-{taskbar}.ico")
-                write_ico(path, [(s, render(args.rsvg, svg, s, s, tmp)) for s in TRAY_SIZES])
-                print("wrote", os.path.relpath(path, WINDOWS))
+                for badge in BADGES:
+                    svg = tray_svg(tray_source, taskbar, state, badge)
+                    path = os.path.join(ASSETS, "Tray", f"tray-{badge}{state}-{taskbar}.ico")
+                    write_ico(path, [(s, render(args.rsvg, svg, s, s, tmp)) for s in TRAY_SIZES])
+                    print("wrote", os.path.relpath(path, WINDOWS))
 
         path = os.path.join(ASSETS, "AppIcon.ico")
         write_ico(path, [(s, render(args.rsvg, app_source, s, s, tmp)) for s in APP_SIZES])

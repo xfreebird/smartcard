@@ -77,9 +77,11 @@ final class AppController {
         StatusLight.from(status: status, cardCount: cards.count, busy: isSigning || bridgeSigning)
     }
 
-    /// docs/10 §0.2b two-state status for the Background portal (UX-11).
+    /// docs/10 §0.2b two-state status for the Background portal (UX-11): the chosen source's, reader or phone.
     var trayStatus: TrayStatus {
-        TrayStatus.from(cards: cards, selected: selectedCard, status: status)
+        guard usesPhone else { return TrayStatus.from(cards: cards, selected: selectedCard, status: status) }
+        return TrayStatus.from(phone: phonePanel, light: signStatusLight,
+                               looking: phonePreview != nil || phone.connection != .off)
     }
 
     /// The Background portal identifies an app by its scope, which a demo preview launched from the app shares:

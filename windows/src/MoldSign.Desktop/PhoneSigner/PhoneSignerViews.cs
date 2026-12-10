@@ -63,6 +63,18 @@ public sealed record PhoneStatusLight(StatusLight Light, string TextKey, string?
             _ => new(StatusLight.Error, "phone_bluetooth_missing"),
         },
     };
+
+    /// <summary>The tray's badge is green while the phone has a card to sign with (docs/10 §0.2b, PS-13).</summary>
+    public bool TrayConnected => Light is StatusLight.Ready or StatusLight.Busy;
+
+    /// <summary>
+    /// The tray's words while "Phone" is chosen: the source first, then this status (<paramref name="text"/>, the
+    /// localized <see cref="TextKey"/>). With the window closed nothing looks for the phone
+    /// (<paramref name="looking"/> false): the hint to open the app there would not connect anything, so the
+    /// source stands alone.
+    /// </summary>
+    public string TrayText(string source, string text, bool looking) =>
+        TextKey == "phone_status_searching" && !looking ? source : $"{source} · {text}";
 }
 
 public enum PhonePairingKind
