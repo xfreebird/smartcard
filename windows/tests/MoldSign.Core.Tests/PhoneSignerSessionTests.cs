@@ -52,6 +52,37 @@ public class PhoneSignerSessionTests
         Assert.Equal(256, again.Length);
     }
 
+    /// <summary>PS-08: a page asks the computer's bridge, and the phone hears which site, what and which batch.</summary>
+    [Fact]
+    public async Task A_page_request_reaches_the_phone_with_its_site_and_batch()
+    {
+        var rig = await ConnectAsync();
+        var seen = new List<PhoneSignerSignRequest>();
+        rig.Phone.OnMessage = async (message, phone) =>
+        {
+            var request = Assert.IsType<PhoneSignerMessage.Sign>(message).Request;
+            lock (seen) seen.Add(request);
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForCard));
+            await phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate));
+        };
+        var stages = new List<PhoneSignerStage?>();
+        var card = PhoneBridgeCard.For(rig.Session, CertificateSummary.FromDer(rig.Card.Certificate), stage => { lock (stages) stages.Add(stage); });
+        var digestInfo = DigestInfo.Sha256(Encoding.UTF8.GetBytes("page"));
+        var signature = await Task.Run(() => card.Sign(digestInfo, new BridgeRemoteRequest("https://msign.gov.md", "XAdES-T", "session-1")));
+        Assert.True(PhoneSignerDigestPolicy.Verify(signature, digestInfo, rig.Card.Certificate));
+        var request = Assert.Single(seen);
+        Assert.Equal("https://msign.gov.md", request.Origin);
+        Assert.Equal(["XAdES-T"], request.Documents);
+        Assert.Equal(("session-1", 0), (request.Batch, request.Index));
+        // The computer mirrored the phone's stage and cleared it once the phone had answered.
+        Assert.Equal([PhoneSignerStage.WaitingForCard, null], stages);
+
+        // What a page is told is plain; what the card reported keeps its own words.
+        Assert.Equal("The phone that holds the card is not connected", PhoneBridgeCard.Message(new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost)));
+        Assert.Equal("Signing cancelled", PhoneBridgeCard.Message(new PhoneSignerException(PhoneSignerFailureCode.Declined)));
+        Assert.Equal("Wrong PIN entered on the phone", PhoneBridgeCard.Message(new PhoneSignerException(PhoneSignerFailureCode.WrongPin, 2).ToCardError()));
+    }
+
     [Fact]
     public async Task A_signature_from_another_card_or_one_that_does_not_verify_is_refused()
     {

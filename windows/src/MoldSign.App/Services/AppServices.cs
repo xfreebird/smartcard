@@ -23,6 +23,10 @@ public sealed class AppServices : IAsyncDisposable
     private McpApprovalBroker? _mcpBroker;
     private readonly SemaphoreSlim _mcpConfiguration = new(1, 1);
     private IReadOnlyList<CardEntry> _bridgeCards = [];
+    /// <summary>What web pages are offered while "Phone" is chosen; null while the readers sign. Written on the UI thread.</summary>
+    private BridgePhone? _bridgePhone;
+    private int _bridgePhoneRequests;
+    private sealed record BridgePhone(PhoneSignerComputerSession? Session, CertificateSummary? Certificate);
     private int _busyCount;
     private int _activeOperations;
     private volatile bool _disposed;
@@ -77,6 +81,10 @@ public sealed class AppServices : IAsyncDisposable
             if (_disposed || IsDemo) return ConsentResult.Cancelled;
             return dependencies.Authorize is { } custom ? custom(request) : Consent.Request(request, token);
         };
+        // The card at a paired phone (PS-08). While "Phone" is chosen it is the only card a page sees: the phone
+        // approves (it is told the site), asks for the PIN and signs. Nothing is asked on this computer.
+        Bridge.RemoteCard = BridgePhoneCard;
+        Bridge.RemoteErrorMessage = PhoneBridgeCard.Message;
         Bridge.PreviewPdfEnabled = () => Settings.BrowserStampsEnabled;
         Bridge.PreviewPdf = async (bytes, card, origin, token) =>
         {
@@ -132,9 +140,11 @@ public sealed class AppServices : IAsyncDisposable
             if (_disposed) return;
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
-            var action = outcome.Error is CardException error
-                ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate.Sha1)
-                : outcome.Error is null ? Loc.Get("Activity_Signed") : Loc.Get("Error_Generic");
+            // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
+            var action = outcome.Error is null ? Loc.Get("Activity_Signed")
+                : outcome.Remote ? PhoneFailureText(outcome.Error)
+                : outcome.Error is CardException error ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate.Sha1)
+                : Loc.Get("Error_Generic");
             State.AddActivity(new ActivityItem(host, $"{action} · {outcome.Format}",
                 DateTimeOffset.Now, outcome.Error is null, null));
         });
@@ -175,6 +185,7 @@ public sealed class AppServices : IAsyncDisposable
         UsePhone = phone;
         ApplyPhoneWanted();
         UpdateSourceStatus();
+        PublishBridgePhone();
         if (!remember || Settings.SignWithPhone == phone) return;
         Settings.SignWithPhone = phone;
         Settings.Save();
@@ -190,9 +201,60 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Not while a request is with the phone: hiding the window must not drop the signature in flight.</summary>
     private void ApplyPhoneWanted()
     {
-        if (_disposed || _phoneCancel is not null) return;
+        // Decided again when the batch, or a page's request to the phone, has ended.
+        if (_disposed || _phoneCancel is not null || Volatile.Read(ref _bridgePhoneRequests) > 0) return;
         Phone.SetWanted(UsePhone && _mainWindowVisible);
     }
+
+    private void PublishBridgePhone() =>
+        Volatile.Write(ref _bridgePhone, UsePhone ? new BridgePhone(Phone.LiveSession, Phone.Certificate) : null);
+
+    /// <summary>
+    /// The phone's card for web pages while "Phone" is chosen (PS-08, spec/phone-signer.md §5). Null: the readers
+    /// sign. Throws while the phone is chosen but not connected, so a page hears why and no reader's card stands in.
+    /// Called from the bridge's threads.
+    /// </summary>
+    private BridgeRemoteCard? BridgePhoneCard()
+    {
+        if (_disposed || IsDemo || Volatile.Read(ref _bridgePhone) is not { } phone) return null;
+        if (phone.Session is not { } session || phone.Certificate is not { } certificate)
+            throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
+        var card = PhoneBridgeCard.For(session, certificate,
+            stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }));
+        return card with
+        {
+            Sign = (digestInfo, request) =>
+            {
+                // The window may be closed while the phone is asked: the link stays until the page has its answer.
+                Interlocked.Increment(ref _bridgePhoneRequests);
+                try { return card.Sign(digestInfo, request); }
+                finally
+                {
+                    Interlocked.Decrement(ref _bridgePhoneRequests);
+                    _ui.TryEnqueue(() => ApplyPhoneWanted());
+                }
+            },
+        };
+    }
+
+    /// <summary>Words for a failure reported by the phone or its card. A PIN saved on this computer was not used.</summary>
+    private static string PhoneFailureText(Exception error) => error switch
+    {
+        CardException { Kind: CardErrorKind.WrongPin, RemainingAttempts: { } left } card =>
+            $"{AppState.ErrorText(card.Kind)} {Loc.Format("Pin_Attempts", left)}",
+        CardException { Kind: CardErrorKind.CardChanged } => Loc.Get("phone_error_card_changed"),
+        CardException card => AppState.ErrorText(card.Kind),
+        PhoneSignerException phone => phone.Code switch
+        {
+            PhoneSignerFailureCode.Busy => $"{Loc.Get("phone_error_busy")}. {Loc.Get("phone_error_busy_recovery")}",
+            PhoneSignerFailureCode.NoCard => $"{Loc.Get("phone_error_no_card")}. {Loc.Get("phone_error_no_card_recovery")}",
+            PhoneSignerFailureCode.Unsupported => Loc.Get("phone_error_update"),
+            PhoneSignerFailureCode.ConnectionLost => $"{Loc.Get("phone_error_connection")}. {Loc.Get("phone_error_connection_recovery")}",
+            PhoneSignerFailureCode.Cancelled => Loc.Get("phone_error_timeout"),
+            _ => Loc.Get("phone_error_card"),
+        },
+        _ => Loc.Get("Error_Generic"),
+    };
 
     /// <summary>The owner pressed Cancel on the computer while the phone was asked.</summary>
     public void CancelPhoneSigning() => _phoneCancel?.Cancel();
@@ -210,6 +272,7 @@ public sealed class AppServices : IAsyncDisposable
     private void OnPhoneChanged()
     {
         if (_disposed) return;
+        PublishBridgePhone();
         UpdateSourceStatus();
         State.SetProgressOverride(Phone.Stage switch
         {
@@ -511,27 +574,10 @@ public sealed class AppServices : IAsyncDisposable
         {
             return Outcome(false, "", failed: false);
         }
-        catch (CardException e)
+        catch (Exception e) when (e is CardException or PhoneSignerException)
         {
-            // Reported by the phone's card. A PIN saved on this computer for the same card is left alone: it was not used.
-            return Outcome(false, e.Kind switch
-            {
-                CardErrorKind.WrongPin when e.RemainingAttempts is { } left => $"{AppState.ErrorText(e.Kind)} {Loc.Format("Pin_Attempts", left)}",
-                CardErrorKind.CardChanged => Loc.Get("phone_error_card_changed"),
-                _ => AppState.ErrorText(e.Kind),
-            });
-        }
-        catch (PhoneSignerException e)
-        {
-            return Outcome(false, e.Code switch
-            {
-                PhoneSignerFailureCode.Busy => $"{Loc.Get("phone_error_busy")}. {Loc.Get("phone_error_busy_recovery")}",
-                PhoneSignerFailureCode.NoCard => $"{Loc.Get("phone_error_no_card")}. {Loc.Get("phone_error_no_card_recovery")}",
-                PhoneSignerFailureCode.Unsupported => Loc.Get("phone_error_update"),
-                PhoneSignerFailureCode.ConnectionLost => $"{Loc.Get("phone_error_connection")}. {Loc.Get("phone_error_connection_recovery")}",
-                PhoneSignerFailureCode.Cancelled => Loc.Get("phone_error_timeout"),
-                _ => Loc.Get("phone_error_card"),
-            });
+            // Reported by the phone or its card. A PIN saved on this computer for the same card is left alone: it was not used.
+            return Outcome(false, PhoneFailureText(e));
         }
         catch (DocumentBatchBusyException)
         {
