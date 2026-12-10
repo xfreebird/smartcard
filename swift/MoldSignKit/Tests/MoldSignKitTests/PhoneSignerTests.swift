@@ -300,6 +300,72 @@ final class PhoneSignerTests: XCTestCase {
         try await serving.value
     }
 
+    /// PS-08: a page asks the computer's bridge, and the card that answers is at the phone. The phone hears
+    /// which site asks; one approval there serves the page's batch; the computer asks nothing.
+    func testAPageSignsThroughTheBridgeWithTheCardOnThePhone() async throws {
+        let devices = Devices()
+        let seen = TestLog<PhoneSignerSignRequest>()
+        let card = devices.card, identity = devices.identity
+        let host = PhoneSignerPhoneHost(phoneName: "Test phone", certificate: { identity.certDER }, sign: { request, _, progress in
+            seen.add(request)
+            progress(.waitingForCard)
+            let service = SigningService()
+            service.transportFactory = { _ in SimulatedCosmoXCard(state: card, identity: identity) }
+            return try service.signDigestInfo(request.digestInfo, pin: "1234", expectedCertificateDER: identity.certDER)
+        })
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let serving = Task {
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: devices.phoneKey,
+                                                    computers: [devices.computerPeer], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: devices.computerKey,
+                                                                phone: devices.phonePeer, computerName: "Test Mac")
+        let stages = TestLog<PhoneSignerStage?>()
+        let server = MoldSignServer(tlsP12: nil, httpPort: 28766, httpsPort: 28767, allowsFileSystemRoutes: false)
+        server.authorize = { _ in XCTFail("nothing is asked on the computer"); return .deny }
+        server.remoteCard = {
+            MoldSignServer.RemoteCard(phone: session, certificate: SigningService.CertificateSummary(der: identity.certDER)) {
+                stages.add($0)
+            }
+        }
+        try server.start()
+        defer { server.stop() }
+
+        let results = try await Task.detached { () -> [String] in
+            func send(_ method: String, _ path: String, _ body: Data?) throws -> String {
+                String(decoding: try PlainHTTP.sendReturningRaw(method: method, url: "http://127.0.0.1:28766\(path)", body: body,
+                                                                contentType: body == nil ? nil : "application/json",
+                                                                extraHeaders: ["Origin: https://msign.gov.md"], timeout: 30), as: UTF8.self)
+            }
+            func session(_ created: String) -> String {
+                created.components(separatedBy: "/PKCS11/").last?.components(separatedBy: "/").first ?? ""
+            }
+            let body = Data(#"{"data":"PGRvYz4xPC9kb2M+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded","algorithm":"SHA-1"}"#.utf8)
+            let first = session(try send("POST", "/sign/data", body))
+            let one = try send("GET", "/sign/data/PKCS11/\(first)/Any?keep_pin_session=1", nil)
+            let second = session(try send("POST", "/sign/data?use_pin_session=\(first)", body))
+            return [first, one, try send("GET", "/sign/data/PKCS11/\(second)/Any", nil)]
+        }.value
+        for answer in results.dropFirst() {
+            XCTAssertTrue(answer.hasPrefix("HTTP/1.1 200"), answer)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(answer.components(separatedBy: "\r\n\r\n").last).utf8)) as? [String: Any])
+            let xml = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"] as? String)))
+            let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
+            XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+        }
+        // The phone heard the site, a name for the unnamed content, and one batch for both documents.
+        XCTAssertEqual(seen.values.map(\.origin), ["https://msign.gov.md", "https://msign.gov.md"])
+        XCTAssertEqual(seen.values.map(\.documents), [["XAdES-BES"], ["XAdES-BES"]])
+        XCTAssertEqual(seen.values.map(\.batch), [results[0], results[0]])
+        XCTAssertEqual(devices.card.signedDigestInfos.count, 2)
+        // The computer mirrored the phone's stages and cleared them after each answer.
+        XCTAssertEqual(stages.values.filter { $0 == nil }.count, 2)
+        XCTAssertTrue(stages.values.contains(.waitingForCard))
+
+        session.close()
+        try await serving.value
+    }
+
     func testWrongPINReachesTheCardOnceAndIsReportedWithAttemptsLeft() async throws {
         let devices = Devices()
         let (computerLink, phoneLink) = LoopbackLink.pair()
@@ -729,6 +795,13 @@ final class StageLog: @unchecked Sendable {
     private var stages: [PhoneSignerStage] = []
     var values: [PhoneSignerStage] { lock.withLock { stages } }
     func add(_ stage: PhoneSignerStage) { lock.withLock { stages.append(stage) } }
+}
+
+final class TestLog<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Value] = []
+    var values: [Value] { lock.withLock { stored } }
+    func add(_ value: Value) { lock.withLock { stored.append(value) } }
 }
 
 final class TestBox<Value>: @unchecked Sendable {

@@ -287,6 +287,46 @@ final class PhoneSignerViewTests: GnomeTestCase {
         }
     }
 
+    /// PS-08: while "Phone" is chosen a web page is offered the phone's card and no reader's card, and the
+    /// phone is asked: no consent and no PIN on this computer.
+    func testAWebPageIsOfferedThePhonesCardAndNothingIsAskedHere() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])
+        h.controller.setBridgeEnabled(true)
+        let offer = try XCTUnwrap(h.bridge.remoteCard)
+        XCTAssertNil(try offer(), "The reader is the source")
+
+        h.controller.setSigningSource(phone: true)
+        XCTAssertThrowsError(try offer(), "Phone is chosen but not connected: no reader's card stands in") {
+            XCTAssertEqual($0 as? PhoneSignerFailure, PhoneSignerFailure(.connectionLost))
+        }
+        connect(h, phoneKey: phoneKey)
+        let remote = try XCTUnwrap(try offer())
+        XCTAssertEqual(remote.certificate.der, card)
+
+        // A page's request goes to the phone. The window is closed meanwhile: the link stays until the page
+        // has its answer. (The fake phone has no card key: it refuses, which is an answer too.)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
+                                    format: "XAdES-T", pinIncluded: false)
+        let digestInfo = Data([0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01,
+                               0x05, 0x00, 0x04, 0x20]) + Data(repeating: 7, count: 32)
+        let outcome = Locked<Result<Data, Error>?>(nil)
+        DispatchQueue.global().async { outcome.value = Result { try remote.sign(digestInfo, request, "batch-1") } }
+        XCTAssertTrue(h.settle(until: { h.controller.bridgeSigning }, timeout: 5))
+        h.controller.setWindowVisible(false)
+        XCTAssertTrue(h.settle(until: { outcome.value != nil }, timeout: 10))
+        guard case .failure(let failure)? = outcome.value else { return XCTFail("The fake phone cannot sign") }
+        XCTAssertEqual(failure as? PhoneSignerFailure, PhoneSignerFailure(.cardError))
+        XCTAssertTrue(h.settle(until: { h.controller.phone.stage == nil }, timeout: 3))
+        XCTAssertTrue(h.phoneCentral.scanning, "The link was kept behind the closed window")
+
+        h.bridge.onSignResult?(request, failure)
+        XCTAssertFalse(h.controller.bridgeSigning)
+        XCTAssertFalse(h.phoneCentral.scanning, "Nothing looks for the phone behind a closed window")
+        XCTAssertTrue(h.pinRequests.isEmpty, "The PIN of the phone's card is typed on the phone only")
+        XCTAssertTrue(h.consents.isEmpty, "The owner approves on the phone, which is told the site")
+    }
+
     func testABatchIsSignedThroughThePhoneAndItsFailuresAreExplained() throws {
         let phoneKey = PhoneSignerIdentityKey()
         let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])

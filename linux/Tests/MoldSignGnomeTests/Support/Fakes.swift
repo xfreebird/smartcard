@@ -61,6 +61,7 @@ final class FakeBridge: BridgeHosting {
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)?
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)?
     var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    var remoteCard: (() throws -> MoldSignServer.RemoteCard?)?
     var onStateChange: (() -> Void)?
     var stateOnStart: BridgeState = .running
     private(set) var starts = 0

@@ -514,7 +514,7 @@ final class AppController {
     }
 
     private func applyPhoneWanted() {
-        guard !isSigning else { return }   // decided again when the batch ends
+        guard !isSigning, !bridgeSigning else { return }   // decided again when the batch or the page's request ends
         guard usesPhone, windowVisible, !isDemo else { return phone.setWanted(false) }
         // Nothing is paired: nothing to look for, and no reason to ask the keyring for the key yet.
         guard !phone.phones.isEmpty else { return phone.setWanted(true) }
@@ -944,11 +944,14 @@ final class AppController {
             guard let self else { return completion(.deny) }
             self.authorize(request, completion: completion)
         }
+        bridge.remoteCard = { [weak self] in try self?.bridgePhoneCard() ?? nil }
         bridge.onSignResult = { [weak self] request, error in
             guard let self else { return }
             self.bridgeSigning = false
+            self.applyPhoneWanted()   // the window may have been closed while the phone was asked
             self.log(Self.bridgeActivity(request, error))
-            guard let error else { return }
+            // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
+            guard let error, !request.remoteCard else { return }
             switch error {
             case CardError.wrongPIN(let remaining): self.forgetRejectedPIN(remaining: remaining, certID: request.certificateSHA1)
             case CardError.pinBlocked: self.forgetRejectedPIN(remaining: 0, certID: request.certificateSHA1)
@@ -957,6 +960,24 @@ final class AppController {
             }
         }
         bridge.start()
+    }
+
+    /// The phone's card for web pages while "Phone" is chosen (PS-08, spec/phone-signer.md §5). Nil: the
+    /// readers sign. Throws while the phone is chosen but not connected, so a page hears why and no reader's
+    /// card stands in. The phone approves (it is told the site), asks for the PIN and signs: nothing is asked here.
+    private func bridgePhoneCard() throws -> MoldSignServer.RemoteCard? {
+        guard usesPhone, !isDemo else { return nil }
+        guard let session = phone.liveSession, let certificate = phone.certificate else {
+            throw PhoneSignerFailure(.connectionLost)
+        }
+        let card = MoldSignServer.RemoteCard(phone: session, certificate: certificate) { [weak self] stage in
+            onMain { self?.phone.report(stage) }
+        }
+        return MoldSignServer.RemoteCard(certificate: certificate) { [weak self] digestInfo, request, batch in
+            // Busy until the page has its answer: the link is kept even if the window is closed meanwhile.
+            onMain { self?.bridgeSigning = true; self?.changed() }
+            return try card.sign(digestInfo, request, batch)
+        }
     }
 
     private func stopBridge() { authorization.cancel(); cancelStamp?(); cancelStamp = nil; bridge.stop() }
@@ -1015,7 +1036,8 @@ final class AppController {
         if let document = request.documentName { what += " · \(document)" }
         if request.batchSession != nil { what = localized(.ui_value_batch, what) }
         guard let error else { return ActivityItem(kind: .bridge, title: host, subtitle: localized(.ui_signed_value, what), ok: true) }
-        return ActivityItem(kind: .failed, title: host, subtitle: localized(.ui_failed_value_value, what, describe(error).message), ok: false)
+        let reason = (request.remoteCard ? UserFacingError.describePhone(error) : describe(error)).message
+        return ActivityItem(kind: .failed, title: host, subtitle: localized(.ui_failed_value_value, what, reason), ok: false)
     }
 
     func recordProtectionOutput(path: String, encrypted: Bool) {

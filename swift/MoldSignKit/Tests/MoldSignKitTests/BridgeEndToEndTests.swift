@@ -403,6 +403,170 @@ final class BridgeEndToEndTests: XCTestCase {
         }
     }
 
+    // MARK: - A card on a paired phone (PS-08)
+
+    /// What a host hands the bridge while the owner signs with the card at a paired phone.
+    private final class RemotePhone {
+        /// Another card than the one in the simulated reader.
+        let identity: TestIdentity
+        var asked: [(digestInfo: Data, origin: String?, document: String?, batch: String)] = []
+        var signer: TestIdentity
+        /// The phone is chosen but cannot be asked, or it answers with a failure.
+        var unreachable: Error?
+        var answer: Error?
+
+        init() throws {
+            identity = try TestIdentity(commonName: "TELEFON SEMNATAR")
+            signer = identity
+        }
+
+        func card() throws -> MoldSignServer.RemoteCard? {
+            if let unreachable { throw unreachable }
+            return MoldSignServer.RemoteCard(certificate: SigningService.CertificateSummary(der: identity.certDER)) { digestInfo, request, batch in
+                self.asked.append((digestInfo, request.origin, request.documentName, batch))
+                if let answer = self.answer { throw answer }
+                return self.signer.sign(digestInfo: digestInfo)
+            }
+        }
+    }
+
+    func testPhoneCardIsListedAndSignsForThePortalWithoutPINOrConsentHere() throws {
+        let server = MoldSignServer(tlsP12: nil, httpPort: 28760, httpsPort: 28761, allowsFileSystemRoutes: false)
+        let phone = try RemotePhone()
+        var consents = 0
+        var results: [(remote: Bool, failed: Bool)] = []
+        server.authorize = { _ in consents += 1; return .allow(pin: "1234") }
+        server.onSignResult = { request, error in results.append((request.remoteCard, error != nil)) }
+        server.remoteCard = phone.card
+        try server.start()
+        defer { server.stop() }
+
+        // The portal lists the phone's card, and only it: the card in the reader is not offered beside it.
+        let listed = try get("/certificates", port: 28760)
+        XCTAssertTrue(listed.contains(phone.identity.certDER.base64EncodedString()), listed)
+        XCTAssertFalse(listed.contains(TestIdentity.shared.certDER.base64EncodedString()), listed)
+        XCTAssertEqual(listed.components(separatedBy: "certificateId").count - 1, 1)
+
+        let body = Data(#"{"data":"PGRvYz4xPC9kb2M+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded","algorithm":"SHA-1"}"#.utf8)
+        let first = try post("/sign/data", body, port: 28760)
+        let firstLocation = try location(first)
+        let firstSession = firstLocation.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0]
+        let result = try get(firstLocation + "?keep_pin_session=1", port: 28760)
+        XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
+        let report = try XCTUnwrap(Validator.validateXAdES(try signedXML(result), referencedFiles: [:]).first)
+        XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+        // The phone was told who asks; the digest is the exact SHA-1 form the portal's XAdES needs (R-11).
+        XCTAssertEqual(phone.asked.count, 1)
+        XCTAssertEqual(phone.asked[0].origin, "https://msign.gov.md")
+        XCTAssertEqual(phone.asked[0].digestInfo.prefix(15), Data(hex: "3021300906052B0E03021A05000414"))
+        XCTAssertEqual(phone.asked[0].batch, firstSession)
+
+        // The next document of the portal's batch: the phone hears the same batch and asks nothing again.
+        let second = try post("/sign/data?use_pin_session=\(firstSession)", body, port: 28760)
+        XCTAssertTrue(try get(try location(second), port: 28760).hasPrefix("HTTP/1.1 200"))
+        XCTAssertEqual(phone.asked.last?.batch, firstSession)
+        // That poll did not keep the batch: the document after it starts a new one.
+        let secondSession = try location(second).components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0]
+        let third = try post("/sign/data?use_pin_session=\(secondSession)", body, port: 28760)
+        _ = try get(try location(third), port: 28760)
+        XCTAssertNotEqual(phone.asked.last?.batch, firstSession)
+        XCTAssertNotEqual(phone.asked.last?.batch, secondSession)
+        // Another origin cannot ride on the batch with a session id it learned.
+        let foreign = try post("/sign/data?use_pin_session=\(firstSession)", body, port: 28760, origin: "https://mpass.gov.md")
+        _ = try get(try location(foreign), port: 28760, origin: "https://mpass.gov.md")
+        XCTAssertNotEqual(phone.asked.last?.batch, firstSession)
+        XCTAssertEqual(phone.asked.last?.origin, "https://mpass.gov.md")
+
+        // Nothing was asked on this computer and its reader was never used; the host hears whose card signed.
+        XCTAssertEqual(consents, 0)
+        XCTAssertEqual(results.count, 4)
+        XCTAssertTrue(results.allSatisfy { $0.remote && !$0.failed })
+        XCTAssertEqual(card.verifyAttempts, 0)
+        XCTAssertTrue(card.signedDigestInfos.isEmpty)
+    }
+
+    func testPhoneCardSignsAPortalPDFThatValidates() throws {
+        let server = MoldSignServer(tlsP12: nil, httpPort: 28764, httpsPort: 28765, allowsFileSystemRoutes: false)
+        let phone = try RemotePhone()
+        server.authorize = { _ in XCTFail("nothing is asked on the computer"); return .deny }
+        server.remoteCard = phone.card
+        try server.start()
+        defer { server.stop() }
+        let pdf = try Fixtures.data("unsigned.pdf")
+        // The timestamp is still fetched by the computer: a loopback responder stands in for MDQTSA.
+        let token = try Fixtures.data("tstoken.der")
+        let tsa = try LoopbackHTTPServer { _ in
+            LoopbackHTTPServer.response(200, DER.seq(DER.seq(DER.tlv(0x02, Data([0x00]))) + token),
+                                        contentType: "application/timestamp-reply")
+        }
+        let savedTSA = PAdESSigner.tsaURL
+        PAdESSigner.tsaURL = "http://127.0.0.1:\(tsa.port)/moldsign2/"
+        defer { PAdESSigner.tsaURL = savedTSA; tsa.stop() }
+        let body = try JSONSerialization.data(withJSONObject: ["data": pdf.base64EncodedString(), "contentType": "Pdf"])
+        let result = try get(try location(try post("/sign/data", body, port: 28764)), port: 28764)
+        XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
+        let signed = try signedXML(result)
+        XCTAssertEqual(signed.prefix(pdf.count), pdf)
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+        XCTAssertEqual(report.signer, "TELEFON SEMNATAR")
+        XCTAssertEqual(report.level, "PAdES-B-T")
+        // PAdES stays SHA-256, and the phone is shown a name for the document.
+        XCTAssertEqual(phone.asked.count, 1)
+        XCTAssertEqual(phone.asked[0].digestInfo.prefix(19), Data(hex: "3031300D060960864801650304020105000420"))
+        XCTAssertEqual(phone.asked[0].document, "document.pdf")
+        XCTAssertTrue(card.signedDigestInfos.isEmpty)
+    }
+
+    func testPhoneThatCannotBeAskedOrAnswersForAnotherCardSignsNothing() throws {
+        let server = MoldSignServer(tlsP12: nil, httpPort: 28762, httpsPort: 28763, allowsFileSystemRoutes: false)
+        let phone = try RemotePhone()
+        var results: [(remote: Bool, error: Error?)] = []
+        server.authorize = { _ in XCTFail("nothing is asked on the computer"); return .deny }
+        server.onSignResult = { request, error in results.append((request.remoteCard, error)) }
+        server.remoteCard = phone.card
+        try server.start()
+        defer { server.stop() }
+        let body = Data(#"{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded"}"#.utf8)
+        func outcome(_ body: Data) throws -> String { try get(try location(try post("/sign/data", body, port: 28762)), port: 28762) }
+
+        // The phone is chosen but away: no card is listed, the reader's neither, and a request says why.
+        phone.unreachable = PhoneSignerFailure(.connectionLost)
+        XCTAssertTrue(try get("/certificates", port: 28762).contains("\"certificateModel\":[]"))
+        let away = try outcome(body)
+        XCTAssertTrue(away.hasPrefix("HTTP/1.1 400"), away)
+        XCTAssertTrue(away.contains("The phone that holds the card is not connected"), away)
+        phone.unreachable = nil
+
+        // Refused on the phone: the page hears a refusal, as when the owner refuses on the computer.
+        phone.answer = CancellationError()
+        XCTAssertTrue(try outcome(body).contains("user denied the signing request"))
+        // A PIN mistyped on the phone: the host is told it was the phone's card, so it keeps its own saved PIN.
+        phone.answer = CardError.wrongPIN(remaining: 2)
+        XCTAssertTrue(try outcome(body).hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(results.last?.remote, true)
+        guard case CardError.wrongPIN(remaining: 2)? = results.last?.error else { return XCTFail("\(String(describing: results.last))") }
+        phone.answer = nil
+
+        // A signature that is not the announced card's never becomes a document.
+        phone.signer = TestIdentity.shared
+        let forged = try outcome(body)
+        XCTAssertTrue(forged.hasPrefix("HTTP/1.1 400"), forged)
+        XCTAssertFalse(forged.contains("base64File"))
+        phone.signer = phone.identity
+
+        // The page names the card in the reader, seen before the owner chose the phone: neither card is asked.
+        let asked = phone.asked.count
+        let other = TestIdentity.shared.certDER.base64EncodedString()
+        let readerCard = Data(#"{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded","certificate":{"certificateBase64":"\#(other)"}}"#.utf8)
+        let refused = try outcome(readerCard)
+        XCTAssertTrue(refused.hasPrefix("HTTP/1.1 400"), refused)
+        XCTAssertEqual(phone.asked.count, asked)
+
+        XCTAssertEqual(card.verifyAttempts, 0)
+        XCTAssertTrue(card.signedDigestInfos.isEmpty)
+    }
+
     func testNFCOnlyModeDoesNotListOrUseConnectedReaders() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28728, httpsPort: 28729, allowsFileSystemRoutes: false)
         server.readerCertificatesEnabled = { false }

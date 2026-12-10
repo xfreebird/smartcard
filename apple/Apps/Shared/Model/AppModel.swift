@@ -405,6 +405,9 @@ final class AppModel {
 
     /// Tray / menu-bar light (UX-01).
     var light: StatusLight {
+        #if os(macOS)
+        if usesPhone { return phoneLight.light }
+        #endif
         if signing || pinRequest != nil || consentRequest != nil || bridgeStampRequest != nil { return .busy }
         if cards.contains(where: { $0.certificate != nil }) { return .ready }
         switch status {
@@ -413,6 +416,30 @@ final class AppModel {
         }
         return readers.isEmpty ? .idle : .reader
     }
+
+    #if os(macOS)
+    /// The window's status line while the card is at a phone: the reader is not what the owner waits for,
+    /// in Browser as little as on Sign (PS-08).
+    private var phoneLight: (light: StatusLight, label: String) {
+        if let stage = phoneSigner.stage {
+            switch stage {
+            case .waitingForApproval: return (.busy, L10n.text(.phone_stage_approval))
+            case .waitingForCard: return (.busy, L10n.text(.phone_stage_card))
+            case .signing: return (.busy, L10n.text(.phone_stage_signing))
+            }
+        }
+        if signing { return (.busy, L10n.text(.ui_signing)) }
+        guard let device = phoneSigner.phone else { return (.idle, L10n.text(.phone_connect_action)) }
+        switch phoneSigner.connection {
+        case .connected:
+            return phoneSigner.certificate == nil ? (.reader, L10n.text(.phone_status_no_card))
+                                                  : (.ready, L10n.text(.phone_status_connected, device.name))
+        case .bluetoothOff, .unsupported: return (.error, L10n.text(.phone_bluetooth_off))
+        case .bluetoothDenied: return (.error, L10n.text(.phone_bluetooth_denied))
+        case .off, .searching: return (.idle, L10n.text(.phone_status_searching, device.name))
+        }
+    }
+    #endif
 
     /// Menu-bar dot (docs/10 §0.2b, UX-11): green while a card is inserted (reading, ready or signing), gray otherwise.
     var cardConnected: Bool { cards.contains { $0.problem == nil } }
@@ -451,6 +478,9 @@ final class AppModel {
     /// Text twin of `light` (tooltip, VoiceOver).
     var lightLabel: String {
         if showsDemoNotice { return L10n.text(.demo_banner) }
+        #if os(macOS)
+        if usesPhone { return phoneLight.label }
+        #endif
         switch light {
         case .ready:
             let ready = cards.compactMap(\.certificate)
@@ -1199,6 +1229,13 @@ final class AppModel {
             }
         }
         #endif
+        #if os(macOS)
+        // The card at a paired phone (PS-08). While "Phone" is chosen it is the only card a page sees: the
+        // phone approves (it is told the site), asks for the PIN and signs. Nothing is asked on this Mac.
+        server.remoteCard = { [weak self] in
+            try Self.onMain { try self?.bridgePhoneCard() } ?? nil
+        }
+        #endif
         // UserDefaults reads are thread-safe; the setting must also apply to cached batches.
         server.previewPDFEnabled = { AppPreferencesStore.defaults.bool(forKey: "browserStampsEnabled") }
         server.previewPDF = { [weak self, weak server] request, data in
@@ -1231,7 +1268,9 @@ final class AppModel {
                 guard let self, !self.demoMode else { return }
                 self.log(Self.bridgeActivity(request, error))   // MAC-10: outcome, not just "request received"
                 // A stored PIN the card rejected during a browser request must go, like in the UI flow (MAC-05).
-                guard let error, let certID = request.certificateSHA1 ?? self.certificate?.sha1Hex else { return }
+                // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
+                guard let error, !request.remoteCard,
+                      let certID = request.certificateSHA1 ?? self.certificate?.sha1Hex else { return }
                 switch error {
                 case CardError.wrongPIN, CardError.pinBlocked: self.handleCardError(error, certID: certID)
                 default: break
@@ -1256,6 +1295,27 @@ final class AppModel {
             if bridgeState == .portBusy { scheduleBridgeRecovery() }
         }
     }
+
+    #if os(macOS)
+    /// The bridge asks from its own queues; the answer lives on the main actor.
+    private nonisolated static func onMain<T: Sendable>(_ work: @MainActor () throws -> T) rethrows -> T {
+        if Thread.isMainThread { return try MainActor.assumeIsolated(work) }
+        return try DispatchQueue.main.sync { try MainActor.assumeIsolated(work) }
+    }
+
+    /// The phone's card for web pages while "Phone" is chosen (PS-08). Nil: the readers sign. Throws while the
+    /// phone is chosen but not connected, so a page hears why instead of being sent to a reader.
+    private func bridgePhoneCard() throws -> MoldSignServer.RemoteCard? {
+        guard usesPhone else { return nil }
+        guard let session = phoneSigner.liveSession, let certificate = phoneSigner.certificate else {
+            throw PhoneSignerFailure(.connectionLost)
+        }
+        let phone = phoneSigner
+        return MoldSignServer.RemoteCard(phone: session, certificate: certificate) { stage in
+            Task { @MainActor in phone.report(stage) }
+        }
+    }
+    #endif
 
     private func scheduleBridgeRecovery() {
         guard bridgeRecovery == nil else { return }
