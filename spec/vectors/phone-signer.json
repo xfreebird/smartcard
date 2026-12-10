@@ -1,0 +1,197 @@
+{
+  "about" : "eSemnBun phone signer, contract version 1 (spec/phone-signer.md). Hex is lowercase; plaintext is the exact UTF-8 JSON that was sealed. Regenerate: MSIGN_WRITE_VECTORS=1 swift test --filter PhoneSignerVectorTests (swift/MoldSignKit).",
+  "digestInfo" : {
+    "refused" : [
+      "43cc23fa52b87b4cc1d02b5b114154151d6adddb17c9fddc06b027fa99e24008",
+      "3031300d06096086480165030402010500042043cc23fa52b87b4cc1d02b5b114154151d6adddb17c9fddc06b027fa99e240",
+      "3031300d06096086480165030402010500042043cc23fa52b87b4cc1d02b5b114154151d6adddb17c9fddc06b027fa99e2400800",
+      "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      ""
+    ],
+    "sha1" : "3021300906052b0e03021a050004144f8278c89ad16da05fec4fdfc61fe44798b92720",
+    "sha256" : "3031300d06096086480165030402010500042043cc23fa52b87b4cc1d02b5b114154151d6adddb17c9fddc06b027fa99e24008"
+  },
+  "ecdh" : {
+    "ee" : "5238f9f956812e75918895390fa057a2063aa66d4d5eefbe6ecdcf78342d2922",
+    "es" : "5f1c591a4bba11bee0d5a2a642eef6385d59aab8d6a6f151d8d857e2e822a67f",
+    "se" : "e2307aa1e29d7f77cc93c8e0dd3785b47ce4380e007108fbe76cef8a56bb6112",
+    "ss" : "ccfc261f58193c98ca4ad4a53bbac6f0ee29bc4d48438090446908622ca79af6"
+  },
+  "frames" : [
+    {
+      "framed" : "000320aabb",
+      "record" : "20aabb"
+    },
+    {
+      "framed" : "0052010351a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d8fe5e10d52eb361ef9098d0ea8d433d8941ed0389c80a5ce417aba31cb7bc8b8281224c4222eae7f379a1b8048ad5b3b",
+      "record" : "010351a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d8fe5e10d52eb361ef9098d0ea8d433d8941ed0389c80a5ce417aba31cb7bc8b8281224c4222eae7f379a1b8048ad5b3b"
+    }
+  ],
+  "keys" : {
+    "computerEphemeral" : {
+      "private" : "3333333333333333333333333333333333333333333333333333333333333333",
+      "public" : "0351a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d"
+    },
+    "computerIdentity" : {
+      "private" : "1111111111111111111111111111111111111111111111111111111111111111",
+      "public" : "020217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed"
+    },
+    "phoneEphemeral" : {
+      "private" : "4444444444444444444444444444444444444444444444444444444444444444",
+      "public" : "025b36890dacbd7c9a96bb74a1ee28b3d2d75b72e09a20ef25cf8e6fd8a9f0350d"
+    },
+    "phoneIdentity" : {
+      "private" : "2222222222222222222222222222222222222222222222222222222222222222",
+      "public" : "03d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf3"
+    }
+  },
+  "names" : [
+    {
+      "display" : "contract.pdf",
+      "document" : "contract.pdf",
+      "input" : "contract.pdf"
+    },
+    {
+      "display" : "ăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăă.pdf",
+      "document" : "ăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăă…ăăăăăăăăăăăăăăăăăăă.pdf",
+      "input" : "ăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăăă.pdf"
+    },
+    {
+      "display" : "ab.pdf",
+      "document" : "ab.pdf",
+      "input" : "a\u0007b\n.pdf"
+    },
+    {
+      "display" : "",
+      "document" : "-",
+      "input" : ""
+    }
+  ],
+  "pairing" : {
+    "answer" : "12025b36890dacbd7c9a96bb74a1ee28b3d2d75b72e09a20ef25cf8e6fd8a9f0350d4f56553c1a90b6bc28db3fcfa27c55ef18d76b978737517c29cfd7519ae3777f0be70b7f8b538bbe9ff0048b0b9a0df972bb3795e60d672d4138a0ec5d0e",
+    "code" : "121052",
+    "codeKey" : "2623d859a1db0ce3ce3119028297895572ace662db65feb0de706aebc14755ac",
+    "computerName" : "Birou – Ștefan",
+    "nonce" : "f0e1d2c3b4a5968778695a4b3c2d1e0f",
+    "offer" : "110351a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d9eebe45b798bb57fea110c1b72be490dc8b72528845e557f6db8c3bc343b0cfb",
+    "phoneName" : "iPhone 13 Pro",
+    "records" : [
+      {
+        "from" : "computer",
+        "plaintext" : "{\"name\":\"Birou – Ștefan\",\"type\":\"pair\"}",
+        "record" : "20f0594651ef0c1a8e0e307a56ad5a6ab5285a75d1997c9dc787c7a1c63f5ebacc370a243d7c354ad339f211f0961b440ef0da5fce2f000aa112b9"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"code\":\"000000\",\"type\":\"pairCode\"}",
+        "record" : "2036f443f13d9e1e844d98928c6709e730e54ca1cec189d46ec27295ac3b14e440185b60d07bd87dcb91c93a90dc33accc7f75d0"
+      },
+      {
+        "from" : "computer",
+        "plaintext" : "{\"attemptsLeft\":2,\"code\":\"wrongCode\",\"id\":\"pair\",\"type\":\"failure\"}",
+        "record" : "20e3d3c37ef8d639f58f65a0586581bdfe03950ec232ab23150b8920cd51d61970a022904824f4be696572aa24f91e2aa8041ef2e973404fedfc8a4adbcd8e0dc9a61a5aa4f86a46dbe85168d94b25becaa563"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"code\":\"121052\",\"type\":\"pairCode\"}",
+        "record" : "20a62a25d1b5e848c4564919642913f0f2a1daf075d528f9a83cf7176b10b5fe2f9d8b62963f38b8a0f801e2356cc0757e946e2e"
+      },
+      {
+        "from" : "computer",
+        "plaintext" : "{\"nonce\":\"8OHSw7Sllod4aVpLPC0eDw==\",\"type\":\"paired\"}",
+        "record" : "20356543688a977c13e9b1cf2bb2e2bb3f1eb0445aabda3a713287eea23d9192c10d8a868c05f1ce8f6887f155044986eac46f28e447bff0c1e155634f805c6e089bfcd0b8"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"type\":\"paired\"}",
+        "record" : "20b3ea135cff59e422538c0f6de560e62708e92cf5b75636792392018b8ef866c58e"
+      },
+      {
+        "from" : "computer",
+        "plaintext" : "{\"name\":\"Birou – Ștefan\",\"type\":\"hello\",\"version\":1}",
+        "record" : "2044f35778ce84ac2374d244b2822baf011cc7e3fafbb7832bc0a9a1df5324f66e8b1c60f394cd7c2af034ee9a17dfab36e4c59a4330dc7b57c2497bc6c6fb16915159f8c61d9d27"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"name\":\"iPhone 13 Pro\",\"type\":\"identity\"}",
+        "record" : "201e1c24f588bb65d86188d3f79ef6b6317f2ecdf9d9c0a993217423769d0dcc259034222b868f77c9ae26e95557ab936c06575fce2384fce7c7a2"
+      }
+    ],
+    "secret" : "000102030405060708090a0b0c0d0e0f",
+    "toComputer" : "c76e25e9cf7d58f741760da62cefd6b7f68b16acc519ec67d6350a506df361c3",
+    "toPhone" : "ee6442e1360100a2b52ce8027fe2f58ca8cd53d62b2ffa26240520279281ac39",
+    "transcript" : "e663ba7cc8afe1b0b0e1cafa9a4b162435a8a04ae54bb7f2ff5a50edd6a43ae6",
+    "url" : "esemnbun://pair?v=1&k=AgIX5hfwtkQ5KCePlpmeaaI6TywVK99tbN9m5bgCgtTt&s=AAECAwQFBgcICQoLDA0ODw&n=Birou%20%E2%80%93%20%C8%98tefan"
+  },
+  "prologue" : "eSemnBun phone signer v1",
+  "refusedMessages" : [
+    "",
+    "{}",
+    "{\"type\":\"sign\"}",
+    "{\"type\":\"launch\"}",
+    "{\"type\":\"hello\",\"name\":\"x\"}",
+    "{\"type\":\"signature\",\"id\":\"1\",\"signature\":\"!!\",\"certificate\":\"AA==\"}",
+    "{\"type\":\"pairCode\"}",
+    "{\"type\":\"pairCode\",\"code\":\"12345\"}",
+    "{\"type\":\"pairCode\",\"code\":\"12345a\"}",
+    "{\"type\":\"pairCode\",\"code\":\"1234567\"}",
+    "{\"type\":\"paired\",\"nonce\":\"AQID\"}",
+    "{\"type\":\"progress\",\"id\":\"1\",\"stage\":\"thinking\"}"
+  ],
+  "reject" : "0f",
+  "session" : {
+    "answer" : "02025b36890dacbd7c9a96bb74a1ee28b3d2d75b72e09a20ef25cf8e6fd8a9f0350d23dac42d114b4315c610c745abf88776",
+    "k1" : "b47c55efd908cbe0ef41f75e19fd827539fee8982e7c5de3c0f034915b7e3f46",
+    "offer" : "010351a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d8fe5e10d52eb361ef9098d0ea8d433d8941ed0389c80a5ce417aba31cb7bc8b8281224c4222eae7f379a1b8048ad5b3b",
+    "records" : [
+      {
+        "from" : "computer",
+        "plaintext" : "{\"name\":\"Birou – Ștefan\",\"type\":\"hello\",\"version\":1}",
+        "record" : "200d6dc01916c34b5147cd9dd0babc839178831dac23c87c1f5b0c02b972fb7b66b8c3d4576b37ef205de92886858ed3dc39063fabb6a5b1e88c70dc8c5d75dd3d626dddb8c3ee4a"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"certificate\":\"MAMCAQU=\",\"name\":\"iPhone 13 Pro\",\"type\":\"identity\"}",
+        "record" : "20a2c9c7ce6a1cbe6c20adf4cfa73c7ebfa55de0177beaf75d2192836873a98edb0243d373968286bb12ce56bbac4150a6664084ac412b08750dc88fb71961125e8fe93df16ea3a6a3b3311f59c4879faea69f3b"
+      },
+      {
+        "from" : "computer",
+        "plaintext" : "{\"batch\":\"B-0\",\"certificateSHA256\":\"417c7763c4e320a6b747b3cb0c6d22f93741b29a32b48594b8eb4c144fe6d729\",\"digestInfo\":\"MDEwDQYJYIZIAWUDBAIBBQAEIEPMI\\/pSuHtMwdArWxFBVBUdat3bF8n93AawJ\\/qZ4kAI\",\"documents\":[\"contract.pdf\",\"anexă 2.pdf\"],\"id\":\"7F0E\",\"index\":1,\"origin\":\"https:\\/\\/msign.gov.md\",\"type\":\"sign\"}",
+        "record" : "205ba07dafe9e894a63c246eba853e4873352d35c73cdd054b2eaa1e4a1e3e782241a525ea876cbecef7bdb782bd4e2a845b1c042901f225bb666a7a3cacdfaffd3c17c039a9b3abb559d55ade7a22c700543601ddee8d736afa4a189d2156012a0c3f85f23b5d84c5e05571b94b3031a934a47c466600277ebce6dbb1b4f6a835e127444f0eabeecf771c1b307ce84189336917bff203f91706ef9b1dbdf13ea8f3e5dfa92af58fa2a345cb852940a891f372c5432c7b14d660e13d3f704ac2f650787368a428c97ffd097466448834184bae90bff668b4acd6603ce3b0a34c24c5b53d90265f4d874b807cca2189348a8d67549a72fcac8aab7a4ba8e2d495feac09b1dc5527b32fa90054bf4e6b9de220985d9cb34262f23a824b5c3103278d7b1181d334739d0ab6e2eb60460a3479a7b33063bd99ca877e0c7236268d"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"id\":\"7F0E\",\"stage\":\"waitingForApproval\",\"type\":\"progress\"}",
+        "record" : "20f30734ec5281439432883d6c2950c674210faf597a0e88d5515c689c48bf998deea2c97bb25e9a406420092779c4fdb89a473f09638c0283886b6dfff3f5b325d48cd717717017e7775f4d02"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"id\":\"7F0E\",\"stage\":\"waitingForCard\",\"type\":\"progress\"}",
+        "record" : "20ff80ef90bd324feca4a49bc82a9ce17e0f78a965a60074110b29117ccb19e0ca3ec44b515152057658055e9deb60b4729a4f7260ae02adee1e2a4802df8f6812fbb6681e6f612b4b"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"certificate\":\"MAMCAQU=\",\"id\":\"7F0E\",\"signature\":\"AQIDBAUGBwg=\",\"type\":\"signature\"}",
+        "record" : "20542be24671fcaee385c7a765819948a494f4093d33b607853d6862e02eed271fd423ee9a2795f7dae22c4d87ef5ea84b9f06e786808ba1dedbfba3bad4c2a1b3a37be7483755572abd46aa70eb0716af66436970b59bb7917e22b6730c98ee1522f53ec3"
+      },
+      {
+        "from" : "computer",
+        "plaintext" : "{\"id\":\"7F0F\",\"type\":\"cancel\"}",
+        "record" : "20f19fba3fdfd7def098e488ebbc1312e9d5d093beff1d3c76a660127ffac9d491b28b64cd79a592f43ab2113638"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"attemptsLeft\":2,\"code\":\"wrongPIN\",\"id\":\"7F0F\",\"type\":\"failure\"}",
+        "record" : "20a0b0458926b7679fbdccf282c90d7f617f0f9e83f4846693a0524289f4bf93cba2ac44c5869ede60f7e941dff8c3a81d223f0385c14c1bd9f596e2cd4c984140d786f76d28b0c4b5bff59e4a9f6fcdfb38"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"name\":\"iPhone 13 Pro\",\"type\":\"identity\"}",
+        "record" : "2011cb86db09a2db8a649fb5162f8523edf6973726e89803f5efcc1c7c531af7028b1d83cf9ca9a7d02eb58af07c0bd93d9d01c8e4ba07aa46a1bc"
+      }
+    ],
+    "toComputer" : "166da1a1b024b421080e5efc87672c95343bc24e8d5166ea43aaf2f94f8ad434",
+    "toPhone" : "c5a7bba5ffe2eabf2d7e0c30f1732147c1bb52abd646f5f59a021434688ad0a6",
+    "transcript" : "3dd6ea4a62c20ad14bc0639bb8aa02d42a42cf45bd1897e4e6402dd375a9148a"
+  }
+}

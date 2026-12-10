@@ -39,8 +39,21 @@ class NfcSigningController internal constructor(
     /** Reader mode is on: waiting for a card, or holding one after a session. */
     internal val readerModeActive: Boolean get() = gate.active
 
-    @Synchronized fun resumed(activity: Activity) { host = WeakReference(activity) }
-    @Synchronized fun paused(activity: Activity) {
+    /** The activity is on screen. After a recreation the session that was open goes on with this instance. */
+    @Synchronized fun resumed(activity: Activity) {
+        host = WeakReference(activity)
+        val session = active
+        session?.host = activity
+        try { gate.resumed(activity) } catch (error: Exception) { session?.failure(error) }
+    }
+
+    /**
+     * The activity leaves the screen: an open session ends with it. A recreation ([recreating]: the theme, the
+     * language or the font size changed) is not leaving: the session, and a card it already talks to, stay, and
+     * [resumed] hands reader mode to the next instance. Nothing is retried on either path.
+     */
+    @Synchronized fun paused(activity: Activity, recreating: Boolean = false) {
+        if (recreating && active != null && host.get() === activity) { gate.recreating(activity); return }
         if (host.get() === activity) { cancel(); host.clear() }
         gate.paused(activity)
     }
@@ -68,7 +81,7 @@ class NfcSigningController internal constructor(
         catch (error: Throwable) { session.failure(error); throw error }
     }
 
-    inner class Session internal constructor(private val activity: Activity) : ApduTransport {
+    inner class Session internal constructor(@Volatile internal var host: Activity) : ApduTransport {
         internal val closed = AtomicBoolean(false)
         private val tag = CompletableDeferred<NfcTagHandle>()
         private var iso: IsoDepLink? = null
@@ -126,7 +139,7 @@ class NfcSigningController internal constructor(
             }
             // Every outcome (signature, failure, cancel, timeout) goes through the gate: it keeps reader mode
             // while a seen card may still be in the field, and never releases a later scan's reader mode.
-            activity.runOnUiThread {
+            host.runOnUiThread {
                 synchronized(this@NfcSigningController) {
                     if (gate.finished(route)) report.event("reader_mode_held")
                 }

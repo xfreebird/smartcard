@@ -125,8 +125,12 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(settings['sonar.test.exclusions'], '**/*')
         self.assertNotIn('sonar.tests', settings)
         workflow = (ROOT/'.github/workflows/sonar-coverage.yml').read_text()
-        self.assertIn("grep -E '^sonar\\.(inclusions|exclusions|test\\.exclusions|sourceEncoding)=' .sonarcloud.properties",
-                      workflow)
+        self.assertIn("grep -E '^sonar\\.(inclusions|exclusions|coverage\\.exclusions|test\\.exclusions|sourceEncoding)='"
+                      " .sonarcloud.properties", workflow)
+        # Files left out of coverage are still analyzed, and each one exists.
+        for entry in settings['sonar.coverage.exclusions'].split(','):
+            self.assertTrue((ROOT/entry).is_file(), entry)
+            self.assertTrue(any(entry.startswith(path.removesuffix('**')) for path in inclusions), entry)
         # Only runtime code is measured: no automation coverage report, website coverage of its pages only.
         self.assertNotIn('python.coverage', workflow)
         self.assertNotIn("--test-coverage-include='website/scripts", workflow)

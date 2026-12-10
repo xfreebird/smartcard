@@ -4,6 +4,9 @@ $root = "$($Drive):\"
 Start-Transcript -Path C:\esemnbun-setup.log -Append
 # virtio drivers (network, rng, serial, balloon) for QEMU on ARM64
 Get-ChildItem "$root\drivers" -Recurse -Filter *.inf | ForEach-Object { pnputil /add-driver $_.FullName /install }
+# Local passwords expire after 42 days by default; an expired one silently ends the automatic sign-in
+Set-LocalUser -Name $env:USERNAME -PasswordNeverExpires $true
+net accounts /maxpwage:unlimited
 # never sleep / lock while testing
 powercfg /change standby-timeout-ac 0; powercfg /change monitor-timeout-ac 0
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /v NoLockScreen /t REG_DWORD /d 1 /f

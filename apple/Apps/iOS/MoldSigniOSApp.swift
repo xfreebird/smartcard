@@ -20,10 +20,13 @@ struct MoldSigniOSApp: App {
                 .task {
                     HomeScreenQuickActions.refresh()
                     model.start()
+                    model.setComputerSigningActive(true)
                     model.addFiles(SharedDocumentInbox.takeDocuments())
                 }
                 .onOpenURL { url in
                     if DocumentWidgetSnapshot.open(url) { return }
+                    // The computer's connection code, scanned with the Camera (PS-06).
+                    if model.computerSigner.receive(url) { return }
                     if ["https", "http"].contains(url.scheme?.lowercased() ?? L10n.text(.ui_)) { model.browserURL = url }
                     else if url.scheme == "esemnbun", url.host == "browser",
                             let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
@@ -41,11 +44,14 @@ struct MoldSigniOSApp: App {
                 model.addFiles(shared)
                 if !shared.isEmpty { NotificationCenter.default.post(name: .sharedDocumentsImported, object: nil) }
                 if model.bridgeEnabled { model.startBridge() }
+                model.setComputerSigningActive(true)
             }
             if phase == .background {
                 DocumentWidgetSnapshot.refresh()
                 HomeScreenQuickActions.refresh()
                 model.stopBridge()
+                // Like the bridge, the phone answers a computer only while it is on screen.
+                model.setComputerSigningActive(false)
             }
         }
     }
@@ -118,6 +124,21 @@ struct RootTabView: View {
                 .presentationDetents([.medium])
                 .interactiveDismissDisabled()
         }
+        .sheet(item: $model.computerSignRequest) { request in
+            ComputerRequestView(request: request, contactless: model.signingMethod == .nfc) {
+                model.answerComputerRequest($0)
+            }
+            .presentationDetents([.medium, .large])
+            .interactiveDismissDisabled()
+        }
+        .sheet(item: Binding(get: { model.computerSigner.pairing },
+                             set: { if $0 == nil { model.computerSigner.endPairing() } })) { _ in
+            // Full height: the confirmation text fits at every text size and the code step has a keyboard.
+            ComputerPairingSheet().environment(model).appPreferences()
+                .presentationDetents([.large])
+        }
+        // Another card on the phone: connected computers must learn it before they ask again.
+        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in model.computerSigner.cardChanged() }
     }
 
     private var shortcutNavigationBlocked: Bool {

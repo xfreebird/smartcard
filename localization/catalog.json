@@ -12887,6 +12887,15 @@
     },
     {
       "platform": "apple",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: după aprobare, confirmă pe %@ și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: after approving, confirm on %@ and enter the PIN there.",
+        "ru": "Карта на телефоне: после одобрения подтвердите на %@ и введите PIN там."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "discovery_search",
       "translations": {
         "ro": "Caută documente",
@@ -13009,6 +13018,15 @@
         "ro": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nPDF-ul semnat va fi returnat clientului solicitant.",
         "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed PDF will be returned to the requesting client.",
         "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанный PDF будет возвращён запрашивающему клиенту."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: după aprobare, confirmă pe %1$s și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: after approving, confirm on %1$s and enter the PIN there.",
+        "ru": "Карта на телефоне: после одобрения подтвердите на %1$s и введите PIN там."
       }
     },
     {
@@ -17467,6 +17485,456 @@
       }
     },
     {
+      "platform": "android",
+      "key": "computer_title",
+      "translations": {
+        "ro": "Semnează pe un computer",
+        "en": "Sign on a computer",
+        "ru": "Подпись на компьютере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_intro_title",
+      "translations": {
+        "ro": "Telefonul devine cititorul computerului",
+        "en": "Your phone becomes the computer's card reader",
+        "ru": "Телефон становится считывателем для компьютера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_intro_body",
+      "translations": {
+        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău.",
+        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card.",
+        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_open",
+      "translations": {
+        "ro": "Pe computer, deschide eSemnBun › Semnează › Telefon",
+        "en": "On the computer, open eSemnBun › Sign › Phone",
+        "ru": "На компьютере откройте eSemnBun › Подписать › Телефон"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_scan",
+      "translations": {
+        "ro": "Aici, apasă „Conectează un computer” și scanează codul afișat",
+        "en": "Here, tap \"Connect a computer\" and scan the code it shows",
+        "ru": "Здесь нажмите «Подключить компьютер» и отсканируйте показанный код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_step_confirm",
+      "translations": {
+        "ro": "Tastează aici codul din șase cifre de pe computer",
+        "en": "Type the six-digit code from the computer here",
+        "ru": "Введите здесь шестизначный код с компьютера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_connect",
+      "translations": {
+        "ro": "Conectează un computer",
+        "en": "Connect a computer",
+        "ru": "Подключить компьютер"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_ready",
+      "translations": {
+        "ro": "Gata de semnare",
+        "en": "Ready to sign",
+        "ru": "Готово к подписи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_ready_hint",
+      "translations": {
+        "ro": "Ține aplicația deschisă cât semnezi pe computer.",
+        "en": "Keep this app open while you sign on the computer.",
+        "ru": "Не закрывайте приложение, пока подписываете на компьютере."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_status_connected",
+      "translations": {
+        "ro": "Conectat la %1$s",
+        "en": "Connected to %1$s",
+        "ru": "Подключено к %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_hint",
+      "translations": {
+        "ro": "Computerul se conectează la acest telefon prin Bluetooth.",
+        "en": "The computer connects to this phone over Bluetooth.",
+        "ru": "Компьютер подключается к этому телефону по Bluetooth."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_off",
+      "translations": {
+        "ro": "Pornește Bluetooth",
+        "en": "Turn on Bluetooth",
+        "ru": "Включите Bluetooth"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_permission",
+      "translations": {
+        "ro": "Permite accesul la Bluetooth",
+        "en": "Allow Bluetooth access",
+        "ru": "Разрешите доступ к Bluetooth"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_permission_hint",
+      "translations": {
+        "ro": "eSemnBun folosește Bluetooth doar pentru a primi cereri de semnare de la computerele pe care le-ai conectat. Android numește această permisiune „Dispozitive din apropiere”.",
+        "en": "eSemnBun uses Bluetooth only to receive signing requests from the computers you connected. Android calls this permission \"Nearby devices\".",
+        "ru": "eSemnBun использует Bluetooth только для получения запросов на подпись от подключённых вами компьютеров. Android называет это разрешение «Устройства поблизости»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Permite „Dispozitive din apropiere” pentru eSemnBun în setările telefonului.",
+        "en": "Allow \"Nearby devices\" for eSemnBun in your phone settings.",
+        "ru": "Разрешите «Устройства поблизости» для eSemnBun в настройках телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_bluetooth_unsupported",
+      "translations": {
+        "ro": "Acest telefon nu poate primi cereri prin Bluetooth.",
+        "en": "This phone cannot receive requests over Bluetooth.",
+        "ru": "Этот телефон не может принимать запросы по Bluetooth."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_open_settings",
+      "translations": {
+        "ro": "Deschide setările",
+        "en": "Open settings",
+        "ru": "Открыть настройки"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_section_card",
+      "translations": {
+        "ro": "Cardul folosit",
+        "en": "Card used",
+        "ru": "Используемая карта"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_none",
+      "translations": {
+        "ro": "Niciun card ales",
+        "en": "No card chosen",
+        "ru": "Карта не выбрана"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_none_hint",
+      "translations": {
+        "ro": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul.",
+        "en": "The computer needs to know which card signs. No PIN is required.",
+        "ru": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read the card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_section_computers",
+      "translations": {
+        "ro": "Computere",
+        "en": "Computers",
+        "ru": "Компьютеры"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_connected_badge",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_paired_on",
+      "translations": {
+        "ro": "Adăugat pe %1$s",
+        "en": "Added on %1$s",
+        "ru": "Добавлен %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget",
+      "translations": {
+        "ro": "Uită",
+        "en": "Forget",
+        "ru": "Забыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget_title",
+      "translations": {
+        "ro": "Uiți %1$s?",
+        "en": "Forget %1$s?",
+        "ru": "Забыть %1$s?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_forget_message",
+      "translations": {
+        "ro": "Computerul nu va mai putea cere semnături până nu îl conectezi din nou.",
+        "en": "The computer can no longer ask for signatures until you connect it again.",
+        "ru": "Компьютер больше не сможет запрашивать подписи, пока вы не подключите его снова."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_title",
+      "translations": {
+        "ro": "Conectezi acest telefon la %1$s?",
+        "en": "Connect this phone to %1$s?",
+        "ru": "Подключить этот телефон к %1$s?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_body",
+      "translations": {
+        "ro": "Computerul îți va putea cere semnături. Fiecare cere aprobarea, PIN-ul și cardul tău pe acest telefon.",
+        "en": "The computer will be able to ask you for signatures. Each one needs your approval, your PIN and your card on this phone.",
+        "ru": "Компьютер сможет запрашивать у вас подписи. Для каждой нужны ваше подтверждение, PIN и карта на этом телефоне."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_warning",
+      "translations": {
+        "ro": "Conectează doar un computer pe care îl folosești chiar acum.",
+        "en": "Connect only a computer you are using right now.",
+        "ru": "Подключайте только компьютер, которым пользуетесь прямо сейчас."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_not_now",
+      "translations": {
+        "ro": "Nu acum",
+        "en": "Not now",
+        "ru": "Не сейчас"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_connect",
+      "translations": {
+        "ro": "Conectează",
+        "en": "Connect",
+        "ru": "Подключить"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_waiting_title",
+      "translations": {
+        "ro": "Se conectează…",
+        "en": "Connecting…",
+        "ru": "Подключение…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_waiting_body",
+      "translations": {
+        "ro": "Ține telefonul aproape de %1$s.",
+        "en": "Keep this phone near %1$s.",
+        "ru": "Держите телефон рядом с %1$s."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_title",
+      "translations": {
+        "ro": "Tastează codul afișat pe %1$s",
+        "en": "Type the code shown on %1$s",
+        "ru": "Введите код, показанный на %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_body",
+      "translations": {
+        "ro": "Computerul afișează acum un cod din șase cifre.",
+        "en": "The computer now shows a six-digit code.",
+        "ru": "Компьютер сейчас показывает код из шести цифр."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_field",
+      "translations": {
+        "ro": "Cod de conectare, %1$d din 6 cifre",
+        "en": "Connection code, %1$d of 6 digits",
+        "ru": "Код подключения, %1$d из 6 цифр"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_code_wrong",
+      "translations": {
+        "ro": "Cod greșit. Încercări rămase: %1$d",
+        "en": "Wrong code. Tries left: %1$d",
+        "ru": "Неверный код. Осталось попыток: %1$d"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_done_body",
+      "translations": {
+        "ro": "Acum poți semna de pe computer. Ține aplicația deschisă.",
+        "en": "You can now sign from the computer. Keep this app open.",
+        "ru": "Теперь можно подписывать с компьютера. Не закрывайте приложение."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_failed_title",
+      "translations": {
+        "ro": "Conectarea nu a reușit",
+        "en": "The connection did not succeed",
+        "ru": "Не удалось подключиться"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_pair_failed_body",
+      "translations": {
+        "ro": "Afișează un cod nou pe computer și scanează-l din nou.",
+        "en": "Show a new code on the computer and scan it again.",
+        "ru": "Покажите новый код на компьютере и отсканируйте его снова."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_activity_signed",
+      "translations": {
+        "ro": "Semnat pentru %1$s",
+        "en": "Signed for %1$s",
+        "ru": "Подписано для %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_title",
+      "translations": {
+        "ro": "Scanează codul de pe computer",
+        "en": "Scan the code on the computer",
+        "ru": "Отсканируйте код на компьютере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_hint",
+      "translations": {
+        "ro": "Îndreaptă camera spre codul afișat de eSemnBun pe computer.",
+        "en": "Point the camera at the code eSemnBun shows on the computer.",
+        "ru": "Наведите камеру на код, который eSemnBun показывает на компьютере."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_title",
+      "translations": {
+        "ro": "Permite accesul la cameră",
+        "en": "Allow camera access",
+        "ru": "Разрешите доступ к камере"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_hint",
+      "translations": {
+        "ro": "Camera este folosită doar pentru a citi codul de conectare. Nicio imagine nu este salvată sau trimisă.",
+        "en": "The camera is used only to read the connection code. No image is saved or sent.",
+        "ru": "Камера используется только для считывания кода подключения. Изображения не сохраняются и не отправляются."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_camera_denied",
+      "translations": {
+        "ro": "Permite camera pentru eSemnBun în setările telefonului sau scanează codul cu aplicația Cameră a telefonului.",
+        "en": "Allow the camera for eSemnBun in your phone settings, or scan the code with your phone's Camera app.",
+        "ru": "Разрешите камеру для eSemnBun в настройках телефона или отсканируйте код приложением «Камера»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_other_code",
+      "translations": {
+        "ro": "Acesta nu este un cod de conectare eSemnBun.",
+        "en": "This is not an eSemnBun connection code.",
+        "ru": "Это не код подключения eSemnBun."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_scan_unavailable",
+      "translations": {
+        "ro": "Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.",
+        "en": "The camera cannot be used right now. Scan the code with your phone's Camera app.",
+        "ru": "Камеру сейчас нельзя использовать. Отсканируйте код приложением «Камера»."
+      }
+    },
+    {
       "platform": "windows",
       "key": "browser_website_icon",
       "translations": {
@@ -17950,6 +18418,1626 @@
         "ro": "Adresa site-ului",
         "en": "Website address",
         "ru": "Адрес сайта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_source_label",
+      "translations": {
+        "ro": "Unde este cardul",
+        "en": "Where the card is",
+        "ru": "Где находится карта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_source_reader",
+      "translations": {
+        "ro": "Cititor de carduri",
+        "en": "Card reader",
+        "ru": "Считыватель"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_source_phone",
+      "translations": {
+        "ro": "Telefon",
+        "en": "Phone",
+        "ru": "Телефон"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_intro_title",
+      "translations": {
+        "ro": "Semnează cu cardul de la telefon",
+        "en": "Sign with the card on your phone",
+        "ru": "Подписывайте картой с телефона"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_intro_body",
+      "translations": {
+        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_connect_action",
+      "translations": {
+        "ro": "Conectează un telefon…",
+        "en": "Connect a phone…",
+        "ru": "Подключить телефон…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_status_searching",
+      "translations": {
+        "ro": "Deschide eSemnBun pe %@",
+        "en": "Open eSemnBun on %@",
+        "ru": "Откройте eSemnBun на %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_status_searching_hint",
+      "translations": {
+        "ro": "Ține telefonul aproape, cu aplicația deschisă.",
+        "en": "Keep the phone nearby with the app open.",
+        "ru": "Держите телефон рядом с открытым приложением."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_status_connected",
+      "translations": {
+        "ro": "%@ este conectat",
+        "en": "%@ is connected",
+        "ru": "%@ подключён"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_status_no_card",
+      "translations": {
+        "ro": "Alege cardul pe telefon",
+        "en": "Choose the card on the phone",
+        "ru": "Выберите карту на телефоне"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_status_no_card_hint",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_bluetooth_off",
+      "translations": {
+        "ro": "Pornește Bluetooth",
+        "en": "Turn on Bluetooth",
+        "ru": "Включите Bluetooth"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_bluetooth_off_hint",
+      "translations": {
+        "ro": "Telefonul se conectează la acest computer prin Bluetooth.",
+        "en": "The phone connects to this computer over Bluetooth.",
+        "ru": "Телефон подключается к этому компьютеру по Bluetooth."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_bluetooth_denied",
+      "translations": {
+        "ro": "Permite accesul la Bluetooth",
+        "en": "Allow Bluetooth access",
+        "ru": "Разрешите доступ к Bluetooth"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Activează eSemnBun în Configurări › Intimitate și securitate › Bluetooth.",
+        "en": "Turn on eSemnBun in Settings › Privacy & Security › Bluetooth.",
+        "ru": "Включите eSemnBun в разделе Настройки › Конфиденциальность и безопасность › Bluetooth."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_open_settings",
+      "translations": {
+        "ro": "Deschide Configurările",
+        "en": "Open Settings",
+        "ru": "Открыть Настройки"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_stage_approval",
+      "translations": {
+        "ro": "Confirmă pe telefon",
+        "en": "Confirm on your phone",
+        "ru": "Подтвердите на телефоне"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_stage_card",
+      "translations": {
+        "ro": "Apropie cardul de telefon",
+        "en": "Hold the card to the phone",
+        "ru": "Приложите карту к телефону"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_stage_signing",
+      "translations": {
+        "ro": "Se semnează… ține cardul nemișcat",
+        "en": "Signing… keep the card still",
+        "ru": "Подписание… не убирайте карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_menu_another",
+      "translations": {
+        "ro": "Conectează alt telefon…",
+        "en": "Connect another phone…",
+        "ru": "Подключить другой телефон…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_menu_forget",
+      "translations": {
+        "ro": "Uită %@",
+        "en": "Forget %@",
+        "ru": "Забыть %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_options",
+      "translations": {
+        "ro": "Opțiuni pentru telefon",
+        "en": "Phone options",
+        "ru": "Параметры телефона"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_title",
+      "translations": {
+        "ro": "Conectează telefonul",
+        "en": "Connect your phone",
+        "ru": "Подключите телефон"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_step_camera",
+      "translations": {
+        "ro": "Deschide Camera pe telefon",
+        "en": "Open the Camera on your phone",
+        "ru": "Откройте Камеру на телефоне"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_step_scan",
+      "translations": {
+        "ro": "Îndreapt-o spre acest cod",
+        "en": "Point it at this code",
+        "ru": "Наведите её на этот код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_step_confirm",
+      "translations": {
+        "ro": "Atinge linkul eSemnBun, apoi tastează pe telefon codul care apare aici",
+        "en": "Tap the eSemnBun link, then type on the phone the code that appears here",
+        "ru": "Нажмите ссылку eSemnBun, затем введите на телефоне код, который появится здесь"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_waiting",
+      "translations": {
+        "ro": "Se așteaptă telefonul…",
+        "en": "Waiting for the phone…",
+        "ru": "Ожидание телефона…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_privacy",
+      "translations": {
+        "ro": "Codul este valabil 5 minute și poate fi folosit o singură dată.",
+        "en": "The code is valid for 5 minutes and works once.",
+        "ru": "Код действует 5 минут и используется один раз."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_qr_label",
+      "translations": {
+        "ro": "Cod de conectare",
+        "en": "Connection code",
+        "ru": "Код подключения"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_connect",
+      "translations": {
+        "ro": "Conectează",
+        "en": "Connect",
+        "ru": "Подключить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_expired",
+      "translations": {
+        "ro": "Codul a expirat",
+        "en": "The code expired",
+        "ru": "Срок действия кода истёк"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_failed",
+      "translations": {
+        "ro": "Conectarea nu a reușit",
+        "en": "The connection did not succeed",
+        "ru": "Не удалось подключиться"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_new_code",
+      "translations": {
+        "ro": "Cod nou",
+        "en": "New code",
+        "ru": "Новый код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_settings_title",
+      "translations": {
+        "ro": "Telefon pentru semnare",
+        "en": "Phone for signing",
+        "ru": "Телефон для подписи"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_busy",
+      "translations": {
+        "ro": "Telefonul este ocupat",
+        "en": "The phone is busy",
+        "ru": "Телефон занят"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_busy_recovery",
+      "translations": {
+        "ro": "Termină ce este deschis pe telefon și încearcă din nou.",
+        "en": "Finish what is open on the phone and try again.",
+        "ru": "Завершите открытое на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_no_card",
+      "translations": {
+        "ro": "Niciun card ales pe telefon",
+        "en": "No card is chosen on the phone",
+        "ru": "На телефоне не выбрана карта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_no_card_recovery",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_update",
+      "translations": {
+        "ro": "Actualizează eSemnBun pe telefon și pe computer",
+        "en": "Update eSemnBun on the phone and on the computer",
+        "ru": "Обновите eSemnBun на телефоне и на компьютере"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_card",
+      "translations": {
+        "ro": "Cardul nu a putut semna",
+        "en": "The card could not sign",
+        "ru": "Карта не смогла подписать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_connection",
+      "translations": {
+        "ro": "Legătura cu telefonul s-a întrerupt",
+        "en": "The connection to the phone was interrupted",
+        "ru": "Связь с телефоном прервалась"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_error_connection_recovery",
+      "translations": {
+        "ro": "Ține eSemnBun deschis pe telefon și încearcă din nou.",
+        "en": "Keep eSemnBun open on the phone and try again.",
+        "ru": "Не закрывайте eSemnBun на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_title",
+      "translations": {
+        "ro": "Semnează pe un computer",
+        "en": "Sign on a computer",
+        "ru": "Подпись на компьютере"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_intro_title",
+      "translations": {
+        "ro": "Telefonul devine cititorul computerului",
+        "en": "Your phone becomes the computer's card reader",
+        "ru": "Телефон становится считывателем для компьютера"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_intro_body",
+      "translations": {
+        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău.",
+        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card.",
+        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_step_open",
+      "translations": {
+        "ro": "Pe computer, deschide eSemnBun › Semnează › Telefon",
+        "en": "On the computer, open eSemnBun › Sign › Phone",
+        "ru": "На компьютере откройте eSemnBun › Подписать › Телефон"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_step_scan",
+      "translations": {
+        "ro": "Scanează codul afișat cu Camera acestui telefon",
+        "en": "Scan the code it shows with this phone's Camera",
+        "ru": "Отсканируйте показанный код Камерой этого телефона"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_step_confirm",
+      "translations": {
+        "ro": "Confirmă pe ambele dispozitive",
+        "en": "Confirm on both devices",
+        "ru": "Подтвердите на обоих устройствах"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_status_ready",
+      "translations": {
+        "ro": "Gata de semnare",
+        "en": "Ready to sign",
+        "ru": "Готово к подписи"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_status_ready_hint",
+      "translations": {
+        "ro": "Ține aplicația deschisă cât semnezi pe computer.",
+        "en": "Keep this app open while you sign on the computer.",
+        "ru": "Не закрывайте приложение, пока подписываете на компьютере."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_status_connected",
+      "translations": {
+        "ro": "Conectat la %@",
+        "en": "Connected to %@",
+        "ru": "Подключено к %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_bluetooth_hint",
+      "translations": {
+        "ro": "Computerul se conectează la acest telefon prin Bluetooth.",
+        "en": "The computer connects to this phone over Bluetooth.",
+        "ru": "Компьютер подключается к этому телефону по Bluetooth."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Activează Bluetooth pentru eSemnBun în Configurări.",
+        "en": "Turn on Bluetooth for eSemnBun in Settings.",
+        "ru": "Включите Bluetooth для eSemnBun в Настройках."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_section_card",
+      "translations": {
+        "ro": "Cardul folosit",
+        "en": "Card used",
+        "ru": "Используемая карта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_card_none",
+      "translations": {
+        "ro": "Niciun card ales",
+        "en": "No card chosen",
+        "ru": "Карта не выбрана"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_card_none_hint",
+      "translations": {
+        "ro": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul.",
+        "en": "The computer needs to know which card signs. No PIN is required.",
+        "ru": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_card_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read the card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_connected_badge",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключено"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_paired_on",
+      "translations": {
+        "ro": "Adăugat pe %@",
+        "en": "Added on %@",
+        "ru": "Добавлен %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_forget",
+      "translations": {
+        "ro": "Uită",
+        "en": "Forget",
+        "ru": "Забыть"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_title",
+      "translations": {
+        "ro": "Conectezi acest telefon la %@?",
+        "en": "Connect this phone to %@?",
+        "ru": "Подключить этот телефон к %@?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_body",
+      "translations": {
+        "ro": "Computerul îți va putea cere semnături. Fiecare cere aprobarea, PIN-ul și cardul tău pe acest telefon.",
+        "en": "The computer will be able to ask you for signatures. Each one needs your approval, your PIN and your card on this phone.",
+        "ru": "Компьютер сможет запрашивать у вас подписи. Для каждой нужны ваше подтверждение, PIN и карта на этом телефоне."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_warning",
+      "translations": {
+        "ro": "Conectează doar un computer pe care îl folosești chiar acum.",
+        "en": "Connect only a computer you are using right now.",
+        "ru": "Подключайте только компьютер, которым пользуетесь прямо сейчас."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_not_now",
+      "translations": {
+        "ro": "Nu acum",
+        "en": "Not now",
+        "ru": "Не сейчас"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_waiting_title",
+      "translations": {
+        "ro": "Se conectează…",
+        "en": "Connecting…",
+        "ru": "Подключение…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_waiting_body",
+      "translations": {
+        "ro": "Ține telefonul aproape de %@.",
+        "en": "Keep this phone near %@.",
+        "ru": "Держите телефон рядом с %@."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_done_body",
+      "translations": {
+        "ro": "Acum poți semna de pe computer. Ține aplicația deschisă.",
+        "en": "You can now sign from the computer. Keep this app open.",
+        "ru": "Теперь можно подписывать с компьютера. Не закрывайте приложение."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_failed_body",
+      "translations": {
+        "ro": "Afișează un cod nou pe computer și scanează-l din nou.",
+        "en": "Show a new code on the computer and scan it again.",
+        "ru": "Покажите новый код на компьютере и отсканируйте его снова."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_code_title",
+      "translations": {
+        "ro": "Tastează acest cod pe %@",
+        "en": "Type this code on %@",
+        "ru": "Введите этот код на %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_code_body",
+      "translations": {
+        "ro": "Telefonul se conectează după ce tastezi codul pe el.",
+        "en": "The phone connects once you type the code on it.",
+        "ru": "Телефон подключится, когда вы введёте на нём код."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pair_code_wrong",
+      "translations": {
+        "ro": "Cod greșit. Încercări rămase: %@",
+        "en": "Wrong code. Tries left: %@",
+        "ru": "Неверный код. Осталось попыток: %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_tray_card_value",
+      "translations": {
+        "ro": "eSemnBun · Card pe telefon · %@",
+        "en": "eSemnBun · Card on the phone · %@",
+        "ru": "eSemnBun · Карта на телефоне · %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_pin_on_phone",
+      "translations": {
+        "ro": "PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_code_title",
+      "translations": {
+        "ro": "Tastează codul afișat pe %@",
+        "en": "Type the code shown on %@",
+        "ru": "Введите код, показанный на %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_pair_code_body",
+      "translations": {
+        "ro": "Computerul afișează acum un cod din șase cifre.",
+        "en": "The computer now shows a six-digit code.",
+        "ru": "Компьютер сейчас показывает код из шести цифр."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_request_hint_nfc",
+      "translations": {
+        "ro": "După aprobare, apropie cardul de telefon.",
+        "en": "After approving, hold the card to the phone.",
+        "ru": "После подтверждения приложите карту к телефону."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_activity_signed",
+      "translations": {
+        "ro": "Semnat pentru %@",
+        "en": "Signed for %@",
+        "ru": "Подписано для %@"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_source_label",
+      "translations": {
+        "ro": "Unde este cardul",
+        "en": "Where the card is",
+        "ru": "Где находится карта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_source_reader",
+      "translations": {
+        "ro": "Cititor de carduri",
+        "en": "Card reader",
+        "ru": "Считыватель"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_source_phone",
+      "translations": {
+        "ro": "Telefon",
+        "en": "Phone",
+        "ru": "Телефон"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pin_on_phone",
+      "translations": {
+        "ro": "PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_approve_phone",
+      "translations": {
+        "ro": "Cardul este pe telefon: apoi confirmă pe {0} și introdu PIN-ul acolo.",
+        "en": "The card is on the phone: next, confirm on {0} and enter the PIN there.",
+        "ru": "Карта на телефоне: затем подтвердите на {0} и введите PIN там."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_intro_title",
+      "translations": {
+        "ro": "Semnează cu cardul de la telefon",
+        "en": "Sign with the card on your phone",
+        "ru": "Подписывайте картой с телефона"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_intro_body",
+      "translations": {
+        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_connect_action",
+      "translations": {
+        "ro": "Conectează un telefon…",
+        "en": "Connect a phone…",
+        "ru": "Подключить телефон…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_status_searching",
+      "translations": {
+        "ro": "Deschide eSemnBun pe {0}",
+        "en": "Open eSemnBun on {0}",
+        "ru": "Откройте eSemnBun на {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_status_searching_hint",
+      "translations": {
+        "ro": "Ține telefonul aproape, cu aplicația deschisă.",
+        "en": "Keep the phone nearby with the app open.",
+        "ru": "Держите телефон рядом с открытым приложением."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_status_connected",
+      "translations": {
+        "ro": "{0} este conectat",
+        "en": "{0} is connected",
+        "ru": "{0} подключён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_status_no_card",
+      "translations": {
+        "ro": "Alege cardul pe telefon",
+        "en": "Choose the card on the phone",
+        "ru": "Выберите карту на телефоне"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_status_no_card_hint",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_off",
+      "translations": {
+        "ro": "Pornește Bluetooth",
+        "en": "Turn on Bluetooth",
+        "ru": "Включите Bluetooth"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_off_hint",
+      "translations": {
+        "ro": "Telefonul se conectează la acest computer prin Bluetooth.",
+        "en": "The phone connects to this computer over Bluetooth.",
+        "ru": "Телефон подключается к этому компьютеру по Bluetooth."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_denied",
+      "translations": {
+        "ro": "Permite accesul la Bluetooth",
+        "en": "Allow Bluetooth access",
+        "ru": "Разрешите доступ к Bluetooth"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_stage_approval",
+      "translations": {
+        "ro": "Confirmă pe telefon",
+        "en": "Confirm on your phone",
+        "ru": "Подтвердите на телефоне"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_stage_card",
+      "translations": {
+        "ro": "Apropie cardul de telefon",
+        "en": "Hold the card to the phone",
+        "ru": "Приложите карту к телефону"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_stage_signing",
+      "translations": {
+        "ro": "Se semnează… ține cardul nemișcat",
+        "en": "Signing… keep the card still",
+        "ru": "Подписание… не убирайте карту"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_menu_another",
+      "translations": {
+        "ro": "Conectează alt telefon…",
+        "en": "Connect another phone…",
+        "ru": "Подключить другой телефон…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_menu_forget",
+      "translations": {
+        "ro": "Uită {0}",
+        "en": "Forget {0}",
+        "ru": "Забыть {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_options",
+      "translations": {
+        "ro": "Opțiuni pentru telefon",
+        "en": "Phone options",
+        "ru": "Параметры телефона"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_title",
+      "translations": {
+        "ro": "Conectează telefonul",
+        "en": "Connect your phone",
+        "ru": "Подключите телефон"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_step_camera",
+      "translations": {
+        "ro": "Deschide Camera pe telefon",
+        "en": "Open the Camera on your phone",
+        "ru": "Откройте Камеру на телефоне"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_step_scan",
+      "translations": {
+        "ro": "Îndreapt-o spre acest cod",
+        "en": "Point it at this code",
+        "ru": "Наведите её на этот код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_step_confirm",
+      "translations": {
+        "ro": "Atinge linkul eSemnBun, apoi tastează pe telefon codul care apare aici",
+        "en": "Tap the eSemnBun link, then type on the phone the code that appears here",
+        "ru": "Нажмите ссылку eSemnBun, затем введите на телефоне код, который появится здесь"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_waiting",
+      "translations": {
+        "ro": "Se așteaptă telefonul…",
+        "en": "Waiting for the phone…",
+        "ru": "Ожидание телефона…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_privacy",
+      "translations": {
+        "ro": "Codul este valabil 5 minute și poate fi folosit o singură dată.",
+        "en": "The code is valid for 5 minutes and works once.",
+        "ru": "Код действует 5 минут и используется один раз."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_qr_label",
+      "translations": {
+        "ro": "Cod de conectare",
+        "en": "Connection code",
+        "ru": "Код подключения"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_expired",
+      "translations": {
+        "ro": "Codul a expirat",
+        "en": "The code expired",
+        "ru": "Срок действия кода истёк"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_failed",
+      "translations": {
+        "ro": "Conectarea nu a reușit",
+        "en": "The connection did not succeed",
+        "ru": "Не удалось подключиться"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_new_code",
+      "translations": {
+        "ro": "Cod nou",
+        "en": "New code",
+        "ru": "Новый код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_code_title",
+      "translations": {
+        "ro": "Tastează acest cod pe {0}",
+        "en": "Type this code on {0}",
+        "ru": "Введите этот код на {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_code_body",
+      "translations": {
+        "ro": "Telefonul se conectează după ce tastezi codul pe el.",
+        "en": "The phone connects once you type the code on it.",
+        "ru": "Телефон подключится, когда вы введёте на нём код."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_code_wrong",
+      "translations": {
+        "ro": "Cod greșit. Încercări rămase: {0}",
+        "en": "Wrong code. Tries left: {0}",
+        "ru": "Неверный код. Осталось попыток: {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_settings_title",
+      "translations": {
+        "ro": "Telefon pentru semnare",
+        "en": "Phone for signing",
+        "ru": "Телефон для подписи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_busy",
+      "translations": {
+        "ro": "Telefonul este ocupat",
+        "en": "The phone is busy",
+        "ru": "Телефон занят"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_busy_recovery",
+      "translations": {
+        "ro": "Termină ce este deschis pe telefon și încearcă din nou.",
+        "en": "Finish what is open on the phone and try again.",
+        "ru": "Завершите открытое на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_no_card",
+      "translations": {
+        "ro": "Niciun card ales pe telefon",
+        "en": "No card is chosen on the phone",
+        "ru": "На телефоне не выбрана карта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_no_card_recovery",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_update",
+      "translations": {
+        "ro": "Actualizează eSemnBun pe telefon și pe computer",
+        "en": "Update eSemnBun on the phone and on the computer",
+        "ru": "Обновите eSemnBun на телефоне и на компьютере"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_card",
+      "translations": {
+        "ro": "Cardul nu a putut semna",
+        "en": "The card could not sign",
+        "ru": "Карта не смогла подписать"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_connection",
+      "translations": {
+        "ro": "Legătura cu telefonul s-a întrerupt",
+        "en": "The connection to the phone was interrupted",
+        "ru": "Связь с телефоном прервалась"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_connection_recovery",
+      "translations": {
+        "ro": "Ține eSemnBun deschis pe telefon și încearcă din nou.",
+        "en": "Keep eSemnBun open on the phone and try again.",
+        "ru": "Не закрывайте eSemnBun на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Permite aplicațiilor accesul la Bluetooth în Setări › Confidențialitate și securitate.",
+        "en": "Allow apps to use Bluetooth in Settings › Privacy & security.",
+        "ru": "Разрешите приложениям доступ к Bluetooth: Параметры › Конфиденциальность и защита."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_missing",
+      "translations": {
+        "ro": "Acest computer nu are Bluetooth",
+        "en": "This computer has no Bluetooth",
+        "ru": "На этом компьютере нет Bluetooth"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_bluetooth_missing_hint",
+      "translations": {
+        "ro": "Telefonul se conectează prin Bluetooth. Adaugă un adaptor Bluetooth sau folosește un cititor de carduri.",
+        "en": "The phone connects over Bluetooth. Add a Bluetooth adapter or use a card reader.",
+        "ru": "Телефон подключается по Bluetooth. Подключите адаптер Bluetooth или используйте считыватель карт."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_settings_none",
+      "translations": {
+        "ro": "Niciun telefon conectat",
+        "en": "No phone connected",
+        "ru": "Телефон не подключён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_timeout",
+      "translations": {
+        "ro": "Telefonul nu a răspuns la timp",
+        "en": "The phone did not answer in time",
+        "ru": "Телефон не ответил вовремя"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_pair_unavailable",
+      "translations": {
+        "ro": "Codul nu a putut fi creat pe acest computer",
+        "en": "The code could not be created on this computer",
+        "ru": "Не удалось создать код на этом компьютере"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_source_label",
+      "translations": {
+        "ro": "Unde este cardul",
+        "en": "Where the card is",
+        "ru": "Где находится карта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_source_reader",
+      "translations": {
+        "ro": "Cititor de carduri",
+        "en": "Card reader",
+        "ru": "Считыватель"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_source_phone",
+      "translations": {
+        "ro": "Telefon",
+        "en": "Phone",
+        "ru": "Телефон"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_intro_title",
+      "translations": {
+        "ro": "Semnează cu cardul de la telefon",
+        "en": "Sign with the card on your phone",
+        "ru": "Подписывайте картой с телефона"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_intro_body",
+      "translations": {
+        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_connect_action",
+      "translations": {
+        "ro": "Conectează un telefon…",
+        "en": "Connect a phone…",
+        "ru": "Подключить телефон…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_status_searching",
+      "translations": {
+        "ro": "Deschide eSemnBun pe %1$s",
+        "en": "Open eSemnBun on %1$s",
+        "ru": "Откройте eSemnBun на %1$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_status_searching_hint",
+      "translations": {
+        "ro": "Ține telefonul aproape, cu aplicația deschisă.",
+        "en": "Keep the phone nearby with the app open.",
+        "ru": "Держите телефон рядом с открытым приложением."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_status_connected",
+      "translations": {
+        "ro": "%1$s este conectat",
+        "en": "%1$s is connected",
+        "ru": "%1$s подключён"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_status_no_card",
+      "translations": {
+        "ro": "Alege cardul pe telefon",
+        "en": "Choose the card on the phone",
+        "ru": "Выберите карту на телефоне"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_status_no_card_hint",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_off",
+      "translations": {
+        "ro": "Pornește Bluetooth",
+        "en": "Turn on Bluetooth",
+        "ru": "Включите Bluetooth"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_off_hint",
+      "translations": {
+        "ro": "Telefonul se conectează la acest computer prin Bluetooth.",
+        "en": "The phone connects to this computer over Bluetooth.",
+        "ru": "Телефон подключается к этому компьютеру по Bluetooth."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_denied",
+      "translations": {
+        "ro": "Permite accesul la Bluetooth",
+        "en": "Allow Bluetooth access",
+        "ru": "Разрешите доступ к Bluetooth"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_stage_approval",
+      "translations": {
+        "ro": "Confirmă pe telefon",
+        "en": "Confirm on your phone",
+        "ru": "Подтвердите на телефоне"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_stage_card",
+      "translations": {
+        "ro": "Apropie cardul de telefon",
+        "en": "Hold the card to the phone",
+        "ru": "Приложите карту к телефону"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_stage_signing",
+      "translations": {
+        "ro": "Se semnează… ține cardul nemișcat",
+        "en": "Signing… keep the card still",
+        "ru": "Подписание… не убирайте карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_menu_another",
+      "translations": {
+        "ro": "Conectează alt telefon…",
+        "en": "Connect another phone…",
+        "ru": "Подключить другой телефон…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_menu_forget",
+      "translations": {
+        "ro": "Uită %1$s",
+        "en": "Forget %1$s",
+        "ru": "Забыть %1$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_options",
+      "translations": {
+        "ro": "Opțiuni pentru telefon",
+        "en": "Phone options",
+        "ru": "Параметры телефона"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_title",
+      "translations": {
+        "ro": "Conectează telefonul",
+        "en": "Connect your phone",
+        "ru": "Подключите телефон"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_step_camera",
+      "translations": {
+        "ro": "Deschide Camera pe telefon",
+        "en": "Open the Camera on your phone",
+        "ru": "Откройте Камеру на телефоне"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_step_scan",
+      "translations": {
+        "ro": "Îndreapt-o spre acest cod",
+        "en": "Point it at this code",
+        "ru": "Наведите её на этот код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_step_confirm",
+      "translations": {
+        "ro": "Atinge linkul eSemnBun, apoi tastează pe telefon codul care apare aici",
+        "en": "Tap the eSemnBun link, then type on the phone the code that appears here",
+        "ru": "Нажмите ссылку eSemnBun, затем введите на телефоне код, который появится здесь"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_waiting",
+      "translations": {
+        "ro": "Se așteaptă telefonul…",
+        "en": "Waiting for the phone…",
+        "ru": "Ожидание телефона…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_privacy",
+      "translations": {
+        "ro": "Codul este valabil 5 minute și poate fi folosit o singură dată.",
+        "en": "The code is valid for 5 minutes and works once.",
+        "ru": "Код действует 5 минут и используется один раз."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_qr_label",
+      "translations": {
+        "ro": "Cod de conectare",
+        "en": "Connection code",
+        "ru": "Код подключения"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_expired",
+      "translations": {
+        "ro": "Codul a expirat",
+        "en": "The code expired",
+        "ru": "Срок действия кода истёк"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_failed",
+      "translations": {
+        "ro": "Conectarea nu a reușit",
+        "en": "The connection did not succeed",
+        "ru": "Не удалось подключиться"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_new_code",
+      "translations": {
+        "ro": "Cod nou",
+        "en": "New code",
+        "ru": "Новый код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_code_title",
+      "translations": {
+        "ro": "Tastează acest cod pe %1$s",
+        "en": "Type this code on %1$s",
+        "ru": "Введите этот код на %1$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_code_body",
+      "translations": {
+        "ro": "Telefonul se conectează după ce tastezi codul pe el.",
+        "en": "The phone connects once you type the code on it.",
+        "ru": "Телефон подключится, когда вы введёте на нём код."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_code_wrong",
+      "translations": {
+        "ro": "Cod greșit. Încercări rămase: %1$s",
+        "en": "Wrong code. Tries left: %1$s",
+        "ru": "Неверный код. Осталось попыток: %1$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_settings_title",
+      "translations": {
+        "ro": "Telefon pentru semnare",
+        "en": "Phone for signing",
+        "ru": "Телефон для подписи"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_busy",
+      "translations": {
+        "ro": "Telefonul este ocupat",
+        "en": "The phone is busy",
+        "ru": "Телефон занят"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_busy_recovery",
+      "translations": {
+        "ro": "Termină ce este deschis pe telefon și încearcă din nou.",
+        "en": "Finish what is open on the phone and try again.",
+        "ru": "Завершите открытое на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_no_card",
+      "translations": {
+        "ro": "Niciun card ales pe telefon",
+        "en": "No card is chosen on the phone",
+        "ru": "На телефоне не выбрана карта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_no_card_recovery",
+      "translations": {
+        "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+        "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+        "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_update",
+      "translations": {
+        "ro": "Actualizează eSemnBun pe telefon și pe computer",
+        "en": "Update eSemnBun on the phone and on the computer",
+        "ru": "Обновите eSemnBun на телефоне и на компьютере"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_card",
+      "translations": {
+        "ro": "Cardul nu a putut semna",
+        "en": "The card could not sign",
+        "ru": "Карта не смогла подписать"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_connection",
+      "translations": {
+        "ro": "Legătura cu telefonul s-a întrerupt",
+        "en": "The connection to the phone was interrupted",
+        "ru": "Связь с телефоном прервалась"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_connection_recovery",
+      "translations": {
+        "ro": "Ține eSemnBun deschis pe telefon și încearcă din nou.",
+        "en": "Keep eSemnBun open on the phone and try again.",
+        "ru": "Не закрывайте eSemnBun на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_denied_hint",
+      "translations": {
+        "ro": "Permite aplicației eSemnBun accesul la Bluetooth din setările sistemului.",
+        "en": "Allow eSemnBun to use Bluetooth in the system settings.",
+        "ru": "Разрешите eSemnBun доступ к Bluetooth в настройках системы."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_missing",
+      "translations": {
+        "ro": "Acest computer nu are Bluetooth",
+        "en": "This computer has no Bluetooth",
+        "ru": "На этом компьютере нет Bluetooth"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_bluetooth_missing_hint",
+      "translations": {
+        "ro": "Telefonul se conectează prin Bluetooth. Adaugă un adaptor Bluetooth sau folosește un cititor de carduri.",
+        "en": "The phone connects over Bluetooth. Add a Bluetooth adapter or use a card reader.",
+        "ru": "Телефон подключается по Bluetooth. Подключите адаптер Bluetooth или используйте считыватель карт."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_settings_none",
+      "translations": {
+        "ro": "Niciun telefon conectat",
+        "en": "No phone connected",
+        "ru": "Телефон не подключён"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_timeout",
+      "translations": {
+        "ro": "Telefonul nu a răspuns la timp",
+        "en": "The phone did not answer in time",
+        "ru": "Телефон не ответил вовремя"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_pair_unavailable",
+      "translations": {
+        "ro": "Codul nu a putut fi creat pe acest computer",
+        "en": "The code could not be created on this computer",
+        "ru": "Не удалось создать код на этом компьютере"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_error_card_changed",
+      "translations": {
+        "ro": "La telefon a fost apropiat alt card. Folosește cardul afișat aici.",
+        "en": "Another card was held to the phone. Use the card shown here.",
+        "ru": "К телефону приложили другую карту. Используйте карту, показанную здесь."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_error_card_changed",
+      "translations": {
+        "ro": "La telefon a fost apropiat alt card. Folosește cardul afișat aici.",
+        "en": "Another card was held to the phone. Use the card shown here.",
+        "ru": "К телефону приложили другую карту. Используйте карту, показанную здесь."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_open_settings",
+      "translations": {
+        "ro": "Deschide Setările",
+        "en": "Open Settings",
+        "ru": "Открыть Параметры"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_settings_paired",
+      "translations": {
+        "ro": "Conectat pe {0}",
+        "en": "Connected on {0}",
+        "ru": "Подключён {0}"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_settings_paired",
+      "translations": {
+        "ro": "Conectat pe %1$s",
+        "en": "Connected on %1$s",
+        "ru": "Подключён %1$s"
       }
     }
   ],

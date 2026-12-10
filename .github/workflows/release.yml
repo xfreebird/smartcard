@@ -117,7 +117,7 @@ jobs:
         with:
           identity: ${{ secrets.RELEASE_BRIDGE_P12_BASE64 }}
       - run: bash apple/scripts/require-siri-sdk.sh
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1
         with: { ruby-version: "3.3", bundler-cache: true }
       - name: Developer ID identity (match, read-only, temporary keychain)
         run: bundle exec fastlane mac_signing
@@ -163,7 +163,7 @@ jobs:
           identity: ${{ secrets.RELEASE_BRIDGE_P12_BASE64 }}
       - name: Require iPhone Duo SDK
         run: bash apple/scripts/require-ios-sdk.sh
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1
         with: { ruby-version: "3.3", bundler-cache: true }
       # Tags build signed private IPAs; uploading is an explicit manual choice.
       - name: Archive and export (TestFlight only when explicitly requested)
@@ -241,7 +241,7 @@ jobs:
             dist/android/*.aab
             dist/android/optimization/
           if-no-files-found: error
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_android_play }}
         with: { ruby-version: '3.3', bundler-cache: true }
       - name: Upload Google Play artifact only

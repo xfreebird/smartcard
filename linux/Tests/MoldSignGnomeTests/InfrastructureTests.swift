@@ -209,6 +209,54 @@ final class InfrastructureTests: GnomeTestCase {
         XCTAssertFalse(vault.deleteAll())
     }
 
+    func testPairedPhonesAreAPrivateFileAndAMissingKeyringGivesNoKey() throws {
+        let url = TestEnvironment.directory().appendingPathComponent("moldsign/phone-signer.json")
+        let store = PhoneSignerKeyStore(peersURL: url)
+        XCTAssertTrue(store.peers.isEmpty)
+        let phone = PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: "Telefonul Anei",
+                                    pairedAt: Date(timeIntervalSince1970: 1_780_000_000), certificate: Data([1, 2, 3]))
+        store.save([phone])
+        XCTAssertEqual(store.peers, [phone])
+        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+        XCTAssertEqual(mode?.intValue, 0o600)
+
+        // Without a Secret Service no key is made up: pairing is unavailable until the keyring answers.
+        var prepared = false
+        store.prepare { prepared = true }
+        XCTAssertTrue(GTKTest.pump(until: { prepared }, timeout: 10))
+        XCTAssertNil(store.identity())
+
+        store.reset()
+        XCTAssertTrue(store.peers.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        try Data("not a list".utf8).write(to: url)
+        XCTAssertTrue(store.peers.isEmpty, "A damaged file reads as no phones")
+    }
+
+    func testWhatThePhoneLeavesAloneOnThisComputer() throws {
+        // The phone asks for the PIN: nothing is saved here, nothing is reported missing.
+        let pins = NoPINStore()
+        XCTAssertNoThrow(try pins.save("1234", certID: "abc", holder: "Test"))
+        if case .missing = pins.load(certID: "abc") {} else { XCTFail("Nothing is stored") }
+        XCTAssertFalse(pins.hasPIN(certID: "abc"))
+        XCTAssertFalse(pins.delete(certID: "abc"))
+        XCTAssertFalse(pins.deleteAll())
+        XCTAssertNil(pins.availabilityProblem())
+
+        // The demo keeps its phone list in memory and has no key, so it cannot show a connection code.
+        let demo = DemoPhoneStore()
+        demo.save([PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: "Demo")])
+        XCTAssertEqual(demo.peers.map(\.name), ["Demo"])
+        XCTAssertNil(demo.identity())
+        demo.reset()
+        XCTAssertTrue(demo.peers.isEmpty)
+
+        let cancel = PhoneSigningCancel()
+        XCTAssertFalse(cancel.isSet)
+        cancel.set()
+        XCTAssertTrue(cancel.isSet)
+    }
+
     // MARK: - Login startup (XDG autostart)
 
     func testLoginStartupWritesAndRemovesOnlyTheUserAutostartEntry() throws {

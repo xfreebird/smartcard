@@ -246,3 +246,19 @@ Deschide și verifică rezultatul salvat înainte de utilizare. Criptarea compat
 Alege **Criptează** sau **Decriptează**. Rezultatul este salvat automat în spațiul privat al aplicației și apare în **Documente → Documente salvate**. Alege **Închide** la final sau **Salvează ca…** pentru a-l exporta prin selectorul de fișiere Android. Originalul este păstrat.
 
 Documente salvate include fișiere semnate, criptate și decriptate. Identifică rezultatul după numele fișierului și eticheta operațiunii. Criptarea nu creează o semnătură digitală; fișierele criptate trebuie decriptate înainte de deschiderea sau verificarea conținutului.
+
+
+## Semnează pe un computer
+
+Telefonul tău poate fi cititorul de carduri al unui computer pe care rulează eSemnBun pe macOS, Windows sau Linux. Computerul trimite doar ce este necesar pentru o semnătură: numele documentelor, site-ul, dacă cererea vine de la unul, și un hash criptografic. Documentele rămân pe computer, iar PIN-ul rămâne pe acest telefon. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează **Semnează pe un computer** în Setări.
+
+1. Pe computer, deschide eSemnBun, apoi **Semnează**, alege **Telefon** și **Conectează un telefon…**. Computerul afișează un cod de conectare.
+2. Pe acest telefon, deschide **Setări → Semnează pe un computer → Conectează un computer**. Aplicația explică faptul că folosește camera doar pentru a citi codul, apoi Android cere accesul la cameră. Îndreaptă camera spre cod. Nicio imagine nu este salvată sau trimisă. Un cod deschis din aplicația Cameră a dispozitivului ajunge în același loc.
+3. În **Conectezi acest telefon la ‹computer›?** alege **Conectează**. Prima dată, Android cere **Dispozitive din apropiere**, numele său pentru accesul la Bluetooth: eSemnBun îl folosește doar pentru a primi cereri de semnare de la computerele conectate de tine. Conectează doar un computer pe care îl folosești chiar acum.
+4. Tastează cele șase cifre pe care computerul le afișează acum.
+5. **Cardul folosit** arată cardul cu care va semna computerul: cardul ales pentru semnare pe acest telefon. Cu NFC, dacă nu este afișat niciunul, alege **Citește cardul** și apropie cardul de telefon. Cu un cititor USB, introdu cardul.
+6. Ține eSemnBun deschis cât semnezi pe computer. Fiecare lot deschide foaia de PIN cu computerul, documentele și titularul cardului. Anulează pentru a refuza sau introdu PIN-ul (un PIN salvat este oferit ca de obicei), apoi apropie cardul de telefon pentru fiecare document sau lasă-l în cititorul USB. PIN-ul este cerut o singură dată pentru un lot.
+
+Un computer poate ajunge la acest telefon doar cât eSemnBun este deschis pe ecran. Când părăsești aplicația, legătura se încheie și PIN-ul lotului este uitat. Un PIN greșit nu este reîncercat automat niciodată; computerul află câte încercări au rămas. Conectarea unui computer nu este disponibilă în Modul demonstrativ.
+
+Ce s-a semnat apare în istoricul aplicației ca **Semnat pentru ‹computer›**. Pentru a nu mai avea încredere într-un computer, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul lui. Când uiți ultimul computer, se șterge și cheia de conectare de pe acest telefon.

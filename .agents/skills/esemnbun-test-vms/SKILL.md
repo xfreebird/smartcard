@@ -176,3 +176,20 @@ fresh `efivars.fd`, `INSTALL=1 run.sh` — about 35 minutes unattended to the de
   off the machine, so the portal sees no bridge: keep the proxy off when testing the browser flow.
 - GNOME blanks/locks after idle (disabled for `user`); a VNC "Display output is not active" is just blanking.
 - Disk: ~17 GB for both VMs + images; 200 GB free on the Air at creation.
+- Neither VM has a Bluetooth adapter (Fedora: `bluetooth.service` inactive, `org.bluez` cannot be activated). The
+  phone-signer screens are checked with the Debug previews `MSIGN_DEMO_PHONE` / `MSIGN_DEMO_PAIRING`; a live link
+  needs real hardware.
+- Fedora autologin leaves the login keyring locked: the first Secret Service call of the real (non-demo) app shows
+  "Authentication required". Its password is the account's; in automation press Cancel (`v fedora click 693 613` at
+  100 % scale) and expect the "keyring unavailable" paths. `~/scale1.sh` sets 100 % scale, `~/psdemo.sh <phone>
+  [pairing] [dark] [WxH]` launches the Debug app with the phone previews.
+- Windows VM at the sign-in screen instead of the desktop (`cmd /c "quser 2>&1"` over SSH: "No User exists for *"):
+  on 2026-12-09 the account's password had **expired** (local default 42 days; Security log event 4625 with
+  sub-status `0xC0000071` at boot), which ends the automatic sign-in although its stored password is right. Fix over
+  SSH without touching the password: `Set-LocalUser -Name user -PasswordNeverExpires $true`,
+  `net accounts /maxpwage:unlimited`, `shutdown /r /t 3`; the desktop is back in about a minute. The install
+  template now does this at first logon. GUI launches and tests that import the bridge identity need that
+  desktop session (scheduled task, `-LogonType Interactive`): over plain SSH the PFX import fails "Access denied".
+- `dotnet test` on a busy VM: the x64 runtime under ARM64 emulation can stall a thread-pool task for more than ten
+  seconds; phone-signer tests that are not about time use `TestTimeouts.Patient`. For the whole suite copy
+  `swift/MoldSignKit/Sources/MoldSignKit/Resources` too (the PDF stamp font is embedded from there).

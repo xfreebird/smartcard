@@ -2,8 +2,10 @@
 <!--
   Tray glyph with the status dot (docs/10 §0.2b, UX-11). Source for scripts/make-icons.py, which recolors it per
   state and taskbar theme. Like GitHub's tray/menu-bar glyph: a solid disc (root `color`, monochrome) with the
-  signature cut out of it (transparent, #signature in the mask), so the taskbar shows through. Only the dot (#dot)
-  carries color (green: a card is connected; gray: none); the knockout ring (#knockout-hole) keeps it readable at 16 px.
+  signature cut out of it (transparent, #signature in the mask), so the taskbar shows through. Only the badge
+  carries color (green: a card can sign; gray: none); its knockout ring keeps it readable at 16 px.
+  The badge's shape says where the card is: a dot (#dot, #knockout-hole) for a reader on this computer, an upright
+  handset (#phone, #knockout-phone) for a paired phone. The script shows one pair and removes the other.
   32-unit grid: 2 units = 1 px at 16 px.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" color="#FFFFFF">
@@ -17,8 +19,13 @@
         <path d="M6 20.5H19"/>
       </g>
       <circle id="knockout-hole" cx="26" cy="26" r="7.5" fill="#000000"/>
+      <rect id="knockout-phone" x="19" y="13" width="14" height="21" rx="4.6" fill="#000000" display="none"/>
     </mask>
   </defs>
   <circle id="glyph" cx="15" cy="15" r="13" fill="currentColor" mask="url(#knockout)"/>
   <circle id="dot" cx="26" cy="26" r="5.5" fill="#4ADE80"/>
+  <g id="phone" display="none">
+    <rect id="phone-body" x="21" y="15" width="10" height="17" rx="2.6" fill="#4ADE80"/>
+    <rect x="23" y="18" width="6" height="10.5" rx="1" fill="#FFFFFF" fill-opacity="0.55"/>
+  </g>
 </svg>

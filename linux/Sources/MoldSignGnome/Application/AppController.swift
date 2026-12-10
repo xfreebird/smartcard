@@ -27,6 +27,24 @@ final class AppController {
     private(set) var lastSigned: [URL] = []
     private(set) var lastError: (message: String, recovery: String)?
 
+    // Phone as the card (PS-12, spec/phone-signer.md): pairing, the Bluetooth link and what the Sign page shows
+    let phone: PhoneSignerComputerController
+    private let phoneStore: any PhoneSignerPeerStoring
+    /// Sign page: the card is on a paired phone. Bluetooth is used only while this holds and the window is open.
+    private(set) var usesPhone = false
+    /// Set by the window (`setWindowVisible`): the app can start, and stay, without one.
+    private var windowVisible = false
+    private var pairingRequested = false
+    private var phoneSession: PhoneSignerComputerSession?
+    private var phoneCancel: PhoneSigningCancel?
+    /// Tests replace the document builder behind the phone's signature.
+    var phoneBatchSigner: ((PhoneSignatureProducer) -> any BatchSigning)?
+    #if MOLDSIGN_DEMO
+    /// Debug screenshots of the phone states without Bluetooth (`MSIGN_DEMO_PHONE`, `MSIGN_DEMO_PAIRING`).
+    private(set) var phonePreview: PhoneSignerPanel?
+    private(set) var pairingPreview: PhoneSignerPairingView?
+    #endif
+
     // Verify
     private let verification = VerificationWorkspace()
     private(set) var verifiedDocuments: [(url: URL, reports: [SignatureReport])] {
@@ -59,9 +77,18 @@ final class AppController {
         StatusLight.from(status: status, cardCount: cards.count, busy: isSigning || bridgeSigning)
     }
 
-    /// docs/10 §0.2b two-state status for the Background portal (UX-11).
+    /// docs/10 §0.2b two-state status for the Background portal (UX-11): the chosen source's, reader or phone.
     var trayStatus: TrayStatus {
-        TrayStatus.from(cards: cards, selected: selectedCard, status: status)
+        guard usesPhone else { return TrayStatus.from(cards: cards, selected: selectedCard, status: status) }
+        return TrayStatus.from(phone: phonePanel, light: signStatusLight, looking: looksForPhone)
+    }
+
+    /// Something is looking for the phone: the window is open, or a preview stands in for it.
+    private var looksForPhone: Bool {
+        #if MOLDSIGN_DEMO
+        if phonePreview != nil { return true }
+        #endif
+        return phone.connection != .off
     }
 
     /// The Background portal identifies an app by its scope, which a demo preview launched from the app shares:
@@ -97,9 +124,15 @@ final class AppController {
          batchSigner: (any BatchSigning)? = nil, documentVerifier: (any DocumentVerifying)? = nil,
          cardData: (any CardDataProviding)? = nil, activityStore: (any ActivityStoring)? = nil,
          settingsStore: any SettingsStoring = JSONSettingsStore(), bridge: any BridgeHosting = BridgeHost(),
+         phoneStore: (any PhoneSignerPeerStoring)? = nil, phoneCentral: (() -> PhoneSignerScanning)? = nil,
          demo: DemoMode? = DemoMode.current) {
         self.demo = demo
         let demoSession = demo != nil
+        // The demo never reads the real key or the paired phones, and never touches Bluetooth.
+        let phoneStore: any PhoneSignerPeerStoring = demoSession ? DemoPhoneStore() : (phoneStore ?? PhoneSignerKeyStore())
+        self.phoneStore = phoneStore
+        phone = PhoneSignerComputerController(store: phoneStore, central: phoneCentral ?? { BlueZCentral() },
+                                              computerName: String(cString: g_get_host_name()), home: { onMain($0) })
         let vault: any PINStoring = demoSession ? DemoPINStore() : vault
         let resolvedActivityStore: any ActivityStoring = activityStore ??
             (demoSession ? MemoryActivityStore() as any ActivityStoring : JSONActivityStore())
@@ -136,15 +169,20 @@ final class AppController {
         readers.onInsertion = { [weak self] in self?.presentWindow?() }
         readers.onSelection = { [weak self] in self?.lastAttemptsLeft = nil }
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
+        phone.onChange = { [weak self] in self?.changed() }
     }
     private let bridge: any BridgeHosting
     private let authorization = BridgeAuthorizationCoordinator()
     private var observers: [Int: () -> Void] = [:]
     private var nextObserver = 0
     private var renderScheduled = false
+    /// Set by `shutdown()`. The views may be gone by then (a closed window destroys its widgets while the page
+    /// objects live on), so nothing is redrawn afterwards, not even a redraw that was already queued.
+    private var stopped = false
 
     private(set) lazy var agentBroker = AgentApprovalBroker(controller: self)
     private let cardQueue = DispatchQueue(label: "md.moldsign.card")
+    private let phoneQueue = DispatchQueue(label: "md.moldsign.phone")
     private let vaultQueue = DispatchQueue(label: "md.moldsign.vault")
     private let verifyQueue = DispatchQueue(label: "md.moldsign.verify")
 
@@ -175,11 +213,12 @@ final class AppController {
     /// Coalesces bursts of changes (progress steps, monitor ticks) into one re-render on the next
     /// main-loop iteration, which also keeps signal handlers from rebuilding the widget that emitted them.
     private func changed() {
-        guard !renderScheduled else { return }
+        guard !stopped, !renderScheduled else { return }
         renderScheduled = true
         onMain { [weak self] in
             guard let self else { return }
             self.renderScheduled = false
+            guard !self.stopped else { return }
             self.observers.keys.sorted().forEach { self.observers[$0]?() }
         }
     }
@@ -198,10 +237,14 @@ final class AppController {
                cards.indices.contains(index) {
                 selectCard(cards[index].reader)
             }
+            phonePreview = PhonePreview.panel(certificate: demo.certificates.sorted { $0.key < $1.key }.first?.value)
+            pairingPreview = PhonePreview.pairing
+            usesPhone = phonePreview != nil
             #endif
             return
         }
         readers.start()
+        setSigningSource(phone: settings.signWithPhone, remember: false)
         if settings.agentApprovalEnabled { setAgentApprovalEnabled(true) }
         agentBroker.start()
         let vault = self.vault
@@ -253,6 +296,10 @@ final class AppController {
     #endif
 
     func shutdown() {
+        stopped = true
+        cancelPhoneSigning()
+        endPhonePairing()
+        phone.setWanted(false)
         agentBroker.stop()
         readers.stop()
         stopBridge()
@@ -297,7 +344,10 @@ final class AppController {
         changed()
     }
 
-    var canSign: Bool { status.canSign && !signItems.isEmpty && !isSigning && !bridgeSigning }
+    var canSign: Bool {
+        guard !signItems.isEmpty, !isSigning, !bridgeSigning else { return false }
+        return usesPhone ? phonePanel.canSign : status.canSign
+    }
 
     /// Signs every queued file with one PIN entry. Wrong PIN: stop, drop the stored PIN, never retry (MAC-05).
     func signAll() { signBatch(signItems) }
@@ -308,6 +358,7 @@ final class AppController {
     }
 
     private func signBatch(_ items: [SignItem]) {
+        if usesPhone { return signWithPhone(items) }
         guard canSign, let card = selectedCard, let cert = card.certificate else { return }
         if isDemo {
             #if MOLDSIGN_DEMO
@@ -357,24 +408,40 @@ final class AppController {
                 }, completed: { [weak self] item, result, stored in
                     onMain {
                         guard let self else { return }
-                        switch result {
-                        case .success(let output):
-                            self.lastSigned.append(output)
-                            if stored { self.setStoredPIN(true, certID: cert.sha1Hex) }
-                            self.signItems.removeAll { $0.id == item.id }
-                            self.log(ActivityItem(kind: .signed, title: output.lastPathComponent,
-                                subtitle: localized(.ui_signed_value, item.format.label), ok: true, filePath: output.path))
-                        case .failure(let error):
-                            if let index = self.signItems.firstIndex(where: { $0.id == item.id }) {
-                                self.signItems[index].error = Self.describe(error).message
-                            }
-                            self.log(ActivityItem(kind: .failed, title: item.url.lastPathComponent,
-                                subtitle: Self.describe(error).message, ok: false, filePath: item.url.path))
-                        }
-                        self.changed()
+                        if stored { self.setStoredPIN(true, certID: cert.sha1Hex) }
+                        self.itemFinished(item, result, describe: Self.describe)
                     }
                 })
             onMain { [weak self] in self?.finishSigning(failure: failure, certID: cert.sha1Hex) }
+        }
+    }
+
+    /// One document of a batch is signed, or failed: the list, the result and the activity log follow.
+    private func itemFinished(_ item: SignItem, _ result: Result<URL, Error>,
+                              describe: (Error) -> (message: String, recovery: String)) {
+        switch result {
+        case .success(let output):
+            lastSigned.append(output)
+            signItems.removeAll { $0.id == item.id }
+            log(ActivityItem(kind: .signed, title: output.lastPathComponent,
+                             subtitle: localized(.ui_signed_value, item.format.label), ok: true, filePath: output.path))
+        case .failure(let error):
+            // Stopped by the owner (here or on the phone): the document simply stays in the list.
+            guard !(error is CancellationError) else { break }
+            if let index = signItems.firstIndex(where: { $0.id == item.id }) {
+                signItems[index].error = describe(error).message
+            }
+            log(ActivityItem(kind: .failed, title: item.url.lastPathComponent,
+                             subtitle: describe(error).message, ok: false, filePath: item.url.path))
+        }
+        changed()
+    }
+
+    private func announceSigned() {
+        if lastSigned.count == 1, let file = lastSigned.first, let toastWithAction {
+            toastWithAction(localized(.ui_document_signed_value, file.lastPathComponent), L10n.text(.ui_show)) { [weak self] in self?.reveal?(file) }
+        } else {
+            toast?(localized(.ui_documents_signed_value, String(lastSigned.count)))
         }
     }
 
@@ -407,11 +474,164 @@ final class AppController {
             toast?(lastError.map { "\($0.message). \($0.recovery)" } ?? L10n.text(.ui_signing_failed))
         } else {
             lastAttemptsLeft = nil
-            if lastSigned.count == 1, let file = lastSigned.first, let toastWithAction {
-                toastWithAction(localized(.ui_document_signed_value, file.lastPathComponent), L10n.text(.ui_show)) { [weak self] in self?.reveal?(file) }
-            } else {
-                toast?(localized(.ui_documents_signed_value, String(lastSigned.count)))
+            announceSigned()
+        }
+        changed()
+    }
+
+    // MARK: - Phone as the card (PS-12)
+
+    /// What the Sign page shows in place of the card wallet while "Phone" is chosen.
+    var phonePanel: PhoneSignerPanel {
+        #if MOLDSIGN_DEMO
+        if let phonePreview { return phonePreview }
+        #endif
+        return PhoneSignerPanel(phone)
+    }
+
+    /// The name on the visible signature of the card that signs next: the reader's, or the phone's.
+    var signingHolder: String { (usesPhone ? phonePanel.certificate : certificate)?.holder ?? "" }
+
+    /// The choice between reader and phone is offered. The demo has no phone (it never uses Bluetooth).
+    var offersPhone: Bool {
+        #if MOLDSIGN_DEMO
+        if phonePreview != nil { return true }
+        #endif
+        return !isDemo
+    }
+
+    /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
+    var signStatusLight: StatusLight {
+        usesPhone ? StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) : statusLight
+    }
+
+    /// "Card reader" or "Phone" on the Sign page; remembered for the next start.
+    func setSigningSource(phone usePhone: Bool, remember: Bool = true) {
+        guard !isDemo, !isSigning, usePhone != usesPhone else { return }
+        usesPhone = usePhone
+        if remember { preferences.update { $0.signWithPhone = usePhone } }
+        lastError = nil
+        applyPhoneWanted()
+        changed()
+    }
+
+    /// The window was closed to the background, or shown again: nothing scans for the phone behind a closed window.
+    func setWindowVisible(_ visible: Bool) {
+        guard visible != windowVisible else { return }
+        windowVisible = visible
+        applyPhoneWanted()
+    }
+
+    private func applyPhoneWanted() {
+        guard !isSigning, !bridgeSigning else { return }   // decided again when the batch or the page's request ends
+        guard usesPhone, windowVisible, !isDemo else { return phone.setWanted(false) }
+        // Nothing is paired: nothing to look for, and no reason to ask the keyring for the key yet.
+        guard !phone.phones.isEmpty else { return phone.setWanted(true) }
+        preparePhoneKey { [weak self] in
+            guard let self, self.usesPhone, self.windowVisible, !self.isSigning else { return }
+            self.phone.setWanted(true)
+        }
+    }
+
+    /// The key that identifies this computer to its phones is in the keyring: fetch it off the main thread
+    /// before Bluetooth or a connection code needs it.
+    private func preparePhoneKey(_ then: @escaping () -> Void) {
+        guard let store = phoneStore as? PhoneSignerKeyPreparing else { return then() }
+        store.prepare(then)
+    }
+
+    /// The pairing dialog opened: show a fresh connection code.
+    func beginPhonePairing() {
+        guard !isDemo else { return }
+        pairingRequested = true
+        preparePhoneKey { [weak self] in
+            guard let self, self.pairingRequested else { return }
+            self.phone.beginPairing()
+        }
+    }
+
+    func endPhonePairing() {
+        pairingRequested = false
+        phone.endPairing()
+    }
+
+    /// What the pairing dialog shows; nil while the code is being prepared.
+    var phonePairing: PhoneSignerPairingView? {
+        #if MOLDSIGN_DEMO
+        if let pairingPreview { return pairingPreview }
+        #endif
+        return PhoneSignerPairingView(phone)
+    }
+
+    func forgetPhone(_ peer: PhoneSignerPeer) {
+        guard !isSigning else { return }
+        phone.forget(peer)
+    }
+
+    /// The phone's owner approves, types the PIN and holds the card there. This computer builds the documents
+    /// for the certificate the phone announced; it never asks for, sees or stores that card's PIN, and a PIN
+    /// saved here for the same card is left alone. A lost link fails the batch and is never retried by itself.
+    private func signWithPhone(_ items: [SignItem]) {
+        guard canSign, let session = phone.liveSession, let cert = phone.certificate else { return }
+        isSigning = true
+        lastError = nil
+        lastSigned = []
+        currentStep = nil
+        for index in signItems.indices where items.contains(where: { $0.id == signItems[index].id }) { signItems[index].error = nil }
+        let cancel = PhoneSigningCancel()
+        phoneCancel = cancel
+        phoneSession = session
+        changed()
+        let producer = PhoneSignatureProducer(
+            service: service, session: session, certificate: cert.der,
+            batch: PhoneSignerBatch(documents: items.map { $0.url.lastPathComponent }),
+            cancelled: { cancel.isSet },
+            stage: { [weak self] stage in onMain { self?.phone.report(stage) } })
+        let batch = phoneBatchSigner?(producer)
+            ?? BatchSigningService(signer: DocumentSigner(producer: producer), vault: NoPINStore())
+        phoneQueue.async { [weak self] in
+            let failure = batch.sign(items, pin: "", remember: false, cert: cert, reader: "",
+                progress: { [weak self] step in
+                    onMain {
+                        // While the phone is asked its own stage is shown; the steps return for the timestamp.
+                        switch step {
+                        case .timestamping, .writing, .done: self?.currentStep = UIStep(step)
+                        default: self?.currentStep = nil
+                        }
+                        self?.changed()
+                    }
+                }, completed: { [weak self] item, result, _ in
+                    onMain { self?.itemFinished(item, result, describe: UserFacingError.describePhone) }
+                })
+            onMain { [weak self] in self?.finishPhoneSigning(failure: failure) }
+        }
+    }
+
+    /// The Sign button reads "Cancel" while the phone is asked.
+    var canCancelSigning: Bool { isSigning && phoneCancel != nil }
+
+    /// Withdraws the request on the phone and sends no further document of the batch.
+    func cancelPhoneSigning() {
+        guard let phoneCancel else { return }
+        phoneCancel.set()
+        phoneSession?.cancelPending()
+    }
+
+    private func finishPhoneSigning(failure: Error?) {
+        isSigning = false
+        currentStep = nil
+        phoneSession = nil
+        phoneCancel = nil
+        phone.report(nil)
+        applyPhoneWanted()   // the window may have been closed meanwhile
+        if let failure {
+            // Stopped here or declined on the phone: nothing to explain.
+            if !(failure is CancellationError) {
+                lastError = UserFacingError.describePhone(failure)
+                toast?(lastError.map { $0.recovery.isEmpty ? $0.message : "\($0.message). \($0.recovery)" } ?? L10n.text(.ui_signing_failed))
             }
+        } else {
+            announceSigned()
         }
         changed()
     }
@@ -550,13 +770,24 @@ final class AppController {
 
     /// A broker request never enters the normal file queue or borrows browser consent.
     /// The exact bytes and certificate are frozen before a fresh preview and approval.
-    func cancelAgentPreview() { cancelStamp?(); cancelStamp = nil }
+    /// Also withdraws a request the phone's owner has not approved yet (PS-13).
+    func cancelAgentPreview() {
+        cancelStamp?(); cancelStamp = nil
+        withdrawAgentPhoneRequest?()
+    }
+    /// Set while an agent's request is on the phone's screen and its owner has not approved it.
+    private var withdrawAgentPhoneRequest: (() -> Void)?
 
     func signAgentPDF(_ pdf: Data, name: String, stagingURL: URL,
                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
                       completion: @escaping (Result<Data, Error>) -> Void) {
         guard !isDemo, !isSigning, !bridgeSigning, let askStamp, let askAgentApproval, authorized() else {
             completion(.failure(AgentSigningError.unavailable)); return
+        }
+        if usesPhone {
+            signAgentPDFWithPhone(pdf, name: name, stagingURL: stagingURL, authorized: authorized,
+                                  willSign: willSign, completion: completion)
+            return
         }
         guard let card = selectedCard, let cert = card.certificate else {
             completion(.failure(AgentSigningError.noCard)); return
@@ -602,7 +833,118 @@ final class AppController {
         }
     }
 
-    enum AgentSigningError: Error { case unavailable, cancelled, noCard }
+    /// "Phone" is chosen (PS-13): the document is shown and approved here as with a reader; the phone then
+    /// asks its owner again and takes the PIN there, so no PIN is asked for, used or deleted on this computer.
+    /// `willSign` is reported once the phone's owner approved. Until then `cancelAgentPreview` withdraws the
+    /// request from the phone; after that its outcome is kept.
+    private func signAgentPDFWithPhone(_ pdf: Data, name: String, stagingURL: URL,
+                                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
+                                       completion: @escaping (Result<Data, Error>) -> Void) {
+        guard let askStamp, let askAgentApproval else {
+            completion(.failure(AgentSigningError.unavailable)); return
+        }
+        // Nothing looks for the phone behind a closed window: open it, so that the phone is found while the
+        // document is reviewed, or by the next request when this one cannot go on.
+        presentWindow?()
+        // The card the phone announced, or the one it had when it was last here.
+        guard let cert = phone.certificate else {
+            completion(.failure(AgentSigningError.noCard)); return
+        }
+        isSigning = true
+        lookForPhoneDuringReview()
+        changed()
+        func finish(_ result: Result<Data, Error>) {
+            self.isSigning = false
+            self.currentStep = nil
+            self.phoneSession = nil
+            self.phoneCancel = nil
+            self.withdrawAgentPhoneRequest = nil
+            self.phone.report(nil)
+            self.applyPhoneWanted()   // the window may have been closed meanwhile
+            self.changed()
+            completion(result)
+        }
+        let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
+        var details = localized(.automation_approve_details, name, cert.holder, hash, certificateHash)
+        if let device = phone.phones.first?.name {
+            details += "\n\n" + localized(.automation_approve_phone, device)
+        }
+        cancelStamp = askStamp(SignItem(url: stagingURL), cert.holder, nil) { [weak self] decision in
+            guard let self else { return }
+            self.cancelStamp = nil
+            guard case .proceed(let placement) = decision, authorized() else {
+                finish(.failure(AgentSigningError.cancelled)); return
+            }
+            askAgentApproval(L10n.text(.automation_approve_title), details, L10n.text(.automation_approve)) { approved in
+                guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
+                // The phone may have gone, or announced another card, while the document was reviewed.
+                guard let session = self.phone.liveSession else {
+                    finish(.failure(AgentSigningError.noCard)); return
+                }
+                guard self.phone.certificate?.der == cert.der else {
+                    finish(.failure(CardError.cardChanged)); return
+                }
+                let cancel = PhoneSigningCancel()
+                self.phoneCancel = cancel
+                self.phoneSession = session
+                self.withdrawAgentPhoneRequest = {
+                    cancel.set()
+                    session.cancelPending()
+                }
+                self.changed()
+                let service = self.service
+                let batch = PhoneSignerBatch(documents: [name])
+                // Runs on the main thread, once: the phone's owner approved, the job can no longer be withdrawn.
+                let approvedOnPhone: () -> Void = { [weak self] in
+                    guard let self, self.withdrawAgentPhoneRequest != nil else { return }
+                    self.withdrawAgentPhoneRequest = nil
+                    willSign()
+                }
+                self.phoneQueue.async {
+                    let result = Result<Data, Error> {
+                        try service.signPDF(pdf, certificateDER: cert.der, appearance: placement) { digestInfo in
+                            if cancel.isSet { throw CancellationError() }
+                            let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
+                                onMain {
+                                    self.phone.report(stage)
+                                    if stage == .waitingForCard || stage == .signing { approvedOnPhone() }
+                                }
+                            }
+                            onMain { approvedOnPhone() }
+                            return signature
+                        }
+                    }
+                    onMain {
+                        switch result {
+                        case .success: finish(result)
+                        case .failure(let error):
+                            switch PhoneSignerAgentFailure(error) {
+                            case .cancelled?: finish(.failure(AgentSigningError.cancelled))
+                            case .code(let code)?: finish(.failure(AgentSigningError.phone(code)))
+                            case nil: finish(result)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// An agent's request waits for its review: look for the phone meanwhile. `applyPhoneWanted` decides
+    /// nothing while a signature is in progress, and decides again from the window when the request ends.
+    private func lookForPhoneDuringReview() {
+        guard !phone.phones.isEmpty else { return }
+        preparePhoneKey { [weak self] in
+            guard let self, self.usesPhone, self.isSigning else { return }
+            self.phone.setWanted(true)
+        }
+    }
+
+    enum AgentSigningError: Error {
+        case unavailable, cancelled, noCard
+        /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
+        case phone(String)
+    }
 
     func setBrowserStampsEnabled(_ on: Bool) {
         preferences.update { $0.browserStampsEnabled = on }; changed()
@@ -733,11 +1075,14 @@ final class AppController {
             guard let self else { return completion(.deny) }
             self.authorize(request, completion: completion)
         }
+        bridge.remoteCard = { [weak self] in try self?.bridgePhoneCard() ?? nil }
         bridge.onSignResult = { [weak self] request, error in
             guard let self else { return }
             self.bridgeSigning = false
+            self.applyPhoneWanted()   // the window may have been closed while the phone was asked
             self.log(Self.bridgeActivity(request, error))
-            guard let error else { return }
+            // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
+            guard let error, !request.remoteCard else { return }
             switch error {
             case CardError.wrongPIN(let remaining): self.forgetRejectedPIN(remaining: remaining, certID: request.certificateSHA1)
             case CardError.pinBlocked: self.forgetRejectedPIN(remaining: 0, certID: request.certificateSHA1)
@@ -746,6 +1091,24 @@ final class AppController {
             }
         }
         bridge.start()
+    }
+
+    /// The phone's card for web pages while "Phone" is chosen (PS-08, spec/phone-signer.md §5). Nil: the
+    /// readers sign. Throws while the phone is chosen but not connected, so a page hears why and no reader's
+    /// card stands in. The phone approves (it is told the site), asks for the PIN and signs: nothing is asked here.
+    private func bridgePhoneCard() throws -> MoldSignServer.RemoteCard? {
+        guard usesPhone, !isDemo else { return nil }
+        guard let session = phone.liveSession, let certificate = phone.certificate else {
+            throw PhoneSignerFailure(.connectionLost)
+        }
+        let card = MoldSignServer.RemoteCard(phone: session, certificate: certificate) { [weak self] stage in
+            onMain { self?.phone.report(stage) }
+        }
+        return MoldSignServer.RemoteCard(certificate: certificate) { [weak self] digestInfo, request, batch in
+            // Busy until the page has its answer: the link is kept even if the window is closed meanwhile.
+            onMain { self?.bridgeSigning = true; self?.changed() }
+            return try card.sign(digestInfo, request, batch)
+        }
     }
 
     private func stopBridge() { authorization.cancel(); cancelStamp?(); cancelStamp = nil; bridge.stop() }
@@ -804,7 +1167,8 @@ final class AppController {
         if let document = request.documentName { what += " · \(document)" }
         if request.batchSession != nil { what = localized(.ui_value_batch, what) }
         guard let error else { return ActivityItem(kind: .bridge, title: host, subtitle: localized(.ui_signed_value, what), ok: true) }
-        return ActivityItem(kind: .failed, title: host, subtitle: localized(.ui_failed_value_value, what, describe(error).message), ok: false)
+        let reason = (request.remoteCard ? UserFacingError.describePhone(error) : describe(error)).message
+        return ActivityItem(kind: .failed, title: host, subtitle: localized(.ui_failed_value_value, what, reason), ok: false)
     }
 
     func recordProtectionOutput(path: String, encrypted: Bool) {

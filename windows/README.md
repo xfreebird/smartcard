@@ -390,6 +390,48 @@ performs no signing actions. `MSIGN_TEST_PREFERENCES` only exists in Debug build
 
 Native validation details and remaining release gates: [Windows correction report](../docs/reports/windows-platform-corrections-2026-10-31.md).
 
+## Phone as the card (PS-10, spec/phone-signer.md)
+
+The Sign page's title row has a **Card reader | Phone** selector. With "Phone" the wallet gives way to `PhonePanel`:
+the card the phone announced (dimmed while the phone is away) or a round symbol, one status line, at most one action.
+Signing sends one DigestInfo per document to the phone; the PIN is typed there and the Sign button reads "Cancel"
+while the phone is asked. The app never asks for, shows or stores that card's PIN; a PIN saved here for the same
+card is left alone.
+
+| File | Role |
+|---|---|
+| `MoldSign.Core/PhoneSigner/*` | C# port of the contract: messages, handshakes, channel, sessions, QR code. Gated by `spec/vectors/phone-signer.json` and `qr-code.json` |
+| `MoldSign.Desktop/PhoneSigner/PhoneSignerComputer.cs`, `PhoneSignerViews.cs`, `PhoneSignerFileStore.cs` | Rules and view models without WinUI (pairing, reconnect, retry delays, what each state shows), tested with a fake central |
+| `MoldSign.App/Services/PhoneSignerCentral.cs` | WinRT radio: advertisement watcher filtered on the service UUID, uncached GATT, CCCD notify, one ATT write with response per piece |
+| `MoldSign.App/Services/UserDataProtection.cs` | DPAPI (current user) around the computer's key file |
+| `Views/PhonePanel.cs`, `Views/PhonePairingDialog.cs`, `Views/QrCodeImage.cs` (app-aware, so outside the design-system `Controls/`) | Panel, connection dialog (QR, three steps, six digits), Settings › Phone for signing |
+
+Bluetooth is used only while "Phone" is chosen and the main window is visible, or while the connection dialog is
+open; the package declares the `bluetooth` device capability. Debug builds render every state without a radio:
+`MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none` and
+`MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off`. With "Phone" chosen the title bar's light describes the
+phone (`PhoneStatusLight`), not the reader.
+
+Outside the Sign page the choice is honoured too (PS-13). The tray badge is a handset and its tooltip names the
+phone; the tray flyout and the Card page show `PhonePanel` where the card wallet is (its own line is the status,
+so the pill beside the title is left out) and hide what belongs to a reader (re-read, the saved-PIN button, the
+re-insert advice). The flyout's Sign button follows `AppState.SourceCanSign`, and the flyout is placed again when
+the panel's size changes. The Card page lives in a dialog, so its "Connect a phone…" raises
+`ConnectPhoneRequested` and Settings opens the connection dialog after closing that one. The preview variables
+above also drive these two surfaces. A local agent's request
+(`McpApprovalBroker`) goes to the phone as well: `AppServices.SignMcpPdfWithPhoneAsync` opens the window (nothing
+looks for the phone behind a closed one), shows the PDF preview, then `PhoneAgentRequest` (Core) sends the digest;
+no consent or PIN dialog opens here. The job is reported as signing once the phone's owner approved and can be
+withdrawn from the phone until then; `PhoneSignerAgentFailure` maps the phone's answers to the broker's codes.
+
+Checked in the Windows 11 ARM64 VM: build, the whole test suite in the desktop session, every preview state, and the
+real connection dialog without an adapter ("This computer has no Bluetooth"). Not yet run against a phone. The
+previews skip `BeginPairing` and the radio, so after changing either press "Connect a phone…" in a real run too.
+PS-13 was checked there as well: the flyout (connected, no phone yet, first opening after start) and the Card page
+(connected, phone away) in the previews; without previews, "Phone" chosen and nothing paired, the Card page's
+"Connect a phone…" closed the cards dialog and opened the connection dialog, and a `prepare_signing` request sent
+through the MCP helper opened the closed window and ended with `NO_CARD`.
+
 ## User demo mode
 
 Settings offers a persistent demo switch in Debug **and Release**. Confirming entry stops the current

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Security.Cryptography.Xml;
 using System.Xml;
 using MoldSign.App.Services;
+using MoldSign.Core.PhoneSigner;
 
 namespace MoldSign.Core.Tests;
 
@@ -427,6 +428,142 @@ public sealed class BridgeHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal(0, _consents);
         Assert.DoesNotContain(sim.Commands, command => command.Length > 1 && command[1] == 0x20);
+    }
+
+    // The card at a paired phone (PS-08, spec/phone-signer.md §5).
+
+    [Fact]
+    public async Task PhoneCardIsTheOnlyCardAPageSeesAndItSignsWithNothingAskedHere()
+    {
+        using var phone = new SigningCoreTests.TestIdentity();
+        var asked = new List<(byte[] DigestInfo, BridgeRemoteRequest Request)>();
+        _server.RemoteCard = () => new BridgeRemoteCard(CertificateSummary.FromDer(phone.Certificate), (digestInfo, request) =>
+        {
+            lock (asked) asked.Add((digestInfo, request));
+            return phone.Sign(digestInfo);
+        });
+        var outcomes = new List<BridgeOutcome>();
+        _server.Completed += (_, outcome) => { lock (outcomes) outcomes.Add(outcome); };
+
+        // The card in the reader is not offered beside the phone's.
+        var listed = await _client.GetStringAsync("/certificates");
+        Assert.Contains(Convert.ToBase64String(phone.Certificate), listed);
+        Assert.DoesNotContain(Convert.ToBase64String(_certificate.RawData), listed);
+
+        const string body = """{"data":"PGRvYz4xPC9kb2M+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded","algorithm":"SHA-1"}""";
+        using var first = await PostAsync(body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var id = Assert.Single(first.Headers.GetValues("sessionId"));
+        using var firstResult = await _client.GetAsync(first.Headers.Location + "?keep_pin_session=1");
+        firstResult.EnsureSuccessStatusCode();
+        using (var result = JsonDocument.Parse(await firstResult.Content.ReadAsStringAsync()))
+        {
+            var xml = Convert.FromBase64String(result.RootElement.GetProperty("base64File").GetString()!);
+            var report = Assert.Single(Validator.ValidateXades(xml, new Dictionary<string, byte[]>()));
+            Assert.True(report.SignatureValid && report.ContentIntact);
+        }
+        // The phone hears the site, a name for the unnamed content and the batch; the digest is the SHA-1 form the
+        // portal's XAdES needs.
+        Assert.Equal(new BridgeRemoteRequest("https://msign.gov.md", "XAdES-BES", id), asked[0].Request);
+        Assert.Equal("3021300906052B0E03021A05000414", Convert.ToHexString(asked[0].DigestInfo.AsSpan(0, 15)));
+
+        // The next document of the portal's batch: the same batch, so the phone asks nothing again.
+        using var second = await _client.PostAsync($"/sign/data?use_pin_session={id}", new StringContent(body, Encoding.UTF8, "application/json"));
+        var secondId = Assert.Single(second.Headers.GetValues("sessionId"));
+        using var secondResult = await _client.GetAsync(second.Headers.Location);
+        secondResult.EnsureSuccessStatusCode();
+        Assert.Equal(id, asked[1].Request.Batch);
+        // That poll did not keep the batch: the document after it starts a new one.
+        using var third = await _client.PostAsync($"/sign/data?use_pin_session={secondId}", new StringContent(body, Encoding.UTF8, "application/json"));
+        using var thirdResult = await _client.GetAsync(third.Headers.Location);
+        thirdResult.EnsureSuccessStatusCode();
+        Assert.Equal(Assert.Single(third.Headers.GetValues("sessionId")), asked[2].Request.Batch);
+
+        // Another origin cannot ride on the batch with a session id it learned.
+        using var foreignRequest = new HttpRequestMessage(HttpMethod.Post, $"/sign/data?use_pin_session={id}");
+        foreignRequest.Headers.Add("Origin", "https://mpass.gov.md");
+        foreignRequest.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        using var foreign = await _client.SendAsync(foreignRequest);
+        using var foreignPoll = new HttpRequestMessage(HttpMethod.Get, foreign.Headers.Location);
+        foreignPoll.Headers.Add("Origin", "https://mpass.gov.md");
+        using var foreignResult = await _client.SendAsync(foreignPoll);
+        foreignResult.EnsureSuccessStatusCode();
+        Assert.NotEqual(id, asked[3].Request.Batch);
+        Assert.Equal("https://mpass.gov.md", asked[3].Request.Origin);
+
+        // Nothing was asked on this computer and no reader was opened (the test transport throws); the app hears
+        // whose card signed.
+        Assert.Equal(0, _consents);
+        Assert.Equal(4, outcomes.Count);
+        Assert.All(outcomes, outcome => Assert.True(outcome.Remote && outcome.Error is null));
+    }
+
+    [Fact]
+    public async Task PhoneThatCannotBeAskedIsNamedAndNoReaderCardStandsIn()
+    {
+        using var phone = new SigningCoreTests.TestIdentity();
+        using var other = new SigningCoreTests.TestIdentity();
+        Exception? unreachable = new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
+        Exception? answer = null;
+        Func<byte[], byte[]> signer = phone.Sign;
+        var asked = 0;
+        _server.RemoteErrorMessage = PhoneBridgeCard.Message;
+        _server.RemoteCard = () => unreachable is { } away ? throw away
+            : new BridgeRemoteCard(CertificateSummary.FromDer(phone.Certificate), (digestInfo, _) =>
+            {
+                Interlocked.Increment(ref asked);
+                return answer is { } failure ? throw failure : signer(digestInfo);
+            });
+        var outcomes = new List<BridgeOutcome>();
+        _server.Completed += (_, outcome) => { lock (outcomes) outcomes.Add(outcome); };
+        const string body = """{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded"}""";
+
+        // The phone is chosen but away: no card is listed, the reader's neither, and a request says why.
+        Assert.DoesNotContain("certificateBase64", await _client.GetStringAsync("/certificates"));
+        using (var away = await PostAsync(body))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, away.StatusCode);
+            Assert.Equal("The phone that holds the card is not connected", Assert.Single(away.Headers.GetValues("error")));
+        }
+        unreachable = null;
+
+        // A PIN mistyped on the phone: the app is told it was the phone's card, so it keeps its own saved PIN.
+        answer = new PhoneSignerException(PhoneSignerFailureCode.WrongPin, 2).ToCardError();
+        using (var created = await PostAsync(body))
+        using (var result = await _client.GetAsync(created.Headers.Location))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            var outcome = Assert.Single(outcomes);
+            Assert.True(outcome.Remote);
+            Assert.Equal(CardErrorKind.WrongPin, Assert.IsType<CardException>(outcome.Error).Kind);
+        }
+        answer = new PhoneSignerException(PhoneSignerFailureCode.Busy);
+        using (var created = await PostAsync(body))
+        using (var result = await _client.GetAsync(created.Headers.Location))
+            Assert.Equal("The phone is busy with another card operation", Assert.Single(result.Headers.GetValues("error")));
+        answer = null;
+
+        // A signature that is not the announced card's never becomes a document.
+        signer = other.Sign;
+        using (var created = await PostAsync(body))
+        using (var result = await _client.GetAsync(created.Headers.Location))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.DoesNotContain("base64File", await result.Content.ReadAsStringAsync());
+        }
+        signer = phone.Sign;
+
+        // The page names the card in the reader, seen before the owner chose the phone: neither card is asked.
+        var before = asked;
+        var readerCard = JsonSerializer.Serialize(new
+        {
+            data = "PGRvYy8+", contentType = "Xml", signFormat = "XAdES-BES",
+            certificate = new { certificateBase64 = Convert.ToBase64String(_certificate.RawData) },
+        });
+        using (var refused = await PostAsync(readerCard))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(before, asked);
+        Assert.Equal(0, _consents);
     }
 
     private Task<HttpResponseMessage> PostAsync(string body) =>

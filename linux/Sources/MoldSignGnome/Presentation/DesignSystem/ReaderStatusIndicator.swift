@@ -13,12 +13,15 @@ struct ReaderStatusIndicator {
         root = hbox(spacing: 8, [dot, text])
     }
 
-    func update(_ status: StatusLight) {
-        setLabel(text, status.text)
-        gtk_widget_set_tooltip_text(text, status.text)
-        for name in ["ready", "reader", "busy", "error"] {
-            setClass(dot, name, status.light.rawValue == name)
+    /// The dot's colour (a `status-dot` style class); none hides the dot. The text always says the same.
+    enum Tone: String, CaseIterable { case ready, reader, busy, error }
+
+    func update(text value: String, tone: Tone?) {
+        setLabel(text, value)
+        gtk_widget_set_tooltip_text(text, value)
+        for each in Tone.allCases {
+            setClass(dot, each.rawValue, each == tone)
         }
-        setVisible(dot, status.light != .idle)
+        setVisible(dot, tone != nil)
     }
 }

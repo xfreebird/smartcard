@@ -30,6 +30,12 @@ public sealed partial class MainWindow : Window
         WindowHelpers.ApplyMica(this);
         WindowHelpers.ResizeMain(this);
         AppWindow.Closing += OnClosing;
+        // The phone signer looks for the phone only while this window is on screen (spec/phone-signer.md §4).
+        AppWindow.Changed += (sender, args) =>
+        {
+            if (args.DidVisibilityChange) App.Current.Services.SetMainWindowVisible(sender.IsVisible);
+        };
+        App.Current.Services.SetMainWindowVisible(AppWindow.IsVisible);
 
         Nav.SelectedItem = Nav.MenuItems[0];
         ContentFrame.Navigate(typeof(SignPage));

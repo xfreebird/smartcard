@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
+using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Tray;
 
@@ -13,6 +14,8 @@ namespace MoldSign.App.Tray;
 public sealed partial class TrayFlyoutWindow : Window
 {
     private DateTime _hiddenByDeactivationAt;
+    /// <summary>Debug screenshots of the phone states (<c>MSIGN_DEMO_PHONE</c>).</summary>
+    private readonly PhonePanelState? _phonePreview = PhonePreview.Panel;
 
     public TrayFlyoutWindow()
     {
@@ -31,10 +34,43 @@ public sealed partial class TrayFlyoutWindow : Window
         {
             if (AppWindow.IsVisible) WindowHelpers.PlaceNearTray(this, Wallet.ExpandedExtraHeight);
         };
+        // Connecting a phone shows a code to scan: that is the Sign page's dialog, not something for a flyout.
+        PhoneCard.ConnectRequested += (_, _) =>
+        {
+            HideFlyout();
+            App.Current.EnsureMainWindow(activate: true).ShowSection("sign");
+        };
+        // The panel has its final height only once it is laid out, and each state of the phone has its own.
+        PhoneCard.SizeChanged += (_, _) =>
+        {
+            if (AppWindow.IsVisible && PhoneCard.Visibility == Visibility.Visible) WindowHelpers.PlaceNearTray(this);
+        };
         State.PropertyChanged += OnStatePropertyChanged;
         Closed += (_, _) => State.PropertyChanged -= OnStatePropertyChanged;
+        UpdateSource();
         UpdateSignButton();
     }
+
+    /// <summary>
+    /// The card area follows the chosen source (PS-13): the readers' wallet, or the phone and its card. The state
+    /// reports every change of the phone through the source's status, so nothing here listens to the phone itself
+    /// (the services, and with them the phone, are replaced when the demo is switched).
+    /// </summary>
+    private void UpdateSource()
+    {
+        var services = App.Current.Services;
+        var phone = _phonePreview is not null || services.UsePhone;
+        Wallet.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
+        PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
+        RereadButton.Visibility = phone ? Visibility.Collapsed : Visibility.Visible; // re-reading is about the readers
+        StatusPill.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;   // the panel's own line says it
+        if (!phone || !AppWindow.IsVisible) return; // drawn again when the flyout opens
+        ShowPhone(services);
+        WindowHelpers.PlaceNearTray(this);
+    }
+
+    private void ShowPhone(AppServices services) =>
+        PhoneCard.Show(_phonePreview ?? PhonePanelState.From(services.Phone), [], State.IsBusy);
 
     private void OnCardSelected(object? sender, string reader) => App.Current.Services.SelectCard(reader);
 
@@ -45,6 +81,7 @@ public sealed partial class TrayFlyoutWindow : Window
         // A new session (demo mode switched on or off) must never show the previous session's result:
         // the hidden flyout would otherwise reopen with "Signing simulated..." in real mode.
         if (e.PropertyName == nameof(AppState.IsDemo)) ClearOutcome();
+        UpdateSource();
         UpdateSignButton();
     }
 
@@ -64,6 +101,8 @@ public sealed partial class TrayFlyoutWindow : Window
     public void ShowFlyout()
     {
         State.PruneMissingFiles(); // recents only list documents that still exist
+        UpdateSource();
+        if (PhoneCard.Visibility == Visibility.Visible) ShowPhone(App.Current.Services); // before the flyout is measured
         // Beyond what fits above the taskbar, the expanded card list scrolls inside the flyout.
         Wallet.MaxExpandedHeight = Math.Max(Wallet.CollapsedHeight,
             WindowHelpers.MaxFlyoutHeight(this) - (WindowHelpers.FlyoutHeight - Wallet.CollapsedHeight));
@@ -136,11 +175,11 @@ public sealed partial class TrayFlyoutWindow : Window
     /// <summary>"Golește lista": empties the recent documents right away (the Activity page keeps the history).</summary>
     private void OnClearRecentClick(object sender, RoutedEventArgs e) => State.ClearRecentDocuments();
 
-    /// <summary>Accent only while enabled (the selected card can sign); default style while disabled.</summary>
+    /// <summary>Accent only while enabled (the chosen source's card can sign); default style while disabled.</summary>
     private void UpdateSignButton()
     {
-        SignButton.IsEnabled = State.CanSign;
-        SignButton.Style = WindowHelpers.ButtonStyle(accent: State.CanSign);
+        SignButton.IsEnabled = State.SourceCanSign;
+        SignButton.Style = WindowHelpers.ButtonStyle(accent: State.SourceCanSign);
     }
 
     private async void OnBridgeToggled(object sender, RoutedEventArgs e)

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
 using MoldSign.App.Controls;
 using MoldSign.Core;
+using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Views;
 
@@ -19,6 +20,11 @@ public sealed partial class SignPage : Page
         SignedResultsTitle.Text = Loc.Get("saved_signed");
         DocumentDrop.FileSelection = new Presentation.DocumentSelectionProvider(App.Current.Services);
         DocumentDrop.FilesChosen += OnFilesChosen;
+        ReaderSource.Text = Loc.Get("phone_source_reader");
+        PhoneSource.Text = Loc.Get("phone_source_phone");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SourceBar, Loc.Get("phone_source_label"));
+        PhoneCard.ConnectRequested += OnConnectPhone;
+        PhoneCard.ForgetRequested += (_, phone) => Services.Phone.Forget(phone);
         Files.CollectionChanged += (_, _) =>
         {
             UpdateDocumentsArea();
@@ -27,10 +33,98 @@ public sealed partial class SignPage : Page
         Loaded += (_, _) =>
         {
             State.PropertyChanged += OnStateChanged;
+            Services.Phone.Changed += UpdateSource;
+            // Fictional cards have no phone to sign on (PS-15).
+            SourceBar.Visibility = Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
+            _settingSource = true;
+            SourceBar.SelectedItem = UsePhone ? PhoneSource : ReaderSource;
+            _settingSource = false;
             UpdateDocumentsArea();
-            UpdateSignButton();
+            UpdateSource();
+            if (PhonePreview.Pairing is { } pairing && !s_pairingPreviewShown)
+            {
+                s_pairingPreviewShown = true;
+                _ = ShowPairingAsync(pairing);
+            }
         };
-        Unloaded += (_, _) => State.PropertyChanged -= OnStateChanged;
+        Unloaded += (_, _) =>
+        {
+            State.PropertyChanged -= OnStateChanged;
+            Services.Phone.Changed -= UpdateSource;
+        };
+    }
+
+    private static bool s_pairingPreviewShown;
+    private readonly PhonePanelState? _phonePreview = PhonePreview.Panel;
+    private bool _settingSource;
+    private bool _pairingOpen;
+    private bool _shownBusy;
+
+    private static AppServices Services => App.Current.Services;
+
+    /// <summary>"Phone" is chosen: the card is on a paired phone, which asks for the PIN itself.</summary>
+    private bool UsePhone => _phonePreview is not null || Services.UsePhone;
+
+    private PhonePanelState PhoneState => _phonePreview ?? PhonePanelState.From(Services.Phone);
+
+    private bool CanSignNow => UsePhone ? _phonePreview is null && PhoneState.CanSign && !State.IsBusy : State.CanSign;
+
+    private void OnSourceChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_settingSource || _phonePreview is not null) return;
+        Services.SetSigningSource(ReferenceEquals(sender.SelectedItem, PhoneSource));
+        UpdateSource();
+    }
+
+    private async void OnConnectPhone(object? sender, EventArgs e) => await ShowPairingAsync(null);
+
+    private async Task ShowPairingAsync(PhonePairingView? preview)
+    {
+        // One ContentDialog at a time per window.
+        if (_pairingOpen || (State.IsBusy && preview is null)) return;
+        _pairingOpen = true;
+        try
+        {
+            await PhonePairingDialog.ShowAsync(this, Services.Phone, preview);
+        }
+        catch (Exception error)
+        {
+            AppLog.Error(error);
+        }
+        finally
+        {
+            _pairingOpen = false;
+        }
+    }
+
+    /// <summary>The card carousel or the phone panel, and the status next to the Sign button.</summary>
+    private void UpdateSource()
+    {
+        var phone = UsePhone;
+        _shownBusy = State.IsBusy;
+        ReaderCards.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
+        PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
+        ReaderStatus.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
+        PhoneStatus.Visibility = phone && !State.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+        SourceBar.IsEnabled = !State.IsBusy;
+        if (phone)
+        {
+            var state = PhoneState;
+            PhoneCard.Show(state, _phonePreview is null ? Services.Phone.Phones : [], State.IsBusy);
+            PhoneStatus.Label = state.Kind switch
+            {
+                PhonePanelKind.Intro => Loc.Get("phone_settings_none"),
+                PhonePanelKind.Searching => Loc.Format("phone_status_searching", state.Phone),
+                PhonePanelKind.ChooseCard => Loc.Get("phone_status_no_card"),
+                PhonePanelKind.Connected => Loc.Format("Light_Ready", state.Certificate?.CommonName ?? state.Phone),
+                PhonePanelKind.BluetoothOff => Loc.Get("phone_bluetooth_off"),
+                PhonePanelKind.BluetoothDenied => Loc.Get("phone_bluetooth_denied"),
+                _ => Loc.Get("phone_bluetooth_missing"),
+            };
+            PhoneStatus.DotBrush = WindowHelpers.ThemeBrush(state.CanSign ? "SuccessBrush" : "WarningBrush");
+            PhoneStatus.DotVisibility = state.Kind is PhonePanelKind.Intro or PhonePanelKind.Searching ? Visibility.Collapsed : Visibility.Visible;
+        }
+        UpdateSignButton();
     }
 
     public ObservableCollection<FileRow> Files { get; } = [];
@@ -39,7 +133,12 @@ public sealed partial class SignPage : Page
 
     public AppState State => AppState.Current;
 
-    private void OnStateChanged(object? sender, PropertyChangedEventArgs e) => UpdateSignButton();
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // The phone panel is rebuilt only when busy flips, not for every progress step.
+        if (UsePhone && _shownBusy != State.IsBusy) UpdateSource();
+        else UpdateSignButton();
+    }
 
     private void OnFilesChosen(object? sender, IReadOnlyList<string> paths)
         => QueueFiles(paths);
@@ -99,6 +198,12 @@ public sealed partial class SignPage : Page
 
     private async void OnSignClick(object sender, RoutedEventArgs e)
     {
+        // While the phone is asked, the same button takes the request back.
+        if (UsePhone && State.IsBusy)
+        {
+            Services.CancelPhoneSigning();
+            return;
+        }
         await SignRowsAsync(Files.ToArray());
     }
 
@@ -110,7 +215,7 @@ public sealed partial class SignPage : Page
 
     private async Task SignRowsAsync(IReadOnlyList<FileRow> rows)
     {
-        if (rows.Count == 0 || !State.CanSign) return;
+        if (rows.Count == 0 || !CanSignNow) return;
         foreach (var row in rows) row.Error = "";
         var packaging = PackagingButtons.SelectedIndex == 1 ? XadesPackaging.Enveloping : XadesPackaging.Detached;
         var outcome = await App.Current.Services.SignDocumentsAsync(
@@ -176,7 +281,14 @@ public sealed partial class SignPage : Page
     /// </summary>
     private void UpdateSignButton()
     {
-        var enabled = Files.Count > 0 && State.CanSign;
+        if (UsePhone && State.IsBusy && _phonePreview is null)
+        {
+            SignButton.IsEnabled = true;
+            SignButton.Style = WindowHelpers.ButtonStyle(accent: false);
+            SignButton.Content = Loc.Get("Action_Cancel");
+            return;
+        }
+        var enabled = Files.Count > 0 && CanSignNow;
         SignButton.IsEnabled = enabled;
         SignButton.Style = WindowHelpers.ButtonStyle(accent: enabled);
         SignButton.Content = Files.Count switch

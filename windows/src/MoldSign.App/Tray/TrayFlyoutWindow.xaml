@@ -2,7 +2,8 @@
 <!--
   Tray flyout (docs/10 §4.6, §0.2): mirrors the macOS popover (§4.1) with Fluent styling and an acrylic backdrop.
   The card wallet sits on top (the selector itself), the status light text under the title, then the accent Sign
-  button, recent activity (what, not when), the browser connection and the window/quit rows. No drop zone: the
+  button, recent activity (what, not when), the browser connection and the window/quit rows. While "Phone" is chosen
+  (PS-13) the phone and its card stand in the wallet's place and their own line is the status. No drop zone: the
   flyout hides as soon as Explorer gets focus, so a drag can never reach it.
 -->
 <Window
@@ -11,6 +12,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MoldSign.App.Controls"
     xmlns:services="using:MoldSign.App.Services"
+    xmlns:views="using:MoldSign.App.Views"
     Title="eSemnBun">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -35,11 +37,12 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource MsHeadlineTextStyle}" Text="eSemnBun" />
-                <controls:StatusLightPill Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" />
+                <controls:StatusLightPill x:Name="StatusPill" Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" />
                 <TextBlock Text="{x:Bind State.DemoDisclaimer, Mode=OneWay}" MaxWidth="260" TextWrapping="Wrap"
                     Style="{StaticResource MsCaptionTextStyle}" Visibility="{x:Bind State.DemoVisibility, Mode=OneWay}" />
             </StackPanel>
             <Button
+                x:Name="RereadButton"
                 x:Uid="FlyoutReread"
                 Grid.Column="1"
                 AutomationProperties.Name="Recitește cardul"
@@ -61,6 +64,8 @@
 
         <!-- Card wallet: the inserted cards are the selector (docs/10 §0.2) -->
         <controls:CardWallet Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" x:Name="Wallet" Grid.Row="1" IsCompact="True" />
+        <!-- "Phone" is chosen: the phone and its card stand where the readers' cards are. -->
+        <views:PhonePanel x:Name="PhoneCard" Grid.Row="1" Visibility="Collapsed" />
 
         <Grid Grid.Row="2" ColumnSpacing="8">
             <Grid.ColumnDefinitions>

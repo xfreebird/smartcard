@@ -1,0 +1,510 @@
+import Foundation
+
+extension PhoneSigner {
+    /// A stranger's phone must not hold the computer's attention: handshakes are short.
+    public static let handshakeTimeout: TimeInterval = 10
+    /// Approval, PIN and the card take the owner a while, but not forever.
+    public static let requestTimeout: TimeInterval = 180
+    /// How long the computer waits for the owner to confirm a new phone.
+    public static let pairingConfirmationTimeout: TimeInterval = 120
+}
+
+/// Sends messages one at a time in the order they were queued, so record counters stay in step when a
+/// progress update and a result are produced on different tasks.
+final class PhoneSignerOutbox: @unchecked Sendable {
+    private let continuation: AsyncStream<PhoneSignerMessage>.Continuation
+    private let pump: Task<Void, Never>
+
+    init(link: PhoneSignerLink, channel: PhoneSignerChannel) {
+        let (stream, continuation) = AsyncStream<PhoneSignerMessage>.makeStream()
+        self.continuation = continuation
+        pump = Task {
+            for await message in stream {
+                do { try await link.send(channel.seal(message)) }
+                catch { link.close(); return }
+            }
+        }
+    }
+
+    func send(_ message: PhoneSignerMessage) { continuation.yield(message) }
+
+    /// Lets queued messages go out, then stops.
+    func finish() async {
+        continuation.finish()
+        await pump.value
+    }
+}
+
+// MARK: - Computer
+
+/// The computer's end of one authenticated link to a paired phone.
+public final class PhoneSignerComputerSession: @unchecked Sendable {
+    private typealias Pending = (id: String, continuation: CheckedContinuation<(signature: Data, certificate: Data), Error>,
+                                 progress: @Sendable (PhoneSignerStage) -> Void)
+
+    public let phoneKey: Data
+    private let link: PhoneSignerLink
+    private let channel: PhoneSignerChannel
+    private let outbox: PhoneSignerOutbox
+    private let lock = NSLock()
+    private var name: String
+    private var announced: Data?
+    private var pending: Pending?
+    /// Requests cancelled before they were registered; they must not start afterwards.
+    private var withdrawn: Set<String> = []
+    private var closed = false
+    private var identityChanged: (@Sendable (Data?) -> Void)?
+    private var ended: (@Sendable () -> Void)?
+
+    /// The phone's name as it last announced it.
+    public var phoneName: String { lock.withLock { name } }
+    /// The certificate of the card the phone signs with, as last announced (nil: none chosen there).
+    public var certificate: Data? { lock.withLock { announced } }
+    public var isOpen: Bool { lock.withLock { !closed } }
+
+    private init(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data, name: String, certificate: Data?) {
+        self.link = link
+        self.channel = channel
+        self.phoneKey = phoneKey
+        self.name = name
+        announced = certificate
+        outbox = PhoneSignerOutbox(link: link, channel: channel)
+    }
+
+    /// Authenticates `phone` over a fresh link and learns which card it signs with.
+    public static func open(link: PhoneSignerLink, identity: PhoneSignerIdentityKey, phone: PhoneSignerPeer,
+                            computerName: String) async throws -> PhoneSignerComputerSession {
+        try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) {
+            let handshake = try PhoneSignerComputerHandshake(identity: identity, phoneKey: phone.key)
+            try await link.send(handshake.offer)
+            let channel = try handshake.finish(answer: try await link.receive())
+            return try await greet(link: link, channel: channel, phoneKey: phone.key, computerName: computerName)
+        }
+    }
+
+    /// Pairs with the phone that scanned `pairing`'s code. `showCode` puts the connection code on the
+    /// computer's screen (again, with the tries left, after a wrong one); the pairing completes only when
+    /// the owner typed that code on the phone. Closing `link` withdraws it. A caller that gets an error
+    /// after `showCode` ran must not reuse `pairing`: one scanned code allows one set of tries.
+    public static func pair(link: PhoneSignerLink, pairing: PhoneSignerComputerPairing, computerName: String,
+                            showCode: @Sendable (_ phoneName: String, _ code: String, _ attemptsLeft: Int?) async -> Void
+    ) async throws -> PhoneSignerComputerSession {
+        let answer = try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) {
+            try await link.send(pairing.offer)
+            return try pairing.finish(answer: try await link.receive())
+        }
+        let channel = answer.channel
+        await showCode(answer.phoneName, answer.code, nil)
+        try await link.send(channel.seal(.pair(name: computerName)))
+        var attemptsLeft = PhoneSigner.pairingCodeAttempts
+        while true {
+            let typed = try await phoneSignerDeadline(PhoneSigner.pairingConfirmationTimeout, closing: link) { () -> String in
+                switch try channel.open(try await link.receive()) {
+                case .pairingCode(let typed): return typed
+                case .failure(_, let failure): throw failure   // the owner gave up on the phone
+                default: throw PhoneSignerHandshakeFailure.malformed
+                }
+            }
+            if typed == answer.code { break }
+            attemptsLeft -= 1
+            try await link.send(channel.seal(.failure(id: "pair", failure: PhoneSignerFailure(.wrongCode, attemptsLeft: attemptsLeft))))
+            guard attemptsLeft > 0 else {
+                link.close()
+                throw PhoneSignerFailure(.wrongCode, attemptsLeft: 0)
+            }
+            await showCode(answer.phoneName, answer.code, attemptsLeft)
+        }
+        return try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) {
+            try await link.send(channel.seal(.paired(nonce: answer.nonce)))
+            guard case .paired(nonce: nil) = try channel.open(try await link.receive()) else {
+                throw PhoneSignerHandshakeFailure.malformed
+            }
+            return try await greet(link: link, channel: channel, phoneKey: answer.phoneKey, computerName: computerName)
+        }
+    }
+
+    private static func greet(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data,
+                              computerName: String) async throws -> PhoneSignerComputerSession {
+        try await link.send(channel.seal(.hello(name: computerName, version: PhoneSigner.protocolVersion)))
+        switch try channel.open(try await link.receive()) {
+        case .identity(let certificate, let name):
+            let session = PhoneSignerComputerSession(link: link, channel: channel, phoneKey: phoneKey, name: name,
+                                                     certificate: certificate)
+            Task { await session.listen() }
+            return session
+        case .failure(_, let failure):
+            throw failure
+        default:
+            throw PhoneSignerHandshakeFailure.malformed
+        }
+    }
+
+    /// `identityChanged`: the phone switched to another card (or to none). `ended`: the link is gone.
+    public func observe(identityChanged: @escaping @Sendable (Data?) -> Void, ended: @escaping @Sendable () -> Void) {
+        let alreadyClosed: Bool = lock.withLock {
+            self.identityChanged = identityChanged
+            self.ended = ended
+            return closed
+        }
+        if alreadyClosed { ended() }
+    }
+
+    /// Asks the phone for one signature and returns it only after checking it against `certificateDER`.
+    /// Cancelling the task tells the phone to stop; a card conversation already under way still finishes there.
+    public func sign(_ request: PhoneSignerSignRequest, certificateDER: Data,
+                     progress: @escaping @Sendable (PhoneSignerStage) -> Void = { _ in }) async throws -> Data {
+        // A request that cannot be encoded must fail here, not take the link down when it is sent.
+        guard request.isWellFormed, certificateDER.sha256().hexString.lowercased() == request.certificateSHA256,
+              (try? PhoneSignerMessage.sign(request).encoded()) != nil else {
+            throw PhoneSignerFailure(.invalidRequest)
+        }
+        let watchdog = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(PhoneSigner.requestTimeout * 1_000_000_000))
+            if !Task.isCancelled { self?.abandon(request.id, PhoneSignerFailure(.cancelled)) }
+        }
+        defer { watchdog.cancel() }
+        let result = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(signature: Data, certificate: Data), Error>) in
+                lock.lock()
+                if withdrawn.remove(request.id) != nil {
+                    lock.unlock()
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                if closed || pending != nil {
+                    let failure = PhoneSignerFailure(closed ? .connectionLost : .busy)
+                    lock.unlock()
+                    continuation.resume(throwing: failure)
+                    return
+                }
+                pending = (request.id, continuation, progress)
+                lock.unlock()
+                outbox.send(.sign(request))
+            }
+        } onCancel: {
+            self.abandon(request.id, CancellationError(), rememberIfEarly: true)
+        }
+        guard result.certificate == certificateDER else { throw PhoneSignerFailure(.cardChanged) }
+        guard PhoneSignerDigestPolicy.verify(signature: result.signature, digestInfo: request.digestInfo,
+                                             certificateDER: certificateDER) else { throw PhoneSignerFailure(.cardError) }
+        return result.signature
+    }
+
+    /// Synchronous form for the core's signing closures (PAdES/XAdES builders are blocking). Never call
+    /// it on the main thread. `cancelPending` from another thread makes it throw `CancellationError`.
+    public func signAndWait(_ request: PhoneSignerSignRequest, certificateDER: Data,
+                            progress: @escaping @Sendable (PhoneSignerStage) -> Void = { _ in }) throws -> Data {
+        final class Outcome: @unchecked Sendable { var value: Result<Data, Error> = .failure(CancellationError()) }
+        let outcome = Outcome()
+        let done = DispatchSemaphore(value: 0)
+        Task {
+            do { outcome.value = .success(try await self.sign(request, certificateDER: certificateDER, progress: progress)) }
+            catch { outcome.value = .failure(error) }
+            done.signal()
+        }
+        done.wait()
+        return try outcome.value.get()
+    }
+
+    /// Withdraws the request in flight, if any: the phone is told to stop and the waiting caller throws.
+    public func cancelPending() {
+        guard let id = lock.withLock({ pending?.id }) else { return }
+        abandon(id, CancellationError())
+    }
+
+    public func close() { finish() }
+
+    /// Stops waiting for `id` locally and tells the phone.
+    private func abandon(_ id: String, _ error: Error, rememberIfEarly: Bool = false) {
+        guard let waiting = take(id) else {
+            if rememberIfEarly { lock.withLock { _ = withdrawn.insert(id) } }
+            return
+        }
+        outbox.send(.cancel(id: id))
+        waiting.continuation.resume(throwing: error)
+    }
+
+    private func take(_ id: String) -> Pending? {
+        lock.withLock {
+            guard let current = pending, current.id == id else { return nil }
+            pending = nil
+            return current
+        }
+    }
+
+    private func listen() async {
+        do {
+            while true {
+                switch try channel.open(try await link.receive()) {
+                case .identity(let certificate, let name):
+                    let changed: (@Sendable (Data?) -> Void)? = lock.withLock {
+                        self.name = name
+                        announced = certificate
+                        return identityChanged
+                    }
+                    changed?(certificate)
+                case .progress(let id, let stage):
+                    let report: (@Sendable (PhoneSignerStage) -> Void)? = lock.withLock { pending?.id == id ? pending?.progress : nil }
+                    report?(stage)
+                case .signature(let id, let signature, let certificate):
+                    take(id)?.continuation.resume(returning: (signature, certificate))
+                case .failure(let id, let failure):
+                    take(id)?.continuation.resume(throwing: failure.cardError)
+                default:
+                    break
+                }
+            }
+        } catch {
+            finish()
+        }
+    }
+
+    private func finish() {
+        let (waiting, notify): (Pending?, (@Sendable () -> Void)?) = lock.withLock {
+            guard !closed else { return (nil, nil) }
+            closed = true
+            let current = pending
+            pending = nil
+            return (current, ended)
+        }
+        link.close()
+        // The phone may still complete the card conversation; its result is lost with the link.
+        waiting?.continuation.resume(throwing: PhoneSignerFailure(.connectionLost))
+        notify?()
+    }
+}
+
+// MARK: - Phone
+
+/// What the phone app supplies: its identity, and the approval + PIN + card flow for one request.
+public struct PhoneSignerPhoneHost: Sendable {
+    public var phoneName: String
+    /// Public certificate of the card this phone signs with, or nil when none is chosen.
+    public var certificate: @Sendable () async -> Data?
+    /// Runs approval, PIN and the card for one request and returns the card's signature. Throws
+    /// `PhoneSignerFailure` or a `CardError`. Cancelling the task withdraws a request that has not
+    /// reached the card yet.
+    public var sign: @Sendable (_ request: PhoneSignerSignRequest, _ computer: PhoneSignerPeer,
+                                _ progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data
+    /// Pairing: the computer shows a connection code; ask the owner to type it. `attemptsLeft` is nil
+    /// the first time and the tries left after a wrong code. Nil: the owner gave up. It must return
+    /// (nil) when its task is cancelled, which happens when the computer goes away meanwhile.
+    public var pairingCode: @Sendable (_ computer: PhoneSignerPeer, _ attemptsLeft: Int?) async -> String?
+    /// A computer completed pairing with the scanned code and the typed one: store it.
+    public var paired: @Sendable (PhoneSignerPeer) async -> Void
+    /// A paired computer proved its key (`peer`) or the link ended (nil). Drives the status line only.
+    public var connected: @Sendable (PhoneSignerPeer?) -> Void
+    /// Yields whenever the phone signs with another card (or none): the connected computer is told at
+    /// once, over the link it already has.
+    public var identityChanges: @Sendable () -> AsyncStream<Void>
+
+    public init(phoneName: String, certificate: @escaping @Sendable () async -> Data?,
+                sign: @escaping @Sendable (PhoneSignerSignRequest, PhoneSignerPeer,
+                                           @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data,
+                pairingCode: @escaping @Sendable (PhoneSignerPeer, Int?) async -> String? = { _, _ in nil },
+                paired: @escaping @Sendable (PhoneSignerPeer) async -> Void = { _ in },
+                connected: @escaping @Sendable (PhoneSignerPeer?) -> Void = { _ in },
+                identityChanges: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } }) {
+        self.phoneName = phoneName
+        self.certificate = certificate
+        self.sign = sign
+        self.pairingCode = pairingCode
+        self.paired = paired
+        self.connected = connected
+        self.identityChanges = identityChanges
+    }
+}
+
+/// The phone's end of one link. It answers only computers it is paired with (or the one whose code was
+/// just scanned), signs one request at a time and never acts before the computer has proven its key.
+public enum PhoneSignerPhoneSession {
+    private final class Active: @unchecked Sendable {
+        private let lock = NSLock()
+        private var id: String?
+        private var task: Task<Void, Never>?
+        func begin(_ request: String) -> Bool {
+            lock.withLock {
+                guard id == nil else { return false }
+                id = request
+                return true
+            }
+        }
+        func attach(_ work: Task<Void, Never>, to request: String) { lock.withLock { if id == request { task = work } } }
+        func end(_ request: String) { lock.withLock { if id == request { id = nil; task = nil } } }
+        func cancel(_ request: String?) {
+            let work: Task<Void, Never>? = lock.withLock { request == nil || request == id ? task : nil }
+            work?.cancel()
+        }
+    }
+
+    /// Serves `link` until it ends. `pairing` is the code the owner just scanned and accepted, if any.
+    /// Returns normally when the computer goes away; throws when the link had to be refused.
+    public static func serve(link: PhoneSignerLink, identity: PhoneSignerIdentityKey, computers: [PhoneSignerPeer],
+                             pairing: PhoneSignerPairingOffer? = nil, host: PhoneSignerPhoneHost) async throws {
+        defer { link.close() }
+        let opened: (channel: PhoneSignerChannel, computer: PhoneSignerPeer, check: PhoneSignerPairingCheck?)
+        do {
+            opened = try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) {
+                let first = try await link.receive()
+                if PhoneSignerPhoneHandshake.isPairingOffer(first) {
+                    guard let pairing else { throw PhoneSignerHandshakeFailure.unknownPeer }
+                    let reply = try PhoneSignerPhoneHandshake.answerPairing(
+                        offer: first, identity: identity, pairing: pairing, phoneName: host.phoneName)
+                    try await link.send(reply.answer)
+                    return (reply.channel, PhoneSignerPeer(key: pairing.computerKey, name: pairing.computerName), reply.check)
+                }
+                let reply = try PhoneSignerPhoneHandshake.answer(offer: first, identity: identity,
+                                                                 computers: computers.map(\.key))
+                try await link.send(reply.answer)
+                let known = computers.first { $0.key == reply.computer } ?? PhoneSignerPeer(key: reply.computer, name: "-")
+                return (reply.channel, known, nil)
+            }
+        } catch let failure as PhoneSignerHandshakeFailure {
+            // A phone cannot drop a Bluetooth central; tell an unknown computer to leave instead.
+            try? await link.send(Data([PhoneSignerRecordType.reject.rawValue]))
+            throw failure
+        }
+
+        let channel = opened.channel
+        var computer = opened.computer
+        let outbox = PhoneSignerOutbox(link: link, channel: channel)
+        let active = Active()
+        var proven = false
+        var announcer: Task<Void, Never>?
+        defer {
+            active.cancel(nil)
+            announcer?.cancel()
+            if proven { host.connected(nil) }
+        }
+        do {
+            if let check = opened.check {
+                // A pairing link: nothing else is answered until the owner typed the computer's code.
+                guard try await pair(link: link, channel: channel, outbox: outbox, check: check, computer: &computer,
+                                     host: host) else { return }
+            }
+            while true {
+                let message = try channel.open(try await link.receive())
+                switch message {
+                case .hello(let name, let version):
+                    guard version == PhoneSigner.protocolVersion else {
+                        outbox.send(.failure(id: "hello", failure: PhoneSignerFailure(.unsupported)))
+                        await outbox.finish()
+                        return
+                    }
+                    computer.name = name
+                    proven = true
+                    host.connected(computer)
+                    outbox.send(.identity(certificate: await host.certificate(), name: host.phoneName))
+                    if announcer == nil {
+                        announcer = Task {
+                            for await _ in host.identityChanges() {
+                                outbox.send(.identity(certificate: await host.certificate(), name: host.phoneName))
+                            }
+                        }
+                    }
+                case .sign(let request):
+                    guard proven else { throw PhoneSignerHandshakeFailure.malformed }
+                    guard request.isWellFormed else {
+                        outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(.invalidRequest)))
+                        continue
+                    }
+                    guard active.begin(request.id) else {
+                        outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(.busy)))
+                        continue
+                    }
+                    let requester = computer
+                    let work = Task {
+                        defer { active.end(request.id) }
+                        do {
+                            guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
+                            guard certificate.sha256().hexString.lowercased() == request.certificateSHA256 else {
+                                throw PhoneSignerFailure(.cardChanged)
+                            }
+                            outbox.send(.progress(id: request.id, stage: .waitingForApproval))
+                            let signature = try await host.sign(request, requester) { stage in
+                                outbox.send(.progress(id: request.id, stage: stage))
+                            }
+                            // Never hand over bytes that are not this card's signature of this digest.
+                            guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: request.digestInfo,
+                                                                 certificateDER: certificate) else {
+                                throw PhoneSignerFailure(.cardError)
+                            }
+                            outbox.send(.signature(id: request.id, signature: signature, certificate: certificate))
+                        } catch {
+                            outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(cardError: error)))
+                        }
+                    }
+                    active.attach(work, to: request.id)
+                case .cancel(let id):
+                    active.cancel(id)
+                default:
+                    break
+                }
+            }
+        } catch PhoneSignerLinkFailure.closed {
+            return
+        }
+    }
+
+    private enum CodeEntry: Sendable { case typed(String?), linkEnded }
+
+    /// The code step of pairing. True when the computer is stored and the link goes on as a session;
+    /// false when the owner gave up or ran out of tries.
+    private static func pair(link: PhoneSignerLink, channel: PhoneSignerChannel, outbox: PhoneSignerOutbox,
+                             check: PhoneSignerPairingCheck, computer: inout PhoneSignerPeer,
+                             host: PhoneSignerPhoneHost) async throws -> Bool {
+        // This message opened with keys bound to the scanned secret: it is the computer whose code was scanned.
+        let name = try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) { () -> String in
+            guard case .pair(let name) = try channel.open(try await link.receive()) else {
+                throw PhoneSignerHandshakeFailure.malformed
+            }
+            return name
+        }
+        computer.name = name
+        let asking = computer
+        var attemptsLeft: Int?
+        while true {
+            // While the owner types, the computer sends nothing: a record or the end of the link stops the asking.
+            let tries = attemptsLeft
+            let entry = await withTaskGroup(of: CodeEntry.self) { group -> CodeEntry in
+                group.addTask { .typed(await host.pairingCode(asking, tries)) }
+                group.addTask {
+                    _ = try? await link.receive()
+                    return Task.isCancelled ? .typed(nil) : .linkEnded
+                }
+                let first = await group.next() ?? .linkEnded
+                group.cancelAll()
+                return first
+            }
+            guard case .typed(let typed) = entry else {
+                link.close()
+                throw PhoneSignerLinkFailure.closed
+            }
+            guard let typed else {
+                outbox.send(.failure(id: "pair", failure: PhoneSignerFailure(.cancelled)))
+                await outbox.finish()
+                return false
+            }
+            outbox.send(.pairingCode(typed))
+            let reply = try await phoneSignerDeadline(PhoneSigner.handshakeTimeout, closing: link) {
+                try channel.open(try await link.receive())
+            }
+            switch reply {
+            case .paired(let nonce?):
+                // The computer says the digits are right; they must also be the ones it committed to.
+                guard check.accepts(code: typed, nonce: nonce) else { throw PhoneSignerHandshakeFailure.authenticationFailed }
+                await host.paired(computer)
+                outbox.send(.paired(nonce: nil))
+                return true
+            case .failure(_, let failure) where failure.code == .wrongCode:
+                guard let left = failure.attemptsLeft, left > 0 else {
+                    _ = await host.pairingCode(asking, 0)   // lets the owner see that the tries are used up
+                    return false
+                }
+                attemptsLeft = left
+            default:
+                throw PhoneSignerHandshakeFailure.malformed
+            }
+        }
+    }
+}

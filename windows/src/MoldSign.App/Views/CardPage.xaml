@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Card (docs/10 §4.2 + §0.2): the large card wallet (pick the card that signs), the selected card's certificate
-  details, "Recitește cardul" in the toolbar, remember-PIN toggles and troubleshooting.
+  details, "Recitește cardul" in the toolbar, remember-PIN toggles and troubleshooting. While "Phone" is chosen
+  (PS-13) the phone and its card stand in the wallet's place and what belongs to a reader is hidden.
 -->
 <Page
     x:Class="MoldSign.App.Views.CardPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:MoldSign.App.Controls">
+    xmlns:controls="using:MoldSign.App.Controls"
+    xmlns:views="using:MoldSign.App.Views">
 
     <ScrollViewer x:Name="CardScroll"
                   AutomationProperties.AutomationId="CardScroll"
@@ -28,9 +30,10 @@
                         x:Uid="CardPageTitle"
                         Style="{StaticResource MsTitleTextStyle}"
                         Text="Card" />
-                    <controls:StatusLightPill Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" />
+                    <controls:StatusLightPill x:Name="StatusPill" Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" />
                 </StackPanel>
                 <Button
+                    x:Name="RereadButton"
                     Grid.Column="1"
                     VerticalAlignment="Top"
                     Click="OnRereadClick">
@@ -41,7 +44,8 @@
                 </Button>
             </Grid>
 
-            <controls:CardWallet Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" IsCompact="False" />
+            <controls:CardWallet x:Name="Wallet" Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" IsCompact="False" />
+            <views:PhonePanel x:Name="PhoneCard" Visibility="Collapsed" />
 
             <Border x:Name="CertificateProperties" Visibility="Collapsed" Style="{StaticResource MsCardBorderStyle}">
                 <Grid ColumnSpacing="16" RowSpacing="8">
@@ -67,7 +71,7 @@
                     <TextBlock x:Name="SerialText" TextWrapping="Wrap" Grid.Row="3" Grid.Column="1" IsTextSelectionEnabled="True" />
                     <TextBlock x:Uid="CardSha1" Grid.Row="4" Style="{StaticResource MsCaptionTextStyle}" Text="SHA-1" />
                     <TextBlock x:Name="Sha1Text" TextWrapping="Wrap" Grid.Row="4" Grid.Column="1" IsTextSelectionEnabled="True" />
-                    <TextBlock x:Uid="CardReader" Grid.Row="5" Style="{StaticResource MsCaptionTextStyle}" Text="Cititor" />
+                    <TextBlock x:Name="ReaderLabel" x:Uid="CardReader" Grid.Row="5" Style="{StaticResource MsCaptionTextStyle}" Text="Cititor" />
                     <TextBlock x:Name="ReaderText" TextWrapping="Wrap" Grid.Row="5" Grid.Column="1" IsTextSelectionEnabled="True" />
                 </Grid>
             </Border>
@@ -80,16 +84,29 @@
                 <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="ForgetPinLabel" /></StackPanel>
             </Button>
 
+            <!-- The PIN of the phone's card is typed on the phone: nothing to save or forget here. -->
+            <StackPanel x:Name="PhonePinNote" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                <FontIcon FontSize="16" Glyph="&#xE8EA;" VerticalAlignment="Top" />
+                <TextBlock
+                    x:Name="PhonePinText"
+                    AutomationProperties.AutomationId="CardPhonePin"
+                    MaxWidth="520"
+                    Style="{StaticResource MsCaptionTextStyle}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
             <InfoBar
                 x:Name="Result"
                 IsClosable="True"
                 IsOpen="False" />
 
             <TextBlock
+                x:Name="TipsHeader"
                 x:Uid="CardTipsHeader"
                 Style="{StaticResource MsSectionHeaderTextStyle}"
                 Text="DACĂ CARDUL NU RĂSPUNDE" />
             <TextBlock
+                x:Name="TipsText"
                 AutomationProperties.AutomationId="CardTips"
                 x:Uid="CardTips"
                 Style="{StaticResource MsCaptionTextStyle}"

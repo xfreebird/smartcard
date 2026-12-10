@@ -94,6 +94,34 @@ final class MainWindow {
         onSignal(stack, "notify::visible-child-name") { _ in
             setVisible(bookmarkMenu, adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } == "browser")
         }
+        // Where the card is: in a reader, or on a paired phone (PS-12). A window-level choice, so it sits in the
+        // header bar; it concerns signing only, so it shows on the Sign page.
+        let readerSource = Self.sourceToggle("auth-smartcard-symbolic", L10n.text(.phone_source_reader))
+        let phoneSource = Self.sourceToggle("phone-symbolic", L10n.text(.phone_source_phone))
+        gtk_toggle_button_set_group(phoneSource.button.cast(), readerSource.button.cast())
+        let source = hbox(classes: ["linked", "source-switch"], [readerSource.button, phoneSource.button])
+        setAccessibleLabel(source, L10n.text(.phone_source_label))
+        gtk_widget_set_margin_end(source, 12)   // apart from the view switcher at the default width
+        adw_header_bar_pack_start(header.opaque, source)
+        let sourceLabels = [readerSource.label, phoneSource.label]
+        var syncingSource = false
+        let syncSource = {
+            syncingSource = true
+            gtk_toggle_button_set_active((controller.usesPhone ? phoneSource : readerSource).button.cast(), 1)
+            syncingSource = false
+            setSensitive(source, !controller.isSigning)
+            let page = adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } ?? "sign"
+            setVisible(source, controller.offersPhone && page == "sign")
+        }
+        onSignal(phoneSource.button, "toggled") {
+            guard !syncingSource else { return }
+            controller.setSigningSource(phone: gtk_toggle_button_get_active(phoneSource.button.cast()) != 0)
+            syncSource()   // a refused change (signing in progress) snaps back
+        }
+        onSignal(stack, "notify::visible-child-name") { _ in syncSource() }
+        // Nothing looks for the phone behind a closed window.
+        onSignal(win, "notify::visible") { _ in controller.setWindowVisible(gtk_widget_get_visible(win) != 0) }
+
         // docs/10 §0.2: re-read is a card context-menu action plus a small toolbar button
         let reread = iconButton("view-refresh-symbolic", tooltip: L10n.text(.ui_read_the_cards_again)) { controller.retryCard() }
         adw_header_bar_pack_start(header.opaque, reread)
@@ -118,12 +146,18 @@ final class MainWindow {
         adw_application_window_set_content(win.cast(), toolbar)
 
         // Narrow windows: switcher moves from the header to the bottom bar (GNOME HIG adaptive pattern);
-        // narrower still, the wallet draws compact cards (260 × 164 instead of 340 × 214).
-        for (query, compactCards) in [("max-width: 550sp", false), ("max-width: 420sp", true)] {
+        // narrower still, the wallet draws compact cards (260 × 164 instead of 340 × 214). Before that, the
+        // source switch drops its words and keeps the icons (the last matching breakpoint wins, so each
+        // narrower one repeats it).
+        for (query, movesSwitcher, compactCards) in [("max-width: 860sp", false, false), ("max-width: 550sp", true, false),
+                                                     ("max-width: 420sp", true, true)] {
             guard let condition = adw_breakpoint_condition_parse(query) else { continue }
             let breakpoint = adw_breakpoint_new(condition)!
-            setBreakpointBool(breakpoint, switcherBar, "reveal", true)
-            setBreakpointBool(breakpoint, switcher, "visible", false)
+            for word in sourceLabels { setBreakpointBool(breakpoint, word, "visible", false) }
+            if movesSwitcher {
+                setBreakpointBool(breakpoint, switcherBar, "reveal", true)
+                setBreakpointBool(breakpoint, switcher, "visible", false)
+            }
             if compactCards {
                 let wallets = [signPage.wallet]
                 let signing = signPage
@@ -139,7 +173,21 @@ final class MainWindow {
             guard let self else { return }
             self.renderBanner()
             self.browserPage.readerStatus.update(self.controller.statusLight)
+            syncSource()
+            // Re-reading concerns the readers.
+            setVisible(reread, !self.controller.usesPhone)
         }
+    }
+
+    /// One half of the "Card reader | Phone" switch: icon and word; narrow windows keep the icon (tooltip and
+    /// accessible name say the same).
+    private static func sourceToggle(_ icon: String, _ text: String) -> (button: Widget, label: Widget) {
+        let word = label(text)
+        let toggle = gtk_toggle_button_new()!
+        gtk_button_set_child(toggle.cast(), hbox(spacing: 6, [image(icon), word]))
+        gtk_widget_set_tooltip_text(toggle, text)
+        setAccessibleLabel(toggle, text)
+        return (toggle, word)
     }
 
     var visiblePage: String {

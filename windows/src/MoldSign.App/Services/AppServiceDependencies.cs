@@ -17,4 +17,6 @@ public sealed record AppServiceDependencies
     public IPinVault? Pins { get; init; }
     public ConsentProvider? Authorize { get; init; }
     public IBrowserConnectionController? BrowserConnection { get; init; }
+    public Func<MoldSign.Desktop.PhoneSigner.IPhoneSignerCentral>? PhoneCentral { get; init; }
+    public MoldSign.Desktop.PhoneSigner.IPhoneSignerStore? PhoneStore { get; init; }
 }

@@ -1,6 +1,12 @@
 package md.moldsign.app.ui
 
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import android.Manifest
@@ -79,6 +85,38 @@ class BrowserAndLayoutUiTest : AppUiTest() {
             clickText(string(R.string.government_notice_continue))
         }
     }
+
+    // Reported on a phone: "External browser" wrapped and its half stood taller than "In app".
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun theDestinationSwitchKeepsBothHalvesAlikeOnANarrowPhoneWithLargeText() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        launch("one", "browser").use {
+            awaitTag("browser.external")
+            val inApp = bounds("browser.embedded")
+            val external = bounds("browser.external")
+            val address = bounds("browser.address")
+            assertEquals(inApp.height, external.height, 0.5f)
+            assertEquals(inApp.width, external.width, 1f)
+            assertEquals("the switch spans the address field", address.width, external.right - inApp.left, 1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun theDestinationSwitchLabelsStayOnOneLineAtTheDefaultTextSize() {
+        launch("one", "browser").use {
+            awaitTag("browser.external")
+            assertEquals(bounds("browser.embedded").height, bounds("browser.external").height, 0.5f)
+            val external = compose.onNodeWithText(string(R.string.browser_external), useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text]
+            assertEquals(listOf(string(R.string.browser_external)), external.map { it.text })
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(string(R.string.browser_external), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(1, layouts.single().lineCount)
+        }
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     @Test fun tilesAndTypedAddressesGateBothDestinationsOnTheService() {
         launch("one", "browser").use {

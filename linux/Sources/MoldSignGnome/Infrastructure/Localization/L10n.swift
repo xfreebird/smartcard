@@ -360,6 +360,7 @@ enum L10n {
         case automation_approve
         case automation_reject
         case automation_approve_details
+        case automation_approve_phone
         case automation_unavailable
         case about_legal_title
         case about_terms
@@ -457,6 +458,56 @@ enum L10n {
         case browser_bookmark_icon_building
         case browser_bookmark_icon_star
         case browser_bookmark_edit
+        case phone_source_label
+        case phone_source_reader
+        case phone_source_phone
+        case phone_intro_title
+        case phone_intro_body
+        case phone_connect_action
+        case phone_status_searching
+        case phone_status_searching_hint
+        case phone_status_connected
+        case phone_status_no_card
+        case phone_status_no_card_hint
+        case phone_bluetooth_off
+        case phone_bluetooth_off_hint
+        case phone_bluetooth_denied
+        case phone_stage_approval
+        case phone_stage_card
+        case phone_stage_signing
+        case phone_menu_another
+        case phone_menu_forget
+        case phone_options
+        case phone_pair_title
+        case phone_pair_step_camera
+        case phone_pair_step_scan
+        case phone_pair_step_confirm
+        case phone_pair_waiting
+        case phone_pair_privacy
+        case phone_pair_qr_label
+        case phone_pair_expired
+        case phone_pair_failed
+        case phone_pair_new_code
+        case phone_pair_code_title
+        case phone_pair_code_body
+        case phone_pair_code_wrong
+        case phone_settings_title
+        case phone_error_busy
+        case phone_error_busy_recovery
+        case phone_error_no_card
+        case phone_error_no_card_recovery
+        case phone_error_update
+        case phone_error_card
+        case phone_error_connection
+        case phone_error_connection_recovery
+        case phone_bluetooth_denied_hint
+        case phone_bluetooth_missing
+        case phone_bluetooth_missing_hint
+        case phone_settings_none
+        case phone_error_timeout
+        case phone_pair_unavailable
+        case phone_error_card_changed
+        case phone_settings_paired
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -2251,6 +2302,11 @@ enum L10n {
     "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed PDF will be returned to the requesting client.",
     "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанный PDF будет возвращён запрашивающему клиенту."
   },
+  "automation_approve_phone": {
+    "ro": "Cardul este pe telefon: după aprobare, confirmă pe %1$s și introdu PIN-ul acolo.",
+    "en": "The card is on the phone: after approving, confirm on %1$s and enter the PIN there.",
+    "ru": "Карта на телефоне: после одобрения подтвердите на %1$s и введите PIN там."
+  },
   "automation_unavailable": {
     "ro": "Cererile locale de semnare nu au putut fi activate.",
     "en": "Local signing requests could not be enabled.",
@@ -2735,6 +2791,256 @@ enum L10n {
     "ro": "Editează marcajul",
     "en": "Edit bookmark",
     "ru": "Изменить закладку"
+  },
+  "phone_source_label": {
+    "ro": "Unde este cardul",
+    "en": "Where the card is",
+    "ru": "Где находится карта"
+  },
+  "phone_source_reader": {
+    "ro": "Cititor de carduri",
+    "en": "Card reader",
+    "ru": "Считыватель"
+  },
+  "phone_source_phone": {
+    "ro": "Telefon",
+    "en": "Phone",
+    "ru": "Телефон"
+  },
+  "phone_intro_title": {
+    "ro": "Semnează cu cardul de la telefon",
+    "en": "Sign with the card on your phone",
+    "ru": "Подписывайте картой с телефона"
+  },
+  "phone_intro_body": {
+    "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+    "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
+    "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+  },
+  "phone_connect_action": {
+    "ro": "Conectează un telefon…",
+    "en": "Connect a phone…",
+    "ru": "Подключить телефон…"
+  },
+  "phone_status_searching": {
+    "ro": "Deschide eSemnBun pe %1$s",
+    "en": "Open eSemnBun on %1$s",
+    "ru": "Откройте eSemnBun на %1$s"
+  },
+  "phone_status_searching_hint": {
+    "ro": "Ține telefonul aproape, cu aplicația deschisă.",
+    "en": "Keep the phone nearby with the app open.",
+    "ru": "Держите телефон рядом с открытым приложением."
+  },
+  "phone_status_connected": {
+    "ro": "%1$s este conectat",
+    "en": "%1$s is connected",
+    "ru": "%1$s подключён"
+  },
+  "phone_status_no_card": {
+    "ro": "Alege cardul pe telefon",
+    "en": "Choose the card on the phone",
+    "ru": "Выберите карту на телефоне"
+  },
+  "phone_status_no_card_hint": {
+    "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+    "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+    "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+  },
+  "phone_bluetooth_off": {
+    "ro": "Pornește Bluetooth",
+    "en": "Turn on Bluetooth",
+    "ru": "Включите Bluetooth"
+  },
+  "phone_bluetooth_off_hint": {
+    "ro": "Telefonul se conectează la acest computer prin Bluetooth.",
+    "en": "The phone connects to this computer over Bluetooth.",
+    "ru": "Телефон подключается к этому компьютеру по Bluetooth."
+  },
+  "phone_bluetooth_denied": {
+    "ro": "Permite accesul la Bluetooth",
+    "en": "Allow Bluetooth access",
+    "ru": "Разрешите доступ к Bluetooth"
+  },
+  "phone_stage_approval": {
+    "ro": "Confirmă pe telefon",
+    "en": "Confirm on your phone",
+    "ru": "Подтвердите на телефоне"
+  },
+  "phone_stage_card": {
+    "ro": "Apropie cardul de telefon",
+    "en": "Hold the card to the phone",
+    "ru": "Приложите карту к телефону"
+  },
+  "phone_stage_signing": {
+    "ro": "Se semnează… ține cardul nemișcat",
+    "en": "Signing… keep the card still",
+    "ru": "Подписание… не убирайте карту"
+  },
+  "phone_menu_another": {
+    "ro": "Conectează alt telefon…",
+    "en": "Connect another phone…",
+    "ru": "Подключить другой телефон…"
+  },
+  "phone_menu_forget": {
+    "ro": "Uită %1$s",
+    "en": "Forget %1$s",
+    "ru": "Забыть %1$s"
+  },
+  "phone_options": {
+    "ro": "Opțiuni pentru telefon",
+    "en": "Phone options",
+    "ru": "Параметры телефона"
+  },
+  "phone_pair_title": {
+    "ro": "Conectează telefonul",
+    "en": "Connect your phone",
+    "ru": "Подключите телефон"
+  },
+  "phone_pair_step_camera": {
+    "ro": "Deschide Camera pe telefon",
+    "en": "Open the Camera on your phone",
+    "ru": "Откройте Камеру на телефоне"
+  },
+  "phone_pair_step_scan": {
+    "ro": "Îndreapt-o spre acest cod",
+    "en": "Point it at this code",
+    "ru": "Наведите её на этот код"
+  },
+  "phone_pair_step_confirm": {
+    "ro": "Atinge linkul eSemnBun, apoi tastează pe telefon codul care apare aici",
+    "en": "Tap the eSemnBun link, then type on the phone the code that appears here",
+    "ru": "Нажмите ссылку eSemnBun, затем введите на телефоне код, который появится здесь"
+  },
+  "phone_pair_waiting": {
+    "ro": "Se așteaptă telefonul…",
+    "en": "Waiting for the phone…",
+    "ru": "Ожидание телефона…"
+  },
+  "phone_pair_privacy": {
+    "ro": "Codul este valabil 5 minute și poate fi folosit o singură dată.",
+    "en": "The code is valid for 5 minutes and works once.",
+    "ru": "Код действует 5 минут и используется один раз."
+  },
+  "phone_pair_qr_label": {
+    "ro": "Cod de conectare",
+    "en": "Connection code",
+    "ru": "Код подключения"
+  },
+  "phone_pair_expired": {
+    "ro": "Codul a expirat",
+    "en": "The code expired",
+    "ru": "Срок действия кода истёк"
+  },
+  "phone_pair_failed": {
+    "ro": "Conectarea nu a reușit",
+    "en": "The connection did not succeed",
+    "ru": "Не удалось подключиться"
+  },
+  "phone_pair_new_code": {
+    "ro": "Cod nou",
+    "en": "New code",
+    "ru": "Новый код"
+  },
+  "phone_pair_code_title": {
+    "ro": "Tastează acest cod pe %1$s",
+    "en": "Type this code on %1$s",
+    "ru": "Введите этот код на %1$s"
+  },
+  "phone_pair_code_body": {
+    "ro": "Telefonul se conectează după ce tastezi codul pe el.",
+    "en": "The phone connects once you type the code on it.",
+    "ru": "Телефон подключится, когда вы введёте на нём код."
+  },
+  "phone_pair_code_wrong": {
+    "ro": "Cod greșit. Încercări rămase: %1$s",
+    "en": "Wrong code. Tries left: %1$s",
+    "ru": "Неверный код. Осталось попыток: %1$s"
+  },
+  "phone_settings_title": {
+    "ro": "Telefon pentru semnare",
+    "en": "Phone for signing",
+    "ru": "Телефон для подписи"
+  },
+  "phone_error_busy": {
+    "ro": "Telefonul este ocupat",
+    "en": "The phone is busy",
+    "ru": "Телефон занят"
+  },
+  "phone_error_busy_recovery": {
+    "ro": "Termină ce este deschis pe telefon și încearcă din nou.",
+    "en": "Finish what is open on the phone and try again.",
+    "ru": "Завершите открытое на телефоне и повторите попытку."
+  },
+  "phone_error_no_card": {
+    "ro": "Niciun card ales pe telefon",
+    "en": "No card is chosen on the phone",
+    "ru": "На телефоне не выбрана карта"
+  },
+  "phone_error_no_card_recovery": {
+    "ro": "În eSemnBun pe telefon: Setări › Semnează pe un computer.",
+    "en": "In eSemnBun on the phone: Settings › Sign on a computer.",
+    "ru": "В eSemnBun на телефоне: Настройки › Подпись на компьютере."
+  },
+  "phone_error_update": {
+    "ro": "Actualizează eSemnBun pe telefon și pe computer",
+    "en": "Update eSemnBun on the phone and on the computer",
+    "ru": "Обновите eSemnBun на телефоне и на компьютере"
+  },
+  "phone_error_card": {
+    "ro": "Cardul nu a putut semna",
+    "en": "The card could not sign",
+    "ru": "Карта не смогла подписать"
+  },
+  "phone_error_connection": {
+    "ro": "Legătura cu telefonul s-a întrerupt",
+    "en": "The connection to the phone was interrupted",
+    "ru": "Связь с телефоном прервалась"
+  },
+  "phone_error_connection_recovery": {
+    "ro": "Ține eSemnBun deschis pe telefon și încearcă din nou.",
+    "en": "Keep eSemnBun open on the phone and try again.",
+    "ru": "Не закрывайте eSemnBun на телефоне и повторите попытку."
+  },
+  "phone_bluetooth_denied_hint": {
+    "ro": "Permite aplicației eSemnBun accesul la Bluetooth din setările sistemului.",
+    "en": "Allow eSemnBun to use Bluetooth in the system settings.",
+    "ru": "Разрешите eSemnBun доступ к Bluetooth в настройках системы."
+  },
+  "phone_bluetooth_missing": {
+    "ro": "Acest computer nu are Bluetooth",
+    "en": "This computer has no Bluetooth",
+    "ru": "На этом компьютере нет Bluetooth"
+  },
+  "phone_bluetooth_missing_hint": {
+    "ro": "Telefonul se conectează prin Bluetooth. Adaugă un adaptor Bluetooth sau folosește un cititor de carduri.",
+    "en": "The phone connects over Bluetooth. Add a Bluetooth adapter or use a card reader.",
+    "ru": "Телефон подключается по Bluetooth. Подключите адаптер Bluetooth или используйте считыватель карт."
+  },
+  "phone_settings_none": {
+    "ro": "Niciun telefon conectat",
+    "en": "No phone connected",
+    "ru": "Телефон не подключён"
+  },
+  "phone_error_timeout": {
+    "ro": "Telefonul nu a răspuns la timp",
+    "en": "The phone did not answer in time",
+    "ru": "Телефон не ответил вовремя"
+  },
+  "phone_pair_unavailable": {
+    "ro": "Codul nu a putut fi creat pe acest computer",
+    "en": "The code could not be created on this computer",
+    "ru": "Не удалось создать код на этом компьютере"
+  },
+  "phone_error_card_changed": {
+    "ro": "La telefon a fost apropiat alt card. Folosește cardul afișat aici.",
+    "en": "Another card was held to the phone. Use the card shown here.",
+    "ru": "К телефону приложили другую карту. Используйте карту, показанную здесь."
+  },
+  "phone_settings_paired": {
+    "ro": "Conectat pe %1$s",
+    "en": "Connected on %1$s",
+    "ru": "Подключён %1$s"
   }
 }
 """#.utf8)
