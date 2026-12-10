@@ -125,7 +125,9 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `cancel` | computer → phone | `id` |
 
 `documents` lists the display names of the whole batch and is identical in each of its requests; `index`
-is this request's position in it. Senders remove control characters and shorten a longer name to
+is this request's position in it. A request made for a web page (`origin` present) is the exception: the
+page hands the computer one document at a time and its batch is not known in advance, so `documents` holds
+that one document and `index` is 0 (§5, Browser bridge). Senders remove control characters and shorten a longer name to
 40 scalars + `…` + its last 23. A phone that speaks another `version` answers `hello` with
 `failure{id:"hello", code:"unsupported"}`.
 
@@ -165,6 +167,27 @@ card or to none; the computer replaces what it knew.
 4. Timestamps, revocation data and file output stay on the computer, after the card step.
 5. A lost link fails the waiting request (`connectionLost`). The request is not repeated automatically:
    the phone may already have used the card, so the owner decides.
+
+### Browser bridge
+
+While the owner has chosen the phone, the computer's browser bridge (docs/04) signs with the phone's card
+(PS-08):
+
+1. `/certificates` lists the card the phone announced and nothing else. No reader's card is listed or asked
+   beside it; while the phone cannot be asked the list is empty and a signing request fails with the reason.
+2. A page's request for another certificate (a reader's card it was shown earlier) is refused; neither card
+   is asked.
+3. The computer shows no consent sheet and asks for no PIN: the phone's approval is the consent. Every
+   request carries the page's `origin`, which the phone shows beside the computer's name. A PDF stamp
+   preview, where the owner has enabled it, is still shown on the computer, before the phone is asked.
+4. `batch` is the bridge session that started the page's batch: a later request continues it only under the
+   rule by which a reader's PIN would be reused (`use_pin_session` naming that session, same origin, same
+   card, kept by `keep_pin_session=1`, used within 5 minutes). One approval and one PIN entry on the phone
+   then serve the page's batch, as one consent and one PIN do on the computer. The approval names the
+   first document; unnamed content is named by its format (`XAdES-T`).
+5. XAdES honours the digest the page asks for (the portal: SHA-1, phone rule 1); PAdES stays SHA-256.
+6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
+   computer keeps it.
 
 ## 6. Bluetooth LE profile
 
@@ -233,5 +256,9 @@ in the core for macOS and Linux, `PhoneSignerComputerTests` for Windows). The ph
 on Android against a computer that follows the contract over an in-memory link and a simulated card
 (`PhoneSignerPhoneSessionTest` in the core, `md.moldsign.app.phonesigner` in the app).
 
-Not covered: signing for the browser bridge (portal and MPass login) through the phone (PS-08), file
-decryption, the CLI, Android as the computer.
+The browser-bridge rules of §5 are tested against the real bridge in each language: `BridgeEndToEndTests`
+(the listing, both digests, PDF, batches, refusals) and `PhoneSignerTests` (a page's request through an
+in-memory phone session) in the Swift core for macOS and Linux, `BridgeHostTests` and
+`PhoneSignerSessionTests` for Windows.
+
+Not covered: file decryption, the CLI, Android as the computer.

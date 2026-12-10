@@ -70,6 +70,6 @@ Ai nevoie de Bluetooth pe ambele dispozitive și de eSemnBun pe un telefon care 
 
 Telefonul răspunde doar cât eSemnBun este deschis pe ecranul lui. Dacă este blocat sau altă aplicație este în față, legătura se încheie și computerul anunță acest lucru; deschide aplicația pe telefon și încearcă din nou. Un PIN greșit nu este reîncercat automat niciodată.
 
-Telefonul semnează documentele adăugate în ecranul Semnează. Semnarea pe site-uri din Browser și decriptarea fișierelor au nevoie în continuare de un cititor de carduri la acest computer.
+Cât timp este ales **Telefon**, site-urile care semnează prin eSemnBun primesc cardul de pe telefon, și numai pe acesta: în **Browser** și în alt browser de pe acest computer. Cererea apare pe telefon cu site-ul lângă numele computerului. Aprob-o și tastează PIN-ul acolo; pe computer nu se cere nimic. Pentru mai multe documente de pe același site telefonul întreabă o singură dată, apoi cere cardul o dată pentru fiecare document. Ține fereastra eSemnBun deschisă pe computer: cu fereastra închisă telefonul nu este căutat. Decriptarea fișierelor are nevoie în continuare de un cititor de carduri la acest computer.
 
 Pentru a elimina un telefon, folosește **Opțiuni pentru telefon** de lângă alegere sau **Preferințe → Telefon pentru semnare**, apoi **Uită ‹telefon›**. Pe telefon, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul acestui computer. Când uiți ultimul telefon, se șterge și cheia de conectare a acestui computer.

@@ -136,3 +136,22 @@ first replica:
 
 The vendor answers denied origins with `401` + header `error: Web site not authorized` (and still echoes CORS);
 ours returns `403` without CORS, so a disallowed page cannot even read the refusal.
+
+## The card on a paired phone (2026-12, PS-08)
+
+While the owner has chosen "Phone" on the Sign screen, the bridge signs with the card at the phone
+(contract: [`spec/phone-signer.md`](../spec/phone-signer.md) §5 "Browser bridge"). One hook per language carries it:
+`MoldSignServer.remoteCard` in the Swift core (macOS, GNOME) and `BridgeHost.RemoteCard` in the Windows host.
+It answers nil (the readers sign), a remote card (its certificate and "sign this DigestInfo for this request
+and batch"), or throws while the phone is chosen but cannot be asked.
+
+* `/certificates` lists the remote card and nothing else; with the phone away the list is empty. A reader's
+  card never stands in for the owner's choice, and a request that names one is refused.
+* `/sign/data`, `/sign/pdf` and `/sign/file` skip `authorize` (no consent sheet, no PIN) and build the document
+  around the remote signature: XAdES with the page's `algorithm`, PAdES with SHA-256, timestamps fetched here.
+  The PDF stamp preview still runs first. A signature that does not verify against the listed certificate
+  fails the request.
+* The phone hears the page's origin and a batch id: the bridge session that started the page's batch,
+  continued under the `use_pin_session` / `keep_pin_session` rules above (same origin, same card, 5 minutes).
+* Results are marked (`BridgeRequest.remoteCard`, `BridgeOutcome.Remote`): a wrong PIN typed on the phone must
+  not delete a PIN saved on the computer for the same card.

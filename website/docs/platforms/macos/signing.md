@@ -70,6 +70,6 @@ You need Bluetooth on both devices and eSemnBun on a phone that can sign with yo
 
 The phone answers only while eSemnBun is open on its screen. If it is locked or another app is in front, the connection ends and the computer says so; open the app on the phone and try again. A wrong PIN is never tried again automatically.
 
-The phone signs the documents you add on the Sign screen. Website signing in Browser and file decryption still need a card reader on this computer.
+While **Phone** is chosen, websites that sign through eSemnBun are offered the card on the phone, and only that card: in **Browser** and in another browser on this computer. The request appears on the phone with the website next to the computer's name. Approve it and type the PIN there; nothing is asked on the computer. For several documents from one site the phone asks once, then for the card once per document. File decryption still needs a card reader on this computer.
 
 To remove a phone, use **Phone options** next to the choice or **Settings → Phone for signing**, then **Forget ‹phone›**. On the phone, open **Settings → Sign on a computer** and choose **Forget** next to this computer. Forgetting the last phone also deletes this computer's connection key.
