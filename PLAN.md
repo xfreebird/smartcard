@@ -2080,3 +2080,9 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - The push to `main` redeployed the website from `69478165` (run passed). Validation CI and the SonarQube Cloud coverage run failed on that commit, as expected: the 0.2.17 tree had never passed validation CI, and its fixes are the ones this branch carries (entry of 2026-12-09 on the first validation CI). The app builds fail there without the bridge resource; the Linux jobs stopped while starting their container.
 - On the owner's instruction `master` was deleted on GitHub, with its entry in the Pages environment's branch list, and PR #16 is merged into `main`.
 - The repository names no branch `master` of its own in workflows, scripts or current documents. The mentions that remain are the 0.2.17 release records and the separate certificate repository's branch (`fastlane/Matchfile`).
+
+### 2026-12-16 — The research folder `re/` is tracked on `main` again
+
+- Owner decision: `main` gets back the content that the earlier local `main` commit `3b93bd5c` held and `main` lacked. That content is the `re/` folder (621 files besides the two scripts that stayed tracked); outside `re/` that commit has nothing that `main` lacks.
+- The 0.2.17 release commit (`2ded98db`) had removed the folder from the tree and ignored it; the history up to `226eb019` kept it. The restored folder is byte-identical to the one in `226eb019` (tree `1e1c7f1bfb03`), so the commit adds nothing that the published history did not hold. `.gitignore` no longer ignores `re/`.
+- The inventory of the folder is [docs/08](docs/08-re-inventory.md); what in it is sensitive is listed in AGENTS.md §5.
