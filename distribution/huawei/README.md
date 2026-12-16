@@ -29,7 +29,10 @@ marketplace listing.
 
 `listings/{ro,en,ru}.json` is generated from `localization/catalog.json` by
 `scripts/prepare-store-metadata.py`. The Android release input is the signed
-APK from the latest successful main Android workflow. Do not use the direct-download publishing mode:
+AppGallery edition APK (`eSemnBun-<version>-appgallery.apk`) from the latest
+successful main Android workflow. That edition has no in-app browser: every
+site opens in the phone's browser (PLAN.md D-20, `android/README.md`). The
+builds up to 0.2.17 were the standard edition. Do not use the direct-download publishing mode:
 it requires a publicly accessible package URL and has an additional mainland
 China distribution constraint for developers outside mainland China.
 
@@ -37,16 +40,18 @@ China distribution constraint for developers outside mainland China.
 
 `.github/workflows/huawei-appgallery.yml` is separate from Android compilation.
 Dispatch it with the exact completed main `Android build + Play testing` run ID
-that contains the packaged APK artifact. A later Play-upload failure does not
-invalidate that artifact.
-It validates the selected artifact's package/version, uploads the APK, waits for
+that contains the `esemnbun-android-appgallery` artifact. A later Play-upload
+failure does not invalidate that artifact. A run from before the AppGallery
+edition existed has no such artifact and cannot be staged.
+It validates the selected artifact's package/version and its edition, uploads the APK, waits for
 parsing and attaches a draft. It does not submit or cancel reviews. An active
 review defers the draft with a warning instead of failing the build. Review
 replacement and submission are deliberate separate steps; the app's listing
 and release settings are retained.
 
 `scripts/appgallery.py --check` verifies authentication without mutations.
-Publishing requires `--apk PATH --version-code INTEGER`. The app ID is fixed to
+Publishing requires `--apk PATH --version-code INTEGER` and stops before any
+upload if the package has the in-app browser. The app ID is fixed to
 `119651007`. Credentials are supplied through the repository secret
 `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON`; a protected offline copy lives in
 `Desktop/eSemnBun-secrets/huawei/HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON.json`.

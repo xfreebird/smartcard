@@ -8,10 +8,13 @@ import os
 from pathlib import Path
 import sys
 import time
+import zipfile
 
 import requests
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
+
+import android_edition
 
 BASE = 'https://connect-api.cloud.huawei.com/api/publish/v2/'
 APP_ID = '119651007'
@@ -73,6 +76,15 @@ def main():
         parser.error('--apk and --version-code are required for publishing')
     if args.defer_if_reviewing and not args.draft:
         parser.error('--defer-if-reviewing requires --draft')
+    # AppGallery takes the edition without the in-app browser only (PLAN.md D-20); a package that cannot be read
+    # is refused as well.
+    try:
+        in_app_browser = android_edition.has_in_app_browser(args.apk)
+    except (OSError, zipfile.BadZipFile) as error:
+        raise RuntimeError(f'cannot read {args.apk.name}: {error}') from error
+    if in_app_browser:
+        raise RuntimeError(f'{args.apk.name} has the in-app browser. Upload the AppGallery edition '
+                           '(eSemnBun-<version>-appgallery.apk from scripts/package-android.sh).')
     current = int(app.get('versionCode') or 0)
     state = str(app.get('releaseState'))
     on_shelf = int(app.get('onShelfVersionCode') or 0)

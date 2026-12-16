@@ -38,6 +38,7 @@ These procedures describe the November 2026 setup. Verify current account/API st
 ## Huawei AppGallery
 
 - Existing app ID 119651007. Credentials: `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON`. Use `scripts/appgallery.py` and its `--draft` mode; inspect CLI help and current status first.
+- Huawei gets the AppGallery edition only (PLAN.md D-20, since 2026-12-16): `eSemnBun-<version>-appgallery.apk` from the Android run's `esemnbun-android-appgallery` artifact, without the in-app browser. The script and the workflow refuse the standard APK. Builds up to 0.2.17 were the standard edition.
 - An active older production review can block a new draft. The script intentionally prevents automatic cancellation. The owner explicitly chose to keep the old review and leave the newer upload pending in November 2026. Preserve that decision until changed; don't treat repeated workflow failures as permission to cancel.
 - Prepare/verify the signed APK and metadata independently while blocked. Record exact APK hash/version and why draft creation is pending. An available APK is not proof that AppGallery has a draft.
 - For 0.2.15 the workflow attached the draft and `scripts/appgallery.py` (without `--draft`, same APK and version code) submitted it through the API; state 5 (Reviewing) followed. No browser step was needed.

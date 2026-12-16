@@ -62,6 +62,29 @@ file protection, document sharing and the widget in the optimized Release APK. D
 do not prove R8 compatibility. Inspect the uploaded AAB's DEX percentages in Play Console; the source
 configuration alone does not establish that the minimum scores have been met.
 
+### AppGallery edition (no in-app browser)
+
+Huawei AppGallery gets its own edition of the app (PLAN.md D-20). Its Browser tab has no "In app / External
+browser" choice: every site opens in the phone's browser. The rest is the same app, with the same application
+ID, version code, signing key, bridge and saved authentication method.
+
+`-PappGallery=true` selects it. The build then compiles `app/src/externalBrowser` in place of
+`app/src/embeddedBrowser` (the WebView browser, its proxy override and its locale script), does not link
+`androidx.webkit`, and writes to `app/build/appgallery/`, so the standard outputs stay where they are. A test
+that needs one edition lives in `src/test<Edition>` or `src/androidTest<Edition>`, or skips itself in the other
+edition (`BrowserAndLayoutUiTest`).
+
+```bash
+./gradlew -PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest'
+./gradlew -PappGallery=true :app:assembleRelease   # app/build/appgallery/outputs/apk/release/
+python3 ../scripts/android_edition.py --expect appgallery app/build/appgallery/outputs/apk/release/app-release-unsigned.apk
+```
+
+`scripts/android_edition.py` tells the editions apart by the code in a package: only the in-app browser refers
+to `android.webkit.WebView`. `scripts/package-android.sh` builds both editions, checks each before signing and
+puts the AppGallery one in `dist/android/appgallery/eSemnBun-<version>-appgallery.apk` with its own R8 mapping.
+`scripts/appgallery.py` refuses to upload a package that has the in-app browser.
+
 `MainActivity` uses `WindowCompat.setDecorFitsSystemWindows(window, false)` and `adjustResize`.
 Transparent system bars are configured in themes rather than deprecated runtime color setters;
 icon appearance follows the actual Compose light/dark theme. API 26 retains a dark navigation-bar

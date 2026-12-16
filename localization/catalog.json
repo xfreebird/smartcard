@@ -20088,7 +20088,25 @@
       },
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
-      }
+      },
+      "appGalleryCopy": [
+        [
+          "Portalurile compatibile sunt accesibile în browserul integrat;",
+          "Portalurile compatibile se deschid în browserul tău;"
+        ],
+        [
+          "folosește servicii publice în browserul integrat.",
+          "deschide servicii publice în browserul tău."
+        ],
+        [
+          "Browser integrat pentru portaluri compatibile",
+          "Marcaje pentru portaluri compatibile"
+        ],
+        [
+          "în aplicație sau în browserul extern",
+          "în browserul tău"
+        ]
+      ]
     },
     "en": {
       "name": "eSemnBun",
@@ -20136,7 +20154,25 @@
       },
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
-      }
+      },
+      "appGalleryCopy": [
+        [
+          "Compatible portals are available in the built-in browser;",
+          "Compatible portals open in your browser;"
+        ],
+        [
+          "access compatible services in the built-in browser.",
+          "open compatible services in your browser."
+        ],
+        [
+          "Built-in browser for compatible portals",
+          "Bookmarks for compatible portals"
+        ],
+        [
+          "in the app or an external browser",
+          "in your browser"
+        ]
+      ]
     },
     "ru": {
       "name": "eSemnBun",
@@ -20184,7 +20220,25 @@
       },
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
-      }
+      },
+      "appGalleryCopy": [
+        [
+          "Совместимые порталы доступны во встроенном браузере;",
+          "Совместимые порталы открываются в вашем браузере;"
+        ],
+        [
+          "открывайте сервисы во встроенном браузере.",
+          "открывайте сервисы в вашем браузере."
+        ],
+        [
+          "Браузер для совместимых порталов",
+          "Закладки совместимых порталов"
+        ],
+        [
+          "в приложении или во внешнем браузере",
+          "в вашем браузере"
+        ]
+      ]
     }
   },
   "storeCreative": {

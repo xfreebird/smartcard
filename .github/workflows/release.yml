@@ -241,6 +241,15 @@ jobs:
             dist/android/*.aab
             dist/android/optimization/
           if-no-files-found: error
+      # The edition without the in-app browser, for Huawei AppGallery only: never a public download.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esemnbun-android-appgallery
+          retention-days: 30
+          path: |
+            dist/android/appgallery/*.apk
+            dist/android/appgallery/optimization/
+          if-no-files-found: error
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_android_play }}
         with: { ruby-version: '3.3', bundler-cache: true }
@@ -431,7 +440,8 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag }}
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          mapfile -t FILES < <(find artifacts -type f \( -name '*.dmg' -o -name '*.tar.gz' \
+          # The AppGallery edition of the Android app goes to Huawei only.
+          mapfile -t FILES < <(find artifacts -type f -not -path 'artifacts/esemnbun-android-appgallery/*' \( -name '*.dmg' -o -name '*.tar.gz' \
             -o -name '*.apk' -o -name '*.deb' -o -name '*.rpm' -o -name '*.flatpak' \
             -o -name '*.msi' -o -name '*.cer' -o -name 'esemnbun-cli-*-windows-*.zip' \) | sort)
           if (( ${#FILES[@]} == 0 )); then echo "::error::nothing was built"; exit 1; fi

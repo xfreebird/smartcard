@@ -18,7 +18,7 @@ Open **Browser**, choose a tile or enter a website address, then open the site. 
 | --- | --- |
 | iPhone | Sites open in eSemnBun. Tap the NFC or Card reader indicator beside Bookmarks to change the method or resolve an attention badge. The compact address field is above the app tabs. |
 | iPad and unfolded iPhone Duo | Choose **In app** or **Alongside app**. For external signing, keep eSemnBun visible beside the browser. The address field stays in the top browser toolbar. |
-| Android | Choose **In app** or **External browser**. The Browser service switch controls the connection independently. If prompted, **Start and open** continues to the selected site. |
+| Android | Choose **In app** or **External browser**. The Huawei AppGallery edition has no such choice: every site opens in your phone's browser. The Browser service switch controls the connection independently. If prompted, **Start and open** continues to the selected site. |
 | macOS | Choose the in-app or external browser. The Card tab in the sidebar shows your readers and identities. Press **⌘L** to focus the address in the top toolbar. |
 | Windows | Choose the in-app or default browser. If the signing service is stopped, **Start and open** starts it before opening the site. Press **Ctrl+L** to focus the address in the top toolbar. |
 | Linux | Sites open in your default browser. Manage the app’s saved sites from Browser in eSemnBun. |

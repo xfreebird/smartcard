@@ -44,5 +44,23 @@
   },
   "nameByPlatform": {
     "macos": "eSemnBun Desktop"
-  }
+  },
+  "appGalleryCopy": [
+    [
+      "Compatible portals are available in the built-in browser;",
+      "Compatible portals open in your browser;"
+    ],
+    [
+      "access compatible services in the built-in browser.",
+      "open compatible services in your browser."
+    ],
+    [
+      "Built-in browser for compatible portals",
+      "Bookmarks for compatible portals"
+    ],
+    [
+      "in the app or an external browser",
+      "in your browser"
+    ]
+  ]
 }

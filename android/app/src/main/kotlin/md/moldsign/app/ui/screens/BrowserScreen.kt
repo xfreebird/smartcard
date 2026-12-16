@@ -45,10 +45,20 @@ import md.moldsign.app.hostActivity
 import md.moldsign.app.infrastructure.BrowserBookmarksStore
 import md.moldsign.app.presentation.MainViewModel
 
+/**
+ * The in-app browser of an edition that has one: the view model, the address, the navigation revision, "close",
+ * and the shared top bar (page address, page title, "clear browsing data").
+ */
+internal typealias EmbeddedBrowser = @Composable (
+    MainViewModel, String, Int, () -> Unit, @Composable (String?, String?, (() -> Unit)?) -> Unit,
+) -> Unit
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserScreen(vm: MainViewModel) {
     val context = LocalContext.current
+    // Null in the AppGallery edition: no choice of destination is offered and every site opens in the phone's browser.
+    val embedded = embeddedBrowser
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val running by vm.bridgeRunning.collectAsStateWithLifecycle()
     val failed by vm.bridgeStartupFailed.collectAsStateWithLifecycle()
@@ -58,12 +68,12 @@ fun BrowserScreen(vm: MainViewModel) {
     val store = remember(defaults) { BrowserBookmarksStore(context, defaults) }
     var bookmarks by remember(store, vm.demoMode) { mutableStateOf(if (vm.demoMode) defaults else store.load()) }
     val prefs = remember { context.getSharedPreferences("browser-launcher", 0) }
-    var external by remember { mutableStateOf(prefs.getBoolean("external", false)) }
+    var external by remember { mutableStateOf(embedded == null || prefs.getBoolean("external", false)) }
     var address by rememberSaveable { mutableStateOf("") }
     var invalid by rememberSaveable { mutableStateOf(false) }
     val intent = context.hostActivity()?.intent
     val capture = DemoMode.screenshotCapture(intent) && intent?.getStringExtra("capture_dialog") == "browser-window"
-    var page by rememberSaveable { mutableStateOf(if (capture && !vm.demoMode) defaults.first().url else null) }
+    var page by rememberSaveable { mutableStateOf(if (capture && !vm.demoMode && embedded != null) defaults.first().url else null) }
     var revision by rememberSaveable { mutableIntStateOf(0) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingExternal by rememberSaveable { mutableStateOf(false) }
@@ -73,7 +83,7 @@ fun BrowserScreen(vm: MainViewModel) {
 
     fun open(url: String, inExternal: Boolean) {
         externalError = false
-        if (inExternal) {
+        if (inExternal || embedded == null) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
             } catch (_: ActivityNotFoundException) {
@@ -164,8 +174,8 @@ fun BrowserScreen(vm: MainViewModel) {
         )
     }
     val opened = page
-    if (opened != null && !vm.demoMode) {
-        InAppBrowser(vm, opened, revision, onClose = { page = null }, header = header)
+    if (opened != null && embedded != null && !vm.demoMode) {
+        embedded(vm, opened, revision, { page = null }, header)
     } else Column(Modifier.fillMaxSize()) {
         header(null, null, null)
         ScreenColumn(PaddingValues(0.dp)) {
@@ -175,7 +185,7 @@ fun BrowserScreen(vm: MainViewModel) {
                 if (failed || timeout) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)
                 BrowserLaunchInputs(
                     external = external,
-                    chooseExternal = { value ->
+                    chooseExternal = if (embedded == null) null else { value ->
                         external = value
                         prefs.edit().putBoolean("external", value).apply()
                     },
@@ -219,7 +229,7 @@ fun BrowserScreen(vm: MainViewModel) {
 
 @Composable
 private fun BrowserLaunchInputs(
-    external: Boolean, chooseExternal: (Boolean) -> Unit, address: String, updateAddress: (String) -> Unit,
+    external: Boolean, chooseExternal: ((Boolean) -> Unit)?, address: String, updateAddress: (String) -> Unit,
     enabled: Boolean, invalid: Boolean, submit: () -> Unit,
 ) {
     // The row sizes itself to its narrowest wrapping, which broke "External browser" over two lines in a half that
@@ -232,7 +242,7 @@ private fun BrowserLaunchInputs(
                 val choice = index == 1
                 SegmentedButton(
                     selected = external == choice,
-                    onClick = { chooseExternal(choice) },
+                    onClick = { chooseExternal?.invoke(choice) },
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
                     icon = {},
                     modifier = Modifier.fillMaxHeight().testTag(if (choice) "browser.external" else "browser.embedded"),
@@ -258,7 +268,9 @@ private fun BrowserLaunchInputs(
         )
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 560.dp) {
+        // Without an in-app browser there is nothing to choose between.
+        if (chooseExternal == null) addressField(Modifier.fillMaxWidth())
+        else if (maxWidth >= 560.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 addressField(Modifier.weight(1f))
                 destinationPicker(Modifier.width(IntrinsicSize.Max))

@@ -287,7 +287,10 @@ class AppGalleryTests(TempCase):
 
     def publish(self, responses, *flags, upload=None, credential=None):
         apk = self.tmp / 'app.apk'
-        apk.write_bytes(b'apk')
+        # The AppGallery edition: a package whose code has no in-app browser.
+        with zipfile.ZipFile(apk, 'w') as archive:
+            archive.writestr('classes.dex', b'dex fixture')
+        self.apk = apk.read_bytes()
         api = Mock()
         api.call.side_effect = responses
         out = io.StringIO()
@@ -321,7 +324,7 @@ class AppGalleryTests(TempCase):
         self.assertEqual(api.call.call_args_list[2].kwargs['body']['files'][0],
                          {'fileName': 'stored.apk', 'fileDestUrl': 'https://dest'})
         self.assertEqual(post.call_args.kwargs['data'], {'authCode': 'code'})
-        self.assertIn('Submitted build 112; SHA256=' + hashlib.sha256(b'apk').hexdigest(), out)
+        self.assertIn('Submitted build 112; SHA256=' + hashlib.sha256(self.apk).hexdigest(), out)
 
     def test_unconfirmed_upload_or_review_state_stops(self):
         with self.assertRaisesRegex(RuntimeError, 'did not confirm'):
