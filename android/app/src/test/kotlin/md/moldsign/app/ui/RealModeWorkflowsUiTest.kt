@@ -106,7 +106,7 @@ class RealModeWorkflowsUiTest : AppUiTest() {
             compose.waitForIdle()
             drawAll()
             readers.readers.value = listOf(ReaderSlot("usb-1", "Test reader", ReaderSlot.State.Card, 5), ReaderSlot("usb-2", "Test reader #2", ReaderSlot.State.Card, 6))
-            compose.waitUntil(30_000) { app.container.wallet.value.readyCards.size == 2 }
+            until("both cards are read") { app.container.wallet.value.readyCards.size == 2 }
             drawAll()
         }
     }
@@ -155,7 +155,7 @@ class RealModeWorkflowsUiTest : AppUiTest() {
             drawAll()
             clickText(string(R.string.action_save_as))
             answerPicker(scenario, Uri.fromFile(File(app.filesDir, "exported.p7m")))
-            compose.waitUntil(30_000) { File(app.filesDir, "exported.p7m").length() > 0 }
+            until("the protected file is saved") { File(app.filesDir, "exported.p7m").length() > 0 }
             clickText(string(R.string.action_close))
             assertTrue(app.container.activity.entries.value.any { it.protectionOperation == "encrypt" })
         }
@@ -207,7 +207,7 @@ class RealModeWorkflowsUiTest : AppUiTest() {
             openRowMenu()
             clickMenuItem(string(R.string.action_save_as))
             answerPicker(scenario, Uri.fromFile(File(app.filesDir, "copy.pdf")))
-            compose.waitUntil(30_000) { File(app.filesDir, "copy.pdf").length() > 0 }
+            until("the copy is saved") { File(app.filesDir, "copy.pdf").length() > 0 }
             openRowMenu()
             clickMenuItem(string(R.string.protect_title))
             awaitText(string(R.string.protect_title))
@@ -305,7 +305,7 @@ class RealModeWorkflowsUiTest : AppUiTest() {
             click(compose.onAllNodes(androidx.compose.ui.test.isToggleable())[0])
             // Reading the card first: this card adapter has no encryption key.
             clickText(string(R.string.protect_read_card))
-            compose.waitUntil(30_000) { !app.container.busy.value }
+            until("the card is read") { !app.container.busy.value }
             drawAll()
             clickText(string(R.string.protect_choose_certificate))
             answerPicker(scenario, Uri.fromFile(recipient))
@@ -330,7 +330,7 @@ class RealModeWorkflowsUiTest : AppUiTest() {
             awaitText(string(R.string.protect_read_card))
             drawAll()
             clickText(string(R.string.protect_read_card))
-            compose.waitUntil(30_000) { !app.container.busy.value }
+            until("the card is read") { !app.container.busy.value }
             drawAll()
             clickText(string(R.string.action_cancel))
         }

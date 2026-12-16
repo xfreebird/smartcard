@@ -86,7 +86,7 @@ class DemoScenarioScreensTest : AppUiTest() {
     @Test fun documentsBatchAndFailure() {
         for (scenario in listOf("documents", "batch", "sign-failure")) {
             launch(scenario, "sign").use {
-                compose.waitUntil(30_000) { app.container.status.value.wallet.readyCards.isNotEmpty() }
+                until("the demo card is ready") { app.container.status.value.wallet.readyCards.isNotEmpty() }
                 drawAll()
                 navigate("activity")
                 drawAll()

@@ -12,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import md.moldsign.app.AppShortcuts
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
+import md.moldsign.app.application.SHARED_DOCUMENT_CACHE
+import md.moldsign.app.application.SharedDocumentSession
 import md.moldsign.app.bridge.BridgeService
 import md.moldsign.app.infrastructure.AndroidDocumentAccess
 import md.moldsign.app.presentation.MainViewModel
@@ -53,10 +55,24 @@ class AppShellTest : AppUiTest() {
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(one, two))
         }.use { scenario ->
             val vm = vm(scenario)
-            compose.waitUntil(30_000) { vm.signItems.value.size == 2 }
+            // The copies are made on an IO thread and queued on the main one: every step must run what was posted there.
+            until("the shared documents are queued") { vm.signItems.value.size == 2 }
             assertEquals(setOf("shared-one.pdf", "shared-two.txt"), vm.signItems.value.map { it.doc.name }.toSet())
             drawAll()
         }
+    }
+
+    /** A share that starts the app copies its files while the start-up removal of older copies still runs. */
+    @Test fun startupRemovesEarlierSharedCopiesAndKeepsThisSessions() {
+        val earlier = File(app.cacheDir, "$SHARED_DOCUMENT_CACHE/earlier-session/one/old.pdf").apply {
+            parentFile!!.mkdirs()
+            writeText("old")
+        }
+        val copy = requireNotNull(AndroidDocumentAccess(app).copyToCache(Uri.fromFile(localFile("fresh.pdf", "%PDF-1.7\n%%EOF\n"))))
+        SharedDocumentSession.removeEarlierSessions(app.cacheDir)
+        assertTrue(File(copy.path!!).isFile)
+        assertFalse(earlier.exists())
+        assertFalse(earlier.parentFile!!.parentFile!!.exists())
     }
 
     @Test fun shortcutsUsbAttachAndWidgetDocument() {
@@ -80,7 +96,7 @@ class AppShellTest : AppUiTest() {
             }
             compose.waitForIdle()
             answerPicker(scenario, Uri.fromFile(localFile("shortcut.pdf", "%PDF-1.7\n")))
-            compose.waitUntil(30_000) { vm(scenario).signItems.value.any { it.doc.name == "shortcut.pdf" } }
+            until("the shortcut's document is queued") { vm(scenario).signItems.value.any { it.doc.name == "shortcut.pdf" } }
         }
     }
 

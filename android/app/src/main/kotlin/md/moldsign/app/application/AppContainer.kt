@@ -139,7 +139,7 @@ class AppContainer(
     fun start() {
         activity.prune()
         // Copies of files shared to "Semnează" (AND-07) only live for one session.
-        if (!userDemoMode) scope.launch(Dispatchers.IO) { java.io.File(app.cacheDir, SHARED_DOCUMENT_CACHE).deleteRecursively() }
+        if (!userDemoMode) scope.launch(Dispatchers.IO) { SharedDocumentSession.removeEarlierSessions(app.cacheDir) }
         readerMonitor.start()
         scope.launch { readerMonitor.readers.collect { if (followMonitor) apply(it) } }
     }
