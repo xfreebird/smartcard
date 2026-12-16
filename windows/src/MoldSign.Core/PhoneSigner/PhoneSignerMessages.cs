@@ -230,24 +230,109 @@ public abstract record PhoneSignerMessage
     private PhoneSignerMessage() { }
 
     /// <summary>Computer → phone, first message of every session. Proves the computer's key and names it.</summary>
-    public sealed record Hello(string Name, int Version) : PhoneSignerMessage;
+    public sealed record Hello(string Name, int Version) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
+            json.WriteString("type", "hello");
+            json.WriteNumber("version", Version);
+        }
+    }
     /// <summary>Phone → computer: the public certificate this phone signs with, or null when none is chosen.</summary>
-    public sealed record Identity(byte[]? Certificate, string Name) : PhoneSignerMessage;
+    public sealed record Identity(byte[]? Certificate, string Name) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            if (Certificate is not null) json.WriteString("certificate", Convert.ToBase64String(Certificate));
+            WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
+            json.WriteString("type", "identity");
+        }
+    }
     /// <summary>Computer → phone, pairing only: the computer now shows the connection code; ask the owner for it.</summary>
-    public sealed record Pair(string Name) : PhoneSignerMessage;
+    public sealed record Pair(string Name) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
+            json.WriteString("type", "pair");
+        }
+    }
     /// <summary>Phone → computer, pairing only: the code the owner typed.</summary>
-    public sealed record PairingCode(string Code) : PhoneSignerMessage;
+    public sealed record PairingCode(string Code) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            json.WriteString("code", Code);
+            json.WriteString("type", "pairCode");
+        }
+    }
     /// <summary>
     /// Pairing only. Computer → phone with the nonce: the code was right. Phone → computer without: the phone
     /// stored the computer.
     /// </summary>
-    public sealed record Paired(byte[]? Nonce) : PhoneSignerMessage;
-    public sealed record Sign(PhoneSignerSignRequest Request) : PhoneSignerMessage;
-    public sealed record Progress(string Id, PhoneSignerStage Stage) : PhoneSignerMessage;
-    public sealed record Signature(string Id, byte[] Value, byte[] Certificate) : PhoneSignerMessage;
-    public sealed record Failure(string Id, PhoneSignerFailureCode Code, int? AttemptsLeft = null) : PhoneSignerMessage;
+    public sealed record Paired(byte[]? Nonce) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            if (Nonce is not null) json.WriteString("nonce", Convert.ToBase64String(Nonce));
+            json.WriteString("type", "paired");
+        }
+    }
+    public sealed record Sign(PhoneSignerSignRequest Request) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "batch", Request.Batch);
+            json.WriteString("certificateSHA256", Request.CertificateSha256);
+            json.WriteString("digestInfo", Convert.ToBase64String(Request.DigestInfo));
+            json.WriteStartArray("documents");
+            foreach (var name in Request.Documents) WriteText(json, name);
+            json.WriteEndArray();
+            WriteText(json, "id", Request.Id);
+            json.WriteNumber("index", Request.Index);
+            if (Request.Origin is not null) WriteText(json, "origin", Request.Origin);
+            json.WriteString("type", "sign");
+        }
+    }
+    public sealed record Progress(string Id, PhoneSignerStage Stage) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "id", Id);
+            json.WriteString("stage", PhoneSignerWire.Name(Stage));
+            json.WriteString("type", "progress");
+        }
+    }
+    public sealed record Signature(string Id, byte[] Value, byte[] Certificate) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            json.WriteString("certificate", Convert.ToBase64String(Certificate));
+            WriteText(json, "id", Id);
+            json.WriteString("signature", Convert.ToBase64String(Value));
+            json.WriteString("type", "signature");
+        }
+    }
+    public sealed record Failure(string Id, PhoneSignerFailureCode Code, int? AttemptsLeft = null) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            if (AttemptsLeft is { } left) json.WriteNumber("attemptsLeft", left);
+            json.WriteString("code", PhoneSignerWire.Name(Code));
+            WriteText(json, "id", Id);
+            json.WriteString("type", "failure");
+        }
+    }
     /// <summary>Computer → phone: stop the named request (the owner cancelled on the computer).</summary>
-    public sealed record Cancel(string Id) : PhoneSignerMessage;
+    public sealed record Cancel(string Id) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "id", Id);
+            json.WriteString("type", "cancel");
+        }
+    }
 
     // Base64 stays compact: "+" and "/" are written as they are.
     private static readonly JsonWriterOptions s_options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -275,71 +360,16 @@ public abstract record PhoneSignerMessage
         json.WriteRawValue(text.Append('"').ToString());
     }
 
+    /// <summary>The message's own fields, keys in alphabetical order, as the Swift reference writes them.</summary>
+    private protected abstract void WriteFields(Utf8JsonWriter json);
+
     public byte[] Encode()
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, s_options))
         {
-            // Keys in alphabetical order, as the Swift reference writes them.
             json.WriteStartObject();
-            switch (this)
-            {
-                case Hello hello:
-                    WriteText(json, "name", PhoneSignerContract.DeviceName(hello.Name));
-                    json.WriteString("type", "hello");
-                    json.WriteNumber("version", hello.Version);
-                    break;
-                case Identity identity:
-                    if (identity.Certificate is not null) json.WriteString("certificate", Convert.ToBase64String(identity.Certificate));
-                    WriteText(json, "name", PhoneSignerContract.DeviceName(identity.Name));
-                    json.WriteString("type", "identity");
-                    break;
-                case Pair pair:
-                    WriteText(json, "name", PhoneSignerContract.DeviceName(pair.Name));
-                    json.WriteString("type", "pair");
-                    break;
-                case PairingCode code:
-                    json.WriteString("code", code.Code);
-                    json.WriteString("type", "pairCode");
-                    break;
-                case Paired paired:
-                    if (paired.Nonce is not null) json.WriteString("nonce", Convert.ToBase64String(paired.Nonce));
-                    json.WriteString("type", "paired");
-                    break;
-                case Sign sign:
-                    WriteText(json, "batch", sign.Request.Batch);
-                    json.WriteString("certificateSHA256", sign.Request.CertificateSha256);
-                    json.WriteString("digestInfo", Convert.ToBase64String(sign.Request.DigestInfo));
-                    json.WriteStartArray("documents");
-                    foreach (var name in sign.Request.Documents) WriteText(json, name);
-                    json.WriteEndArray();
-                    WriteText(json, "id", sign.Request.Id);
-                    json.WriteNumber("index", sign.Request.Index);
-                    if (sign.Request.Origin is not null) WriteText(json, "origin", sign.Request.Origin);
-                    json.WriteString("type", "sign");
-                    break;
-                case Progress progress:
-                    WriteText(json, "id", progress.Id);
-                    json.WriteString("stage", PhoneSignerWire.Name(progress.Stage));
-                    json.WriteString("type", "progress");
-                    break;
-                case Signature signature:
-                    json.WriteString("certificate", Convert.ToBase64String(signature.Certificate));
-                    WriteText(json, "id", signature.Id);
-                    json.WriteString("signature", Convert.ToBase64String(signature.Value));
-                    json.WriteString("type", "signature");
-                    break;
-                case Failure failure:
-                    if (failure.AttemptsLeft is { } left) json.WriteNumber("attemptsLeft", left);
-                    json.WriteString("code", PhoneSignerWire.Name(failure.Code));
-                    WriteText(json, "id", failure.Id);
-                    json.WriteString("type", "failure");
-                    break;
-                case Cancel cancel:
-                    WriteText(json, "id", cancel.Id);
-                    json.WriteString("type", "cancel");
-                    break;
-            }
+            WriteFields(json);
             json.WriteEndObject();
         }
         if (buffer.Length > PhoneSignerContract.MaxMessageBytes) throw new PhoneSignerMessageException("Message too large");

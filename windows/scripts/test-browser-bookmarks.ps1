@@ -108,12 +108,13 @@ try {
         }
         $url = "http://127.0.0.1:$(Get-Content $portFile)/"
         $keys = New-Object -ComObject WScript.Shell
-        [void]$keys.AppActivate($process.Id)
-        $keys.SendKeys('^l')
-        $focusDeadline = [DateTime]::UtcNow.AddSeconds(5)
+        # A key sent before the window is in the foreground is lost (the bookmark dialog has just closed), so
+        # the window is activated and the shortcut sent again until it lands. Ctrl+L only moves the focus.
+        $focusDeadline = [DateTime]::UtcNow.AddSeconds(15)
         while ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.AutomationId -ne 'BrowserAddress') {
             if ([DateTime]::UtcNow -gt $focusDeadline) { throw 'Ctrl+L did not focus the navigation-bar address.' }
-            Start-Sleep -Milliseconds 100
+            if ($keys.AppActivate($process.Id)) { $keys.SendKeys('^l') }
+            Start-Sleep -Milliseconds 300
         }
         Set-Field 'BrowserAddress' $url
         $keys.SendKeys('{ENTER}')

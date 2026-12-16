@@ -1,6 +1,6 @@
 package md.moldsign.app.infrastructure
 
-import md.moldsign.app.application.SHARED_DOCUMENT_CACHE
+import md.moldsign.app.application.SharedDocumentSession
 
 import md.moldsign.app.application.DocumentAccess
 import md.moldsign.app.application.PickedDocument
@@ -24,7 +24,7 @@ class AndroidDocumentAccess(private val app: Application) : DocumentAccess {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
         }
-        val dir = File(context.cacheDir, "${SHARED_DOCUMENT_CACHE}/${UUID.randomUUID()}").apply { mkdirs() }
+        val dir = File(SharedDocumentSession.directory(context.cacheDir), UUID.randomUUID().toString()).apply { mkdirs() }
         val file = File(dir, name.replace('/', '_'))
         context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: return null
         file.toUri()

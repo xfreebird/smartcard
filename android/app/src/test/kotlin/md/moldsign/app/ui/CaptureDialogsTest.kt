@@ -57,7 +57,7 @@ class CaptureDialogsTest : AppUiTest() {
             awaitTag("documents.clearHistory.confirm")
             drawAll()
             clickTag("documents.clearHistory.confirm")
-            compose.waitUntil(30_000) { app.container.activity.entries.value.isEmpty() }
+            until("the history is cleared") { app.container.activity.entries.value.isEmpty() }
         }
         capture("cards", "activity", "document-details").use { drawAll() }
         capture("cards", "activity", "document-missing").use { drawAll() }
