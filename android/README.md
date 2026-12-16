@@ -85,6 +85,11 @@ to `android.webkit.WebView`. `scripts/package-android.sh` builds both editions, 
 puts the AppGallery one in `dist/android/appgallery/eSemnBun-<version>-appgallery.apk` with its own R8 mapping.
 `scripts/appgallery.py` refuses to upload a package that has the in-app browser.
 
+Builds up to 0.2.17 on AppGallery had the in-app browser. This edition removes what that browser left on the phone
+(PLAN.md D-21): at every start `MoldSignApp` runs `LeftoverBrowserData.remove` on a background thread, which
+deletes the WebView profile folders (`app_webview*`, with cookies and site data), the WebView caches and its
+preferences file, without loading the WebView. The standard edition never calls it.
+
 `MainActivity` uses `WindowCompat.setDecorFitsSystemWindows(window, false)` and `adjustResize`.
 Transparent system bars are configured in themes rather than deprecated runtime color setters;
 icon appearance follows the actual Compose light/dark theme. API 26 retains a dark navigation-bar

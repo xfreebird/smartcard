@@ -129,6 +129,18 @@ class BrowserAndLayoutUiTest : AppUiTest() {
         }
     }
 
+    /** D-21: only the edition without an in-app browser removes what an earlier build's browser stored. */
+    @Test fun theStartRemovesAnEarlierBrowsersDataOnlyWithoutAnInAppBrowser() {
+        val cookies = java.io.File(app.dataDir, "app_webview/Default/Cookies").apply {
+            parentFile!!.mkdirs()
+            writeText("cookies")
+        }
+        val removal = app.removeLeftoverBrowserData()
+        removal?.join()
+        assertEquals(embeddedBrowser == null, removal != null)
+        assertEquals(embeddedBrowser != null, cookies.exists())
+    }
+
     private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     // Asked to show a page in the app, the AppGallery edition still shows the launcher, with no choice of destination.

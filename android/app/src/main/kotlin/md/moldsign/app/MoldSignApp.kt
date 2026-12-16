@@ -6,6 +6,9 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import md.moldsign.app.bridge.BridgeService
+import md.moldsign.app.infrastructure.LeftoverBrowserData
+import md.moldsign.app.ui.screens.embeddedBrowser
+import kotlin.concurrent.thread
 
 /** Android composition root; feature coordination lives in application/AppContainer. */
 class MoldSignApp : Application() {
@@ -33,9 +36,17 @@ class MoldSignApp : Application() {
         container.start()
     }
 
+    /**
+     * The AppGallery edition has no in-app browser (D-20): what the browser of an earlier build stored is removed
+     * at every start, off the main thread (D-21). The standard edition keeps its browser's data.
+     */
+    internal fun removeLeftoverBrowserData(): Thread? =
+        if (embeddedBrowser == null) thread(name = "leftover-browser-data") { LeftoverBrowserData.remove(this) } else null
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, userDemoMode = demoModeEnabled)
         container.start()
+        removeLeftoverBrowserData()
     }
 }
