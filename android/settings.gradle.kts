@@ -2,7 +2,9 @@ pluginManagement {
     repositories {
         google()
         // CI: see MAVEN_CENTRAL_MIRROR below.
-        System.getenv("MAVEN_CENTRAL_MIRROR")?.let { maven(it) { name = "MavenCentralMirror" } }
+        (System.getenv("MAVEN_CENTRAL_MIRROR")
+            ?: "https://maven-central.storage-download.googleapis.com/maven2".takeIf { System.getenv("GITHUB_ACTIONS") == "true" })
+            ?.let { maven(it) { name = "MavenCentralMirror" } }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -38,8 +40,12 @@ dependencyResolutionManagement {
         google()
         // Maven Central answers bursts from CI's shared addresses with HTTP 429, so CI sets MAVEN_CENTRAL_MIRROR to
         // Google's mirror of it. Gradle falls back to Maven Central only for a file the mirror does not have (404);
-        // dependency verification pins every file's SHA-256, whichever host serves it.
-        providers.environmentVariable("MAVEN_CENTRAL_MIRROR").orNull?.let { maven(it) { name = "MavenCentralMirror" } }
+        // dependency verification pins every file's SHA-256, whichever host serves it. A job on a GitHub runner that
+        // cannot set the variable (code scanning builds the project by itself) gets the same mirror.
+        (providers.environmentVariable("MAVEN_CENTRAL_MIRROR").orNull
+            ?: "https://maven-central.storage-download.googleapis.com/maven2"
+                .takeIf { providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" })
+            ?.let { maven(it) { name = "MavenCentralMirror" } }
         mavenCentral()
     }
 }

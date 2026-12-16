@@ -111,6 +111,9 @@ class WorkflowContracts(unittest.TestCase):
         plugins, dependencies = settings.split('dependencyResolutionManagement', 1)
         for block in (plugins, dependencies):
             self.assertLess(block.index('MAVEN_CENTRAL_MIRROR'), block.index('mavenCentral()'))
+            # Code scanning builds the project by itself and cannot set the variable: a GitHub runner gets the mirror anyway.
+            self.assertLess(block.index('"GITHUB_ACTIONS"'), block.index('mavenCentral()'))
+            self.assertIn('"https://maven-central.storage-download.googleapis.com/maven2"', block)
 
     def test_huawei_gets_only_the_edition_without_the_in_app_browser(self):
         flows = ROOT/'.github/workflows'
