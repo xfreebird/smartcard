@@ -198,6 +198,80 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         return SignPdf(input, SignatureFormats.OutputPath(input, format), consent, requester, reader, expectedCertificateSha1, placement);
     }
 
+    /// <summary>
+    /// Phone signer, computer side (spec/phone-signer.md): builds the document here for <paramref name="certificateDer"/>
+    /// and asks <paramref name="remoteSignature"/> for the card signature over each DigestInfo. No card of this computer
+    /// is opened and no PIN is asked here; timestamps, validation data and the output file stay on the computer.
+    /// </summary>
+    public SignResult SignRemote(string input, SignatureFormat format, XadesPackaging packaging, byte[] certificateDer,
+                                 Func<byte[], byte[]> remoteSignature, PdfStampPlacement? placement = null)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(certificateDer);
+        ArgumentNullException.ThrowIfNull(remoteSignature);
+        if (!SignatureFormats.Allowed(input).Contains(format))
+            throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
+        if (placement is not null && format != SignatureFormat.PadesT)
+            throw new ArgumentException("A visible stamp requires a PDF signature", nameof(format));
+        var summary = CertificateSummary.FromDer(certificateDer);
+        var output = SignatureFormats.OutputPath(input, format);
+        byte[] Remote(byte[] digestInfo)
+        {
+            Report(SigningStep.Signing);
+            return remoteSignature(digestInfo);
+        }
+        byte[] signed;
+        if (SignatureFormats.ToXades(format) is { } xades)
+        {
+            signed = _xades.Sign([input], xades, packaging, certificateDer, ChainCertificates.All, Remote);
+        }
+        else
+        {
+            signed = _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement);
+        }
+        Report(SigningStep.Writing);
+        WriteNew(output, signed);
+        Report(SigningStep.Done);
+        return new SignResult([output], summary, SignatureFormats.Label(format));
+    }
+
+    /// <summary>
+    /// Browser bridge through the phone (PS-08): the PDF a page sent, built here around a card signature from
+    /// another device. No card of this computer is opened, no PIN is asked and nothing is written.
+    /// </summary>
+    public byte[] SignPdfRemote(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> remoteSignature,
+                                PdfStampPlacement? placement = null)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        ArgumentNullException.ThrowIfNull(certificateDer);
+        ArgumentNullException.ThrowIfNull(remoteSignature);
+        DocumentRegex.CheckLength(pdf.Length);
+        return _pades.Sign((byte[])pdf.Clone(), certificateDer, Checked(certificateDer, remoteSignature), placement);
+    }
+
+    /// <summary>
+    /// XAdES for a page around a card signature from another device, with the digest the page asked for
+    /// (the portal asks for SHA-1).
+    /// </summary>
+    public byte[] SignXadesRemote(IReadOnlyList<string> files, XadesFormat format, XadesPackaging packaging,
+                                  byte[] certificateDer, Func<byte[], byte[]> remoteSignature, string? digestAlgorithm = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(certificateDer);
+        ArgumentNullException.ThrowIfNull(remoteSignature);
+        return _xades.Sign(files, format, packaging, certificateDer, ChainCertificates.All,
+                           Checked(certificateDer, remoteSignature), digestAlgorithm);
+    }
+
+    /// <summary>A signature from another device enters a document only if it is that card's signature of this digest.</summary>
+    private static Func<byte[], byte[]> Checked(byte[] certificateDer, Func<byte[], byte[]> remoteSignature) => digestInfo =>
+    {
+        var signature = remoteSignature(digestInfo);
+        if (!PhoneSigner.PhoneSignerDigestPolicy.Verify(signature, digestInfo, certificateDer))
+            throw new CardException(CardErrorKind.UnexpectedResponse, "The signature does not belong to the chosen card");
+        return signature;
+    };
+
     private static byte[] ReadBoundedDocument(string path)
     {
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);

@@ -457,4 +457,57 @@ eSemnBun</value></data>
   <data name="browser_invalid_address" xml:space="preserve"><value>Introdu o adresă HTTP sau HTTPS validă</value></data>
   <data name="browser_load_error" xml:space="preserve"><value>Pagina nu a putut fi încărcată. Verifică adresa și conexiunea.</value></data>
   <data name="ui_remove" xml:space="preserve"><value>Șterge</value></data>
+  <data name="phone_source_label" xml:space="preserve"><value>Unde este cardul</value></data>
+  <data name="phone_source_reader" xml:space="preserve"><value>Cititor de carduri</value></data>
+  <data name="phone_source_phone" xml:space="preserve"><value>Telefon</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>Cardul este pe telefon: apoi confirmă pe {0} și introdu PIN-ul acolo.</value></data>
+  <data name="phone_intro_title" xml:space="preserve"><value>Semnează cu cardul de la telefon</value></data>
+  <data name="phone_intro_body" xml:space="preserve"><value>Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
+  <data name="phone_connect_action" xml:space="preserve"><value>Conectează un telefon…</value></data>
+  <data name="phone_status_searching" xml:space="preserve"><value>Deschide eSemnBun pe {0}</value></data>
+  <data name="phone_status_searching_hint" xml:space="preserve"><value>Ține telefonul aproape, cu aplicația deschisă.</value></data>
+  <data name="phone_status_connected" xml:space="preserve"><value>{0} este conectat</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Alege cardul pe telefon</value></data>
+  <data name="phone_status_no_card_hint" xml:space="preserve"><value>În eSemnBun pe telefon: Setări › Semnează pe un computer.</value></data>
+  <data name="phone_bluetooth_off" xml:space="preserve"><value>Pornește Bluetooth</value></data>
+  <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>Telefonul se conectează la acest computer prin Bluetooth.</value></data>
+  <data name="phone_bluetooth_denied" xml:space="preserve"><value>Permite accesul la Bluetooth</value></data>
+  <data name="phone_stage_approval" xml:space="preserve"><value>Confirmă pe telefon</value></data>
+  <data name="phone_stage_card" xml:space="preserve"><value>Apropie cardul de telefon</value></data>
+  <data name="phone_stage_signing" xml:space="preserve"><value>Se semnează… ține cardul nemișcat</value></data>
+  <data name="phone_menu_another" xml:space="preserve"><value>Conectează alt telefon…</value></data>
+  <data name="phone_menu_forget" xml:space="preserve"><value>Uită {0}</value></data>
+  <data name="phone_options" xml:space="preserve"><value>Opțiuni pentru telefon</value></data>
+  <data name="phone_pair_title" xml:space="preserve"><value>Conectează telefonul</value></data>
+  <data name="phone_pair_step_camera" xml:space="preserve"><value>Deschide Camera pe telefon</value></data>
+  <data name="phone_pair_step_scan" xml:space="preserve"><value>Îndreapt-o spre acest cod</value></data>
+  <data name="phone_pair_step_confirm" xml:space="preserve"><value>Atinge linkul eSemnBun, apoi tastează pe telefon codul care apare aici</value></data>
+  <data name="phone_pair_waiting" xml:space="preserve"><value>Se așteaptă telefonul…</value></data>
+  <data name="phone_pair_privacy" xml:space="preserve"><value>Codul este valabil 5 minute și poate fi folosit o singură dată.</value></data>
+  <data name="phone_pair_qr_label" xml:space="preserve"><value>Cod de conectare</value></data>
+  <data name="phone_pair_expired" xml:space="preserve"><value>Codul a expirat</value></data>
+  <data name="phone_pair_failed" xml:space="preserve"><value>Conectarea nu a reușit</value></data>
+  <data name="phone_pair_new_code" xml:space="preserve"><value>Cod nou</value></data>
+  <data name="phone_pair_code_title" xml:space="preserve"><value>Tastează acest cod pe {0}</value></data>
+  <data name="phone_pair_code_body" xml:space="preserve"><value>Telefonul se conectează după ce tastezi codul pe el.</value></data>
+  <data name="phone_pair_code_wrong" xml:space="preserve"><value>Cod greșit. Încercări rămase: {0}</value></data>
+  <data name="phone_settings_title" xml:space="preserve"><value>Telefon pentru semnare</value></data>
+  <data name="phone_error_busy" xml:space="preserve"><value>Telefonul este ocupat</value></data>
+  <data name="phone_error_busy_recovery" xml:space="preserve"><value>Termină ce este deschis pe telefon și încearcă din nou.</value></data>
+  <data name="phone_error_no_card" xml:space="preserve"><value>Niciun card ales pe telefon</value></data>
+  <data name="phone_error_no_card_recovery" xml:space="preserve"><value>În eSemnBun pe telefon: Setări › Semnează pe un computer.</value></data>
+  <data name="phone_error_update" xml:space="preserve"><value>Actualizează eSemnBun pe telefon și pe computer</value></data>
+  <data name="phone_error_card" xml:space="preserve"><value>Cardul nu a putut semna</value></data>
+  <data name="phone_error_connection" xml:space="preserve"><value>Legătura cu telefonul s-a întrerupt</value></data>
+  <data name="phone_error_connection_recovery" xml:space="preserve"><value>Ține eSemnBun deschis pe telefon și încearcă din nou.</value></data>
+  <data name="phone_bluetooth_denied_hint" xml:space="preserve"><value>Permite aplicațiilor accesul la Bluetooth în Setări › Confidențialitate și securitate.</value></data>
+  <data name="phone_bluetooth_missing" xml:space="preserve"><value>Acest computer nu are Bluetooth</value></data>
+  <data name="phone_bluetooth_missing_hint" xml:space="preserve"><value>Telefonul se conectează prin Bluetooth. Adaugă un adaptor Bluetooth sau folosește un cititor de carduri.</value></data>
+  <data name="phone_settings_none" xml:space="preserve"><value>Niciun telefon conectat</value></data>
+  <data name="phone_error_timeout" xml:space="preserve"><value>Telefonul nu a răspuns la timp</value></data>
+  <data name="phone_pair_unavailable" xml:space="preserve"><value>Codul nu a putut fi creat pe acest computer</value></data>
+  <data name="phone_error_card_changed" xml:space="preserve"><value>La telefon a fost apropiat alt card. Folosește cardul afișat aici.</value></data>
+  <data name="phone_open_settings" xml:space="preserve"><value>Deschide Setările</value></data>
+  <data name="phone_settings_paired" xml:space="preserve"><value>Conectat pe {0}</value></data>
 </root>

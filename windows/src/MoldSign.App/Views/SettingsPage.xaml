@@ -51,6 +51,13 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
+                    <Button x:Name="PhoneSettingsButton" AutomationProperties.AutomationId="SettingsPhone" Style="{StaticResource SettingsRowStyle}" Click="OnPhoneSettingsClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8EA;" FontSize="20" />
+                            <TextBlock x:Name="PhoneSettingsLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
                     <Button Tag="general" Margin="0,16,0,0" AutomationProperties.AutomationId="SettingsGeneral" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE713;" FontSize="20" />

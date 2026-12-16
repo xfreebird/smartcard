@@ -177,6 +177,67 @@ class NfcReaderModeGateTest {
         assertFalse(gate.finished(newer))
     }
 
+    @Test fun recreatedHostKeepsTheWaitingSessionAndReaderModeMovesToTheNextHost() {
+        val session = Waiting()
+        gate.open("activity", session)
+
+        // Theme or language changed: the activity is replaced, the scan is not over.
+        gate.recreating("activity")
+        assertFalse(gate.active)
+        assertEquals("Nothing is released or ignored for a recreation", listOf("enable:activity"), radio.calls)
+
+        gate.resumed("activity-2")
+        assertTrue(gate.active)
+        assertEquals(listOf("enable:activity", "enable:activity-2"), radio.calls)
+        radio.onTag!!("card")
+        assertEquals(listOf("card"), session.received)
+
+        // The next ordinary pause ends it as before.
+        gate.finished(session)
+        gate.paused("activity-2")
+        assertEquals(listOf("enable:activity", "enable:activity-2", "ignore:card", "disable:activity-2"), radio.calls)
+    }
+
+    @Test fun recreatedHostKeepsACardInUseWithoutIgnoringIt() {
+        val session = Waiting()
+        gate.open("activity", session)
+        radio.onTag!!("card")
+
+        gate.recreating("activity")
+        gate.resumed("activity-2")
+        assertTrue(gate.holdingTag)
+        assertEquals("Ignoring would disconnect the card mid-signature",
+            listOf("enable:activity", "enable:activity-2"), radio.calls)
+        assertTrue(gate.finished(session))
+    }
+
+    @Test fun resumeAfterAnOrdinaryPauseEnablesNothing() {
+        gate.open("activity", Waiting())
+        gate.paused("activity")
+        gate.resumed("activity")
+        assertFalse(gate.active)
+        assertEquals(listOf("enable:activity", "disable:activity"), radio.calls)
+    }
+
+    @Test fun sessionEndedDuringARecreationLeavesNothingToMove() {
+        val session = Waiting()
+        gate.open("activity", session)
+        gate.recreating("activity")
+        assertFalse(gate.finished(session))
+        gate.resumed("activity-2")
+        assertFalse(gate.active)
+        assertEquals(listOf("enable:activity"), radio.calls)
+    }
+
+    @Test fun failedEnableOnTheNextHostLeavesNothingOwned() {
+        gate.open("activity", Waiting())
+        gate.recreating("activity")
+        radio.failEnable = true
+        try { gate.resumed("activity-2"); fail("the platform failure must surface") } catch (_: IllegalStateException) {}
+        assertFalse(gate.active)
+        assertFalse(gate.holdingTag)
+    }
+
     @Test fun pauseWithoutACardOnlyDisables() {
         gate.open("activity", Waiting())
         gate.paused("activity")

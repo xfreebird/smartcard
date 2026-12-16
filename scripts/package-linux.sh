@@ -132,7 +132,16 @@ if wants rpm; then
       --define "moldsign_stage $STAGE" \
       "$ROOT/linux/packaging/rpm/esemnbun.spec"
     find "$WORK/rpm/RPMS" -name '*.rpm' -exec cp {} "$OUT/" \;
-    for rpm in "$OUT"/*.rpm; do rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpm"; done
+    for rpm in "$OUT"/*.rpm; do
+      rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpm"
+      # A symbol version that only the build host's distribution provides (Ubuntu's libcurl: CURL_OPENSSL_4)
+      # must not become a requirement: dnf on Fedora would refuse the package. The spec excludes it.
+      requires="$(rpm -qpR "$rpm")"
+      if [[ "$requires" == *CURL_OPENSSL* ]]; then
+        echo "✖ $(basename "$rpm") requires a libcurl symbol version that Fedora does not provide" >&2
+        exit 1
+      fi
+    done
     built+=("rpm")
   else
     skip rpm "rpmbuild not found (apt install rpm / dnf install rpm-build)"

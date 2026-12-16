@@ -31,7 +31,7 @@ EXACT_RULES = (
     (('scripts/ci/sonar-', 'scripts/ci/lock-publisher-wheels.py', 'scripts/ci/reserve-android-version.sh',
       '.sonarcloud.properties', '.github/dependabot.yml'), ()),
     (('scripts/ci/android_build_policy.py', 'scripts/ci/check-emulator-resources.py',
-      'scripts/ci/prepare-android-ui.py', 'scripts/ci/robolectric-cache.sh'), ('android',)),
+      'scripts/ci/prepare-android-ui.py', 'scripts/ci/robolectric-cache.sh', 'scripts/android_edition.py'), ('android',)),
     (('scripts/ci/apt-install.sh', 'scripts/ci/check-linux-design-system.py'), ('linux',)),
     (('scripts/ci/prepare-ios-ui-resources.sh', 'scripts/ci/run-ios-ui-devices.py'), ('ios',)),
     (('scripts/ci/check-xctest-result.py', 'scripts/ci/test-apple-ui.sh', 'scripts/ci/select_apple_ui_targets.py'), APPLE),

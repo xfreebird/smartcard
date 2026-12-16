@@ -23,6 +23,8 @@ final class SignPage {
     private let signButton: Widget
     private let footer: Widget
     let wallet: CardWallet
+    /// In the wallet's place while the card is on a paired phone (PS-12).
+    let phonePanel: PhonePanel
 
     private var filesKey = ""
     private var resultKey = ""
@@ -38,6 +40,9 @@ final class SignPage {
         // Card wallet: which card signs, and whether it can (docs/10 §0.2); full width above the clamp
         wallet = CardWallet(controller: controller)
         gtk_widget_set_margin_top(wallet.root, 12)
+        phonePanel = PhonePanel(controller: controller)
+        setVisible(phonePanel.root, false)
+        let cardArea = vbox(spacing: 0, [wallet.root, phonePanel.root])
 
         // Documents: the list of added files, then the drop zone (large while empty, compact under the list after)
         filesGroup = preferencesGroup(title: L10n.text(.ui_documents))
@@ -77,7 +82,10 @@ final class SignPage {
         gtk_box_reorder_child_after(content.cast(), resultGroup, nil)
 
         // Footer: status light + the one primary button (docs/10 §4.2, §0.1)
-        signButton = button(L10n.text(.ui_sign), classes: ["suggested-action", "pill"]) { controller.signAll() }
+        signButton = button(L10n.text(.ui_sign), classes: ["suggested-action", "pill"]) {
+            // While the phone is asked, the one button withdraws the request.
+            if controller.canCancelSigning { controller.cancelPhoneSigning() } else { controller.signAll() }
+        }
         footer = hbox(spacing: 8)
         let actionBar = footer
         margins(actionBar, 8)
@@ -92,7 +100,10 @@ final class SignPage {
         append(actionBar, statusBox)
         append(actionBar, signButton)
 
-        root = vbox(spacing: 0, classes: ["drop-page"], [scrolledPage(content, top: wallet.root), actionBar])
+        root = vbox(spacing: 0, classes: ["drop-page"], [scrolledPage(content, top: cardArea), actionBar])
+        phonePanel.onConnect = { [weak self] in
+            presentPhonePairing(parent: self?.window()?.widget, controller: controller)
+        }
 
         onSignal(choose, "clicked") { [weak self] in self?.pickFiles() }
         addFileDropTarget(root) { paths in controller.addFiles(paths) }
@@ -100,6 +111,7 @@ final class SignPage {
     }
 
     func setCompact(_ compact: Bool) {
+        phonePanel.setCompact(compact)
         gtk_orientable_set_orientation(footer.opaque, compact ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL)
     }
 
@@ -130,8 +142,19 @@ final class SignPage {
         }
         renderResults()
 
+        // Where the card is: the wallet (reader) or the phone's card
+        setVisible(wallet.root, !c.usesPhone)
+        setVisible(phonePanel.root, c.usesPhone)
+
         // Footer: the status light, never color alone (the label says the same)
-        readerStatus.update(c.statusLight)
+        readerStatus.update(c.signStatusLight)
+        if c.canCancelSigning {
+            gtk_button_set_label(signButton.cast(), L10n.text(.ui_cancel))
+            setSensitive(signButton, true)
+            setClass(signButton, "suggested-action", false)
+            gtk_widget_set_tooltip_text(signButton, nil)
+            return
+        }
         let count = c.signItems.count
         gtk_button_set_label(signButton.cast(), count > 1 ? localized(.ui_sign_value_documents, String(count)) : L10n.text(.ui_sign))
         setSensitive(signButton, c.canSign)
@@ -145,7 +168,7 @@ final class SignPage {
         let c = controller
         if c.isSigning { return L10n.text(.ui_signing) }
         if c.signItems.isEmpty { return L10n.text(.ui_add_documents_first) }
-        return c.statusLight.text
+        return c.signStatusLight.text
     }
 
     private func renderFiles() {
@@ -190,7 +213,7 @@ final class SignPage {
                 let stamp = button(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit)) { [weak self] in
                     guard let self else { return }
                     gtk_popover_popdown(popover.cast())
-                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.certificate?.holder ?? "", applyQueue: { value in
+                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder, applyQueue: { value in
                         for queued in self.controller.signItems where queued.format == .padesT {
                             var template = value
                             if queued.id != item.id { template?.documentSHA256 = nil }

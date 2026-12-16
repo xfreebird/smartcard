@@ -1,0 +1,401 @@
+import SwiftUI
+import MoldSignKit
+
+/// Settings › Sign on a computer: what the phone is ready for, which card it uses and which computers
+/// may ask. Day to day nobody needs this screen: keeping the app open is enough.
+struct ComputerSigningScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var forgetting: PhoneSignerPeer?
+    private var signer: PhoneSignerPhone { model.computerSigner }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 28) {
+                status
+                if !signer.computers.isEmpty {
+                    group { cardRow }
+                    group {
+                        ForEach(Array(signer.computers.enumerated()), id: \.element.id) { index, computer in
+                            if index > 0 { Divider().padding(.leading, 56) }
+                            computerRow(computer)
+                        }
+                    }
+                }
+                steps
+            }
+            .frame(maxWidth: 560).padding(24).frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(L10n.text(.computer_title))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("settings.computer.page")
+        .confirmationDialog(forgetting.map { L10n.text(.phone_menu_forget, $0.name) } ?? "",
+                            isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+                            titleVisibility: .visible) {
+            Button(L10n.text(.computer_forget), role: .destructive) {
+                if let computer = forgetting { signer.forget(computer) }
+                forgetting = nil
+            }
+            Button(L10n.text(.ui_cancel), role: .cancel) { forgetting = nil }
+        }
+    }
+
+    // MARK: Status
+
+    private struct Status {
+        let symbol: String, tint: Color, title: String, detail: String
+        var opensSettings = false
+    }
+
+    private var current: Status {
+        if signer.computers.isEmpty {
+            return Status(symbol: "laptopcomputer.and.iphone", tint: Theme.brand,
+                          title: L10n.text(.computer_intro_title), detail: L10n.text(.computer_intro_body))
+        }
+        switch signer.availability {
+        case .poweredOff, .unsupported:
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_bluetooth_off), detail: L10n.text(.computer_bluetooth_hint))
+        case .unauthorized:
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_bluetooth_denied), detail: L10n.text(.computer_bluetooth_denied_hint),
+                          opensSettings: true)
+        default:
+            if let computer = signer.connected {
+                return Status(symbol: "checkmark.circle.fill", tint: Theme.success,
+                              title: L10n.text(.computer_status_connected, computer.name),
+                              detail: L10n.text(.computer_status_ready_hint))
+            }
+            return Status(symbol: "laptopcomputer.and.iphone", tint: Theme.brand,
+                          title: L10n.text(.computer_status_ready), detail: L10n.text(.computer_status_ready_hint))
+        }
+    }
+
+    private var status: some View {
+        let status = current
+        return VStack(spacing: 12) {
+            Image(systemName: status.symbol)
+                .font(.system(size: 34, weight: .medium)).foregroundStyle(status.tint)
+                .frame(width: 84, height: 84).background(status.tint.opacity(0.10), in: Circle())
+                .accessibilityHidden(true)
+            Text(status.title).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(status.detail).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if status.opensSettings {
+                Button(L10n.text(.phone_open_settings)) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }.nativeButtonStyle(.automatic).tint(Theme.brand)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("computer.status")
+    }
+
+    // MARK: Card and computers
+
+    @ViewBuilder private var cardRow: some View {
+        if let certificate = model.signingCertificate {
+            row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card), title: certificate.holder)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                row(icon: "person.crop.circle.badge.questionmark", caption: L10n.text(.computer_section_card),
+                    title: L10n.text(.computer_card_none), padded: false)
+                Text(L10n.text(model.signingMethod == .nfc ? .computer_card_none_hint : .ui_insert_the_card))
+                    .font(.footnote).foregroundStyle(.secondary)
+                if model.signingMethod == .nfc {
+                    Button { Task { await model.identifyNFCCard() } } label: {
+                        Label(L10n.text(.computer_card_read), systemImage: "wave.3.right")
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .nativeButtonStyle(.prominent).tint(Theme.brand)
+                    .disabled(!model.canChangeSigningMethod)
+                    .accessibilityIdentifier("computer.readCard")
+                }
+            }.padding(16)
+        }
+    }
+
+    private func computerRow(_ computer: PhoneSignerPeer) -> some View {
+        let live = signer.connected?.key == computer.key
+        return HStack(spacing: 8) {
+            row(icon: "laptopcomputer", caption: live ? L10n.text(.computer_connected_badge)
+                    : L10n.text(.computer_paired_on, computer.pairedAt.formatted(date: .abbreviated, time: .omitted)),
+                title: computer.name, captionTint: live ? Theme.success : .secondary, captionBelow: true, padded: false)
+            Button(L10n.text(.computer_forget), role: .destructive) { forgetting = computer }
+                .buttonStyle(.borderless)
+                .disabled(!model.canChangeSigningMethod)
+                .accessibilityIdentifier("computer.forget")
+        }.padding(16)
+    }
+
+    private func row(icon: String, caption: String, title: String, captionTint: Color = .secondary,
+                     captionBelow: Bool = false, padded: Bool = true) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.title3).foregroundStyle(Theme.brand).frame(width: 26).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                if !captionBelow { Text(caption).font(.caption).foregroundStyle(captionTint) }
+                Text(title).font(.body.weight(.medium)).multilineTextAlignment(.leading)
+                if captionBelow { Text(caption).font(.caption).foregroundStyle(captionTint) }
+            }
+            Spacer(minLength: 4)
+        }
+        .padding(padded ? 16 : 0)
+        .frame(minHeight: padded ? 62 : nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func group<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.04)))
+    }
+
+    // MARK: How to connect
+
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            step(1, .computer_step_open)
+            step(2, .computer_step_scan)
+            step(3, .computer_step_confirm)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+    }
+
+    private func step(_ number: Int, _ text: L10n.Key) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text("\(number)").font(.headline).foregroundStyle(Theme.brand)
+                .frame(width: 32, height: 32).background(Theme.brand.opacity(0.1), in: Circle())
+            Text(L10n.text(text)).font(.body).fixedSize(horizontal: false, vertical: true)
+        }.accessibilityElement(children: .combine)
+    }
+}
+
+/// Opened by the Camera from the computer's code: one question, then the digits from the computer's screen.
+struct ComputerPairingSheet: View {
+    @Environment(AppModel.self) private var model
+    @State private var code = ""
+    private var signer: PhoneSignerPhone { model.computerSigner }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 20) { content }
+                    .padding(.horizontal, 24).padding(.top, 40).padding(.bottom, 16)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            actions.controlSize(.large)
+                .frame(maxWidth: 560).padding(.horizontal, 24).padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+        }
+        // A wrong code starts over with empty boxes.
+        .onChange(of: signer.pairing) { _, _ in code = "" }
+        .accessibilityIdentifier("computer.pairing")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch signer.pairing {
+        case .confirm(let offer)?:
+            hero("laptopcomputer.and.iphone", Theme.brand)
+            texts(L10n.text(.computer_pair_title, offer.computerName), L10n.text(.computer_pair_body))
+            note(L10n.text(.computer_pair_warning), symbol: "hand.raised", tint: .secondary)
+        case .waiting(let name)?:
+            ProgressView().controlSize(.large).frame(height: 84)
+            texts(L10n.text(.computer_pair_waiting_title), waitingDetail(name))
+        case .code(let name, let attemptsLeft)?:
+            hero("laptopcomputer.and.iphone", Theme.brand)
+            texts(L10n.text(.computer_pair_code_title, name), L10n.text(.computer_pair_code_body))
+            PairingCodeField(code: $code) { signer.submitCode($0) }
+            if let attemptsLeft {
+                note(L10n.text(.phone_pair_code_wrong, String(attemptsLeft)), symbol: "exclamationmark.circle",
+                     tint: Theme.danger)
+            }
+        case .connected(let name)?:
+            hero("checkmark.circle.fill", Theme.success)
+            texts(L10n.text(.computer_status_connected, name), L10n.text(.computer_pair_done_body))
+        case .failed?, nil:
+            hero("qrcode", .secondary)
+            texts(L10n.text(.phone_pair_failed), L10n.text(.computer_pair_failed_body))
+        }
+    }
+
+    /// While waiting, a Bluetooth problem is the one thing the owner can fix here.
+    private func waitingDetail(_ name: String) -> String {
+        switch signer.availability {
+        case .poweredOff, .unsupported: return L10n.text(.phone_bluetooth_off) + ". " + L10n.text(.computer_bluetooth_hint)
+        case .unauthorized: return L10n.text(.phone_bluetooth_denied) + ". " + L10n.text(.computer_bluetooth_denied_hint)
+        default: return L10n.text(.computer_pair_waiting_body, name)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        switch signer.pairing {
+        case .confirm?:
+            HStack(spacing: 12) {
+                Button(role: .cancel) { signer.endPairing() } label: {
+                    Text(L10n.text(.computer_pair_not_now)).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.automatic)
+                .accessibilityIdentifier("computer.pairing.decline")
+                Button { signer.acceptPairing() } label: {
+                    Text(L10n.text(.phone_pair_connect)).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .accessibilityIdentifier("computer.pairing.connect")
+            }
+        case .waiting?, .code?:
+            Button(role: .cancel) { signer.endPairing() } label: {
+                Text(L10n.text(.ui_cancel)).frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .nativeButtonStyle(.automatic)
+            .accessibilityIdentifier("computer.pairing.cancel")
+        case .connected?, .failed?, nil:
+            Button { signer.endPairing() } label: {
+                Text(L10n.text(.ui_done)).frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .nativeButtonStyle(.prominent).tint(Theme.brand)
+            .accessibilityIdentifier("computer.pairing.done")
+        }
+    }
+
+    private func hero(_ symbol: String, _ tint: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 34, weight: .medium)).foregroundStyle(tint)
+            .frame(width: 84, height: 84).background(tint.opacity(0.10), in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private func texts(_ title: String, _ detail: String) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(detail).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One quiet line of advice or a problem; it wraps instead of being cut off.
+    private func note(_ text: String, symbol: String, tint: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(tint)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// Six boxes for the code on the computer's screen. The number pad opens at once and the code is sent
+/// when the last digit is in: nothing to confirm.
+private struct PairingCodeField: View {
+    @Binding var code: String
+    let onComplete: (String) -> Void
+    @FocusState private var focused: Bool
+    private let length = PhoneSigner.pairingCodeLength
+
+    var body: some View {
+        ZStack {
+            // The real field: it owns the keyboard and VoiceOver; the boxes draw what it holds.
+            TextField("", text: $code)
+                .keyboardType(.numberPad)
+                .focused($focused)
+                .foregroundStyle(.clear).tint(.clear)
+                .accessibilityLabel(L10n.text(.phone_pair_qr_label))
+                .accessibilityIdentifier("computer.pairing.code")
+            HStack(spacing: 8) {
+                ForEach(0..<length, id: \.self) { index in
+                    if index == length / 2 { Spacer().frame(width: 4) }
+                    box(index)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+        .onAppear { focused = true }
+        .onChange(of: code) { _, value in
+            let digits = String(value.unicodeScalars.filter { ("0"..."9").contains($0) }.prefix(length).map(Character.init))
+            guard digits == value else { return code = digits }
+            if digits.count == length { onComplete(digits) }
+        }
+    }
+
+    private func box(_ index: Int) -> some View {
+        let digits = Array(code)
+        let current = focused && index == digits.count
+        return Text(index < digits.count ? String(digits[index]) : " ")
+            .font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
+            .frame(minWidth: 30, maxWidth: 48, minHeight: 58)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(current ? Theme.brand : Color.primary.opacity(0.10), lineWidth: current ? 2 : 1))
+    }
+}
+
+/// A paired computer asks for a signature. Same shape as the browser consent sheet: who asks, what is
+/// signed, with which card, and two answers.
+struct ComputerRequestView: View {
+    let request: AppModel.ComputerSignRequest
+    let contactless: Bool
+    let onAnswer: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            HStack(spacing: Theme.Space.m) {
+                Image(systemName: "laptopcomputer").font(.system(size: 26)).foregroundStyle(Theme.brand)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(request.computer).font(.title3.weight(.semibold))
+                    Text(L10n.text(.ui_requests_a_signature)).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            CardSurface(padding: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(request.documents.enumerated()), id: \.offset) { _, name in
+                                Label(name, systemImage: "doc.richtext").lineLimit(2).truncationMode(.middle)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: min(132, CGFloat(request.documents.count) * 34))
+                    .scrollIndicators(.visible)
+                    if let origin = request.origin {
+                        Label(origin, systemImage: "globe").foregroundStyle(.secondary)
+                    }
+                    Label(L10n.text(.ui_value_mdqsign, request.holder), systemImage: "person.text.rectangle")
+                }
+                .font(.subheadline)
+            }
+            if contactless {
+                Label(L10n.text(.computer_request_hint_nfc), systemImage: "wave.3.right")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Button(L10n.text(.ui_refuse), role: .cancel) { onAnswer(false) }
+                    .nativeButtonStyle(.automatic)
+                    .accessibilityIdentifier("computer.refuse")
+                Spacer()
+                Button { onAnswer(true) } label: {
+                    Label(L10n.text(.ui_sign), systemImage: request.hasStoredPIN ? "faceid" : "lock")
+                        .frame(minWidth: 96, minHeight: 32)
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .accessibilityIdentifier("computer.sign")
+            }
+            .controlSize(.large)
+        }
+        .padding(Theme.Space.xl)
+        .accessibilityIdentifier("computer.request")
+    }
+}

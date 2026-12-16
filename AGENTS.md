@@ -30,6 +30,7 @@ spec/                        Cross-platform contracts every port must honour
   vectors/card-crypto.json   Golden bytes: KDF, ext-auth, session keys, SM wrap/unwrap, CMAC, padding
   bridge/allowed-origins.properties   Vendor origin allow-list for the browser bridge
   cli.md                     `esemnbun` CLI contract (commands, PIN rules, exit codes)
+  phone-signer.md            Phone as the card reader of a computer: pairing, encryption, messages, Bluetooth profile
 swift/MoldSignKit/           SwiftPM package — THE CORE (moved from MoldSignMac/, history kept), used by
                              the Apple apps AND the Linux CLI/GNOME app
   Sources/MoldSignKit/
@@ -83,11 +84,23 @@ swift build && swift test                                # MSIGN_NETWORK_TESTS=1
 # PIN: --pin-stdin → MSIGN_PIN → no-echo prompt. Never on the command line, never in code.
 xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS build   # or open in Xcode
 MSIGN_DEMO_CARDS=2|none [MSIGN_DEMO_SELECTED=1 MSIGN_DEMO_DARK=1] <Debug app binary>  # fictional cards, no PC/SC
+MSIGN_DEMO_PAIRING=code|wrong <Debug app binary>         # phone-connection sheet at the digits step (Mac and iOS; iOS also waiting|connected)
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none   # Windows/GNOME Debug: Sign with "Phone", no Bluetooth
+MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off                    # Windows/GNOME Debug: the connection dialog
 ```
 
 Java probes (in `/tmp/pk7/`): `Probe.java` = iText 9 + BouncyCastle `readSignatureData`
 (exact stack the MSign backend uses), `Probe3.java` = JDK XMLDSig validation.
 Run with `java -cp "/Applications/STISC/MoldSign/lib/*" Probe.java file.pdf`.
+
+**Phone as the card** ([spec/phone-signer.md](spec/phone-signer.md), PLAN phase PS): the computer builds the document, a paired
+phone returns the card signature over Bluetooth LE; the PIN exists only on the phone. The computer-side rules live in one
+controller per language (`PhoneSignerComputerController` in the Swift core for macOS and Linux, `PhoneSignerComputer` in
+`MoldSign.Desktop`), each tested against a fake Bluetooth side; the platform file is only the radio (CoreBluetooth,
+WinRT `PhoneSignerCentral`, BlueZ `BlueZCentral`). The test VMs have no Bluetooth adapter: use the previews above for screens.
+The phone is an iPhone or an Android phone (PS-09: `md.moldsign.core.phonesigner` + `md.moldsign.app.phonesigner`, one PIN
+sheet per batch, in-app QR scanner with ZXing core, `BluetoothGattServer`). Android's side is tested against an in-memory link and
+the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); its radio, Keystore seal and camera are unverified on devices.
 
 ---
 
@@ -318,10 +331,15 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   only fixed-width wrappers. (The first shim used 64-bit DWORD on macOS and worked only by little-endian luck.)
 * `MOLDSIGN_PORTABLE` (automatic on Linux) selects OpenSSL + POSIX sockets. `scripts/test-portable-macos.sh` runs
   the whole suite that way on macOS, so most Linux bugs show up without a Linux box.
+* Linux CI compiles with `swift:6.2-noble`, older than the Mac's and the Fedora VM's toolchains: an expression they
+  infer (a slice plus an array literal plus a slice, for one) can fail only there. Build such values step by step.
 * The vendor suite ships the bridge identity only as `sslKeyStore2.jks` (real JKS, magic `FEEDFEED`), never a `.p12`;
   our apps bundle `localhost.p12` (D-03). On macOS, `SecPKCS12Import` without `kSecImportToMemoryOnly` stores the key in
   the login keychain bound to the importing build: the next build blocks every TLS handshake on a hidden keychain
   prompt (both bridge ports stop answering). Keep the import in memory.
+* GNOME CI runs in `swift:6.2-noble` with **libadwaita 1.5**, older than the Fedora VM's: it ignores `adw_dialog_close` while a
+  dialog is still opening (the dialog stays open), so a test that closes a dialog must let the opening animation finish first.
+  `~/VMs/ubuntu-ci` on the main Mac (podman, the same image) reproduces the CI GNOME job.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 
@@ -331,6 +349,11 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   MacBook Air, as `xfreebird <xfreebird@gmail.com>`, with `GH_HOST=github.com`; never touch another `gh` host's session.
   The Air also holds the store credentials and Certum SimplySign/Jsign signing: [`docs/14`](docs/14-github-actions.md).
   Release builds: `GH_HOST=github.com gh workflow run release.yml -R xfreebird/smartcard -f only=all`.
+* **Branches (owner rule, 2026-12-16):** everything comes from `main`. Pull requests target `main`, and releases,
+  store publishing and the website are dispatched from `main`. Do not base work on, release from or deploy from
+  another long-lived branch: workflows that start on their own (package feeds, the website after a release) and the
+  Huawei workflow always read `main`. The 0.2.17 release was cut from a branch `master`, which left `main` 13 commits
+  behind until `main` was brought up and `master` removed on 2026-12-16.
 * **Test VMs** (Fedora 44 GNOME aarch64, Windows 11 Pro ARM64) run under QEMU+HVF on the MacBook Air, with the bit4id
   reader handed to a VM on demand (`vm start <vm> --reader`, `vm reader attach|detach <vm>`, snapshots). Everything
   (layout, remote control, building the apps inside, rebuild recipes, traps) is in
@@ -344,6 +367,7 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 Read [GitHub Actions and publishing operations](docs/14-github-actions.md) for the supported flow matrix, recovery cases and credential inventory before dispatching or changing publishing automation. Use the [CI automation skill](.agents/skills/esemnbun-ci-automation/SKILL.md) for workflow changes and the release skill for actual delivery.
 
 - Validation CI uses changed-platform selection, read-only permissions and no signing/Store secrets; docs-only changes skip native builds. `CI result` is the stable aggregate. Unknown history/paths and manual dispatch select full CI.
+- Huawei AppGallery gets the AppGallery edition of the Android app (`-PappGallery=true`, artifact `esemnbun-android-appgallery`): no in-app browser, every site opens in the phone's browser (PLAN.md D-20, `android/README.md`). Never upload the standard APK there.
 - Reuse the exact signed Android Actions artifact when its source matches. `android-play-publish.yml` distinguishes upload-only, one selected closed track and a production rollout (`expected_version`), and preserves existing review/other tracks. The legacy `android_testing` lane changes internal plus closed and requires explicit opt-in.
 - Release's iOS TestFlight, Play artifact and Windows Store flags default off, including tag builds. Apple TestFlight uploads are not App Review submission; `apple-app-review.yml` inspects, prepares or submits a processed build. Huawei automation stages a draft only.
 - Cancel obsolete validation runs, not publishing. Preserve shared version-counter and per-platform Apple Store concurrency. Verify actual store build maxima, review state, signatures and hashes before mutation.

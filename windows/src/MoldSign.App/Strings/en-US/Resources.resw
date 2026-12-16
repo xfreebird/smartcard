@@ -457,4 +457,57 @@ eSemnBun</value></data>
   <data name="browser_invalid_address" xml:space="preserve"><value>Enter a valid HTTP or HTTPS address</value></data>
   <data name="browser_load_error" xml:space="preserve"><value>Could not load this page. Check the address and connection.</value></data>
   <data name="ui_remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="phone_source_label" xml:space="preserve"><value>Where the card is</value></data>
+  <data name="phone_source_reader" xml:space="preserve"><value>Card reader</value></data>
+  <data name="phone_source_phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>You enter the PIN on the phone; it never reaches this computer.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>The card is on the phone: next, confirm on {0} and enter the PIN there.</value></data>
+  <data name="phone_intro_title" xml:space="preserve"><value>Sign with the card on your phone</value></data>
+  <data name="phone_intro_body" xml:space="preserve"><value>Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.</value></data>
+  <data name="phone_connect_action" xml:space="preserve"><value>Connect a phone…</value></data>
+  <data name="phone_status_searching" xml:space="preserve"><value>Open eSemnBun on {0}</value></data>
+  <data name="phone_status_searching_hint" xml:space="preserve"><value>Keep the phone nearby with the app open.</value></data>
+  <data name="phone_status_connected" xml:space="preserve"><value>{0} is connected</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Choose the card on the phone</value></data>
+  <data name="phone_status_no_card_hint" xml:space="preserve"><value>In eSemnBun on the phone: Settings › Sign on a computer.</value></data>
+  <data name="phone_bluetooth_off" xml:space="preserve"><value>Turn on Bluetooth</value></data>
+  <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>The phone connects to this computer over Bluetooth.</value></data>
+  <data name="phone_bluetooth_denied" xml:space="preserve"><value>Allow Bluetooth access</value></data>
+  <data name="phone_stage_approval" xml:space="preserve"><value>Confirm on your phone</value></data>
+  <data name="phone_stage_card" xml:space="preserve"><value>Hold the card to the phone</value></data>
+  <data name="phone_stage_signing" xml:space="preserve"><value>Signing… keep the card still</value></data>
+  <data name="phone_menu_another" xml:space="preserve"><value>Connect another phone…</value></data>
+  <data name="phone_menu_forget" xml:space="preserve"><value>Forget {0}</value></data>
+  <data name="phone_options" xml:space="preserve"><value>Phone options</value></data>
+  <data name="phone_pair_title" xml:space="preserve"><value>Connect your phone</value></data>
+  <data name="phone_pair_step_camera" xml:space="preserve"><value>Open the Camera on your phone</value></data>
+  <data name="phone_pair_step_scan" xml:space="preserve"><value>Point it at this code</value></data>
+  <data name="phone_pair_step_confirm" xml:space="preserve"><value>Tap the eSemnBun link, then type on the phone the code that appears here</value></data>
+  <data name="phone_pair_waiting" xml:space="preserve"><value>Waiting for the phone…</value></data>
+  <data name="phone_pair_privacy" xml:space="preserve"><value>The code is valid for 5 minutes and works once.</value></data>
+  <data name="phone_pair_qr_label" xml:space="preserve"><value>Connection code</value></data>
+  <data name="phone_pair_expired" xml:space="preserve"><value>The code expired</value></data>
+  <data name="phone_pair_failed" xml:space="preserve"><value>The connection did not succeed</value></data>
+  <data name="phone_pair_new_code" xml:space="preserve"><value>New code</value></data>
+  <data name="phone_pair_code_title" xml:space="preserve"><value>Type this code on {0}</value></data>
+  <data name="phone_pair_code_body" xml:space="preserve"><value>The phone connects once you type the code on it.</value></data>
+  <data name="phone_pair_code_wrong" xml:space="preserve"><value>Wrong code. Tries left: {0}</value></data>
+  <data name="phone_settings_title" xml:space="preserve"><value>Phone for signing</value></data>
+  <data name="phone_error_busy" xml:space="preserve"><value>The phone is busy</value></data>
+  <data name="phone_error_busy_recovery" xml:space="preserve"><value>Finish what is open on the phone and try again.</value></data>
+  <data name="phone_error_no_card" xml:space="preserve"><value>No card is chosen on the phone</value></data>
+  <data name="phone_error_no_card_recovery" xml:space="preserve"><value>In eSemnBun on the phone: Settings › Sign on a computer.</value></data>
+  <data name="phone_error_update" xml:space="preserve"><value>Update eSemnBun on the phone and on the computer</value></data>
+  <data name="phone_error_card" xml:space="preserve"><value>The card could not sign</value></data>
+  <data name="phone_error_connection" xml:space="preserve"><value>The connection to the phone was interrupted</value></data>
+  <data name="phone_error_connection_recovery" xml:space="preserve"><value>Keep eSemnBun open on the phone and try again.</value></data>
+  <data name="phone_bluetooth_denied_hint" xml:space="preserve"><value>Allow apps to use Bluetooth in Settings › Privacy &amp; security.</value></data>
+  <data name="phone_bluetooth_missing" xml:space="preserve"><value>This computer has no Bluetooth</value></data>
+  <data name="phone_bluetooth_missing_hint" xml:space="preserve"><value>The phone connects over Bluetooth. Add a Bluetooth adapter or use a card reader.</value></data>
+  <data name="phone_settings_none" xml:space="preserve"><value>No phone connected</value></data>
+  <data name="phone_error_timeout" xml:space="preserve"><value>The phone did not answer in time</value></data>
+  <data name="phone_pair_unavailable" xml:space="preserve"><value>The code could not be created on this computer</value></data>
+  <data name="phone_error_card_changed" xml:space="preserve"><value>Another card was held to the phone. Use the card shown here.</value></data>
+  <data name="phone_open_settings" xml:space="preserve"><value>Open Settings</value></data>
+  <data name="phone_settings_paired" xml:space="preserve"><value>Connected on {0}</value></data>
 </root>

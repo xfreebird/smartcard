@@ -1,21 +1,37 @@
 package md.moldsign.app.ui
 
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import android.Manifest
 import kotlinx.coroutines.flow.MutableStateFlow
 import md.moldsign.app.R
 import md.moldsign.app.bridge.BridgeService
+import md.moldsign.app.ui.screens.embeddedBrowser
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** The embedded browser chrome (bookmarks, data reset), browser authentication choices and the tablet layout. */
+/**
+ * The embedded browser chrome (bookmarks, data reset), browser authentication choices and the tablet layout.
+ * The AppGallery edition (-PappGallery=true) has no in-app browser: there the tests of that browser are skipped
+ * and the ones of the edition itself run.
+ */
 class BrowserAndLayoutUiTest : AppUiTest() {
+    private fun assumeInAppBrowser() = assumeTrue("this edition has no in-app browser", embeddedBrowser != null)
+
     @Test fun inAppBrowserBookmarksAndDataReset() {
+        assumeInAppBrowser()
         launch("one", "browser") { putExtra("capture_dialog", "browser-window") }.use {
             awaitText(string(R.string.browser_bookmarks))
             drawAll()
@@ -37,6 +53,7 @@ class BrowserAndLayoutUiTest : AppUiTest() {
     }
 
     @Test fun savingAndEditingTheCurrentPageReturnsToTheWebView() {
+        assumeInAppBrowser()
         app.getSharedPreferences("browser-bookmarks", 0).edit().putString("items", "[]").commit()
         launch("one", "browser") { putExtra("capture_dialog", "browser-window") }.use {
             compose.mainClock.autoAdvance = false
@@ -80,13 +97,64 @@ class BrowserAndLayoutUiTest : AppUiTest() {
         }
     }
 
+    // Reported on a phone: "External browser" wrapped and its half stood taller than "In app".
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun theDestinationSwitchKeepsBothHalvesAlikeOnANarrowPhoneWithLargeText() {
+        assumeInAppBrowser()
+        RuntimeEnvironment.setFontScale(1.3f)
+        launch("one", "browser").use {
+            awaitTag("browser.external")
+            val inApp = bounds("browser.embedded")
+            val external = bounds("browser.external")
+            val address = bounds("browser.address")
+            assertEquals(inApp.height, external.height, 0.5f)
+            assertEquals(inApp.width, external.width, 1f)
+            assertEquals("the switch spans the address field", address.width, external.right - inApp.left, 1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun theDestinationSwitchLabelsStayOnOneLineAtTheDefaultTextSize() {
+        assumeInAppBrowser()
+        launch("one", "browser").use {
+            awaitTag("browser.external")
+            assertEquals(bounds("browser.embedded").height, bounds("browser.external").height, 0.5f)
+            val external = compose.onNodeWithText(string(R.string.browser_external), useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text]
+            assertEquals(listOf(string(R.string.browser_external)), external.map { it.text })
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(string(R.string.browser_external), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(1, layouts.single().lineCount)
+        }
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    // Asked to show a page in the app, the AppGallery edition still shows the launcher, with no choice of destination.
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun withoutAnInAppBrowserTheLauncherOffersNoDestinationAndTheAddressTakesTheWidth() {
+        assumeTrue("this edition has an in-app browser", embeddedBrowser == null)
+        app.getSharedPreferences("browser-launcher", 0).edit().putBoolean("external", false).commit()
+        launch("one", "browser") { putExtra("capture_dialog", "browser-window") }.use {
+            awaitTag("browser.address")
+            assertFalse(showsTag("browser.embedded"))
+            assertFalse(showsTag("browser.external"))
+            assertFalse(shows(string(R.string.browser_home)))
+            assertEquals(bounds("browser.service").width, bounds("browser.address").width, 1f)
+            drawAll()
+        }
+        assertFalse("an earlier choice of the in-app browser is kept for an edition that has one",
+            app.getSharedPreferences("browser-launcher", 0).getBoolean("external", true))
+    }
+
     @Test fun tilesAndTypedAddressesGateBothDestinationsOnTheService() {
         launch("one", "browser").use {
             clickTag("browser.tile.builtin:https://mpass.gov.md/")
             awaitTag("browser.startAndOpen")
             assertTrue(shows("mpass.gov.md"))
             clickText(string(R.string.action_cancel))
-            clickTag("browser.external")
+            if (embeddedBrowser != null) clickTag("browser.external")
             compose.onNodeWithTag("browser.address").performTextReplacement("example.org/path")
             clickDescription(string(R.string.browser_go))
             awaitTag("browser.startAndOpen")
@@ -107,8 +175,10 @@ class BrowserAndLayoutUiTest : AppUiTest() {
         }
         ready.value = false
         try {
+            // The stored choice says "in app": an edition without that browser opens the phone's browser all the same.
+            app.getSharedPreferences("browser-launcher", 0).edit().putBoolean("external", false).commit()
             launch("one", "browser").use {
-                clickTag("browser.external")
+                if (embeddedBrowser != null) clickTag("browser.external")
                 while (shadow.nextStartedActivity != null) { /* drain the fixture launch */ }
                 clickTag("browser.tile.builtin:https://mpass.gov.md/")
                 clickTag("browser.startAndOpen")

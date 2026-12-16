@@ -33,9 +33,25 @@ internal static class CardWalletContentMapper
             AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count)),
             PlaceholderGlyph = item.PlaceholderGlyph, PlaceholderTitle = item.PlaceholderTitle,
             PlaceholderMessage = item.PlaceholderMessage,
-            Labels = new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
-                Loc.Get("Card_TypePrimary"), Loc.Get("Card_TypeSecondary"), Loc.Get("Card_LabelSurname"),
-                Loc.Get("Card_LabelGivenNames"), Loc.Get("Card_LabelValidUntil"), Loc.Get("Card_LabelIssuer")),
+            Labels = Labels(),
         };
     }
+
+    /// <summary>The card a paired phone signs with (spec/phone-signer.md): the same face, named after the phone.</summary>
+    internal static IdentityCardContent FromPhone(MoldSign.Core.CertificateSummary certificate, string phone, bool connected)
+    {
+        var (surname, given) = certificate.NameParts();
+        return new IdentityCardContent
+        {
+            IsCard = true, Surname = surname, GivenNames = given,
+            ValidUntil = certificate.NotAfter.ToLocalTime().ToString("dd MM yyyy", CultureInfo.InvariantCulture),
+            Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1),
+            Tone = connected ? CardStatusTone.Ready : CardStatusTone.Reading, IsSelected = true, StatusText = phone,
+            AccessibilityLabel = $"{certificate.CommonName}, {phone}", Labels = Labels(),
+        };
+    }
+
+    private static IdentityCardLabels Labels() => new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
+        Loc.Get("Card_TypePrimary"), Loc.Get("Card_TypeSecondary"), Loc.Get("Card_LabelSurname"),
+        Loc.Get("Card_LabelGivenNames"), Loc.Get("Card_LabelValidUntil"), Loc.Get("Card_LabelIssuer"));
 }

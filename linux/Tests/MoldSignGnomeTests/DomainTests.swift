@@ -43,6 +43,26 @@ final class DomainTests: GnomeTestCase {
         XCTAssertFalse(TrayStatus.from(cards: [], selected: nil, status: .noReader).connected)
     }
 
+    /// PS-13: while the card is with a phone the status names the phone, not a reader nobody is using.
+    func testTrayStatusNamesThePhoneWhileItIsTheSource() {
+        func tray(_ kind: PhoneSignerPanel.Kind, stage: PhoneSignerStage? = nil, looking: Bool = true) -> TrayStatus {
+            let panel = PhoneSignerPanel(kind: kind, phone: "Telefonul Anei")
+            return TrayStatus.from(phone: panel, light: StatusLight.from(phone: panel, stage: stage, busy: false), looking: looking)
+        }
+        let source = L10n.text(.phone_source_phone)
+        XCTAssertTrue(tray(.connected).connected)
+        XCTAssertTrue(tray(.connected, stage: .waitingForApproval).connected)
+        XCTAssertTrue(tray(.connected).text.hasPrefix("\(source) · "))
+        XCTAssertTrue(tray(.connected).text.contains("Telefonul Anei"))
+        for kind in [PhoneSignerPanel.Kind.intro, .searching, .chooseCard, .bluetoothOff, .bluetoothDenied, .noBluetooth] {
+            XCTAssertFalse(tray(kind).connected)
+            XCTAssertTrue(tray(kind).text.hasPrefix("\(source) · "))
+        }
+        // The window is closed, so nothing looks for the phone: opening the app there would connect nothing.
+        XCTAssertEqual(tray(.searching, looking: false).text, source)
+        XCTAssertEqual(tray(.bluetoothOff, looking: false).text, tray(.bluetoothOff).text)
+    }
+
     func testReaderStatusTextAndCapabilities() {
         let until = Date(timeIntervalSince1970: 1_900_000_000)
         let statuses: [ReaderStatus] = [.noReader, .empty(reader: "R"), .reading(reader: "R"),

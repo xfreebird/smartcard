@@ -56,6 +56,12 @@ processed the PIN; never infer remaining attempts from a transport error.
   releases reader mode at once. The next document of a batch reuses the enabled reader mode and asks the
   platform to present the held card again; it still opens its own connection. While reader mode is held,
   other NFC uses (for example tap-to-pay) wait until eSemnBun leaves the foreground.
+- Turning the phone is not leaving the app. The activity handles rotation, window resizing and an attached
+  keyboard or reader itself (`configChanges`), so it is not recreated and nothing touches reader mode, the
+  connection or the PIN dialog. A change that still recreates it (theme, language, font size) keeps an open
+  session as well: `NfcSigningController.paused(recreating = true)` ends nothing and ignores no card,
+  `NfcReaderModeGate` keeps the route and the card, and `resumed` enables reader mode on the new activity.
+  Nothing is retried: a card that Android drops in between fails the session as a lost connection.
 - `ContactlessCertificateReader` selects IAS, Generic ADF and EF0001 without authentication.
   Reads are exact, at most 128 bytes each, with a 4096-byte certificate limit and bounded
   GET RESPONSE chaining. The selected certificate must match **exact DER** before authentication.
@@ -139,7 +145,9 @@ screenshots also stay private under `.local/`.
 - Saved PIN: save after success, reuse with biometrics, restart, then delete; exercise both NFC and USB.
 - Two cards: select card A, present B and verify rejection before PIN; explicitly choose Another card for B.
 - USB connected: sign by NFC while a different card remains in the reader.
-- Cancel/background/rotation: waiting and in-progress scan; confirm closure and no automatic retry.
+- Cancel/background: waiting and in-progress scan; confirm closure and no automatic retry.
+- Rotation with the PIN dialog open, while waiting for the card and during a scan: nothing is dismissed, the
+  typed digits stay, the signature completes, and nothing is retried. Repeat with a dark/light theme switch.
 - Keep the card on the phone after a signature, a failure and a cancel: no "No supported app for this NFC
   tag" message while eSemnBun is in front; then leave the app with the card still there. A card with a
   random UID may still be dispatched once by the system after the app has left the foreground.

@@ -64,7 +64,8 @@
               "Authorize the displayed batch",
               "Wait for signing and the timestamp",
               "Find, preview and share the completed output",
-              "Recover from a failed document"
+              "Recover from a failed document",
+              "Sign with the card on your phone"
             ],
             "ro": [
               "Adaugă documentele și alege formatul",
@@ -72,7 +73,8 @@
               "Autorizează lotul afișat",
               "Așteaptă semnarea și marca temporală",
               "Găsește, previzualizează și partajează rezultatul",
-              "Rezolvă o eroare de document"
+              "Rezolvă o eroare de document",
+              "Semnează cu cardul de la telefon"
             ],
             "ru": [
               "Добавьте документы и выберите формат",
@@ -80,7 +82,8 @@
               "Подтвердите показанный пакет",
               "Дождитесь подписи и метки времени",
               "Найдите, просмотрите и отправьте результат",
-              "Разберитесь с ошибкой документа"
+              "Разберитесь с ошибкой документа",
+              "Подписывайте картой с телефона"
             ]
           },
           "panels": {
@@ -424,6 +427,7 @@
           "wait-for-signing-and-the-timestamp": "signing/#wait-for-signing-and-the-timestamp",
           "find-preview-and-share-the-completed-output": "signing/#find-preview-and-share-the-completed-output",
           "recover-from-a-failed-document": "signing/#recover-from-a-failed-document",
+          "sign-with-the-card-on-your-phone": "signing/#sign-with-the-card-on-your-phone",
           "verify-a-pdf-and-every-signature": "verification/#verify-a-pdf-and-every-signature",
           "read-integrity-trust-and-certificate-details": "verification/#read-integrity-trust-and-certificate-details",
           "verify-detached-xml-with-its-original": "verification/#verify-detached-xml-with-its-original",
@@ -456,6 +460,7 @@
           "așteaptă-semnarea-și-marca-temporală": "signing/#așteaptă-semnarea-și-marca-temporală",
           "găsește-previzualizează-și-partajează-rezultatul": "signing/#găsește-previzualizează-și-partajează-rezultatul",
           "rezolvă-o-eroare-de-document": "signing/#rezolvă-o-eroare-de-document",
+          "semnează-cu-cardul-de-la-telefon": "signing/#semnează-cu-cardul-de-la-telefon",
           "verifică-un-pdf-și-fiecare-semnătură": "verification/#verifică-un-pdf-și-fiecare-semnătură",
           "citește-integritatea-încrederea-și-detaliile-certificatului": "verification/#citește-integritatea-încrederea-și-detaliile-certificatului",
           "verifică-xml-ul-detașat-cu-originalul": "verification/#verifică-xml-ul-detașat-cu-originalul",
@@ -488,6 +493,7 @@
           "дождитесь-подписи-и-метки-времени": "signing/#дождитесь-подписи-и-метки-времени",
           "найдите-просмотрите-и-отправьте-результат": "signing/#найдите-просмотрите-и-отправьте-результат",
           "разберитесь-с-ошибкой-документа": "signing/#разберитесь-с-ошибкой-документа",
+          "подписывайте-картой-с-телефона": "signing/#подписывайте-картой-с-телефона",
           "проверьте-pdf-и-каждую-подпись": "verification/#проверьте-pdf-и-каждую-подпись",
           "изучите-целостность-доверие-и-сертификат": "verification/#изучите-целостность-доверие-и-сертификат",
           "проверьте-отделённый-xml-вместе-с-оригиналом": "verification/#проверьте-отделённый-xml-вместе-с-оригиналом",
@@ -575,21 +581,24 @@
               "Place a visible stamp in a PDF",
               "Review the request and authorize signing",
               "Wait for completion and save the signed output",
-              "Recover from a failed document"
+              "Recover from a failed document",
+              "Sign on a computer"
             ],
             "ro": [
               "Adaugă documente și alege formatul semnăturii",
               "Plasează o ștampilă vizibilă într-un PDF",
               "Verifică cererea și autorizează semnarea",
               "Așteaptă finalizarea și salvează rezultatul semnat",
-              "Rezolvă o eroare la un document"
+              "Rezolvă o eroare la un document",
+              "Semnează pe un computer"
             ],
             "ru": [
               "Добавьте документы и выберите формат подписи",
               "Разместите видимый штамп в PDF",
               "Проверьте запрос и разрешите подписание",
               "Дождитесь завершения и сохраните подписанный результат",
-              "Устраните ошибку отдельного документа"
+              "Устраните ошибку отдельного документа",
+              "Подпись на компьютере"
             ]
           },
           "panels": {
@@ -876,6 +885,7 @@
           "review-the-request-and-authorize-signing": "signing/#review-the-request-and-authorize-signing",
           "wait-for-completion-and-save-the-signed-output": "signing/#wait-for-completion-and-save-the-signed-output",
           "recover-from-a-failed-document": "signing/#recover-from-a-failed-document",
+          "sign-on-a-computer": "signing/#sign-on-a-computer",
           "verify-a-signed-pdf-and-inspect-its-certificate": "verification/#verify-a-signed-pdf-and-inspect-its-certificate",
           "supply-the-original-for-a-detached-xml-signature": "verification/#supply-the-original-for-a-detached-xml-signature",
           "understand-an-unexpected-verification-result": "results/#understand-an-unexpected-verification-result",
@@ -897,6 +907,7 @@
           "verifică-cererea-și-autorizează-semnarea": "signing/#verifică-cererea-și-autorizează-semnarea",
           "așteaptă-finalizarea-și-salvează-rezultatul-semnat": "signing/#așteaptă-finalizarea-și-salvează-rezultatul-semnat",
           "rezolvă-o-eroare-la-un-document": "signing/#rezolvă-o-eroare-la-un-document",
+          "semnează-pe-un-computer": "signing/#semnează-pe-un-computer",
           "verifică-un-pdf-semnat-și-certificatul-său": "verification/#verifică-un-pdf-semnat-și-certificatul-său",
           "furnizează-originalul-pentru-xml-detașat": "verification/#furnizează-originalul-pentru-xml-detașat",
           "înțelege-un-rezultat-neașteptat": "results/#înțelege-un-rezultat-neașteptat",
@@ -918,6 +929,7 @@
           "проверьте-запрос-и-разрешите-подписание": "signing/#проверьте-запрос-и-разрешите-подписание",
           "дождитесь-завершения-и-сохраните-подписанный-результат": "signing/#дождитесь-завершения-и-сохраните-подписанный-результат",
           "устраните-ошибку-отдельного-документа": "signing/#устраните-ошибку-отдельного-документа",
+          "подпись-на-компьютере": "signing/#подпись-на-компьютере",
           "проверьте-подписанный-pdf-и-его-сертификат": "verification/#проверьте-подписанный-pdf-и-его-сертификат",
           "укажите-оригинал-для-отделённой-xml-подписи": "verification/#укажите-оригинал-для-отделённой-xml-подписи",
           "поймите-неожиданный-результат-проверки": "results/#поймите-неожиданный-результат-проверки",
@@ -995,21 +1007,24 @@
               "Place a visible stamp in a PDF",
               "Review the request and authorize signing",
               "Wait for completion and save the signed output",
-              "Recover from a failed document"
+              "Recover from a failed document",
+              "Sign on a computer"
             ],
             "ro": [
               "Adaugă documente și alege formatul semnăturii",
               "Plasează o ștampilă vizibilă într-un PDF",
               "Verifică cererea și autorizează semnarea",
               "Așteaptă finalizarea și salvează rezultatul semnat",
-              "Rezolvă o eroare la un document"
+              "Rezolvă o eroare la un document",
+              "Semnează pe un computer"
             ],
             "ru": [
               "Добавьте документы и выберите формат подписи",
               "Разместите видимый штамп в PDF",
               "Проверьте запрос и разрешите подписание",
               "Дождитесь завершения и сохраните подписанный результат",
-              "Устраните ошибку отдельного документа"
+              "Устраните ошибку отдельного документа",
+              "Подпись на компьютере"
             ]
           },
           "panels": {
@@ -1296,6 +1311,7 @@
           "review-the-request-and-authorize-signing": "signing/#review-the-request-and-authorize-signing",
           "wait-for-completion-and-save-the-signed-output": "signing/#wait-for-completion-and-save-the-signed-output",
           "recover-from-a-failed-document": "signing/#recover-from-a-failed-document",
+          "sign-on-a-computer": "signing/#sign-on-a-computer",
           "verify-a-signed-pdf-and-inspect-its-certificate": "verification/#verify-a-signed-pdf-and-inspect-its-certificate",
           "supply-the-original-for-a-detached-xml-signature": "verification/#supply-the-original-for-a-detached-xml-signature",
           "understand-an-unexpected-verification-result": "results/#understand-an-unexpected-verification-result",
@@ -1317,6 +1333,7 @@
           "verifică-cererea-și-autorizează-semnarea": "signing/#verifică-cererea-și-autorizează-semnarea",
           "așteaptă-finalizarea-și-salvează-rezultatul-semnat": "signing/#așteaptă-finalizarea-și-salvează-rezultatul-semnat",
           "rezolvă-o-eroare-la-un-document": "signing/#rezolvă-o-eroare-la-un-document",
+          "semnează-pe-un-computer": "signing/#semnează-pe-un-computer",
           "verifică-un-pdf-semnat-și-certificatul-său": "verification/#verifică-un-pdf-semnat-și-certificatul-său",
           "furnizează-originalul-pentru-xml-detașat": "verification/#furnizează-originalul-pentru-xml-detașat",
           "înțelege-un-rezultat-neașteptat": "results/#înțelege-un-rezultat-neașteptat",
@@ -1338,6 +1355,7 @@
           "проверьте-запрос-и-разрешите-подписание": "signing/#проверьте-запрос-и-разрешите-подписание",
           "дождитесь-завершения-и-сохраните-подписанный-результат": "signing/#дождитесь-завершения-и-сохраните-подписанный-результат",
           "устраните-ошибку-отдельного-документа": "signing/#устраните-ошибку-отдельного-документа",
+          "подпись-на-компьютере": "signing/#подпись-на-компьютере",
           "проверьте-подписанный-pdf-и-его-сертификат": "verification/#проверьте-подписанный-pdf-и-его-сертификат",
           "укажите-оригинал-для-отделённой-xml-подписи": "verification/#укажите-оригинал-для-отделённой-xml-подписи",
           "поймите-неожиданный-результат-проверки": "results/#поймите-неожиданный-результат-проверки",
@@ -1414,7 +1432,8 @@
               "Review and authorize",
               "Follow signing progress",
               "Recover from a failed item",
-              "Open, save, or share the result"
+              "Open, save, or share the result",
+              "Sign on a computer"
             ],
             "ro": [
               "Adaugă fișiere și pregătește un lot",
@@ -1423,7 +1442,8 @@
               "Verifică și autorizează",
               "Urmărește progresul semnării",
               "Rezolvă eroarea unui fișier",
-              "Deschide, salvează sau distribuie rezultatul"
+              "Deschide, salvează sau distribuie rezultatul",
+              "Semnează pe un computer"
             ],
             "ru": [
               "Добавьте файлы и подготовьте пакет",
@@ -1432,7 +1452,8 @@
               "Проверьте и подтвердите",
               "Следите за ходом подписания",
               "Исправьте ошибку отдельного файла",
-              "Откройте, сохраните или отправьте результат"
+              "Откройте, сохраните или отправьте результат",
+              "Подпись на компьютере"
             ]
           },
           "panels": {
@@ -1715,6 +1736,7 @@
           "follow-signing-progress": "signing/#follow-signing-progress",
           "recover-from-a-failed-item": "signing/#recover-from-a-failed-item",
           "6-open-save-or-share-the-result": "signing/#open-save-or-share-the-result",
+          "sign-on-a-computer": "signing/#sign-on-a-computer",
           "7-check-a-signed-document": "verification/#check-a-signed-document",
           "8-inspect-certificate-and-technical-details": "verification/#inspect-certificate-and-technical-details",
           "9-supply-the-original-for-detached-xml": "verification/#supply-the-original-for-detached-xml",
@@ -1744,6 +1766,7 @@
           "urmărește-progresul-semnării": "signing/#urmărește-progresul-semnării",
           "rezolvă-eroarea-unui-fișier": "signing/#rezolvă-eroarea-unui-fișier",
           "6-deschide-salvează-sau-distribuie-rezultatul": "signing/#deschide-salvează-sau-distribuie-rezultatul",
+          "semnează-pe-un-computer": "signing/#semnează-pe-un-computer",
           "7-verifică-un-document-semnat": "verification/#verifică-un-document-semnat",
           "8-consultă-certificatul-și-detaliile-tehnice": "verification/#consultă-certificatul-și-detaliile-tehnice",
           "9-furnizează-originalul-pentru-xml-detașat": "verification/#furnizează-originalul-pentru-xml-detașat",
@@ -1773,6 +1796,7 @@
           "следите-за-ходом-подписания": "signing/#следите-за-ходом-подписания",
           "исправьте-ошибку-отдельного-файла": "signing/#исправьте-ошибку-отдельного-файла",
           "6-откройте-сохраните-или-отправьте-результат": "signing/#откройте-сохраните-или-отправьте-результат",
+          "подпись-на-компьютере": "signing/#подпись-на-компьютере",
           "7-проверьте-подписанный-документ": "verification/#проверьте-подписанный-документ",
           "8-изучите-сертификат-и-технические-сведения": "verification/#изучите-сертификат-и-технические-сведения",
           "9-добавьте-оригинал-для-отсоединённой-xml-подписи": "verification/#добавьте-оригинал-для-отсоединённой-xml-подписи",
@@ -1856,7 +1880,8 @@
               "Review and authorize",
               "Follow signing progress",
               "Recover from a failed item",
-              "Open, save, or share the result"
+              "Open, save, or share the result",
+              "Sign on a computer"
             ],
             "ro": [
               "Adaugă fișiere și pregătește un lot",
@@ -1865,7 +1890,8 @@
               "Verifică și autorizează",
               "Urmărește progresul semnării",
               "Rezolvă eroarea unui fișier",
-              "Deschide, salvează sau distribuie rezultatul"
+              "Deschide, salvează sau distribuie rezultatul",
+              "Semnează pe un computer"
             ],
             "ru": [
               "Добавьте файлы и подготовьте пакет",
@@ -1874,7 +1900,8 @@
               "Проверьте и подтвердите",
               "Следите за ходом подписания",
               "Исправьте ошибку отдельного файла",
-              "Откройте, сохраните или отправьте результат"
+              "Откройте, сохраните или отправьте результат",
+              "Подпись на компьютере"
             ]
           },
           "panels": {
@@ -2157,6 +2184,7 @@
           "follow-signing-progress": "signing/#follow-signing-progress",
           "recover-from-a-failed-item": "signing/#recover-from-a-failed-item",
           "6-open-save-or-share-the-result": "signing/#open-save-or-share-the-result",
+          "sign-on-a-computer": "signing/#sign-on-a-computer",
           "7-check-a-signed-document": "verification/#check-a-signed-document",
           "8-inspect-certificate-and-technical-details": "verification/#inspect-certificate-and-technical-details",
           "9-supply-the-original-for-detached-xml": "verification/#supply-the-original-for-detached-xml",
@@ -2186,6 +2214,7 @@
           "urmărește-progresul-semnării": "signing/#urmărește-progresul-semnării",
           "rezolvă-eroarea-unui-fișier": "signing/#rezolvă-eroarea-unui-fișier",
           "6-deschide-salvează-sau-distribuie-rezultatul": "signing/#deschide-salvează-sau-distribuie-rezultatul",
+          "semnează-pe-un-computer": "signing/#semnează-pe-un-computer",
           "7-verifică-un-document-semnat": "verification/#verifică-un-document-semnat",
           "8-consultă-certificatul-și-detaliile-tehnice": "verification/#consultă-certificatul-și-detaliile-tehnice",
           "9-furnizează-originalul-pentru-xml-detașat": "verification/#furnizează-originalul-pentru-xml-detașat",
@@ -2215,6 +2244,7 @@
           "следите-за-ходом-подписания": "signing/#следите-за-ходом-подписания",
           "исправьте-ошибку-отдельного-файла": "signing/#исправьте-ошибку-отдельного-файла",
           "6-откройте-сохраните-или-отправьте-результат": "signing/#откройте-сохраните-или-отправьте-результат",
+          "подпись-на-компьютере": "signing/#подпись-на-компьютере",
           "7-проверьте-подписанный-документ": "verification/#проверьте-подписанный-документ",
           "8-изучите-сертификат-и-технические-сведения": "verification/#изучите-сертификат-и-технические-сведения",
           "9-добавьте-оригинал-для-отсоединённой-xml-подписи": "verification/#добавьте-оригинал-для-отсоединённой-xml-подписи",
@@ -2301,7 +2331,8 @@
               "Review and authorize the batch",
               "Wait for signing and timestamping",
               "Locate the completed output",
-              "Recover from a failed item"
+              "Recover from a failed item",
+              "Sign with the card on your phone"
             ],
             "ro": [
               "Adaugă documentele lotului",
@@ -2310,7 +2341,8 @@
               "Verifică și autorizează lotul",
               "Așteaptă semnarea și marca temporală",
               "Găsește fișierul rezultat",
-              "Rezolvă eroarea unui document"
+              "Rezolvă eroarea unui document",
+              "Semnează cu cardul de la telefon"
             ],
             "ru": [
               "Добавьте документы пакета",
@@ -2319,7 +2351,8 @@
               "Проверьте и разрешите пакет",
               "Дождитесь подписи и отметки времени",
               "Найдите готовый файл",
-              "Разберитесь с ошибкой файла"
+              "Разберитесь с ошибкой файла",
+              "Подписывайте картой с телефона"
             ]
           },
           "panels": {
@@ -2661,6 +2694,7 @@
           "8-wait-for-signing-and-timestamping": "signing/#wait-for-signing-and-timestamping",
           "9-locate-the-completed-output": "signing/#locate-the-completed-output",
           "10-recover-from-a-failed-item": "signing/#recover-from-a-failed-item",
+          "sign-with-the-card-on-your-phone": "signing/#sign-with-the-card-on-your-phone",
           "11-verify-a-pdf": "verification/#verify-a-pdf",
           "12-inspect-certificate-and-technical-details": "verification/#inspect-certificate-and-technical-details",
           "16-verify-detached-xml-with-its-original": "verification/#verify-detached-xml-with-its-original",
@@ -2693,6 +2727,7 @@
           "8-așteaptă-semnarea-și-marca-temporală": "signing/#așteaptă-semnarea-și-marca-temporală",
           "9-găsește-fișierul-rezultat": "signing/#găsește-fișierul-rezultat",
           "10-rezolvă-eroarea-unui-document": "signing/#rezolvă-eroarea-unui-document",
+          "semnează-cu-cardul-de-la-telefon": "signing/#semnează-cu-cardul-de-la-telefon",
           "11-verifică-un-pdf": "verification/#verifică-un-pdf",
           "12-inspectează-certificatul-și-detaliile-tehnice": "verification/#inspectează-certificatul-și-detaliile-tehnice",
           "16-verifică-xml-detașat-cu-originalul": "verification/#verifică-xml-detașat-cu-originalul",
@@ -2725,6 +2760,7 @@
           "8-дождитесь-подписи-и-отметки-времени": "signing/#дождитесь-подписи-и-отметки-времени",
           "9-найдите-готовый-файл": "signing/#найдите-готовый-файл",
           "10-разберитесь-с-ошибкой-файла": "signing/#разберитесь-с-ошибкой-файла",
+          "подписывайте-картой-с-телефона": "signing/#подписывайте-картой-с-телефона",
           "11-проверьте-pdf": "verification/#проверьте-pdf",
           "12-изучите-сертификат-и-технические-данные": "verification/#изучите-сертификат-и-технические-данные",
           "16-проверьте-отделённый-xml-с-оригиналом": "verification/#проверьте-отделённый-xml-с-оригиналом",
@@ -2801,13 +2837,16 @@
           },
           "headings": {
             "en": [
-              "Sign documents from the app or Explorer"
+              "Sign documents from the app or Explorer",
+              "Sign with the card on your phone"
             ],
             "ro": [
-              "Semnează documente din aplicație sau Explorer"
+              "Semnează documente din aplicație sau Explorer",
+              "Semnează cu cardul de la telefon"
             ],
             "ru": [
-              "Подпишите документы из приложения или Проводника"
+              "Подпишите документы из приложения или Проводника",
+              "Подписывайте картой с телефона"
             ]
           },
           "panels": {
@@ -3082,6 +3121,7 @@
         "en": {
           "install-the-appropriate-edition": "setup/#install-the-appropriate-edition",
           "sign-documents-from-the-app-or-explorer": "signing/#sign-documents-from-the-app-or-explorer",
+          "sign-with-the-card-on-your-phone": "signing/#sign-with-the-card-on-your-phone",
           "verify-and-inspect-activity": "verification/#verify-and-inspect-activity",
           "find-and-open-saved-documents": "documents/#find-and-open-saved-documents",
           "settings-pins-and-tray-controls": "preferences/#settings-pins-and-tray-controls",
@@ -3095,6 +3135,7 @@
         "ro": {
           "instalează-ediția-potrivită": "setup/#instalează-ediția-potrivită",
           "semnează-documente-din-aplicație-sau-explorer": "signing/#semnează-documente-din-aplicație-sau-explorer",
+          "semnează-cu-cardul-de-la-telefon": "signing/#semnează-cu-cardul-de-la-telefon",
           "verifică-și-consultă-activitatea": "verification/#verifică-și-consultă-activitatea",
           "găsește-și-deschide-documentele-salvate": "documents/#găsește-și-deschide-documentele-salvate",
           "configurări-pin-uri-și-pictograma-din-zona-de-notificare": "preferences/#configurări-pin-uri-și-pictograma-din-zona-de-notificare",
@@ -3108,6 +3149,7 @@
         "ru": {
           "установите-подходящую-редакцию": "setup/#установите-подходящую-редакцию",
           "подпишите-документы-из-приложения-или-проводника": "signing/#подпишите-документы-из-приложения-или-проводника",
+          "подписывайте-картой-с-телефона": "signing/#подписывайте-картой-с-телефона",
           "проверьте-подписи-и-просмотрите-действия": "verification/#проверьте-подписи-и-просмотрите-действия",
           "найдите-и-откройте-сохранённые-документы": "documents/#найдите-и-откройте-сохранённые-документы",
           "настройки-pin-и-значок-в-области-уведомлений": "preferences/#настройки-pin-и-значок-в-области-уведомлений",

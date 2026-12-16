@@ -1,1 +1,2 @@
 "NFCReaderUsageDescription" = "Read your identity card and sign your chosen documents using NFC.";
+"NSBluetoothAlwaysUsageDescription" = "Connects this phone to your computer, so you can sign there with the card you hold here.";

@@ -25,6 +25,11 @@
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #include <openssl/provider.h>
+#include <openssl/ec.h>
+#include <openssl/bn.h>
+#include <openssl/kdf.h>
+#include <openssl/hmac.h>
+#include <openssl/rand.h>
 #else
 #include <CommonCrypto/CommonCrypto.h>
 #endif
@@ -333,7 +338,157 @@ void c_tls_close(void *session) {
     SSL_free((SSL *)session);
 }
 
+// ---- Phone signer link (spec/phone-signer.md §3): P-256 ECDH, HKDF-SHA256, HMAC-SHA256, AES-256-GCM ----
+
+static int p256_public(const EC_GROUP *group, const BIGNUM *scalar, uint8_t out[33], BN_CTX *ctx) {
+    EC_POINT *point = EC_POINT_new(group);
+    int ok = point != NULL && EC_POINT_mul(group, point, scalar, NULL, NULL, ctx) == 1
+        && EC_POINT_point2oct(group, point, POINT_CONVERSION_COMPRESSED, out, 33, ctx) == 33;
+    EC_POINT_free(point);
+    return ok;
+}
+
+/// The private scalar, or NULL when it is not in [1, n-1].
+static BIGNUM *p256_scalar(const EC_GROUP *group, const uint8_t private_key[32]) {
+    BIGNUM *scalar = BN_bin2bn(private_key, 32, NULL);
+    if (scalar == NULL) return NULL;
+    BN_set_flags(scalar, BN_FLG_CONSTTIME);
+    if (BN_is_zero(scalar) || BN_cmp(scalar, EC_GROUP_get0_order(group)) >= 0) { BN_clear_free(scalar); return NULL; }
+    return scalar;
+}
+
+int32_t c_p256_generate(uint8_t private_out[32], uint8_t public_out[33]) {
+    int32_t result = -1;
+    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+    BN_CTX *ctx = BN_CTX_new();
+    BIGNUM *scalar = BN_new();
+    if (group != NULL && ctx != NULL && scalar != NULL) {
+        int drawn = 0;
+        for (int attempt = 0; attempt < 8 && !drawn; attempt++) {
+            drawn = BN_priv_rand_range(scalar, EC_GROUP_get0_order(group)) == 1 && !BN_is_zero(scalar);
+        }
+        BN_set_flags(scalar, BN_FLG_CONSTTIME);
+        if (drawn && BN_bn2binpad(scalar, private_out, 32) == 32 && p256_public(group, scalar, public_out, ctx)) result = 0;
+    }
+    BN_clear_free(scalar);
+    BN_CTX_free(ctx);
+    EC_GROUP_free(group);
+    return result;
+}
+
+int32_t c_p256_public(const uint8_t private_key[32], uint8_t public_out[33]) {
+    int32_t result = -1;
+    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+    BN_CTX *ctx = BN_CTX_new();
+    BIGNUM *scalar = group != NULL ? p256_scalar(group, private_key) : NULL;
+    if (group != NULL && ctx != NULL && scalar != NULL && p256_public(group, scalar, public_out, ctx)) result = 0;
+    BN_clear_free(scalar);
+    BN_CTX_free(ctx);
+    EC_GROUP_free(group);
+    return result;
+}
+
+/// 0 when `peer_public` is a compressed point on the curve (decoding checks the curve equation).
+int32_t c_p256_valid_point(const uint8_t peer_public[33]) {
+    int32_t result = -1;
+    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+    BN_CTX *ctx = BN_CTX_new();
+    EC_POINT *peer = group != NULL ? EC_POINT_new(group) : NULL;
+    if (group != NULL && ctx != NULL && peer != NULL && (peer_public[0] == 0x02 || peer_public[0] == 0x03)
+        && EC_POINT_oct2point(group, peer, peer_public, 33, ctx) == 1 && EC_POINT_is_at_infinity(group, peer) == 0) result = 0;
+    EC_POINT_free(peer);
+    BN_CTX_free(ctx);
+    EC_GROUP_free(group);
+    return result;
+}
+
+int32_t c_p256_agree(const uint8_t private_key[32], const uint8_t peer_public[33], uint8_t shared_out[32]) {
+    int32_t result = -1;
+    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+    BN_CTX *ctx = BN_CTX_new();
+    BIGNUM *scalar = group != NULL ? p256_scalar(group, private_key) : NULL;
+    EC_POINT *peer = group != NULL ? EC_POINT_new(group) : NULL;
+    EC_POINT *shared = group != NULL ? EC_POINT_new(group) : NULL;
+    BIGNUM *x = BN_new();
+    if (group != NULL && ctx != NULL && scalar != NULL && peer != NULL && shared != NULL && x != NULL
+        && (peer_public[0] == 0x02 || peer_public[0] == 0x03)
+        && EC_POINT_oct2point(group, peer, peer_public, 33, ctx) == 1
+        && EC_POINT_is_at_infinity(group, peer) == 0
+        && EC_POINT_mul(group, shared, NULL, peer, scalar, ctx) == 1
+        && EC_POINT_is_at_infinity(group, shared) == 0
+        && EC_POINT_get_affine_coordinates(group, shared, x, NULL, ctx) == 1
+        && BN_bn2binpad(x, shared_out, 32) == 32) result = 0;
+    BN_clear_free(x);
+    EC_POINT_clear_free(shared);
+    EC_POINT_free(peer);
+    BN_clear_free(scalar);
+    BN_CTX_free(ctx);
+    EC_GROUP_free(group);
+    return result;
+}
+
+int32_t c_hkdf_sha256(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len,
+                      const uint8_t *info, size_t info_len, uint8_t *out, size_t out_len) {
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_HKDF, NULL);
+    size_t length = out_len;
+    int ok = ctx != NULL && ikm_len <= INT_MAX && salt_len <= INT_MAX && info_len <= INT_MAX
+        && EVP_PKEY_derive_init(ctx) == 1
+        && EVP_PKEY_CTX_set_hkdf_md(ctx, EVP_sha256()) == 1
+        && EVP_PKEY_CTX_set1_hkdf_salt(ctx, salt, (int)salt_len) == 1
+        && EVP_PKEY_CTX_set1_hkdf_key(ctx, ikm, (int)ikm_len) == 1
+        && EVP_PKEY_CTX_add1_hkdf_info(ctx, info, (int)info_len) == 1
+        && EVP_PKEY_derive(ctx, out, &length) == 1 && length == out_len;
+    EVP_PKEY_CTX_free(ctx);
+    return ok ? 0 : -1;
+}
+
+int32_t c_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *data, size_t len, uint8_t out[32]) {
+    unsigned int written = 0;
+    if (key_len > INT_MAX) return -1;
+    return HMAC(EVP_sha256(), key, (int)key_len, data, len, out, &written) != NULL && written == 32 ? 0 : -1;
+}
+
+int32_t c_aes256_gcm_seal(const uint8_t key[32], const uint8_t nonce[12], const uint8_t *aad, size_t aad_len,
+                          const uint8_t *plain, size_t plain_len, uint8_t *out) {
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    int n = 0, tail = 0;
+    int ok = ctx != NULL && aad_len <= INT_MAX && plain_len <= INT_MAX
+        && EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, NULL, NULL) == 1
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) == 1
+        && EVP_EncryptInit_ex(ctx, NULL, NULL, key, nonce) == 1
+        && (aad_len == 0 || EVP_EncryptUpdate(ctx, NULL, &n, aad, (int)aad_len) == 1)
+        && (plain_len == 0 || EVP_EncryptUpdate(ctx, out, &n, plain, (int)plain_len) == 1)
+        && EVP_EncryptFinal_ex(ctx, out + plain_len, &tail) == 1
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16, out + plain_len) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    return ok ? 0 : -1;
+}
+
+int32_t c_aes256_gcm_open(const uint8_t key[32], const uint8_t nonce[12], const uint8_t *aad, size_t aad_len,
+                          const uint8_t *sealed, size_t sealed_len, uint8_t *out) {
+    if (sealed_len < 16 || sealed_len - 16 > INT_MAX || aad_len > INT_MAX) return -1;
+    size_t length = sealed_len - 16;
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    int n = 0, tail = 0;
+    int ok = ctx != NULL
+        && EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, NULL, NULL) == 1
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) == 1
+        && EVP_DecryptInit_ex(ctx, NULL, NULL, key, nonce) == 1
+        && (aad_len == 0 || EVP_DecryptUpdate(ctx, NULL, &n, aad, (int)aad_len) == 1)
+        && (length == 0 || EVP_DecryptUpdate(ctx, out, &n, sealed, (int)length) == 1)
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, (void *)(sealed + length)) == 1
+        && EVP_DecryptFinal_ex(ctx, out + length, &tail) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    return ok ? 0 : -1;
+}
+
+int32_t c_random_bytes(uint8_t *out, size_t len) {
+    return len <= INT_MAX && RAND_bytes(out, (int)len) == 1 ? 0 : -1;
+}
+
 #else
+
+// The phone-signer primitives have no stand-ins here: Apple builds use CryptoKit and never call them.
 
 int32_t c_openssl_available(void) { return 0; }
 void c_sha256(const uint8_t *data, size_t len, uint8_t out[32]) { (void)data; (void)len; memset(out, 0, 32); }

@@ -39,6 +39,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import md.moldsign.app.phonesigner.ComputerSigningCard
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
@@ -363,6 +367,69 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
+    // ---------------------------------------------------------------- Sign on a computer (PS-09)
+
+    /** Paired computers, the live link and the connection sheet (spec/phone-signer.md). */
+    val phoneSigner get() = container.phoneSigner
+
+    /** Nothing is paired, identified or served while the app shows fictional cards. */
+    val computerSigningAvailable get() = !container.isDemo
+
+    /** The card a paired computer is told about and signs with: the one chosen for signing on this phone. */
+    val computerCard: StateFlow<ComputerSigningCard?> = combine(signingMethod, nfcIdentity, container.wallet) { _, _, _ -> currentComputerCard() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun currentComputerCard(): ComputerSigningCard? = if (container.isDemo) null else when (signingMethod.value) {
+        SigningMethod.NFC -> nfcIdentity.value?.takeIf { it.der != null }?.let { ComputerSigningCard(it, null) }
+        SigningMethod.Reader -> container.wallet.value.selectedCard?.let { card ->
+            card.certificate?.takeIf { it.der != null }?.let { ComputerSigningCard(it, card.readerId) }
+        }
+    }
+
+    init {
+        container.computerSigning.card = ::currentComputerCard
+        container.computerSigning.idle = { !_working.value }
+        container.phoneSigner.certificate = { currentComputerCard()?.certificate?.der }
+        container.phoneSigner.sign = container.computerSigning::sign
+        viewModelScope.launch {
+            // Connected computers hear at once that the phone signs with another card, or with none.
+            computerCard.map { it?.certificate?.sha1Hex }.distinctUntilChanged().drop(1).collect { container.phoneSigner.cardChanged() }
+        }
+        viewModelScope.launch {
+            container.computerSigning.failures.collect { (document, error) ->
+                container.activity.browser(document, ok = false, errorText(getApplication(), error))
+                _message.value = UiMessage.Error(error)
+            }
+        }
+    }
+
+    /** `esemnbun://pair?…` from a scanned connection code. True when it was one, valid or not. */
+    fun receivePairingLink(url: String): Boolean = !container.isDemo && container.phoneSigner.receive(url)
+
+    /** Reads the public certificate of a card held to the phone, so a computer can be told which card signs. */
+    fun identifyNfcCard() {
+        if (container.isDemo || working.value || container.busy.value || !container.nfc.available) return
+        if (!container.nfc.enabled) { _message.value = UiMessage.Text(R.string.nfc_enable); return }
+        viewModelScope.launch {
+            container.whileBusy {
+                try {
+                    val certificate = withContext(Dispatchers.IO) {
+                        container.nfc.open().use { session ->
+                            try { md.moldsign.core.ContactlessCertificateReader.readIdentity(session, null) }
+                            catch (error: Throwable) { session.failure(error); throw error }
+                        }
+                    }
+                    // Public metadata only: the card stays chosen after the app is closed, until it is forgotten.
+                    container.savedCardIdentities.save(certificate)
+                    learned(certificate)
+                    _signingMethod.value = SigningMethod.NFC
+                } catch (_: CardError.Cancelled) {
+                    // The owner closed the scan.
+                } catch (error: Exception) { _message.value = UiMessage.Error(error) }
+            }
+        }
+    }
+
     private fun seedPreviewDocuments() {
         _signItems.value = container.previewData.inputs().map(::SignItem)
     }
@@ -681,6 +748,11 @@ documents.copy(source, target)
     }
 
     override fun onCleared() {
+        // No screen is left to ask the owner: computers are answered "busy" and told about no card.
+        container.phoneSigner.sign = null
+        container.phoneSigner.certificate = { null }
+        container.computerSigning.card = { null }
+        container.computerSigning.idle = { false }
         container.nfc.cancel()
         container.consentBroker.cancelPending()
         container.consentBroker.discardRemembered()

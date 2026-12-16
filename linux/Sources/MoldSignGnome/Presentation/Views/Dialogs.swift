@@ -265,6 +265,12 @@ func presentPreferences(parent: Widget, controller: AppController) {
     groupAdd(cardsGroup, preferencesAction(title: L10n.text(.ui_saved_pins), icon: "dialog-password-symbolic") {
         presentSavedPINSettings(parent: parent, controller: controller)
     })
+    // PS-12: the demo has no phone (it never uses Bluetooth)
+    if !controller.isDemo {
+        groupAdd(cardsGroup, preferencesAction(title: L10n.text(.phone_settings_title), icon: "phone-symbolic") {
+            presentPhoneSettings(parent: parent, controller: controller)
+        })
+    }
     adw_preferences_page_add(page.cast(), cardsGroup.cast())
 
     let bridge = preferencesGroup(title: L10n.text(.ui_browser_connection),

@@ -10,6 +10,7 @@ final class BridgeHost: BridgeHosting {
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)?
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)?
     var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    var remoteCard: (() throws -> MoldSignServer.RemoteCard?)?
     var onStateChange: (() -> Void)?
     private var server: MoldSignServer?
     var allowsLegacyDesktopClient = false
@@ -49,6 +50,12 @@ final class BridgeHost: BridgeHosting {
             }
             done.wait()
             return answer.value
+        }
+        server.remoteCard = { [weak self] in
+            // Which card signs is application state: read on GTK's main loop, like every other decision.
+            let answer = RemoteCardBox(); let done = DispatchSemaphore(value: 0)
+            onMain { answer.value = Result { try self?.remoteCard?() ?? nil }; done.signal() }
+            done.wait(); return try answer.value.get()
         }
         server.onSignResult = { [weak self] request, error in
             onMain { self?.onSignResult?(request, error) }
@@ -104,3 +111,5 @@ private final class DecisionBox: @unchecked Sendable {
 private final class StampDecisionBox: @unchecked Sendable { var value: PDFStampDecision = .cancel }
 
 private final class StampEnabledBox: @unchecked Sendable { var value = false }
+
+private final class RemoteCardBox: @unchecked Sendable { var value: Result<MoldSignServer.RemoteCard?, Error> = .success(nil) }

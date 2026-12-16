@@ -112,12 +112,47 @@ class WorkflowContracts(unittest.TestCase):
         for block in (plugins, dependencies):
             self.assertLess(block.index('MAVEN_CENTRAL_MIRROR'), block.index('mavenCentral()'))
 
+    def test_huawei_gets_only_the_edition_without_the_in_app_browser(self):
+        flows = ROOT/'.github/workflows'
+        package = (ROOT/'scripts/package-android.sh').read_text()
+        self.assertIn('-PappGallery=true :app:assembleRelease', package)
+        # Each edition is checked before anything is signed.
+        for check in ('--expect standard "$APK_IN"', '--expect standard "$AAB_IN"', '--expect appgallery "$GALLERY_IN"'):
+            self.assertLess(package.index('android_edition.py" ' + check), package.index('apksigner" sign'), check)
+        for name in ['android-build.yml', 'release.yml']:
+            text = (flows/name).read_text()
+            self.assertIn('          name: esemnbun-android-appgallery\n', text, name)
+            self.assertIn('            dist/android/appgallery/*.apk\n            dist/android/appgallery/optimization/\n', text, name)
+            # The standard artifact keeps its two packages; a glob never reaches into the AppGallery folder.
+            self.assertIn('            dist/android/*.apk\n            dist/android/*.aab\n', text, name)
+        # The public release never carries the AppGallery edition.
+        self.assertIn("find artifacts -type f -not -path 'artifacts/esemnbun-android-appgallery/*' \\(",
+                      (flows/'release.yml').read_text())
+        huawei = (flows/'huawei-appgallery.yml').read_text()
+        self.assertIn('gh run download "$SOURCE_RUN" --name esemnbun-android-appgallery --dir', huawei)
+        self.assertNotIn('--name esemnbun-android --dir', huawei)
+        self.assertIn('python3 scripts/android_edition.py --expect appgallery "${apks[0]}"', huawei)
+        self.assertLess(huawei.index('android_edition.py --expect appgallery'), huawei.index('python scripts/appgallery.py --apk'))
+        self.assertIn('gh run download "$SOURCE_RUN" --name esemnbun-android --dir',
+                      (flows/'android-play-publish.yml').read_text())
+        ci = (flows/'ci.yml').read_text()
+        self.assertIn("-PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' "
+                      ":app:assembleRelease", ci)
+        for edition, package in (('standard', 'outputs/apk/release/app-release-unsigned.apk'),
+                                 ('standard', 'outputs/bundle/release/app-release.aab'),
+                                 ('appgallery', 'appgallery/outputs/apk/release/app-release-unsigned.apk')):
+            self.assertIn(f'python3 scripts/android_edition.py --expect {edition} android/app/build/{package}\n', ci)
+        gradle = (ROOT/'android/app/build.gradle.kts').read_text()
+        self.assertIn('if (!appGallery) implementation(libs.androidx.webkit)', gradle)
+        self.assertNotRegex(gradle, r'(?m)^\s*implementation\(libs\.androidx\.webkit\)')
+
     def test_sonar_analyzes_only_shipped_runtime_code(self):
         settings = dict(line.split('=', 1) for line in (ROOT/'.sonarcloud.properties').read_text().splitlines()
                         if line.startswith('sonar.'))
         runtime = ('swift/MoldSignKit/Sources/', 'apple/Apps/', 'apple/Helpers/', 'apple/ShareExtension/',
                    'apple/WidgetExtension/', 'linux/Sources/', 'android/core/src/main/', 'android/transport-usb/src/main/',
-                   'android/app/src/main/', 'android/app/src/release/', 'windows/src/', 'website/src/')
+                   'android/app/src/main/', 'android/app/src/embeddedBrowser/', 'android/app/src/externalBrowser/',
+                   'android/app/src/release/', 'windows/src/', 'website/src/')
         inclusions = settings['sonar.inclusions'].split(',')
         self.assertEqual(sorted(entry.removesuffix('**') for entry in inclusions), sorted(runtime))
         for entry in inclusions:
@@ -125,8 +160,12 @@ class WorkflowContracts(unittest.TestCase):
         self.assertEqual(settings['sonar.test.exclusions'], '**/*')
         self.assertNotIn('sonar.tests', settings)
         workflow = (ROOT/'.github/workflows/sonar-coverage.yml').read_text()
-        self.assertIn("grep -E '^sonar\\.(inclusions|exclusions|test\\.exclusions|sourceEncoding)=' .sonarcloud.properties",
-                      workflow)
+        self.assertIn("grep -E '^sonar\\.(inclusions|exclusions|coverage\\.exclusions|test\\.exclusions|sourceEncoding)='"
+                      " .sonarcloud.properties", workflow)
+        # Files left out of coverage are still analyzed, and each one exists.
+        for entry in settings['sonar.coverage.exclusions'].split(','):
+            self.assertTrue((ROOT/entry).is_file(), entry)
+            self.assertTrue(any(entry.startswith(path.removesuffix('**')) for path in inclusions), entry)
         # Only runtime code is measured: no automation coverage report, website coverage of its pages only.
         self.assertNotIn('python.coverage', workflow)
         self.assertNotIn("--test-coverage-include='website/scripts", workflow)

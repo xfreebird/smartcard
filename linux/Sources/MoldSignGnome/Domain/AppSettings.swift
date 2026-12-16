@@ -14,9 +14,11 @@ struct AppSettings: Codable, Equatable {
     var onboardingCompleted = false
     var theme = "system"
     var language = "system"
+    /// Sign page: the card is on a paired phone, not in a reader (PS-12). Bluetooth is used only while this is on.
+    var signWithPhone = false
 
     private enum CodingKeys: String, CodingKey {
-        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, onboardingCompleted, theme, language
+        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, onboardingCompleted, theme, language, signWithPhone
     }
 
     init() {}
@@ -33,5 +35,6 @@ struct AppSettings: Codable, Equatable {
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"
+        signWithPhone = try values.decodeIfPresent(Bool.self, forKey: .signWithPhone) ?? false
     }
 }

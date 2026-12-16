@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// AppGallery edition (D-20): -PappGallery=true leaves the in-app browser out, so every site opens in the phone's
+// browser. It compiles src/externalBrowser in place of src/embeddedBrowser, does not link androidx.webkit, and
+// builds into its own directory so that it never replaces the standard edition's outputs.
+val appGallery = providers.gradleProperty("appGallery").orNull == "true"
+val browserEdition = if (appGallery) "ExternalBrowser" else "EmbeddedBrowser"
+if (appGallery) layout.buildDirectory = layout.projectDirectory.dir("build/appgallery")
+
 android {
     namespace = "md.moldsign.app"
     // Compose 1.13 requires Android API 37.1 or later to compile against; targetSdk stays separate.
@@ -52,6 +59,12 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main").kotlin.srcDir("src/${browserEdition.replaceFirstChar(Char::lowercase)}/kotlin")
+        getByName("test").kotlin.srcDir("src/test$browserEdition/kotlin")
+        getByName("androidTest").kotlin.srcDir("src/androidTest$browserEdition/kotlin")
+    }
+
     testCoverage { jacocoVersion = libs.versions.jacoco.get() }
 
     // Robolectric renders the Compose UI and runs Android adapters on the JVM (merged resources/manifest).
@@ -87,7 +100,7 @@ dependencies {
     implementation(project(":transport-usb"))
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.webkit)
+    if (!appGallery) implementation(libs.androidx.webkit) // The in-app browser only
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat) // Per-app locales on Android 12 and earlier
     implementation(libs.androidx.fragment) // FragmentActivity host for BiometricPrompt
@@ -97,6 +110,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.zxing.core) // Reads the connection code a computer shows (PS-09)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -107,6 +121,9 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // The computer's half of the phone-signer protocol, to drive the phone's side end to end.
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

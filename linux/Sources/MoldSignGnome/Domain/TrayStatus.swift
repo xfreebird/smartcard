@@ -21,4 +21,14 @@ struct TrayStatus: Equatable {
         }
         return TrayStatus(connected: false, text: L10n.text(.ui_no_card_connected))
     }
+
+    /// While the card is with a paired phone (PS-13): the source is named first, then the phone's own status, so
+    /// the status never describes a reader nobody is using. With the window closed nothing looks for the phone
+    /// (`looking` false): the hint to open the app there would not connect anything, so the source stands alone.
+    static func from(phone panel: PhoneSignerPanel, light: StatusLight, looking: Bool) -> TrayStatus {
+        let source = L10n.text(.phone_source_phone)
+        let waitsForWindow = panel.kind == .searching && !looking
+        return TrayStatus(connected: light.light == .ready || light.light == .busy,
+                          text: waitsForWindow ? source : "\(source) · \(light.text)")
+    }
 }

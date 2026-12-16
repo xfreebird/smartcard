@@ -457,4 +457,57 @@ eSemnBun</value></data>
   <data name="browser_invalid_address" xml:space="preserve"><value>Введите корректный адрес HTTP или HTTPS</value></data>
   <data name="browser_load_error" xml:space="preserve"><value>Не удалось загрузить страницу. Проверьте адрес и подключение.</value></data>
   <data name="ui_remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="phone_source_label" xml:space="preserve"><value>Где находится карта</value></data>
+  <data name="phone_source_reader" xml:space="preserve"><value>Считыватель</value></data>
+  <data name="phone_source_phone" xml:space="preserve"><value>Телефон</value></data>
+  <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
+  <data name="automation_approve_phone" xml:space="preserve"><value>Карта на телефоне: затем подтвердите на {0} и введите PIN там.</value></data>
+  <data name="phone_intro_title" xml:space="preserve"><value>Подписывайте картой с телефона</value></data>
+  <data name="phone_intro_body" xml:space="preserve"><value>Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
+  <data name="phone_connect_action" xml:space="preserve"><value>Подключить телефон…</value></data>
+  <data name="phone_status_searching" xml:space="preserve"><value>Откройте eSemnBun на {0}</value></data>
+  <data name="phone_status_searching_hint" xml:space="preserve"><value>Держите телефон рядом с открытым приложением.</value></data>
+  <data name="phone_status_connected" xml:space="preserve"><value>{0} подключён</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Выберите карту на телефоне</value></data>
+  <data name="phone_status_no_card_hint" xml:space="preserve"><value>В eSemnBun на телефоне: Настройки › Подпись на компьютере.</value></data>
+  <data name="phone_bluetooth_off" xml:space="preserve"><value>Включите Bluetooth</value></data>
+  <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>Телефон подключается к этому компьютеру по Bluetooth.</value></data>
+  <data name="phone_bluetooth_denied" xml:space="preserve"><value>Разрешите доступ к Bluetooth</value></data>
+  <data name="phone_stage_approval" xml:space="preserve"><value>Подтвердите на телефоне</value></data>
+  <data name="phone_stage_card" xml:space="preserve"><value>Приложите карту к телефону</value></data>
+  <data name="phone_stage_signing" xml:space="preserve"><value>Подписание… не убирайте карту</value></data>
+  <data name="phone_menu_another" xml:space="preserve"><value>Подключить другой телефон…</value></data>
+  <data name="phone_menu_forget" xml:space="preserve"><value>Забыть {0}</value></data>
+  <data name="phone_options" xml:space="preserve"><value>Параметры телефона</value></data>
+  <data name="phone_pair_title" xml:space="preserve"><value>Подключите телефон</value></data>
+  <data name="phone_pair_step_camera" xml:space="preserve"><value>Откройте Камеру на телефоне</value></data>
+  <data name="phone_pair_step_scan" xml:space="preserve"><value>Наведите её на этот код</value></data>
+  <data name="phone_pair_step_confirm" xml:space="preserve"><value>Нажмите ссылку eSemnBun, затем введите на телефоне код, который появится здесь</value></data>
+  <data name="phone_pair_waiting" xml:space="preserve"><value>Ожидание телефона…</value></data>
+  <data name="phone_pair_privacy" xml:space="preserve"><value>Код действует 5 минут и используется один раз.</value></data>
+  <data name="phone_pair_qr_label" xml:space="preserve"><value>Код подключения</value></data>
+  <data name="phone_pair_expired" xml:space="preserve"><value>Срок действия кода истёк</value></data>
+  <data name="phone_pair_failed" xml:space="preserve"><value>Не удалось подключиться</value></data>
+  <data name="phone_pair_new_code" xml:space="preserve"><value>Новый код</value></data>
+  <data name="phone_pair_code_title" xml:space="preserve"><value>Введите этот код на {0}</value></data>
+  <data name="phone_pair_code_body" xml:space="preserve"><value>Телефон подключится, когда вы введёте на нём код.</value></data>
+  <data name="phone_pair_code_wrong" xml:space="preserve"><value>Неверный код. Осталось попыток: {0}</value></data>
+  <data name="phone_settings_title" xml:space="preserve"><value>Телефон для подписи</value></data>
+  <data name="phone_error_busy" xml:space="preserve"><value>Телефон занят</value></data>
+  <data name="phone_error_busy_recovery" xml:space="preserve"><value>Завершите открытое на телефоне и повторите попытку.</value></data>
+  <data name="phone_error_no_card" xml:space="preserve"><value>На телефоне не выбрана карта</value></data>
+  <data name="phone_error_no_card_recovery" xml:space="preserve"><value>В eSemnBun на телефоне: Настройки › Подпись на компьютере.</value></data>
+  <data name="phone_error_update" xml:space="preserve"><value>Обновите eSemnBun на телефоне и на компьютере</value></data>
+  <data name="phone_error_card" xml:space="preserve"><value>Карта не смогла подписать</value></data>
+  <data name="phone_error_connection" xml:space="preserve"><value>Связь с телефоном прервалась</value></data>
+  <data name="phone_error_connection_recovery" xml:space="preserve"><value>Не закрывайте eSemnBun на телефоне и повторите попытку.</value></data>
+  <data name="phone_bluetooth_denied_hint" xml:space="preserve"><value>Разрешите приложениям доступ к Bluetooth: Параметры › Конфиденциальность и защита.</value></data>
+  <data name="phone_bluetooth_missing" xml:space="preserve"><value>На этом компьютере нет Bluetooth</value></data>
+  <data name="phone_bluetooth_missing_hint" xml:space="preserve"><value>Телефон подключается по Bluetooth. Подключите адаптер Bluetooth или используйте считыватель карт.</value></data>
+  <data name="phone_settings_none" xml:space="preserve"><value>Телефон не подключён</value></data>
+  <data name="phone_error_timeout" xml:space="preserve"><value>Телефон не ответил вовремя</value></data>
+  <data name="phone_pair_unavailable" xml:space="preserve"><value>Не удалось создать код на этом компьютере</value></data>
+  <data name="phone_error_card_changed" xml:space="preserve"><value>К телефону приложили другую карту. Используйте карту, показанную здесь.</value></data>
+  <data name="phone_open_settings" xml:space="preserve"><value>Открыть Параметры</value></data>
+  <data name="phone_settings_paired" xml:space="preserve"><value>Подключён {0}</value></data>
 </root>

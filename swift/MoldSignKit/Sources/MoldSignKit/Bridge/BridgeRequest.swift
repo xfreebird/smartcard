@@ -25,6 +25,9 @@ public struct BridgeRequest: Sendable {
     /// Consent and PIN must be for this card; the server signs with the reader that holds it.
     public internal(set) var certificateSHA1: String? = nil
     public internal(set) var certificateHolder: String? = nil
+    /// The card that signs is at another device (a paired phone, PS-08). Nothing was asked on this computer:
+    /// a failure says nothing about a PIN saved here.
+    public internal(set) var remoteCard = false
 
     public var documentCount: Int { max(1, documentNames.count) }
 

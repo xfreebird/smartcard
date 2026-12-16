@@ -82,7 +82,7 @@ For an explicitly intended closed-testing submission, use `operation=closed_test
 | --- | --- | --- |
 | macOS Developer ID app/DMG and CLI | `scripts/package-macos.sh` | Signature, hardened runtime, nested helper, entitlements, notarization and stapling |
 | Apple Store/TestFlight | `fastlane/Fastfile`, Apple workflows | Correct bundle/profile, build number and upload processing |
-| Android APK/AAB | `scripts/package-android.sh` | Application ID, version code, existing signing key and artifact hashes |
+| Android APK/AAB, AppGallery edition APK | `scripts/package-android.sh` | Application ID, version code, existing signing key and artifact hashes; `scripts/android_edition.py` for the edition |
 | Windows MSI/MSIX/CLI | `windows/scripts/package-windows.ps1` | Architecture, installer behavior, signature/trust and package identity |
 | Linux packages | `scripts/package-linux.sh` | Distribution dependencies, install/launch, PC/SC and desktop integration |
 

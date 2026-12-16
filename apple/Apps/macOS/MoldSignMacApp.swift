@@ -26,7 +26,8 @@ struct MoldSignMacApp: App {
                 .environment(appDelegate.model)
                 .appPreferences()
         } label: {
-            MenuBarIcon(delegate: appDelegate, connected: appDelegate.model.cardConnected, label: appDelegate.model.trayLabel)
+            MenuBarIcon(delegate: appDelegate, connected: appDelegate.model.cardConnected,
+                        source: appDelegate.model.cardIsOnPhone ? .phone : .reader, label: appDelegate.model.trayLabel)
         }
         .menuBarExtraStyle(.window)
 
@@ -267,10 +268,11 @@ private struct MenuBarIcon: View {
     @Environment(\.openWindow) private var openWindow
     @ObservedObject var delegate: AppDelegate
     let connected: Bool
+    let source: StatusIcon.Source
     let label: String
 
     var body: some View {
-        Image(nsImage: StatusIcon.image(connected: connected))
+        Image(nsImage: StatusIcon.image(connected: connected, source: source))
             .accessibilityLabel(label)
             .help(label)
             .onChange(of: delegate.readerWindowRequested, initial: true) { _, requested in

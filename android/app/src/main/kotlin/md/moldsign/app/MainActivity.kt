@@ -130,19 +130,30 @@ class MainActivity : AppCompatActivity() {
         (application as MoldSignApp).container.nfc.resumed(this)
     }
 
+    /**
+     * Rotating the phone, resizing the window or attaching a keyboard or reader does not recreate the activity
+     * (`configChanges` in the manifest): Compose lays the screen out again, and a PIN being typed, a card at the
+     * antenna and a computer's request go on untouched. A change that does recreate it (theme, language, font
+     * size) is not leaving the screen either: nothing in progress is ended for it, here and in [onStop].
+     */
     override fun onPause() {
-        (application as MoldSignApp).container.nfc.paused(this)
+        (application as MoldSignApp).container.nfc.paused(this, recreating = isChangingConfigurations)
         super.onPause()
     }
 
     override fun onStart() {
         super.onStart()
         (application as MoldSignApp).container.inForeground = true
+        (application as MoldSignApp).container.setComputerSigningActive(true)
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
     }
 
     override fun onStop() {
-        (application as MoldSignApp).container.inForeground = false
+        if (!isChangingConfigurations) {
+            (application as MoldSignApp).container.inForeground = false
+            // Nothing is signed for a computer from the background (spec/phone-signer.md §5).
+            (application as MoldSignApp).container.setComputerSigningActive(false)
+        }
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
         super.onStop()
     }
@@ -166,6 +177,8 @@ class MainActivity : AppCompatActivity() {
                 intent?.getStringExtra(md.moldsign.app.widget.DocumentsWidget.DOCUMENT_ID) else null)
         }
         sharedUris(intent).takeIf { it.isNotEmpty() }?.let(viewModel::receiveShared)
+        // A computer's connection code, scanned with the camera: esemnbun://pair?… (spec/phone-signer.md §3.1).
+        if (intent?.action == Intent.ACTION_VIEW) intent.dataString?.let(viewModel::receivePairingLink)
         DemoMode.apply(container, intent, viewModel)
         if (intent?.hasExtra("demo") == true) {
             demoPage = intent.getStringExtra("demo_page")

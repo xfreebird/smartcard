@@ -37,6 +37,8 @@ struct MenuBarPopover: View {
             HStack(spacing: 8) {
                 Text(L10n.text(.ui_esemnbun)).font(.headline)
                 Spacer()
+                // The popover's toolbar: where the card is, as in the window (PS-13).
+                if model.offersSigningSource { SigningSourcePicker().controlSize(.small) }
                 Button {
                     dismissThen { WindowPresentation.shared.present(.settings) { openSettings() } }
                 } label: { Image(systemName: "gearshape") }
@@ -46,7 +48,16 @@ struct MenuBarPopover: View {
             }
 
             if model.showsDemoNotice { DemoModeBanner() }
-            CardSelector(size: .compact)
+            if model.cardIsOnPhone {
+                // The code to scan needs the window: connecting continues on Sign.
+                PhoneSignerPanel(cardWidth: 288) {
+                    showMain(.sign)
+                    model.phoneSigner.beginPairing()
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                CardSelector(size: .compact)
+            }
 
             if let step = model.currentStep {
                 StepProgressView(current: step)
@@ -377,14 +388,7 @@ struct MainWindowView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 8) {
-                    StatusLightView(light: model.light)
-                    Text(model.lightLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    Spacer()
-                }
-                .padding(12)
-            }
+            .safeAreaInset(edge: .bottom) { SidebarCardStatus() }
         } detail: {
             NavigationStack {
                 VStack(spacing: 0) {
@@ -401,8 +405,13 @@ struct MainWindowView: View {
             .background(WindowReader { WindowPresentation.shared.register($0, for: .main) })
         }
         .toolbar {
-            // Keep native title/toolbar geometry when a section has no actions.
-            if stored != Section.browser.rawValue {
+            if [Section.sign, .card].contains(Section(rawValue: stored) ?? .sign), model.offersSigningSource {
+                // Where the card is: a reader on this Mac or a paired phone (PS-05), on both screens that show it.
+                ToolbarItem(placement: .principal) {
+                    SigningSourcePicker().environment(model)
+                }
+            } else if stored != Section.browser.rawValue {
+                // Keep native title/toolbar geometry when a section has no actions.
                 #if compiler(>=6.2)
                 if #available(macOS 26.0, *) {
                     ToolbarItem(placement: .principal) {

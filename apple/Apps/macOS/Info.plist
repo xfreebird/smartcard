@@ -98,6 +98,8 @@
             <array><string>com.adobe.pdf</string><string>public.xml</string></array>
         </dict>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Conectează telefonul tău, ca să semnezi aici cu cardul aflat la el.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<key>NSUserActivityTypes</key>

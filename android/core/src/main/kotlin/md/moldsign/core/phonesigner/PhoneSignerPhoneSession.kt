@@ -1,0 +1,291 @@
+package md.moldsign.core.phonesigner
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+
+/** What the phone app supplies: its identity, and the approval + PIN + card flow for one request. */
+class PhoneSignerPhoneHost(
+    val phoneName: String,
+    /** Public certificate of the card this phone signs with, or null when none is chosen. */
+    val certificate: suspend () -> ByteArray?,
+    /**
+     * Runs approval, PIN and the card for one request and returns the card's signature. Throws
+     * [PhoneSignerFailure] or a `CardError`. Cancelling the coroutine withdraws a request that has not reached
+     * the card yet.
+     */
+    val sign: suspend (request: PhoneSignerSignRequest, computer: PhoneSignerPeer,
+                       progress: (PhoneSignerStage) -> Unit) -> ByteArray,
+    /**
+     * Pairing: the computer shows a connection code; ask the owner to type it. `attemptsLeft` is null the first
+     * time and the tries left after a wrong code (0: none, tell the owner). Null: the owner gave up. It is
+     * cancelled when the computer goes away meanwhile.
+     */
+    val pairingCode: suspend (computer: PhoneSignerPeer, attemptsLeft: Int?) -> String? = { _, _ -> null },
+    /** A computer completed pairing with the scanned code and the typed one: store it. */
+    val paired: suspend (PhoneSignerPeer) -> Unit = {},
+    /** A paired computer proved its key (the peer) or the link ended (null). Drives the status line only. */
+    val connected: (PhoneSignerPeer?) -> Unit = {},
+    /** Emits whenever the phone signs with another card (or none): the connected computer is told at once. */
+    val identityChanges: Flow<Unit> = emptyFlow(),
+)
+
+/**
+ * The phone's end of one link. It answers only computers it is paired with (or the one whose code was just
+ * scanned), signs one request at a time and never acts before the computer has proven its key.
+ */
+object PhoneSignerPhoneSession {
+    private class Opened(val channel: PhoneSignerChannel, val computer: PhoneSignerPeer, val check: PhoneSignerPairingCheck?)
+
+    /** One request at a time; the computer may cancel the one that is running. */
+    private class Active {
+        private var id: String? = null
+        private var job: Job? = null
+
+        @Synchronized fun begin(request: String, work: Job): Boolean {
+            if (id != null) return false
+            id = request
+            job = work
+            return true
+        }
+
+        @Synchronized fun end(request: String) {
+            if (id == request) { id = null; job = null }
+        }
+
+        fun cancel(request: String?) {
+            synchronized(this) { if (request == null || request == id) job else null }?.cancel()
+        }
+    }
+
+    /**
+     * Sends messages one at a time in the order they were queued, so record counters stay in step when a
+     * progress update and a result are produced on different coroutines.
+     */
+    private class Outbox(private val link: PhoneSignerLink, private val channel: PhoneSignerChannel, scope: CoroutineScope) {
+        private val queue = Channel<PhoneSignerMessage>(Channel.UNLIMITED)
+        private val pump = scope.launch {
+            for (message in queue) {
+                try {
+                    link.send(channel.seal(message))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    link.close()
+                    break
+                }
+            }
+        }
+
+        fun send(message: PhoneSignerMessage) { queue.trySend(message) }
+
+        /** Lets queued messages go out, then stops. */
+        suspend fun finish() {
+            queue.close()
+            pump.join()
+        }
+    }
+
+    /**
+     * Serves [link] until it ends. [pairing] is the code the owner just scanned and accepted, if any. Returns
+     * normally when the computer goes away; throws when the link had to be refused.
+     */
+    suspend fun serve(link: PhoneSignerLink, identity: PhoneSignerIdentityKey, computers: List<PhoneSignerPeer>,
+                      pairing: PhoneSignerPairingOffer? = null, host: PhoneSignerPhoneHost) {
+        // Requests and the outbox must not keep this call from returning once the computer is gone.
+        val work = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        try {
+            val opened = try {
+                phoneSignerDeadline(PhoneSigner.HANDSHAKE_TIMEOUT_MS, link) { open(link, identity, computers, pairing, host) }
+            } catch (failure: PhoneSignerHandshakeException) {
+                // A phone cannot drop a Bluetooth central; tell an unknown computer to leave instead.
+                try {
+                    link.send(byteArrayOf(PhoneSignerRecordType.REJECT))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The link is gone already.
+                }
+                throw failure
+            }
+            converse(link, opened, host, work)
+        } catch (_: PhoneSignerLinkClosed) {
+            // The computer went away.
+        } finally {
+            work.cancel()
+            link.close()
+        }
+    }
+
+    private suspend fun open(link: PhoneSignerLink, identity: PhoneSignerIdentityKey, computers: List<PhoneSignerPeer>,
+                             pairing: PhoneSignerPairingOffer?, host: PhoneSignerPhoneHost): Opened {
+        val first = link.receive()
+        if (PhoneSignerPhoneHandshake.isPairingOffer(first)) {
+            val scanned = pairing ?: throw PhoneSignerHandshakeException(PhoneSignerHandshakeFailure.UnknownPeer)
+            val reply = PhoneSignerPhoneHandshake.answerPairing(first, identity, scanned, host.phoneName)
+            link.send(reply.answer)
+            return Opened(reply.channel, PhoneSignerPeer(scanned.computerKey, scanned.computerName), reply.check)
+        }
+        val reply = PhoneSignerPhoneHandshake.answer(first, identity, computers.map { it.key })
+        link.send(reply.answer)
+        val known = computers.firstOrNull { it.key.contentEquals(reply.computer) } ?: PhoneSignerPeer(reply.computer, "-")
+        return Opened(reply.channel, known, null)
+    }
+
+    private suspend fun converse(link: PhoneSignerLink, opened: Opened, host: PhoneSignerPhoneHost, work: CoroutineScope) {
+        val channel = opened.channel
+        var computer = opened.computer
+        val outbox = Outbox(link, channel, work)
+        val active = Active()
+        var proven = false
+        var announcing = false
+        try {
+            if (opened.check != null) {
+                // A pairing link: nothing else is answered until the owner typed the computer's code.
+                computer = pair(link, channel, outbox, opened.check, computer, host) ?: return
+            }
+            while (true) {
+                when (val message = channel.open(link.receive())) {
+                    is PhoneSignerMessage.Hello -> {
+                        if (message.version != PhoneSigner.PROTOCOL_VERSION) {
+                            outbox.send(PhoneSignerMessage.Failure("hello", PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)))
+                            outbox.finish()
+                            return
+                        }
+                        computer = computer.named(message.name)
+                        proven = true
+                        host.connected(computer)
+                        outbox.send(PhoneSignerMessage.Identity(host.certificate(), host.phoneName))
+                        if (!announcing) {
+                            announcing = true
+                            work.launch {
+                                host.identityChanges.collect {
+                                    outbox.send(PhoneSignerMessage.Identity(host.certificate(), host.phoneName))
+                                }
+                            }
+                        }
+                    }
+                    is PhoneSignerMessage.Sign -> {
+                        if (!proven) throw malformedHandshake()
+                        val request = message.request
+                        if (!request.isWellFormed) {
+                            outbox.send(failure(request.id, PhoneSignerFailureCode.InvalidRequest))
+                            continue
+                        }
+                        val requester = computer
+                        val job = work.launch(start = CoroutineStart.LAZY) {
+                            try {
+                                outbox.send(sign(request, requester, host, outbox))
+                            } catch (error: Throwable) {
+                                outbox.send(PhoneSignerMessage.Failure(request.id, PhoneSignerFailure.of(error)))
+                            } finally {
+                                active.end(request.id)
+                            }
+                        }
+                        if (active.begin(request.id, job)) job.start()
+                        else {
+                            job.cancel()
+                            outbox.send(failure(request.id, PhoneSignerFailureCode.Busy))
+                        }
+                    }
+                    is PhoneSignerMessage.Cancel -> active.cancel(message.id)
+                    else -> Unit
+                }
+            }
+        } finally {
+            active.cancel(null)
+            if (proven) host.connected(null)
+        }
+    }
+
+    private fun failure(id: String, code: PhoneSignerFailureCode) = PhoneSignerMessage.Failure(id, PhoneSignerFailure(code))
+
+    private suspend fun sign(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, host: PhoneSignerPhoneHost,
+                             outbox: Outbox): PhoneSignerMessage {
+        val certificate = host.certificate() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        if (PhoneSignerDigestPolicy.certificateHash(certificate) != request.certificateSHA256) {
+            throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+        }
+        outbox.send(PhoneSignerMessage.Progress(request.id, PhoneSignerStage.WaitingForApproval))
+        val signature = host.sign(request, computer) { stage -> outbox.send(PhoneSignerMessage.Progress(request.id, stage)) }
+        // Never hand over bytes that are not this card's signature of this digest.
+        if (!PhoneSignerDigestPolicy.verify(signature, request.digestInfo, certificate)) {
+            throw PhoneSignerFailure(PhoneSignerFailureCode.CardError)
+        }
+        return PhoneSignerMessage.Signature(request.id, signature, certificate)
+    }
+
+    private sealed class CodeEntry {
+        class Typed(val code: String?) : CodeEntry()
+        object LinkEnded : CodeEntry()
+    }
+
+    /**
+     * The code step of pairing. Returns the stored computer when the link goes on as a session; null when the
+     * owner gave up or ran out of tries.
+     */
+    private suspend fun pair(link: PhoneSignerLink, channel: PhoneSignerChannel, outbox: Outbox,
+                             check: PhoneSignerPairingCheck, computer: PhoneSignerPeer, host: PhoneSignerPhoneHost): PhoneSignerPeer? {
+        // This message opened with keys bound to the scanned secret: it is the computer whose code was scanned.
+        val name = phoneSignerDeadline(PhoneSigner.HANDSHAKE_TIMEOUT_MS, link) {
+            (channel.open(link.receive()) as? PhoneSignerMessage.Pair)?.name ?: throw malformedHandshake()
+        }
+        val asking = computer.named(name)
+        var attemptsLeft: Int? = null
+        while (true) {
+            // While the owner types, the computer sends nothing: a record or the end of the link stops the asking.
+            val tries = attemptsLeft
+            val entry = coroutineScope {
+                val typing = async { host.pairingCode(asking, tries) }
+                val ending = async { try { link.receive() } catch (_: PhoneSignerLinkClosed) { null } }
+                select<CodeEntry> {
+                    typing.onAwait { CodeEntry.Typed(it) }
+                    ending.onAwait { CodeEntry.LinkEnded }
+                }.also {
+                    typing.cancel()
+                    ending.cancel()
+                }
+            }
+            val typed = when (entry) {
+                is CodeEntry.Typed -> entry.code
+                CodeEntry.LinkEnded -> { link.close(); throw PhoneSignerLinkClosed() }
+            }
+            if (typed == null) {
+                outbox.send(failure("pair", PhoneSignerFailureCode.Cancelled))
+                outbox.finish()
+                return null
+            }
+            outbox.send(PhoneSignerMessage.PairingCode(typed))
+            val reply = phoneSignerDeadline(PhoneSigner.HANDSHAKE_TIMEOUT_MS, link) { channel.open(link.receive()) }
+            when {
+                reply is PhoneSignerMessage.Paired && reply.nonce != null -> {
+                    // The computer says the digits are right; they must also be the ones it committed to.
+                    if (!check.accepts(typed, reply.nonce)) throw failedAuthentication()
+                    host.paired(asking)
+                    outbox.send(PhoneSignerMessage.Paired(null))
+                    return asking
+                }
+                reply is PhoneSignerMessage.Failure && reply.failure.code == PhoneSignerFailureCode.WrongCode -> {
+                    val left = reply.failure.attemptsLeft
+                    if (left == null || left <= 0) {
+                        host.pairingCode(asking, 0)   // lets the owner see that the tries are used up
+                        return null
+                    }
+                    attemptsLeft = left
+                }
+                else -> throw malformedHandshake()
+            }
+        }
+    }
+}

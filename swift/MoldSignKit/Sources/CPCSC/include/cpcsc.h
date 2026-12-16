@@ -51,6 +51,23 @@ extern void c_tls_close(void *session);
 /// 1 when the OpenSSL helpers above are compiled in.
 extern int32_t c_openssl_available(void);
 
+// Phone signer link (spec/phone-signer.md §3), OpenSSL builds only (defined nowhere else); 0 = success. Private keys are 32-byte
+// scalars, public keys 33-byte compressed points, the shared secret is the raw 32-byte x coordinate.
+extern int32_t c_p256_generate(uint8_t private_out[32], uint8_t public_out[33]);
+extern int32_t c_p256_public(const uint8_t private_key[32], uint8_t public_out[33]);
+extern int32_t c_p256_valid_point(const uint8_t peer_public[33]);
+extern int32_t c_p256_agree(const uint8_t private_key[32], const uint8_t peer_public[33], uint8_t shared_out[32]);
+extern int32_t c_hkdf_sha256(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len,
+                             const uint8_t *info, size_t info_len, uint8_t *out, size_t out_len);
+extern int32_t c_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *data, size_t len, uint8_t out[32]);
+/// `out` receives ciphertext ‖ 16-byte tag (`plain_len + 16` bytes).
+extern int32_t c_aes256_gcm_seal(const uint8_t key[32], const uint8_t nonce[12], const uint8_t *aad, size_t aad_len,
+                                 const uint8_t *plain, size_t plain_len, uint8_t *out);
+/// `sealed` is ciphertext ‖ tag; `out` receives `sealed_len - 16` bytes. Non-zero when it does not authenticate.
+extern int32_t c_aes256_gcm_open(const uint8_t key[32], const uint8_t nonce[12], const uint8_t *aad, size_t aad_len,
+                                 const uint8_t *sealed, size_t sealed_len, uint8_t *out);
+extern int32_t c_random_bytes(uint8_t *out, size_t len);
+
 
 // MoldSign-compatible password file primitives; callers own all buffers.
 int32_t c_file_password_key(const uint8_t *password, size_t password_len,

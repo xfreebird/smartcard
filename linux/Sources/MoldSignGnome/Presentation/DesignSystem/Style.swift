@@ -51,6 +51,25 @@ enum Style {
     .status-dot.busy { background-color: @blue_3; }
     .status-dot.error { background-color: @error_bg_color; }
 
+    /* Phone as the card (PS-12): the same footprint as a wallet card, so the page does not jump between sources */
+    .phone-card { border-radius: 15px; box-shadow: 0 1px 2px alpha(black, 0.2), 0 3px 6px alpha(black, 0.14); }
+    .phone-card.compact { border-radius: 12px; }
+    .phone-card.away { opacity: 0.55; }
+    .phone-placeholder { border: 1.5px dashed alpha(currentColor, 0.28); border-radius: 15px; }
+    .phone-placeholder.compact { border-radius: 12px; }
+    .phone-placeholder .placeholder-title { font-weight: bold; font-size: 1.1em; }
+    .phone-placeholder .placeholder-caption { opacity: 0.7; font-size: 0.9em; }
+    .phone-placeholder.compact .placeholder-caption { font-size: 0.85em; }
+    .phone-status { font-weight: 600; }
+    .source-switch button { padding-left: 10px; padding-right: 10px; }
+    /* Connection dialog: the code is always black on white (cameras), the digits are read across a desk */
+    .pair-qr { background-color: white; border-radius: 12px; padding: 10px; }
+    .pair-code { font-size: 3.2em; font-weight: 700; font-feature-settings: "tnum"; letter-spacing: 0.06em; }
+    .pair-step-number {
+        min-width: 24px; min-height: 24px; border-radius: 999px;
+        background-color: alpha(@accent_bg_color, 0.14); color: @accent_color; font-weight: bold;
+    }
+
     /* Card wallet (docs/10 §0.2b). The button is the card: no button chrome, the ID-card art is the drawing
        area (fixed colors, hairline drawn there); the shadow lets it read on dark windows too. */
     .wallet-card {

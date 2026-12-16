@@ -391,6 +391,8 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             } },
             confirmButton = { TextButton(onClick = vm::cancelNfc) { Text(stringResource(R.string.action_cancel)) } })
     }
+    // A computer's connection code was scanned, here or with the phone's camera (PS-09).
+    md.moldsign.app.ui.screens.ComputerPairingSheet(vm.phoneSigner)
     pendingPinSave?.let { candidate ->
         LaunchedEffect(candidate) {
             (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.savePin(it, candidate) }

@@ -161,13 +161,15 @@ public partial class App : Application
         _tray = new TrayIconService(ToggleFlyout, () => EnsureMainWindow(activate: true), Quit);
         _tray.Create();
         AppLog.Stage("tray created");
-        // Tray dot (docs/10 §0.2b): green with a card connected, gray otherwise; tooltip = the same in words.
+        // Tray badge (docs/10 §0.2b): green while the chosen source has a card, gray otherwise; a dot for the
+        // readers, a handset for a paired phone; tooltip = the same in words.
         AppState.Current.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is "" or null or nameof(AppState.Light) or nameof(AppState.LightLabel))
-                _tray.Update(AppState.Current.TrayConnected, AppState.Current.TrayLabel);
+            if (e.PropertyName is "" or null or nameof(AppState.Light) or nameof(AppState.LightLabel)
+                or nameof(AppState.SourceLightLabel))
+                _tray.Update(AppState.Current.TrayConnected, AppState.Current.TrayPhone, AppState.Current.TrayLabel);
         };
-        _tray.Update(AppState.Current.TrayConnected, AppState.Current.TrayLabel);
+        _tray.Update(AppState.Current.TrayConnected, AppState.Current.TrayPhone, AppState.Current.TrayLabel);
 
         Services.CardInserted += (_, _) => EnsureMainWindow(activate: true);
         Services.Start();

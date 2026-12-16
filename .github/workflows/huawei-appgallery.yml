@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       android_run_id:
-        description: Main Android build run containing the exact packaged APK to stage
+        description: Main Android build run containing the exact packaged AppGallery edition APK to stage
         type: string
         required: true
 permissions:
@@ -40,7 +40,8 @@ jobs:
           [[ "$run_state" == $'completed\tmain\tAndroid build + Play testing' ]] || {
             echo '::error::Selected run must be a completed Android build on main'; exit 1;
           }
-          gh run download "$SOURCE_RUN" --name esemnbun-android --dir "$RUNNER_TEMP/appgallery"
+          # Huawei takes the edition without the in-app browser, which the build keeps in an artifact of its own.
+          gh run download "$SOURCE_RUN" --name esemnbun-android-appgallery --dir "$RUNNER_TEMP/appgallery"
           mapfile -t apks < <(find "$RUNNER_TEMP/appgallery" -type f -name '*.apk')
           [[ "${#apks[@]}" == 1 ]] || { echo '::error::Expected exactly one APK'; exit 1; }
           aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
@@ -48,6 +49,7 @@ jobs:
           package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")"
           version_code="$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")"
           [[ "$package" == md.esemnbun.app && "$version_code" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Unexpected APK identity'; exit 1; }
+          python3 scripts/android_edition.py --expect appgallery "${apks[0]}" >> "$GITHUB_STEP_SUMMARY"
           echo "APK_PATH=${apks[0]}" >> "$GITHUB_ENV"
           echo "APK_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
           echo "Source Android run: $SOURCE_RUN; version code: $version_code" >> "$GITHUB_STEP_SUMMARY"

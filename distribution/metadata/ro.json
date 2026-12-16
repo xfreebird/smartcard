@@ -44,5 +44,23 @@
   },
   "nameByPlatform": {
     "macos": "eSemnBun Desktop"
-  }
+  },
+  "appGalleryCopy": [
+    [
+      "Portalurile compatibile sunt accesibile în browserul integrat;",
+      "Portalurile compatibile se deschid în browserul tău;"
+    ],
+    [
+      "folosește servicii publice în browserul integrat.",
+      "deschide servicii publice în browserul tău."
+    ],
+    [
+      "Browser integrat pentru portaluri compatibile",
+      "Marcaje pentru portaluri compatibile"
+    ],
+    [
+      "în aplicație sau în browserul extern",
+      "în browserul tău"
+    ]
+  ]
 }

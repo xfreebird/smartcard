@@ -87,5 +87,7 @@
         <Capability Name="internetClient" />
         <!-- Browser bridge on 127.0.0.1:18480 / localhost.cts.md:18443 (loopback server). -->
         <Capability Name="privateNetworkClientServer" />
+        <!-- Phone signer (spec/phone-signer.md): Bluetooth LE link to the owner's paired phone, only while "Phone" is chosen. -->
+        <DeviceCapability Name="bluetooth" />
     </Capabilities>
 </Package>

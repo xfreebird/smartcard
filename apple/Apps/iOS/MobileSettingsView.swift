@@ -28,6 +28,9 @@ struct MobileSettingsView: View {
                 Section(L10n.text(.settings_signing)) {
                     setting(.cards, title: .settings_card_reader, icon: "person.text.rectangle", id: "settings.card")
                     setting(.pins, title: .card_saved_identities_title, icon: "key", id: "card.savedPINs")
+                    if !model.demoMode {
+                        setting(.computer, title: .computer_title, icon: "laptopcomputer.and.iphone", id: "settings.computer")
+                    }
                     setting(.help, title: .nfc_how_it_works, icon: "questionmark.circle", id: "settings.help")
                 }
                 Section(L10n.text(.ui_appearance_and_language)) {
@@ -95,7 +98,7 @@ struct MobileSettingsView: View {
 }
 
 enum MobileSettingsDestination: String, Identifiable {
-    case cards, details, pins, help, about
+    case cards, details, pins, computer, help, about
     var id: String { rawValue }
 }
 
@@ -111,6 +114,7 @@ struct MobileSettingsSheet: View {
                 case .cards: CardScreen()
                 case .details: CardScreen(detailsOnly: true)
                 case .pins: SavedCardPINsView()
+                case .computer: ComputerSigningScreen()
                 case .help: SigningHelpPage()
                 case .about: AboutContent()
                 }

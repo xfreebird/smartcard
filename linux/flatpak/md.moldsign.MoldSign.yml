@@ -33,6 +33,9 @@ finish-args:
   - --share=network
   # PIN vault: libsecret → GNOME Keyring / any Secret Service.
   - --talk-name=org.freedesktop.secrets
+  # Phone as the card (PS-12): BlueZ on the system bus, used only while "Phone" is chosen on the Sign page or a
+  # connection code is on screen. The app is the Bluetooth LE central; no Bluetooth pairing is made.
+  - --system-talk-name=org.bluez
   # Signed files are written next to the original; files picked through the document portal fall back
   # to ~/Documents/MoldSign. Everything else goes through the FileChooser / OpenURI portals.
   - --filesystem=xdg-documents

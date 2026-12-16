@@ -43,6 +43,8 @@ Apple: `distribution/apple/ios/review-notes-nfc.txt` for iOS and `distribution/a
 Microsoft: `distribution/microsoft/review-notes.txt`.
 Google: `distribution/google/review/nfc-app-access.txt`.
 
+Each of these files ends with a paragraph on signing on a computer with the card on a connected phone (spec/phone-signer.md): what Bluetooth is used for on every platform, and on Android the in-app scanner's camera permission. Before a submission that contains the feature, the owner confirms the matching answers in each console: Bluetooth usage, the Android camera and "Nearby devices" permissions, and that no new data reaches the developer (Data Safety / App Privacy). `docs/privacy-policy.txt` and the website's privacy pages describe the same handling.
+
 Review notes distinguish demo outputs from real signatures and never provide card PINs or private credentials. iOS and Android describe NFC and reader alternatives. iPad, macOS and Windows specify the compatible reader workflow.
 
 ## Official field references

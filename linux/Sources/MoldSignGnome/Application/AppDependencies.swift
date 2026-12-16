@@ -26,6 +26,9 @@ protocol BridgeHosting: AnyObject {
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)? { get set }
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)? { get set }
     var onSignResult: ((BridgeRequest, Error?) -> Void)? { get set }
+    /// The card at a paired phone while the owner signs with it (PS-08): nil when the readers sign, throws
+    /// while the phone cannot be asked. Asked on the main loop.
+    var remoteCard: (() throws -> MoldSignServer.RemoteCard?)? { get set }
     var onStateChange: (() -> Void)? { get set }
     func start()
     func stop()

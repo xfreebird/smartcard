@@ -46,7 +46,8 @@ function Wait-Address([string]$Expected) {
     } while ([DateTime]::UtcNow -lt $deadline)
     throw 'The navigation-bar address did not follow page history.'
 }
-function Read-Marks { @(Get-Content (Join-Path $profileDir 'browser-bookmarks.json') -Raw | ConvertFrom-Json) }
+# Windows PowerShell 5.1 passes a JSON array down the pipeline as one object; emit its items one by one.
+function Read-Marks { $marks = Get-Content (Join-Path $profileDir 'browser-bookmarks.json') -Raw | ConvertFrom-Json; $marks }
 $process = $null
 $server = $null
 try {

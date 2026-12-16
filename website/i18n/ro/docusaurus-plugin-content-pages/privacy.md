@@ -15,6 +15,10 @@ PIN-ul este trimis cardului prin canalul criptat pentru a autoriza cheia. Dacă 
 
 Lista de activitate (nume de fișiere, date, rezultate) și setările rămân local. Browserul integrat păstrează cookie-uri, cache și date de site prin WebView. Poți șterge separat datele browserului și istoricul. Ștergerea cookie-urilor poate încheia sesiunile, dar nu șterge documentele sau PIN-urile salvate.
 
+Semnarea pe un computer cu cardul de la telefon este opțională. Dacă conectezi un telefon la un computer, cele două dispozitive schimbă prin Bluetooth, criptat cu chei create la conectare: numele dispozitivelor, certificatul cardului ales pe telefon, numele documentelor și site-ul (dacă cererea vine de la unul), un hash criptografic a ceea ce se semnează și semnătura rezultată. Conținutul documentelor și PIN-ul nu sunt trimise: PIN-ul se tastează pe telefon și ajunge doar la card. Fiecare dispozitiv păstrează local numele și cheia publică a celuilalt până când îl uiți din Setări. Nimic din toate acestea nu ajunge la dezvoltator.
+
+Bluetooth (pe Android, permisiunea „Dispozitive din apropiere”) este folosit doar pentru această funcție. Telefonul poate fi contactat doar de computerele conectate de tine și doar cât eSemnBun este deschis pe ecran; computerul caută telefonul doar cât este ales Telefon pentru semnare sau cât conectezi un telefon. Bluetooth nu este folosit pentru localizare sau pentru a descoperi alte dispozitive. Camera este folosită doar pe Android și doar când alegi să scanezi în aplicație codul de conectare al unui computer: cadrele sunt analizate pe dispozitiv pentru acel cod și nu sunt salvate sau trimise. Pe iPhone și iPad codul se deschide cu aplicația Cameră a sistemului; eSemnBun nu cere acolo acces la cameră. Aplicația nu cere acces la microfon.
+
 ## Conexiuni de rețea
 
 Marcarea temporală trimite un hash criptografic al semnăturii către serviciul public de timp (tsp.pki.gov.md). Verificările OCSP/CRL folosesc identificatori de certificate și liste publice de revocare. Aceste solicitări nu trimit conținutul documentului. Operatorii de rețea pot vedea datele conexiunii, precum adresa IP.
@@ -25,7 +29,7 @@ Versiunea curentă nu include raportare Sentry, publicitate sau analiză de util
 
 ## Păstrare și control
 
-Șterge PIN-urile salvate, activitatea și datele browserului folosind controalele aplicației. Dezinstalarea și copiile de rezervă diferă între sisteme; nu presupune că dezinstalarea șterge acreditările sau documentele externe. Fișierele rămân unde le-ai salvat sau distribuit.
+Șterge PIN-urile salvate, activitatea și datele browserului folosind controalele aplicației. Telefoanele și computerele conectate se uită din Setări; când îl uiți pe ultimul, se șterge și cheia de conectare a dispozitivului. Dezinstalarea și copiile de rezervă diferă între sisteme; nu presupune că dezinstalarea șterge acreditările sau documentele externe. Fișierele rămân unde le-ai salvat sau distribuit.
 
 Aplicația se adresează adulților care dețin o carte de identitate electronică. Pentru întrebări sau solicitări privind datele, contactează dezvoltatorul; pentru serviciile publice sau site-uri, contactează operatorul lor. Drepturile aplicabile depind de locul și circumstanțele tale. Politica va fi actualizată dacă se modifică prelucrarea datelor.
 

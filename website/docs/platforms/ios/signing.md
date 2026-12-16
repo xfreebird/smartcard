@@ -53,3 +53,18 @@ For NFC, hold the card in place until the app completes the scan. For USB, keep 
 Read the error on the affected item. Keep outputs that already completed and correct the input or connection before starting another deliberate batch. There is no automatic PIN retry. If the PIN is incorrect, stop and confirm the PIN and selected card; after three incorrect attempts the card can be blocked. The app cannot unblock it. Reconnecting cannot repair an invalid PDF.
 
 <GuideScreenshot src="/img/guide/iphone/en/file-error.png" alt="Read the error on the failed item before making another attempt." steps={[{"text": "Read the error on the failed item before making another attempt.", "x": 50, "y": 72}]} />
+
+## Sign on a computer
+
+Your iPhone can be the card reader of a computer that runs eSemnBun on macOS, Windows or Linux. The computer sends only what a signature needs: the names of the documents, the website if one asked, and a cryptographic hash. Documents stay on the computer and the PIN stays on this iPhone. This journey is not illustrated yet. It applies to versions that show **Sign on a computer** in Settings.
+
+1. On the computer, open eSemnBun, then **Sign**, choose **Phone** and **Connect a phone…**. It shows a connection code.
+2. Open the Camera on this iPhone, point it at the code and open the eSemnBun link.
+3. In **Connect this phone to ‹computer›?** choose **Connect**. Allow Bluetooth when the system asks: eSemnBun uses it only to talk to the computers you connected. Connect only a computer you are using right now.
+4. Type the six digits that the computer now shows.
+5. Open **Settings → Sign on a computer**. **Card used** shows the card the computer will sign with. If none is shown, choose **Read the card** and hold the card to the iPhone, or choose a card on the Sign screen.
+6. Keep eSemnBun open while you sign on the computer. Each batch arrives as a request that names the computer, the documents and the card holder. Refuse it or choose **Sign**, enter the PIN or use the saved one, then hold the card to the iPhone for each document, or leave it in a connected reader. The PIN is asked once per batch.
+
+A computer can reach this iPhone only while eSemnBun is open on its screen. Leaving the app ends the connection and forgets the PIN of the batch. A wrong PIN is never tried again automatically; the computer is told how many attempts remain.
+
+What was signed appears in the app's history as **Signed for ‹computer›**. To stop trusting a computer, open **Settings → Sign on a computer** and choose **Forget** next to it. Forgetting the last computer also deletes this iPhone's connection key.

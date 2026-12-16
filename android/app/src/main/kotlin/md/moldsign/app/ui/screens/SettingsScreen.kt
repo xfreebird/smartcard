@@ -41,6 +41,9 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Key, stringResource(R.string.pin_saved_title),
                     onClick = { onPageChange("pins") }, modifier = Modifier.testTag("card.savedPins"))
+                SettingsDivider()
+                ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
+                    onClick = { onPageChange("computer") }, modifier = Modifier.testTag("settings.computer"))
             }
             SettingsSection(stringResource(R.string.settings_appearance_language)) { AppearanceSettings(enabled) }
             SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
@@ -58,6 +61,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
         val title = stringResource(when (page) {
             "card" -> R.string.settings_card_reader
             "pins" -> R.string.pin_saved_title
+            "computer" -> R.string.computer_title
             "help" -> R.string.nfc_how_it_works
             else -> R.string.about_title
         })
@@ -65,6 +69,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             when (page) {
                 "card" -> CardScreen(vm, PaddingValues(0.dp))
                 "pins" -> SavedCardPins(vm)
+                "computer" -> ComputerSigningScreen(vm)
                 "help" -> {
                     val method by vm.signingMethod.collectAsState()
                     if (method == MainViewModel.SigningMethod.NFC) NfcHelpContent() else ConnectionGuide()

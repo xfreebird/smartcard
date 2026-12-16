@@ -39,6 +39,25 @@ def validate_text(value, limit, label, byte_limit=False):
 def localized_field(metadata, field, platform):
     return metadata.get(field + 'ByPlatform', {}).get(platform, metadata[field])
 
+# The AppGallery edition of the Android app has no in-app browser (PLAN.md D-20), so Huawei's listing must not
+# promise one: the catalog's `appGalleryCopy` pairs reword the shared Android text for that store.
+IN_APP_BROWSER = re.compile(r'built-in browser|in-app browser|in the app or|browser(?:ul)? integrat|în aplicație sau|'
+                            r'встроенн\w+ браузер|в приложении или', re.IGNORECASE)
+
+def app_gallery_copy(value, pairs, used, label):
+    if isinstance(value, list):
+        return [app_gallery_copy(item, pairs, used, label) for item in value]
+    if not isinstance(value, str):
+        return value
+    for old, new in pairs:
+        if old in value:
+            value = value.replace(old, new)
+            used.add(old)
+    match = IN_APP_BROWSER.search(value)
+    if match:
+        raise SystemExit(f'{label}: the AppGallery edition has no in-app browser ({match.group(0)})')
+    return value
+
 outputs = {}
 for lang in config['locales']:
     m = metadata[lang]
@@ -76,8 +95,14 @@ for lang in config['locales']:
     outputs[f'{folder}/changelogs/default.txt'] = m['releaseNotesByPlatform']['android'] + '\n'
     for store in ['microsoft', 'huawei']:
         platform = 'windows' if store == 'microsoft' else 'android'
-        listing = dict({key: value for key, value in m.items() if key != 'platformNotes' and not key.endswith('ByPlatform')}, platform=platform, description=platform_copy(m, platform), languageCode=config.get('storeLocales', {}).get(store, {}).get(lang, locales[lang]), website=config['marketingURL'], supportURL=config['supportURL'], privacyPolicyURL=config['privacyPolicyURL'], termsURL=config['termsURL'], searchTerms=m['keywords'].split(',')[:7])
+        listing = dict({key: value for key, value in m.items() if key not in ('platformNotes', 'appGalleryCopy') and not key.endswith('ByPlatform')}, platform=platform, description=platform_copy(m, platform), languageCode=config.get('storeLocales', {}).get(store, {}).get(lang, locales[lang]), website=config['marketingURL'], supportURL=config['supportURL'], privacyPolicyURL=config['privacyPolicyURL'], termsURL=config['termsURL'], searchTerms=m['keywords'].split(',')[:7])
         listing['releaseNotes'] = m.get('releaseNotesByPlatform', {}).get(platform, m['releaseNotes'])
+        if store == 'huawei':
+            pairs, used = m.get('appGalleryCopy', []), set()
+            listing = {key: app_gallery_copy(value, pairs, used, f'{lang}/huawei/{key}') for key, value in listing.items()}
+            stale = [old for old, _ in pairs if old not in used]
+            if stale:
+                raise SystemExit(f'{lang}/huawei: appGalleryCopy no longer matches the Android text: {stale[0]}')
         if any(len(term) > 40 for term in listing['searchTerms']):
             raise SystemExit(f'{lang}: Microsoft search term exceeds 40 characters')
         outputs[f'distribution/{store}/listings/{lang}.json'] = json.dumps(listing, ensure_ascii=False, indent=2) + '\n'

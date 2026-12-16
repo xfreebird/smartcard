@@ -203,6 +203,7 @@ final class AgentApprovalBroker {
             case AppModel.AgentSigningError.cancelled: code = Date() > deadline ? "EXPIRED" : "USER_CANCELLED"
             case AppModel.AgentSigningError.busy: code = "BUSY"
             case AppModel.AgentSigningError.noCard: code = "NO_CARD"
+            case AppModel.AgentSigningError.phone(let answer): code = answer
             case CardError.cardChanged: code = "CARD_CHANGED"
             case CardError.wrongPIN: code = "PIN_INCORRECT"
             case CardError.pinBlocked: code = "PIN_BLOCKED"
@@ -225,6 +226,10 @@ final class AgentApprovalBroker {
         alert.accessoryView = preview
         alert.messageText = L10n.text(.automation_approve_title)
         alert.informativeText = L10n.text(.automation_approve_details, name, certificate.holder, hash, certificate.der.sha256().hexString)
+        // "Phone" is chosen: say where the second confirmation and the PIN are asked.
+        if model.cardIsOnPhone, let phone = model.phoneSigner.phone?.name {
+            alert.informativeText += "\n\n" + L10n.text(.automation_approve_phone, phone)
+        }
         alert.addButton(withTitle: L10n.text(.automation_approve)); alert.addButton(withTitle: L10n.text(.automation_reject))
         // Reject is the safe default; pressing Return must not authorize an unsolicited job.
         alert.buttons[0].keyEquivalent = ""; alert.buttons[1].keyEquivalent = "\r"

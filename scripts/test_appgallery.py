@@ -5,15 +5,25 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+import zipfile
 
+import android_edition
 import appgallery
 
 
+def write_apk(path, code=b'dex fixture'):
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('classes.dex', code)
+
+
 class PublishingTests(unittest.TestCase):
-    def run_publish(self, api, draft=False, defer=False):
+    def run_publish(self, api, draft=False, defer=False, code=b'dex fixture'):
         with tempfile.TemporaryDirectory() as folder:
             apk = Path(folder) / 'app.apk'
-            apk.write_bytes(b'fixture')
+            if code is None:
+                apk.write_bytes(b'not a package')
+            else:
+                write_apk(apk, code)
             with patch.dict(os.environ, {'HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON': '{}'}), \
                  patch('sys.argv', ['appgallery.py', '--apk', str(apk), '--version-code', '112'] + (['--draft'] if draft else []) + (['--defer-if-reviewing'] if defer else [])), \
                  patch.object(appgallery, 'Gallery', return_value=api):
@@ -78,6 +88,55 @@ class PublishingTests(unittest.TestCase):
              self.assertRaisesRegex(RuntimeError, 'expected version code'):
             self.run_publish(api)
         self.assertFalse(any(call.args[1] == 'app-submit' for call in api.call.call_args_list))
+
+    def test_only_the_edition_without_the_in_app_browser_is_uploaded(self):
+        for code, message in ((b'\x18' + android_edition.WEB_VIEW + b'\x00', 'has the in-app browser'),
+                              (None, 'cannot read app.apk')):
+            with self.subTest(message=message):
+                api = Mock()
+                api.call.return_value = {'appInfo': {'versionCode': 111, 'releaseState': 1}}
+                with patch.object(appgallery.requests, 'post') as post, self.assertRaisesRegex(RuntimeError, message):
+                    self.run_publish(api, draft=True, code=code)
+                post.assert_not_called()
+                self.assertEqual(api.call.call_count, 1)
+
+
+class EditionTests(unittest.TestCase):
+    def test_edition_follows_the_web_view_in_any_dex_of_an_apk_or_a_bundle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / 'app.aab'
+            with zipfile.ZipFile(package, 'w') as archive:
+                archive.writestr('base/dex/classes.dex', b'Landroid/webkit/WebViewClient;Landroid/webkit/MimeTypeMap;')
+                archive.writestr('base/dex/classes2.dex', b'plain')
+                archive.writestr('base/assets/classes-notes.txt', android_edition.WEB_VIEW)
+            self.assertEqual(android_edition.edition(package), 'appgallery')
+            with zipfile.ZipFile(package, 'a') as archive:
+                archive.writestr('base/dex/classes3.dex', b'\x18' + android_edition.WEB_VIEW + b'\x00')
+            self.assertEqual(android_edition.edition(package), 'standard')
+            empty = Path(folder) / 'empty.apk'
+            with zipfile.ZipFile(empty, 'w') as archive:
+                archive.writestr('AndroidManifest.xml', b'')
+            with self.assertRaisesRegex(ValueError, 'no DEX code'):
+                android_edition.edition(empty)
+
+    def test_cli_reports_the_edition_and_fails_on_another_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            apk = Path(folder) / 'app.apk'
+            write_apk(apk)
+            for expected, code in (('appgallery', 0), ('standard', 1)):
+                with self.subTest(expected=expected), patch('sys.argv', ['android_edition.py', '--expect', expected, str(apk)]), \
+                        patch('sys.stdout'), patch('sys.stderr'):
+                    try:
+                        status = android_edition.main() or 0
+                    except SystemExit as stop:
+                        status = stop.code
+                    self.assertEqual(status, code)
+            broken = Path(folder) / 'broken.apk'
+            broken.write_bytes(b'not a package')
+            with patch('sys.argv', ['android_edition.py', '--expect', 'appgallery', str(broken)]), \
+                    patch('sys.stderr'), self.assertRaises(SystemExit) as stop:
+                android_edition.main()
+            self.assertEqual(stop.exception.code, 1)
 
 
 if __name__ == '__main__':

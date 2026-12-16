@@ -11,6 +11,11 @@
 # Prebuilt, already stripped Swift binaries (static stdlib): no debuginfo split, no brp rewrites.
 %global debug_package %{nil}
 %global __os_install_post %{nil}
+# CI and the releases build the binaries on Ubuntu, where libcurl's symbols carry the version CURL_OPENSSL_4.
+# Fedora's libcurl has no symbol versions, so nothing there provides that requirement and dnf refuses the package,
+# although the dynamic loader accepts the library (with a "no version information available" warning). The plain
+# libcurl.so.4 requirement stays.
+%global __requires_exclude ^libcurl[.]so[.]4[(]CURL_OPENSSL_4[)]
 
 Name:           esemnbun
 Version:        %{moldsign_version}

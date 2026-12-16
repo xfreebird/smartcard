@@ -188,6 +188,32 @@ class NfcSigningControllerTest {
         assertNull(slow.phase.value)
     }
 
+    @Test fun recreatingTheActivityDuringAScanKeepsTheCardAndTheSession() {
+        val iso = FakeIsoDep { byteArrayOf(0x90.toByte(), 0x00) }
+        radio.cardOnEnable = FakeTag("eid", iso)
+        controller.resumed(activity)
+        val session = controller.open()
+
+        // The theme or the language changed: Android replaces the activity while the card is being read.
+        controller.paused(activity, recreating = true)
+        assertFalse(iso.closed)
+        assertEquals(NfcSigningController.Phase.Reading, controller.phase.value)
+        assertEquals("Nothing is released or ignored for a recreation", listOf("enable"), radio.calls)
+
+        radio.cardOnEnable = null
+        val next = Robolectric.buildActivity(Activity::class.java).setup().get()
+        controller.resumed(next)
+        assertTrue(controller.readerModeActive)
+        assertEquals(listOf("enable", "enable"), radio.calls)
+        assertArrayEquals(byteArrayOf(0x90.toByte(), 0x00), session.transmit(byteArrayOf(0x00, 0xA4.toByte(), 0x04, 0x00)))
+
+        // The session ends on the new activity, and leaving the screen releases the card as before.
+        session.cardSigned()
+        assertTrue(iso.closed)
+        controller.paused(next)
+        assertEquals(listOf("enable", "enable", "ignore:eid", "disable"), radio.calls)
+    }
+
     @Test fun pausingDuringAScanCancelsItAndReleasesTheCard() {
         val iso = FakeIsoDep()
         radio.cardOnEnable = FakeTag("eid", iso)

@@ -36,6 +36,10 @@ For personal Shortcuts workflows, **Verify PDF** and **Prepare PDF for Signing**
 
 PDF imports enforce a 32 MiB limit, PDF header validation and security-scoped access. Preparation protects its copy from a newer request overtaking it. App Shortcut phrases are shared by both Apple targets and localized in English/Romanian/Russian, subject to Siri's language availability. Saved-document entity actions remain restricted to the app's opt-in, accessible library; they do not search arbitrary Downloads paths.
 
+### When the card is on a phone
+
+On a computer where **Phone** is the signing source (spec/phone-signer.md), Shortcuts and launcher actions need nothing extra: they queue a document and the Sign screen sends it to the phone. A local agent's `prepare_signing` request follows the same choice on macOS, Windows and GNOME: the app shows the PDF and asks for approval, then the phone asks its owner again and takes the PIN. No PIN is asked on the computer. The job reads `awaiting_user` until the phone's owner approved and `signing` afterwards; cancelling it before that withdraws the request from the phone. If the phone is away the job ends with `NO_CARD` and no reader's card is used instead; a lost link ends with `OUTCOME_UNKNOWN`, which must not be retried automatically. On Windows and GNOME the app looks for the phone only while its window is open, so a request opens the window. Unattended `sign_document` signing stays on the reader configured for that helper.
+
 ## Validation before release
 
 The owner runs native builds/tests. Static XML/resource checks, localization parity and Swift syntax parsing are separate from this required runtime matrix:

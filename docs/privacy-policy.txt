@@ -1,6 +1,6 @@
 eSemnBun Privacy Policy
 
-Draft updated: 16 November 2026; publish an effective date when the policy goes live.
+Draft updated: 10 December 2026; publish an effective date when the policy goes live.
 Developer: Nicolae Ghimbovschi, Republic of Moldova
 Contact: nicolae.ghimbovschi@gmail.com
 
@@ -24,6 +24,12 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   Windows credential storage or GNOME Keyring), using platform-specific protection where supported and tied to that card. Saved-PIN use may ask for device authentication or confirmation; behavior differs across platforms. You can delete it at any time in Settings > Saved PINs. The same card identity and PIN record are used for reader and NFC; deleting it removes access through both methods. When you remember a PIN, certificate metadata is retained locally so that you can recognize the card after restarting.
 - Documents you sign or verify: processed locally to compute and check signatures. Signed copies are saved next to the
   original where allowed, or in the app's storage for sandboxed/mobile workflows. Save As, export and sharing may place copies in locations you choose.
+- Signing on a computer with the card on your phone (optional): if you connect a phone to a computer, the two devices
+  exchange, over Bluetooth and encrypted with keys they create when you connect them: their device names, the
+  certificate of the card chosen on the phone, the names of the documents and the website (if one asked) for which a
+  signature is requested, a cryptographic hash of what is to be signed, and the resulting signature. Document contents
+  and the PIN are not sent: the PIN is typed on the phone and goes only to the card. Each device keeps the other's
+  name and public key, on that device only, until you forget it in Settings. None of this is sent to the developer.
 - Activity list (file names, dates, results): stored only on your device so you can find recent documents. You can
   clear it at any time.
 - Settings: stored only on your device.
@@ -58,7 +64,7 @@ WHAT WE DO NOT DO
 - We do not sell personal information or use advertising identifiers.
 - We do not record screens, document interactions or PIN entry.
   Your operating system may separately send crash reports to Apple, Google or Microsoft under its own policies.
-- The app does not scan your contacts, photos or location in the background or request camera/microphone access. A file you explicitly select for import, sharing or website upload is processed for that operation.
+- The app does not scan your contacts, photos or location in the background or request microphone access. The camera is used only on Android, and only when you choose to scan a computer's connection code inside the app: frames are examined on the device for that code and are not saved or sent. A file you explicitly select for import, sharing or website upload is processed for that operation.
 
 
 PERMISSIONS
@@ -66,12 +72,14 @@ PERMISSIONS
 - USB / smart-card access: to talk to your card reader.
 - Network: for timestamping, certificate-status checks, websites opened in the embedded browser and the optional loopback browser connection. Website requests reveal ordinary connection data such as IP address to the receiving service. Uploads, login assertions and downloads are processed by the selected service under its own policy.
 - Notifications (Android): to show the status of the browser connection.
+- Bluetooth ("Nearby devices" on Android): only for signing on a computer with the card on a connected phone. A phone can be reached only by computers you connected, and only while eSemnBun is open on its screen. A computer looks for your phone only while Phone is chosen for signing or a phone is being connected. Bluetooth is not used to determine location or to find other devices.
+- Camera (Android): only when you choose to scan a computer's connection code in the app. On iPhone and iPad the system Camera opens the code; eSemnBun does not request camera access there.
 - Face ID / Touch ID / Windows Hello: only if you choose to remember your PIN, to unlock it.
 
 
 DATA RETENTION AND DELETION
 
-PINs, settings and the activity list are stored on your device. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
+PINs, settings, the activity list and the phones or computers you connected are stored on your device. Forget a connected phone or computer in Settings; forgetting the last one also deletes that device's connection key. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
 Reports sent with your consent by earlier versions may remain with the former diagnostics provider;
 contact the developer to request access or deletion.
 

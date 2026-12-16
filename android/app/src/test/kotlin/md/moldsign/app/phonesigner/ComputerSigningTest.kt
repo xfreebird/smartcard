@@ -1,0 +1,394 @@
+package md.moldsign.app.phonesigner
+
+import android.app.Activity
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import md.moldsign.app.application.ConsentBroker
+import md.moldsign.app.application.PinRequest
+import md.moldsign.app.nfc.FakeIsoDep
+import md.moldsign.app.nfc.FakeNfcRadio
+import md.moldsign.app.nfc.FakeTag
+import md.moldsign.app.nfc.NfcSigningController
+import md.moldsign.app.testing.awaitMain
+import md.moldsign.core.ApduTransport
+import md.moldsign.core.CardError
+import md.moldsign.core.CertificateSummary
+import md.moldsign.core.ConsentResult
+import md.moldsign.core.DigestInfo
+import md.moldsign.core.TestEidCard
+import md.moldsign.core.phonesigner.PhoneSigner
+import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
+import md.moldsign.core.phonesigner.PhoneSignerFailure
+import md.moldsign.core.phonesigner.PhoneSignerFailureCode
+import md.moldsign.core.phonesigner.PhoneSignerMessage
+import md.moldsign.core.phonesigner.PhoneSignerPeer
+import md.moldsign.core.phonesigner.PhoneSignerSignRequest
+import md.moldsign.core.phonesigner.PhoneSignerStage
+import md.moldsign.core.phonesigner.TestComputer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.io.IOException
+import java.util.Collections
+
+/**
+ * Signing for a paired computer (spec/phone-signer.md §5) with a simulated eID: over NFC against the full card
+ * protocol, and in a reader that is faked above it. One approval and PIN per batch, one card presentation per
+ * document, the exact certificate before the PIN, one VERIFY, nothing retried.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+@OptIn(ExperimentalCoroutinesApi::class)
+class ComputerSigningTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    private val radio = FakeNfcRadio()
+    private var nfc = NfcSigningController(radio, app, scanTimeoutMs = 5_000)
+    private val broker = ConsentBroker()
+    private val card = TestEidCard("Ana Semnatar")
+    private val certificate = CertificateSummary.parse(card.certificate)
+    private val reader = TestCardReader(card)
+    private val computer = TestComputer("Birou").peer()
+    private val scope = CoroutineScope(Dispatchers.Default)
+    private val signedFor = Collections.synchronizedList(mutableListOf<String>())
+    private val wrongPins = Collections.synchronizedList(mutableListOf<String>())
+    private val failures = Collections.synchronizedList(mutableListOf<String>())
+    private val prompts = Collections.synchronizedList(mutableListOf<PinRequest>())
+    @Volatile private var clock = 10_000L
+    @Volatile private var busy = false
+
+    private fun signing(controller: NfcSigningController = nfc) = ComputerSigning(broker, controller, reader,
+        whileBusy = { job -> busy = true; try { job() } finally { busy = false } }, isBusy = { busy },
+        signed = { document, name -> signedFor += "$document for $name" }, wrongPin = { wrongPins += it }, now = { clock }).also { made ->
+        made.idle = { true }
+        made.card = { ComputerSigningCard(certificate, null) }
+        scope.launch { made.failures.collect { (document, error) -> failures += "$document: ${error.javaClass.simpleName}" } }
+    }
+
+    private val signing by lazy { signing() }
+
+    @After fun tearDown() = scope.cancel()
+
+    private fun request(id: String, index: Int = 0, batch: String = "batch", origin: String? = null, card: ByteArray = this.card.certificate) =
+        PhoneSignerSignRequest(id, batch, index, listOf("contract.pdf", "anexă.pdf"), origin,
+            PhoneSignerDigestPolicy.certificateHash(card), DigestInfo.sha256("document $id".toByteArray()))
+
+    /**
+     * One presentation of [eid] to the phone: found when scanning starts, or found again when the phone lets go of
+     * the card of the previous document, which may still lie on it. [broken] cuts the connection at that command.
+     */
+    private fun present(eid: TestEidCard = card, broken: (ByteArray) -> Boolean = { false }) {
+        val transport: ApduTransport = eid.transport()
+        val tag = FakeTag("eid", FakeIsoDep { apdu -> if (broken(apdu)) throw IOException("lost") else transport.transmit(apdu) })
+        radio.cardOnEnable = tag
+        radio.representOnIgnore = tag
+    }
+
+    /** Runs one request as the session does, answering the sheet with [pin] (null: the owner refuses). */
+    private fun sign(request: PhoneSignerSignRequest, pin: String? = card.pin, from: PhoneSignerPeer = computer,
+                     with: ComputerSigning = signing): Pair<Result<ByteArray>, List<PhoneSignerStage>> {
+        val stages = Collections.synchronizedList(mutableListOf<PhoneSignerStage>())
+        val job = scope.async { runCatching { with.sign(request, from) { stages += it } } }
+        answer(job, pin)
+        awaitMain { job.isCompleted }
+        return job.getCompleted() to stages.toList()
+    }
+
+    /** Answers the sheet from another thread, as the screen would, if one comes up before the job ends. */
+    private fun answer(job: Deferred<*>, pin: String?) = Thread {
+        while (!job.isCompleted) {
+            val prompt = broker.pending.value
+            if (prompt == null) { Thread.sleep(5); continue }
+            prompts += prompt.request
+            prompt.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()))
+            return@Thread
+        }
+    }.apply { start() }
+
+    private fun verified(result: Result<ByteArray>, request: PhoneSignerSignRequest) =
+        PhoneSignerDigestPolicy.verify(result.getOrThrow(), request.digestInfo, card.certificate)
+
+    private fun code(result: Result<ByteArray>) = (result.exceptionOrNull() as? PhoneSignerFailure)?.code
+
+    // MARK: Over NFC, against the simulated card
+
+    @Test fun overNfcTheCardIsPresentedForEachDocumentAndThePinIsTypedOnce() {
+        nfc.resumed(activity)
+        present()
+        val first = request("1")
+        val (signature, stages) = sign(first)
+        assertTrue(verified(signature, first))
+        assertEquals(listOf(PhoneSignerStage.WaitingForCard, PhoneSignerStage.Signing), stages)
+        // The sheet named the computer, every document of the batch and the card's holder.
+        assertEquals("Birou", prompts.single().requester)
+        assertEquals(listOf("contract.pdf", "anexă.pdf"), prompts.single().documentNames)
+        assertEquals("Ana Semnatar", prompts.single().certificate?.commonName)
+        assertEquals(1, card.pinAttempts)
+        assertEquals(1, card.signatures)
+
+        // The second document of the batch: the card again, the sheet not.
+        present()
+        val second = request("2", index = 1)
+        assertTrue(verified(sign(second).first, second))
+        assertEquals(1, prompts.size)
+        assertEquals(2, card.pinAttempts)
+        assertEquals(2, card.signatures)
+        assertEquals(listOf("contract.pdf for Birou", "anexă.pdf for Birou"), signedFor)
+        assertNull(nfc.phase.value)
+        assertFalse(busy)
+        assertTrue(failures.isEmpty())
+    }
+
+    @Test fun anotherCardHeldToThePhoneNeverReceivesThePin() {
+        nfc.resumed(activity)
+        val other = TestEidCard("Altcineva")
+        present(other)
+        val (result, _) = sign(request("1"))
+        assertTrue(result.exceptionOrNull() is CardError.CardChanged)
+        assertEquals(0, other.pinAttempts)
+        assertEquals(0, other.signatures)
+        awaitMain { failures.isNotEmpty() }
+        assertEquals(listOf("contract.pdf: CardChanged"), failures)
+        // The batch is gone: the right card needs the sheet again.
+        present()
+        val again = request("2")
+        assertTrue(verified(sign(again).first, again))
+        assertEquals(2, prompts.size)
+        assertTrue(wrongPins.isEmpty())
+    }
+
+    @Test fun aWrongPinIsTriedOnceAndForgotten() {
+        nfc.resumed(activity)
+        present()
+        val (result, _) = sign(request("1"), pin = "000000")
+        val error = result.exceptionOrNull() as CardError.WrongPin
+        assertEquals(2, error.remaining)
+        // One VERIFY reached the card; nothing was signed and nothing was tried again.
+        assertEquals(1, card.pinAttempts)
+        assertEquals(0, card.signatures)
+        assertEquals(listOf(certificate.sha1Hex), wrongPins)
+        assertTrue(signedFor.isEmpty())
+        present()
+        val next = request("2", index = 1)
+        assertTrue(verified(sign(next).first, next))
+        assertEquals(2, prompts.size)
+    }
+
+    @Test fun aLostConnectionIsReportedAndNothingIsRetried() {
+        nfc.resumed(activity)
+        // The card leaves the field at the PIN command.
+        present(broken = { apdu -> (apdu[0].toInt() and 0x0C) == 0x0C && (apdu[1].toInt() and 0xFF) == 0x20 })
+        val (result, stages) = sign(request("1"))
+        assertEquals(PhoneSignerFailureCode.ConnectionLost, code(result))
+        assertEquals(listOf(PhoneSignerStage.WaitingForCard, PhoneSignerStage.Signing), stages)
+        assertEquals(0, card.signatures)
+        assertEquals(1, synchronized(radio.calls) { radio.calls.count { it == "enable" } })
+        assertNull(nfc.phase.value)
+        // What the PIN command did on the card is not known: the batch and its PIN are dropped.
+        present()
+        val next = request("2")
+        assertTrue(verified(sign(next).first, next))
+        assertEquals(2, prompts.size)
+    }
+
+    @Test fun withoutACardOrWithNfcOffTheComputerIsTold() {
+        val impatient = NfcSigningController(radio, app, scanTimeoutMs = 200)
+        impatient.resumed(activity)
+        val quick = signing(impatient)
+        // Nobody holds a card to the phone.
+        assertEquals(PhoneSignerFailureCode.Cancelled, code(sign(request("1"), with = quick).first))
+        radio.enabled = false
+        assertEquals(PhoneSignerFailureCode.NoCard, code(sign(request("2"), with = quick).first))
+        assertEquals(2, prompts.size)
+        assertEquals(0, card.pinAttempts)
+        awaitMain { failures.size == 2 }
+        assertEquals(listOf("contract.pdf: NfcScanTimeout", "contract.pdf: NfcUnavailable"), failures)
+    }
+
+    @Test fun aWithdrawnRequestClosesTheSheetOrTheScan() {
+        nfc.resumed(activity)
+        // Withdrawn while the sheet is up.
+        val asking = scope.async { runCatching { signing.sign(request("1"), computer) {} } }
+        awaitMain { broker.pending.value != null }
+        asking.cancel()
+        awaitMain { asking.isCompleted && broker.pending.value == null }
+        assertTrue(asking.isCancelled)
+        assertFalse(busy)
+
+        // Withdrawn while the phone waits for the card.
+        val stages = Collections.synchronizedList(mutableListOf<PhoneSignerStage>())
+        val waiting = scope.async { runCatching { signing.sign(request("2"), computer) { stages += it } } }
+        answer(waiting, card.pin)
+        awaitMain { nfc.phase.value == NfcSigningController.Phase.Waiting }
+        waiting.cancel()
+        awaitMain { waiting.isCompleted && nfc.phase.value == null }
+        assertEquals(listOf(PhoneSignerStage.WaitingForCard), stages)
+        assertEquals(0, card.pinAttempts)
+        assertFalse(busy)
+        assertTrue(failures.isEmpty())
+        // Its PIN is not kept for the batch.
+        present()
+        val next = request("3")
+        assertTrue(verified(sign(next).first, next))
+        assertEquals(2, prompts.size)
+    }
+
+    // MARK: In a reader
+
+    @Test fun inAReaderOneApprovalServesTheBatchUntilItEnds() {
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        val first = request("1", origin = "msign.gov.md")
+        val (signature, stages) = sign(first)
+        assertTrue(verified(signature, first))
+        assertEquals(listOf(PhoneSignerStage.WaitingForCard, PhoneSignerStage.Signing), stages)
+        // The origin a computer relays is named next to the computer.
+        assertEquals("Birou · msign.gov.md", prompts.single().requester)
+        assertEquals("contract.pdf|Birou|usb-1|${certificate.sha1Hex}", reader.calls.single())
+        assertTrue(verified(sign(request("2", index = 1, origin = "msign.gov.md")).first, request("2", index = 1)))
+        assertEquals(1, prompts.size)
+
+        // Another batch, another computer with the same batch name, a long pause, leaving the screen: each asks again.
+        sign(request("3", batch = "other"))
+        assertEquals(2, prompts.size)
+        sign(request("4", batch = "other"), from = TestComputer("Laptop").peer())
+        assertEquals(3, prompts.size)
+        clock += PhoneSigner.BATCH_IDLE_LIMIT_MS - 1
+        sign(request("5", batch = "other"), from = PhoneSignerPeer(prompts.let { computer.key }, "Birou"))
+        assertEquals(4, prompts.size)
+        clock += PhoneSigner.BATCH_IDLE_LIMIT_MS
+        sign(request("6", batch = "other"))
+        assertEquals(5, prompts.size)
+        sign(request("7", batch = "other"))
+        assertEquals(5, prompts.size)
+        signing.forgetBatch()
+        sign(request("8", batch = "other"))
+        assertEquals(6, prompts.size)
+        assertEquals(List(8) { card.pin }, reader.pins.toList())
+    }
+
+    @Test fun requestsThatCannotBeServedAreRefusedBeforeTheOwnerIsAsked() {
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        signing.idle = { false }
+        assertEquals(PhoneSignerFailureCode.Busy, code(sign(request("1")).first))
+        signing.idle = { true }
+        busy = true
+        assertEquals(PhoneSignerFailureCode.Busy, code(sign(request("2")).first))
+        busy = false
+        signing.card = { null }
+        assertEquals(PhoneSignerFailureCode.NoCard, code(sign(request("3")).first))
+        signing.card = { ComputerSigningCard(certificate.copy(der = null), "usb-1") }
+        assertEquals(PhoneSignerFailureCode.NoCard, code(sign(request("4")).first))
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        // Built for another card than the one chosen here.
+        assertEquals(PhoneSignerFailureCode.CardChanged, code(sign(request("5", card = TestEidCard("Altcineva").certificate)).first))
+        assertTrue(prompts.isEmpty())
+        assertTrue(reader.calls.isEmpty())
+
+        // Another sheet is already up, for the app's own signing.
+        val own = Thread { broker.obtainPin(PinRequest(null, listOf("local.pdf"), "PAdES-T", certificate)) }.apply { start() }
+        awaitMain { broker.pending.value != null }
+        val job = scope.async { runCatching { signing.sign(request("6"), computer) {} } }
+        awaitMain { job.isCompleted }
+        assertEquals(PhoneSignerFailureCode.Busy, code(job.getCompleted()))
+        broker.cancelPending()
+        own.join(5_000)
+        assertTrue(failures.isEmpty())
+    }
+
+    @Test fun refusingTheSheetSignsNothing() {
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        val (result, stages) = sign(request("1"), pin = null)
+        assertEquals(PhoneSignerFailureCode.Declined, code(result))
+        assertTrue(stages.isEmpty())
+        assertTrue(reader.calls.isEmpty())
+        assertTrue(failures.isEmpty())
+        assertFalse(busy)
+    }
+
+    @Test fun readerFailuresDropTheBatchAndASwappedCardGetsNoPin() {
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        val (wrong, _) = sign(request("1"), pin = "000000")
+        assertEquals(2, (wrong.exceptionOrNull() as CardError.WrongPin).remaining)
+        assertEquals(listOf(certificate.sha1Hex), wrongPins)
+
+        // Another card is in the reader when the PIN would be handed over.
+        reader.inserted = TestEidCard("Altcineva").certificate
+        val (swapped, _) = sign(request("2"))
+        assertTrue(swapped.exceptionOrNull() is CardError.CardChanged)
+        assertEquals(listOf("000000"), reader.pins.toList())
+        reader.inserted = card.certificate
+
+        reader.failure = CardError.NoCard()
+        assertTrue(sign(request("3")).first.exceptionOrNull() is CardError.NoCard)
+        reader.failure = CardError.Cancelled()
+        assertTrue(sign(request("4")).first.exceptionOrNull() is CardError.Cancelled)
+        reader.failure = null
+        assertEquals(4, prompts.size)
+        awaitMain { failures.size == 3 }
+        // A cancelled card step is silent; the others are shown.
+        assertEquals(listOf("contract.pdf: WrongPin", "contract.pdf: CardChanged", "contract.pdf: NoCard"), failures)
+        assertTrue(signedFor.isEmpty())
+        val good = request("5")
+        assertTrue(verified(sign(good).first, good))
+        assertEquals(5, prompts.size)
+    }
+
+    // MARK: From the link to the card and back
+
+    @Test fun aComputersRequestTravelsFromTheLinkToTheCardAndBack() {
+        val store = PhoneSignerKeyStore(File(app.noBackupFilesDir, "phone-signer-e2e").apply { deleteRecursively() }, TestSeal())
+        val office = TestComputer("Birou")
+        val identity = requireNotNull(store.identity())
+        store.save(listOf(office.peer()))
+        var link: FakeRadio? = null
+        val phone = PhoneSignerPhone(store, scope, { "Pixel 8" }, { availability, accepted -> FakeRadio(availability, accepted).also { link = it } })
+        phone.certificate = { card.certificate }
+        phone.sign = signing::sign
+        phone.setForeground(true)
+        nfc.resumed(activity)
+        present()
+
+        val request = request("1")
+        val stages = Collections.synchronizedList(mutableListOf<PhoneSignerStage>())
+        val exchange = scope.async {
+            val wire = link!!.connect()
+            val handshake = office.handshake(identity.publicKey)
+            wire.send(handshake.offer)
+            val side = ComputerSide(wire, handshake.finish(wire.receive()))
+            side.send(PhoneSignerMessage.Hello("Birou", PhoneSigner.PROTOCOL_VERSION))
+            val announced = side.next() as PhoneSignerMessage.Identity
+            side.send(PhoneSignerMessage.Sign(request))
+            announced to side.answer(stages)
+        }
+        answer(exchange, card.pin)
+        awaitMain { exchange.isCompleted }
+        val (announced, answer) = exchange.getCompleted()
+        assertArrayEquals(card.certificate, announced.certificate)
+        assertEquals("Pixel 8", announced.name)
+        val signed = answer as PhoneSignerMessage.Signature
+        assertEquals("1", signed.id)
+        assertArrayEquals(card.certificate, signed.certificate)
+        assertTrue(PhoneSignerDigestPolicy.verify(signed.signature, request.digestInfo, card.certificate))
+        assertEquals(listOf(PhoneSignerStage.WaitingForApproval, PhoneSignerStage.WaitingForCard, PhoneSignerStage.Signing), stages)
+        assertEquals("Birou", prompts.single().requester)
+        assertEquals(1, card.pinAttempts)
+        assertEquals(listOf("contract.pdf for Birou"), signedFor)
+        phone.setForeground(false)
+    }
+}

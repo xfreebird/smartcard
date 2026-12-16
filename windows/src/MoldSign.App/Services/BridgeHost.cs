@@ -16,7 +16,9 @@ using MoldSign.Core;
 
 namespace MoldSign.App.Services;
 
-public sealed record BridgeOutcome(string Origin, string Format, CardEntry Card, Exception? Error);
+/// <param name="Remote">The card that signed is at another device (a paired phone): nothing was asked on this
+/// computer, and a failure says nothing about a PIN saved here.</param>
+public sealed record BridgeOutcome(string Origin, string Format, CardEntry Card, Exception? Error, bool Remote = false);
 
 /// <summary>Loopback MoldSign bridge: HTTPS, consent, queued signing and origin-bound PIN sessions.</summary>
 public sealed class BridgeHost(
@@ -33,7 +35,10 @@ public sealed class BridgeHost(
     private sealed record Result(string? Base64, string? Error, string? Payload = null, string ContentType = "application/json");
     private sealed record Document(byte[] Bytes, string ContentType, string Format, string Packaging,
         string Algorithm, string? Certificate, BridgeFileSigningRequest? FileRequest = null);
-    private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch);
+    private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch,
+        BridgeRemoteCard? Remote = null);
+    /// <summary>A portal batch signed by a remote card: the session that started it, for which origin and card.</summary>
+    private sealed record RemoteBatch(string Origin, string Certificate, DateTimeOffset LastUse);
     private sealed record PinSession(string Origin, string Certificate, ConsentResult Consent, DateTimeOffset LastUse);
     private sealed class Session(string origin, bool fileRequest = false)
     {
@@ -46,6 +51,7 @@ public sealed class BridgeHost(
     private readonly IBridgeFileSigner _fileSigner = fileSigner ?? new BridgeFileSigner(signing);
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
     private readonly ConcurrentDictionary<string, PinSession> _pins = new();
+    private readonly ConcurrentDictionary<string, RemoteBatch> _remoteBatches = new();
     private readonly SemaphoreSlim _lifecycle = new(1);
     private WebApplication? _app;
     private Channel<Job>? _jobs;
@@ -53,6 +59,15 @@ public sealed class BridgeHost(
     private Task? _worker;
     public Func<ConsentRequest, CancellationToken, ConsentResult>? AuthorizeCancellable { get; set; }
     private X509Certificate2Collection? _identity;
+
+    /// <summary>
+    /// The owner signs with a card at another device (a paired phone, PS-08). Null result: the readers sign. Throws
+    /// while that device is chosen but cannot be asked: pages then see no card and a request is told why. While it
+    /// is chosen it is the only card: no reader's card is listed or asked in its place.
+    /// </summary>
+    public Func<BridgeRemoteCard?>? RemoteCard { get; set; }
+    /// <summary>What a page is told when <see cref="RemoteCard"/> or its signature fails.</summary>
+    public Func<Exception, string>? RemoteErrorMessage { get; set; }
 
     public Func<bool>? PreviewPdfEnabled { get; set; }
     public Func<byte[], CardEntry, string, CancellationToken, Task<PdfStampPlacement?>>? PreviewPdf { get; set; }
@@ -179,7 +194,17 @@ public sealed class BridgeHost(
     public ValueTask DisposeAsync() => new(StopAsync());
 
     private Task CertificatesAsync(HttpContext context) => context.Response.WriteAsJsonAsync(
-        new CertificateListResponse(cards().Select(CertificateModelFor).ToArray()), context.RequestAborted);
+        new CertificateListResponse(OfferedCards().Select(CertificateModelFor).ToArray()), context.RequestAborted);
+
+    /// <summary>A remote card has no reader on this computer.</summary>
+    private static CardEntry RemoteEntry(BridgeRemoteCard remote) => new("", remote.Certificate);
+
+    private IReadOnlyList<CardEntry> OfferedCards()
+    {
+        try { return RemoteCard?.Invoke() is { } remote ? [RemoteEntry(remote)] : cards(); }
+        // The phone is chosen but cannot be asked now: no card, and no reader's card in its place.
+        catch (Exception) { return []; }
+    }
 
     private static CertificateModel CertificateModelFor(CardEntry entry, int index)
     {
@@ -318,7 +343,10 @@ public sealed class BridgeHost(
         try
         {
             var document = context.Request.Path == "/sign/data" ? await ParseAsync(context) : await ParseFileAsync(context);
-            var available = cards();
+            BridgeRemoteCard? remote;
+            try { remote = RemoteCard?.Invoke(); }
+            catch (Exception error) { throw new InvalidDataException(RemoteErrorMessage?.Invoke(error) ?? error.Message, error); }
+            IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
             var sha1 = string.IsNullOrWhiteSpace(document.Certificate) ? null :
                 Convert.ToHexString(SHA1.HashData(Convert.FromBase64String(document.Certificate)));
             var card = sha1 is not null
@@ -331,7 +359,7 @@ public sealed class BridgeHost(
             var session = new Session(origin, document.FileRequest is not null);
             _sessions[id] = session;
             var batch = context.Request.Query["use_pin_session"].FirstOrDefault();
-            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch)))
+            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch, remote)))
             {
                 _sessions.TryRemove(id, out _);
                 context.Response.StatusCode = 503;
@@ -382,13 +410,14 @@ public sealed class BridgeHost(
                 await context.Response.WriteAsJsonAsync(new { base64File = result.Base64 }, context.RequestAborted);
             }
             _sessions.TryRemove(id, out _);
-            if (context.Request.Query["keep_pin_session"] != "1") _pins.TryRemove(id, out _);
+            if (context.Request.Query["keep_pin_session"] != "1") { _pins.TryRemove(id, out _); _remoteBatches.TryRemove(id, out _); }
         }
         catch (TimeoutException)
         {
             context.Response.StatusCode = 408;
             _sessions.TryRemove(id, out _);
             _pins.TryRemove(id, out _);
+            _remoteBatches.TryRemove(id, out _);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
     }
@@ -423,7 +452,13 @@ public sealed class BridgeHost(
                         return accepted;
                     }
                     Result result;
-                    if (job.Document.FileRequest is { } fileRequest)
+                    if (job.Remote is { } remote)
+                    {
+                        // The card is at a paired phone: it approves (it is told the site), asks for the PIN and
+                        // signs. Nothing is asked on this computer.
+                        result = await SignRemotelyAsync(job, remote, token);
+                    }
+                    else if (job.Document.FileRequest is { } fileRequest)
                     {
                         // Consent happens before reading any requested path. Ignore a submitted PIN:
                         // a local client must not bypass the app's explicit authorization UI.
@@ -464,15 +499,88 @@ public sealed class BridgeHost(
                 catch (Exception error)
                 {
                     failure = error;
-                    if (job.Batch is { } batch) _pins.TryRemove(batch, out _);
+                    if (job.Batch is { } batch) { _pins.TryRemove(batch, out _); _remoteBatches.TryRemove(batch, out _); }
                     _pins.TryRemove(job.Id, out _);
-                    session.Completion.TrySetResult(new Result(null, error.Message));
+                    _remoteBatches.TryRemove(job.Id, out _);
+                    session.Completion.TrySetResult(new Result(null,
+                        job.Remote is null ? error.Message : RemoteErrorMessage?.Invoke(error) ?? error.Message));
                 }
-                try { Completed?.Invoke(this, new BridgeOutcome(job.Origin, job.Document.Format, job.Card, failure)); }
+                try { Completed?.Invoke(this, new BridgeOutcome(job.Origin, job.Document.Format, job.Card, failure, job.Remote is not null)); }
                 catch (Exception) { /* An observer must not terminate the signing queue. */ }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    /// <summary>
+    /// The batch a job belongs to on the other device: the one <c>use_pin_session</c> started, while it is still this
+    /// origin's and this card's (the rule a reader's PIN is reused by); otherwise its own.
+    /// </summary>
+    private string RemoteBatchFor(Job job, BridgeRemoteCard remote)
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var entry in _remoteBatches)
+            if (now - entry.Value.LastUse >= TimeSpan.FromMinutes(5)) _remoteBatches.TryRemove(entry.Key, out _);
+        var batch = job.Id;
+        if (job.Batch is { } wanted && _remoteBatches.TryGetValue(wanted, out var started) && started.Origin == job.Origin &&
+            started.Certificate.Equals(remote.Certificate.Sha1, StringComparison.OrdinalIgnoreCase))
+        {
+            _remoteBatches[wanted] = started with { LastUse = now };
+            batch = wanted;
+        }
+        _remoteBatches[job.Id] = new RemoteBatch(job.Origin, remote.Certificate.Sha1, now);
+        return batch;
+    }
+
+    private async Task<Result> SignRemotelyAsync(Job job, BridgeRemoteCard remote, CancellationToken token)
+    {
+        var certificate = remote.Certificate.Der;
+        var batch = RemoteBatchFor(job, remote);
+        byte[] Ask(byte[] digestInfo, string document)
+        {
+            token.ThrowIfCancellationRequested();
+            return remote.Sign(digestInfo, new BridgeRemoteRequest(job.Origin, document, batch));
+        }
+        if (job.Document.FileRequest is { } fileRequest)
+        {
+            if (fileRequest.Pdf && PreviewPdf is not null)
+                fileRequest = fileRequest with { Stamp = await StampAsync(job, await File.ReadAllBytesAsync(fileRequest.Files.Single(), token), token) };
+            var name = Path.GetFileName(fileRequest.Files[0]);
+            if (fileRequest.Files.Count > 1) name += $" (+{fileRequest.Files.Count - 1})";
+            var path = _fileSigner.SignRemote(fileRequest, certificate, digestInfo => Ask(digestInfo, name));
+            var payload = fileRequest.Pdf ? JsonSerializer.Serialize(new { path }) :
+                JsonSerializer.Serialize(new { fileLocation = path, signatures = Array.Empty<object>() });
+            if (!fileRequest.Pdf && fileRequest.XmlResponse)
+                payload = new XElement("XadesSignatureModelContainer", new XElement("fileLocation", path), new XElement("signatures")).ToString(SaveOptions.DisableFormatting);
+            return new Result(null, null, payload, fileRequest.XmlResponse && !fileRequest.Pdf ? "application/xml" : "application/json");
+        }
+        var pdf = job.Document.ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
+                  job.Document.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
+        if (pdf)
+        {
+            var placement = await StampAsync(job, job.Document.Bytes, token);
+            return new Result(Convert.ToBase64String(signing.SignPdfRemote(job.Document.Bytes, certificate,
+                digestInfo => Ask(digestInfo, "document.pdf"), placement)), null);
+        }
+        var format = job.Document.Format switch
+        {
+            "XAdES-BES" => XadesFormat.Bes,
+            "XAdES-T" => XadesFormat.T,
+            "XAdES-C" => XadesFormat.C,
+            _ => throw new InvalidDataException("Unsupported signature format"),
+        };
+        var packaging = job.Document.Packaging.Equals("Embedded", StringComparison.OrdinalIgnoreCase)
+            ? XadesPackaging.Enveloping : XadesPackaging.Detached;
+        var dir = Directory.CreateTempSubdirectory("MoldSign-");
+        try
+        {
+            var input = Path.Combine(dir.FullName, "document.xml");
+            await File.WriteAllBytesAsync(input, job.Document.Bytes, token);
+            // Unnamed content: the format stands for the document on the phone's approval.
+            return new Result(Convert.ToBase64String(signing.SignXadesRemote([input], format, packaging, certificate,
+                digestInfo => Ask(digestInfo, job.Document.Format), job.Document.Algorithm)), null);
+        }
+        finally { dir.Delete(recursive: true); }
     }
 
     private byte[] Sign(Job job, ConsentProvider authorize, PdfStampPlacement? placement = null)

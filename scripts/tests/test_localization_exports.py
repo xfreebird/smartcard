@@ -109,13 +109,13 @@ class BrowserExportTests(TempCase):
 
     def test_locale_export_writes_both_platforms_then_detects_drift(self):
         copy_into(self.tmp, 'spec/browser/locale.js')
-        for name in ('apple/Apps/Shared/Services', 'android/app/src/main/kotlin/md/moldsign/app/ui/screens'):
+        for name in ('apple/Apps/Shared/Services', 'android/app/src/embeddedBrowser/kotlin/md/moldsign/app/ui/screens'):
             (self.tmp / name).mkdir(parents=True)
         self.assertEqual(run('scripts/export-browser-locale.py', root=self.tmp).stdout, 'Browser locale exports updated\n')
         swift = (self.tmp / 'apple/Apps/Shared/Services/BrowserLocaleScript.swift').read_text()
         self.assertIn('.replacingOccurrences(of: "__APP_LANGUAGE__", with: language)', swift)
         self.assertEqual(run('scripts/export-browser-locale.py', '--check', root=self.tmp).code, 0)
-        (self.tmp / 'android/app/src/main/kotlin/md/moldsign/app/ui/screens/BrowserLocaleScript.kt').write_text('old')
+        (self.tmp / 'android/app/src/embeddedBrowser/kotlin/md/moldsign/app/ui/screens/BrowserLocaleScript.kt').write_text('old')
         result = run('scripts/export-browser-locale.py', '--check', root=self.tmp)
         self.assertIn('Browser locale export differs: android/', str(result.code))
 
@@ -192,6 +192,22 @@ class StoreMetadataTests(TempCase):
         self.assertEqual(listing['platform'], 'windows')
         self.assertLessEqual(len(listing['searchTerms']), 7)
         self.assertNotIn('platformNotes', listing)
+        self.assertNotIn('appGalleryCopy', listing)
+        self.assertIn('Built-in browser for compatible portals', listing['features'])
+        # Huawei gets the edition without the in-app browser, and a listing that does not promise one.
+        google = (self.tmp / 'distribution/google/metadata/android/en-US/full_description.txt').read_text()
+        self.assertIn('Compatible portals are available in the built-in browser;', google)
+        huawei = json.loads((self.tmp / 'distribution/huawei/listings/en.json').read_text())
+        self.assertEqual(huawei['platform'], 'android')
+        self.assertNotIn('appGalleryCopy', huawei)
+        self.assertEqual(huawei['description'], google.rstrip('\n').replace(
+            'Compatible portals are available in the built-in browser;', 'Compatible portals open in your browser;'))
+        self.assertEqual(huawei['features'][3], 'Bookmarks for compatible portals')
+        self.assertTrue(huawei['promotionalText'].endswith('open compatible services in your browser.'))
+        self.assertTrue(huawei['releaseNotes'].startswith('Open MPass and other bookmarks in your browser. '))
+        for lang in ('ro', 'ru'):
+            text = (self.tmp / f'distribution/huawei/listings/{lang}.json').read_text()
+            self.assertNotRegex(text, r'browserul integrat|în aplicație sau|встроенн|в приложении или')
         self.assertEqual(run('scripts/prepare-store-metadata.py', '--check', root=self.tmp).code, 0)
         (self.tmp / 'distribution/metadata/ro.json').write_text('{}')
         drift = run('scripts/prepare-store-metadata.py', '--check', root=self.tmp)
@@ -221,6 +237,10 @@ class StoreMetadataTests(TempCase):
             'mentions another platform (Android)': set_notes('ios', 'Now on Android too'),
             'en/android/changelog': set_notes('android', 'a' * 501),
             'search term exceeds 40': long_term,
+            'en/huawei/promotionalText: the AppGallery edition has no in-app browser (built-in browser)':
+                set_field('en', 'promotionalText', 'Sign, then open portals in the built-in browser.'),
+            'ro/huawei: appGalleryCopy no longer matches the Android text: text that is gone':
+                lambda metadata: metadata['ro']['appGalleryCopy'].append(['text that is gone', 'anything']),
         }
         for message, mutate in cases.items():
             with self.subTest(message=message):

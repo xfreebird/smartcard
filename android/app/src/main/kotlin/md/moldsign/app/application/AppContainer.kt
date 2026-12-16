@@ -22,7 +22,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import md.moldsign.app.phonesigner.AndroidPhoneSignerPeripheral
+import md.moldsign.app.phonesigner.ComputerSigning
+import md.moldsign.app.phonesigner.PhoneSignerDeviceName
+import md.moldsign.app.phonesigner.PhoneSignerKeyStore
+import md.moldsign.app.phonesigner.PhoneSignerPhone
+import md.moldsign.app.phonesigner.PhoneSignerRadioFactory
 import md.moldsign.app.pin.PinVault
+import md.moldsign.app.presentation.appString
 import md.moldsign.core.BridgeCard
 import md.moldsign.core.CardSigningService
 import md.moldsign.core.CertificateSummary
@@ -49,6 +56,10 @@ class AppContainer(
     val previewData: PreviewDataProvider = md.moldsign.app.infrastructure.demo.DemoDataProvider(),
     demoSigningFactory: (() -> SigningService)? = null,
     nfcFactory: (Application) -> md.moldsign.app.nfc.NfcSigningController = { md.moldsign.app.nfc.NfcSigningController(it) },
+    phoneSignerStore: (Application) -> PhoneSignerKeyStore = { PhoneSignerKeyStore(it) },
+    phoneSignerRadio: (Application) -> PhoneSignerRadioFactory = { app ->
+        { availabilityChanged, accepted -> AndroidPhoneSignerPeripheral(app, availabilityChanged, accepted) }
+    },
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val readerMonitor: ReaderGateway = if (userDemoMode) DemoReaderGateway() else readerFactory(app, scope)
@@ -84,6 +95,26 @@ class AppContainer(
     )
 
     private val _wallet = MutableStateFlow(WalletState())
+
+    /**
+     * "Sign on a computer" (spec/phone-signer.md, PS-09): the paired computers and the Bluetooth link. It serves only
+     * while the activity is on screen, and never in demo mode.
+     */
+    val phoneSigner = PhoneSignerPhone(phoneSignerStore(app), scope, { PhoneSignerDeviceName.of(app) }, phoneSignerRadio(app))
+
+    /** Approval, PIN and card for a paired computer's request; the screen's model says which card signs. */
+    val computerSigning = ComputerSigning(consentBroker, nfc, signingService,
+        whileBusy = { job -> whileBusy(job) }, isBusy = { _busy.value },
+        signed = { document, computer ->
+            activity.browser(document, ok = true, app.appString(R.string.computer_activity_signed, computer))
+        },
+        wrongPin = { id -> scope.launch { pinVault.delete(id) } })
+
+    /** The activity came to the screen or left it: computers are served only in between. */
+    fun setComputerSigningActive(active: Boolean) {
+        if (!active) computerSigning.forgetBatch()
+        phoneSigner.setForeground(active && !isDemo)
+    }
 
     /** Readers, inserted cards (one per reader, with a generation) and the card used for signing (docs/09 §3.1b). */
     val wallet: StateFlow<WalletState> = _wallet.asStateFlow()
@@ -178,6 +209,7 @@ class AppContainer(
 
     internal fun showDemo(state: WalletState, source: (WalletCard) -> CertificateSummary) {
         isDemo = true
+        setComputerSigningActive(false)
         readerMonitor.stop()
         followMonitor = false
         certificateSource = source
@@ -185,6 +217,7 @@ class AppContainer(
     }
 
     fun stop() {
+        setComputerSigningActive(false)
         nfc.cancel()
         consentBroker.discardRemembered()
         consentBroker.cancelPending()

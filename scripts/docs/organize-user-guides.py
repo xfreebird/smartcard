@@ -50,6 +50,11 @@ for _platform, _mapping in list(MAPS.items()):
  for _offset, _topic in enumerate(_protection_topics + (() if _platform in ('ios','ipad','android','android-tablet') else ('remove-file',))):
   _mapping[_topic] = [_start + _offset]
  MAPS[_platform] = _mapping
+# The phone-signer journey (spec/phone-signer.md) is the last section of each app guide and joins its signing
+# page: "Sign with the card on your phone" on the computers, "Sign on a computer" on the phones and tablets.
+# It is text only until device captures exist (PS-15), so it gets no task page of its own.
+for _platform in ('macos', 'windows', 'linux', 'ios', 'ipad', 'android', 'android-tablet'):
+ MAPS[_platform]['signing'] = MAPS[_platform]['signing'] + [max(i for group in MAPS[_platform].values() for i in group) + 1]
 TOPICS['encrypt-password'] = (tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')), tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')))
 TOPICS['encrypt-certificate'] = (tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')), tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')))
 TOPICS['decrypt-file'] = (tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')), tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')))

@@ -99,7 +99,9 @@ fun PinSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             stringResource(R.string.consent_title, request.requester ?: stringResource(R.string.consent_you)) +
-                                "\n" + request.documentNames.joinToString() + " · " + signatureLabels(request.format),
+                                "\n" + request.documentNames.joinToString() +
+                                // A computer's request names its documents; the phone does not know their format.
+                                (if (request.format.isBlank()) "" else " · " + signatureLabels(request.format)),
                             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

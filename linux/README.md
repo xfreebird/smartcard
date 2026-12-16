@@ -94,6 +94,13 @@ MSIGN_DEMO_PAGE=card MSIGN_DEMO_WINDOW=400x760 …        # open a page, set the
 ADW_DEBUG_COLOR_SCHEME=prefer-dark …                    # dark style (libadwaita)
 ```
 
+Phone states for screenshots (Debug, together with `MSIGN_DEMO_CARDS=1`; nothing uses Bluetooth):
+
+```bash
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none …   # the Sign page with "Phone" chosen
+MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off …                    # also opens the connection dialog
+```
+
 The fake cards carry self-made EC test certificates of fictional people (`Presentation/Preview/DemoMode.swift`). Demo mode never touches PC/SC,
 the keyring or the network: the bridge does not start and "Semnează" only shows a toast.
 
@@ -153,7 +160,10 @@ The packaging definitions also work on their own: `cp -r linux/packaging/debian 
 from the repository root, or `rpmbuild -bb --define "moldsign_src $PWD" linux/packaging/rpm/esemnbun.spec`
 (`swift` on `PATH`; the swift.org toolchain is not a distro package, hence `-d` / `--nodeps`).
 The RPMs that CI builds on Ubuntu link against Ubuntu 24.04's libraries. Fedora users should build them on
-Fedora (glibc ≥ 2.39, same sonames).
+Fedora (glibc ≥ 2.39, same sonames). One difference is handled in the spec: Ubuntu's libcurl gives its symbols the
+version `CURL_OPENSSL_4` and Fedora's has no symbol versions, so that automatic requirement is excluded. With it
+`dnf` refuses the package (`nothing provides libcurl.so.4(CURL_OPENSSL_4)(64bit)`), although the loader accepts the
+library and only warns (`no version information available`). `package-linux.sh` fails if an RPM requires it again.
 
 ### Flatpak
 
@@ -317,6 +327,36 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   a window (for autostart). The autostart toggle is still TODO.
 * **Status (UX-11).** The two-state text goes to the Background portal's `SetStatus` on every change
   (deduplicated, ≤ 96 characters).
+
+## Phone as the card (PS-12, spec/phone-signer.md)
+
+The header bar's **Card reader | Phone** switch (Sign page only; icons alone below 860 sp) chooses where the card is.
+With "Phone" the wallet gives way to `PhonePanel`: the card the phone announced (dimmed while the phone is away) or a
+card-sized placeholder, one status line, and at most one action. Signing sends one DigestInfo per document to the
+phone; the PIN is typed there, and the Sign button reads "Cancel" while the phone is asked. Nothing here asks for,
+shows or stores that card's PIN, and a PIN saved for the same card is left alone.
+
+| File | Role |
+|---|---|
+| core `PhoneSigner/PhoneSignerComputerController.swift` | Rules shared with macOS: pairing, reconnect, retry delays, what each state shows (`PhoneSignerPanel`, `PhoneSignerPairingView`) |
+| `Infrastructure/PhoneSigner/BlueZCentral.swift` | BlueZ over the system D-Bus (GDBus, main thread): discovery filtered on the service UUID, `Device1.Connect`, notifications through an `AcquireNotify` socket (the `Value` property would merge packets), `WriteValue` with response, one piece at a time |
+| `Infrastructure/PhoneSigner/PhoneSignerKeyStore.swift` | This computer's key in the Secret Service (schema `md.moldsign.phone-signer`), read off the main thread and only once a phone is paired or a code is asked for; paired phones in `$XDG_DATA_HOME/moldsign/phone-signer.json` |
+| `Presentation/PhonePanelContent.swift`, `Views/PhonePanel.swift` | Content per state (unit-tested without GTK) and its widgets |
+| `Views/PhonePairingDialog.swift` | QR code drawn with cairo from the core's `QRCode`, three steps, then six digits; Preferences › Phone for signing lists the phones with "Forget" |
+
+Bluetooth is used only while "Phone" is chosen and the window is open, or while the connection dialog is open. No
+Bluetooth pairing is made: after a link ends, the device entry BlueZ created is removed again unless the owner had
+paired or trusted that device themselves. Flatpak: `--system-talk-name=org.bluez`. Without BlueZ or an adapter the
+panel says "This computer has no Bluetooth". Not yet run against a phone (the test VM has no adapter). To check on
+hardware first: that connecting to an iPhone raises no Bluetooth pairing request on the phone (BlueZ plugins such as
+battery may read protected characteristics on their own; if so, they must be kept away from this device), the
+negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
+
+A local agent's request (`AgentApprovalBroker`) follows the choice (PS-13): `AppController.signAgentPDF` opens the
+window, looks for the phone while the PDF is reviewed and approved here, then sends the digest to the phone, which
+asks its owner again and takes the PIN. No PIN dialog opens on this computer. The job is reported as signing once
+the phone's owner approved; until then `cancelAgentPreview` withdraws it from the phone. The core's
+`PhoneSignerAgentFailure` maps the phone's answers to the broker's codes (a lost link is `OUTCOME_UNKNOWN`).
 
 ## Known gaps / TODO
 
