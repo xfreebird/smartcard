@@ -575,4 +575,7 @@ eSemnBun</string>
   <string name="computer_scan_camera_denied">Разрешите камеру для eSemnBun в настройках телефона или отсканируйте код приложением «Камера».</string>
   <string name="computer_scan_other_code">Это не код подключения eSemnBun.</string>
   <string name="computer_scan_unavailable">Камеру сейчас нельзя использовать. Отсканируйте код приложением «Камера».</string>
+  <string name="token_experimental_title">USB-токены (экспериментально)</string>
+  <string name="token_experimental_detail">Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</string>
+  <string name="token_recognized_unsupported">Обнаружен %1$s. Подписание USB-токенами пока недоступно.</string>
 </resources>

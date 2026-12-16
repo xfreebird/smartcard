@@ -569,4 +569,7 @@ eSemnBun</string>
   <string name="computer_scan_camera_denied">Allow the camera for eSemnBun in your phone settings, or scan the code with your phone\'s Camera app.</string>
   <string name="computer_scan_other_code">This is not an eSemnBun connection code.</string>
   <string name="computer_scan_unavailable">The camera cannot be used right now. Scan the code with your phone\'s Camera app.</string>
+  <string name="token_experimental_title">USB tokens (experimental)</string>
+  <string name="token_experimental_detail">Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</string>
+  <string name="token_recognized_unsupported">%1$s recognized. Signing with USB tokens is not available yet.</string>
 </resources>

@@ -11,6 +11,8 @@ public sealed class AppSettings : DesktopPreferences
     public bool LegacyDesktopClientEnabled { get; set; }
     /// <summary>The Sign page's "Phone" choice (spec/phone-signer.md): the card is on a paired phone.</summary>
     public bool SignWithPhone { get; set; }
+    /// <summary>Phase TOK: recognize USB signing tokens (experimental, off by default).</summary>
+    public bool ExperimentalTokensEnabled { get; set; }
     internal static string PreferencesPath
     {
         get
