@@ -1,1 +1,1 @@
-Open Favorites from the browser start page, including MPass. The address field sits at the bottom on iPhone and at the top on iPad. Check the NFC or card reader status beside Bookmarks, and save or edit a page while browsing.
+New: use your iPhone as the card reader of your computer. Scan the code shown by eSemnBun on the computer once, then approve each request on the iPhone and hold your card against it. The PIN is entered only on the iPhone. See Settings › Sign on a computer.

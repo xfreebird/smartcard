@@ -1,1 +1,1 @@
-Open MPass and other bookmarks in the app or an external browser. Start the signing service when prompted. The top bar shows your NFC or card reader status, and a separate editor makes it easier to add and change bookmarks.
+New: use your phone as the card reader of your computer. In Settings › Sign on a computer, scan the code shown by eSemnBun on the computer once, then approve each request on the phone and hold your card against it. The PIN is entered only on the phone.

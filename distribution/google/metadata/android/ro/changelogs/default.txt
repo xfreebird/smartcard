@@ -1,1 +1,1 @@
-Deschide MPass și alte marcaje în aplicație sau în browserul extern. Pornește serviciul de semnare când ți se solicită. Bara de sus arată starea NFC sau a cititorului. Adaugă și editează marcaje în formulare separate.
+Nou: folosește telefonul drept cititor de carduri pentru computer. În Setări › Semnează pe un computer, scanează o singură dată codul afișat de eSemnBun pe computer, apoi aprobă fiecare cerere pe telefon și ține cardul lângă el. PIN-ul se introduce doar pe telefon.

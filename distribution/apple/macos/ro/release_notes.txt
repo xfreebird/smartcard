@@ -1,1 +1,1 @@
-Deschide MPass și alte site-uri apăsând pictogramele lor. Apasă ⌘L pentru a edita adresa în bara ferestrei. Salvează pagina din Marcaje sau deschide Card în bara laterală pentru detalii despre cititor și card.
+Nou: semnează pe computer cu cardul la telefon, fără cititor de carduri. Alege Telefon în Semnează, conectează telefonul o singură dată scanând un cod, apoi aprobă pe telefon și ține cardul lângă el. PIN-ul se introduce doar pe telefon.

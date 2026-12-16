@@ -204,7 +204,9 @@ class StoreMetadataTests(TempCase):
             'Compatible portals are available in the built-in browser;', 'Compatible portals open in your browser;'))
         self.assertEqual(huawei['features'][3], 'Bookmarks for compatible portals')
         self.assertTrue(huawei['promotionalText'].endswith('open compatible services in your browser.'))
-        self.assertTrue(huawei['releaseNotes'].startswith('Open MPass and other bookmarks in your browser. '))
+        # The notes change with every release, so only the rule is checked: they are there and promise no in-app browser.
+        self.assertTrue(huawei['releaseNotes'])
+        self.assertNotRegex(huawei['releaseNotes'], r'built-in browser|in-app browser|in the app or')
         for lang in ('ro', 'ru'):
             text = (self.tmp / f'distribution/huawei/listings/{lang}.json').read_text()
             self.assertNotRegex(text, r'browserul integrat|în aplicație sau|встроенн|в приложении или')

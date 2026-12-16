@@ -1,1 +1,1 @@
-Open sites from a grid of website icons, including MPass. Press ⌘L to edit the address in the window toolbar. Save the current page from Bookmarks, or open Card in the sidebar to see your reader and card.
+New: sign on your computer with the card at your phone, without a card reader. Choose Phone in Sign, pair the phone once by scanning a code, then approve on the phone and hold the card against it. The PIN is entered only on the phone.
