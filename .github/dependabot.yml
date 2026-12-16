@@ -31,6 +31,12 @@ updates:
     ignore:
       # The SDK 34 framework jar matches robolectric.properties (sdk=34) on the JDK 17 test runtime.
       - dependency-name: "org.robolectric:android-all-instrumented"
+      # Code scanning (CodeQL 2.27.7) only reads Kotlin compilers below 2.4.30: a newer one fails its Android job.
+      # Raise this limit when CodeQL supports the next Kotlin.
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">= 2.4.30"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">= 2.4.30"]
   - package-ecosystem: nuget
     directory: /windows
     schedule: { interval: weekly }
