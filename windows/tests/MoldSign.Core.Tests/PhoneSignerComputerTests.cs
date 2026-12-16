@@ -86,9 +86,6 @@ public sealed class PhoneSignerComputerTests : IDisposable
         public void Reset() { Resets++; _identity = null; Peers = []; }
     }
 
-    private static readonly PhoneSignerTimeouts s_quick =
-        new(TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400));
-
     /// <summary>
     /// The connection dialog listens before it asks for a code and closes itself when there is no pairing:
     /// an intermediate "no pairing" notification made the real dialog vanish as it opened.
@@ -350,7 +347,7 @@ public sealed class PhoneSignerComputerTests : IDisposable
     public async Task Strangers_are_left_alone_and_broken_links_are_retried_more_slowly()
     {
         await PairedEarlierAsync();
-        var computer = await CreateAsync(timeouts: s_quick);
+        var computer = await CreateAsync(timeouts: TestTimeouts.Patient);
         await _ui.Run(() => computer.SetWanted(true));
 
         // Someone else's phone running the app: it answers 0F for the only phone this computer knows.
@@ -377,7 +374,7 @@ public sealed class PhoneSignerComputerTests : IDisposable
     [Fact]
     public async Task A_phone_that_did_not_scan_the_code_does_not_spend_it()
     {
-        var computer = await CreateAsync(timeouts: s_quick);
+        var computer = await CreateAsync(timeouts: TestTimeouts.Patient);
         await _ui.Run(computer.BeginPairing);
         var scanned = Scan((await _ui.Run(() => computer.Pairing))!.Url!);
 
@@ -411,7 +408,7 @@ public sealed class PhoneSignerComputerTests : IDisposable
     [Fact]
     public async Task A_code_that_was_seen_and_not_finished_is_spent()
     {
-        var computer = await CreateAsync(timeouts: s_quick);
+        var computer = await CreateAsync(timeouts: TestTimeouts.Patient);
         await _ui.Run(computer.BeginPairing);
         var scanned = Scan((await _ui.Run(() => computer.Pairing))!.Url!);
         var (link, phoneLink) = MemoryLink.Pair();

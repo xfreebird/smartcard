@@ -2148,3 +2148,9 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Version 0.2.18 in the Xcode project, `windows/Directory.Build.props`, the Android app and the Linux metainfo. Release notes in three languages describe signing on a computer with the card at a phone. The AppGallery copy pair for the 0.2.17 Android notes is gone with those notes.
 - Read before the release: App Store Connect reports 0.2.17 (build 220) as READY_FOR_DISTRIBUTION for iOS and macOS with no open submission (run 49917147618). No build was uploaded after 220.
 - The phone signer ships as built: PS-07 (acceptance on devices) is still open, and Android's Bluetooth side, Keystore seal and scanner are unverified on a phone.
+
+### 2026-12-16 — A C# phone-signer test that failed on a busy runner
+
+- `PhoneSignerSessionTests.A_request_the_owner_never_answers_is_withdrawn` failed once on the Windows runner (Dependabot #24, unrelated to its change) and once on the Mac in a full parallel run. It opened its session with a 300 ms limit for every step, the handshake included, although only the wait for the owner should be short. It now connects with the patient limits and a 300 ms request limit.
+- Three `PhoneSignerComputerTests` used 400 ms limits without waiting for any of them to expire, so a slow handshake could fail them the same way; they use the patient limits now and run as fast as before (all 32 session and computer tests in 4 s on the Mac).
+- The Dependabot run for Gradle failed once with HTTP 429 from Maven Central: a rate limit on Dependabot's side, not a check on a commit.

@@ -307,7 +307,8 @@ public class PhoneSignerSessionTests
     [Fact]
     public async Task A_request_the_owner_never_answers_is_withdrawn()
     {
-        var rig = await ConnectAsync(s_quick);
+        // Only the wait for the owner is short: a short handshake limit failed the connection on a busy runner.
+        var rig = await ConnectAsync(TestTimeouts.Patient with { Request = TimeSpan.FromMilliseconds(300) });
         var failure = await Assert.ThrowsAsync<PhoneSignerException>(
             () => rig.Session.SignAsync(rig.Card.Request(id: "slow"), rig.Card.Certificate));
         Assert.Equal(PhoneSignerFailureCode.Cancelled, failure.Code);
