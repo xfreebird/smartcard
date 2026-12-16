@@ -349,6 +349,11 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   MacBook Air, as `xfreebird <xfreebird@gmail.com>`, with `GH_HOST=github.com`; never touch another `gh` host's session.
   The Air also holds the store credentials and Certum SimplySign/Jsign signing: [`docs/14`](docs/14-github-actions.md).
   Release builds: `GH_HOST=github.com gh workflow run release.yml -R xfreebird/smartcard -f only=all`.
+* **Branches (owner rule, 2026-12-16):** everything comes from `main`. Pull requests target `main`, and releases,
+  store publishing and the website are dispatched from `main`. Do not base work on, release from or deploy from
+  another long-lived branch: workflows that start on their own (package feeds, the website after a release) and the
+  Huawei workflow always read `main`. The 0.2.17 release was cut from a branch `master`, which left `main` 13 commits
+  behind until `main` was brought up and `master` removed on 2026-12-16.
 * **Test VMs** (Fedora 44 GNOME aarch64, Windows 11 Pro ARM64) run under QEMU+HVF on the MacBook Air, with the bit4id
   reader handed to a VM on demand (`vm start <vm> --reader`, `vm reader attach|detach <vm>`, snapshots). Everything
   (layout, remote control, building the apps inside, rebuild recipes, traps) is in
