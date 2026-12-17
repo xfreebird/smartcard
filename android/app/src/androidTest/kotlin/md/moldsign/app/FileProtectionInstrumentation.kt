@@ -21,7 +21,7 @@ class FileProtectionInstrumentation : Instrumentation() {
     override fun onStart() {
         val result = Bundle()
         try {
-            require(suite == null || suite == "journeys" || suite == "protection" || suite == "browser-locale" || suite == "nfc-preparation" || suite == "saved-identities" || suite == "browser-authentication" || suite == "edge-to-edge") { "Unknown integration suite: $suite" }
+            require(suite == null || suite == "journeys" || suite == "protection" || suite == "browser-locale" || suite == "bridge-name" || suite == "nfc-preparation" || suite == "saved-identities" || suite == "browser-authentication" || suite == "edge-to-edge") { "Unknown integration suite: $suite" }
             require(suite == null || phase == null) { "A journey suite cannot select a persistence phase" }
             val message = when {
                 suite == "edge-to-edge" -> EdgeToEdgeUIIntegration(this).run(edgeCase)
@@ -30,6 +30,7 @@ class FileProtectionInstrumentation : Instrumentation() {
                 suite == "nfc-preparation" -> NfcPreparationIntegration(this).run()
                 suite == "journeys" -> JourneyAutomation(this).run()
                 suite == "browser-locale" -> BrowserLocaleIntegration(this).run()
+                suite == "bridge-name" -> BridgeNameRouteIntegration(this).run()
                 phase != null -> ProtectionPersistenceIntegration(targetContext).run(requireNotNull(phase))
                 else -> ProtectionStorageIntegration(targetContext).run()
             }

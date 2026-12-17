@@ -18,6 +18,7 @@ public final class BridgeNameRelay: @unchecked Sendable {
     private let queue = DispatchQueue(label: "msign-bridge-name-relay")
     // Used on `queue` only.
     private var listener: NWListener?
+    private var whenStopped: (@Sendable () -> Void)?
     private var open: [ObjectIdentifier: NWConnection] = [:]
 
     /// - Parameters:
@@ -26,6 +27,12 @@ public final class BridgeNameRelay: @unchecked Sendable {
     public init(bridgePort: UInt16 = MoldSignServer.defaultHTTPSPort, targetPort: UInt16? = nil) {
         authority = "\(Self.host):\(bridgePort)"
         target = NWEndpoint.Port(rawValue: targetPort ?? bridgePort)!
+    }
+
+    /// Called when a relay that was listening stops by itself (the system took its socket), not after `stop()`.
+    public var stopped: (@Sendable () -> Void)? {
+        get { queue.sync { whenStopped } }
+        set { queue.async { self.whenStopped = newValue } }
     }
 
     /// Listens on a free port of 127.0.0.1. `ready` is called once, with that port, or nil when it failed.
@@ -43,7 +50,11 @@ public final class BridgeNameRelay: @unchecked Sendable {
                 case .ready: port = listener?.port?.rawValue
                 case .failed, .cancelled:
                     port = nil
-                    if let self, let listener, self.listener === listener { self.listener = nil }
+                    // `stop()` clears `listener` first, so this is a listener that ended on its own.
+                    if let self, let listener, self.listener === listener {
+                        self.listener = nil
+                        if answered { self.whenStopped?() }
+                    }
                 default: return
                 }
                 if !answered { answered = true; ready(port) }
