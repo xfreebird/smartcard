@@ -189,7 +189,9 @@ public sealed partial class BrowserPage : Page
                 _web = web;
                 WebHost.Children.Add(web);
                 var directory = Path.Combine(Path.GetDirectoryName(AppSettings.PreferencesPath)!, "BrowserProfile");
-                var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, directory, null);
+                // Pages reach the bridge by its name even where the network does not resolve it.
+                var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = MoldSign.Core.BridgeProtocol.BrowserHostResolverArgument };
+                var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, directory, options);
                 if (web != _web || !IsLoaded) return;
                 await web.EnsureCoreWebView2Async(environment);
                 if (web != _web || !IsLoaded) return;

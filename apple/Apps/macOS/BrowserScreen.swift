@@ -453,6 +453,8 @@ final class MacPortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDo
     private var downloads: [ObjectIdentifier: WKDownload] = [:]
 
     override init() {
+        // Pages reach the bridge by its name even where the network does not resolve it.
+        BridgeNameRoute.shared.start()
         let configuration = WKWebViewConfiguration()
         BrowserLocale.install(in: configuration, language: BrowserLocale.language)
         webView = WKWebView(frame: .zero, configuration: configuration)

@@ -11,6 +11,16 @@ public static class BridgeProtocol
     /// <summary>TLS listener; the portal's <c>moldSignDesktopServerUrlPrefix</c> is <c>https://localhost.cts.md:18443</c>.</summary>
     public const int HttpsPort = 18443;
 
+    /// <summary>The name pages call the TLS listener by. Public DNS answers it with 127.0.0.1.</summary>
+    public const string HostName = "localhost.cts.md";
+
+    /// <summary>
+    /// For a Chromium-based in-app browser (WebView2): take the bridge's name as this computer without asking the
+    /// network. A router with DNS rebind protection (FRITZ!Box by default) drops the public answer 127.0.0.1, and a
+    /// page then finds no card although the bridge runs. Every other name is resolved as before.
+    /// </summary>
+    public const string BrowserHostResolverArgument = "--host-resolver-rules=\"MAP " + HostName + " 127.0.0.1\"";
+
     public const string AllowMethods = "GET, POST, OPTIONS";
 
     /// <summary>Allowed and exposed headers, verbatim from the vendor CORSFilter.</summary>

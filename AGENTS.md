@@ -340,6 +340,11 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 * GNOME CI runs in `swift:6.2-noble` with **libadwaita 1.5**, older than the Fedora VM's: it ignores `adw_dialog_close` while a
   dialog is still opening (the dialog stays open), so a test that closes a dialog must let the opening animation finish first.
   `~/VMs/ubuntu-ci` on the main Mac (podman, the same image) reproduces the CI GNOME job.
+* A router with **DNS rebind protection** (FRITZ!Box by default) drops the public answer 127.0.0.1 for `localhost.cts.md`:
+  the bridge runs and pages find no card (`dig localhost.cts.md` is empty, `dig @1.1.1.1` answers). The Mac app's
+  built-in browser does not ask the network for the name (`BridgeNameRelay`/`BridgeNameRoute`, PLAN MAC-23); the
+  Windows one gets a WebView2 resolver rule that is not exercised yet (WIN-12). Safari, Chrome and the vendor suite
+  need a router exception or a hosts entry.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 
