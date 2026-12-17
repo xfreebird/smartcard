@@ -225,8 +225,10 @@ internal fun InAppBrowser(
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     if (uploadView[0] !== view) return
-                    follow(view, loginPolicy.finished(url))
-                    if (!supportsDocumentStart) {
+                    val step = loginPolicy.finished(url)
+                    follow(view, step)
+                    // A page that is being asked for again gets its language when the new one has loaded.
+                    if (!supportsDocumentStart && step !is DesktopLoginPolicy.Step.RequestDesktop) {
                         // Old WebView providers lack document-start scripts. Seed MSign's
                         // persisted locale, then reload at most once per URL in this session.
                         view.evaluateJavascript(localeScript) { changed ->
