@@ -2156,3 +2156,9 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - The Dependabot run for Gradle failed once with HTTP 429 from Maven Central: a rate limit on Dependabot's side, not a check on a commit.
 - Dependabot #24 (fastlane 2.243.0 with its dependencies) and #25 (Gradle wrapper 9.9.4) are merged at the owner's request. With Gradle 9.9.4 on the Mac the core tests pass and the app and its tests compile. fastlane 2.243.0 loaded in the automation job of its pull request; its Apple lanes first run in the 0.2.18 release.
 - With Kotlin 2.4.21 code scanning compiled the Kotlin core (`fa661c0f`), then failed on HTTP 429 from Maven Central: it builds the project by itself and cannot set `MAVEN_CENTRAL_MIRROR`, which every workflow of ours sets. `android/settings.gradle.kts` now adds the same mirror on any GitHub runner (`GITHUB_ACTIONS=true`) when the variable is absent; a developer's machine still reads Maven Central directly. Checked on the Mac: the repository list has the mirror only with the runner flag.
+
+### 2026-12-17 — 0.2.18 released; stores submitted
+
+- Released from `main` at `370c2d85` as `v0.2.18` (Apple and Windows build 221, Android version code 1793624707). GitHub Release with macOS (notarized DMG and CLI with `esemnbun-mcp`), Linux (tarball, deb, rpm, Flatpak), Windows (MSI, CLI ZIP) and the Android APK; package feeds (APT, RPM, Chocolatey, Scoop and Homebrew definitions), website downloads and update feeds, and the Homebrew/Scoop tap are at 0.2.18.
+- Stores: iOS and Mac App Store 0.2.18 (221) waiting for review, released after approval; Google Play production submitted; Microsoft Store MSIX submitted by the Release run; Huawei draft of the AppGallery edition attached, not yet submitted.
+- Open: Certum signing of the Windows MSI and CLI (needs SimplySign Desktop connected), then the feeds again; Huawei submission. Evidence: docs/reports/release-0.2.18-2026-12-17.md.
