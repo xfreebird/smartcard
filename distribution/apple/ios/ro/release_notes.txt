@@ -1,1 +1,1 @@
-Nou: folosește iPhone-ul drept cititor de carduri pentru computer. Scanează o singură dată codul afișat de eSemnBun pe computer, apoi aprobă fiecare cerere pe iPhone și ține cardul lângă el. PIN-ul se introduce doar pe iPhone. Vezi Setări › Semnează pe un computer.
+Corectat: site-urile deschise în Browser găsesc din nou cardul în rețelele Wi-Fi în care routerul blochează serviciul de semnare (DNS Rebind Protection), iar verificarea de securitate de pe site-uri precum eVMS se finalizează acum.

@@ -1,1 +1,1 @@
-New: use your phone as the card reader of your computer. In Settings › Sign on a computer, scan the code shown by eSemnBun on the computer once, then approve each request on the phone and hold your card against it. The PIN is entered only on the phone.
+New: when your Wi-Fi router blocks the signing service (DNS Rebind Protection), the app says so and shows what to change. Also fixed in the app's own browser: your card is found on such networks, and the security check on sites such as eVMS now completes.

@@ -1,1 +1,1 @@
-New: use your iPhone as the card reader of your computer. Scan the code shown by eSemnBun on the computer once, then approve each request on the iPhone and hold your card against it. The PIN is entered only on the iPhone. See Settings › Sign on a computer.
+Fixed: sites opened in Browser find your card again on Wi-Fi networks whose router blocks the signing service (DNS Rebind Protection), and the security check on sites such as eVMS now completes.

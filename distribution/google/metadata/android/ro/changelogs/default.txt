@@ -1,1 +1,1 @@
-Nou: folosește telefonul drept cititor de carduri pentru computer. În Setări › Semnează pe un computer, scanează o singură dată codul afișat de eSemnBun pe computer, apoi aprobă fiecare cerere pe telefon și ține cardul lângă el. PIN-ul se introduce doar pe telefon.
+Nou: când routerul Wi-Fi blochează serviciul de semnare (DNS Rebind Protection), aplicația te anunță și arată ce trebuie schimbat. Corectat și în browserul propriu al aplicației: cardul este găsit în astfel de rețele, iar verificarea de securitate de pe site-uri precum eVMS se finalizează acum.

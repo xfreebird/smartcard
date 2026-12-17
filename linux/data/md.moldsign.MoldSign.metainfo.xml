@@ -59,6 +59,7 @@
   <!-- TODO(LNX-14): screenshots (Sign, Verify, Card pages) hosted at a stable URL. -->
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.19" date="2026-12-17"><description><p>When your router blocks the signing service for browsers (DNS Rebind Protection), eSemnBun says so and shows what to change.</p></description></release>
     <release version="0.2.18" date="2026-12-17"><description><p>Sign on your computer with the card at your phone, without a card reader: choose Phone in Sign, pair the phone once by scanning a code, then approve on the phone. The PIN is entered only on the phone.</p></description></release>
     <release version="0.2.17" date="2026-12-09"><description><p>Open MPass and other saved sites from Browser. Add and edit bookmarks in separate forms.</p></description></release>
     <release version="0.2.15" date="2026-11-27"><description><p>Security and reliability improvements, including stricter card-communication checks, and updated components.</p></description></release>

@@ -1,1 +1,1 @@
-New: sign on your computer with the card at your phone, without a card reader. Choose Phone in Sign, pair the phone once by scanning a code, then approve on the phone and hold the card against it. The PIN is entered only on the phone.
+Fixed: sites opened in the Browser section find your card again on networks whose router blocks the signing service (DNS Rebind Protection), and the security check on sites such as eVMS now completes there. New: when another browser cannot reach the signing service on such a network, eSemnBun says so and shows what to change.
