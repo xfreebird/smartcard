@@ -2192,3 +2192,10 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - The owner asked to merge PR #26 and publish new releases. 0.2.19 carries the bridge's name without the router (built-in browsers), the notices for other browsers, Cloudflare's check in the built-in browsers and the Windows bookmark layout (WIN-14).
 - Version 0.2.19 for Apple, Windows, Android and the Linux metainfo; release notes in three languages. The Huawei notes leave out the sentence about the app's own browser, which the AppGallery edition does not have.
 - App Store Connect read before the bump: 0.2.18 (221) is `READY_FOR_DISTRIBUTION` on iOS and macOS with no open submission, so 0.2.19 replaces no review.
+
+### 2026-12-17 — 0.2.19 released; stores submitted
+
+- Released from `main` at `87b32333` as `v0.2.19` (Apple and Windows build 222, Android version code 1793624708). GitHub Release with macOS (notarized DMG and CLI with `esemnbun-mcp`), Linux (tarball, deb, rpm, Flatpak), Windows (MSI, CLI ZIP) and the Android APK; package feeds, website downloads and update feeds, and the Homebrew/Scoop tap are at 0.2.19.
+- Windows files signed with the Certum certificate before the feeds were rebuilt: the MSI (`8e3e33a7…e566`) and `esemnbun.exe` in the CLI ZIP (`62a70161…4a88`). Verified with osslsigncode on the Mac and `Get-AuthenticodeSignature` in the Windows VM.
+- Stores, at the owner's request for all of them: iOS and Mac App Store 0.2.19 (222) waiting for review, released after approval; Google Play production submitted; Microsoft Store MSIX 1.2.222.0 submitted by the Release run.
+- Huawei: the owner asked to replace the 0.2.18 build under review. Its API cannot cancel a review; that is a button in AppGallery Connect. The 0.2.19 AppGallery edition is verified and waits for it. Evidence: docs/reports/release-0.2.19-2026-12-17.md.
