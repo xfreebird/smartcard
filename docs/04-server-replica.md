@@ -155,3 +155,31 @@ and batch"), or throws while the phone is chosen but cannot be asked.
   continued under the `use_pin_session` / `keep_pin_session` rules above (same origin, same card, 5 minutes).
 * Results are marked (`BridgeRequest.remoteCard`, `BridgeOutcome.Remote`): a wrong PIN typed on the phone must
   not delete a PIN saved on the computer for the same card.
+
+## The bridge's name where the router drops it (2026-12)
+
+Pages call the bridge as `https://localhost.cts.md:18443`. Public DNS answers that name with 127.0.0.1. A router
+with **DNS Rebind Protection** (FRITZ!Box by default; also some DNS filters) drops answers that point to the
+device itself, so the name does not resolve on that network: the bridge runs, and the page lists no card.
+`dig localhost.cts.md` is empty there while `dig @1.1.1.1 localhost.cts.md` answers. The vendor's suite fails the
+same way.
+
+* **Built-in browsers do not ask the network.** Mac, iPhone and Android give the web view a proxy for that one
+  host: `BridgeNameRelay`, a loopback listener that accepts `CONNECT localhost.cts.md:18443` and nothing else and
+  joins the connection to 127.0.0.1. It passes bytes on unread, so TLS still ends at the bridge with the same
+  certificate. Windows starts WebView2 with a resolver rule for the name. On Android the override applies only
+  while the system has no proxy of its own.
+* **Browsers outside the app do.** Each app asks the system resolver (`BridgeNameCheck`): all answers loopback is
+  fine; no answer (or another address) while a control name (`msign.gov.md`) resolves is "blocked"; nothing
+  resolving is "unknown" and shows nothing. Blocked shows a notice that names DNS Rebind Protection and lists what
+  helps, the router first:
+
+| Platform | Where the notice is | Changes offered |
+|---|---|---|
+| macOS | menu bar status, Settings → Browser connection | router exception for `localhost.cts.md`; `127.0.0.1 localhost.cts.md` in `/etc/hosts`; the app's Browser |
+| Windows | tray status, Settings → Browser connection | router exception; the same line in `C:\Windows\System32\drivers\etc\hosts`; the app's Browser |
+| Linux (GNOME) | banner in the window, Preferences | router exception; the line in `/etc/hosts` |
+| Android | Browser screen with "External browser" chosen | router exception; Private DNS in the phone's settings (for example `dns.google`); the in-app browser (not in the AppGallery edition) |
+
+The check runs when the bridge starts, when the network changes (the Browser screen coming forward on Android)
+and on "Check again". iPhone has no browser outside the app that can reach the bridge, so it has no notice.

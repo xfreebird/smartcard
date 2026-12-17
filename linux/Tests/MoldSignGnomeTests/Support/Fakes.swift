@@ -205,8 +205,21 @@ enum Fixtures {
     }
 }
 
+/// What the network answers for a name: the bridge's name leads to this computer unless a test says otherwise.
+final class FakeNames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var table: [String: [String]] = [BridgeNameCheck.host: ["127.0.0.1"]]
+    var answers: [String: [String]] {
+        get { lock.withLock { table } }
+        set { lock.withLock { table = newValue } }
+    }
+    /// A router with DNS Rebind Protection: other names resolve, the bridge's does not.
+    static let dropped = [BridgeNameCheck.controlHost: ["185.108.181.18"]]
+}
+
 /// AppController wired to fakes, with every UI hook recorded.
 final class ControllerHarness {
+    let names = FakeNames()
     let monitor = FakeMonitor()
     let vault = FakeVault()
     let bridge = FakeBridge()
@@ -245,7 +258,8 @@ final class ControllerHarness {
                                    batchSigner: BatchSigningService(signer: signer, vault: vault),
                                    documentVerifier: verifier, cardData: cardData, activityStore: activity,
                                    settingsStore: self.settings, bridge: bridge,
-                                   phoneStore: phoneStore, phoneCentral: { central.created += 1; return central })
+                                   phoneStore: phoneStore, phoneCentral: { central.created += 1; return central },
+                                   bridgeNameResolver: { [names] in names.answers[$0] })
         if hooks { installHooks() }
         guard start else { return }
         controller.start()

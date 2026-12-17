@@ -40,10 +40,22 @@ public sealed class BridgeHostTests : IAsyncLifetime
             new SigningService(() => _connect()), request => { Interlocked.Increment(ref _consents); return _consent(request); },
             _httpPort, httpsPort);
         await _server.StartAsync();
-        _client = new HttpClient(new HttpClientHandler
+        _client = new HttpClient(new SocketsHttpHandler
         {
             UseProxy = false,
-            ServerCertificateCustomValidationCallback = (_, certificate, _, _) => certificate?.Thumbprint == _certificate.Thumbprint,
+            SslOptions = { RemoteCertificateValidationCallback = (_, certificate, _, _) => certificate?.GetCertHashString() == _certificate.Thumbprint },
+            // Results come back as https://localhost.cts.md:<port>/…: reach that name on this computer whatever
+            // the network's DNS says. A router with DNS Rebind Protection does not answer it at all.
+            ConnectCallback = async (context, cancellation) =>
+            {
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(IPAddress.Loopback, context.DnsEndPoint.Port, cancellation);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch { socket.Dispose(); throw; }
+            },
         }) { BaseAddress = new Uri($"https://127.0.0.1:{httpsPort}"), Timeout = TimeSpan.FromSeconds(10) };
         _client.DefaultRequestHeaders.Add("Origin", "https://msign.gov.md");
     }

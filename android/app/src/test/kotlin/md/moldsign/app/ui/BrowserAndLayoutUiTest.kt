@@ -160,6 +160,41 @@ class BrowserAndLayoutUiTest : AppUiTest() {
             app.getSharedPreferences("browser-launcher", 0).getBoolean("external", true))
     }
 
+    @Test fun theExternalDestinationTellsWhenTheRouterHidesTheBridgeFromBrowsers() {
+        // A router with DNS Rebind Protection: other names resolve, the bridge's does not.
+        md.moldsign.app.application.BridgeNameProbe.resolver = md.moldsign.core.BridgeNameCheck.Resolver { name ->
+            if (name == md.moldsign.core.BridgeNameCheck.CONTROL_HOST) listOf(java.net.InetAddress.getByAddress(byteArrayOf(10, 0, 0, 1))) else null
+        }
+        launch("one", "browser", capture = false).use {
+            if (embeddedBrowser != null) {
+                assertFalse("the in-app browser does not depend on the router", showsTag("browser.bridgeName"))
+                clickTag("browser.external")
+            }
+            awaitTag("browser.bridgeName")
+            assertTrue(shows(string(R.string.bridge_name_blocked)))
+            assertTrue(shows(string(R.string.bridge_name_fix_router)))
+            assertTrue(shows(string(R.string.bridge_name_fix_private_dns)))
+            assertEquals("only an edition with an in-app browser offers it", embeddedBrowser != null, shows(string(R.string.bridge_name_fix_browser)))
+            // The router was changed: "Check again" takes the notice away.
+            md.moldsign.app.application.BridgeNameProbe.resolver =
+                md.moldsign.core.BridgeNameCheck.Resolver { listOf(java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))) }
+            clickTag("browser.bridgeName.check")
+            compose.waitUntil(5_000) { !showsTag("browser.bridgeName") }
+        }
+    }
+
+    @Test fun capturesShowTheBridgeNameNoticeOnlyWhenAsked() {
+        launch("one", "browser").use {
+            if (embeddedBrowser != null) clickTag("browser.external")
+            compose.waitForIdle()
+            assertFalse(showsTag("browser.bridgeName"))
+        }
+        launch("one", "browser", extras = { putExtra("capture_bridge_name", "blocked") }).use {
+            if (embeddedBrowser != null) clickTag("browser.external")
+            awaitTag("browser.bridgeName")
+        }
+    }
+
     @Test fun tilesAndTypedAddressesGateBothDestinationsOnTheService() {
         launch("one", "browser").use {
             clickTag("browser.tile.builtin:https://mpass.gov.md/")

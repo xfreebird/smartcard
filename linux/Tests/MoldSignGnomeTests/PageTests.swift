@@ -77,6 +77,31 @@ final class PageTests: GnomeTestCase {
         XCTAssertGreaterThan(h.cardData.reads.count, reads)
     }
 
+    func testBannerTellsWhenTheRouterHidesTheBridgeFromBrowsers() {
+        let (h, main) = window()
+        let banner = GTKTest.widgets(root, ofType: adw_banner_get_type()).first!
+        h.names.answers = FakeNames.dropped
+        h.controller.setBridgeEnabled(true)
+        XCTAssertTrue(GTKTest.pump(until: { h.controller.bridgeNameBlocked }))
+        GTKTest.pump()
+        XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 1)
+        XCTAssertEqual(String(cString: adw_banner_get_title(banner.opaque)), L10n.text(.bridge_name_blocked))
+        XCTAssertEqual(String(cString: adw_banner_get_button_label(banner.opaque)), L10n.text(.bridge_name_how_to_fix))
+        // "How to fix it" names the cause and the line for the hosts file.
+        GTKTest.emit(banner, "button-clicked")
+        GTKTest.pump(0.5)   // libadwaita 1.5 ignores a response while the dialog is still opening
+        let help = GTKTest.visibleDialog(main.window)
+        let body = help.flatMap { adw_alert_dialog_get_body($0.cast()) }.map { String(cString: $0) } ?? ""
+        XCTAssertTrue(body.contains("DNS Rebind Protection"), body)
+        XCTAssertTrue(body.contains(BridgeNameCheck.hostsLine), body)
+        // The router was changed: "Check again" takes the banner away.
+        h.names.answers = [BridgeNameCheck.host: ["127.0.0.1"]]
+        GTKTest.respond(help, "check")
+        XCTAssertTrue(GTKTest.pump(until: { !h.controller.bridgeNameBlocked }))
+        GTKTest.pump()
+        XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 0)
+    }
+
     func testBannerOffersRecoveryForBusyPortsAndAMissingIdentity() {
         let (h, _) = window()
         let banner = GTKTest.widgets(root, ofType: adw_banner_get_type()).first!

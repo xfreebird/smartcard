@@ -68,6 +68,13 @@ final class AppController {
     var settings: AppSettings { preferences.settings }
     private let preferences: SettingsCoordinator
     var bridgeState: BridgeState { bridge.state }
+    /// The bridge runs, and this network does not lead its name to this computer: a site opened in a browser
+    /// finds no card (LNX-16). The usual cause is DNS Rebind Protection in the router.
+    private(set) var bridgeNameBlocked = false
+    private var bridgeNameRun = 0
+    private var bridgeWasRunning = false
+    private var watchesNetwork = false
+    private let bridgeNameResolver: BridgeNameCheck.Resolver
     private(set) var vaultProblem: String?
     /// A browser request was approved and the card is signing it (blue status light until `onSignResult`).
     private(set) var bridgeSigning = false
@@ -125,8 +132,10 @@ final class AppController {
          cardData: (any CardDataProviding)? = nil, activityStore: (any ActivityStoring)? = nil,
          settingsStore: any SettingsStoring = JSONSettingsStore(), bridge: any BridgeHosting = BridgeHost(),
          phoneStore: (any PhoneSignerPeerStoring)? = nil, phoneCentral: (() -> PhoneSignerScanning)? = nil,
+         bridgeNameResolver: @escaping BridgeNameCheck.Resolver = BridgeNameCheck.systemResolver,
          demo: DemoMode? = DemoMode.current) {
         self.demo = demo
+        self.bridgeNameResolver = bridgeNameResolver
         let demoSession = demo != nil
         // The demo never reads the real key or the paired phones, and never touches Bluetooth.
         let phoneStore: any PhoneSignerPeerStoring = demoSession ? DemoPhoneStore() : (phoneStore ?? PhoneSignerKeyStore())
@@ -1057,10 +1066,45 @@ final class AppController {
         }
     }
 
+    private func bridgeStateChanged() {
+        let running = bridge.state == .running
+        if running != bridgeWasRunning {
+            bridgeWasRunning = running
+            if running { checkBridgeName() } else { bridgeNameRun += 1; bridgeNameBlocked = false }
+        }
+        changed()
+    }
+
+    /// Asks the system resolver whether browsers can find the bridge by its name; `finished` gets the answer
+    /// on the main loop. Runs when the bridge starts, when the network changes and when the person asks.
+    func checkBridgeName(_ finished: ((Bool) -> Void)? = nil) {
+        guard !isDemo, bridge.state == .running else { finished?(false); return }
+        bridgeNameRun += 1
+        let run = bridgeNameRun
+        let resolver = bridgeNameResolver
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let result = BridgeNameCheck.run(resolver: resolver)
+            onMain {
+                guard let self, !self.stopped, run == self.bridgeNameRun else { return }
+                // Offline says nothing about the router: no notice.
+                let blocked = result == .blocked && self.bridge.state == .running
+                if blocked != self.bridgeNameBlocked {
+                    self.bridgeNameBlocked = blocked
+                    self.changed()
+                }
+                finished?(blocked)
+            }
+        }
+    }
+
     private func startBridge() {
         guard !isDemo else { return }
         bridge.allowsLegacyDesktopClient = settings.legacyDesktopClientEnabled
-        bridge.onStateChange = { [weak self] in self?.changed() }
+        bridge.onStateChange = { [weak self] in self?.bridgeStateChanged() }
+        if !watchesNetwork {
+            watchesNetwork = true
+            onNetworkChanged { [weak self] in self?.checkBridgeName() }
+        }
         bridge.previewPDFEnabled = { [weak self] in self?.settings.browserStampsEnabled ?? false }
         bridge.previewPDF = { [weak self] request, data, completion in
             guard let self else { return completion(.cancel) }

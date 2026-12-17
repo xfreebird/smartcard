@@ -87,6 +87,7 @@ MSIGN_DEMO_CARDS=2|none [MSIGN_DEMO_SELECTED=1 MSIGN_DEMO_DARK=1] <Debug app bin
 MSIGN_DEMO_PAIRING=code|wrong <Debug app binary>         # phone-connection sheet at the digits step (Mac and iOS; iOS also waiting|connected)
 MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none   # Windows/GNOME Debug: Sign with "Phone", no Bluetooth
 MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off                    # Windows/GNOME Debug: the connection dialog
+MSIGN_DEMO_BRIDGE_NAME=blocked                                           # Mac/Windows Debug demo: the DNS Rebind Protection notice
 ```
 
 Java probes (in `/tmp/pk7/`): `Probe.java` = iText 9 + BouncyCastle `readSignatureData`
@@ -340,6 +341,22 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 * GNOME CI runs in `swift:6.2-noble` with **libadwaita 1.5**, older than the Fedora VM's: it ignores `adw_dialog_close` while a
   dialog is still opening (the dialog stays open), so a test that closes a dialog must let the opening animation finish first.
   `~/VMs/ubuntu-ci` on the main Mac (podman, the same image) reproduces the CI GNOME job.
+* A router with **DNS Rebind Protection** (FRITZ!Box by default) drops the public answer 127.0.0.1 for `localhost.cts.md`:
+  the bridge runs and pages find no card (`dig localhost.cts.md` is empty, `dig @1.1.1.1` answers). Both test VMs and
+  the Android emulator show it too on such a network. The built-in browsers do not ask the network for the name: a
+  loopback relay as the proxy for that one host on Mac, iPhone and Android (`BridgeNameRelay`; MAC-23, IOS-11, AND-16),
+  a WebView2 resolver rule on Windows (WIN-12). Browsers outside the app and the vendor suite need the router's
+  exception list or `127.0.0.1 localhost.cts.md` in the hosts file (Android: Private DNS); the apps check the system
+  resolver and say so (`BridgeNameCheck` in each core; MAC-24, WIN-13, LNX-16, AND-17). Debug preview of that notice:
+  `MSIGN_DEMO_BRIDGE_NAME=blocked` (Mac, Windows), intent extra `capture_bridge_name=blocked` (Android).
+* Cloudflare's human check (evms.md) inside a web view: leave alone the `about:srcdoc` frame it builds and
+  `navigator.language` inside its own frame (the language script runs in the top page only, and not at all where the
+  browser already says the app's language: MAC-25). On Android the web view must also stay a plain phone web view
+  with third-party cookies allowed: a desktop user agent there makes the check take the answer and ask again without
+  end, however consistent the client hints are. Only MPass's list of sign-in methods is asked for as a desktop page,
+  after the portal's POST has loaded it (`DesktopLoginPolicy`, AND-18); MPass decides that list on the server by user
+  agent. To tell an app fault from an emulator fault, open the site in Chrome on the same emulator. The box is ticked
+  by a person, never by automation.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 

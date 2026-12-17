@@ -20,6 +20,7 @@ public sealed partial class TrayFlyoutWindow : Window
     public TrayFlyoutWindow()
     {
         InitializeComponent();
+        BridgeNameFix.Content = Loc.Get("BridgeName_HowToFix");
         WindowHelpers.MakeFlyout(this);
         WindowHelpers.ApplyAcrylic(this);
         Activated += OnActivated;
@@ -189,6 +190,13 @@ public sealed partial class TrayFlyoutWindow : Window
     }
 
     private void OnRereadClick(object sender, RoutedEventArgs e) => App.Current.Services.RereadCards();
+
+    private void OnBridgeNameFixClick(object sender, RoutedEventArgs e)
+    {
+        HideFlyout();
+        MoldSign.App.Views.SettingsPage.RequestedCategory = "browser";
+        App.Current.EnsureMainWindow(activate: true).ShowSection("settings");
+    }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
     {

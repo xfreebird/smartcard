@@ -56,6 +56,9 @@ abstract class AppUiTest {
 
     @Before fun acknowledgeDisclosure() {
         resetStaticAndroidState()
+        // No UI test asks the machine's own network whether it answers the bridge's name.
+        md.moldsign.app.application.BridgeNameProbe.resolver =
+            md.moldsign.core.BridgeNameCheck.Resolver { listOf(java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))) }
         // AppCompat keeps the per-app language statically across Robolectric tests.
         androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.getEmptyLocaleList())
         app.getSharedPreferences("public_information", Context.MODE_PRIVATE).edit().putBoolean("independence_notice_v1", true).commit()

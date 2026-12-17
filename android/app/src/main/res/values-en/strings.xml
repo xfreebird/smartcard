@@ -572,4 +572,10 @@ eSemnBun</string>
   <string name="token_experimental_title">USB tokens (experimental)</string>
   <string name="token_experimental_detail">Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</string>
   <string name="token_recognized_unsupported">%1$s recognized. Signing with USB tokens is not available yet.</string>
+  <string name="bridge_name_blocked">The router’s DNS Rebind Protection blocks browsers</string>
+  <string name="bridge_name_explanation">Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.</string>
+  <string name="bridge_name_fix_router">In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.</string>
+  <string name="bridge_name_fix_private_dns">Or, in the phone’s Settings, open Network → Private DNS and enter a provider, for example dns.google.</string>
+  <string name="bridge_name_fix_browser">Or open sites in the app (choose “In app” above): its browser does not depend on the router.</string>
+  <string name="bridge_name_check_again">Check again</string>
 </resources>

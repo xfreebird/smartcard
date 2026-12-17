@@ -453,6 +453,8 @@ final class MacPortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDo
     private var downloads: [ObjectIdentifier: WKDownload] = [:]
 
     override init() {
+        // Pages reach the bridge by its name even where the network does not resolve it.
+        BridgeNameRoute.shared.start()
         let configuration = WKWebViewConfiguration()
         BrowserLocale.install(in: configuration, language: BrowserLocale.language)
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -553,7 +555,7 @@ final class MacPortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDo
         guard let target = action.request.url else { decisionHandler(.cancel); return }
         let internalDocument = target.scheme == "blob" ||
             (target.scheme == "data" && action.shouldPerformDownload)
-        if !Self.isWebURL(target) && target.absoluteString != "about:blank" && !internalDocument {
+        if !Self.isWebURL(target) && !BrowserNavigationPolicy.isPageInternalDocument(target) && !internalDocument {
             // External application links require an explicit user click; redirected schemes never launch apps.
             if action.navigationType == .linkActivated,
                ["mailto", "tel"].contains(target.scheme?.lowercased() ?? "") {

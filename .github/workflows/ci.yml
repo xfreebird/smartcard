@@ -70,6 +70,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 scripts/localize.py --check --require-complete
       - run: python3 scripts/export-browser-services.py --check
+      - run: python3 scripts/export-browser-locale.py --check
+      # The built-in browsers' language script, run as a page would run it.
+      - run: node --test scripts/test-browser-locale.mjs
       - run: python3 scripts/prepare-store-metadata.py --check
 
   swift-macos:

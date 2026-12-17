@@ -25,20 +25,24 @@ final class PortalBrowserProxy {
     }
 
     func refresh() {
+        // The bridge's own name goes through the relay in this app, whatever the network answers for it.
+        BridgeNameRoute.shared.start()
         let proxy = Self.manualProxy()
         guard proxy != applied else { return }
-        let store = WKWebsiteDataStore.default()
         if let proxy {
             let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(proxy.host),
                                                port: NWEndpoint.Port(rawValue: proxy.port)!)
             var configuration = ProxyConfiguration(httpCONNECTProxy: endpoint)
             configuration.excludedDomains = ["localhost.cts.md", "localhost", "127.0.0.1", "::1"]
-            store.proxyConfigurations = [configuration]
+            BridgeNameRoute.shared.others = [configuration]
         } else {
-            store.proxyConfigurations = []
+            BridgeNameRoute.shared.others = []
         }
         applied = proxy
     }
+
+    /// In the background iOS takes the relay's socket; a new one is opened by `refresh()` on return.
+    func suspend() { BridgeNameRoute.shared.stop() }
 
     private static func manualProxy() -> ManualProxy? {
         guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() else { return nil }

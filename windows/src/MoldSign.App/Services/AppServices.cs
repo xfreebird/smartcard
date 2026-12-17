@@ -118,7 +118,9 @@ public sealed class AppServices : IAsyncDisposable
             if (_disposed) return;
             State.BridgeEnabled = enabled;
             State.BridgeStatus = status;
+            _ = CheckBridgeNameAsync();
         }, IsDemo) : dependencies.BrowserConnection;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkChanged;
         Phone = new PhoneSignerComputer(
             dependencies.PhoneStore ?? new PhoneSignerFileStore(
                 Path.Combine(Path.GetDirectoryName(AppSettings.PreferencesPath)!, "PhoneSigner"),
@@ -295,7 +297,35 @@ public sealed class AppServices : IAsyncDisposable
         if (!IsDemo) Updates.Start();
         if (!IsDemo) _ = SetMcpApprovalEnabledAsync(Settings.McpApprovalEnabled);
         if (!IsDemo) _ = SetBridgeEnabledAsync(Settings.BridgeEnabled);
+        else _ = CheckBridgeNameAsync();
     }
+
+    // MARK: - Bridge name (WIN-13)
+
+    private int _bridgeNameRun;
+
+    /// <summary>
+    /// Asks the system resolver whether browsers can find the bridge by its name, and publishes the answer.
+    /// Runs when the bridge starts or stops, when the network changes and when the person asks. UI thread.
+    /// </summary>
+    public async Task CheckBridgeNameAsync()
+    {
+        var run = ++_bridgeNameRun;
+#if DEBUG
+        // Isolated previews show the notice without a router that causes it.
+        if (IsDemo) { State.BridgeNameBlocked = Environment.GetEnvironmentVariable("MSIGN_DEMO_BRIDGE_NAME") == "blocked"; return; }
+#endif
+        if (IsDemo || !Bridge.HasTls) { State.BridgeNameBlocked = false; return; }
+        BridgeNameStatus status;
+        try { status = await Task.Run(() => BridgeNameCheck.RunAsync()); }
+        catch (Exception error) { AppLog.Error(error); return; }
+        if (_disposed || run != _bridgeNameRun) return;
+        // Offline says nothing about the router: no notice.
+        State.BridgeNameBlocked = status == BridgeNameStatus.Blocked && Bridge.HasTls;
+    }
+
+    private void OnNetworkChanged(object? sender, EventArgs e) =>
+        _ui.TryEnqueue(() => { if (!_disposed) _ = CheckBridgeNameAsync(); });
 
     public async Task<bool> SetMcpApprovalEnabledAsync(bool enabled)
     {
@@ -718,6 +748,7 @@ public sealed class AppServices : IAsyncDisposable
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _phoneCancel?.Cancel();
         Phone.EndPairing();
         Phone.SetWanted(false);

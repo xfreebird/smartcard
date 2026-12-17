@@ -50,11 +50,15 @@ struct BrowserScreen: View {
             .onChange(of: locale.identifier) { _, _ in browser.synchronizeLanguage() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { PortalBrowserProxy.shared.refresh() }
+                if phase == .background { PortalBrowserProxy.shared.suspend() }
             }
             .onChange(of: supportsAlongside) { _, supported in if !supported { alongside = false } }
             .onChange(of: model.browserURL, initial: true) { _, url in
                 if !model.demoMode, let url { openInApp(url) }
             }
+            #if DEBUG
+            .task { openCaptureURLIfNeeded() }
+            #endif
             .onChange(of: model.demoMode) { _, _ in
                 browser.webView.stopLoading()
                 browser = PortalBrowser()
@@ -368,6 +372,16 @@ struct BrowserScreen: View {
             openURL(url) { accepted in externalFailed = !accepted }
         } else { openInApp(url) }
     }
+
+    #if DEBUG
+    /// Isolated Debug fixtures open one page without the system's "Open in…" prompt, as on the Mac.
+    private func openCaptureURLIfNeeded() {
+        guard model.isScreenshotCapture, !pageOpen,
+              let raw = ProcessInfo.processInfo.environment["MSIGN_BROWSER_URL"],
+              let url = URL(string: raw) else { return }
+        openInApp(url)
+    }
+    #endif
 
     private func openInApp(_ url: URL) {
         guard BrowserNavigationPolicy.allows(url), url.host != nil else { return }

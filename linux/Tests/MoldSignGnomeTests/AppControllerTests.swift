@@ -322,6 +322,37 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - Browser bridge
 
+    func testTheBridgeNameIsCheckedWhileTheBridgeRuns() {
+        let h = make()
+        // A router with DNS Rebind Protection: other names resolve, the bridge's does not.
+        h.names.answers = FakeNames.dropped
+        h.controller.setBridgeEnabled(true)
+        XCTAssertTrue(GTKTest.pump(until: { h.controller.bridgeNameBlocked }), "Checked when the bridge starts")
+        // A stopped bridge says nothing about browsers.
+        h.controller.setBridgeEnabled(false)
+        XCTAssertFalse(h.controller.bridgeNameBlocked)
+        var answer: Bool?
+        h.controller.checkBridgeName { answer = $0 }
+        XCTAssertEqual(answer, false, "No lookup without a running bridge")
+        // Offline: no name resolves, so nothing is known about the router.
+        h.names.answers = [:]
+        h.controller.setBridgeEnabled(true)
+        answer = nil
+        h.controller.checkBridgeName { answer = $0 }
+        XCTAssertTrue(GTKTest.pump(until: { answer != nil }))
+        XCTAssertEqual(answer, false)
+        XCTAssertFalse(h.controller.bridgeNameBlocked)
+        // The name answered with another computer's address is as useless to a browser as no answer.
+        h.names.answers = [BridgeNameCheck.host: ["192.168.178.1"]]
+        answer = nil
+        h.controller.checkBridgeName { answer = $0 }
+        XCTAssertTrue(GTKTest.pump(until: { answer != nil }))
+        XCTAssertEqual(answer, true)
+        // Ports taken by another program: that problem is reported, not this one.
+        h.bridge.state = .portBusy
+        XCTAssertFalse(h.controller.bridgeNameBlocked)
+    }
+
     func testBridgeLifecycleFollowsTheSetting() {
         let h = make()
         h.controller.setBridgeEnabled(true)

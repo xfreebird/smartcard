@@ -7,7 +7,7 @@ import MoldSignKit
 /// ```
 /// AdwToolbarView
 ///  ├─ top:    AdwHeaderBar [re-read cards | AdwViewSwitcher | primary menu]
-///  ├─ top:    AdwBanner (browser bridge could not bind its ports)
+///  ├─ top:    AdwBanner (browser bridge could not bind its ports, or browsers cannot find it by name)
 ///  ├─ content AdwToastOverlay → AdwViewStack: Sign · Verify · Documents · Browser
 ///  └─ bottom: AdwViewSwitcherBar (revealed on narrow windows by an AdwBreakpoint)
 /// ```
@@ -241,6 +241,14 @@ final class MainWindow {
             bannerAction = { [weak self] in
                 guard let self else { return }
                 chooseBridgeIdentity(parent: self.window.cast(), controller: self.controller)
+            }
+        } else if controller.settings.bridgeEnabled, controller.bridgeState == .running, controller.bridgeNameBlocked {
+            // The bridge runs, but browsers cannot find it by name on this network (LNX-16).
+            title = L10n.text(.bridge_name_blocked)
+            buttonLabel = L10n.text(.bridge_name_how_to_fix)
+            bannerAction = { [weak self] in
+                guard let self else { return }
+                presentBridgeNameHelp(parent: self.window.cast(), controller: self.controller) { [weak self] in self?.toast($0) }
             }
         }
         adw_banner_set_title(banner, escapeMarkup(title ?? ""))

@@ -112,6 +112,16 @@ struct MenuBarPopover: View {
             .controlSize(.small)
             .modifier(TrayHoverSurface(subtle: true))
 
+            if model.bridgeState == .running, BridgeNameWatch.shared.blocked {
+                // The steps need room and a line to copy: they are in Settings.
+                Button(L10n.text(.bridge_name_how_to_fix)) {
+                    SettingsSelection.shared.tab = .browser
+                    dismissThen { WindowPresentation.shared.present(.settings) { openSettings() } }
+                }
+                .buttonStyle(TrayButtonStyle(filled: true))
+                .accessibilityIdentifier("tray.bridgeName.fix")
+            }
+
             if model.bridgeState == .portBusy {
                 #if !APP_STORE
                 if vendorListening {
@@ -196,7 +206,7 @@ struct MenuBarPopover: View {
 
     private var bridgeLight: StatusLight {
         switch model.bridgeState {
-        case .running: return .ready
+        case .running: return BridgeNameWatch.shared.blocked ? .reader : .ready
         case .stopped: return .idle
         case .portBusy: return .reader
         case .failed: return .error
@@ -205,7 +215,8 @@ struct MenuBarPopover: View {
 
     private var bridgeText: String {
         switch model.bridgeState {
-        case .running: return L10n.text(.ui_browser_connection_on)
+        case .running:
+            return L10n.text(BridgeNameWatch.shared.blocked ? .bridge_name_blocked : .ui_browser_connection_on)
         case .stopped: return L10n.text(.ui_browser_connection_off)
         case .portBusy: return L10n.text(.ui_bridge_ports_busy)
         case .failed: return L10n.text(.ui_bridge_connection_error)
