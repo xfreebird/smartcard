@@ -12,11 +12,16 @@ internal object BrowserLocaleScript {
                 // Frames stay as the browser made them. A human check such as Cloudflare's runs in its own frame,
                 // reads a changed navigator there as tampering and asks the person again without end.
                 if (window.top !== window) return false;
-                // Sites that use browser language should see the same preference as the app.
-                try {
-                    Object.defineProperty(navigator, "language", {get: () => language, configurable: true});
-                    Object.defineProperty(navigator, "languages", {get: () => [language], configurable: true});
-                } catch (_) {}
+                // Sites that use browser language should see the same preference as the app. A browser that already says
+                // that language ("en-US" for "en") stays as it is: workers and frames keep the browser's own value, and a
+                // page that says something else than they do is one more thing a human check can hold against the person.
+                const own = String(navigator.language || "").toLowerCase();
+                if (own !== language && !own.startsWith(language + "-")) {
+                    try {
+                        Object.defineProperty(navigator, "language", {get: () => language, configurable: true});
+                        Object.defineProperty(navigator, "languages", {get: () => [language], configurable: true});
+                    } catch (_) {}
+                }
                 // MSign ignores browser language and initializes its Vue store in Romanian.
                 // Touch only its own HTTPS origin, preserving other persisted state.
                 if (location.origin !== "https://msign.gov.md") return false;

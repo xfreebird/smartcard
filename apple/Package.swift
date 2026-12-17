@@ -15,8 +15,8 @@ let package = Package(
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: ["VerificationPolicies"], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
-                exclude: ["SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "BrowserLocaleScript.swift", "Demo", "PhoneSigner"],
-                sources: ["BrowserNavigationPolicy.swift", "SavedCardIdentityStore.swift", "NFCSigningIdentity.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift"]),
+                exclude: ["SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
+                sources: ["BrowserNavigationPolicy.swift", "SavedCardIdentityStore.swift", "NFCSigningIdentity.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift", "BrowserLocaleScript.swift"]),
         .target(name: "DemoModePolicy", path: "Apps/Shared/Services/Demo",
                 exclude: ["ProtectionPreview.swift", "ScenarioDocumentSigner.swift", "DemoScenarioState.swift", "GatedCardTransport.swift", "DemoDocumentSigner.swift", "DemoDocumentVerifier.swift", "DemoServiceProviding.swift", "DemoServices.swift", "ScreenshotFixtures.swift"], sources: ["DemoHardwareGate.swift", "DemoDocumentProviding.swift", "DemoDocumentFiles.swift", "DemoNotices.swift"]),
         .testTarget(name: "DemoModePolicyTests", dependencies: ["DemoModePolicy"], path: "Tests/DemoModePolicyTests"),
@@ -27,6 +27,14 @@ let package = Package(
                 exclude: ["main.swift", "md.esemnbun.reader-watcher.plist", "StoreInfo.plist", "README.md", "ReaderWatcher.entitlements"], sources: ["InsertionPolicy.swift"]),
         .testTarget(name: "ReaderInsertionPolicyTests", dependencies: ["ReaderInsertionPolicy"], path: "Tests/ReaderInsertionPolicyTests"),
         .target(name: "MainWindowPolicy", path: "Apps/macOS/WindowPolicy"),
+        // The bridge's name on networks whose router drops it: the built-in browser's own route (both apps) and
+        // the Mac's notice for other browsers.
+        .target(name: "BridgeNameRouting", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
+                path: "Apps/Shared/Services/BridgeName"),
+        .target(name: "BridgeNameNotice", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
+                path: "Apps/macOS/BridgeName"),
+        .testTarget(name: "BridgeNameTests", dependencies: ["BridgeNameRouting", "BridgeNameNotice", .product(name: "MoldSignKit", package: "MoldSignKit")],
+                    path: "Tests/BridgeNameTests"),
         // iOS logic that runs on any Apple platform: share-extension inbox and the NFC bridge transport.
         .target(name: "MobileServices", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
                 path: "Apps/iOS",

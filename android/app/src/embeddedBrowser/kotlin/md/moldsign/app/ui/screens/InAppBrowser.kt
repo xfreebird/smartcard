@@ -36,15 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import md.moldsign.app.R
 import md.moldsign.app.application.BookmarkUrl
+import md.moldsign.app.infrastructure.DesktopBrowserMode
+import md.moldsign.app.infrastructure.DesktopLoginPolicy
 import md.moldsign.app.infrastructure.PortalBrowserProxy
 import java.util.Locale
 
-private const val DESKTOP_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-private val desktopLoginHosts = setOf("mpass.gov.md", "testmpass.gov.md", "mpass.staging.egov.md")
-
 /** Used to explain the ID-login behavior while the authentication service is visible. */
 private fun needsDesktopLogin(url: String): Boolean =
-    Uri.parse(url).host?.lowercase(Locale.ROOT) in desktopLoginHosts
+    Uri.parse(url).host?.lowercase(Locale.ROOT) in DesktopLoginPolicy.hosts
 
 @Composable
 internal fun InAppBrowser(
@@ -71,7 +70,12 @@ internal fun InAppBrowser(
     // Match app resource selection, including Romanian as the unqualified fallback.
     val language = (0 until locales.size()).asSequence().mapNotNull { locales[it]?.language }
         .firstOrNull { it in setOf("ro", "en", "ru") } ?: "ro"
-    val languageHeaders = remember(language) { mapOf("Accept-Language" to language) }
+    // A web view that already speaks the app's language sends its own header on every request; an extra one on
+    // the first request only would make that request differ from the rest.
+    val languageHeaders = remember(language) {
+        val own = android.os.LocaleList.getDefault().takeIf { !it.isEmpty }?.get(0)?.language
+        if (own == language) emptyMap() else mapOf("Accept-Language" to language)
+    }
     var address by rememberSaveable { mutableStateOf(initialUrl) }
     var title by remember { mutableStateOf<String?>(null) }
     var lastNavigation by remember { mutableIntStateOf(navigationRevision) }
@@ -87,6 +91,9 @@ internal fun InAppBrowser(
     var loadFailed by remember { mutableStateOf(false) }
     var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val uploadView = remember { arrayOfNulls<WebView>(1) }
+    // Set by the current web view: the person went somewhere themselves, so a desktop page still on its way
+    // is given up and the web view is itself again (DesktopLoginPolicy).
+    val startOver = remember { arrayOfNulls<() -> Unit>(1) }
     val pageGeneration = remember { intArrayOf(0) }
     val uploadGeneration = remember { intArrayOf(-1) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -116,11 +123,27 @@ internal fun InAppBrowser(
         val localeReloads = mutableSetOf<String>()
 
         WebView(context).apply {
-            // WebView has no pre-request callback for POST navigation. Set this before the first
-            // request so MPASS receives it on redirects and form submissions without replaying POSTs.
-            settings.userAgentString = DESKTOP_USER_AGENT
+            // The web view stays what it is; only MPass's list of sign-in methods is asked for as a desktop page.
+            val desktopMode = DesktopBrowserMode(settings)
+            val loginPolicy = DesktopLoginPolicy()
+            fun follow(view: WebView, step: DesktopLoginPolicy.Step) {
+                when (step) {
+                    is DesktopLoginPolicy.Step.RequestDesktop -> {
+                        desktopMode.enter()
+                        // A GET of the same address in place of the page: Back then skips the posted page.
+                        view.evaluateJavascript("location.replace(${org.json.JSONObject.quote(step.url)})", null)
+                    }
+                    DesktopLoginPolicy.Step.RestoreStock -> desktopMode.leave()
+                    DesktopLoginPolicy.Step.None -> {}
+                }
+            }
+            startOver[0] = { follow(this, loginPolicy.userNavigated()) }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Cloudflare's human check runs in a frame of its own site and needs its cookies there: without
+            // this the check takes the answer and asks again (its guide for Android web views says the same).
+            // The phone's own browser allows these cookies too.
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             if (supportsDocumentStart) {
                 WebViewCompat.addDocumentStartJavaScript(this, localeScript, setOf("*"))
             }
@@ -181,6 +204,7 @@ internal fun InAppBrowser(
                 }
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     if (uploadView[0] !== view) return
+                    loginPolicy.started(url)
                     pageGeneration[0]++
                     desktopLogin = needsDesktopLogin(url)
                     loadFailed = false
@@ -201,6 +225,7 @@ internal fun InAppBrowser(
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     if (uploadView[0] !== view) return
+                    follow(view, loginPolicy.finished(url))
                     if (!supportsDocumentStart) {
                         // Old WebView providers lack document-start scripts. Seed MSign's
                         // persisted locale, then reload at most once per URL in this session.
@@ -228,19 +253,21 @@ internal fun InAppBrowser(
             fileCallback?.onReceiveValue(null)
             fileCallback = null
             webView.stopLoading()
-            if (uploadView[0] === webView) uploadView[0] = null
+            if (uploadView[0] === webView) { uploadView[0] = null; startOver[0] = null }
             webView.destroy()
         }
     }
-    BackHandler { if (webView.canGoBack()) webView.goBack() else onClose() }
+    BackHandler { if (webView.canGoBack()) { startOver[0]?.invoke(); webView.goBack() } else onClose() }
     LaunchedEffect(navigationRevision, webView) {
         if (lastNavigation != navigationRevision) {
             lastNavigation = navigationRevision
+            startOver[0]?.invoke()
             webView.loadUrl(initialUrl, languageHeaders)
         }
     }
     fun resetBrowsingData() {
         clearingData = true
+        startOver[0]?.invoke()
         webView.stopLoading()
         fileCallback?.onReceiveValue(null)
         fileCallback = null
@@ -311,6 +338,7 @@ internal fun InAppBrowser(
     LaunchedEffect(authSelection, webView) {
         if (displayedSelection != authSelection) {
             displayedSelection = authSelection
+            startOver[0]?.invoke()
             webView.url?.takeIf { BookmarkUrl.normalize(it) != null }?.let { webView.loadUrl(it, languageHeaders) }
         }
     }
@@ -329,9 +357,9 @@ internal fun InAppBrowser(
             AndroidView(factory = { webView }, modifier = Modifier.fillMaxWidth().weight(1f))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            IconButton(onClick = { webView.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.browser_back)) }
-            IconButton(onClick = { webView.goForward() }, enabled = canForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.browser_forward)) }
-            IconButton(onClick = { webView.reload() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.browser_reload)) }
+            IconButton(onClick = { startOver[0]?.invoke(); webView.goBack() }, enabled = canBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.browser_back)) }
+            IconButton(onClick = { startOver[0]?.invoke(); webView.goForward() }, enabled = canForward) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.browser_forward)) }
+            IconButton(onClick = { startOver[0]?.invoke(); webView.reload() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.browser_reload)) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onClose) { Text(stringResource(R.string.browser_home)) }
         }

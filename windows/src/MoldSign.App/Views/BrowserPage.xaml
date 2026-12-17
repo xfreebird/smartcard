@@ -31,8 +31,10 @@
             </Button>
         </Grid>
         <InfoBar x:Name="Notice" Grid.Row="1" IsClosable="True" Severity="Error"/>
-        <ScrollViewer x:Name="Launcher" Grid.Row="2">
-            <StackPanel Spacing="14" MaxWidth="840" HorizontalAlignment="Stretch" Padding="0,4">
+        <!-- The width limit sits on the scroll viewer, as on the Settings page: the same limit on its content was
+             placed off-centre in a wide window, with the right column of bookmarks cut off (WIN-14). -->
+        <ScrollViewer x:Name="Launcher" Grid.Row="2" MaxWidth="840" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="14" Padding="0,4">
                 <SelectorBar x:Name="Destination" HorizontalAlignment="Left" AutomationProperties.AutomationId="BrowserDestination">
                     <SelectorBarItem x:Name="Embedded" AutomationProperties.AutomationId="BrowserEmbedded" IsSelected="True"/>
                     <SelectorBarItem x:Name="External" AutomationProperties.AutomationId="BrowserExternal"/>

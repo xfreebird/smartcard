@@ -13,6 +13,13 @@ import MoldSignKit
 final class BridgeNameWatch {
     static let shared = BridgeNameWatch()
 
+    /// Tests answer for the network; the app asks the system resolver.
+    init(resolver: @escaping BridgeNameCheck.Resolver = BridgeNameCheck.systemResolver) {
+        self.resolver = resolver
+    }
+
+    @ObservationIgnored private let resolver: BridgeNameCheck.Resolver
+
     /// The bridge runs and this network does not lead its name to this Mac.
     private(set) var blocked = false
     private(set) var checking = false
@@ -53,8 +60,8 @@ final class BridgeNameWatch {
         run += 1
         let current = run
         checking = true
-        Task.detached(priority: .utility) {
-            let result = BridgeNameCheck.run()
+        Task.detached(priority: .utility) { [resolver] in
+            let result = BridgeNameCheck.run(resolver: resolver)
             await MainActor.run {
                 guard current == self.run else { return }
                 self.checking = false

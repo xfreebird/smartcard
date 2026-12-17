@@ -110,6 +110,15 @@ in a real WebView and asks the bridge by name, first without the relay as the co
 adb shell am instrument -w -r -e suite bridge-name md.esemnbun.app.test/md.moldsign.app.FileProtectionInstrumentation
 ```
 
+The in-app browser is otherwise a plain phone web view (AND-18): sites with a human check refuse one that claims
+to be a desktop browser. Only MPass's list of sign-in methods is asked for as a desktop page, because MPass lists
+the identity card for desktop browsers only (`DesktopLoginPolicy`, `DesktopBrowserMode`). The on-device suite
+checks in a real WebView that the mode tells one story while on and leaves the web view as it was:
+
+```bash
+adb shell am instrument -w -r -e suite browser-identity md.esemnbun.app.test/md.moldsign.app.FileProtectionInstrumentation
+```
+
 The normal `test-journeys.sh` batch requires the `edge-to-edge` instrumentation suite, including
 light/dark system icon appearance, full-window content, safe control bounds and PIN/IME actions.
 For the larger local matrix, install the current Debug app and Android-test APK on a dedicated

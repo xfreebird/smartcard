@@ -9,8 +9,11 @@ import WebKit
 final class BridgeNameRoute {
     static let shared = BridgeNameRoute()
 
+    /// Where the proxies go: the store every built-in browser page uses. Tests record them instead.
+    var install: ([ProxyConfiguration]) -> Void = { WKWebsiteDataStore.default().proxyConfigurations = $0 }
+
     private var relay = BridgeNameRelay()
-    private var port: UInt16?
+    private(set) var port: UInt16?
     private var starting = false
     private var generation = 0
 
@@ -65,6 +68,6 @@ final class BridgeNameRoute {
             proxy.allowFailover = true
             proxies.insert(proxy, at: 0)
         }
-        WKWebsiteDataStore.default().proxyConfigurations = proxies
+        install(proxies)
     }
 }

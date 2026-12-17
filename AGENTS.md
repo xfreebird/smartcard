@@ -349,8 +349,14 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   exception list or `127.0.0.1 localhost.cts.md` in the hosts file (Android: Private DNS); the apps check the system
   resolver and say so (`BridgeNameCheck` in each core; MAC-24, WIN-13, LNX-16, AND-17). Debug preview of that notice:
   `MSIGN_DEMO_BRIDGE_NAME=blocked` (Mac, Windows), intent extra `capture_bridge_name=blocked` (Android).
-* Cloudflare's human check (evms.md) inside a web view needs two things left alone: the `about:srcdoc` frame it builds,
-  and `navigator.language` inside its own frame. The language script therefore runs in the top page only (MAC-25).
+* Cloudflare's human check (evms.md) inside a web view: leave alone the `about:srcdoc` frame it builds and
+  `navigator.language` inside its own frame (the language script runs in the top page only, and not at all where the
+  browser already says the app's language: MAC-25). On Android the web view must also stay a plain phone web view
+  with third-party cookies allowed: a desktop user agent there makes the check take the answer and ask again without
+  end, however consistent the client hints are. Only MPass's list of sign-in methods is asked for as a desktop page,
+  after the portal's POST has loaded it (`DesktopLoginPolicy`, AND-18); MPass decides that list on the server by user
+  agent. To tell an app fault from an emulator fault, open the site in Chrome on the same emulator. The box is ticked
+  by a person, never by automation.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 
