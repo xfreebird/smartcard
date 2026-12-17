@@ -48,7 +48,7 @@ Read back on 17 December 2026 around 22:15 UTC.
 | --- | --- |
 | App Store (iOS) | 0.2.19 (222) `WAITING_FOR_REVIEW`, submission `5c396a90-ff13-49c1-9ed0-6343f1665f38`, released after approval. What's New set for en-US, ro, ru. 0.2.18 was live with no open submission before |
 | Mac App Store | 0.2.19 (222) `WAITING_FOR_REVIEW`, submission `4472af20-3263-4dd9-9067-4cc31cad0962`, released after approval. What's New set for en-GB, en-US, ro, ru. 0.2.18 was live with no open submission before |
-| Google Play | Production holds 0.2.19 (1793624708), release status `completed`, notes in en-US, ro-RO and ru-RU. Google's review and the availability to users are not visible through the API |
+| Google Play | Production holds 0.2.19 (1793624708), release status `completed`, notes in en-US, ro-RO and ru-RU. In Google's review (Console, submission 25); 0.2.18 stays published until it passes |
 | Microsoft Store | Pending submission `1152921505702752009` with `eSemnBun-0.2.19-x64.msix`, version 1.2.222.0, status `PreProcessing`, published immediately after certification. 0.2.18 stays published until then |
 | Huawei AppGallery | In review: state 5 for 1793624708 (0.2.19, AppGallery edition), with 0.2.15 (1793624705) still on the shelf. It replaced the 0.2.18 build, whose review was cancelled at the owner's request |
 
@@ -61,5 +61,5 @@ Read back on 17 December 2026 around 22:15 UTC.
 
 - Review outcomes: Apple (iOS and macOS), Microsoft certification, Huawei, and Google's own review of the production release.
 - Huawei's note on 0.2.17 asked for the privacy tag configuration, which is filled in AppGallery Connect and is not visible through the publishing API. If it is still missing, this review can end the same way.
-- Google Play: the production commit was made without the "do not send for review" flag and Google accepted it; a later probe showed Google refuses that flag for this app, so nothing is held back for a manual send. Whether Google is still reviewing 0.2.19 is not visible through the API.
+- Google Play: the Console's Submission activity lists submission 25 (Production) as sent on 17 December at 22:05 UTC, the time of the publishing run, with status In review, and Publishing overview lists production 0.2.19 (1793624708) under "Changes in review" with nothing waiting to be sent. The Console home page showed "Changes not yet sent for review" for the app at the same time; that label was not backed by either page.
 - A whole sign-in with a card through MPass in the Android browser was not run (AND-18); the phone signer's acceptance on devices (PS-07) is open as before.
