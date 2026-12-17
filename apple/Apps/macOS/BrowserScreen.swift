@@ -555,7 +555,7 @@ final class MacPortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDo
         guard let target = action.request.url else { decisionHandler(.cancel); return }
         let internalDocument = target.scheme == "blob" ||
             (target.scheme == "data" && action.shouldPerformDownload)
-        if !Self.isWebURL(target) && target.absoluteString != "about:blank" && !internalDocument {
+        if !Self.isWebURL(target) && !BrowserNavigationPolicy.isPageInternalDocument(target) && !internalDocument {
             // External application links require an explicit user click; redirected schemes never launch apps.
             if action.navigationType == .linkActivated,
                ["mailto", "tel"].contains(target.scheme?.lowercased() ?? "") {
