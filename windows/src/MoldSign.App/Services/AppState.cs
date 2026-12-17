@@ -57,6 +57,7 @@ public sealed class AppState : INotifyPropertyChanged
     private string _lightLabel = "";
     private bool _bridgeEnabled;
     private string _bridgeStatus = "";
+    private bool _bridgeNameBlocked;
 
     private DateTimeOffset _recentsClearedAt = DateTimeOffset.MinValue;
 
@@ -228,7 +229,31 @@ public sealed class AppState : INotifyPropertyChanged
 
     public bool BridgeEnabled { get => _bridgeEnabled; set => Set(ref _bridgeEnabled, value); }
 
-    public string BridgeStatus { get => _bridgeStatus; set => Set(ref _bridgeStatus, value); }
+    public string BridgeStatus
+    {
+        get => _bridgeStatus;
+        set { Set(ref _bridgeStatus, value); Raise(nameof(BridgeSummary)); }
+    }
+
+    /// <summary>
+    /// The bridge runs, and this network does not lead its name to this computer (WIN-13): a site opened in
+    /// Edge, Chrome or Firefox finds no card. The usual cause is DNS Rebind Protection in the router.
+    /// </summary>
+    public bool BridgeNameBlocked
+    {
+        get => _bridgeNameBlocked;
+        set
+        {
+            if (_bridgeNameBlocked == value) return;
+            _bridgeNameBlocked = value;
+            Raise(nameof(BridgeNameBlocked)); Raise(nameof(BridgeNameVisibility)); Raise(nameof(BridgeSummary));
+        }
+    }
+
+    public Visibility BridgeNameVisibility => _bridgeNameBlocked ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>One line for the tray: the problem browsers have here, or else the connection's state.</summary>
+    public string BridgeSummary => _bridgeNameBlocked ? Loc.Get("BridgeName_Blocked") : _bridgeStatus;
 
     public bool IsDemo => _isDemo;
     public bool DemoBannerVisible => _isDemo && !DemoMode.ScreenshotCapture;
@@ -238,7 +263,7 @@ public sealed class AppState : INotifyPropertyChanged
     {
         _wallet.Apply([]); _busy = false; _step = null; _isDemo = demo;
         Activity.Clear(); SignedDocuments.Clear(); RecentDocuments.Clear(); _recentsClearedAt = DateTimeOffset.MinValue;
-        BridgeEnabled = false; BridgeStatus = "";
+        BridgeEnabled = false; BridgeStatus = ""; BridgeNameBlocked = false;
         Refresh(); Raise(nameof(IsDemo)); Raise(nameof(DemoBannerVisible)); Raise(nameof(DemoVisibility));
     }
 

@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 
 // AdwAlertDialog-based sheets (docs/10 §4.3): PIN, browser consent, stored-PIN confirmation.
 // Each completion runs exactly once, on the main thread.
@@ -143,6 +144,33 @@ func presentConfirmDialog(parent: Widget, heading: String, body: String, action:
     adw_alert_dialog_set_default_response(dialog.cast(), defaultApprove ? "ok" : "cancel")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     onResponse(dialog) { completion($0 == "ok") }
+    adw_dialog_present(dialog, parent)
+}
+
+// MARK: - Browsers cannot find the bridge by name (LNX-16)
+
+/// What the banner's "How to fix it" opens: the cause (DNS Rebind Protection in the router) and the changes
+/// that help. `say` shows a short message in the window after "Check again".
+func presentBridgeNameHelp(parent: Widget, controller: AppController, say: @escaping (String) -> Void) {
+    let body = [L10n.text(.bridge_name_explanation), L10n.text(.bridge_name_fix_router),
+                L10n.text(.bridge_name_fix_hosts) + "\n" + BridgeNameCheck.hostsLine].joined(separator: "\n\n")
+    let dialog = alert(heading: L10n.text(.bridge_name_blocked), body: body)
+    gtk_widget_set_name(dialog.widget, "bridge-name-help")
+    addResponse(dialog, "close", L10n.text(.ui_close))
+    addResponse(dialog, "copy", L10n.text(.bridge_name_copy_line))
+    addResponse(dialog, "check", L10n.text(.bridge_name_check_again), ADW_RESPONSE_SUGGESTED)
+    adw_alert_dialog_set_default_response(dialog.cast(), "check")
+    adw_alert_dialog_set_close_response(dialog.cast(), "close")
+    onResponse(dialog) { response in
+        switch response {
+        case "copy": copyToClipboard(BridgeNameCheck.hostsLine)
+        case "check":
+            controller.checkBridgeName { blocked in
+                say(L10n.text(blocked ? .bridge_name_blocked : .bridge_name_fixed))
+            }
+        default: break
+        }
+    }
     adw_dialog_present(dialog, parent)
 }
 
@@ -377,7 +405,8 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_switch_row_set_active(tokens.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
         adw_switch_row_set_active(bridgeRow.opaque, controller.settings.bridgeEnabled ? 1 : 0)
         adw_switch_row_set_active(legacy.opaque, controller.settings.legacyDesktopClientEnabled ? 1 : 0)
-        adw_action_row_set_subtitle(bridgeRow.cast(), escapeMarkup(controller.bridgeState.description))
+        let nameBlocked = controller.bridgeState == .running && controller.bridgeNameBlocked
+        adw_action_row_set_subtitle(bridgeRow.cast(), escapeMarkup(nameBlocked ? L10n.text(.bridge_name_blocked) : controller.bridgeState.description))
         setVisible(retry, controller.settings.bridgeEnabled && controller.bridgeState != .running)
         adw_switch_row_set_active(backgroundRow.opaque, controller.settings.runInBackground ? 1 : 0)
         adw_switch_row_set_active(login.opaque, controller.settings.launchAtLogin ? 1 : 0)

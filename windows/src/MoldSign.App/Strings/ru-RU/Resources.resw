@@ -513,4 +513,12 @@ eSemnBun</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB-токены (экспериментально)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Подписание USB-токенами пока недоступно.</value></data>
+  <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection в роутере блокирует браузеры</value></data>
+  <data name="BridgeName_Explanation" xml:space="preserve"><value>Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже.</value></data>
+  <data name="BridgeName_FixRouter" xml:space="preserve"><value>В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения.</value></data>
+  <data name="BridgeName_FixHosts" xml:space="preserve"><value>Или добавьте эту строку в файл C:\Windows\System32\drivers\etc\hosts (откройте Блокнот от имени администратора):</value></data>
+  <data name="BridgeName_FixBrowser" xml:space="preserve"><value>Или откройте сайт в разделе «Браузер» этого приложения: он не зависит от роутера.</value></data>
+  <data name="BridgeName_CopyLine" xml:space="preserve"><value>Скопировать строку</value></data>
+  <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Проверить снова</value></data>
+  <data name="BridgeName_HowToFix" xml:space="preserve"><value>Как исправить</value></data>
 </root>

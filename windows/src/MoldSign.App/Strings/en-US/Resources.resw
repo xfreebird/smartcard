@@ -513,4 +513,12 @@ eSemnBun</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB tokens (experimental)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. Signing with USB tokens is not available yet.</value></data>
+  <data name="BridgeName_Blocked" xml:space="preserve"><value>The router’s DNS Rebind Protection blocks browsers</value></data>
+  <data name="BridgeName_Explanation" xml:space="preserve"><value>Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.</value></data>
+  <data name="BridgeName_FixRouter" xml:space="preserve"><value>In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.</value></data>
+  <data name="BridgeName_FixHosts" xml:space="preserve"><value>Or add this line to the file C:\Windows\System32\drivers\etc\hosts (open Notepad as administrator):</value></data>
+  <data name="BridgeName_FixBrowser" xml:space="preserve"><value>Or open the site in the Browser section of this app: it does not depend on the router.</value></data>
+  <data name="BridgeName_CopyLine" xml:space="preserve"><value>Copy the line</value></data>
+  <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="BridgeName_HowToFix" xml:space="preserve"><value>How to fix it</value></data>
 </root>

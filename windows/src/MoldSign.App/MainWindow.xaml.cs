@@ -65,6 +65,8 @@ public sealed partial class MainWindow : Window
         {
             Nav.SelectedItem = Nav.SettingsItem;
             Navigate(typeof(SettingsPage));
+            // Already on the page: a new page would have taken the requested category itself.
+            (ContentFrame.Content as SettingsPage)?.ShowRequestedCategory();
             return;
         }
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())

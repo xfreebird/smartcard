@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +82,14 @@ fun BrowserScreen(vm: MainViewModel) {
     var starting by rememberSaveable { mutableStateOf(false) }
     var timeout by rememberSaveable { mutableStateOf(false) }
     var externalError by remember { mutableStateOf(false) }
+    val nameBlocked by vm.bridgeNameBlocked.collectAsStateWithLifecycle()
+    // The phone's browser finds the bridge by a name some routers hide (AND-17). Asked whenever the screen comes
+    // forward, since the network may be another one. Captures show fictional data, never this network's answer.
+    val nameFixture = if (DemoMode.screenshotCapture(intent)) intent?.getStringExtra("capture_bridge_name") == "blocked" else null
+    LifecycleResumeEffect(external, embedded == null) {
+        if (external || embedded == null) vm.checkBridgeName(nameFixture)
+        onPauseOrDispose {}
+    }
 
     fun open(url: String, inExternal: Boolean) {
         externalError = false
@@ -200,6 +210,9 @@ fun BrowserScreen(vm: MainViewModel) {
                     },
                 )
                 if (externalError) Text(stringResource(R.string.browser_external_unavailable), color = MaterialTheme.colorScheme.error)
+                if (nameBlocked && (external || embedded == null) && !vm.demoMode) {
+                    BridgeNameNotice(offersInApp = embedded != null, onCheck = { vm.checkBridgeName(nameFixture) })
+                }
                 Text(stringResource(R.string.browser_bookmarks), style = MaterialTheme.typography.titleMedium)
                 if (bookmarks.isEmpty()) Text(stringResource(R.string.browser_bookmark_empty))
                 bookmarks.chunked(2).forEach { pair ->
@@ -222,6 +235,26 @@ fun BrowserScreen(vm: MainViewModel) {
                     }
                 }
                 md.moldsign.app.ui.features.GovernmentDisclosureLink()
+            }
+        }
+    }
+}
+
+/** This network does not answer the bridge's name: what that means for the phone's browser and what to change (AND-17). */
+@Composable
+private fun BridgeNameNotice(offersInApp: Boolean, onCheck: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth().testTag("browser.bridgeName")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.bridge_name_blocked), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(R.string.bridge_name_explanation), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.bridge_name_fix_router), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.bridge_name_fix_private_dns), style = MaterialTheme.typography.bodyMedium)
+            if (offersInApp) Text(stringResource(R.string.bridge_name_fix_browser), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onCheck, modifier = Modifier.testTag("browser.bridgeName.check")) {
+                Text(stringResource(R.string.bridge_name_check_again))
             }
         }
     }

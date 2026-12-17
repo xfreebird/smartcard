@@ -657,6 +657,14 @@ enum L10n {
         case token_experimental_title
         case token_experimental_detail
         case token_recognized_unsupported
+        case bridge_name_blocked
+        case bridge_name_explanation
+        case bridge_name_fix_router
+        case bridge_name_fix_hosts
+        case bridge_name_fix_browser
+        case bridge_name_copy_line
+        case bridge_name_check_again
+        case bridge_name_how_to_fix
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

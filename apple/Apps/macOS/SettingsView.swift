@@ -5,11 +5,16 @@ import MoldSignKit
 /// docs/10 §4.2 Settings (MAC-09).
 struct SettingsView: View {
     var body: some View {
-        TabView {
+        @Bindable var selection = SettingsSelection.shared
+        TabView(selection: $selection.tab) {
             GeneralSettings().tabItem { Label(L10n.text(.ui_general), systemImage: "gearshape") }
+                .tag(SettingsSelection.Tab.general)
             SavedCardPINsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "key") }
+                .tag(SettingsSelection.Tab.pins)
             BridgeSettings().tabItem { Label(L10n.text(.ui_browser_connection), systemImage: "globe") }
+                .tag(SettingsSelection.Tab.browser)
             AboutContent().tabItem { Label(L10n.text(.about_app_title), systemImage: "info.circle") }
+                .tag(SettingsSelection.Tab.about)
         }
         .frame(width: 560, height: 480)
         .background(WindowReader { WindowPresentation.shared.register($0, for: .settings) })
@@ -113,6 +118,34 @@ private struct GeneralSettings: View {
 
 }
 
+/// This network does not answer the bridge's name: what that means and what to change (MAC-24).
+private struct BridgeNameNotice: View {
+    var body: some View {
+        let watch = BridgeNameWatch.shared
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L10n.text(.bridge_name_blocked), systemImage: "exclamationmark.triangle.fill")
+                .font(.headline).foregroundStyle(Theme.warning)
+            Text(L10n.text(.bridge_name_explanation)).fixedSize(horizontal: false, vertical: true)
+            Text(L10n.text(.bridge_name_fix_router)).fixedSize(horizontal: false, vertical: true)
+            Text(L10n.text(.bridge_name_fix_hosts)).fixedSize(horizontal: false, vertical: true)
+            Text(BridgeNameCheck.hostsLine).font(.callout.monospaced()).textSelection(.enabled)
+                .accessibilityIdentifier("settings.browser.name.line")
+            Text(L10n.text(.bridge_name_fix_browser)).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(L10n.text(.bridge_name_copy_line)) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(BridgeNameCheck.hostsLine, forType: .string)
+                }
+                Button(L10n.text(.bridge_name_check_again)) { watch.check() }.disabled(watch.checking)
+                if watch.checking { ProgressView().controlSize(.small) }
+            }
+        }
+        .font(.callout)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings.browser.name")
+    }
+}
+
 private struct BridgeSettings: View {
     @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var browserStamps = false
     @AppStorage("legacyDesktopClientEnabled", store: AppPreferencesStore.defaults) private var legacyDesktop = false
@@ -145,6 +178,9 @@ private struct BridgeSettings: View {
                 Text(L10n.text(.vendor_other_conflict)).font(.caption).foregroundStyle(Theme.warning)
                 Button(L10n.text(.vendor_retry)) { retryBridge() }
                 #endif
+            }
+            if model.bridgeState == .running, BridgeNameWatch.shared.blocked {
+                Section { BridgeNameNotice() }
             }
             Section {
                 SettingsDisclosure(title: .ui_technical_details) {

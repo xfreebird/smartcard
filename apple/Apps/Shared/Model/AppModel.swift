@@ -804,6 +804,12 @@ final class AppModel {
         let selected = ProcessInfo.processInfo.environment["MSIGN_DEMO_SELECTED"].flatMap(Int.init) ?? 0
         selectedReaderName = cards.isEmpty ? nil : cards[min(max(selected, 0), cards.count - 1)].reader
         bridgeState = fixtureMode && AppDistribution.browserBridge ? .running : .stopped
+        #if os(macOS) && DEBUG
+        if fixtureMode, ProcessInfo.processInfo.environment["MSIGN_DEMO_BRIDGE_NAME"] == "blocked" {
+            BridgeNameWatch.shared.showFixture(blocked: true)
+            SettingsSelection.shared.tab = .browser
+        }
+        #endif
         recomputeStatus()
         if isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_DEMO_SHARED_PINS"] == "1" {
             // Fictional accounts only; exercises disconnected card management without Keychain access.
@@ -1387,6 +1393,9 @@ final class AppModel {
             try server.start(requireHTTPS: true)
             bridgeState = .running
             self.server = server
+            #if os(macOS)
+            BridgeNameWatch.shared.start()
+            #endif
         } catch {
             bridgeState = MoldSignServer.isAddressInUse(error) ? .portBusy : .failed(error.localizedDescription)
             if bridgeState == .portBusy { scheduleBridgeRecovery() }
@@ -1440,6 +1449,9 @@ final class AppModel {
         server?.stop()
         server = nil
         bridgeState = .stopped
+        #if os(macOS)
+        BridgeNameWatch.shared.stop()
+        #endif
     }
 
     /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.

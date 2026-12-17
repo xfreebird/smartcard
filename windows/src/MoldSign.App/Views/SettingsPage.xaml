@@ -141,6 +141,31 @@
                 IsOn="{x:Bind State.BridgeEnabled, Mode=OneWay}"
                 Toggled="OnBridgeToggled" />
             <TextBlock Style="{StaticResource MsCaptionTextStyle}" Text="{x:Bind State.BridgeStatus, Mode=OneWay}" />
+            <!-- Browsers cannot find the bridge by its name on this network (WIN-13) -->
+            <InfoBar
+                x:Name="BridgeNameNotice"
+                AutomationProperties.AutomationId="BridgeNameNotice"
+                IsClosable="False"
+                IsOpen="{x:Bind State.BridgeNameBlocked, Mode=OneWay}"
+                Severity="Warning">
+                <InfoBar.Content>
+                    <StackPanel Margin="0,0,16,16" Spacing="8">
+                        <TextBlock x:Name="BridgeNameExplanation" TextWrapping="Wrap" />
+                        <TextBlock x:Name="BridgeNameFixRouter" TextWrapping="Wrap" />
+                        <TextBlock x:Name="BridgeNameFixHosts" TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="BridgeNameLine"
+                            AutomationProperties.AutomationId="BridgeNameLine"
+                            FontFamily="Consolas"
+                            IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="BridgeNameFixBrowser" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="BridgeNameCopyButton" AutomationProperties.AutomationId="BridgeNameCopy" Click="OnBridgeNameCopyClick" />
+                            <Button x:Name="BridgeNameCheckButton" AutomationProperties.AutomationId="BridgeNameCheck" Click="OnBridgeNameCheckClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </InfoBar.Content>
+            </InfoBar>
             <ToggleSwitch x:Name="BrowserStampsToggle" Toggled="OnBrowserStampsToggled" />
             <TextBlock x:Name="StampBatchHint" TextWrapping="Wrap" />
             <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">

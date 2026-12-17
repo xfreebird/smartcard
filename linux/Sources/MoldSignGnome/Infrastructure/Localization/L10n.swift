@@ -511,6 +511,15 @@ enum L10n {
         case token_experimental_title
         case token_experimental_detail
         case token_recognized_unsupported
+        case bridge_name_blocked
+        case bridge_name_explanation
+        case bridge_name_fix_router
+        case bridge_name_fix_hosts
+        case bridge_name_copy_line
+        case bridge_name_check_again
+        case bridge_name_how_to_fix
+        case bridge_name_fixed
+        case ui_close
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -3059,6 +3068,51 @@ enum L10n {
     "ro": "%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.",
     "en": "%1$s recognized. Signing with USB tokens is not available yet.",
     "ru": "Обнаружен %1$s. Подписание USB-токенами пока недоступно."
+  },
+  "bridge_name_blocked": {
+    "ro": "DNS Rebind Protection din router blochează browserele",
+    "en": "The router’s DNS Rebind Protection blocks browsers",
+    "ru": "DNS Rebind Protection в роутере блокирует браузеры"
+  },
+  "bridge_name_explanation": {
+    "ro": "Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.",
+    "en": "Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.",
+    "ru": "Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже."
+  },
+  "bridge_name_fix_router": {
+    "ro": "În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.",
+    "en": "In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.",
+    "ru": "В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения."
+  },
+  "bridge_name_fix_hosts": {
+    "ro": "Sau adaugă această linie în fișierul /etc/hosts (cere drepturi de administrator):",
+    "en": "Or add this line to the file /etc/hosts (needs administrator rights):",
+    "ru": "Или добавьте эту строку в файл /etc/hosts (нужны права администратора):"
+  },
+  "bridge_name_copy_line": {
+    "ro": "Copiază linia",
+    "en": "Copy the line",
+    "ru": "Скопировать строку"
+  },
+  "bridge_name_check_again": {
+    "ro": "Verifică din nou",
+    "en": "Check again",
+    "ru": "Проверить снова"
+  },
+  "bridge_name_how_to_fix": {
+    "ro": "Cum se rezolvă",
+    "en": "How to fix it",
+    "ru": "Как исправить"
+  },
+  "bridge_name_fixed": {
+    "ro": "Browserele găsesc acum aplicația în această rețea.",
+    "en": "Browsers now find the app on this network.",
+    "ru": "Теперь браузеры находят приложение в этой сети."
+  },
+  "ui_close": {
+    "ro": "Închide",
+    "en": "Close",
+    "ru": "Закрыть"
   }
 }
 """#.utf8)

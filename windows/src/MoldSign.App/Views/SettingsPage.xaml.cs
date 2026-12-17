@@ -153,6 +153,39 @@ public sealed partial class SettingsPage : Page
         AboutDisclaimerLink.NavigateUri = new Uri(legalBase + "/terms/");
         AboutDeveloper.Text = $"{Loc.Get("about_developer")}: Nicolae Ghimbovschi";
         ResolveBridgeButton.Content = Loc.Get("Bridge_Resolve");
+        BridgeNameNotice.Title = Loc.Get("BridgeName_Blocked");
+        BridgeNameExplanation.Text = Loc.Get("BridgeName_Explanation");
+        BridgeNameFixRouter.Text = Loc.Get("BridgeName_FixRouter");
+        BridgeNameFixHosts.Text = Loc.Get("BridgeName_FixHosts");
+        BridgeNameLine.Text = BridgeNameCheck.HostsLine;
+        BridgeNameFixBrowser.Text = Loc.Get("BridgeName_FixBrowser");
+        BridgeNameCopyButton.Content = Loc.Get("BridgeName_CopyLine");
+        BridgeNameCheckButton.Content = Loc.Get("BridgeName_CheckAgain");
+        ShowRequestedCategory();
+    }
+
+    /// <summary>A category to open instead of the list when the page is shown next ("browser" from the tray).</summary>
+    public static string? RequestedCategory { get; set; }
+
+    public void ShowRequestedCategory()
+    {
+        if (RequestedCategory is not { } requested) return;
+        RequestedCategory = null;
+        ShowCategory(requested);
+    }
+
+    private void OnBridgeNameCopyClick(object sender, RoutedEventArgs e)
+    {
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetText(BridgeNameCheck.HostsLine);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+    }
+
+    private async void OnBridgeNameCheckClick(object sender, RoutedEventArgs e)
+    {
+        BridgeNameCheckButton.IsEnabled = false;
+        try { await App.Current.Services.CheckBridgeNameAsync(); }
+        finally { BridgeNameCheckButton.IsEnabled = true; }
     }
 
 

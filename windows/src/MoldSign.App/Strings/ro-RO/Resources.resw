@@ -513,4 +513,12 @@ eSemnBun</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Token-uri USB (experimental)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>Token USB recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</value></data>
+  <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection din router blochează browserele</value></data>
+  <data name="BridgeName_Explanation" xml:space="preserve"><value>Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.</value></data>
+  <data name="BridgeName_FixRouter" xml:space="preserve"><value>În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.</value></data>
+  <data name="BridgeName_FixHosts" xml:space="preserve"><value>Sau adaugă această linie în fișierul C:\Windows\System32\drivers\etc\hosts (deschide Notepad ca administrator):</value></data>
+  <data name="BridgeName_FixBrowser" xml:space="preserve"><value>Sau deschide site-ul în secțiunea Browser a acestei aplicații: ea nu depinde de router.</value></data>
+  <data name="BridgeName_CopyLine" xml:space="preserve"><value>Copiază linia</value></data>
+  <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Verifică din nou</value></data>
+  <data name="BridgeName_HowToFix" xml:space="preserve"><value>Cum se rezolvă</value></data>
 </root>

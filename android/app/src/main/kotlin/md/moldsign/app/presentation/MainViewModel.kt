@@ -274,6 +274,27 @@ class MainViewModel @JvmOverloads constructor(
         set(value) { container.experimentalTokens = value }
     val bridgeRunning = BridgeService.running
     val bridgeStartupFailed = BridgeService.startupFailed
+
+    private val _bridgeNameBlocked = MutableStateFlow(false)
+    /**
+     * This network does not lead the bridge's name to this phone (AND-17): a site opened in the phone's browser
+     * finds no card. The usual cause is DNS Rebind Protection in the router. The in-app browser is not affected.
+     */
+    val bridgeNameBlocked: StateFlow<Boolean> = _bridgeNameBlocked.asStateFlow()
+    private var bridgeNameCheck: kotlinx.coroutines.Job? = null
+
+    /** Asks the system resolver, off the main thread. [fixture]: a fictional answer for captures, without a lookup. */
+    fun checkBridgeName(fixture: Boolean? = null) {
+        bridgeNameCheck?.cancel()
+        if (demoMode || fixture != null) { _bridgeNameBlocked.value = fixture == true; return }
+        bridgeNameCheck = viewModelScope.launch {
+            val status = withContext(Dispatchers.IO) {
+                md.moldsign.core.BridgeNameCheck.run(md.moldsign.app.application.BridgeNameProbe.resolver)
+            }
+            // Offline says nothing about the router: no notice.
+            _bridgeNameBlocked.value = status == md.moldsign.core.BridgeNameCheck.Status.BLOCKED
+        }
+    }
     val pinVaultAvailable: Boolean get() = !demoMode && container.pinVault.isAvailable()
     val activity: StateFlow<List<ActivityEntry>> = container.activity.entries
     val savedDocuments: StateFlow<List<ActivityEntry>> = container.activity.signedDocuments

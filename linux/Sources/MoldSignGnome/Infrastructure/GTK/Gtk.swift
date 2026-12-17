@@ -87,6 +87,22 @@ func onSignal(_ instance: GPointer, _ signal: String, _ handler: @escaping (Unsa
     return connectRaw(instance, signal, unsafeBitCast(thunk, to: GCallback.self), retained(handler))
 }
 
+/// `GNetworkMonitor::network-changed` (`void (*)(GNetworkMonitor *, gboolean, gpointer)`) of the default
+/// monitor: another Wi-Fi, a cable, a VPN going up or down. The monitor lives as long as the process.
+func onNetworkChanged(_ handler: @escaping () -> Void) {
+    guard let monitor = g_network_monitor_get_default() else { return }
+    let thunk: @convention(c) (gpointer?, gboolean, gpointer?) -> Void = { _, _, data in
+        unbox(data, as: (() -> Void).self)()
+    }
+    _ = connectRaw(monitor, "network-changed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
+/// Puts text on the desktop's clipboard.
+func copyToClipboard(_ text: String) {
+    guard let display = gdk_display_get_default() else { return }
+    gdk_clipboard_set_text(gdk_display_get_clipboard(display), text)
+}
+
 /// Signals returning gboolean with no extra arguments, e.g. GtkWindow `close-request`.
 @discardableResult
 func onSignalBool(_ instance: GPointer, _ signal: String, _ handler: @escaping () -> Bool) -> gulong {

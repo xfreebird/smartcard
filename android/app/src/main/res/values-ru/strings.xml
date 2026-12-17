@@ -578,4 +578,10 @@ eSemnBun</string>
   <string name="token_experimental_title">USB-токены (экспериментально)</string>
   <string name="token_experimental_detail">Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</string>
   <string name="token_recognized_unsupported">Обнаружен %1$s. Подписание USB-токенами пока недоступно.</string>
+  <string name="bridge_name_blocked">DNS Rebind Protection в роутере блокирует браузеры</string>
+  <string name="bridge_name_explanation">Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже.</string>
+  <string name="bridge_name_fix_router">В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения.</string>
+  <string name="bridge_name_fix_private_dns">Или в настройках телефона откройте «Сеть» → «Частный DNS» и укажите провайдера, например dns.google.</string>
+  <string name="bridge_name_fix_browser">Или открывайте сайты в приложении (выберите «В приложении» выше): его браузер не зависит от роутера.</string>
+  <string name="bridge_name_check_again">Проверить снова</string>
 </resources>

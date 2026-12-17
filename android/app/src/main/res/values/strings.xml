@@ -575,4 +575,10 @@ eSemnBun</string>
   <string name="token_experimental_title">Token-uri USB (experimental)</string>
   <string name="token_experimental_detail">Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</string>
   <string name="token_recognized_unsupported">%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</string>
+  <string name="bridge_name_blocked">DNS Rebind Protection din router blochează browserele</string>
+  <string name="bridge_name_explanation">Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.</string>
+  <string name="bridge_name_fix_router">În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.</string>
+  <string name="bridge_name_fix_private_dns">Sau, în Setările telefonului, deschide Rețea → DNS privat și introdu un furnizor, de exemplu dns.google.</string>
+  <string name="bridge_name_fix_browser">Sau deschide site-urile în aplicație (alege „În aplicație” mai sus): browserul ei nu depinde de router.</string>
+  <string name="bridge_name_check_again">Verifică din nou</string>
 </resources>

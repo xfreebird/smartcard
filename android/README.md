@@ -102,6 +102,14 @@ Both Activity 1.12.3's convenience helper and Core 1.17.0's `enableEdgeToEdge` s
 deprecated color calls/`SHORT_EDGES` compatibility branch. Merely switching helpers does not
 clear that binary finding. Check the optimized DEX as well as actual runtime bounds.
 
+The in-app browser reaches the bridge by its name through a relay in the app, whatever the network answers
+for that name (AND-16, docs/04 "The bridge's name where the router drops it"). The on-device suite loads a page
+in a real WebView and asks the bridge by name, first without the relay as the control:
+
+```bash
+adb shell am instrument -w -r -e suite bridge-name md.esemnbun.app.test/md.moldsign.app.FileProtectionInstrumentation
+```
+
 The normal `test-journeys.sh` batch requires the `edge-to-edge` instrumentation suite, including
 light/dark system icon appearance, full-window content, safe control bounds and PIN/IME actions.
 For the larger local matrix, install the current Debug app and Android-test APK on a dedicated

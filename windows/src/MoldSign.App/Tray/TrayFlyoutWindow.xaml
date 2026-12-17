@@ -159,7 +159,14 @@
             <FontIcon VerticalAlignment="Center" Glyph="&#xE774;" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock x:Uid="BridgeLabel" Text="Conexiune browser" />
-                <TextBlock Style="{StaticResource MsCaptionTextStyle}" Text="{x:Bind State.BridgeStatus, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource MsCaptionTextStyle}" Text="{x:Bind State.BridgeSummary, Mode=OneWay}" TextWrapping="Wrap" />
+                <!-- The steps need room and a line to copy: they are in Settings (WIN-13) -->
+                <HyperlinkButton
+                    x:Name="BridgeNameFix"
+                    Padding="0"
+                    AutomationProperties.AutomationId="TrayBridgeNameFix"
+                    Click="OnBridgeNameFixClick"
+                    Visibility="{x:Bind State.BridgeNameVisibility, Mode=OneWay}" />
             </StackPanel>
             <ToggleSwitch
                 x:Name="BridgeToggle"

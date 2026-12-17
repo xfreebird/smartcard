@@ -20147,6 +20147,285 @@
         "en": "USB token recognized. Signing with USB tokens is not available yet.",
         "ru": "Обнаружен USB-токен. Подписание USB-токенами пока недоступно."
       }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_blocked",
+      "translations": {
+        "ro": "DNS Rebind Protection din router blochează browserele",
+        "en": "The router’s DNS Rebind Protection blocks browsers",
+        "ru": "DNS Rebind Protection в роутере блокирует браузеры"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_explanation",
+      "translations": {
+        "ro": "Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.",
+        "en": "Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.",
+        "ru": "Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_fix_router",
+      "translations": {
+        "ro": "În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.",
+        "en": "In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.",
+        "ru": "В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_fix_hosts",
+      "translations": {
+        "ro": "Sau adaugă această linie în fișierul /etc/hosts de pe acest Mac (cere parola de administrator):",
+        "en": "Or add this line to the file /etc/hosts on this Mac (needs an administrator password):",
+        "ru": "Или добавьте эту строку в файл /etc/hosts на этом Mac (нужен пароль администратора):"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_fix_browser",
+      "translations": {
+        "ro": "Sau deschide site-ul în secțiunea Browser a acestei aplicații: ea nu depinde de router.",
+        "en": "Or open the site in the Browser section of this app: it does not depend on the router.",
+        "ru": "Или откройте сайт в разделе «Браузер» этого приложения: он не зависит от роутера."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_copy_line",
+      "translations": {
+        "ro": "Copiază linia",
+        "en": "Copy the line",
+        "ru": "Скопировать строку"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_check_again",
+      "translations": {
+        "ro": "Verifică din nou",
+        "en": "Check again",
+        "ru": "Проверить снова"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_blocked",
+      "translations": {
+        "ro": "DNS Rebind Protection din router blochează browserele",
+        "en": "The router’s DNS Rebind Protection blocks browsers",
+        "ru": "DNS Rebind Protection в роутере блокирует браузеры"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_explanation",
+      "translations": {
+        "ro": "Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.",
+        "en": "Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.",
+        "ru": "Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_fix_router",
+      "translations": {
+        "ro": "În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.",
+        "en": "In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.",
+        "ru": "В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_fix_hosts",
+      "translations": {
+        "ro": "Sau adaugă această linie în fișierul /etc/hosts (cere drepturi de administrator):",
+        "en": "Or add this line to the file /etc/hosts (needs administrator rights):",
+        "ru": "Или добавьте эту строку в файл /etc/hosts (нужны права администратора):"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_copy_line",
+      "translations": {
+        "ro": "Copiază linia",
+        "en": "Copy the line",
+        "ru": "Скопировать строку"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_check_again",
+      "translations": {
+        "ro": "Verifică din nou",
+        "en": "Check again",
+        "ru": "Проверить снова"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_how_to_fix",
+      "translations": {
+        "ro": "Cum se rezolvă",
+        "en": "How to fix it",
+        "ru": "Как исправить"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "bridge_name_fixed",
+      "translations": {
+        "ro": "Browserele găsesc acum aplicația în această rețea.",
+        "en": "Browsers now find the app on this network.",
+        "ru": "Теперь браузеры находят приложение в этой сети."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_Blocked",
+      "translations": {
+        "ro": "DNS Rebind Protection din router blochează browserele",
+        "en": "The router’s DNS Rebind Protection blocks browsers",
+        "ru": "DNS Rebind Protection в роутере блокирует браузеры"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_Explanation",
+      "translations": {
+        "ro": "Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.",
+        "en": "Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.",
+        "ru": "Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_FixRouter",
+      "translations": {
+        "ro": "În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.",
+        "en": "In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.",
+        "ru": "В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_FixHosts",
+      "translations": {
+        "ro": "Sau adaugă această linie în fișierul C:\\Windows\\System32\\drivers\\etc\\hosts (deschide Notepad ca administrator):",
+        "en": "Or add this line to the file C:\\Windows\\System32\\drivers\\etc\\hosts (open Notepad as administrator):",
+        "ru": "Или добавьте эту строку в файл C:\\Windows\\System32\\drivers\\etc\\hosts (откройте Блокнот от имени администратора):"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_FixBrowser",
+      "translations": {
+        "ro": "Sau deschide site-ul în secțiunea Browser a acestei aplicații: ea nu depinde de router.",
+        "en": "Or open the site in the Browser section of this app: it does not depend on the router.",
+        "ru": "Или откройте сайт в разделе «Браузер» этого приложения: он не зависит от роутера."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_CopyLine",
+      "translations": {
+        "ro": "Copiază linia",
+        "en": "Copy the line",
+        "ru": "Скопировать строку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_CheckAgain",
+      "translations": {
+        "ro": "Verifică din nou",
+        "en": "Check again",
+        "ru": "Проверить снова"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_blocked",
+      "translations": {
+        "ro": "DNS Rebind Protection din router blochează browserele",
+        "en": "The router’s DNS Rebind Protection blocks browsers",
+        "ru": "DNS Rebind Protection в роутере блокирует браузеры"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_explanation",
+      "translations": {
+        "ro": "Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.",
+        "en": "Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.",
+        "ru": "Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_fix_router",
+      "translations": {
+        "ro": "În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.",
+        "en": "In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.",
+        "ru": "В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_fix_private_dns",
+      "translations": {
+        "ro": "Sau, în Setările telefonului, deschide Rețea → DNS privat și introdu un furnizor, de exemplu dns.google.",
+        "en": "Or, in the phone’s Settings, open Network → Private DNS and enter a provider, for example dns.google.",
+        "ru": "Или в настройках телефона откройте «Сеть» → «Частный DNS» и укажите провайдера, например dns.google."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_fix_browser",
+      "translations": {
+        "ro": "Sau deschide site-urile în aplicație (alege „În aplicație” mai sus): browserul ei nu depinde de router.",
+        "en": "Or open sites in the app (choose “In app” above): its browser does not depend on the router.",
+        "ru": "Или открывайте сайты в приложении (выберите «В приложении» выше): его браузер не зависит от роутера."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "bridge_name_check_again",
+      "translations": {
+        "ro": "Verifică din nou",
+        "en": "Check again",
+        "ru": "Проверить снова"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "bridge_name_how_to_fix",
+      "translations": {
+        "ro": "Cum se rezolvă",
+        "en": "How to fix it",
+        "ru": "Как исправить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "BridgeName_HowToFix",
+      "translations": {
+        "ro": "Cum se rezolvă",
+        "en": "How to fix it",
+        "ru": "Как исправить"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_close",
+      "translations": {
+        "ro": "Închide",
+        "en": "Close",
+        "ru": "Закрыть"
+      }
     }
   ],
   "storeMetadata": {
