@@ -2211,6 +2211,85 @@ final class AppModel {
     func submitPIN(_ pin: String, remember: Bool) { pinCoordinator.submitPIN(pin, remember: remember) }
     func cancelPIN() { pinCoordinator.cancelPIN() }
 
+    // MARK: - PIN change (a card in a reader of this device)
+
+    /// The step of a running PIN change, for its sheet.
+    private(set) var pinChangeStep: PINChangeStep?
+
+    /// Never for a card on a paired phone or one read over NFC: the change is several commands in one session,
+    /// with the card held in a reader.
+    func canChangeCardPIN(for card: CardSlot) -> Bool {
+        guard !cardIsOnPhone, canChangeSigningMethod, selectedCard == card, card.certificate != nil,
+              readingCount == 0, pinRequest == nil, !batchRunner.isRunning, !stampDecision.isPending else { return false }
+        #if os(iOS)
+        return signingMethod == .reader
+        #else
+        return true
+        #endif
+    }
+
+    /// Changes the PIN of the selected card. Nothing is retried. A PIN saved for this card follows the PIN that
+    /// signs (`PINChangeError.savedPINAction`).
+    func changeCardPIN(for card: CardSlot, current: String, new: String) async -> PINChangeOutcome {
+        do { try CardPINRules.validateChange(current: current, new: new) }
+        catch let error as PINChangeError { return .stopped(error, saved: .keep) }
+        catch { return .failed(Self.describe(error)) }
+        guard canChangeCardPIN(for: card), let certificate = card.certificate else { return .unavailable }
+        let certID = certificate.sha1Hex
+        signing = true
+        signingCards = cards
+        pinChangeStep = .checkingCard
+        status = .busy(reader: card.reader, holder: certificate.holder)
+        defer {
+            signing = false
+            signingCards = nil
+            pinChangeStep = nil
+            if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
+            recomputeStatus()
+        }
+        if demoMode {
+            // Fictional cards: the steps are shown and nothing is sent anywhere.
+            for step in [PINChangeStep.checkingCurrentPIN, .changing(.signature), .changing(.encryption), .changing(.main)] {
+                try? await Task.sleep(for: .milliseconds(350))
+                pinChangeStep = step
+            }
+            return .changed(CardPINStatus(triesLeft: 10, maxTries: 10), saved: followSavedPIN(.replace, new: new, certID: certID))
+        }
+        let service = service
+        do {
+            let counters = try await Task.detached {
+                try service.changePIN(current: current, new: new, reader: card.reader,
+                                      expectedCertificateSHA1: certID) { [weak self] step in
+                    Task { @MainActor in self?.pinChangeStep = step }
+                }
+            }.value
+            if lastPINCertificateID == certID { lastAttemptsLeft = nil }
+            return .changed(counters, saved: followSavedPIN(.replace, new: new, certID: certID))
+        } catch let error as PINChangeError {
+            if case .wrongPIN(let remaining) = error {
+                lastPINCertificateID = certID
+                lastAttemptsLeft = remaining
+            }
+            return .stopped(error, saved: followSavedPIN(error.savedPINAction, new: new, certID: certID))
+        } catch {
+            // No card, another card, a lost reader: nothing was changed.
+            return .failed(Self.describe(error))
+        }
+    }
+
+    /// Only a card that already has a saved PIN gets the new one saved; a PIN that cannot be replaced is deleted.
+    private func followSavedPIN(_ action: SavedPINAction, new: String, certID: String) -> PINChangeOutcome.Storage {
+        guard action != .keep else { return .keep }
+        let saved = vault.hasPIN(certID: certID)
+        // End any batch using the previous PIN, even if the PIN was only in memory.
+        // The Mac Keychain inserts new records only, so remove the previous one first.
+        guard forgetPIN(certID: certID) else { return .deleteFailed }
+        guard saved else { return .keep }
+        guard action == .replace, (try? vault.save(new, certID: certID)) != nil else { return .delete }
+        vaultRevision += 1
+        return .replace
+    }
+
     /// Remove all references to this identity while preserving the physical reader's current card.
     @discardableResult func forgetCard(certID: String) -> Bool {
         guard canChangeSigningMethod else { return false }

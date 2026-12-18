@@ -276,6 +276,39 @@ class CardPinChangeTest {
         assertTrue(short.all { it == '\u0000' })
     }
 
+    // ------------------------------------------------------------------ what the holder is told
+
+    @Test
+    fun everyStopSaysWhatToDoAndWhichPinSigns() {
+        val signature = listOf(CardPinReference.SIGNATURE)
+        val two = listOf(CardPinReference.SIGNATURE, CardPinReference.ENCRYPTION)
+        assertEquals(listOf(PinChangeMessage.NewPinFormat), PinChangeError.NewPinFormat().messages)
+        assertEquals(listOf(PinChangeMessage.WrongPin(9)), PinChangeError.WrongPin(9).messages)
+        assertEquals(listOf(PinChangeMessage.Blocked), PinChangeError.Blocked(CardPinReference.MAIN, emptyList()).messages)
+        assertEquals(listOf(PinChangeMessage.AnotherPinBlocked, PinChangeMessage.SigningUsesCurrentPin),
+            PinChangeError.Blocked(CardPinReference.ENCRYPTION, signature).messages)
+        assertEquals(listOf(PinChangeMessage.DifferentPin(8), PinChangeMessage.SigningUsesCurrentPin),
+            PinChangeError.DifferentPin(CardPinReference.SIGNATURE, 8, emptyList()).messages)
+        assertEquals(listOf(PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin),
+            PinChangeError.OutcomeUnknown(CardPinReference.ENCRYPTION, signature).messages)
+        assertEquals(listOf(PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningMayUseNewPin),
+            PinChangeError.OutcomeUnknown(CardPinReference.MAIN, two).messages)
+        assertEquals(listOf(PinChangeMessage.Refused(0x6985), PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin),
+            PinChangeError.Refused(CardPinReference.ENCRYPTION, 0x6985, signature).messages)
+        assertEquals(listOf(PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin),
+            PinChangeError.Stopped(CardPinReference.MAIN, two).messages)
+    }
+
+    @Test
+    fun aSavedPinFollowsThePinThatSigns() {
+        val two = listOf(CardPinReference.SIGNATURE, CardPinReference.ENCRYPTION)
+        assertEquals(SavedPinAction.KEEP, PinChangeError.WrongPin(9).savedPinAction)
+        assertEquals(SavedPinAction.KEEP, PinChangeError.Stopped(CardPinReference.MAIN, two).savedPinAction)
+        assertEquals(SavedPinAction.KEEP, PinChangeError.OutcomeUnknown(CardPinReference.ENCRYPTION, two.take(1)).savedPinAction)
+        assertEquals(SavedPinAction.DELETE, PinChangeError.OutcomeUnknown(CardPinReference.MAIN, two).savedPinAction)
+        assertEquals(SavedPinAction.REPLACE, PinChangeError.Refused(CardPinReference.MAIN, 0x6985, two + CardPinReference.MAIN).savedPinAction)
+    }
+
     // ------------------------------------------------------------------ object descriptions
 
     @Test

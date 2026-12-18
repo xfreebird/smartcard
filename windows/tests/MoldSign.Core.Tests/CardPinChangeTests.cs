@@ -330,6 +330,38 @@ public class CardPinChangeTests
         Assert.Equal(before, opened); // no reader is opened for a PIN the card cannot take
     }
 
+    // MARK: - What the holder is told
+
+    [Fact]
+    public void Every_stop_says_what_to_do_and_which_pin_signs()
+    {
+        CardPinReference[] signature = [CardPinReference.Signature], two = [CardPinReference.Signature, CardPinReference.Encryption];
+        static PinChangeException Stop(PinChangeFailure failure, CardPinReference? at = null, CardPinReference[]? changed = null) =>
+            new(failure, "test", at, changed);
+
+        Assert.Equal([PinChangeMessage.NewPinFormat], Stop(PinChangeFailure.NewPinFormat).Messages);
+        Assert.Equal([PinChangeMessage.WrongPin], Stop(PinChangeFailure.WrongPin).Messages);
+        Assert.Equal([PinChangeMessage.Blocked], Stop(PinChangeFailure.Blocked, CardPinReference.Main).Messages);
+        Assert.Equal([PinChangeMessage.AnotherPinBlocked, PinChangeMessage.SigningUsesCurrentPin],
+            Stop(PinChangeFailure.Blocked, CardPinReference.Encryption, signature).Messages);
+        Assert.Equal([PinChangeMessage.DifferentPin, PinChangeMessage.SigningUsesCurrentPin],
+            Stop(PinChangeFailure.DifferentPin, CardPinReference.Signature).Messages);
+        Assert.Equal([PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin],
+            Stop(PinChangeFailure.OutcomeUnknown, CardPinReference.Encryption, signature).Messages);
+        Assert.Equal([PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningMayUseNewPin],
+            Stop(PinChangeFailure.OutcomeUnknown, CardPinReference.Main, two).Messages);
+        Assert.Equal([PinChangeMessage.Refused, PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin],
+            Stop(PinChangeFailure.Refused, CardPinReference.Encryption, signature).Messages);
+        Assert.Equal([PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, PinChangeMessage.SigningUsesCurrentPin],
+            Stop(PinChangeFailure.Stopped, CardPinReference.Main, two).Messages);
+
+        Assert.Equal(SavedPinAction.Keep, Stop(PinChangeFailure.WrongPin).SavedPinAction);
+        Assert.Equal(SavedPinAction.Keep, Stop(PinChangeFailure.Stopped, CardPinReference.Main, two).SavedPinAction);
+        Assert.Equal(SavedPinAction.Delete, Stop(PinChangeFailure.OutcomeUnknown, CardPinReference.Main, two).SavedPinAction);
+        Assert.Equal(SavedPinAction.Replace,
+            Stop(PinChangeFailure.Refused, CardPinReference.Main, [.. two, CardPinReference.Main]).SavedPinAction);
+    }
+
     // MARK: - Object descriptions
 
     [Fact]

@@ -121,6 +121,58 @@ public enum PINChangeError: Error, Equatable, LocalizedError {
     }
 }
 
+/// What to tell the holder after a PIN change stopped, in order. Every app maps these to its own words, so
+/// the same stop reads the same on every platform.
+public enum PINChangeMessage: Equatable, Sendable {
+    case newPINFormat, currentPINLength, newPINSameAsCurrent
+    /// Nothing was changed.
+    case wrongPIN(remaining: Int)
+    /// The PIN is blocked and nothing was changed.
+    case blocked
+    /// One of the card's PIN objects is blocked; the change stopped there.
+    case anotherPINBlocked
+    /// The card's PIN objects do not hold the same PIN.
+    case differentPIN(remaining: Int)
+    case refused(status: UInt16)
+    /// The card stopped answering.
+    case interrupted
+    /// The same change, with the same two PINs, finishes it.
+    case runAgain
+    case signingUsesCurrentPIN
+    case signingMayUseNewPIN
+}
+
+/// What happens to a PIN the app saved for this card.
+public enum SavedPINAction: Equatable, Sendable {
+    case keep
+    /// The PIN for signing is the new one.
+    case replace
+    /// It is no longer known which PIN signs: a saved one could spend a try.
+    case delete
+}
+
+extension PINChangeError {
+    public var messages: [PINChangeMessage] {
+        let signing: PINChangeMessage = mainPINMayHaveChanged ? .signingMayUseNewPIN : .signingUsesCurrentPIN
+        switch self {
+        case .newPINFormat: return [.newPINFormat]
+        case .currentPINLength: return [.currentPINLength]
+        case .newPINSameAsCurrent: return [.newPINSameAsCurrent]
+        case .wrongPIN(let remaining): return [.wrongPIN(remaining: remaining)]
+        case .blocked(.main, let changed) where changed.isEmpty: return [.blocked]
+        case .blocked: return [.anotherPINBlocked, signing]
+        case .differentPIN(_, let remaining, _): return [.differentPIN(remaining: remaining), signing]
+        case .refused(_, let status, _): return [.refused(status: status), .runAgain, signing]
+        case .outcomeUnknown, .stopped: return [.interrupted, .runAgain, signing]
+        }
+    }
+
+    public var savedPINAction: SavedPINAction {
+        if changed.contains(.main) { return .replace }
+        return mainPINMayHaveChanged ? .delete : .keep
+    }
+}
+
 extension CosmoXCard {
     static let signatureADF = Data(hex: "E828BD080FA000000167455349474E")
 

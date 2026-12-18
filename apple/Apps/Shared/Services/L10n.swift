@@ -68,7 +68,7 @@ enum L10n {
         case ui_pin
         case ui_qscd_pin
         case ui_incorrect_pin
-        case ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked
+        case ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card
         case ui_the_saved_pin_is_unlocked_using_touch_id_face_id_or_the_device_password_and_is_linked_to
         case ui_saved_pins
         case disclosure_expanded
@@ -113,6 +113,32 @@ enum L10n {
         case card_remove_all_pins_info
         case card_without_pin
         case card_forget
+        case pin_change_title
+        case pin_change_intro
+        case pin_change_current
+        case pin_change_new
+        case pin_change_repeat
+        case pin_change_new_format
+        case pin_change_mismatch
+        case pin_change_same
+        case pin_change_current_length
+        case pin_change_step_card
+        case pin_change_step_current
+        case pin_change_step_changing
+        case pin_change_done
+        case pin_change_attempts
+        case pin_change_saved_replaced
+        case pin_change_saved_deleted
+        case pin_change_wrong
+        case pin_change_blocked
+        case pin_change_incomplete
+        case pin_change_still_current
+        case pin_change_blocked_other
+        case pin_change_main_unknown
+        case pin_change_different
+        case pin_change_refused
+        case pin_change_interrupted
+        case pin_change_reader_only
         case card_forget_hint
         case card_use_with_nfc
         case ui_share

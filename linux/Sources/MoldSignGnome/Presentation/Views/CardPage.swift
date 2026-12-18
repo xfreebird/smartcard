@@ -156,7 +156,7 @@ private func tipsGroup() -> Widget {
     adw_expander_row_add_prefix(disclosure.cast(), image("help-browser-symbolic"))
     let tipRows: [(String, String, String)] = [
         (L10n.text(.ui_signing_fails_repeatedly), L10n.text(.ui_remove_and_reinsert_the_card_then_try_again), "view-refresh-symbolic"),
-        (L10n.text(.ui_the_pin_is_not_retried_automatically), L10n.text(.ui_after_3_incorrect_attempts_the_card_is_blocked), "dialog-warning-symbolic"),
+        (L10n.text(.ui_the_pin_is_not_retried_automatically), L10n.text(.ui_too_many_incorrect_attempts_block_the_card), "dialog-warning-symbolic"),
         (L10n.text(.linux_pin_blocked), L10n.text(.linux_pin_unblock_cev), "changes-prevent-symbolic"),
         (L10n.text(.linux_reader_missing), L10n.text(.ui_start_the_service_sudo_systemctl_enable_now_pcscd_socket_pcscd_and_libccid_packages),
          "auth-smartcard-symbolic"),
