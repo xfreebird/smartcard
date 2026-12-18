@@ -7,7 +7,7 @@ internal sealed class UsageException(string message) : Exception(message);
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "help"];
+        ["readers", "cert", "pin", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
@@ -115,11 +115,13 @@ internal sealed record CliOptions
             "xades" => (3, 3),
             "verify" => (1, 2),
             "server" => (0, 1),
-            "sign-hex" or "cms-for-hash" => (1, 1),
+            "sign-hex" or "cms-for-hash" or "pin" => (1, 1),
             _ => (0, int.MaxValue),
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
+        if (Command == "pin" && Arguments[0] is not ("status" or "change"))
+            throw new UsageException("use 'pin status' or 'pin change'");
         if (Out is not null && Command != "cert")
             throw new UsageException("--out only applies to 'cert'");
         if (Enveloping && Command != "xades")

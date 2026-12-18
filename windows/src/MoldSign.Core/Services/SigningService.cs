@@ -78,6 +78,30 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         WithCard(reader, card => CertificateSummary.FromDer(ReadCertificate(card, expectedCertificateSha1: null)));
 
     /// <summary>
+    /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
+    /// <paramref name="expectedCertificateSha1"/>: the card the question is about; another card fails with
+    /// <see cref="CardErrorKind.CardChanged"/>.
+    /// </summary>
+    public CardPinStatus PinStatus(string? reader = null, string? expectedCertificateSha1 = null) =>
+        WithCard(reader, card =>
+        {
+            if (!string.IsNullOrEmpty(expectedCertificateSha1)) ReadCertificate(card, expectedCertificateSha1);
+            return card.ReadPinStatus();
+        });
+
+    /// <summary>
+    /// Changes the holder's PIN on the card (<see cref="CosmoXCardPinExtensions.ChangePin"/>): all three PIN
+    /// objects, vendor order, nothing retried. Failures are <see cref="PinChangeException"/>s that say how far
+    /// the change got. The two PINs are checked before a reader is opened: a PIN the card cannot take is never sent.
+    /// </summary>
+    public CardPinStatus? ChangePin(string current, string replacement, string? reader = null,
+                                    string? expectedCertificateSha1 = null, Action<PinChangeStep>? progress = null)
+    {
+        CardPinRules.ValidateChange(current, replacement);
+        return WithCard(reader, card => card.ChangePin(current, replacement, expectedCertificateSha1, progress));
+    }
+
+    /// <summary>
     /// <c>listCards()</c> (docs/09 §3.1b): every given reader that holds a readable card, with its PIN-less
     /// certificate. Unreadable cards are skipped. The bridge's <c>/certificates</c> lists all of them.
     /// </summary>

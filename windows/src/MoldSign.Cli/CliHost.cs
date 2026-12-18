@@ -56,6 +56,8 @@ internal sealed class CliHost
 internal static class PinSource
 {
     public const string EnvironmentVariable = "MSIGN_PIN";
+    /// <summary>The new PIN for <c>pin change</c>.</summary>
+    public const string NewPinEnvironmentVariable = "MSIGN_NEW_PIN";
 
     public static ConsentResult Obtain(CliHost host, CliOptions options, ConsentRequest request)
     {

@@ -136,10 +136,12 @@ public class IdentityGuardTests
         Simulator(certificate, (Bytes("sm", "sess_enc"), Bytes("sm", "sess_mac"), Bytes("sm", "ssc_initial")));
 
     /// <summary>SM card holding <paramref name="certificate"/> with an explicit session (e.g. after Authenticate()).</summary>
-    internal static CosmoXCardTests.SimulatedSmCard Simulator(byte[] certificate, (byte[] Enc, byte[] Mac, byte[] Ssc) session) =>
+    internal static CosmoXCardTests.SimulatedSmCard Simulator(byte[] certificate, (byte[] Enc, byte[] Mac, byte[] Ssc) session,
+        Dictionary<int, CosmoXCardTests.PinObject>? pins = null) =>
         new(session.Enc, session.Mac, session.Ssc)
         {
             EfContent = certificate,
+            Pins = pins,
             InternalAuthenticate = digestInfo => [.. SHA256.HashData(digestInfo), .. new byte[480]],
         };
 

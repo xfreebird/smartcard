@@ -56,7 +56,7 @@ Success exits 0 with no stderr output. Schema version 1 has this envelope and da
     "product": "eSemnBun",
     "interface": "cli",
     "platform": "windows",
-    "commands": ["capabilities", "help", "readers", "cert", "sign-hex"],
+    "commands": ["capabilities", "help", "readers", "cert", "pin", "sign-hex"],
     "structuredOutputCommands": ["capabilities"],
     "documentSigning": {"available": false, "formats": []},
     "verification": {"available": false, "formats": [], "requiresCard": false, "json": false},
