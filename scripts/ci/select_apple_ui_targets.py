@@ -38,7 +38,7 @@ def select_targets(devices, runtimes, sdk_version):
             raise ValueError(f"No available {family} runtime in SDK {sdk_version}'s release line; refusing to skip UI coverage")
         # Runtime coverage comes first. Within that runtime keep the foldable phone,
         # but prefer the smaller tablet framebuffer on the 7 GB hosted runner.
-        # All 35 cases still run with regular-width tablet navigation and rotation.
+        # All 36 cases still run with regular-width tablet navigation and rotation.
         def preference(item):
             hardware = device_type(item[1]).replace("-", " ")
             preferred = hardware == "iPhone Duo" or hardware.startswith("iPad mini")

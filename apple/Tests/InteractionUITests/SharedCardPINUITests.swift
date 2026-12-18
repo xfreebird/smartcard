@@ -75,6 +75,50 @@ final class SharedCardPINUITests: XCTestCase {
         XCTAssertTrue(app.buttons["savedPIN.delete.\(second)"].exists)
     }
 
+    func testChangePINIsOfferedOnlyForAReaderCardAndSaysHowItEnded() {
+        let app = launch(cards: "2")
+        app.selectMainTab("Settings")
+        app.buttons["settings.card"].tapWhenReady()
+        XCTAssertTrue(app.buttons["signing.method"].waitForPresence(timeout: 10))
+        app.selectSigningMethod("reader")
+        app.buttons["card.details"].tapWhenReady()
+        let change = app.buttons["card.pin.change"]
+        reveal(change, in: app)
+        change.tapWhenReady()
+        let submit = app.buttons["pinChange.submit"]
+        XCTAssertTrue(submit.waitForPresence(timeout: 10))
+        XCTAssertFalse(submit.isEnabled)
+        // Synthetic fixture only; the hardware gate forbids real card access and demo cards send nothing.
+        for (field, digits) in [("pinChange.current", "12345678"), ("pinChange.new", "87651234"), ("pinChange.repeat", "87651234")] {
+            let input = app.secureTextFields[field]
+            XCTAssertTrue(input.waitForPresence(timeout: 5))
+            input.tap()
+            input.typeText(digits)
+        }
+        XCTAssertTrue(submit.isEnabled)
+        submit.tapWhenReady()
+        let done = app.descendants(matching: .any).matching(identifier: "pinChange.done").firstMatch
+        XCTAssertTrue(done.waitForPresence(timeout: 15))
+        XCTAssertTrue(done.label.contains("The PIN was changed"))
+        XCTAssertFalse(app.secureTextFields["pinChange.current"].exists, "The fields go away with the PINs")
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "pin-change-done"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.buttons["pinChange.close"].tapWhenReady()
+        XCTAssertTrue(change.waitForPresence(timeout: 5))
+
+        // Over NFC a change could lose the card half-way: the same card's page does not offer it there.
+        let useNFC = app.buttons["card.useWithNFC"]
+        reveal(useNFC, in: app)
+        useNFC.tapWhenReady()
+        XCTAssertTrue(app.buttons["signing.nfc.card"].waitForPresence(timeout: 10))
+        app.buttons["card.details"].tapWhenReady()
+        let status = app.descendants(matching: .any).matching(identifier: "card.pin.status").firstMatch
+        reveal(status, in: app)
+        XCTAssertFalse(app.buttons["card.pin.change"].exists)
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<5 where !element.isHittable { app.swipeUp() }
         XCTAssertTrue(element.exists)

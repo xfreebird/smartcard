@@ -79,7 +79,7 @@ class AppleUISingleSessionTests(unittest.TestCase):
             'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests',
             'SettingsNavigationUITests', 'DemoModeUITests', 'ProtectionFlowUITests',
             'DocumentsUITests', 'FloatingActionUITests'})
-        self.assertEqual(calls[-3:], ['result 35 <- summary:NativeBatch', 'protection verify out', 'documents verify out'])
+        self.assertEqual(calls[-3:], ['result 36 <- summary:NativeBatch', 'protection verify out', 'documents verify out'])
 
     def test_lost_app_process_reruns_once_on_an_erased_simulator_with_fresh_fixtures(self):
         result, calls = self.run_batch('lost')
