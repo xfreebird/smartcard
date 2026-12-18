@@ -8,9 +8,9 @@ import MoldSignKit
 final class ChangePINDialog {
     private let dialog: UnsafeMutablePointer<AdwDialog>
     private let controller: AppController
-    private let current = gtk_password_entry_new()!
-    private let new = gtk_password_entry_new()!
-    private let repeated = gtk_password_entry_new()!
+    private let current = adw_password_entry_row_new()!
+    private let new = adw_password_entry_row_new()!
+    private let repeated = adw_password_entry_row_new()!
     private let form: Widget
     private let hint: Widget
     private let progress: Widget
@@ -36,12 +36,13 @@ final class ChangePINDialog {
         result = vbox(spacing: 6)
         hint = label("", classes: ["warning", "caption"], wrap: true)
         for (entry, key) in [(current, L10n.Key.pin_change_current), (new, .pin_change_new), (repeated, .pin_change_repeat)] {
-            setProperty(entry, "placeholder-text", string: L10n.text(key))
-            setProperty(entry, "show-peek-icon", bool: false)
-            setAccessibleLabel(entry, L10n.text(key))
+            adw_preferences_row_set_title(entry.cast(), escapeMarkup(L10n.text(key)))
         }
-        setProperty(repeated, "activates-default", bool: true)
-        form = vbox(spacing: 12, [label(L10n.text(.pin_change_intro), classes: ["dim-label"], wrap: true), current, new, repeated, hint])
+        adw_entry_row_set_activates_default(repeated.cast(), 1)
+        // Rows keep their titles while a PIN is typed, so the three fields stay told apart.
+        let fields = boxedList()
+        for entry in [current, new, repeated] { gtk_list_box_append(fields.opaque, entry) }
+        form = vbox(spacing: 12, [label(L10n.text(.pin_change_intro), classes: ["dim-label"], wrap: true), fields, hint])
         spinner = gtk_spinner_new()!
         progressLabel = label("")
         progress = hbox(spacing: 8, [spinner, progressLabel])
@@ -165,15 +166,16 @@ final class ChangePINDialog {
         var succeeded = false
         if case .changed = outcome { succeeded = true }
         clearBox(result)
+        let icon = image(succeeded ? "object-select-symbolic" : "dialog-warning-symbolic", classes: [succeeded ? "success" : "warning"])
+        gtk_widget_set_valign(icon, GTK_ALIGN_START)
+        let texts = vbox(spacing: 6)
+        gtk_widget_set_hexpand(texts, 1)
         for (index, line) in lines.enumerated() {
-            let row = hbox(spacing: 8)
-            if index == 0 {
-                append(row, image(succeeded ? "object-select-symbolic" : "dialog-warning-symbolic",
-                                  classes: [succeeded ? "success" : "warning"]))
-            }
-            append(row, label(line, classes: index == 0 ? ["heading"] : ["dim-label"], wrap: true))
-            append(result, row)
+            let row = label(line, classes: index == 0 ? ["heading"] : ["dim-label"], wrap: true)
+            gtk_widget_set_hexpand(row, 1)
+            append(texts, row)
         }
+        append(result, hbox(spacing: 8, [icon, texts]))
         announce(dialog, lines.joined(separator: " "))
         refresh()
         if !finished, text(current).isEmpty { gtk_widget_grab_focus(current) }

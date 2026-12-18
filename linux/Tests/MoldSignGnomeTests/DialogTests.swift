@@ -90,7 +90,7 @@ final class DialogTests: GnomeTestCase {
         let change = ChangePINDialog(controller: h.controller, parent: window.widget) { closed += 1 }
         let shown = try XCTUnwrap(dialog)
         func text(_ entry: Widget) -> String { String(cString: gtk_editable_get_text(entry.opaque)) }
-        let entries = GTKTest.widgets(shown.cast(), ofType: gtk_password_entry_get_type())
+        let entries = GTKTest.widgets(shown.cast(), ofType: adw_password_entry_row_get_type())
         XCTAssertEqual(entries.count, 3)
         let submit = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.pin_change_title)).last)
         XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
