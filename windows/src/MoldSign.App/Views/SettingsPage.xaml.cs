@@ -69,9 +69,12 @@ public sealed partial class SettingsPage : Page
         // "Phone" is chosen and the page offers to connect one (PS-13). One ContentDialog at a time: the
         // connection dialog opens after this one has closed.
         var connect = false;
+        var changePin = false;
         card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
+        card.ChangePinRequested += (_, _) => { changePin = true; dialog.Hide(); };
         await dialog.ShowAsync();
         if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
+        else if (changePin) await ChangePinDialog.ShowAsync(this);
     }
 
     private bool _loadingStartup;
