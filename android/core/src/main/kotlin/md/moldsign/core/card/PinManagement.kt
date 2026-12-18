@@ -112,6 +112,65 @@ sealed class PinChangeError(message: String, val changed: List<CardPinReference>
         get() = CardPinReference.MAIN in changed || (this is OutcomeUnknown && at == CardPinReference.MAIN)
 }
 
+/**
+ * What to tell the holder after a PIN change stopped, in order. Every app maps these to its own words, so the
+ * same stop reads the same on every platform.
+ */
+sealed class PinChangeMessage {
+    object NewPinFormat : PinChangeMessage()
+    object CurrentPinLength : PinChangeMessage()
+    object NewPinSameAsCurrent : PinChangeMessage()
+    /** Nothing was changed. */
+    data class WrongPin(val remaining: Int) : PinChangeMessage()
+    /** The PIN is blocked and nothing was changed. */
+    object Blocked : PinChangeMessage()
+    /** One of the card's PIN objects is blocked; the change stopped there. */
+    object AnotherPinBlocked : PinChangeMessage()
+    /** The card's PIN objects do not hold the same PIN. */
+    data class DifferentPin(val remaining: Int) : PinChangeMessage()
+    data class Refused(val status: Int) : PinChangeMessage()
+    /** The card stopped answering. */
+    object Interrupted : PinChangeMessage()
+    /** The same change, with the same two PINs, finishes it. */
+    object RunAgain : PinChangeMessage()
+    object SigningUsesCurrentPin : PinChangeMessage()
+    object SigningMayUseNewPin : PinChangeMessage()
+}
+
+/** What happens to a PIN the app saved for this card. */
+enum class SavedPinAction {
+    KEEP,
+    /** The PIN for signing is the new one. */
+    REPLACE,
+    /** It is no longer known which PIN signs: a saved one could spend a try. */
+    DELETE,
+}
+
+val PinChangeError.messages: List<PinChangeMessage>
+    get() {
+        val signing = if (mainPinMayHaveChanged) PinChangeMessage.SigningMayUseNewPin else PinChangeMessage.SigningUsesCurrentPin
+        return when (this) {
+            is PinChangeError.NewPinFormat -> listOf(PinChangeMessage.NewPinFormat)
+            is PinChangeError.CurrentPinLength -> listOf(PinChangeMessage.CurrentPinLength)
+            is PinChangeError.NewPinSameAsCurrent -> listOf(PinChangeMessage.NewPinSameAsCurrent)
+            is PinChangeError.WrongPin -> listOf(PinChangeMessage.WrongPin(remaining))
+            is PinChangeError.Blocked ->
+                if (at == CardPinReference.MAIN && changed.isEmpty()) listOf(PinChangeMessage.Blocked)
+                else listOf(PinChangeMessage.AnotherPinBlocked, signing)
+            is PinChangeError.DifferentPin -> listOf(PinChangeMessage.DifferentPin(remaining), signing)
+            is PinChangeError.Refused -> listOf(PinChangeMessage.Refused(status), PinChangeMessage.RunAgain, signing)
+            is PinChangeError.OutcomeUnknown, is PinChangeError.Stopped ->
+                listOf(PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, signing)
+        }
+    }
+
+val PinChangeError.savedPinAction: SavedPinAction
+    get() = when {
+        CardPinReference.MAIN in changed -> SavedPinAction.REPLACE
+        mainPinMayHaveChanged -> SavedPinAction.DELETE
+        else -> SavedPinAction.KEEP
+    }
+
 /** BER-TLV lookup for the card's object descriptions, whose tags run to three bytes (BF 81 03). */
 object BerTlv {
     /** Content of the first element with [tag] among the elements of [data]; null when absent or malformed. */

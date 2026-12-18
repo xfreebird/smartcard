@@ -7,6 +7,32 @@
   <data name="Status_Ready" xml:space="preserve"><value>Card pregătit</value></data>
   <data name="Status_Reading" xml:space="preserve"><value>Se citește cardul…</value></data>
   <data name="Card_PinForgotten" xml:space="preserve"><value>PIN-ul salvat a fost șters.</value></data>
+  <data name="PinChange_Title" xml:space="preserve"><value>Schimbă PIN-ul</value></data>
+  <data name="PinChange_Intro" xml:space="preserve"><value>PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.</value></data>
+  <data name="PinChange_Current" xml:space="preserve"><value>PIN-ul actual</value></data>
+  <data name="PinChange_New" xml:space="preserve"><value>PIN-ul nou (8 cifre)</value></data>
+  <data name="PinChange_Repeat" xml:space="preserve"><value>Repetă PIN-ul nou</value></data>
+  <data name="PinChange_NewFormat" xml:space="preserve"><value>PIN-ul nou trebuie să aibă exact 8 cifre.</value></data>
+  <data name="PinChange_Mismatch" xml:space="preserve"><value>PIN-ul nou nu a fost repetat la fel.</value></data>
+  <data name="PinChange_Same" xml:space="preserve"><value>PIN-ul nou este același cu cel actual.</value></data>
+  <data name="PinChange_CurrentLength" xml:space="preserve"><value>Aici se poate schimba doar un PIN de 8 caractere.</value></data>
+  <data name="PinChange_StepCard" xml:space="preserve"><value>Se verifică cardul…</value></data>
+  <data name="PinChange_StepCurrent" xml:space="preserve"><value>Se verifică PIN-ul actual…</value></data>
+  <data name="PinChange_StepChanging" xml:space="preserve"><value>Se schimbă PIN-ul, pasul {0} din 3…</value></data>
+  <data name="PinChange_Done" xml:space="preserve"><value>PIN-ul a fost schimbat.</value></data>
+  <data name="PinChange_Attempts" xml:space="preserve"><value>Încercări PIN rămase: {0} din {1}</value></data>
+  <data name="PinChange_SavedReplaced" xml:space="preserve"><value>PIN-ul salvat a fost înlocuit cu cel nou.</value></data>
+  <data name="PinChange_SavedDeleted" xml:space="preserve"><value>PIN-ul salvat a fost șters.</value></data>
+  <data name="PinChange_Wrong" xml:space="preserve"><value>PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: {0}</value></data>
+  <data name="PinChange_Blocked" xml:space="preserve"><value>PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.</value></data>
+  <data name="PinChange_Incomplete" xml:space="preserve"><value>Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.</value></data>
+  <data name="PinChange_StillCurrent" xml:space="preserve"><value>Semnarea folosește în continuare PIN-ul actual.</value></data>
+  <data name="PinChange_BlockedOther" xml:space="preserve"><value>Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.</value></data>
+  <data name="PinChange_MainUnknown" xml:space="preserve"><value>PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.</value></data>
+  <data name="PinChange_Different" xml:space="preserve"><value>PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: {0}. Schimbă-le cu aplicația emitentului cardului.</value></data>
+  <data name="PinChange_Refused" xml:space="preserve"><value>Cardul a refuzat schimbarea ({0}).</value></data>
+  <data name="PinChange_Interrupted" xml:space="preserve"><value>Cardul nu a mai răspuns în timpul schimbării.</value></data>
+  <data name="PinChange_ReaderOnly" xml:space="preserve"><value>PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.</value></data>
   <data name="Drop_Title" xml:space="preserve"><value>Trage documentele aici</value></data>
   <data name="Drop_Subtitle" xml:space="preserve"><value>sau alege fișiere</value></data>
   <data name="Action_Sign" xml:space="preserve"><value>Semnează</value></data>

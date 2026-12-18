@@ -280,5 +280,35 @@ final class CardPINChangeTests: XCTestCase {
         XCTAssertNil(BERTLV.first(0xBF8103, in: Data([0xBF, 0x81])))
         XCTAssertNil(BERTLV.first(0x9B, in: Data([0x9A, 0x84, 0, 0, 0, 1, 0])))
     }
+
+    // MARK: - What the holder is told
+
+    func testEveryStopSaysWhatToDoAndWhichPINSigns() {
+        let two: [CardPINReference] = [.signature, .encryption]
+        XCTAssertEqual(PINChangeError.newPINFormat.messages, [.newPINFormat])
+        XCTAssertEqual(PINChangeError.wrongPIN(remaining: 9).messages, [.wrongPIN(remaining: 9)])
+        XCTAssertEqual(PINChangeError.blocked(at: .main, changed: []).messages, [.blocked])
+        XCTAssertEqual(PINChangeError.blocked(at: .encryption, changed: [.signature]).messages,
+                       [.anotherPINBlocked, .signingUsesCurrentPIN])
+        XCTAssertEqual(PINChangeError.differentPIN(at: .signature, remaining: 8, changed: []).messages,
+                       [.differentPIN(remaining: 8), .signingUsesCurrentPIN])
+        XCTAssertEqual(PINChangeError.outcomeUnknown(at: .encryption, changed: [.signature]).messages,
+                       [.interrupted, .runAgain, .signingUsesCurrentPIN])
+        XCTAssertEqual(PINChangeError.outcomeUnknown(at: .main, changed: two).messages,
+                       [.interrupted, .runAgain, .signingMayUseNewPIN])
+        XCTAssertEqual(PINChangeError.refused(at: .encryption, status: 0x6985, changed: [.signature]).messages,
+                       [.refused(status: 0x6985), .runAgain, .signingUsesCurrentPIN])
+        XCTAssertEqual(PINChangeError.stopped(before: .main, changed: two).messages,
+                       [.interrupted, .runAgain, .signingUsesCurrentPIN])
+    }
+
+    func testASavedPINFollowsThePINThatSigns() {
+        let two: [CardPINReference] = [.signature, .encryption]
+        XCTAssertEqual(PINChangeError.wrongPIN(remaining: 9).savedPINAction, .keep)
+        XCTAssertEqual(PINChangeError.stopped(before: .main, changed: two).savedPINAction, .keep)
+        XCTAssertEqual(PINChangeError.outcomeUnknown(at: .encryption, changed: [.signature]).savedPINAction, .keep)
+        XCTAssertEqual(PINChangeError.outcomeUnknown(at: .main, changed: two).savedPINAction, .delete)
+        XCTAssertEqual(PINChangeError.refused(at: .main, status: 0x6985, changed: two + [.main]).savedPINAction, .replace)
+    }
 }
 #endif

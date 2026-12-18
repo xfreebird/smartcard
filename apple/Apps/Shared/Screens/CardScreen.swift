@@ -7,6 +7,7 @@ struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
     @State private var copied = false
+    @State private var changingPIN = false
     #if os(iOS)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -132,7 +133,7 @@ struct CardScreen: View {
         }
         Section {
             DisclosureGroup(L10n.text(.card_help_title)) {
-                Text(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked))
+                Text(L10n.text(.ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card))
                 Text(L10n.text(.ui_the_pin_can_be_unblocked_at_cev))
             }
         }
@@ -214,7 +215,7 @@ struct CardScreen: View {
         if !model.cardIsOnPhone {
             Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
         }
-        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked), systemImage: "lock.shield")
+        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card), systemImage: "lock.shield")
         Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
     }
 
@@ -234,6 +235,15 @@ struct CardScreen: View {
                 }
                     .disabled(!model.canChangeSigningMethod)
                     .accessibilityIdentifier("card.pin.delete")
+            }
+            if showsReaderCard {
+                // The card in the reader only: never a card on a phone or one read over NFC.
+                Button { changingPIN = true } label: {
+                    Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+                }
+                .disabled(!model.canChangeCardPIN)
+                .accessibilityIdentifier("card.pin.change")
+                .sheet(isPresented: $changingPIN) { ChangePINView().environment(model).appPreferences() }
             }
             #if os(iOS)
             if showsReaderCard && model.nfcAvailable {

@@ -118,6 +118,70 @@ public sealed class PinChangeException : Exception
     /// <summary>True when the PIN that signing uses may no longer be the one the holder typed as current.</summary>
     public bool MainPinMayHaveChanged =>
         Changed.Contains(CardPinReference.Main) || (Failure == PinChangeFailure.OutcomeUnknown && At == CardPinReference.Main);
+
+    /// <summary>
+    /// What to tell the holder, in order. Every app maps these to its own words, so the same stop reads the same
+    /// on every platform.
+    /// </summary>
+    public IReadOnlyList<PinChangeMessage> Messages
+    {
+        get
+        {
+            var signing = MainPinMayHaveChanged ? PinChangeMessage.SigningMayUseNewPin : PinChangeMessage.SigningUsesCurrentPin;
+            return Failure switch
+            {
+                PinChangeFailure.NewPinFormat => [PinChangeMessage.NewPinFormat],
+                PinChangeFailure.CurrentPinLength => [PinChangeMessage.CurrentPinLength],
+                PinChangeFailure.NewPinSameAsCurrent => [PinChangeMessage.NewPinSameAsCurrent],
+                PinChangeFailure.WrongPin => [PinChangeMessage.WrongPin],
+                PinChangeFailure.Blocked when At == CardPinReference.Main && Changed.Count == 0 => [PinChangeMessage.Blocked],
+                PinChangeFailure.Blocked => [PinChangeMessage.AnotherPinBlocked, signing],
+                PinChangeFailure.DifferentPin => [PinChangeMessage.DifferentPin, signing],
+                PinChangeFailure.Refused => [PinChangeMessage.Refused, PinChangeMessage.RunAgain, signing],
+                _ => [PinChangeMessage.Interrupted, PinChangeMessage.RunAgain, signing],
+            };
+        }
+    }
+
+    /// <summary>What happens to a PIN the app saved for this card.</summary>
+    public SavedPinAction SavedPinAction =>
+        Changed.Contains(CardPinReference.Main) ? SavedPinAction.Replace
+        : MainPinMayHaveChanged ? SavedPinAction.Delete : SavedPinAction.Keep;
+}
+
+/// <summary>
+/// One thing to tell the holder after a PIN change stopped. The numbers some of them carry are on the exception
+/// (<see cref="PinChangeException.RemainingAttempts"/>, <see cref="PinChangeException.StatusWord"/>).
+/// </summary>
+public enum PinChangeMessage
+{
+    NewPinFormat,
+    CurrentPinLength,
+    NewPinSameAsCurrent,
+    /// <summary>Nothing was changed.</summary>
+    WrongPin,
+    /// <summary>The PIN is blocked and nothing was changed.</summary>
+    Blocked,
+    /// <summary>One of the card's PIN objects is blocked; the change stopped there.</summary>
+    AnotherPinBlocked,
+    /// <summary>The card's PIN objects do not hold the same PIN.</summary>
+    DifferentPin,
+    Refused,
+    /// <summary>The card stopped answering.</summary>
+    Interrupted,
+    /// <summary>The same change, with the same two PINs, finishes it.</summary>
+    RunAgain,
+    SigningUsesCurrentPin,
+    SigningMayUseNewPin,
+}
+
+public enum SavedPinAction
+{
+    Keep,
+    /// <summary>The PIN for signing is the new one.</summary>
+    Replace,
+    /// <summary>It is no longer known which PIN signs: a saved one could spend a try.</summary>
+    Delete,
 }
 
 /// <summary>BER-TLV lookup for the card's object descriptions, whose tags run to three bytes (BF 81 03).</summary>
