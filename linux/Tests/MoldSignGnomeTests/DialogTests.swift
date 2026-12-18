@@ -78,6 +78,56 @@ final class DialogTests: GnomeTestCase {
         XCTAssertNil(entries[1] ?? nil, "Sign without a valid PIN is no PIN")
     }
 
+    // MARK: - PIN change
+
+    func testChangePINDialogChecksThePINsRunsTheChangeAndSaysHowItEnded() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        var sent: [[String]] = []
+        var failure: Error? = PINChangeError.wrongPIN(remaining: 9)
+        h.controller.pinChanger = { current, new, _, _, _ in
+            sent.append([current, new])
+            if let failure { throw failure }
+            return CardPINStatus(triesLeft: 10, maxTries: 10)
+        }
+        var closed = 0
+        let change = ChangePINDialog(controller: h.controller, parent: window.widget) { closed += 1 }
+        let shown = try XCTUnwrap(dialog)
+        func text(_ entry: Widget) -> String { String(cString: gtk_editable_get_text(entry.opaque)) }
+        let entries = GTKTest.widgets(shown.cast(), ofType: gtk_password_entry_get_type())
+        XCTAssertEqual(entries.count, 3)
+        let submit = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.pin_change_title)).last)
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+
+        GTKTest.setText(entries[0], "11112222")
+        GTKTest.setText(entries[1], "8765a1234999")
+        XCTAssertEqual(text(entries[1]), "87651234", "The new PIN takes eight digits")
+        GTKTest.setText(entries[2], "87651235")
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_mismatch)))
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+        GTKTest.setText(entries[2], "87651234")
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 1)
+
+        GTKTest.click(submit)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(shown.cast(), text: localized(.pin_change_wrong, "9")) }, timeout: 3))
+        XCTAssertEqual(text(entries[0]), "", "A refused current PIN is typed again, never sent again as it is")
+        XCTAssertEqual(text(entries[1]), "87651234")
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+
+        failure = nil
+        GTKTest.setText(entries[0], "12345678")
+        GTKTest.click(submit)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_done)) }, timeout: 3))
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: localized(.pin_change_attempts, "10", "10")))
+        XCTAssertEqual(sent, [["11112222", "87651234"], ["12345678", "87651234"]])
+        XCTAssertEqual(entries.map(text), ["", "", ""], "The PINs are cleared from the fields")
+
+        GTKTest.pump(0.6)   // libadwaita 1.5 ignores a close while the dialog is still opening
+        GTKTest.click(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ui_close)).last)
+        XCTAssertTrue(GTKTest.pump(until: { closed == 1 }, timeout: 3))
+        _ = change
+    }
+
     // MARK: - Consent
 
     private func browserDialog() throws -> UnsafeMutablePointer<AdwDialog> {

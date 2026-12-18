@@ -333,6 +333,98 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertFalse(h.controller.cards.contains(where: \.hasStoredPIN))
     }
 
+    // MARK: - PIN change
+
+    /// Runs a change against a stand-in for the card and returns how the controller reported it.
+    private func changePIN(_ h: ControllerHarness, current: String = "12345678", new: String = "87651234",
+                           card: @escaping () throws -> CardPINStatus? = { CardPINStatus(triesLeft: 10, maxTries: 10) })
+        -> (outcome: AppController.PINChangeOutcome?, sent: [[String]], steps: [PINChangeStep]) {
+        var sent: [[String]] = [], steps: [PINChangeStep] = [], outcome: AppController.PINChangeOutcome?
+        // GTK coalesces renders. Hold the fake card on each step until the main loop has shown it.
+        let rendered = DispatchSemaphore(value: 0)
+        h.controller.pinChanger = { current, new, reader, certID, progress in
+            sent.append([current, new, reader, certID])
+            let deadline = DispatchTime.now() + 2
+            _ = rendered.wait(timeout: deadline)
+            progress(.changing(.signature))
+            _ = rendered.wait(timeout: deadline)
+            return try card()
+        }
+        let observer = h.controller.observe {
+            guard let step = h.controller.pinChangeStep, step != steps.last else { return }
+            steps.append(step)
+            rendered.signal()
+        }
+        h.controller.changeCardPIN(current: current, new: new) { outcome = $0 }
+        XCTAssertTrue(h.settle(until: { outcome != nil }, timeout: 3))
+        h.controller.unobserve(observer)
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertNil(h.controller.pinChangeStep)
+        return (outcome, sent, steps)
+    }
+
+    func testPINChangeGoesToTheSelectedCardAndReplacesItsSavedPIN() {
+        let h = make(cards: 2)
+        h.vault.stored = ["cert0": "12345678", "cert1": "55556666"]
+        let run = changePIN(h)
+        XCTAssertEqual(run.sent, [["12345678", "87651234", Fixtures.readers[0], "cert0"]])
+        guard case .changed(let counters, let saved)? = run.outcome else { return XCTFail("\(String(describing: run.outcome))") }
+        XCTAssertEqual(counters, CardPINStatus(triesLeft: 10, maxTries: 10))
+        XCTAssertEqual(saved, .replace)
+        XCTAssertEqual(h.vault.stored, ["cert0": "87651234", "cert1": "55556666"], "Only this card's saved PIN follows")
+        XCTAssertEqual(h.bridge.forgotten, ["cert0"])
+        XCTAssertEqual(run.steps, [.checkingCard, .changing(.signature)])
+        XCTAssertEqual(ChangePINText.lines(run.outcome!),
+                       [L10n.text(.pin_change_done), localized(.pin_change_attempts, "10", "10"), L10n.text(.pin_change_saved_replaced)])
+    }
+
+    func testPINChangeWithoutASavedPINSavesNothing() {
+        let h = make()
+        guard case .changed(_, let saved)? = changePIN(h).outcome else { return XCTFail() }
+        XCTAssertEqual(saved, .keep)
+        XCTAssertTrue(h.vault.stored.isEmpty)
+    }
+
+    func testPINChangeRefusesPINsTheCardCannotTakeBeforeAnythingIsSent() {
+        let h = make()
+        for (current, new, expected) in [("12345678", "1234", PINChangeError.newPINFormat), ("123456", "87651234", .currentPINLength),
+                                         ("12345678", "12345678", .newPINSameAsCurrent)] {
+            let run = changePIN(h, current: current, new: new)
+            XCTAssertTrue(run.sent.isEmpty)
+            guard case .stopped(let error, .keep)? = run.outcome else { return XCTFail() }
+            XCTAssertEqual(error, expected)
+            XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        }
+    }
+
+    func testAStoppedPINChangeSaysHowFarItGotAndASavedPINFollowsThePINThatSigns() {
+        let h = make()
+        h.vault.stored = ["cert0": "12345678"]
+        // Stopped before the PIN for signing: the saved PIN still signs.
+        var run = changePIN(h) { throw PINChangeError.stopped(before: .main, changed: [.signature, .encryption]) }
+        guard case .stopped(_, .keep)? = run.outcome else { return XCTFail() }
+        XCTAssertEqual(h.vault.stored["cert0"], "12345678")
+        XCTAssertEqual(ChangePINText.lines(run.outcome!), [L10n.text(.pin_change_interrupted), L10n.text(.pin_change_incomplete),
+                                                           L10n.text(.pin_change_still_current)])
+        XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        // No answer to the last change: nobody knows which PIN signs, so the saved one goes.
+        run = changePIN(h) { throw PINChangeError.outcomeUnknown(at: .main, changed: [.signature, .encryption]) }
+        guard case .stopped(_, .delete)? = run.outcome else { return XCTFail() }
+        XCTAssertNil(h.vault.stored["cert0"])
+        XCTAssertEqual(ChangePINText.lines(run.outcome!).suffix(2), [L10n.text(.pin_change_main_unknown), L10n.text(.pin_change_saved_deleted)])
+        // A wrong current PIN changes nothing and is remembered for the next PIN dialog.
+        run = changePIN(h) { throw PINChangeError.wrongPIN(remaining: 9) }
+        XCTAssertEqual(h.controller.lastAttemptsLeft, 9)
+        XCTAssertEqual(ChangePINText.lines(run.outcome!), [localized(.pin_change_wrong, "9")])
+        // A blocked PIN ends the dialog; a missing card can be tried again.
+        run = changePIN(h) { throw PINChangeError.blocked(at: .main, changed: []) }
+        XCTAssertTrue(ChangePINText.isFinal(run.outcome!))
+        run = changePIN(h) { throw CardError.noCard }
+        guard case .failed? = run.outcome else { return XCTFail() }
+        XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        XCTAssertEqual(run.sent.count, 1, "One command sequence per request")
+    }
+
     // MARK: - Verification
 
     func testVerifyRecordsTheVerdictAndOriginalsCanBeAdded() throws {
