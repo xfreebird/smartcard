@@ -104,6 +104,15 @@ class AppContainer(
         experimentalTokens = { experimentalTokens },
     )
 
+    /**
+     * Changes the PIN of a card in a reader. Fictional cards, those of demo mode and those of a debug preview alike,
+     * show the steps and send nothing: a preview keeps the real signing service, which must never see their readers.
+     */
+    fun changeCardPin(current: CharArray, new: CharArray, reader: String?, certificateSha1: String,
+                      progress: (md.moldsign.core.PinChangeStep) -> Unit): md.moldsign.core.CardPinStatus? =
+        (if (isDemo && !userDemoMode) DemoSigningService() else signingService)
+            .changePin(current, new, reader, certificateSha1, progress)
+
     /** Phase TOK: recognize USB signing tokens (experimental, off by default). Re-reads the inserted cards. */
     var experimentalTokens: Boolean
         get() = app.getSharedPreferences("settings", 0).getBoolean(EXPERIMENTAL_TOKENS, false)

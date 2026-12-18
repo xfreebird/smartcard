@@ -448,7 +448,7 @@ class MainViewModel @JvmOverloads constructor(
             try {
                 val status = withContext(Dispatchers.IO) {
                     container.whileBusy {
-                        container.signingService.changePin(current, new, card.readerId, certificate.sha1Hex) { _pinChangeStep.value = it }
+                        container.changeCardPin(current, new, card.readerId, certificate.sha1Hex) { _pinChangeStep.value = it }
                     }
                 }
                 return PinChangeOutcome.Changed(status, followSavedPin(activity, md.moldsign.core.SavedPinAction.REPLACE, kept, certificate))
