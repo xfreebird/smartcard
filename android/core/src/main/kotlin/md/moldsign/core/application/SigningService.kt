@@ -31,6 +31,21 @@ interface SigningService {
     /** Holder certificate summary of the card in [reader] (`null` = first card): mutual auth + EF 0001, no PIN. */
     fun certificate(reader: String? = null): CertificateSummary
 
+    /**
+     * Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
+     * [expectedCertificateSha1]: the card the question is about; another card fails with [CardError.CardChanged].
+     */
+    fun pinStatus(reader: String? = null, expectedCertificateSha1: String? = null): CardPinStatus =
+        throw CardError.Format("PIN status is unavailable")
+
+    /**
+     * Changes the holder's PIN on the card ([changePin]): all three PIN objects, vendor order, nothing retried.
+     * Failures are [PinChangeError]s that say how far the change got. Both arrays are wiped before returning.
+     */
+    fun changePin(current: CharArray, new: CharArray, reader: String? = null, expectedCertificateSha1: String? = null,
+                  progress: (PinChangeStep) -> Unit = {}): CardPinStatus? =
+        throw CardError.Format("PIN change is unavailable")
+
     /*
      * Signing calls take the card to use: [reader] routes the session (several cards can be connected,
      * docs/09 §3.1b) and `expectedCertificateSha1` is the card the user selected / the PIN belongs to. The card's
@@ -182,6 +197,21 @@ class CardSigningService(
         val sig = cardSigner(card, request, consent).sign(digestInfo)
         step(SigningStep.Done)
         RawSignature(sig, certDer)
+    }
+
+    override fun pinStatus(reader: String?, expectedCertificateSha1: String?): CardPinStatus = withCard(reader) { card ->
+        if (expectedCertificateSha1 != null) readCertificate(card, expectedCertificateSha1)
+        card.readPinStatus()
+    }
+
+    override fun changePin(current: CharArray, new: CharArray, reader: String?, expectedCertificateSha1: String?,
+                           progress: (PinChangeStep) -> Unit): CardPinStatus? = try {
+        // Checked before a reader is opened: a PIN the card cannot take is never sent.
+        CardPinRules.validateChange(current, new)
+        withCard(reader) { card -> card.changePin(current, new, expectedCertificateSha1, progress) }
+    } finally {
+        current.fill('\u0000')
+        new.fill('\u0000')
     }
 
     override fun verify(file: Document, detachedDocuments: List<Document>): List<ValidationReport> =
