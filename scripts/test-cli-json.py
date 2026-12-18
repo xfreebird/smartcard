@@ -52,6 +52,7 @@ def main():
             assert not (root / 'ignored').exists()
         unsigned = repo / 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf'
         assert 'card' in capability['data']['commands']
+        assert 'pin' in capability['data']['commands']
         assert capability['data']['cardDetails'] == {'requiresPIN': False, 'photoExport': True}
         protected = root / 'existing'
         protected.write_bytes(b'original')
@@ -60,6 +61,8 @@ def main():
             (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
             (['card', '--mrz-stdin'], 'private-value\n29 02 2000\n01 01 2035\n'),
             (['card', '--pin-stdin'], ''),
+            (['pin', 'change', '--pin-stdin'], 'private-value\n'),
+            (['pin', 'change', 'private-value'], ''),
             (['card', '--photo-out'], ''),
             (['card', '--phone'], ''),
             (['sign', unsigned, '--signing-certificate', 'broken'], ''),
@@ -94,7 +97,7 @@ def main():
         def run(words, **kwargs):
             return subprocess.run([str(cli), *map(str, words)], cwd=root, capture_output=True,
                                   text=True, timeout=10, env={k: v for k, v in os.environ.items()
-                                                             if k != 'MSIGN_PIN'}, **kwargs)
+                                                             if k not in ('MSIGN_PIN', 'MSIGN_NEW_PIN')}, **kwargs)
 
         for words, lines in [
             (['sign', 'private-value.pdf'], ''),
@@ -111,6 +114,7 @@ def main():
             try:
                 for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
                               ['encrypt', protected, 'ignored', '--password-stdin'],
+                              ['pin', 'change'], ['pin', 'change', '--pin-stdin'],
                               ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):
                     result = run(['--silent', *words], stdin=terminal)
                     assert result.returncode == 1 and not result.stdout and 'debug:' not in result.stderr

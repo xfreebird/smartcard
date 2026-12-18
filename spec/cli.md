@@ -17,6 +17,8 @@ esemnbun capabilities [--json]                    Discover supported commands an
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1 and SHA-256
 esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
+esemnbun pin status                                Attempts left on the card's PIN and unblocking code (no PIN is sent, no attempt is spent)
+esemnbun pin change                                Change the card's PIN; see "PIN change"
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
          [--reason standard|approved|endorsed|<text>]            the signature reason
          [--stamp <pages|all|last>] [--stamp-at x,y[,width]]     visible stamp; pages like 1,3,5-7
@@ -44,7 +46,7 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | Option | Effect |
 | --- | --- |
 | `--reader NAME` | Choose a local reader. Use `readers` for the names. |
-| `--pin-stdin` | Take a signing or decryption PIN from the first line of stdin. |
+| `--pin-stdin` | Read the PIN from the first line of stdin. For `pin change`, read the new PIN from the second line. |
 | `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
 | `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
 | `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
@@ -102,7 +104,7 @@ Success exits 0. Verbose mode writes diagnostic metadata to stderr. Schema versi
     "product": "eSemnBun",
     "interface": "cli",
     "platform": "windows",
-    "commands": ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"],
+    "commands": ["capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"],
     "signingMethods": ["card-reader"],
     "cardDetails": {"requiresPIN": false, "photoExport": true},
     "structuredOutputCommands": ["capabilities", "verify"],
@@ -162,6 +164,24 @@ Order: `--pin-stdin` → `MSIGN_PIN` environment variable → interactive prompt
 The PIN is never accepted as a command-line argument (it would land in shell history and `ps`).
 Never retry automatically after a wrong PIN.
 
+### PIN change
+
+`pin change` takes the current PIN and a new PIN of exactly eight digits. A current PIN that is not eight
+characters long is refused: the card stores eight bytes, and how a shorter one has to be sent in a change is
+not established. Both are checked before a reader is opened.
+
+Where the two PINs come from, in this order:
+
+1. `--pin-stdin`: the first line of stdin is the current PIN, the second line the new PIN.
+2. `MSIGN_PIN` (current) and `MSIGN_NEW_PIN` (new). Silent mode requires both variables when stdin is not selected.
+3. Prompts without echo: the current PIN, the new PIN, the new PIN again.
+
+Neither PIN is ever a command-line argument. The command changes the card's three PIN objects in the
+vendor software's order (signature, encryption, main), stops at the first step that is not a plain success
+and never repeats a command. A change that stopped part-way is finished by running the same command again
+with the same current and new PIN. `pin status` reads the counters before and after without spending an
+attempt.
+
 ## Output
 
 * Human-readable lines on stdout. Errors go to stderr, prefixed with `error:`.
@@ -178,10 +198,11 @@ Never retry automatically after a wrong PIN.
 | 0 | success (verify: every signature valid) |
 | 1 | usage or unexpected error |
 | 2 | verify: at least one signature invalid/incomplete, or none recognized |
-| 3 | wrong PIN (stderr shows remaining attempts) |
-| 4 | PIN blocked |
+| 3 | wrong PIN (stderr shows remaining attempts); for `pin change`, nothing was changed |
+| 4 | PIN blocked; for `pin change`, nothing was changed |
 | 5 | no reader / no card |
 | 6 | network (TSA / OCSP / CRL) failure |
+| 7 | `pin change`: the card accepted the current PIN and the change did not go through whole (stderr names the PINs already changed, and says when the outcome of a step is unknown) |
 
 ## PC/SC notes per OS
 
