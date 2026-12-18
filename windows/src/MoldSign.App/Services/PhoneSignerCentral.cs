@@ -33,6 +33,12 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
         public GattSession? Session;
         public GattDeviceService? Service;
         public GattCharacteristic? ToPhone;
+        /// <summary>
+        /// Held for as long as the link lives. Windows delivers notifications only while the object that subscribed
+        /// to them exists: left to a local variable it is collected some time after set-up, and the phone's answers
+        /// stop arriving without any error (the pairing works, a signature asked for a minute later never comes).
+        /// </summary>
+        public GattCharacteristic? ToComputer;
         public PhoneSignerRecordLink? Link;
         public volatile bool Dropped;
     }
@@ -251,6 +257,7 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
         var toComputer = characteristics.Characteristics.FirstOrDefault(found => found.Uuid == s_toComputer);
         if (toPhone is null || toComputer is null) return false;
         candidate.ToPhone = toPhone;
+        candidate.ToComputer = toComputer;
         var link = new PhoneSignerRecordLink(framed => WriteAsync(candidate, framed), () => Drop(candidate));
         candidate.Link = link;
         toComputer.ValueChanged += (_, changed) => link.Received(changed.CharacteristicValue.ToArray());
@@ -297,6 +304,7 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
         }
         connection.Link?.Close();
         connection.ToPhone = null;
+        connection.ToComputer = null;
         try
         {
             // Releasing every reference is what ends the Bluetooth connection on Windows.
