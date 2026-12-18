@@ -162,6 +162,10 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(h.bridge.starts, 1)
         GTKTest.setActive(row(.stamp_browser), true)
         XCTAssertTrue(h.controller.settings.browserStampsEnabled)
+        // The Browser page's own choice (in the app or the default browser) is kept with the other settings.
+        XCTAssertFalse(h.controller.settings.browserExternal)
+        h.controller.setBrowserExternal(true)
+        XCTAssertTrue(h.controller.settings.browserExternal)
         GTKTest.setActive(row(.token_experimental_title), true)
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         GTKTest.setActive(row(.legacy_client_title), true)

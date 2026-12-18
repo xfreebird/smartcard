@@ -26,6 +26,7 @@ License:        LicenseRef-proprietary
 
 BuildRequires:  pkgconfig(poppler-glib)
 BuildRequires:  pkgconfig(libadwaita-1)
+BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  pkgconfig(libsecret-1)
 BuildRequires:  cmake curl libcurl-devel
 BuildRequires:  pkgconfig(libpcsclite)
@@ -35,6 +36,7 @@ Requires:       pcsc-lite-ccid
 Requires:       pcsc-lite-libs
 Requires:       poppler-glib
 Requires:       libadwaita
+Requires:       webkitgtk6.0
 Requires:       libsecret
 Requires:       openssl-libs
 Requires:       libcurl

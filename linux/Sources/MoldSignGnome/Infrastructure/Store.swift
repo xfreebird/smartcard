@@ -41,6 +41,16 @@ enum Store {
         URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/bookmarks.json")
     }
 
+    /// The built-in browser's cookies and site data (`$XDG_DATA_HOME/moldsign/browser`) and its cache
+    /// (`$XDG_CACHE_HOME/moldsign/browser`), LNX-17.
+    static var browserDataURL: URL {
+        URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/browser")
+    }
+
+    static var browserCacheURL: URL {
+        URL(fileURLWithPath: userCacheDir).appendingPathComponent("moldsign/browser")
+    }
+
     static var bridgeIdentityURL: URL {
         URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/localhost.p12")
     }

@@ -45,7 +45,21 @@ final class MainWindow {
         activityPage = ActivityPage(controller: controller, window: parent)
 
         let library = BrowserBookmarks(storageURL: controller.isDemo ? nil : Store.bookmarksURL)
-        browserPage = BrowserPage(bookmarks: library, window: parent, canLaunch: !controller.isDemo)
+        #if canImport(CWebKitGTK)
+        // The app's own browser (LNX-17). Fictional cards open nothing, so they get no web view either.
+        let embedding: BrowserEmbedding? = controller.isDemo ? nil : BrowserEmbedding(
+            makeEngine: {
+                let language = L10n.language ?? Locale.current.language.languageCode?.identifier ?? "ro"
+                return BrowserWebView(dataURL: Store.browserDataURL, cacheURL: Store.browserCacheURL,
+                                      language: ["ro", "en", "ru"].contains(language) ? language : "ro", window: parent,
+                                      handOver: { BrowserPage.launchURI($0, parent: parent()) { _ in } })
+            },
+            isExternal: { controller.settings.browserExternal },
+            setExternal: { controller.setBrowserExternal($0) })
+        #else
+        let embedding: BrowserEmbedding? = nil
+        #endif
+        browserPage = BrowserPage(bookmarks: library, window: parent, canLaunch: !controller.isDemo, embedding: embedding)
 
         stack = OpaquePointer(adw_view_stack_new()!)
         adw_view_stack_set_hhomogeneous(stack, 0)
@@ -173,6 +187,7 @@ final class MainWindow {
             guard let self else { return }
             self.renderBanner()
             self.browserPage.readerStatus.update(self.controller.statusLight)
+            self.browserPage.setBridgeNameBlocked(self.controller.bridgeState == .running && self.controller.bridgeNameBlocked)
             syncSource()
             // Re-reading concerns the readers.
             setVisible(reread, !self.controller.usesPhone)
