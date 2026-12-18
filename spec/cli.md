@@ -17,6 +17,8 @@ Plan items: CLI-01…CLI-06 in [`../PLAN.md`](../PLAN.md).
 esemnbun capabilities [--json]                    Discover supported commands and formats without card/PIN access
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1
+esemnbun pin status                                Attempts left on the card's PIN and unblocking code (no PIN is sent, no attempt is spent)
+esemnbun pin change                                Change the card's PIN; see "PIN change"
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
 esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
                                                    XAdES signature (detached, SHA-256 by default; SHA-1 only where a
@@ -126,6 +128,24 @@ Order: `--pin-stdin` → `MSIGN_PIN` environment variable → interactive prompt
 The PIN is never accepted as a command-line argument (it would land in shell history and `ps`).
 Never retry automatically after a wrong PIN.
 
+### PIN change
+
+`pin change` takes the current PIN and a new PIN of exactly eight digits. A current PIN that is not eight
+characters long is refused: the card stores eight bytes, and how a shorter one has to be sent in a change is
+not established. Both are checked before a reader is opened.
+
+Where the two PINs come from, in this order:
+
+1. `--pin-stdin`: the first line of stdin is the current PIN, the second line the new PIN.
+2. `MSIGN_PIN` (current) and `MSIGN_NEW_PIN` (new). With only `MSIGN_PIN` set, the new PIN is prompted.
+3. Prompts without echo: the current PIN, the new PIN, the new PIN again.
+
+Neither PIN is ever a command-line argument. The command changes the card's three PIN objects in the
+vendor software's order (signature, encryption, main), stops at the first step that is not a plain success
+and never repeats a command. A change that stopped part-way is finished by running the same command again
+with the same current and new PIN. `pin status` reads the counters before and after without spending an
+attempt.
+
 ## Output
 
 * Human-readable lines on stdout. Errors go to stderr, prefixed with `error:`.
@@ -139,10 +159,11 @@ Never retry automatically after a wrong PIN.
 | 0 | success (verify: every signature valid) |
 | 1 | usage or unexpected error |
 | 2 | verify: at least one signature invalid/incomplete, or none recognized |
-| 3 | wrong PIN (stderr shows remaining attempts) |
-| 4 | PIN blocked |
+| 3 | wrong PIN (stderr shows remaining attempts); for `pin change`, nothing was changed |
+| 4 | PIN blocked; for `pin change`, nothing was changed |
 | 5 | no reader / no card |
 | 6 | network (TSA / OCSP / CRL) failure |
+| 7 | `pin change`: the card accepted the current PIN and the change did not go through whole (stderr names the PINs already changed, and says when the outcome of a step is unknown) |
 
 ## PC/SC notes per OS
 
