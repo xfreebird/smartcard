@@ -60,6 +60,10 @@ Read again on 18 December 2026 around 06:15 UTC (Apple status run [50238004567](
 - Microsoft Store: submission `1152921505702752009` is `Published`.
 - Huawei AppGallery: still in review (state 5); 0.2.15 on the shelf.
 
+Read again on 18 December 2026 around 22:07 UTC, after the owner reported the release (Apple status run [50398405716](https://github.com/xfreebird/smartcard/actions/runs/50398405716)):
+
+- Mac App Store: 0.2.19 (222) `READY_FOR_DISTRIBUTION`: approved and released. No open submission.
+
 ### Huawei: replacing the build under review
 
 - Huawei does not take a new build while one is in review, and its Publishing API has no call that cancels a review: the API reference lists none, and Huawei's guide describes cancelling only as the "Cancel review" button of a version in AppGallery Connect. In November the 0.2.0 review was cancelled there too.
@@ -67,7 +71,7 @@ Read again on 18 December 2026 around 06:15 UTC (Apple status run [50238004567](
 
 ## Open
 
-- Review outcomes: Apple (iOS and macOS), Microsoft certification, Huawei, and Google's own review of the production release.
+- Review outcome: Huawei AppGallery, in review when last read on 18 December. Apple (iOS and macOS), Microsoft and Google Play have released 0.2.19.
 - Huawei's note on 0.2.17 asked for the privacy tag configuration, which is filled in AppGallery Connect and is not visible through the publishing API. If it is still missing, this review can end the same way.
 - Google Play: the Console's Submission activity lists submission 25 (Production) as sent on 17 December at 22:05 UTC, the time of the publishing run, with status In review, and Publishing overview lists production 0.2.19 (1793624708) under "Changes in review" with nothing waiting to be sent. The Console home page showed "Changes not yet sent for review" for the app at the same time; that label was not backed by either page.
 - A whole sign-in with a card through MPass in the Android browser was not run (AND-18); the phone signer's acceptance on devices (PS-07) is open as before.
