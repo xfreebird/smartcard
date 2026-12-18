@@ -67,9 +67,9 @@ for suite in "${suites[@]}"; do
         MockWorkflowUITests) expected=7 ;;
         MacFloatingActionUITests) expected=6 ;;
         CardCarouselUITests|PINActionsUITests) expected=2 ;;
-        DocumentsUITests|SharedCardPINUITests) expected=3 ;;
+        DocumentsUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=8 ;;
-        FloatingActionUITests) expected=4 ;;
+        FloatingActionUITests|SharedCardPINUITests) expected=4 ;;
         SettingsNavigationUITests) expected=5 ;;
         MobileIdentityUITests) expected=18 ;;
         DemoModeUITests|ProtectionFlowUITests|MacBrowserUITests) expected=1 ;;
