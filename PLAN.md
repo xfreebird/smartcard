@@ -833,6 +833,27 @@ PDF and a batch by approving on the phone and holding the card to it. The PIN is
 - [x] PS-14 Privacy policy, store review notes and the three user guides describe Bluetooth use and the phone flow: `docs/privacy-policy.txt` (and its copy for the site), the website's privacy pages in three languages, the Apple, Microsoft and Google review notes, and a closing section in each app guide's signing page (computers: "Sign with the card on your phone"; phones and tablets: "Sign on a computer"), in English, Romanian and Russian. Left to the owner: the policy's effective date and the console answers (Bluetooth, Android camera and "Nearby devices", Data Safety / App Privacy). The guide sections are text only until PS-15
 - [ ] PS-15 Demo phone for UI validation and store screenshots (the choice is hidden in demo mode today); then illustrate the phone sections of the guides (Windows task pages must carry numbered captures, which is why the section sits in the signing page)
 
+### Phase PIN: change the card's PIN (docs/09 §3.2b, D-23)
+
+Exit criteria: the owner changes the PIN of their own card in a reader from one of the apps; the app, the command
+line and the vendor suite all sign with the new PIN afterwards; a change stopped on purpose is finished by a second
+run. **Release gate: nothing of this phase ships before PIN-09 and PIN-10.**
+
+`[~]` below means built and tested against the simulated cards only. No real card has run it.
+
+- [~] PIN-01 Swift core (`Card/PINManagement.swift`): `readPINStatus` (counters by GET DATA, no try spent), `changePIN` (certificate compared, current PIN verified once, the three PIN objects in the vendor driver's order, each change confirmed with a VERIFY of the new PIN, nothing repeated), failures that say how far the change got, resuming a change that stopped half-way. Simulated card with the three PIN objects, counters, faults before and after a command. Vectors in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, `sm.wrap` for INS 24 and CB). CLI `pin status` and `pin change` (spec/cli.md, exit code 7)
+- [~] PIN-02 Kotlin core port (`md.moldsign.core.card.PinManagement`) with its simulated card and the same vectors
+- [~] PIN-03 C# core port (`MoldSign.Core/Card/PinManagement.cs`) and the Windows CLI commands
+- [~] PIN-04 One set of rules for what the holder is told and for a saved PIN, in all three cores (`PINChangeMessage`, `SavedPINAction`); 27 strings in Romanian, English and Russian on the four platforms. The "three attempts" wording of the apps became "too many incorrect attempts": the owner's card allows ten
+- [~] PIN-05 macOS and iOS: "Change PIN" on the Card screen for a card in a reader (never NFC, never a card on a phone), sheet with the current PIN, the new one and its repetition; Debug demo cards show the steps and send nothing
+- [~] PIN-06 Android: the same row and sheet (`ChangePinSheet`), view-model tests
+- [~] PIN-07 GNOME: row on the Card page and `ChangePINDialog`; controller and dialog tests run under Xvfb
+- [~] PIN-08 Windows: button on the Card page and `ChangePinDialog`; the run, the field rules, the words and the saved PIN are in `MoldSign.Desktop.CardPinChange`, tested without WinUI
+- [ ] PIN-09 Capture one PIN change made by the vendor suite on the owner's card (`re/run_capture.sh`: needs `re/jre_trace` and a rebuilt interposer; the driver's clear-text PIN log stays off; traces go to `.local/captures/`) and compare command for command with `pin_change.sequence`. Open questions the capture answers: whether the driver's order and its GET DATA calls are exactly ours, whether a PIN shorter than eight characters is padded in a change, and what the card answers after the last change
+- [ ] PIN-10 Real-card acceptance, run by the owner only: `pin status` first, one change, signing with the new PIN in our apps and in the vendor suite, then back to the old PIN
+- [ ] PIN-11 Unblocking a blocked PIN with the PUK (the vendor suite offers it; needs its own capture). Not started
+- [ ] PIN-12 After PIN-10: user guides and website in three languages (they still say three incorrect attempts block the card, in the iPhone and iPad signing pages), screenshots, release notes
+
 ### Phase TOK: USB tokens and other signing devices
 
 The vendor suite is a generic PKCS#11 host: it loads Feitian ePass2003 (`libcastle`), SafeNet eToken/IDPrime
@@ -890,6 +911,7 @@ experimental switch that is off by default. Vendor middleware (PKCS#11, Windows 
 | D-20 | The Android app for **Huawei AppGallery** is its own edition without the in-app browser: every site opens in the phone's browser. Google Play and the direct download keep both destinations | Owner decision 2026-12-16 |
 | D-21 | The AppGallery edition deletes what the in-app browser of an earlier build left on the phone (the WebView profile with cookies and site data, its caches and preferences), at every start and off the main thread. The standard edition keeps its browser's data | Owner decision 2026-12-16. The edition has no screen that clears that data and no code that reads it; builds up to 0.2.17 on AppGallery had the in-app browser |
 | D-22 | USB tokens use our own user-space drivers over the existing transports (PC/SC, CryptoTokenKit, Android USB CCID), not vendor middleware (PKCS#11, Windows CNG, macOS CTK), and ship behind an experimental switch that is off by default | Owner decision, 2026-11-27. One route for all five platforms (token middleware exists only for desktops), no third-party libraries in the Mac App Store build, no middleware touching the eID while its secure channel is open |
+| D-23 | The apps change the card's PIN only as the vendor suite does: all three PIN objects to one new PIN of eight digits, from a current PIN of eight characters, with the card in a reader of that device. Not over NFC, not for a card on a paired phone, and never from the browser bridge, the MCP server, the phone-signer link or Shortcuts | A change is several commands that must all reach the card: a lost NFC or Bluetooth link half-way leaves the PINs different. Eight characters are the only length for which the padded and unpadded forms the vendor driver uses are the same bytes. A web page or an agent has no business changing a PIN |
 
 ### Open (recommendation first)
 
@@ -2199,3 +2221,12 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Windows files signed with the Certum certificate before the feeds were rebuilt: the MSI (`8e3e33a7…e566`) and `esemnbun.exe` in the CLI ZIP (`62a70161…4a88`). Verified with osslsigncode on the Mac and `Get-AuthenticodeSignature` in the Windows VM.
 - Stores, at the owner's request for all of them: iOS and Mac App Store 0.2.19 (222) waiting for review, released after approval; Google Play production submitted; Microsoft Store MSIX 1.2.222.0 submitted by the Release run.
 - Huawei: the owner asked to replace the 0.2.18 build under review. The publishing API cannot cancel a review (a button in AppGallery Connect); once the state read 11 (release canceled), the 0.2.19 AppGallery edition was attached, its what's-new text set and the draft submitted through the API: state 5, in review. Evidence: docs/reports/release-0.2.19-2026-12-17.md.
+
+### 2026-12-18 — Card PIN change built on `feature/card-pin-change`; not proven on a real card
+
+- The owner asked for PIN change on all platforms, on this branch, with the scope of D-23 (no unblocking yet). Phase PIN records the tasks; docs/09 §3.2b the contract.
+- How the vendor does it was read from its driver's Lua source (`re/lua_extracted/`) and from the installer image: three PIN objects (`0A` in eSIGN, `0B` in the Generic ADF, `03` under the MF), CHANGE REFERENCE DATA then VERIFY for each, counters by GET DATA. Reference `03`, which signing verifies, is the card's main PIN; PIN QSCD proper is `0A`. AGENTS.md and `re/FINDINGS.md` said otherwise and were corrected.
+- Built: the three cores with one behavior and shared vectors, both command-line tools, and the Card screen of the five apps. A saved PIN is replaced only when the card already had one, and deleted when it is no longer known which PIN signs.
+- Checked: Swift core 244 tests, Kotlin core 246, C# portable suite 572, Android app 223 with lint, GNOME 192 under Xvfb in the Fedora VM, Apple package 41; macOS and iOS apps build; the Windows app builds for ARM64 in the Windows VM; localization exports match. None of it touched PC/SC, a reader or a card, and no app window was looked at.
+- **Not released and not to be released** before the vendor capture (PIN-09) and the owner's own test (PIN-10). A wrong command order can block a PIN, and the PUK has five tries.
+- `re/run_capture.sh` set `USE_CLEARTEXT_LOG`, which makes the vendor driver log every PIN in clear text. Removed; new traces go to the ignored `.local/captures/`.
