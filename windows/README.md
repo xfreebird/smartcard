@@ -379,6 +379,10 @@ Home, End, Page Up and Page Down. `scripts/test-card-page-scroll.ps1` checks rea
 saved-PIN action/help at 1100 × 720 and 900 × 580, with the second card fully visible and centered after resizing. PIN dialogs use a480px content column and a larger,
 centered input. Portraits use the shared circular-head/short-shoulder geometry; chips contain exactly eight contact regions.
 
+`scripts/test-pin-change.ps1` opens Change PIN from the Card page with fictional cards, checks that an empty or
+mismatched form cannot be sent, follows the simulated change to its result and closes the dialog. It sends nothing to a
+reader. The run, the field rules and the saved PIN are covered without WinUI by `DesktopPinChangeTests`.
+
 Ordinary launches show the main window, including later manual launches after setup. `--autostart` keeps subsequent
 login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
 accepts PINs or performs signing. Document launches pass only selected file paths into the signing queue. Package builds publish and include the independent helper in MSI/MSIX.
