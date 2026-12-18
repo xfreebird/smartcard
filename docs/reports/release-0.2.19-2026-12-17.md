@@ -52,6 +52,14 @@ Read back on 17 December 2026 around 22:15 UTC.
 | Microsoft Store | Pending submission `1152921505702752009` with `eSemnBun-0.2.19-x64.msix`, version 1.2.222.0, status `PreProcessing`, published immediately after certification. 0.2.18 stays published until then |
 | Huawei AppGallery | In review: state 5 for 1793624708 (0.2.19, AppGallery edition), with 0.2.15 (1793624705) still on the shelf. It replaced the 0.2.18 build, whose review was cancelled at the owner's request |
 
+Read again on 18 December 2026 around 06:15 UTC (Apple status run [50238004567](https://github.com/xfreebird/smartcard/actions/runs/50238004567)):
+
+- App Store (iOS): 0.2.19 (222) `READY_FOR_DISTRIBUTION`: approved and released.
+- Mac App Store: still `WAITING_FOR_REVIEW`.
+- Google Play: the public listing shows 0.2.19.
+- Microsoft Store: submission `1152921505702752009` is `Published`.
+- Huawei AppGallery: still in review (state 5); 0.2.15 on the shelf.
+
 ### Huawei: replacing the build under review
 
 - Huawei does not take a new build while one is in review, and its Publishing API has no call that cancels a review: the API reference lists none, and Huawei's guide describes cancelling only as the "Cancel review" button of a version in AppGallery Connect. In November the 0.2.0 review was cancelled there too.
