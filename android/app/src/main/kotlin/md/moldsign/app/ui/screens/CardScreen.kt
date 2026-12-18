@@ -20,10 +20,12 @@ import md.moldsign.app.ui.components.ConnectionGuide
 internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
     val status by vm.status.collectAsStateWithLifecycle()
     val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val working by vm.working.collectAsStateWithLifecycle()
     val reader = if (nfc) null else status.wallet.selectedCard
     val certificate = if (nfc) identity else reader?.certificate
     var details by remember(certificate?.sha1Hex) { mutableStateOf(false) }
-
+    var changingPin by remember { mutableStateOf(false) }
+    if (changingPin) ChangePinSheet(vm) { changingPin = false }
     if (nfc) NfcHelpContent() else ConnectionGuide()
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -38,6 +40,15 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
                 Icon(Icons.Outlined.Badge, null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.card_details_title))
+            }
+            // Over NFC the card could leave the field between commands.
+            if (reader != null) {
+                TextButton(onClick = { changingPin = true }, enabled = !working && !status.busy,
+                    modifier = Modifier.testTag("card.pin.change")) {
+                    Icon(Icons.Outlined.Password, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pin_change_title))
+                }
             }
             if (details) FocusedTaskSheet(stringResource(R.string.card_details_title), onDismiss = { details = false }) {
                 CardDetails(certificate, readerName = reader?.readerName)
