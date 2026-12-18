@@ -1,7 +1,9 @@
 package md.moldsign.app.ui
 
 import android.content.Context
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextReplacement
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import org.junit.Assert.assertEquals
@@ -22,6 +24,31 @@ class SettingsAndSigningUiTest : AppUiTest() {
                 clickTag("settings.close")
                 compose.waitUntil(30_000) { !showsTag("settings.task") }
             }
+        }
+    }
+
+    @Test fun changePinSheetChecksTheFieldsRunsTheStepsAndSaysHowItEnded() {
+        launch("cards", "settings").use {
+            clickTag("settings.card")
+            awaitTag("card.pin.change")
+            clickTag("card.pin.change")
+            awaitTag("pinChange.sheet")
+            tag("pinChange.submit").assertIsNotEnabled()
+            // Fictional cards: the steps are shown and nothing is sent anywhere.
+            tag("pinChange.current").performTextReplacement("12345678")
+            tag("pinChange.new").performTextReplacement("87651234")
+            tag("pinChange.repeat").performTextReplacement("87651235")
+            awaitText(string(R.string.pin_change_mismatch))
+            tag("pinChange.submit").assertIsNotEnabled()
+            tag("pinChange.repeat").performTextReplacement("87651234")
+            drawAll()
+            clickTag("pinChange.submit")
+            awaitText(string(R.string.pin_change_done))
+            assertTrue(shows(string(R.string.pin_change_attempts, 10, 10)))
+            assertFalse("The fields go away with the PINs", showsTag("pinChange.current"))
+            drawAll()
+            clickTag("pinChange.close")
+            compose.waitUntil(30_000) { !showsTag("pinChange.sheet") }
         }
     }
 
