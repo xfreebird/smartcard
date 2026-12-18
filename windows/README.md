@@ -218,12 +218,13 @@ esemnbun --help                                           # new terminal after i
 
 ## CLI (spec/cli.md)
 
-The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` are real. `sign`, `xades`,
+The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>`, `pin status` and `pin change`
+(spec/cli.md "PIN change"; not yet proven on a real card, PLAN phase PIN) are real. `sign`, `xades`,
 `verify`, `server`, `cms-for-hash` print `error: not implemented yet (WIN-01)` and exit 1. Global options:
 `--reader <name|substring>` (default: first reader with a card), `--quiet`, `--pin-stdin`. PIN order: `--pin-stdin` →
 `MSIGN_PIN` → prompt without echo (`Console.ReadKey(intercept: true)`); `--pin` is rejected. Exit codes: 0 ok,
 1 usage/unexpected, 2 verify invalid, 3 wrong PIN (remaining attempts on stderr), 4 PIN blocked, 5 no reader/card
-(and non-Windows), 6 network.
+(and non-Windows), 6 network, 7 PIN change not finished.
 
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows

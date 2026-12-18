@@ -119,6 +119,13 @@ the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); i
   → INTERNAL AUTHENTICATE with DigestInfo(SHA-256) → 512B RSA-4096 signature.
 * Signing cert: EF `0001` under Generic ADF, 128-byte READ BINARY chunks, 1799 bytes full X.509
   (outer SEQUENCE incl. signature — the earlier 1263B TBS-only bug).
+* **PIN objects** (vendor driver, `re/lua_extracted/`): `03` main PIN under the MF (the one signing verifies; the
+  apps' "PIN"), `04` PUK, `0A` PIN QSCD in the eSIGN application `E828BD080FA000000167455349474E`, `0B` encryption
+  PIN in the Generic ADF. Eight bytes each. **PIN change** (PLAN phase PIN): the three PINs in the vendor's order
+  (`0A`, `0B`, `03`), CHANGE REFERENCE DATA `24 00 8x` old‖new then VERIFY of the new one, counters by GET DATA
+  `CB 3F FF`; eight-character PINs only, a card in a reader only, never through the bridge, MCP, the phone link or
+  Shortcuts, nothing retried. Built against the simulated cards and **not yet proven on a real card**: no vendor PIN
+  change has been captured. Do not run it on a real card, and do not release it, before the owner's capture and test.
 * **Card-state traps**: `SW=6988` (SM out of sync — re-check SSC/Le logic), `SW=6985`
   (stuck state / counter — physically re-insert the card; do NOT keep blindly probing auth —
   the retry counter was already burned once this way).
@@ -270,7 +277,7 @@ gets 403 without CORS headers. Preflights add `Access-Control-Allow-Private-Netw
 ## 5. Sensitive vs not
 
 **Sensitive — never commit/publish:**
-* **PIN QSCD of the user's card.** Lives only in terminal env/unit-test runs (`MSIGN_PIN`),
+* **The PIN of the user's card.** Lives only in terminal env/unit-test runs (`MSIGN_PIN`),
   never in the repo. New contributors must not learn it from code. (It *was* hard-coded in the first
   commit's `main.swift`; removed in F-03 and purged from history before the first push, SEC-06. Never reintroduce it.)
 * **If the session is suddenly failing with SW=6985**: the PIN retry counter may be
