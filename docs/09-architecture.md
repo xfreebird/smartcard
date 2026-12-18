@@ -138,6 +138,49 @@ sign(digestInfo)  SM MSE SET 41A4 800102840181 → INTERNAL AUTHENTICATE → 512
 The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests load that file
 (relative path from the repo root) and must pass all cases.
 
+### 3.2b PIN change (identical flow in every port; PLAN phase PIN)
+
+The card holds four secrets of eight bytes: `03` the main PIN under the MF (the one `verifyPIN` uses, "the PIN" in
+the apps), `04` the PUK, `0A` the signature PIN in the eSIGN application `E828BD080FA000000167455349474E` and `0B`
+the encryption PIN in the Generic ADF. The vendor software keeps the three PINs equal, so a change replaces all three.
+
+```
+readPINStatus()   SELECT MF → GET DATA 00CB3FFF (4D 08 70 06 BF81 <id> 02 A0 80) for 03 and 04
+                  → triesLeft/maxTries of the PIN, and of the PUK. Spends no try
+changePIN(current, new, expectedCertificateSHA1?)
+                  1. both PINs checked first: current = 8 characters, new = 8 digits, different
+                  2. certificate read and compared (3.1b) → readPINStatus, stop when the main PIN is blocked
+                  3. SELECT Generic ADF → VERIFY 03 current          (the only place a wrong PIN costs a try)
+                  4. for 0A (eSIGN), 0B (Generic ADF), 03 (MF), the vendor driver's order:
+                       select its home → CHANGE REFERENCE DATA 0024 00 (id|80) current‖new → VERIFY new
+                  5. readPINStatus again → the counters shown after the change
+```
+
+Nothing is repeated. Each failure says how far the change got (`changed`), so the app can tell which PIN signs now:
+
+| Case | Trigger | Meaning |
+|---|---|---|
+| `wrongPIN(remaining)` | `63Cx` at step 3 | nothing changed |
+| `blocked(at, changed)` | counter at zero, `6983`/`6984` | the change stopped at that PIN |
+| `differentPIN(at, remaining, changed)` | `63Cx` on a CHANGE | that PIN is neither the current nor the new one |
+| `refused(at, status, changed)` | any other status | the card said no |
+| `outcomeUnknown(at, changed)` | no answer to a CHANGE | that PIN may be either one |
+| `stopped(before, changed)` | failure between two changes | the PIN `before` was not touched |
+
+A CHANGE answered `63Cx` with at least two tries left is followed by one VERIFY of the new PIN: success means an
+earlier run already changed it, and the run goes on. So running the same change again, with the same two PINs,
+finishes one that stopped half-way. The port also carries the presentation rules (`PINChangeMessage`: what to tell
+the holder, and which PIN signs now) and `SavedPINAction` (`keep`, `replace` once the main PIN is the new one,
+`delete` when it is no longer known which PIN signs), so every app says and does the same.
+
+Apps offer the change only for a card in a reader of the device, in a sheet with the current PIN, the new one and
+its repetition. A saved PIN is replaced only when the card already had one. The change is not reachable through the
+bridge, the MCP server, the phone-signer link, Shortcuts, NFC or a paired phone's card. The golden bytes for the
+commands are in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, the `sm.wrap` cases with INS 24 and CB).
+
+**Unproven on a real card.** The sequence follows the vendor driver's Lua source and the card standard; no vendor PIN
+change was captured, and only the simulated cards have run it. Unblocking with the PUK is not implemented.
+
 ### 3.3 Error taxonomy (UI copy keys in parentheses)
 
 | Case | Trigger | UI behavior |

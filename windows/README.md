@@ -262,6 +262,8 @@ The [`esemnbun` CLI](../spec/cli.md) uses an attached WinSCard reader. Run `capa
 
 Use `--reader NAME` to choose a reader. PIN order is `--pin-stdin`, `MSIGN_PIN`, then a hidden prompt. `--verbose` or `--debug` writes progress metadata to stderr. `--silent` or `--quiet` suppresses prompts and progress while preserving results and errors. See the CLI contract for redirected input and exit codes.
 
+`pin status` reads the remaining attempts without sending a PIN. `pin change` exits with code 7 if the change is incomplete after the current PIN was accepted. PIN changes have only been tested with simulated cards. See [phase PIN](../PLAN.md) before using a real card.
+
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 --self-contained -p:PublishSingleFile=true   # from macOS/Linux
