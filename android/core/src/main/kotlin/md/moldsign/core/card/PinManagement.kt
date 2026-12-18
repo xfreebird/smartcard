@@ -16,6 +16,9 @@ enum class CardPinReference(val id: Int) {
     /** "PIN" (03) under the master file. */
     MAIN(0x03);
 
+    /** "signature", "encryption" or "main", as the other ports print it. */
+    val label: String get() = name.lowercase()
+
     companion object {
         /** The vendor's order. The main PIN goes last, so signing keeps working with the current PIN until the end. */
         val CHANGE_ORDER = listOf(SIGNATURE, ENCRYPTION, MAIN)
@@ -79,28 +82,28 @@ sealed class PinChangeError(message: String, val changed: List<CardPinReference>
     /** The card refused the current PIN. Nothing was changed; one try was spent on the main PIN. */
     class WrongPin(val remaining: Int) : PinChangeError("Wrong PIN, $remaining attempts remaining; nothing was changed")
 
-    class Blocked(val at: CardPinReference, changed: List<CardPinReference>) : PinChangeError("PIN blocked ($at)", changed)
+    class Blocked(val at: CardPinReference, changed: List<CardPinReference>) : PinChangeError("PIN blocked (${at.label})", changed)
 
     /** This PIN object accepts neither the current nor (when it was safe to ask) the new PIN. */
     class DifferentPin(val at: CardPinReference, val remaining: Int, changed: List<CardPinReference>) :
-        PinChangeError("The card's $at PIN is not the current PIN ($remaining attempts remaining)", changed)
+        PinChangeError("The card's ${at.label} PIN is not the current PIN ($remaining attempts remaining)", changed)
 
     /**
      * The change command for this PIN went out and no trustworthy answer came back: it holds either the
      * current or the new PIN. Never retried automatically.
      */
     class OutcomeUnknown(val at: CardPinReference, changed: List<CardPinReference>, cause: Throwable? = null) :
-        PinChangeError("The card stopped answering while its $at PIN was being changed", changed) {
+        PinChangeError("The card stopped answering while its ${at.label} PIN was being changed", changed) {
         init { cause?.let(::initCause) }
     }
 
     /** The card answered the change, or the check after it, with another status. */
     class Refused(val at: CardPinReference, val status: Int, changed: List<CardPinReference>) :
-        PinChangeError("The card refused the change of its $at PIN: %04X".format(status), changed)
+        PinChangeError("The card refused the change of its ${at.label} PIN: %04X".format(status), changed)
 
     /** The card stopped answering before the change for this PIN was sent. */
     class Stopped(val before: CardPinReference, changed: List<CardPinReference>, cause: Throwable? = null) :
-        PinChangeError("The card stopped answering before its $before PIN was changed", changed) {
+        PinChangeError("The card stopped answering before its ${before.label} PIN was changed", changed) {
         init { cause?.let(::initCause) }
     }
 

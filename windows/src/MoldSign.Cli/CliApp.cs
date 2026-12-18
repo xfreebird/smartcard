@@ -17,6 +17,8 @@ internal static class ExitCodes
     public const int PinBlocked = 4;
     public const int NoReaderOrCard = 5;
     public const int Network = 6;
+    /// <summary><c>pin change</c>: the card accepted the current PIN and the change did not go through whole.</summary>
+    public const int PinChangeIncomplete = 7;
 
     public static int For(CardException e) => e.Kind switch
     {
@@ -25,6 +27,15 @@ internal static class ExitCodes
         CardErrorKind.NoReader or CardErrorKind.NoCard => NoReaderOrCard,
         CardErrorKind.Network => Network,
         _ => UsageOrUnexpected,
+    };
+
+    /// <summary>3 and 4 only while nothing was changed on the card.</summary>
+    public static int For(PinChangeException e) => e.Failure switch
+    {
+        PinChangeFailure.NewPinFormat or PinChangeFailure.CurrentPinLength or PinChangeFailure.NewPinSameAsCurrent => UsageOrUnexpected,
+        PinChangeFailure.WrongPin => WrongPin,
+        PinChangeFailure.Blocked when e.Changed.Count == 0 => PinBlocked,
+        _ => PinChangeIncomplete,
     };
 }
 
@@ -47,6 +58,8 @@ internal static class CliApp
           esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details without a PIN
                     Hidden prompts or three lines from stdin: document number, birth and expiry (DD MM YYYY).
                     Photo export preserves the original chip format.
+          esemnbun pin status                                Attempts left on the PIN and the unblocking code (no PIN)
+          esemnbun pin change                                Change the card's PIN; the new PIN is 8 digits
           esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
           esemnbun probe [--out <file>]                      Read-only report about the device in the reader; no PIN
 
@@ -69,15 +82,16 @@ internal static class CliApp
           --verbose, --debug, -v   Show command, progress and exit status on stderr without private data
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
-          --pin-stdin       Read the PIN from the first line of stdin
+          --pin-stdin       Read the PIN from the first line of stdin ('pin change': current PIN, then the new PIN)
           --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
           --diagnostic-log <file> Append what this run did to a file you can send to the developer
                             (no PIN, name, document or file name is written)
 
         PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
+             'pin change' also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
-                    5 no reader/card, 6 network.
+                    5 no reader/card, 6 network, 7 PIN change not finished.
 
         """;
 
@@ -165,6 +179,7 @@ internal static class CliApp
                 "verify" => VerificationCommand.Run(host, options.Arguments, json: false),
                 "cms-for-hash" => CmsForHash(host, options),
                 "cert" => Cert(host, options),
+                "pin" => options.Arguments[0] == "status" ? PinStatus(host, options) : PinChange(host, options),
                 "sign-hex" => SignHex(host, options),
                 "probe" => Probe(host, options),
                 _ => throw new UsageException($"unknown command '{options.Command}'"),
@@ -173,6 +188,16 @@ internal static class CliApp
         catch (CardException e)
         {
             host.Error.WriteLine($"error: {Describe(e)}");
+            return ExitCodes.For(e);
+        }
+        catch (PinChangeException e)
+        {
+            host.Error.WriteLine($"error: {e.Message}");
+            if (e.Changed.Count > 0)
+                host.Error.WriteLine($"Already changed on the card: {string.Join(", ", e.Changed.Select(CosmoXCardPinExtensions.Name))} PIN. " +
+                    "Run the same change again, with the same current and new PIN, to finish it.");
+            if (e.MainPinMayHaveChanged)
+                host.Error.WriteLine("The PIN for signing may already be the new one. Try the new PIN first.");
             return ExitCodes.For(e);
         }
         catch (McpException)
@@ -235,7 +260,7 @@ internal static class CliApp
             return ExitCodes.UsageOrUnexpected;
         }
 
-        string[] commands = ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"];
+        string[] commands = ["capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"];
         if (json) WriteJson(host, writer =>
         {
             writer.WriteBoolean("ok", true);
@@ -416,6 +441,56 @@ internal static class CliApp
         var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize);
         host.Out.WriteLine($"CMS_CERT:{Hex.Encode(authorization.Certificate)}");
         host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
+        return ExitCodes.Success;
+    }
+
+    private static int PinStatus(CliHost host, CliOptions options)
+    {
+        var status = Service(host, options).PinStatus();
+        host.Out.WriteLine($"PIN: {status.TriesLeft} of {status.MaxTries} attempts left{(status.IsBlocked ? " (blocked)" : "")}");
+        if (status is { PukTriesLeft: { } left, PukMaxTries: { } maximum })
+            host.Out.WriteLine($"PUK: {left} of {maximum} attempts left");
+        return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// spec/cli.md "PIN change": with --pin-stdin the current PIN and the new PIN are the first two lines of stdin;
+    /// otherwise MSIGN_PIN and MSIGN_NEW_PIN; otherwise prompts without echo, the new PIN twice.
+    /// </summary>
+    private static int PinChange(CliHost host, CliOptions options)
+    {
+        string current, replacement;
+        if (options.PinStdin)
+        {
+            PinSource.CheckSilentInput(host, options.Mode, options.PinStdin);
+            current = host.In.ReadLine()?.TrimEnd('\r', '\n') ?? "";
+            replacement = host.In.ReadLine()?.TrimEnd('\r', '\n') ?? "";
+        }
+        else
+        {
+            string Prompt(string text)
+            {
+                if (options.Mode == CliMode.Silent || host.IsInputRedirected())
+                    throw new UsageException(
+                        $"no PIN: use --pin-stdin with a pipe or set {PinSource.EnvironmentVariable} and {PinSource.NewPinEnvironmentVariable}");
+                return host.PromptHidden(text) ?? throw new CardException(CardErrorKind.Cancelled, "cancelled; nothing was sent to the card");
+            }
+            var fromEnvironment = host.GetEnvironmentVariable(PinSource.EnvironmentVariable);
+            current = !string.IsNullOrEmpty(fromEnvironment) ? fromEnvironment : Prompt("Current PIN: ");
+            var newFromEnvironment = host.GetEnvironmentVariable(PinSource.NewPinEnvironmentVariable);
+            if (!string.IsNullOrEmpty(newFromEnvironment)) replacement = newFromEnvironment;
+            else
+            {
+                replacement = Prompt("New PIN (8 digits): ");
+                if (Prompt("Repeat the new PIN: ") != replacement)
+                    throw new UsageException("the new PIN was not repeated identically; nothing was sent to the card");
+            }
+        }
+
+        // The service checks both PINs before a reader is opened: a PIN the card cannot take is never sent.
+        var status = Service(host, options).ChangePin(current, replacement);
+        host.Out.WriteLine("PIN changed.");
+        if (status is not null) host.Out.WriteLine($"PIN: {status.TriesLeft} of {status.MaxTries} attempts left");
         return ExitCodes.Success;
     }
 
