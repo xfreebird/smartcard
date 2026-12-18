@@ -21,6 +21,8 @@ final class CardPage {
     private let pinGroup: Widget
     private let pinRow: Widget
     private let forget: Widget
+    private let changePINRow: Widget
+    private var changePIN: ChangePINDialog?
 
     init(controller: AppController) {
         self.controller = controller
@@ -62,6 +64,11 @@ final class CardPage {
         pinRow = actionRow(title: "", icon: "dialog-password-symbolic", suffix: [forget])
         let pinList = boxedList()
         gtk_list_box_append(pinList.opaque, pinRow)
+        // The card in the reader only: never a card on a paired phone.
+        changePINRow = actionRow(title: L10n.text(.pin_change_title), icon: "document-edit-symbolic",
+                                 suffix: [image("go-next-symbolic")])
+        gtk_list_box_row_set_activatable(changePINRow.cast(), 1)
+        gtk_list_box_append(pinList.opaque, changePINRow)
         groupAdd(pinGroup, pinList)
 
         let content = vbox(spacing: 24, [pinGroup, certGroup, tipsGroup()])
@@ -77,7 +84,13 @@ final class CardPage {
         gtk_stack_add_named(stack, scrolledPage(content, top: wallet.root), "cards")
         root = stack.widget
 
+        onSignal(changePINRow, "activated") { [weak self] in self?.showChangePIN() }
         controller.observe { [weak self] in self?.render() }
+    }
+
+    func showChangePIN() {
+        guard changePIN == nil, controller.canChangeCardPIN else { return }
+        changePIN = ChangePINDialog(controller: controller, parent: root) { [weak self] in self?.changePIN = nil }
     }
 
     private func render() {
@@ -129,6 +142,7 @@ final class CardPage {
         }
         adw_preferences_row_set_title(pinRow.cast(), escapeMarkup(pinText))
         setVisible(forget, c.hasStoredPIN)
+        setSensitive(changePINRow, c.canChangeCardPIN || changePIN != nil)
     }
 }
 

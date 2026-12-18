@@ -682,6 +682,105 @@ final class AppController {
         }
     }
 
+    // MARK: - PIN change (a card in a reader of this computer)
+
+    /// How a PIN change ended, for its dialog.
+    enum PINChangeOutcome {
+        /// All three of the card's PINs are the new one. The counters are nil when the card could not be read once more.
+        case changed(CardPINStatus?, saved: SavedPINAction)
+        /// The card stopped the change, or the app refused the two PINs before sending anything.
+        case stopped(PINChangeError, saved: SavedPINAction)
+        /// The card or the reader failed before anything was changed.
+        case failed(message: String, recovery: String)
+        /// No card in a reader of this computer.
+        case unavailable
+    }
+
+    /// The step of a running PIN change.
+    private(set) var pinChangeStep: PINChangeStep?
+
+    /// The card's side of a PIN change; nil = the signing service's (tests answer without a card).
+    var pinChanger: ((_ current: String, _ new: String, _ reader: String, _ certificateSHA1: String,
+                      _ progress: @escaping (PINChangeStep) -> Void) throws -> CardPINStatus?)?
+
+    /// Never for a card on a paired phone: the change is several commands in one session, with the card in a reader.
+    var canChangeCardPIN: Bool {
+        !usesPhone && !isSigning && !bridgeSigning && selectedCard?.certificate != nil
+    }
+
+    /// Changes the PIN of the selected card. Nothing is retried. A PIN saved for this card follows the PIN that
+    /// signs (`PINChangeError.savedPINAction`). `completion` runs once, on the main thread.
+    func changeCardPIN(current: String, new: String, completion: @escaping (PINChangeOutcome) -> Void) {
+        do {
+            try CardPINRules.validateChange(current: current, new: new)
+        } catch let error as PINChangeError {
+            return completion(.stopped(error, saved: .keep))
+        } catch {
+            let text = Self.describe(error)
+            return completion(.failed(message: text.message, recovery: text.recovery))
+        }
+        guard canChangeCardPIN, let card = selectedCard, let cert = card.certificate else { return completion(.unavailable) }
+        isSigning = true
+        pinChangeStep = .checkingCard
+        status = .busy(reader: card.reader, holder: cert.holder)
+        changed()
+        let service = self.service, vault = self.vault, demo = isDemo, certID = cert.sha1Hex
+        let change = pinChanger ?? { current, new, reader, certID, progress in
+            try service.changePIN(current: current, new: new, reader: reader, expectedCertificateSHA1: certID, progress: progress)
+        }
+        let report: (PINChangeStep) -> Void = { [weak self] step in onMain { self?.pinChangeStep = step; self?.changed() } }
+        cardQueue.async { [weak self] in
+            let result: Result<CardPINStatus?, Error>
+            if demo {
+                // Fictional cards: the steps are shown and nothing is sent anywhere.
+                for step in [PINChangeStep.checkingCurrentPIN] + CardPINReference.changeOrder.map({ PINChangeStep.changing($0) }) {
+                    report(step)
+                    Thread.sleep(forTimeInterval: 0.3)
+                }
+                result = .success(CardPINStatus(triesLeft: 10, maxTries: 10))
+            } else {
+                result = Result { try change(current, new, card.reader, certID, report) }
+            }
+            var wanted = SavedPINAction.keep
+            switch result {
+            case .success: wanted = .replace
+            case .failure(let error as PINChangeError): wanted = error.savedPINAction
+            case .failure: break
+            }
+            // Only a card that already has a saved PIN gets the new one saved; one that cannot be replaced is deleted.
+            var saved = SavedPINAction.keep
+            if wanted != .keep, !demo, vault.hasPIN(certID: certID) {
+                if wanted == .replace, (try? vault.save(new, certID: certID, holder: cert.holder)) != nil {
+                    saved = .replace
+                } else {
+                    _ = vault.delete(certID: certID)
+                    saved = .delete
+                }
+            }
+            onMain {
+                guard let self else { return }
+                self.isSigning = false
+                self.pinChangeStep = nil
+                self.readers.refreshSnapshot()   // the reader/card may have changed meanwhile
+                if saved != .keep { self.setStoredPIN(saved == .replace, certID: certID) }
+                switch result {
+                case .success(let counters):
+                    self.lastAttemptsLeft = nil
+                    completion(.changed(counters, saved: saved))
+                case .failure(let error as PINChangeError):
+                    if case .wrongPIN(let remaining) = error { self.lastAttemptsLeft = remaining }
+                    completion(.stopped(error, saved: saved))
+                case .failure(let error):
+                    // No card, another card, a lost reader: nothing was changed.
+                    if case CardError.cardChanged = error { self.rereadCards() }
+                    let text = Self.describe(error)
+                    completion(.failed(message: text.message, recovery: text.recovery))
+                }
+                self.changed()
+            }
+        }
+    }
+
     func forgetPIN() {
         guard let cert = certificate else { return }
         forgetPIN(forCertificateID: cert.sha1Hex)
