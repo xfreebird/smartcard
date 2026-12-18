@@ -27,10 +27,14 @@ public sealed partial class CardPage : Page
     /// </summary>
     public event EventHandler? ConnectPhoneRequested;
 
+    /// <summary>"Change PIN" was pressed: a dialog too, so the host closes first and opens it.</summary>
+    public event EventHandler? ChangePinRequested;
+
     public CardPage()
     {
         InitializeComponent();
         ForgetPinLabel.Text = Loc.Get("CardForgetPin/Content");
+        ChangePinLabel.Text = Loc.Get("PinChange_Title");
         ForgetPinButton.IsEnabled = !App.Current.Services.IsDemo;
         PhonePinText.Text = Loc.Get("phone_pin_on_phone");
         PhoneCard.ConnectRequested += (_, _) => { if (!State.IsBusy) ConnectPhoneRequested?.Invoke(this, EventArgs.Empty); };
@@ -70,7 +74,7 @@ public sealed partial class CardPage : Page
         // What belongs to a reader: re-reading its card, a PIN saved here, re-inserting the card.
         RereadButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         StatusPill.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible; // the panel's own line says it
-        ForgetPinButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
+        PinActions.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         TipsHeader.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         TipsText.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         // Said about a card that is shown; without one the panel's own words are enough.
@@ -90,6 +94,7 @@ public sealed partial class CardPage : Page
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";
         ForgetPinButton.IsEnabled = !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
+        ChangePinButton.IsEnabled = !onPhone && services.CanChangeCardPin;
     }
 
     private void OnScrollKeyDown(object sender, KeyRoutedEventArgs e)
@@ -108,6 +113,11 @@ public sealed partial class CardPage : Page
     }
 
     private void OnRereadClick(object sender, RoutedEventArgs e) => App.Current.Services.RereadCards();
+
+    private void OnChangePinClick(object sender, RoutedEventArgs e)
+    {
+        if (!UsePhone && App.Current.Services.CanChangeCardPin) ChangePinRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnForgetClick(object sender, RoutedEventArgs e)
     {

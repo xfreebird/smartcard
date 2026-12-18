@@ -424,6 +424,11 @@ jobs:
         run: |
           $app = (Resolve-Path 'windows/src/MoldSign.App/bin/x64/Debug/net10.0-windows10.0.19041.0/eSemnBun.exe').Path
           & windows/scripts/test-card-page-scroll.ps1 -App $app -Output "$env:RUNNER_TEMP/windows-ui-card"
+      - name: Native Windows PIN change with fictional cards
+        shell: powershell
+        run: |
+          $app = (Resolve-Path 'windows/src/MoldSign.App/bin/x64/Debug/net10.0-windows10.0.19041.0/eSemnBun.exe').Path
+          & windows/scripts/test-pin-change.ps1 -App $app -Output "$env:RUNNER_TEMP/windows-ui-pin-change"
       - name: Native Windows reader helper lifecycle
         shell: powershell
         run: |

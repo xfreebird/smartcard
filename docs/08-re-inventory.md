@@ -9,7 +9,7 @@ reverse-engineering phase. Grouped by purpose.
 |---|---|---|
 | `apdu_capture.log` | Full plaintext PC/SC trace of a real middleware signing session (from DYLD interposer) | The canonical answer to "what bytes does the middleware send?" — SELECT sequences, VERIFY P2/ref, MSE template, IA payload, chunking. Diff any changed behavior against it |
 | `sm_exchanges.log` | SM-layer auth experiments (variants → challenge/payload pairs) | Reference for mutual-auth construction/debug |
-| `run_capture.sh` + `pcsc_trace.c` + `pcsc_trace.dylib` | The interposer that produces such logs | Rebuild: `swiftc/clang re/pcsc_trace.c …`; use: `re/run_capture.sh <anything-using-PCSC>` (vendor app, our app) for a fresh trace |
+| `run_capture.sh` + `pcsc_trace.c` + `pcsc_trace.dylib` | The interposer that produces such logs | Rebuild: `swiftc/clang re/pcsc_trace.c …`; use: `re/run_capture.sh` (the vendor server under the interposer) for a fresh trace, written to the git-ignored `.local/captures/`. The script does not set the driver's `USE_CLEARTEXT_LOG`, which makes it log PINs in clear |
 | `specs/IAS_ECC_v2_config3.pdf` | The IAS/ECC spec the card follows | Look up SM/APDU rules to distinguish spec from vendor quirks |
 
 ## Keys & test vectors (goldens)

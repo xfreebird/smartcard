@@ -1431,24 +1431,24 @@
         }
       }
     },
-    "ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked": {
+    "ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "PIN-ul nu se reîncearcă automat. După 3 încercări greșite cardul se blochează."
+            "value": "PIN-ul nu se reîncearcă automat. Prea multe încercări greșite blochează cardul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The PIN is not retried automatically. After 3 incorrect attempts, the card is blocked."
+            "value": "The PIN is not retried automatically. Too many incorrect attempts block the card."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "PIN-код не вводится повторно автоматически. После 3 неверных попыток карта блокируется."
+            "value": "PIN-код не вводится повторно автоматически. Слишком много неверных попыток блокируют карту."
           }
         }
       }
@@ -1603,6 +1603,578 @@
           "stringUnit": {
             "state": "translated",
             "value": "Забыть карту"
+          }
+        }
+      }
+    },
+    "pin_change_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbă PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить PIN-код"
+          }
+        }
+      }
+    },
+    "pin_change_intro": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+          }
+        }
+      }
+    },
+    "pin_change_current": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul actual"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий PIN-код"
+          }
+        }
+      }
+    },
+    "pin_change_new": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou (8 cifre)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New PIN (8 digits)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN-код (8 цифр)"
+          }
+        }
+      }
+    },
+    "pin_change_repeat": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetă PIN-ul nou"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeat the new PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите новый PIN-код"
+          }
+        }
+      }
+    },
+    "pin_change_new_format": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou trebuie să aibă exact 8 cifre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new PIN must be exactly 8 digits."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN-код должен состоять ровно из 8 цифр."
+          }
+        }
+      }
+    },
+    "pin_change_mismatch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou nu a fost repetat la fel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new PIN was not repeated identically."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN-код повторён неверно."
+          }
+        }
+      }
+    },
+    "pin_change_same": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou este același cu cel actual."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new PIN is the same as the current one."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN-код совпадает с текущим."
+          }
+        }
+      }
+    },
+    "pin_change_current_length": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aici se poate schimba doar un PIN de 8 caractere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only a PIN of 8 characters can be changed here."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь можно сменить только PIN-код из 8 символов."
+          }
+        }
+      }
+    },
+    "pin_change_step_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se verifică cardul…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the card…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка карты…"
+          }
+        }
+      }
+    },
+    "pin_change_step_current": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se verifică PIN-ul actual…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the current PIN…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка текущего PIN-кода…"
+          }
+        }
+      }
+    },
+    "pin_change_step_changing": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se schimbă PIN-ul, pasul %lld din 3…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the PIN, step %lld of 3…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена PIN-кода, шаг %lld из 3…"
+          }
+        }
+      }
+    },
+    "pin_change_done": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul a fost schimbat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN was changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код изменён."
+          }
+        }
+      }
+    },
+    "pin_change_attempts": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Încercări PIN rămase: %lld din %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN attempts left: %lld of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осталось попыток PIN-кода: %lld из %lld"
+          }
+        }
+      }
+    },
+    "pin_change_saved_replaced": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul salvat a fost înlocuit cu cel nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved PIN was replaced with the new one."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённый PIN-код заменён новым."
+          }
+        }
+      }
+    },
+    "pin_change_saved_deleted": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul salvat a fost șters."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved PIN was deleted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённый PIN-код удалён."
+          }
+        }
+      }
+    },
+    "pin_change_wrong": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incorrect current PIN. Nothing was changed. Attempts left: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: %lld"
+          }
+        }
+      }
+    },
+    "pin_change_blocked": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN is blocked. Nothing was changed. Unblock it at CEV."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+          }
+        }
+      }
+    },
+    "pin_change_incomplete": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+          }
+        }
+      }
+    },
+    "pin_change_still_current": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnarea folosește în continuare PIN-ul actual."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing still uses the current PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для подписи по-прежнему действует текущий PIN-код."
+          }
+        }
+      }
+    },
+    "pin_change_blocked_other": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+          }
+        }
+      }
+    },
+    "pin_change_main_unknown": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN for signing may already be the new one. Try the new PIN first."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+          }
+        }
+      }
+    },
+    "pin_change_different": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: %lld. Schimbă-le cu aplicația emitentului cardului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card's PINs are not all the same, so the change stopped. Attempts left: %lld. Change them with the software of the card's issuer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: %lld. Смените их в приложении издателя карты."
+          }
+        }
+      }
+    },
+    "pin_change_refused": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardul a refuzat schimbarea (%@)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card refused the change (%@)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта отклонила смену (%@)."
+          }
+        }
+      }
+    },
+    "pin_change_interrupted": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardul nu a mai răspuns în timpul schimbării."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card stopped answering during the change."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта перестала отвечать во время смены."
+          }
+        }
+      }
+    },
+    "pin_change_reader_only": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN can be changed only with the card in a reader connected to this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
           }
         }
       }

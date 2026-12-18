@@ -109,7 +109,7 @@ if discoveryCommand == "capabilities" || discoveryArguments.contains("--json") {
     #else
     let platform = "macos"
     #endif
-    let commands = ["capabilities", "help", "version", "readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file"]
+    let commands = ["capabilities", "help", "version", "readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "pin"]
     if json {
         let envelope: [String: Any] = ["schemaVersion": 1, "ok": true, "data": [
             "product": "eSemnBun", "interface": "cli", "platform": platform,
@@ -169,6 +169,49 @@ func cliPIN() -> String {
     return String(cString: raw)
 }
 
+/// PINs for `pin change` (spec/cli.md): with --pin-stdin the current PIN and the new PIN are the first two
+/// lines of stdin; otherwise MSIGN_PIN and MSIGN_NEW_PIN; otherwise prompts without echo, the new PIN twice.
+func cliPINChange() -> (current: String, new: String) {
+    if pinFromStdin { return (readLine(strippingNewline: true) ?? "", readLine(strippingNewline: true) ?? "") }
+    func prompt(_ text: String) -> String { getpass(text).map { String(cString: $0) } ?? "" }
+    let environment = ProcessInfo.processInfo.environment
+    let current = environment["MSIGN_PIN"].flatMap { $0.isEmpty ? nil : $0 } ?? prompt("Current PIN: ")
+    if let new = environment["MSIGN_NEW_PIN"], !new.isEmpty { return (current, new) }
+    let new = prompt("New PIN (8 digits): ")
+    guard prompt("Repeat the new PIN: ") == new else {
+        FileHandle.standardError.write(Data("error: the new PIN was not repeated identically; nothing was sent to the card\n".utf8))
+        exit(1)
+    }
+    return (current, new)
+}
+
+/// Exit codes for `pin change` (spec/cli.md): 3 and 4 only while nothing was changed, 7 once the card
+/// accepted the current PIN and the change did not go through whole.
+func failPINChange(_ error: PINChangeError) -> Never {
+    func name(_ reference: CardPINReference) -> String {
+        switch reference {
+        case .signature: return "signature"
+        case .encryption: return "encryption"
+        case .main: return "main"
+        }
+    }
+    var lines = ["error: \(error.localizedDescription)"]
+    if !error.changed.isEmpty {
+        lines.append("Already changed on the card: \(error.changed.map(name).joined(separator: ", ")) PIN. "
+                     + "Run the same change again, with the same current and new PIN, to finish it.")
+    }
+    if error.mainPINMayHaveChanged {
+        lines.append("The PIN for signing may already be the new one. Try the new PIN first.")
+    }
+    FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+    switch error {
+    case .newPINFormat, .currentPINLength, .newPINSameAsCurrent: exit(1)
+    case .wrongPIN: exit(3)
+    case .blocked(_, let changed) where changed.isEmpty: exit(4)
+    default: exit(7)
+    }
+}
+
 func openCard() throws -> CosmoXCard {
     let transport = try PCSCTransport(readerName: readerName)
     try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
@@ -199,6 +242,8 @@ func usage() -> Never {
       remove-file <path> --confirm-removal     best-effort overwrite/removal; not physical erasure
       readers                                  list readers and card presence
       cert [--out <file.der>]                  read the signing certificate (no PIN)
+      pin status                               attempts left on the PIN and the unblocking code (no PIN)
+      pin change                               change the card's PIN; current and new PIN are prompted
       sign <in.pdf> [<out.pdf>]                PAdES-T signature
       xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
       verify [--json] <file.pdf|sig.xml> [<docs_dir>]   offline validation
@@ -285,6 +330,40 @@ case "cert":
             try der.write(to: URL(fileURLWithPath: args[i + 1]))
             print("Saved:    \(args[i + 1])")
         }
+    } catch {
+        fail(error)
+    }
+    exit(0)
+
+case "pin":
+    guard args.count == 3, ["status", "change"].contains(args[2]) else { usage() }
+    if args[2] == "status" {
+        do {
+            let card = try openCard()
+            defer { card.disconnect() }
+            try card.authenticate()
+            let status = try card.readPINStatus()
+            print("PIN: \(status.triesLeft) of \(status.maxTries) attempts left\(status.isBlocked ? " (blocked)" : "")")
+            if let left = status.pukTriesLeft, let maximum = status.pukMaxTries {
+                print("PUK: \(left) of \(maximum) attempts left")
+            }
+        } catch {
+            fail(error)
+        }
+        exit(0)
+    }
+    let pins = cliPINChange()
+    do {
+        // Checked before a reader is opened: a PIN the card cannot take is never sent.
+        try CardPINRules.validateChange(current: pins.current, new: pins.new)
+        let card = try openCard()
+        defer { card.disconnect() }
+        try card.authenticate()
+        let status = try card.changePIN(current: pins.current, new: pins.new, expectedCertificateSHA1: nil)
+        print("PIN changed.")
+        if let status { print("PIN: \(status.triesLeft) of \(status.maxTries) attempts left") }
+    } catch let error as PINChangeError {
+        failPINChange(error)
     } catch {
         fail(error)
     }

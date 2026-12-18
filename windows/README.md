@@ -218,12 +218,13 @@ esemnbun --help                                           # new terminal after i
 
 ## CLI (spec/cli.md)
 
-The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` are real. `sign`, `xades`,
+The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>`, `pin status` and `pin change`
+(spec/cli.md "PIN change"; not yet proven on a real card, PLAN phase PIN) are real. `sign`, `xades`,
 `verify`, `server`, `cms-for-hash` print `error: not implemented yet (WIN-01)` and exit 1. Global options:
 `--reader <name|substring>` (default: first reader with a card), `--quiet`, `--pin-stdin`. PIN order: `--pin-stdin` →
 `MSIGN_PIN` → prompt without echo (`Console.ReadKey(intercept: true)`); `--pin` is rejected. Exit codes: 0 ok,
 1 usage/unexpected, 2 verify invalid, 3 wrong PIN (remaining attempts on stderr), 4 PIN blocked, 5 no reader/card
-(and non-Windows), 6 network.
+(and non-Windows), 6 network, 7 PIN change not finished.
 
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows
@@ -377,6 +378,10 @@ neighbor slivers. The Card page scrolls vertically, including wheel input over t
 Home, End, Page Up and Page Down. `scripts/test-card-page-scroll.ps1` checks real wheel and keyboard access to the final
 saved-PIN action/help at 1100 × 720 and 900 × 580, with the second card fully visible and centered after resizing. PIN dialogs use a480px content column and a larger,
 centered input. Portraits use the shared circular-head/short-shoulder geometry; chips contain exactly eight contact regions.
+
+`scripts/test-pin-change.ps1` opens Change PIN from the Card page with fictional cards, checks that an empty or
+mismatched form cannot be sent, follows the simulated change to its result and closes the dialog. It sends nothing to a
+reader. The run, the field rules and the saved PIN are covered without WinUI by `DesktopPinChangeTests`.
 
 Ordinary launches show the main window, including later manual launches after setup. `--autostart` keeps subsequent
 login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never

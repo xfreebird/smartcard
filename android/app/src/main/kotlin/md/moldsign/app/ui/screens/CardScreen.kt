@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,9 +26,14 @@ fun CardScreen(vm: MainViewModel, padding: PaddingValues) {
     val status by vm.status.collectAsStateWithLifecycle()
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     val nfcIdentity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val working by vm.working.collectAsStateWithLifecycle()
     var details by remember { mutableStateOf(false) }
+    var changingPin by remember { mutableStateOf(false) }
     val certificate = if (method == MainViewModel.SigningMethod.NFC) nfcIdentity else status.wallet.selectedCard?.certificate
+    // The card in the reader only: over NFC the card may leave between two of the change's commands.
+    val readerCard = (method == MainViewModel.SigningMethod.Reader || vm.demoMode) && status.wallet.selectedCard?.certificate != null
     if (details) CardDetailsSheet(vm) { details = false }
+    if (changingPin) ChangePinSheet(vm) { changingPin = false }
     Box(Modifier.fillMaxWidth().padding(padding), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 608.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -36,6 +42,10 @@ fun CardScreen(vm: MainViewModel, padding: PaddingValues) {
                 Column {
                     if (certificate != null) {
                         ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.card_details_title), onClick = { details = true }, modifier = Modifier.testTag("card.details"))
+                    }
+                    if (readerCard) {
+                        ChoiceRow(Icons.Outlined.Password, stringResource(R.string.pin_change_title), enabled = !working && !status.busy,
+                            onClick = { changingPin = true }, modifier = Modifier.testTag("card.pin.change"))
                     }
                 }
             }

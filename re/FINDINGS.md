@@ -81,7 +81,7 @@ Full sequence of a real PAdES signing (PIN masked in trace, never logged):
      16-byte constant `492D28A5F7722BE4222BA37B4D53FE83` + 80 varying bytes
      → card replies 96B; SM session keys derived (IAS/ECC chip authentication)
    - every following APDU: CLA 0C, data TLV 87 (AES-enc), MAC TLV 8E
-3. **PIN VERIFY** (SM): `0C 20 00 03 Lc…` → **PIN reference 0x03** (PIN QSCD), PIN 6–8 chars
+3. **PIN VERIFY** (SM): `0C 20 00 03 Lc…` → **PIN reference 0x03** (the card's main PIN, `ID_PIN` in the vendor driver; PIN QSCD proper is reference 0x0A in the eSIGN application and is not what signing verifies), PIN 6–8 chars
 4. Sign (SM-wrapped):
    - `0C 22 41 A4` MSE SET — INTERNAL-AUTHENTICATE template (encrypted 17B:
      algorithm = raw RSA + private-key reference)

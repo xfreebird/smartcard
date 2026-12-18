@@ -172,6 +172,55 @@ class MainViewModelTest {
         assertTrue(vm.knownCards.value.none { it.sha1Hex == signing.certificate.sha1Hex })
     }
 
+    private fun changePin(current: String, new: String): MainViewModel.PinChangeOutcome {
+        val activity = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
+        val typed = current.toCharArray() to new.toCharArray()
+        val outcome = runBlocking { vm.changeCardPin(activity, typed.first, typed.second) }
+        assertTrue("both typed PINs are wiped", (typed.first + typed.second).all { it == '\u0000' })
+        assertFalse(vm.working.value)
+        assertNull(vm.pinChangeStep.value)
+        return outcome
+    }
+
+    @Test fun pinChangeGoesToTheSelectedReaderCardAndReportsTheCounters() {
+        val outcome = changePin("12345678", "87651234")
+
+        val card = container.wallet.value.selectedCard!!
+        assertEquals(listOf(card.readerId to signing.certificate.sha1Hex), signing.pinChanges)
+        assertEquals(MainViewModel.PinChangeOutcome.Changed(md.moldsign.core.CardPinStatus(10, 10, 5, 5), md.moldsign.core.SavedPinAction.KEEP), outcome)
+        assertTrue(outcome.isFinal)
+        assertEquals(2, pinChangeLines(app, outcome).size) // changed, attempts left; no PIN was saved for this card
+    }
+
+    @Test fun pinChangeRefusesPinsTheCardCannotTakeBeforeAnythingIsSent() {
+        for ((current, new) in listOf("12345678" to "1234", "123456" to "87651234", "12345678" to "12345678")) {
+            val outcome = changePin(current, new)
+            assertTrue(outcome is MainViewModel.PinChangeOutcome.Stopped)
+            assertFalse(outcome.isFinal)
+            assertEquals(1, pinChangeLines(app, outcome).size)
+        }
+        assertTrue(signing.pinChanges.isEmpty())
+    }
+
+    @Test fun pinChangeSaysHowFarItGotAndNeverRetries() {
+        val two = listOf(md.moldsign.core.CardPinReference.SIGNATURE, md.moldsign.core.CardPinReference.ENCRYPTION)
+        signing.pinChangeFailure = md.moldsign.core.PinChangeError.OutcomeUnknown(md.moldsign.core.CardPinReference.MAIN, two)
+        val unknown = changePin("12345678", "87651234")
+        assertFalse(unknown.isFinal)
+        assertEquals(3, pinChangeLines(app, unknown).size) // interrupted, run it again, the new PIN may already sign
+
+        signing.pinChangeFailure = md.moldsign.core.PinChangeError.WrongPin(9)
+        assertFalse(changePin("11112222", "87651234").isFinal)
+        signing.pinChangeFailure = md.moldsign.core.PinChangeError.Blocked(md.moldsign.core.CardPinReference.MAIN, emptyList())
+        assertTrue(changePin("12345678", "87651234").isFinal)
+
+        signing.pinChangeFailure = CardError.NoCard()
+        val failed = changePin("12345678", "87651234")
+        assertTrue(failed is MainViewModel.PinChangeOutcome.Failed)
+        assertFalse(failed.isFinal)
+        assertEquals("one command sequence per request", 4, signing.pinChanges.size)
+    }
+
     @Test fun signingNeedsAReadyCard() {
         readers.readers.value = emptyList()
         // Wait for the derived status, which is what sign() checks.

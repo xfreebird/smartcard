@@ -22,6 +22,26 @@ internal class DemoSigningService : SigningService {
         }
         return SignResult(DemoFixtures.samplePdf.copyOf(), certificate(reader), format)
     }
+    override fun pinStatus(reader: String?, expectedCertificateSha1: String?) = md.moldsign.core.CardPinStatus(10, 10, 5, 5)
+
+    /** Fictional cards: the steps are shown and nothing is sent anywhere. */
+    override fun changePin(current: CharArray, new: CharArray, reader: String?, expectedCertificateSha1: String?,
+                           progress: (md.moldsign.core.PinChangeStep) -> Unit): md.moldsign.core.CardPinStatus? {
+        try {
+            md.moldsign.core.CardPinRules.validateChange(current, new)
+            val steps = listOf(md.moldsign.core.PinChangeStep.CheckingCard, md.moldsign.core.PinChangeStep.CheckingCurrentPin) +
+                md.moldsign.core.CardPinReference.CHANGE_ORDER.map { md.moldsign.core.PinChangeStep.Changing(it) }
+            for (step in steps) {
+                progress(step)
+                Thread.sleep(300)
+            }
+            return pinStatus(reader, expectedCertificateSha1)
+        } finally {
+            current.fill('\u0000')
+            new.fill('\u0000')
+        }
+    }
+
     override fun verify(file: Document, detachedDocuments: List<Document>) = listOf(
         ValidationReport("DEMO ONLY", Date(), Date(), "DEMO", true, true, true,
             details = listOf("Fictional preview. No signature or real document was verified.")),
