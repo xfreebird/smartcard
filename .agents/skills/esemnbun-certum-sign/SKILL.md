@@ -26,7 +26,9 @@ For a released Windows CLI ZIP, preserve its entry names and LICENSE and replace
 pkcs11-tool --module /usr/local/lib/libSimplySignPKCS.dylib --list-slots
 ```
 
-`No slots` means the desktop connection is missing or not ready. Resolve that connection rather than probing the user's physical signing card. The tested Code Signing cloud token advertised no login requirement and PIN min/max `0/0`. The empty store password below applies to that pinless token; do not guess PINs or automatically retry an authentication error.
+`No slots` means the desktop connection is missing or not ready. Resolve that connection rather than probing the user's physical signing card.
+
+Run that check, and any other PKCS#11 call (keytool, Jsign), only after the owner says SimplySign Desktop is signed in, and never in a loop. With SimplySign Desktop 2.10 running but not signed in, each call makes the library ask the application to log on, and the application aborts at that request (crash report: `-[SCCAppDelegate connectToCloud:]`, started from `SCCServerForPKCS11Requests`). A waiting loop on 2026-12-19 closed the application every time the owner opened it. Signing in from the application's own menu is not affected. The tested Code Signing cloud token advertised no login requirement and PIN min/max `0/0`. The empty store password below applies to that pinless token; do not guess PINs or automatically retry an authentication error.
 
 ## Bind the certificate and sign a copy
 

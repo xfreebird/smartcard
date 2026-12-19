@@ -21,6 +21,15 @@
       "architecture": "x64"
     },
     {
+      "name": "eSemnBun-0.2.20-x64.msi",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-0.2.20-x64.msi",
+      "size": 117202944,
+      "platform": "windows",
+      "version": "0.2.20",
+      "format": "MSI",
+      "architecture": "x64"
+    },
+    {
       "name": "eSemnBun-0.2.20.flatpak",
       "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-0.2.20.flatpak",
       "size": 19174456,
@@ -36,6 +45,15 @@
       "platform": "linux-cli",
       "version": "0.2.20",
       "format": "RPM",
+      "architecture": "x64"
+    },
+    {
+      "name": "esemnbun-cli-0.2.20-windows-x64.zip",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli-0.2.20-windows-x64.zip",
+      "size": 3808616,
+      "platform": "windows",
+      "version": "0.2.20",
+      "format": "ZIP",
       "architecture": "x64"
     },
     {
@@ -64,7 +82,7 @@
     {
       "name": "SHA256SUMS.txt",
       "url": "https://esemnbun.md/release-downloads/v0.2.20/SHA256SUMS.txt",
-      "size": 669
+      "size": 861
     },
     {
       "name": "esemnbun-0.2.19-macos-universal.tar.gz",
@@ -74,15 +92,6 @@
       "version": "0.2.19",
       "format": "TAR.GZ",
       "architecture": "Apple silicon / Intel"
-    },
-    {
-      "name": "eSemnBun-0.2.19-x64.msi",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/eSemnBun-0.2.19-x64.msi",
-      "size": 117178368,
-      "platform": "windows",
-      "version": "0.2.19",
-      "format": "MSI",
-      "architecture": "x64"
     },
     {
       "name": "eSemnBun-0.2.19.apk",
@@ -101,15 +110,6 @@
       "version": "0.2.19",
       "format": "DMG",
       "architecture": "Apple silicon / Intel"
-    },
-    {
-      "name": "esemnbun-cli-0.2.19-windows-x64.zip",
-      "url": "https://esemnbun.md/packages/downloads/v0.2.19/esemnbun-cli-0.2.19-windows-x64.zip",
-      "size": 3826198,
-      "platform": "windows",
-      "version": "0.2.19",
-      "format": "ZIP",
-      "architecture": "x64"
     }
   ],
   "platforms": [

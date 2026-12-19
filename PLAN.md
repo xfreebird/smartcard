@@ -2237,3 +2237,11 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Microsoft Store: submission `1152921505702764741` with MSIX 1.2.223.0 was committed; the certification result is not read back yet.
 - The standalone Windows MSI and CLI ZIP are not public: SimplySign was not connected, so the files the run published as built were taken out of the release again, before the website offered them. Windows downloads stay on the Certum-signed 0.2.19 until the owner connects SimplySign and the files are signed and uploaded.
 - macOS, iOS and Android stay at 0.2.19, and so do the CLI package feeds. Details: `docs/reports/release-0.2.20-2026-12-19.md`.
+
+### 2026-12-19 — 0.2.20 Windows installer and CLI signed with Certum and public
+
+- The owner connected SimplySign Desktop. Copies of the MSI and of `esemnbun.exe` from the CLI ZIP, exactly as the Release run built them, were signed with the Certum certificate and timestamp after the token's certificate matched the recorded publisher.
+- Verified with `osslsigncode` on the Mac and `Get-AuthenticodeSignature` in the Windows VM (`Valid`, the recorded thumbprint). The ZIP differs from the built one only in `esemnbun.exe`. The signed MSI was not installed.
+- Both files are in release `v0.2.20` with new checksums; the Windows download and update feed on esemnbun.md are at 0.2.20, and the files served there have the signed hashes. Scoop and Chocolatey stay at 0.2.19 with the other package feeds.
+- Trap found: a loop that asked the SimplySign library for its token while the owner was signing in closed SimplySign Desktop each time (the application aborts when a library call asks it to log on). The signing skill now says to call the library only once the owner is signed in.
+- Still open: the Microsoft Store certification result for submission `1152921505702764741` is not read back.
