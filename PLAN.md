@@ -2221,3 +2221,10 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - The owner then signed in to MPass from the built-in browser with the iPhone as the card: the phone signed, the page said "Signing on the phone failed". Cause and fix: LNX-18 (Fedora's OpenSSL refuses SHA-1 in a signature check; the check no longer names the digest to OpenSSL). With the fix in the VM's test build the owner repeated the sign-in and it worked.
 - The iPhone could connect at all only because the VM's Bluetooth service runs without its battery and MIDI plugins since this night's test: LNX-19, open.
 - Not done: a signature with a card in a reader from an in-app page (no reader in the VM); the Flatpak; Ubuntu.
+
+### 2026-12-19 — 0.2.20 prepared for Windows and Linux only
+
+- The owner asked for a new version for the platforms the fixes touch: Windows (WIN-15) and Linux (LNX-17, LNX-18). Nothing in the Apple or Android apps changed since 0.2.19.
+- Version 0.2.20 in `windows/Directory.Build.props` and the Linux metainfo. The Xcode project and the Android build stay at 0.2.19, so each Release run for this version gets `tag=v0.2.20`: the default tag is read from the Xcode project.
+- Release notes in English, Romanian and Russian for Windows and Linux only; the other platforms' texts and store files are unchanged.
+- The CLI package feeds (APT, RPM, Homebrew, Scoop, Chocolatey) are rebuilt only from a release that holds the macOS, Windows and Linux CLI archives of one version. They stay at 0.2.19; the 0.2.20 CLI files for Windows and Linux are release downloads.
