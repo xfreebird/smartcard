@@ -1,0 +1,36 @@
+#!/bin/bash
+# vm-usb attach|detach <fedora|windows> <vendor:product hex> [id]
+# Hands a USB device that macOS leaves unconfigured (a Bluetooth adapter) to a running VM, without root.
+# The VM is paused for about two seconds while the device is re-enumerated and configured: QEMU's USB library
+# reads a device's configuration only when the device arrives. Details: SKILL.md, "USB Bluetooth adapter".
+# The card reader does not need this (macOS configures it): use `vm reader attach`.
+set -euo pipefail
+cmd=${1:?attach|detach}; vm=${2:?vm}; ids=${3:?vendor:product}; id=${4:-usb1}
+d=~/VMs/$vm; vid=${ids%%:*}; pid=${ids##*:}
+qmp() { printf '%s\n%s\n' '{"execute":"qmp_capabilities"}' "$1" | nc -U -w 3 "$d/qmp.sock" | tail -1; }
+[ -S "$d/qmp.sock" ] && [ -O "$d/qmp.sock" ] || { echo "the VM is not running as this user" >&2; exit 1; }
+qemu=$(cat "$d/qemu.pid")
+qmp "{\"execute\":\"device_del\",\"arguments\":{\"id\":\"$id\"}}" >/dev/null || true
+[ "$cmd" = detach ] && { echo "$id detached"; exit 0; }
+# QEMU resets the device when it lets go of it: wait until it is back and can be opened, twice in a row.
+ok=0
+for _ in $(seq 1 30); do
+  sleep 1
+  if ~/VMs/bin/usb-configure "$vid" "$pid" probe 2>/dev/null; then ok=$((ok+1)); else ok=0; fi
+  [ "$ok" -ge 2 ] && break
+done
+[ "$ok" -ge 2 ] || { echo "device $ids is not there" >&2; exit 1; }
+# The TP-Link UB500 hears nothing until its firmware is loaded; that survives the re-enumeration below.
+[ "$ids" = 2357:0604 ] && ~/VMs/bin/bt-firmware
+trap 'kill -CONT "$qemu"' EXIT
+kill -STOP "$qemu"
+# The VM never stays paused: the helper gets 15 seconds, and the trap resumes the VM whatever happens.
+~/VMs/bin/usb-configure "$vid" "$pid" & helper=$!
+( sleep 15; kill "$helper" 2>/dev/null ) & watchdog=$!
+disown "$watchdog"
+rc=0; wait "$helper" || rc=$?
+kill "$watchdog" 2>/dev/null || true
+kill -CONT "$qemu"; trap - EXIT
+[ "$rc" -eq 0 ] || { echo "could not configure $ids" >&2; exit 1; }
+sleep 1
+qmp "{\"execute\":\"device_add\",\"arguments\":{\"driver\":\"usb-host\",\"vendorid\":$((16#$vid)),\"productid\":$((16#$pid)),\"id\":\"$id\"}}"
