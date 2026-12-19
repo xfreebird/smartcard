@@ -2228,3 +2228,12 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Version 0.2.20 in `windows/Directory.Build.props` and the Linux metainfo. The Xcode project and the Android build stay at 0.2.19, so each Release run for this version gets `tag=v0.2.20`: the default tag is read from the Xcode project.
 - Release notes in English, Romanian and Russian for Windows and Linux only; the other platforms' texts and store files are unchanged.
 - The CLI package feeds (APT, RPM, Homebrew, Scoop, Chocolatey) are rebuilt only from a release that holds the macOS, Windows and Linux CLI archives of one version. They stay at 0.2.19; the 0.2.20 CLI files for Windows and Linux are release downloads.
+
+### 2026-12-19 — 0.2.20 released for Linux; Windows in the Store's queue, its installer waits for signing
+
+- PR #28 merged into `main` (`781dac1f`): WIN-15, LNX-17, LNX-18, the Bluetooth adapter page of the test-VM skill and the 0.2.20 preparation. CI on `main` passed after one Windows UI test was re-run; the same tree had passed whole in the pull request's run.
+- Before the release the Flatpak manifest was built and run in the Fedora VM, the first run of the built-in browser in the sandbox: a site rendered in the app and an in-app page reached the bridge through the tunnel.
+- Release runs from `main`, each with `tag=v0.2.20`: Linux packages, the Flatpak, then Windows with build number 223 and the Microsoft Store submission. Linux 0.2.20 is public: release files, the downloads page and the Linux update feed.
+- Microsoft Store: submission `1152921505702764741` with MSIX 1.2.223.0 was committed; the certification result is not read back yet.
+- The standalone Windows MSI and CLI ZIP are not public: SimplySign was not connected, so the files the run published as built were taken out of the release again, before the website offered them. Windows downloads stay on the Certum-signed 0.2.19 until the owner connects SimplySign and the files are signed and uploaded.
+- macOS, iOS and Android stay at 0.2.19, and so do the CLI package feeds. Details: `docs/reports/release-0.2.20-2026-12-19.md`.

@@ -1,24 +1,70 @@
 {
-  "version": "0.2.19",
-  "url": "https://github.com/xfreebird/smartcard/releases/tag/v0.2.19",
+  "version": "0.2.20",
+  "url": "https://github.com/xfreebird/smartcard/releases/tag/v0.2.20",
   "assets": [
     {
-      "name": "esemnbun-0.2.19-1.x86_64.rpm",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/esemnbun-0.2.19-1.x86_64.rpm",
-      "size": 23366340,
+      "name": "esemnbun-0.2.20-1.x86_64.rpm",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-0.2.20-1.x86_64.rpm",
+      "size": 23396753,
       "platform": "linux",
-      "version": "0.2.19",
+      "version": "0.2.20",
       "format": "RPM",
       "architecture": "x64"
     },
     {
-      "name": "esemnbun-0.2.19-linux-x86_64.tar.gz",
-      "url": "https://esemnbun.md/packages/downloads/v0.2.19/esemnbun-0.2.19-linux-x86_64.tar.gz",
-      "size": 44757139,
+      "name": "esemnbun-0.2.20-linux-x86_64.tar.gz",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-0.2.20-linux-x86_64.tar.gz",
+      "size": 44760107,
       "platform": "linux-cli",
-      "version": "0.2.19",
+      "version": "0.2.20",
       "format": "TAR.GZ",
       "architecture": "x64"
+    },
+    {
+      "name": "eSemnBun-0.2.20.flatpak",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-0.2.20.flatpak",
+      "size": 19174456,
+      "platform": "linux",
+      "version": "0.2.20",
+      "format": "FLATPAK",
+      "architecture": null
+    },
+    {
+      "name": "esemnbun-cli-0.2.20-1.x86_64.rpm",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli-0.2.20-1.x86_64.rpm",
+      "size": 44521210,
+      "platform": "linux-cli",
+      "version": "0.2.20",
+      "format": "RPM",
+      "architecture": "x64"
+    },
+    {
+      "name": "esemnbun-cli_0.2.20-1_amd64.deb",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli_0.2.20-1_amd64.deb",
+      "size": 33549016,
+      "platform": "linux-cli",
+      "version": "0.2.20",
+      "format": "DEB",
+      "architecture": "x64"
+    },
+    {
+      "name": "eSemnBun-self-signed.cer",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-self-signed.cer",
+      "size": 1060
+    },
+    {
+      "name": "esemnbun_0.2.20-1_amd64.deb",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun_0.2.20-1_amd64.deb",
+      "size": 17658684,
+      "platform": "linux",
+      "version": "0.2.20",
+      "format": "DEB",
+      "architecture": "x64"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "url": "https://esemnbun.md/release-downloads/v0.2.20/SHA256SUMS.txt",
+      "size": 669
     },
     {
       "name": "esemnbun-0.2.19-macos-universal.tar.gz",
@@ -57,24 +103,6 @@
       "architecture": "Apple silicon / Intel"
     },
     {
-      "name": "eSemnBun-0.2.19.flatpak",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/eSemnBun-0.2.19.flatpak",
-      "size": 18994520,
-      "platform": "linux",
-      "version": "0.2.19",
-      "format": "FLATPAK",
-      "architecture": null
-    },
-    {
-      "name": "esemnbun-cli-0.2.19-1.x86_64.rpm",
-      "url": "https://esemnbun.md/packages/rpm/x86_64/esemnbun-cli-0.2.19-1.x86_64.rpm",
-      "size": 44520632,
-      "platform": "linux-cli",
-      "version": "0.2.19",
-      "format": "RPM",
-      "architecture": "x64"
-    },
-    {
       "name": "esemnbun-cli-0.2.19-windows-x64.zip",
       "url": "https://esemnbun.md/packages/downloads/v0.2.19/esemnbun-cli-0.2.19-windows-x64.zip",
       "size": 3826198,
@@ -82,34 +110,6 @@
       "version": "0.2.19",
       "format": "ZIP",
       "architecture": "x64"
-    },
-    {
-      "name": "esemnbun-cli_0.2.19-1_amd64.deb",
-      "url": "https://esemnbun.md/packages/apt/pool/main/e/esemnbun-cli/esemnbun-cli_0.2.19-1_amd64.deb",
-      "size": 33544010,
-      "platform": "linux-cli",
-      "version": "0.2.19",
-      "format": "DEB",
-      "architecture": "x64"
-    },
-    {
-      "name": "eSemnBun-self-signed.cer",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/eSemnBun-self-signed.cer",
-      "size": 1060
-    },
-    {
-      "name": "esemnbun_0.2.19-1_amd64.deb",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/esemnbun_0.2.19-1_amd64.deb",
-      "size": 17619222,
-      "platform": "linux",
-      "version": "0.2.19",
-      "format": "DEB",
-      "architecture": "x64"
-    },
-    {
-      "name": "SHA256SUMS.txt",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/SHA256SUMS.txt",
-      "size": 1432
     }
   ],
   "platforms": [

@@ -34,7 +34,9 @@ Marketing version is shared across Apple project settings, `windows/Directory.Bu
 | `huawei-appgallery.yml` | Upload/draft operations; active-review guard applies |
 | `website.yml` | Regenerates downloads/update manifests from latest GitHub release, tests/builds/deploys Pages |
 
-`release.yml` store side effects require explicit manual `upload_ios_testflight`, `upload_android_play` or `submit_windows_store` inputs; all default false and tag pushes do not enable them. Windows submission additionally requires all four Store secrets. A platform rerun may replace only its public assets; maintain the others. Avoid rerunning all platforms merely to repair one upload.
+`release.yml` store side effects require explicit manual `upload_ios_testflight`, `upload_android_play` or `submit_windows_store` inputs; all default false and tag pushes do not enable them. Windows submission additionally requires all four Store secrets. A platform rerun may replace only its public assets; maintain the others.
+
+A release for some platforms only (0.2.20 was Windows and Linux): bump only their version files, and pass `tag` to every Release run, because the default tag is read from the Xcode project and would otherwise put the files into the previous release. Start the runs one after another: the workflow keeps one waiting run per branch. The website keeps the other platforms' downloads and update feeds at their last version. The CLI package feeds are rebuilt only from a release that holds the macOS, Windows and Linux CLI archives of one version; until then they stay at the last complete release. The Windows run publishes the MSI and CLI ZIP as built: have SimplySign connected before it ends, or take both files out of the release until they are signed.Avoid rerunning all platforms merely to repair one upload.
 
 ## Complete and verify
 
