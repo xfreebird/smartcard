@@ -1,6 +1,6 @@
 ---
 name: esemnbun-test-vms
-description: Operate the owner-specific eSemnBun QEMU test VMs on the MacBook Air — Fedora 44 GNOME and Windows 11 ARM64 under QEMU+HVF — hand the bit4id miniLector card reader to a VM, ssh/VNC into the guests from the main Mac, build and test the Linux/Windows apps inside them, and rebuild a VM from scratch. Use whenever a Linux or Windows behaviour of eSemnBun must be checked on a real OS with the real card, or the VMs need maintenance.
+description: Operate the owner-specific eSemnBun QEMU test VMs on the MacBook Air — Fedora 44 GNOME and Windows 11 ARM64 under QEMU+HVF — hand the bit4id miniLector card reader to a VM, ssh/VNC into the guests from the main Mac, build and test the Linux/Windows apps inside them, hand a USB Bluetooth adapter to a VM for tests of the phone as the card, and rebuild a VM from scratch. Use whenever a Linux or Windows behaviour of eSemnBun must be checked on a real OS with the real card or a real phone, or the VMs need maintenance.
 ---
 
 # eSemnBun test VMs on the MacBook Air
@@ -59,6 +59,14 @@ Air) does not see it. `libusb_kernel_driver_active: -5 [NOT_FOUND]` lines in `qe
 Snapshots today: fedora `os-installed` (GNOME + build deps + Swift, before any eSemnBun code), `esemnbun-built`
 (repo copy in `~/smartcard`, app + CLI built and installed via `linux/packaging/install.sh`); windows `os-installed`
 (OOBE done, drivers, OpenSSH, RDP). They are qcow2 internal snapshots (`qemu-img snapshot -l <disk>`).
+
+## Bluetooth adapter for the phone as the card
+
+`vm-usb attach windows 2357:0604 bt` (or `fedora`) hands the TP-Link UB500 on the Air to a running VM;
+`vm-usb detach <vm> 2357:0604 bt` takes it back. A plain QMP `device_add usb-host` does not work for it (Windows
+Code 10), and without its firmware the adapter hears nothing; the script handles both. Fedora needed
+`kernel-modules` once, and for an iPhone a setting of its Bluetooth service (LNX-19). Everything else, including
+the listening tests for both guests: [references/usb-bluetooth-adapter.md](references/usb-bluetooth-adapter.md).
 
 ## Remote control from the main Mac
 

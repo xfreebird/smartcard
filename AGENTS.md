@@ -345,7 +345,11 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   the bridge runs and pages find no card (`dig localhost.cts.md` is empty, `dig @1.1.1.1` answers). Both test VMs and
   the Android emulator show it too on such a network. The built-in browsers do not ask the network for the name: a
   loopback relay as the proxy for that one host on Mac, iPhone and Android (`BridgeNameRelay`; MAC-23, IOS-11, AND-16),
-  a WebView2 resolver rule on Windows (WIN-12). Browsers outside the app and the vendor suite need the router's
+  a WebView2 resolver rule on Windows (WIN-12). WebKitGTK takes a proxy per scheme, not per host: on such a network
+  only, the GNOME app's built-in browser sends its HTTPS through a loopback tunnel that joins the name to the bridge
+  (`BridgeNameTunnel`, LNX-17). That tunnel closes the connection when a host cannot be reached and never answers
+  with a status of its own: the page would take it for the site's answer (Cloudflare's check then waits without
+  end). Browsers outside the app and the vendor suite need the router's
   exception list or `127.0.0.1 localhost.cts.md` in the hosts file (Android: Private DNS); the apps check the system
   resolver and say so (`BridgeNameCheck` in each core; MAC-24, WIN-13, LNX-16, AND-17). Debug preview of that notice:
   `MSIGN_DEMO_BRIDGE_NAME=blocked` (Mac, Windows), intent extra `capture_bridge_name=blocked` (Android).
@@ -357,6 +361,9 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   after the portal's POST has loaded it (`DesktopLoginPolicy`, AND-18); MPass decides that list on the server by user
   agent. To tell an app fault from an emulator fault, open the site in Chrome on the same emulator. The box is ticked
   by a person, never by automation.
+* Fedora and RHEL builds of OpenSSL refuse SHA-1 wherever a signature names it, also for a check (`openssl dgst -sha1
+  -verify` fails; Ubuntu's does not, so CI never sees it). Never name the digest to OpenSSL in a check: `c_rsa_verify_digest`
+  recovers the block and compares the DigestInfo itself (LNX-18). The portals ask for SHA-1 in XAdES (MPass sign-in).
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 

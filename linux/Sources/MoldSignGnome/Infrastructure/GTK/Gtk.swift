@@ -112,6 +112,34 @@ func onSignalBool(_ instance: GPointer, _ signal: String, _ handler: @escaping (
     return connectRaw(instance, signal, unsafeBitCast(thunk, to: GCallback.self), retained(handler))
 }
 
+/// Signals returning gboolean with one pointer argument: WebKitWebView `authenticate`,
+/// WebKitDownload `decide-destination` (const char *).
+@discardableResult
+func onSignalBool(_ instance: GPointer, _ signal: String, _ handler: @escaping (UnsafeMutableRawPointer?) -> Bool) -> gulong {
+    let thunk: @convention(c) (gpointer?, gpointer?, gpointer?) -> gboolean = { _, argument, data in
+        unbox(data, as: ((UnsafeMutableRawPointer?) -> Bool).self)(argument) ? 1 : 0
+    }
+    return connectRaw(instance, signal, unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
+/// Signals returning gboolean with a pointer and an enum: WebKitWebView `decide-policy`.
+@discardableResult
+func onSignalBool(_ instance: GPointer, _ signal: String, _ handler: @escaping (UnsafeMutableRawPointer?, UInt32) -> Bool) -> gulong {
+    let thunk: @convention(c) (gpointer?, gpointer?, guint, gpointer?) -> gboolean = { _, argument, value, data in
+        unbox(data, as: ((UnsafeMutableRawPointer?, UInt32) -> Bool).self)(argument, value) ? 1 : 0
+    }
+    return connectRaw(instance, signal, unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
+/// Signals with one enum argument: WebKitWebView `load-changed`, `web-process-terminated`.
+@discardableResult
+func onSignalEnum(_ instance: GPointer, _ signal: String, _ handler: @escaping (UInt32) -> Void) -> gulong {
+    let thunk: @convention(c) (gpointer?, guint, gpointer?) -> Void = { _, value, data in
+        unbox(data, as: ((UInt32) -> Void).self)(value)
+    }
+    return connectRaw(instance, signal, unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
 /// `GtkDropTarget::drop` — `gboolean (*)(GtkDropTarget *, const GValue *, double, double, gpointer)`.
 @discardableResult
 func onDrop(_ target: GPointer, _ handler: @escaping (UnsafePointer<GValue>) -> Bool) -> gulong {
@@ -249,6 +277,7 @@ func takeError(_ error: UnsafeMutablePointer<GError>?) -> String? {
 /// The user data directory (`$XDG_DATA_HOME`, `~/.local/share`, or the Flatpak sandbox's own).
 var userDataDir: String { String(cString: g_get_user_data_dir()) }
 var userConfigDir: String { String(cString: g_get_user_config_dir()) }
+var userCacheDir: String { String(cString: g_get_user_cache_dir()) }
 
 // MARK: - Widget builders
 

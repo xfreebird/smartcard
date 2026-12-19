@@ -18,9 +18,11 @@ struct AppSettings: Codable, Equatable {
     var language = "system"
     /// Sign page: the card is on a paired phone, not in a reader (PS-12). Bluetooth is used only while this is on.
     var signWithPhone = false
+    /// Browser page: launcher addresses open in the default browser, not in the app's own (LNX-17).
+    var browserExternal = false
 
     private enum CodingKeys: String, CodingKey {
-        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone
+        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal
     }
 
     init() {}
@@ -39,5 +41,6 @@ struct AppSettings: Codable, Equatable {
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"
         signWithPhone = try values.decodeIfPresent(Bool.self, forKey: .signWithPhone) ?? false
+        browserExternal = try values.decodeIfPresent(Bool.self, forKey: .browserExternal) ?? false
     }
 }

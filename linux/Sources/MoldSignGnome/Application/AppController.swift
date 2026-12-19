@@ -956,6 +956,11 @@ final class AppController {
         case phone(String)
     }
 
+    /// Browser page: where a launcher address opens.
+    func setBrowserExternal(_ on: Bool) {
+        preferences.update { $0.browserExternal = on }
+    }
+
     func setBrowserStampsEnabled(_ on: Bool) {
         preferences.update { $0.browserStampsEnabled = on }; changed()
     }

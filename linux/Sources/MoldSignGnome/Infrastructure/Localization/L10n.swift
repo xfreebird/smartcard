@@ -520,6 +520,20 @@ enum L10n {
         case bridge_name_how_to_fix
         case bridge_name_fixed
         case ui_close
+        case ui_back
+        case ui_forward
+        case ui_reload
+        case browser_home
+        case browser_in_app
+        case browser_external
+        case browser_clear_data
+        case browser_cache
+        case browser_cookies
+        case browser_history
+        case browser_clear_selected
+        case browser_data_reset_note
+        case browser_page_unavailable
+        case browser_download_failed
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -3113,6 +3127,76 @@ enum L10n {
     "ro": "Închide",
     "en": "Close",
     "ru": "Закрыть"
+  },
+  "ui_back": {
+    "ro": "Înapoi",
+    "en": "Back",
+    "ru": "Назад"
+  },
+  "ui_forward": {
+    "ro": "Înainte",
+    "en": "Forward",
+    "ru": "Вперёд"
+  },
+  "ui_reload": {
+    "ro": "Reîncarcă",
+    "en": "Reload",
+    "ru": "Перезагрузить"
+  },
+  "browser_home": {
+    "ro": "Pagina de pornire",
+    "en": "Browser home",
+    "ru": "Главная браузера"
+  },
+  "browser_in_app": {
+    "ro": "În aplicație",
+    "en": "In app",
+    "ru": "В приложении"
+  },
+  "browser_external": {
+    "ro": "Browser extern",
+    "en": "External browser",
+    "ru": "Внешний браузер"
+  },
+  "browser_clear_data": {
+    "ro": "Șterge datele de navigare…",
+    "en": "Clear browsing data…",
+    "ru": "Очистить данные браузера…"
+  },
+  "browser_cache": {
+    "ro": "Cache",
+    "en": "Cache",
+    "ru": "Кэш"
+  },
+  "browser_cookies": {
+    "ro": "Cookie-uri și datele site-urilor",
+    "en": "Cookies and site data",
+    "ru": "Файлы cookie и данные сайтов"
+  },
+  "browser_history": {
+    "ro": "Istoricul navigării",
+    "en": "Browsing history",
+    "ru": "История просмотра"
+  },
+  "browser_clear_selected": {
+    "ro": "Șterge datele selectate",
+    "en": "Clear selected data",
+    "ru": "Очистить выбранные данные"
+  },
+  "browser_data_reset_note": {
+    "ro": "Ștergerea cookie-urilor te deconectează de la site-uri. Ștergerea cookie-urilor sau a istoricului închide pagina curentă. PIN-urile și documentele aplicației sunt păstrate.",
+    "en": "Clearing cookies signs you out of websites. Clearing cookies or history closes the current page. App PINs and documents are kept.",
+    "ru": "Очистка cookie завершает сеансы на сайтах. Очистка cookie или истории закрывает текущую страницу. PIN-коды и документы приложения сохраняются."
+  },
+  "browser_page_unavailable": {
+    "ro": "Pagina nu poate fi încărcată. Verifică conexiunea și reîncarcă pagina.",
+    "en": "The page could not be loaded. Check your connection and reload the page.",
+    "ru": "Не удалось загрузить страницу. Проверьте подключение и обновите страницу."
+  },
+  "browser_download_failed": {
+    "ro": "Fișierul nu a putut fi descărcat.",
+    "en": "Could not download this file.",
+    "ru": "Не удалось загрузить файл."
   }
 }
 """#.utf8)

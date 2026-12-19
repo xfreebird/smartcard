@@ -288,22 +288,43 @@ void c_sha1(const uint8_t *data, size_t len, uint8_t out[20]) {
     EVP_Digest(data, len, out, &n, EVP_sha1(), NULL);
 }
 
+// DER of a PKCS#1 DigestInfo up to the hash itself.
+static const uint8_t digestinfo_sha1[] = {0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x05, 0x00, 0x04, 0x14};
+static const uint8_t digestinfo_sha256[] = {0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04,
+                                            0x02, 0x01, 0x05, 0x00, 0x04, 0x20};
+
+// The signed block is recovered with the public key and compared here, byte for byte, with the DigestInfo it must
+// hold. OpenSSL is not told which digest it is: Fedora and RHEL builds refuse SHA-1 wherever a signature names it
+// (crypto policy `rh-allow-sha1-signatures = no`), also for a check, so EVP_PKEY_verify with EVP_sha1 answered
+// "invalid" for every SHA-1 signature there. The portals still ask for SHA-1 in XAdES (R-11): on Fedora a phone's
+// signature for the MPass sign-in was thrown away as "not this card's", and vendor-made XAdES read as invalid.
 int32_t c_rsa_verify_digest(const uint8_t *cert_der, size_t cert_len,
                             const uint8_t *digest, size_t digest_len, const uint8_t *sig, size_t sig_len) {
-    const EVP_MD *md = digest_len == 20 ? EVP_sha1() : digest_len == 32 ? EVP_sha256() : NULL;
-    if (!md) return 0;
+    const uint8_t *prefix = digest_len == 20 ? digestinfo_sha1 : digest_len == 32 ? digestinfo_sha256 : NULL;
+    size_t prefix_len = digest_len == 20 ? sizeof digestinfo_sha1 : sizeof digestinfo_sha256;
+    if (!prefix || !cert_der || !digest || !sig) return 0;
     const unsigned char *p = cert_der;
     X509 *cert = d2i_X509(NULL, &p, (long)cert_len);
     if (!cert) return 0;
     EVP_PKEY *key = X509_get_pubkey(cert);
     X509_free(cert);
     if (!key) return 0;
-    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(key, NULL);
-    int ok = ctx && EVP_PKEY_verify_init(ctx) == 1
+    int ok = 0;
+    int size = EVP_PKEY_is_a(key, "RSA") ? EVP_PKEY_get_size(key) : 0;
+    // A signature is as long as the key's modulus; the recovered block is shorter by the padding.
+    unsigned char *block = size > 0 && sig_len == (size_t)size ? OPENSSL_malloc((size_t)size) : NULL;
+    EVP_PKEY_CTX *ctx = block ? EVP_PKEY_CTX_new(key, NULL) : NULL;
+    size_t block_len = size > 0 ? (size_t)size : 0;
+    if (ctx && EVP_PKEY_verify_recover_init(ctx) == 1
         && EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING) == 1
-        && EVP_PKEY_CTX_set_signature_md(ctx, md) == 1
-        && EVP_PKEY_verify(ctx, sig, sig_len, digest, digest_len) == 1;
+        && EVP_PKEY_verify_recover(ctx, block, &block_len, sig, sig_len) == 1) {
+        ok = block_len == prefix_len + digest_len
+            && memcmp(block, prefix, prefix_len) == 0
+            && memcmp(block + prefix_len, digest, digest_len) == 0;
+    }
+    ERR_clear_error();
     EVP_PKEY_CTX_free(ctx);
+    OPENSSL_free(block);
     EVP_PKEY_free(key);
     return ok ? 1 : 0;
 }

@@ -69,10 +69,28 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
 ### Browser and bookmarks
 
 Open **Browser** in the GNOME view switcher, then choose a bookmark tile or enter an HTTP(S) address and press Enter.
-Links open in your default browser through GTK’s URI launcher, including the Flatpak OpenURI portal. The header-bar
-bookmark button opens **Add bookmark** or **Manage bookmarks**. To save a page from the external browser, copy its
-address, choose **Add bookmark**, paste the address and enter a title. The manager opens a separate editor for each
-entry. **Save** returns to the list; removal requires confirmation. A missing scheme defaults to HTTPS.
+The switch beside the title decides where it opens: **In app** (the app's own browser, WebKitGTK 6.0; LNX-17) or
+**External browser** (your default browser through GTK’s URI launcher, including the Flatpak OpenURI portal). The
+choice is kept between runs. Above an open page are back, forward, reload or stop, the address and a button back
+to the bookmarks; addresses typed there open in the same view. The web view is created when the first page is
+opened, so the app starts no web processes before that. Cookies and site data stay in
+`$XDG_DATA_HOME/moldsign/browser`, the cache in `$XDG_CACHE_HOME/moldsign/browser`; passwords are not offered to
+the keyring. Pop-ups load in the same view, a clicked mail or phone link goes to the desktop's program, files a
+site sends are saved through the file dialog.
+
+The header-bar bookmark button opens **Add bookmark**, **Manage bookmarks** and, with the built-in browser,
+**Clear browsing data…** (cache, cookies, history; clearing cookies or history closes the open page). **Add
+bookmark** starts from the page that is open in the app; for a page in the external browser, copy its address and
+paste it. The manager opens a separate editor for each entry. **Save** returns to the list; removal requires
+confirmation. A missing scheme defaults to HTTPS.
+
+On a network whose router hides `localhost.cts.md` (DNS Rebind Protection), pages in the built-in browser still
+reach the bridge: WebKitGTK takes a proxy per scheme, not per host, so on such a network (and only there) the
+built-in browser's HTTPS connections go through a tunnel the app opens on 127.0.0.1 (`BridgeNameTunnel`). It
+joins `localhost.cts.md:18443` to the bridge on this computer and connects every other host as the browser would
+have, without reading the bytes; it serves only the web view, which holds a secret made for that run. A host
+that cannot be reached is a closed connection, never a status of the tunnel's own: a status would reach the page
+as if the site had sent it (Cloudflare's check on evms.md then waits without end).
 
 The built-ins are MSign, EVO, eVMS, MPay and MPass, with artwork bundled from
 [`spec/browser`](../spec/browser). Personal bookmarks live in `$XDG_DATA_HOME/moldsign/bookmarks.json`; removing
@@ -106,15 +124,15 @@ the keyring or the network: the bridge does not start and "Semnează" only shows
 
 ## Build and run on Linux
 
-Requirements: GTK ≥ 4.14 and libadwaita ≥ 1.5 (Ubuntu 24.04, Debian 13, Fedora 40, or newer), plus a
+Requirements: GTK ≥ 4.14, libadwaita ≥ 1.5 and WebKitGTK 6.0 (Ubuntu 24.04, Debian 13, Fedora 40, or newer), plus a
 Swift 6 toolchain from [swift.org](https://www.swift.org/install/linux/) or `swiftly`.
 
 ```bash
 # Debian / Ubuntu
-sudo apt install libpoppler-glib-dev libadwaita-1-dev libsecret-1-dev libpcsclite-dev libssl-dev pkg-config \
+sudo apt install libpoppler-glib-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libpcsclite-dev libssl-dev pkg-config \
                  pcscd libccid gnome-keyring
 # Fedora
-sudo dnf install poppler-glib-devel libadwaita-devel libsecret-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
+sudo dnf install poppler-glib-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
 
 sudo systemctl enable --now pcscd.socket     # the reader is reached through pcscd
 
@@ -146,9 +164,9 @@ uploads the tarball, `.deb` and `.rpm` as artifacts.
 | Package | Contents | Built with |
 |---|---|---|
 | `eSemnBun-<v>.flatpak` | the GNOME app (primary for GNOME), app ID `md.moldsign.MoldSign` | `flatpak-builder`, [`flatpak/md.moldsign.MoldSign.yml`](flatpak/md.moldsign.MoldSign.yml) |
-| `esemnbun_<v>-1_<arch>.deb` | GNOME app `esemnbun-gnome`; Depends pcscd, libccid, libpcsclite1, libadwaita-1-0, libsecret-1-0, libssl3t64 \| libssl3 | `dpkg-buildpackage`, [`packaging/debian/`](packaging/debian) |
+| `esemnbun_<v>-1_<arch>.deb` | GNOME app `esemnbun-gnome`; Depends pcscd, libccid, libpcsclite1, libadwaita-1-0, libwebkitgtk-6.0-4, libsecret-1-0, libssl3t64 \| libssl3 | `dpkg-buildpackage`, [`packaging/debian/`](packaging/debian) |
 | `esemnbun-cli_<v>-1_<arch>.deb` | `esemnbun` CLI + `esemnbun-server.service` (systemd user unit) | same |
-| `esemnbun-<v>-1.<arch>.rpm`, `esemnbun-cli-…rpm` | same split, Fedora names (pcsc-lite, pcsc-lite-ccid, libadwaita, libsecret, openssl-libs) | `rpmbuild`, [`packaging/rpm/esemnbun.spec`](packaging/rpm/esemnbun.spec) |
+| `esemnbun-<v>-1.<arch>.rpm`, `esemnbun-cli-…rpm` | same split, Fedora names (pcsc-lite, pcsc-lite-ccid, libadwaita, webkitgtk6.0, libsecret, openssl-libs) | `rpmbuild`, [`packaging/rpm/esemnbun.spec`](packaging/rpm/esemnbun.spec) |
 | `esemnbun-<v>-linux-<arch>.tar.gz` | the CLI (static Swift stdlib) + the user unit | `tar` |
 
 ```bash
@@ -255,6 +273,7 @@ cd linux && swift build && .build/debug/esemnbun-gnome
 Package.swift                 executable product esemnbun-gnome; system libraries CAdwaita, CLibSecret;
                               MOLDSIGN_DEMO defined for debug builds
 Sources/CAdwaita/             module.modulemap + shim.h (#include <adwaita.h>), pkg-config libadwaita-1
+Sources/CWebKitGTK/           module.modulemap + shim.h (#include <webkit/webkit.h>), pkg-config webkitgtk-6.0; Linux only
 Sources/CLibSecret/           module.modulemap + shim.h (#include <libsecret/secret.h>), pkg-config libsecret-1
 Sources/MoldSignGnome/
   main.swift                  --background handling, runs the application

@@ -1,32 +1,60 @@
 import CAdwaita
 import Foundation
 
-/// The GNOME launcher owns its shortcuts. GTK hands selected addresses to the default browser (OpenURI portal).
+/// The Browser page: a launcher of saved addresses, and the app's own browser where WebKitGTK is present
+/// (LNX-17). The person chooses where a launcher address opens: in the app, or in the default browser (GTK's
+/// URI launcher, the OpenURI portal in Flatpak). Once a page is open in the app, addresses typed above it and
+/// bookmarks open there too.
 final class BrowserPage {
     let root: Widget
     let menuButton: Widget
     let readerStatus = ReaderStatusIndicator()
+    /// The launcher's address field.
     let address = gtk_entry_new()!
+    /// The address field above an open page.
+    let location = gtk_entry_new()!
+    private let stack = gtk_stack_new()!
     private let tiles = gtk_flow_box_new()!
     private let empty = label(L10n.text(.browser_bookmark_empty), classes: ["dim-label"])
     private let message = label("", classes: ["error"], wrap: true)
+    private let pageMessage = label("", classes: ["error"], wrap: true)
+    private let hint = label(L10n.text(.browser_default_hint), classes: ["dim-label"], wrap: true)
+    private let back: Widget
+    private let forward: Widget
+    private let reload: Widget
+    private let progress = gtk_progress_bar_new()!
+    private let pageBox = vbox(spacing: 0)
     private let bookmarks: BrowserBookmarks
     private let parent: () -> UnsafeMutablePointer<GtkWindow>?
     private let launch: (URL, UnsafeMutablePointer<GtkWindow>?, @escaping (String?) -> Void) -> Void
     private let canLaunch: Bool
+    private let embedding: BrowserEmbedding?
+    private var engine: BrowserEngine?
+    private var nameBlocked = false
+
+    /// A page is open in the app's own browser (the launcher is hidden).
+    var showsPage: Bool {
+        gtk_stack_get_visible_child_name(stack.opaque).map { String(cString: $0) } == "page"
+    }
 
     init(bookmarks: BrowserBookmarks, window: @escaping () -> UnsafeMutablePointer<GtkWindow>?,
-         canLaunch: Bool = true,
+         canLaunch: Bool = true, embedding: BrowserEmbedding? = nil,
          launch: @escaping (URL, UnsafeMutablePointer<GtkWindow>?, @escaping (String?) -> Void) -> Void = BrowserPage.launchURI) {
         self.bookmarks = bookmarks
         parent = window
         self.canLaunch = canLaunch
+        self.embedding = canLaunch ? embedding : nil
         self.launch = launch
         menuButton = gtk_menu_button_new()!
         gtk_menu_button_set_icon_name(menuButton.opaque, "user-bookmarks-symbolic")
         gtk_widget_set_tooltip_text(menuButton, L10n.text(.browser_bookmarks))
         setAccessibleLabel(menuButton, L10n.text(.browser_bookmarks))
+        var engineActions: (back: () -> Void, forward: () -> Void, reload: () -> Void) = ({}, {}, {})
+        back = iconButton("go-previous-symbolic", tooltip: L10n.text(.ui_back)) { engineActions.back() }
+        forward = iconButton("go-next-symbolic", tooltip: L10n.text(.ui_forward)) { engineActions.forward() }
+        reload = iconButton("view-refresh-symbolic", tooltip: L10n.text(.ui_reload)) { engineActions.reload() }
 
+        // The launcher
         let controls = hbox(spacing: 8)
         gtk_entry_set_placeholder_text(address.cast(), L10n.text(.browser_enter_address))
         gtk_entry_set_input_purpose(address.cast(), GTK_INPUT_PURPOSE_URL)
@@ -42,15 +70,62 @@ final class BrowserPage {
         gtk_flow_box_set_homogeneous(tiles.opaque, 1)
         gtk_flow_box_set_column_spacing(tiles.opaque, 8)
         gtk_flow_box_set_row_spacing(tiles.opaque, 8)
-        let content = vbox(spacing: 12, [label(L10n.text(.ui_browser), classes: ["title-1"]),
-                                         label(L10n.text(.browser_default_hint), classes: ["dim-label"], wrap: true),
-                                         controls, message, label(L10n.text(.browser_bookmarks), classes: ["title-3"]), tiles, empty])
+        let title = label(L10n.text(.ui_browser), classes: ["title-1"])
+        gtk_widget_set_hexpand(title, 1)
+        let heading = hbox(spacing: 12, [title])
+        let content = vbox(spacing: 12, [heading, hint, controls, message,
+                                         label(L10n.text(.browser_bookmarks), classes: ["title-3"]), tiles, empty])
         margins(content, 18)
+
+        // An open page: where it is, and the page
+        gtk_entry_set_input_purpose(location.cast(), GTK_INPUT_PURPOSE_URL)
+        setAccessibleLabel(location, L10n.text(.browser_address_label))
+        gtk_widget_set_hexpand(location, 1)
+        let home = iconButton("view-grid-symbolic", tooltip: L10n.text(.browser_home)) {}
+        let bar = hbox(spacing: 4, [back, forward, reload, location, home])
+        margins(bar, 6)
+        addClasses(progress, ["osd"])
+        setVisible(progress, false)
+        setVisible(pageMessage, false)
+        margins(pageMessage, 8)
+        for child in [bar, progress, pageMessage] { append(pageBox, child) }
+
+        gtk_stack_add_named(stack.opaque, scrolledPage(content), "launcher")
+        gtk_stack_add_named(stack.opaque, pageBox, "page")
+        gtk_widget_set_vexpand(stack, 1)
         margins(readerStatus.root, 10)
-        root = vbox(spacing: 0, [scrolledPage(content), readerStatus.root])
+        root = vbox(spacing: 0, [stack, readerStatus.root])
+
+        if let embedding = self.embedding {
+            // Where a launcher address opens. A choice of the person, kept between runs.
+            let inApp = gtk_toggle_button_new_with_label(L10n.text(.browser_in_app))!
+            let outside = gtk_toggle_button_new_with_label(L10n.text(.browser_external))!
+            gtk_toggle_button_set_group(outside.cast(), inApp.cast())
+            gtk_toggle_button_set_active((embedding.isExternal() ? outside : inApp).cast(), 1)
+            let choice = hbox(classes: ["linked"], [inApp, outside])
+            gtk_widget_set_valign(choice, GTK_ALIGN_CENTER)
+            setAccessibleLabel(choice, L10n.text(.ui_browser))
+            append(heading, choice)
+            setVisible(hint, embedding.isExternal())
+            onSignal(outside, "toggled") { [weak self] in
+                let external = gtk_toggle_button_get_active(outside.cast()) != 0
+                guard external != embedding.isExternal() else { return }
+                embedding.setExternal(external)
+                if let self { setVisible(self.hint, external) }
+            }
+        }
+        engineActions = ({ [weak self] in self?.engine?.goBack() }, { [weak self] in self?.engine?.goForward() }, { [weak self] in
+            guard let engine = self?.engine else { return }
+            if engine.state.loading { engine.stop() } else { engine.reload() }
+        })
+        onSignal(home, "clicked") { [weak self] in self?.showLauncher() }
         onSignal(open, "clicked") { [weak self] in self?.openTypedAddress() }
         onSignal(address, "activate") { [weak self] in self?.openTypedAddress() }
         onSignal(address, "changed") { [weak self] in self?.showMessage(nil) }
+        onSignal(location, "activate") { [weak self] in
+            guard let self else { return }
+            self.open(String(cString: gtk_editable_get_text(self.location.opaque)))
+        }
 
         let popover = gtk_popover_new()!
         let actions = vbox(spacing: 3)
@@ -58,12 +133,19 @@ final class BrowserPage {
         append(actions, button(L10n.text(.browser_bookmark_add), classes: ["flat"]) { [weak self] in
             gtk_popover_popdown(popover.cast())
             guard let self, let window = self.parent() else { return }
-            self.presentEditor(nil, parent: window.widget) {}
+            self.presentEditor(nil, draft: self.openPage, parent: window.widget) {}
         })
         append(actions, button(L10n.text(.browser_bookmark_manage), classes: ["flat"]) { [weak self] in
             gtk_popover_popdown(popover.cast())
             self?.presentManager()
         })
+        if self.embedding != nil {
+            append(actions, gtk_separator_new(GTK_ORIENTATION_HORIZONTAL)!)
+            append(actions, button(L10n.text(.browser_clear_data), classes: ["flat"]) { [weak self] in
+                gtk_popover_popdown(popover.cast())
+                self?.presentClearData()
+            })
+        }
         gtk_popover_set_child(popover.cast(), actions)
         gtk_menu_button_set_popover(menuButton.opaque, popover.cast())
         refreshTiles()
@@ -71,9 +153,11 @@ final class BrowserPage {
     }
 
     private func showMessage(_ text: String?) {
-        setLabel(message, text ?? "")
-        setVisible(message, text != nil)
-        if let text { announce(message, text) }
+        for target in [message, pageMessage] {
+            setLabel(target, text ?? "")
+            setVisible(target, text != nil)
+        }
+        if let text { announce(showsPage ? pageMessage : message, text) }
     }
 
     private func openTypedAddress() {
@@ -88,7 +172,102 @@ final class BrowserPage {
             return
         }
         showMessage(nil)
-        launch(url, parent()) { [weak self] error in self?.showMessage(error) }
+        // From the launcher the person's choice decides; above an open page everything opens in that view.
+        if let embedding, showsPage || !embedding.isExternal() {
+            show(url)
+        } else {
+            launch(url, parent()) { [weak self] error in self?.showMessage(error) }
+        }
+    }
+
+    // MARK: - The app's own browser
+
+    /// The title and address of the page that is open, for a new bookmark.
+    private var openPage: (title: String, address: String)? {
+        guard showsPage, let state = engine?.state, let address = state.address,
+              BrowserBookmark.webURL(address) != nil else { return nil }
+        return (state.title ?? "", address)
+    }
+
+    private func show(_ url: URL) {
+        guard let engine = ensureEngine() else { return }
+        gtk_editable_set_text(location.opaque, url.absoluteString)
+        gtk_stack_set_visible_child_name(stack.opaque, "page")
+        engine.open(url)
+        renderPage()
+    }
+
+    /// The web view is made when the first page is opened: until then the app starts no web processes.
+    private func ensureEngine() -> BrowserEngine? {
+        if let engine { return engine }
+        guard let embedding else { return nil }
+        let engine = embedding.makeEngine()
+        engine.onState = { [weak self] in self?.renderPage() }
+        engine.onMessage = { [weak self] text in self?.showMessage(text) }
+        engine.setBridgeNameBlocked(nameBlocked)
+        append(pageBox, engine.widget)
+        self.engine = engine
+        return engine
+    }
+
+    private func showLauncher() {
+        showMessage(nil)
+        gtk_editable_set_text(address.opaque, "")
+        gtk_stack_set_visible_child_name(stack.opaque, "launcher")
+    }
+
+    private func renderPage() {
+        guard let state = engine?.state else { return }
+        setSensitive(back, state.canGoBack)
+        setSensitive(forward, state.canGoForward)
+        gtk_button_set_icon_name(reload.cast(), state.loading ? "process-stop-symbolic" : "view-refresh-symbolic")
+        let reloadLabel = L10n.text(state.loading ? .ui_cancel : .ui_reload)
+        gtk_widget_set_tooltip_text(reload, reloadLabel)
+        setAccessibleLabel(reload, reloadLabel)
+        setVisible(progress, state.loading)
+        gtk_progress_bar_set_fraction(progress.opaque, state.progress)
+        // Never under the person's typing.
+        let typing = gtk_widget_get_state_flags(location).rawValue & GTK_STATE_FLAG_FOCUS_WITHIN.rawValue != 0
+        if !typing, let address = state.address, !address.isEmpty, address != "about:blank" {
+            gtk_editable_set_text(location.opaque, address)
+        }
+    }
+
+    /// The bridge runs and this network does not lead its name here: pages in the app get their own way to it.
+    func setBridgeNameBlocked(_ blocked: Bool) {
+        nameBlocked = blocked
+        engine?.setBridgeNameBlocked(blocked)
+    }
+
+    private func presentClearData() {
+        guard let window = parent(), embedding != nil else { return }
+        let body = vbox(spacing: 14)
+        margins(body, 16)
+        let dialog = dialog(title: .browser_clear_data, body: body, height: 330)
+        let rows = [L10n.Key.browser_cache, .browser_cookies, .browser_history].map { key -> Widget in
+            let row = adw_switch_row_new()!
+            adw_preferences_row_set_title(row.cast(), L10n.text(key))
+            adw_switch_row_set_active(row.opaque, 1)
+            return row
+        }
+        let form = boxedList()
+        rows.forEach { gtk_list_box_append(form.opaque, $0) }
+        append(body, form)
+        append(body, label(L10n.text(.browser_data_reset_note), classes: ["dim-label", "caption"], wrap: true))
+        let actions = hbox(spacing: 8)
+        gtk_widget_set_halign(actions, GTK_ALIGN_END)
+        append(actions, button(L10n.text(.ui_cancel)) { adw_dialog_close(dialog) })
+        let clear = button(L10n.text(.browser_clear_selected), classes: ["destructive-action"]) { [weak self] in
+            let chosen = rows.map { adw_switch_row_get_active($0.opaque) != 0 }
+            adw_dialog_close(dialog)
+            // Data of earlier runs is on disk even when no page was opened in this one.
+            guard let self, chosen.contains(true), let engine = self.ensureEngine() else { return }
+            if chosen[1] || chosen[2] { self.showLauncher() }
+            engine.clear(cache: chosen[0], cookies: chosen[1], history: chosen[2]) {}
+        }
+        append(actions, clear)
+        append(body, actions)
+        adw_dialog_present(dialog, window.widget)
     }
 
     static func launchURI(_ url: URL, parent: UnsafeMutablePointer<GtkWindow>?, finished: @escaping (String?) -> Void) {
@@ -190,7 +369,9 @@ final class BrowserPage {
         adw_dialog_present(dialog, window.widget)
     }
 
-    private func presentEditor(_ item: BrowserBookmark?, parent: Widget, changed: @escaping () -> Void) {
+    /// - Parameter draft: for a new bookmark, the page that is open in the app.
+    private func presentEditor(_ item: BrowserBookmark?, draft: (title: String, address: String)? = nil, parent: Widget,
+                               changed: @escaping () -> Void) {
         let body = vbox(spacing: 12)
         margins(body, 16)
         let dialog = dialog(title: item == nil ? .browser_bookmark_add : .browser_bookmark_edit, body: body, height: 380)
@@ -198,8 +379,8 @@ final class BrowserPage {
         let url = adw_entry_row_new()!
         adw_preferences_row_set_title(name.cast(), L10n.text(.browser_bookmark_title))
         adw_preferences_row_set_title(url.cast(), L10n.text(.browser_address_label))
-        gtk_editable_set_text(name.opaque, item?.title ?? "")
-        gtk_editable_set_text(url.opaque, item?.url.absoluteString ?? "")
+        gtk_editable_set_text(name.opaque, item?.title ?? draft?.title ?? "")
+        gtk_editable_set_text(url.opaque, item?.url.absoluteString ?? draft?.address ?? "")
         adw_entry_row_set_input_purpose(url.cast(), GTK_INPUT_PURPOSE_URL)
         let icons = adw_combo_row_new()!
         adw_preferences_row_set_title(icons.cast(), L10n.text(.browser_bookmark_icon))

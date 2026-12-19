@@ -39,6 +39,8 @@ finish-args:
   # Signed files are written next to the original; files picked through the document portal fall back
   # to ~/Documents/MoldSign. Everything else goes through the FileChooser / OpenURI portals.
   - --filesystem=xdg-documents
+  # The built-in browser (LNX-17) is WebKitGTK 6.0 from the GNOME runtime: no module and no extra permission here
+  # (its web processes run in the sub-sandbox WebKit asks the Flatpak portal for). Not yet run inside a Flatpak.
   # Background portal (RequestBackground, SetStatus → Quick Settings "Background Apps") needs no permission.
   # The bridge's TLS identity (vendor localhost.p12, D-03) ships as /app/share/moldsign/localhost.p12; an imported
   # copy in ~/.var/app/md.moldsign.MoldSign/data/moldsign/ ($XDG_DATA_HOME inside the sandbox) takes precedence.

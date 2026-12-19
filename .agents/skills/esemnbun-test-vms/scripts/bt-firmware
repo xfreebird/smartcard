@@ -1,0 +1,12 @@
+#!/bin/bash
+# bt-firmware [info|scan]
+# Loads the firmware into the TP-Link UB500 (Realtek RTL8761B, USB 2357:0604) while the adapter is on the Mac, not in
+# a VM. Without it the adapter answers every command and hears nothing: no Bluetooth LE device is ever found, also
+# under Windows' generic driver. The firmware stays until the adapter loses power; loading it twice does nothing.
+# "scan" counts the advertisements heard in six seconds. Needs pylib/ (pip install --target pylib pyusb) and rtl_bt/.
+d=$(cd "$(dirname "$0")" && pwd)
+export PYTHONPATH="$d/pylib"
+case "${1:-load}" in
+  load) exec /opt/homebrew/bin/python3 "$d/rtlbt.py" load "$d/rtl_bt/rtl8761bu_fw.bin" "$d/rtl_bt/rtl8761bu_config.bin" ;;
+  *) exec /opt/homebrew/bin/python3 "$d/rtlbt.py" "$1" ;;
+esac
