@@ -361,6 +361,9 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   after the portal's POST has loaded it (`DesktopLoginPolicy`, AND-18); MPass decides that list on the server by user
   agent. To tell an app fault from an emulator fault, open the site in Chrome on the same emulator. The box is ticked
   by a person, never by automation.
+* Fedora and RHEL builds of OpenSSL refuse SHA-1 wherever a signature names it, also for a check (`openssl dgst -sha1
+  -verify` fails; Ubuntu's does not, so CI never sees it). Never name the digest to OpenSSL in a check: `c_rsa_verify_digest`
+  recovers the block and compares the DigestInfo itself (LNX-18). The portals ask for SHA-1 in XAdES (MPass sign-in).
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 
