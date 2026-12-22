@@ -1,4 +1,4 @@
-package md.moldsign.app.ui.components
+package md.moldsign.app.ui.features
 
 import android.graphics.Bitmap
 import android.graphics.Canvas

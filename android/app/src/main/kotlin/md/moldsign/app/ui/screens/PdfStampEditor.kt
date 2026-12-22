@@ -51,8 +51,8 @@ import md.moldsign.app.R
 import md.moldsign.app.application.SignItem
 import md.moldsign.app.application.StampPreferences
 import md.moldsign.app.presentation.StampEditorState
-import md.moldsign.app.ui.components.StampPreview
-import md.moldsign.app.ui.components.drawStampLines
+import md.moldsign.app.ui.features.StampPreview
+import md.moldsign.app.ui.features.drawStampLines
 import md.moldsign.app.ui.features.SignatureReasonPicker
 import md.moldsign.app.ui.features.StampAppLineSwitch
 import md.moldsign.app.ui.features.StampPicturePicker
