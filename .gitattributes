@@ -4,3 +4,7 @@ spec/vectors/encryption/*.der binary
 spec/vectors/encryption/*.pk8 binary
 # Preserve the official Windows wrapper's CRLF endings when checking whitespace.
 android/gradlew.bat whitespace=cr-at-eol
+# PDFs are bytes: a checkout on Windows must not rewrite their line ends (the offsets in a file count them).
+*.pdf binary
+# The stamp's font table and pictures are embedded in every core exactly as they are stored.
+swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/* -text

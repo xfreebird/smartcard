@@ -414,7 +414,7 @@ public enum PhoneSignerPhoneSession {
                     }
                     let requester = computer
                     let work = Task {
-                        defer { active.end(request.id) }
+                        let answer: PhoneSignerMessage
                         do {
                             guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
                             guard certificate.sha256().hexString.lowercased() == request.certificateSHA256 else {
@@ -429,10 +429,15 @@ public enum PhoneSignerPhoneSession {
                                                                  certificateDER: certificate) else {
                                 throw PhoneSignerFailure(.cardError)
                             }
-                            outbox.send(.signature(id: request.id, signature: signature, certificate: certificate))
+                            answer = .signature(id: request.id, signature: signature, certificate: certificate)
                         } catch {
-                            outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(cardError: error)))
+                            answer = .failure(id: request.id, failure: PhoneSignerFailure(cardError: error))
                         }
+                        // Free for the next request before the answer leaves. A computer that signs a batch asks
+                        // again as soon as it has this answer, and was told "busy" when its next request arrived
+                        // before this line had run.
+                        active.end(request.id)
+                        outbox.send(answer)
                     }
                     active.attach(work, to: request.id)
                 case .cancel(let id):

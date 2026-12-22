@@ -185,13 +185,16 @@ object PhoneSignerPhoneSession {
                         }
                         val requester = computer
                         val job = work.launch(start = CoroutineStart.LAZY) {
-                            try {
-                                outbox.send(sign(request, requester, host, outbox))
+                            val answer = try {
+                                sign(request, requester, host, outbox)
                             } catch (error: Throwable) {
-                                outbox.send(PhoneSignerMessage.Failure(request.id, PhoneSignerFailure.of(error)))
-                            } finally {
-                                active.end(request.id)
+                                PhoneSignerMessage.Failure(request.id, PhoneSignerFailure.of(error))
                             }
+                            // Free for the next request before the answer leaves. A computer that signs a batch
+                            // asks again as soon as it has this answer, and was told "busy" when its next request
+                            // arrived before this line had run.
+                            active.end(request.id)
+                            outbox.send(answer)
                         }
                         if (active.begin(request.id, job)) job.start()
                         else {

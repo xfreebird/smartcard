@@ -430,7 +430,8 @@ internal static class StampPdf
     private static readonly Lazy<Dictionary<int, (int Glyph, int Advance)>> s_metrics = new(() =>
     {
         var metrics = new Dictionary<int, (int, int)>();
-        foreach (var row in Encoding.UTF8.GetString(Resource("metrics.txt")).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        // A checkout on Windows may give the file CRLF line ends: both characters end a row.
+        foreach (var row in Encoding.UTF8.GetString(Resource("metrics.txt")).Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
         {
             var values = row.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Select(value => int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : (int?)null)
