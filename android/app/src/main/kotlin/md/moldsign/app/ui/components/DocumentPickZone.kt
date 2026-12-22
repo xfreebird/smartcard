@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,8 @@ fun DocumentPickZone(
             if (compact) Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = Tokens.S3).size(32.dp))
             Column(Modifier.weight(1f), horizontalAlignment = if (compact) Alignment.Start else Alignment.CenterHorizontally) {
                 if (!compact) {
-                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                    // The icon stands in the middle of the zone, over its centred title and hint.
+                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp).testTag("pickZone.icon"))
                     Spacer(Modifier.height(Tokens.S2))
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium)

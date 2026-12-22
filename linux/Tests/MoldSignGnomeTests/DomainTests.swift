@@ -113,6 +113,15 @@ final class DomainTests: GnomeTestCase {
         XCTAssertEqual(Format.relative(now.addingTimeInterval(-10), now: now), L10n.text(.ui_now))
         XCTAssertTrue(Format.relative(now.addingTimeInterval(-600), now: now).contains("10"))
         XCTAssertTrue(Format.relative(now.addingTimeInterval(-3 * 86_400), now: now).contains("."))
+        // The hour is the computer's, winter and summer (ICU's own guess of the zone was Istanbul for Chisinau).
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        for moment in [1_797_975_015.0, 1_782_893_109.0] {   // 22 December 2026 21:30:15 UTC, 1 July 2026 08:05:09 UTC
+            let then = Date(timeIntervalSince1970: moment)
+            let parts = calendar.dateComponents([.hour, .minute], from: then)
+            let clock = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+            XCTAssertTrue(Format.relative(then, now: then.addingTimeInterval(3 * 86_400)).hasSuffix(clock), clock)
+        }
         XCTAssertEqual(Format.relative(now.addingTimeInterval(-7200), now: now).count, Calendar.current.isDate(now.addingTimeInterval(-7200), inSameDayAs: now) ? 5 : 16)
         XCTAssertEqual(Format.bytes(512), "512 B")
         XCTAssertEqual(Format.bytes(2048), "2 KB")

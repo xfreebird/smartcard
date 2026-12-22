@@ -3,38 +3,134 @@ import CPoppler
 import Foundation
 import MoldSignKit
 
+/// The stamp alone, as the signing code draws it (`PDFStampPlacement.preview`): Poppler paints that one-page
+/// PDF once, and each page preview shows the picture at the stamp's place. What the editor shows is what
+/// the signed document will show: the reason, the picture and the lines.
+enum StampArtwork {
+    /// Pixels per unit of the stamp's 240 × 96 box.
+    static let scale = 4.0
+    static let width = 240.0
+    static let height = 96.0
+
+    /// What changes the drawing. Position, size and pages do not.
+    static func key(_ placement: PDFStampPlacement, holder: String) -> String {
+        let picture: String
+        switch placement.emblem {
+        case .coatOfArms: picture = "arms"
+        case .none: picture = "none"
+        case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
+        }
+        return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
+                placement.language.rawValue, holder].joined(separator: "|")
+    }
+
+    /// A transparent picture of the stamp, or nil when Poppler cannot read `pdf`. The caller destroys it
+    /// with `cairo_surface_destroy`. Main thread only: Poppler and cairo objects stay on it.
+    static func surface(pdf: Data) -> OpaquePointer? {
+        let bytes = pdf.withUnsafeBytes { g_bytes_new($0.baseAddress, UInt($0.count)) }!
+        defer { g_bytes_unref(bytes) }
+        guard let document = poppler_document_new_from_bytes(bytes, nil, nil) else { return nil }
+        defer { g_object_unref(document.raw) }
+        guard let page = poppler_document_get_page(document, 0) else { return nil }
+        defer { g_object_unref(page.raw) }
+        guard let surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, Int32(width * scale), Int32(height * scale)) else { return nil }
+        guard cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS, let context = cairo_create(surface) else {
+            cairo_surface_destroy(surface)
+            return nil
+        }
+        cairo_scale(context, scale, scale)
+        poppler_page_render(page, context)
+        cairo_destroy(context)
+        cairo_surface_flush(surface)
+        return surface
+    }
+}
+
 /// Poppler paints a preview only; all saved changes are made by the core's incremental signer.
 private final class StampState {
     let document: OpaquePointer
+    let pageCount: Int
     var placement: PDFStampPlacement
+    var pages: StampPageChoice
     var enabled = true
+    /// Redraws the editor. Nil once the window is gone.
     var changed: (() -> Void)?
-    init?(item: SignItem) {
+    private(set) var artwork: OpaquePointer?
+    private var artworkKey: String?
+    private var artworkBusy = false
+    /// The holder's name for the drawing that follows the one being made, when the look changed meanwhile.
+    private var artworkWaiting: String?
+
+    /// A document without a stamp starts from `look`, the last choices; a stamp it has is edited as it is.
+    init?(item: SignItem, look: StampLook) {
         guard let data = try? Data(contentsOf: item.url) else { return nil }
         let bytes = data.withUnsafeBytes { g_bytes_new($0.baseAddress, UInt($0.count)) }!
         defer { g_bytes_unref(bytes) }
         guard let document = poppler_document_new_from_bytes(bytes, nil, nil) else { return nil }
         self.document = document
-        placement = (item.stamp ?? PDFStampPlacement()).bound(to: data)
-        placement.language = PDFStampLanguage(localeIdentifier: L10n.language ?? Locale.current.identifier)
+        pageCount = Int(poppler_document_get_n_pages(document))
+        var start = PDFStampPlacement()
+        if let existing = item.stamp { start = existing } else { look.apply(to: &start) }
+        start.language = PDFStampLanguage(localeIdentifier: L10n.language ?? Locale.current.identifier)
+        placement = start.bound(to: data)
+        pages = StampPageChoice(placement: start, pageCount: pageCount)
     }
-    deinit { g_object_unref(document.raw) }
+
+    deinit {
+        g_object_unref(document.raw)
+        if let artwork { cairo_surface_destroy(artwork) }
+    }
+
+    /// Draws the stamp again when its look changed. The PDF is built off the main thread (the font and the
+    /// picture make it a few hundred kilobytes); Poppler paints it on the main one. One drawing at a time:
+    /// a reason typed letter by letter would otherwise start a drawing per letter, and the last one, the
+    /// only one that counts, would wait for all of them. A look that changed meanwhile is drawn next.
+    func refreshArtwork(holder: String) {
+        let key = StampArtwork.key(placement, holder: holder)
+        guard key != artworkKey else { return }
+        artworkKey = key
+        guard !artworkBusy else { artworkWaiting = holder; return }
+        drawArtwork(holder: holder)
+    }
+
+    private func drawArtwork(holder: String) {
+        artworkBusy = true
+        let current = placement
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let pdf = try? current.preview(holder: holder)
+            onMain {
+                guard let self else { return }
+                self.artworkBusy = false
+                // The window may be gone.
+                guard self.changed != nil else { return }
+                if let old = self.artwork { cairo_surface_destroy(old) }
+                // Nil when the picture cannot be used: the frame alone is shown.
+                self.artwork = pdf.flatMap { StampArtwork.surface(pdf: $0) }
+                if let next = self.artworkWaiting {
+                    self.artworkWaiting = nil
+                    self.drawArtwork(holder: next)
+                }
+                self.changed?()
+            }
+        }
+    }
 }
 
 private final class StampPreview {
     let area: Widget
     let state: StampState
     let index: Int
-    let holder: String
     var document: OpaquePointer { state.document }
     var placement: PDFStampPlacement { get { state.placement } set { state.placement = newValue } }
     var enabled: Bool { state.enabled }
+    /// This page shows the stamp.
+    var shown: Bool { state.enabled && state.pages.shows(index, primary: state.placement.page) }
     var dragStart: PDFStampPlacement?
     var dragCorner: Int?
     var origin = (0.0, 0.0)
     var size = (1.0, 1.0)
-    init(state: StampState, index: Int, holder: String) {
-        self.state = state; self.index = index; self.holder = holder
+    init(state: StampState, index: Int) {
+        self.state = state; self.index = index
         area = gtk_drawing_area_new()!
         var w = 595.0, h = 842.0
         if let page = poppler_document_get_page(state.document, Int32(index)) {
@@ -60,34 +156,19 @@ private final class StampPreview {
             cairo_translate(context, ox, oy); cairo_scale(context, scale, scale)
             cairo_set_source_rgb(context, 1, 1, 1); cairo_rectangle(context, 0, 0, w, h); cairo_fill(context)
             poppler_page_render(page, context)
-            if preview.enabled && (preview.placement.allPages || preview.placement.page == preview.index) {
+            if preview.shown {
                 let p = preview.placement
+                if let artwork = preview.state.artwork {
+                    cairo_save(context)
+                    cairo_translate(context, w*p.x, h*p.y)
+                    cairo_scale(context, w*p.width / (StampArtwork.width * StampArtwork.scale),
+                                h*p.height / (StampArtwork.height * StampArtwork.scale))
+                    cairo_set_source_surface(context, artwork, 0, 0)
+                    cairo_paint(context)
+                    cairo_restore(context)
+                }
                 cairo_set_source_rgb(context, 0, 0.45, 0.5); cairo_set_line_width(context, 0.75/scale)
                 cairo_rectangle(context, w*p.x, h*p.y, w*p.width, h*p.height); cairo_stroke(context)
-                cairo_save(context)
-                cairo_translate(context, w*p.x, h*p.y)
-                cairo_scale(context, w*p.width/240, h*p.height/96)
-                cairo_set_source_rgb(context, 0.65, 0.65, 0.65)
-                cairo_set_line_width(context, 0.5); cairo_rectangle(context, 0.5, 65, 174, 21); cairo_stroke(context)
-                cairo_set_source_rgb(context, 0, 0, 0)
-                let lines = preview.placement.language.lines(holder: preview.holder, date: Date())
-                for (index, line) in lines.enumerated() {
-                    if let layout = pango_cairo_create_layout(context) {
-                        pango_layout_set_text(layout, line, -1)
-                        if let font = pango_font_description_from_string(index == 5 ? "Liberation Serif 5.25" : "Liberation Serif 9.75") {
-                            pango_layout_set_font_description(layout, font); pango_font_description_free(font)
-                        }
-                        cairo_move_to(context, index == 4 ? 5 : 0, [2.0,17,32,47,68,87][index])
-                        var textWidth: Int32 = 0
-                        pango_layout_get_pixel_size(layout, &textWidth, nil)
-                        let maximumWidth = index == 4 ? 164.0 : 228.0
-                        cairo_save(context)
-                        if Double(textWidth) > maximumWidth { cairo_scale(context, maximumWidth / Double(textWidth), 1) }
-                        pango_cairo_show_layout(context, layout)
-                        cairo_restore(context); g_object_unref(layout.raw)
-                    }
-                }
-                cairo_restore(context)
                 for corner in 0..<4 {
                     let x = w * (p.x + (corner % 2 == 1 ? p.width : 0))
                     let y = h * (p.y + (corner >= 2 ? p.height : 0))
@@ -101,7 +182,9 @@ private final class StampPreview {
         let drag = gtk_gesture_drag_new()!
         onDragCoordinates(drag, "drag-begin") { [weak self] x, y in
             guard let self, self.enabled else { return }
+            // The page being worked on carries the signature. With a list of pages it joins the list.
             self.placement.page = self.index
+            self.state.pages.focus(self.index)
             self.dragCorner = (0..<4).first { corner in
                 let cx = self.origin.0 + self.size.0 * (self.placement.x + (corner % 2 == 1 ? self.placement.width : 0))
                 let cy = self.origin.1 + self.size.1 * (self.placement.y + (corner >= 2 ? self.placement.height : 0))
@@ -141,15 +224,18 @@ private final class StampPreview {
     }
 }
 
+/// The visible-signature editor. `memory`: what a new stamp starts from (the last reason, picture and app
+/// line) and where the saved stamp leaves its choices for the next one.
 @discardableResult
 func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignItem, holder: String,
                            requester: String? = nil,
+                           memory: StampEditorMemory = StampEditorMemory(),
                            cancelled: (() -> Void)? = nil,
                            applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
                            completion: @escaping (PDFStampPlacement?) -> Void) -> () -> Void {
     let window = gtk_window_new()!
     gtk_window_set_title(window.cast(), L10n.text(.stamp_title))
-    gtk_window_set_default_size(window.cast(), 820, 620)
+    gtk_window_set_default_size(window.cast(), 860, 700)
     gtk_window_set_modal(window.cast(), 1)
     if let parent { gtk_window_set_transient_for(window.cast(), parent) }
     let content = vbox(spacing: 16); margins(content, 20)
@@ -165,14 +251,14 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
     }
     let visible = switchRow(L10n.text(.stamp_visible), active: true)
     let queue = switchRow(L10n.text(.stamp_queue))
-    let state = StampState(item: item)
+    let state = StampState(item: item, look: memory.look)
     if let state {
-        let pageCount = Int(poppler_document_get_n_pages(state.document))
+        let pageCount = state.pageCount
         let previewColumn = vbox(spacing: 16); margins(previewColumn, 16)
         var previews: [StampPreview] = []
         var badges: [Widget] = []
         for index in 0..<pageCount {
-            let preview = StampPreview(state: state, index: index, holder: holder)
+            let preview = StampPreview(state: state, index: index)
             preview.install(); previews.append(preview)
             let card = vbox(spacing: 8, [preview.area])
             let badge = label("", classes: ["caption"], xalign: 0.5)
@@ -183,46 +269,174 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         gtk_scrolled_window_set_child(scroll.opaque, previewColumn)
         gtk_widget_set_size_request(scroll, 272, -1); gtk_widget_set_vexpand(scroll, 1)
         addClasses(scroll, ["view"])
+
         let options = vbox(spacing: 16); margins(options, 16)
-        gtk_widget_set_hexpand(options, 1)
-        let rows = gtk_list_box_new()!; gtk_list_box_set_selection_mode(rows.opaque, GTK_SELECTION_NONE)
-        addClasses(rows, ["boxed-list"]); append(options, rows)
+        let rows = boxedList(); append(options, rows)
         gtk_list_box_append(rows.opaque, visible)
         let documentRow = adw_action_row_new()!
-        adw_preferences_row_set_title(documentRow.cast(), item.url.lastPathComponent)
+        adw_preferences_row_set_title(documentRow.cast(), escapeMarkup(item.url.lastPathComponent))
         adw_action_row_set_title_lines(documentRow.cast(), 2)
         gtk_list_box_append(rows.opaque, documentRow)
-        let scopeRows = gtk_list_box_new()!; gtk_list_box_set_selection_mode(scopeRows.opaque, GTK_SELECTION_NONE)
-        addClasses(scopeRows, ["boxed-list"]); append(options, scopeRows)
-        let all = switchRow(L10n.text(.stamp_all_pages), active: state.placement.allPages)
-        gtk_list_box_append(scopeRows.opaque, all)
+
+        // Which pages: the one being worked on, all of them, or a list typed like in a print dialog.
+        let scopeRows = boxedList(); append(options, scopeRows)
+        let scope = comboRow(title: L10n.text(.stamp_scope),
+                             labels: [L10n.text(.stamp_selected_page), L10n.text(.stamp_all_pages), L10n.text(.stamp_chosen_pages)],
+                             selected: state.pages.scope.rawValue)
+        gtk_list_box_append(scopeRows.opaque, scope)
+        let pagesField = adw_entry_row_new()!
+        adw_preferences_row_set_title(pagesField.cast(), escapeMarkup(L10n.text(.stamp_pages_field)))
+        gtk_editable_set_text(pagesField.opaque, state.pages.text)
+        gtk_list_box_append(scopeRows.opaque, pagesField)
         if applyQueue != nil { gtk_list_box_append(scopeRows.opaque, queue) }
-        append(options, label(L10n.text(.stamp_move_hint), classes: ["dim-label"], wrap: true))
-        let spacer = vbox(); gtk_widget_set_vexpand(spacer, 1); append(options, spacer)
-        let workspace = hbox(spacing: 0, [scroll, options]); gtk_widget_set_vexpand(workspace, 1)
-        append(content, workspace)
-        func update() {
-            setSensitive(all, state.enabled)
-            for (index, preview) in previews.enumerated() {
-                setLabel(badges[index], "\(state.enabled && (state.placement.allPages || state.placement.page == index) ? "✓  " : "")\(index + 1) / \(pageCount)")
-                gtk_widget_queue_draw(preview.area)
+        let pagesNote = label(L10n.text(.stamp_pages_hint), classes: ["caption"], wrap: true)
+        append(options, pagesNote)
+
+        // The look, the same on every page: reason, picture, the app's line.
+        let lookRows = boxedList(); append(options, lookRows)
+        let reason = SignatureReasonRows(state.placement.reason ?? .standard)
+        gtk_list_box_append(lookRows.opaque, reason.kind)
+        gtk_list_box_append(lookRows.opaque, reason.words)
+        func pictureIndex(_ emblem: PDFStampEmblem) -> Int {
+            switch emblem {
+            case .coatOfArms: return 0
+            case .none: return 1
+            case .svg: return 2
             }
         }
-        state.changed = { [weak state] in if state != nil { update() } }
-        // notify:: passes the GParamSpec: the one-argument handler form, or the user data is read from it.
-        onSignal(all, "notify::active") { _ in state.placement.allPages = adw_switch_row_get_active(all.opaque) != 0; update() }
-        onSignal(visible, "notify::active") { _ in state.enabled = adw_switch_row_get_active(visible.opaque) != 0; update() }
+        let picture = comboRow(title: L10n.text(.stamp_picture),
+                               labels: [L10n.text(.stamp_picture_arms), L10n.text(.stamp_picture_none), L10n.text(.stamp_picture_file)],
+                               selected: pictureIndex(state.placement.emblem))
+        gtk_list_box_append(lookRows.opaque, picture)
+        let chooseRow = actionRow(title: L10n.text(.stamp_picture_choose), icon: "document-open-symbolic")
+        gtk_list_box_row_set_activatable(chooseRow.cast(), 1)
+        gtk_list_box_append(lookRows.opaque, chooseRow)
+        let appLine = switchRow(L10n.text(.stamp_app_line), active: state.placement.showsAppName)
+        gtk_list_box_append(lookRows.opaque, appLine)
+        let pictureNote = label(L10n.text(.stamp_picture_invalid), classes: ["caption", "error"], wrap: true)
+        append(options, pictureNote)
+        append(options, label(L10n.text(.stamp_move_hint), classes: ["dim-label"], wrap: true))
+
+        let optionsScroll = gtk_scrolled_window_new()!
+        gtk_scrolled_window_set_policy(optionsScroll.opaque, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC)
+        gtk_scrolled_window_set_child(optionsScroll.opaque, options)
+        gtk_widget_set_hexpand(optionsScroll, 1); gtk_widget_set_vexpand(optionsScroll, 1)
+
         let save = button(L10n.text(.stamp_save), classes: ["suggested-action"]) {
-            state.placement.allPages = adw_switch_row_get_active(all.opaque) != 0
+            // A list of pages that cannot be read is never saved (the button is off as well).
+            guard !state.enabled || state.pages.isValid else { return }
             answered = true
-            let value = state.enabled ? state.placement : nil
+            var value: PDFStampPlacement?
+            if state.enabled {
+                let stamp = state.pages.applied(to: state.placement)
+                memory.remember(stamp)
+                value = stamp
+            }
             completion(value)
             if adw_switch_row_get_active(queue.opaque) != 0 { applyQueue?(value) }
             state.changed = nil; gtk_window_destroy(window.cast())
         }
         let cancel = button(L10n.text(.ui_cancel)) { answered = true; cancelled?(); state.changed = nil; gtk_window_destroy(window.cast()) }
         let footer = hbox(spacing: 12, [cancel, save]); gtk_widget_set_halign(footer, GTK_ALIGN_END)
-        append(options, footer); update()
+        gtk_widget_set_margin_end(footer, 16)
+        let side = vbox(spacing: 12, [optionsScroll, footer])
+        let workspace = hbox(spacing: 0, [scroll, side]); gtk_widget_set_vexpand(workspace, 1)
+        append(content, workspace)
+
+        // Set while the code moves a control to match the state: such a change is not the person's.
+        var syncing = false
+        var pictureRefused = false
+        // The file at hand for "SVG file": this stamp's own, else the one kept from an earlier stamp.
+        var lastPicture = memory.picture
+        if case .svg(let own) = state.placement.emblem { lastPicture = own }
+        func update() {
+            let enabled = state.enabled
+            for row in [scope, pagesField, picture, chooseRow, appLine] { setSensitive(row, enabled) }
+            reason.setSensitive(enabled)
+            let listing = state.pages.scope == .chosenPages
+            let unreadable = enabled && listing && !state.pages.isValid
+            setVisible(pagesField, listing)
+            setVisible(pagesNote, listing)
+            setLabel(pagesNote, unreadable ? localized(.stamp_pages_invalid, String(pageCount)) : L10n.text(.stamp_pages_hint))
+            setClass(pagesNote, "error", unreadable)
+            setClass(pagesNote, "dim-label", !unreadable)
+            // Touching a page that is not in the list adds it: the field follows.
+            if String(cString: gtk_editable_get_text(pagesField.opaque)) != state.pages.text {
+                syncing = true
+                gtk_editable_set_text(pagesField.opaque, state.pages.text)
+                syncing = false
+            }
+            var ownPicture = false
+            if case .svg = state.placement.emblem { ownPicture = true }
+            setVisible(chooseRow, ownPicture)
+            setVisible(pictureNote, pictureRefused)
+            setSensitive(save, !unreadable)
+            for (index, preview) in previews.enumerated() {
+                setLabel(badges[index], "\(preview.shown ? "✓  " : "")\(index + 1) / \(pageCount)")
+                gtk_widget_queue_draw(preview.area)
+            }
+            state.refreshArtwork(holder: holder)
+        }
+        /// The picture row says which picture the stamp has, whatever was just picked in it.
+        func showPicture() {
+            syncing = true
+            adw_combo_row_set_selected(picture.cast(), UInt32(pictureIndex(state.placement.emblem)))
+            syncing = false
+        }
+        func choosePicture() {
+            chooseFiles(parent: window.cast(), title: L10n.text(.stamp_picture_file), multiple: false,
+                        filters: [(name: "SVG", suffixes: ["svg"])]) { paths in
+                guard state.changed != nil else { return }   // the editor closed meanwhile
+                if let path = paths.first {
+                    if let svg = StampPicture.usable(at: URL(fileURLWithPath: path)) {
+                        pictureRefused = false
+                        lastPicture = svg
+                        state.placement.emblem = .svg(svg)
+                    } else {
+                        pictureRefused = true
+                    }
+                }
+                showPicture(); update()
+            }
+        }
+        state.changed = { [weak state] in if state != nil { update() } }
+        // notify:: passes the GParamSpec: the one-argument handler form, or the user data is read from it.
+        onSignal(visible, "notify::active") { _ in state.enabled = adw_switch_row_get_active(visible.opaque) != 0; update() }
+        onSignal(scope, "notify::selected") { _ in
+            guard !syncing else { return }
+            let chosen = StampPageChoice.Scope(rawValue: Int(adw_combo_row_get_selected(scope.cast()))) ?? .onePage
+            state.pages.select(chosen, primary: state.placement.page)
+            update()
+        }
+        onSignal(pagesField, "changed") {
+            guard !syncing else { return }
+            state.pages.text = String(cString: gtk_editable_get_text(pagesField.opaque))
+            update()
+        }
+        reason.changed = { chosen in state.placement.reason = chosen; update() }
+        onSignal(picture, "notify::selected") { _ in
+            guard !syncing else { return }
+            pictureRefused = false
+            switch adw_combo_row_get_selected(picture.cast()) {
+            case 1: state.placement.emblem = .none
+            case 2:
+                if case .svg = state.placement.emblem { break }
+                // The file chosen last, else the file chooser. Until a file is accepted the picture stays.
+                if let saved = lastPicture, PDFStampEmblem.canUse(svg: saved) {
+                    state.placement.emblem = .svg(saved)
+                } else {
+                    choosePicture()
+                }
+            default: state.placement.emblem = .coatOfArms
+            }
+            showPicture(); update()
+        }
+        onSignal(chooseRow, "activated") { choosePicture() }
+        onSignal(appLine, "notify::active") { _ in
+            state.placement.showsAppName = adw_switch_row_get_active(appLine.opaque) != 0
+            update()
+        }
+        update()
     } else {
         append(content, label(L10n.text(.stamp_unavailable), wrap: true))
         append(content, button(L10n.text(.ui_cancel)) { answered = true; cancelled?(); gtk_window_destroy(window.cast()) })

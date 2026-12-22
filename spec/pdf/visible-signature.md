@@ -7,12 +7,34 @@ Status: implemented in source; macOS Debug arm64 builds and launches with develo
 Stamps are optional. Existing signing stays invisible unless explicitly enabled.
 
 - A file row’s options menu contains signing type and Add/Edit stamp. The row summarizes the current format and stamp state (off, page number, or all pages) as compact, colored icon tags left-aligned below the filename, on one line when space permits. Each file row has a subtle border. The stamp menu action opens a native preview. The stamp is enabled when explicitly opened with Add stamp; choose the page, drag to move it, resize with the four corner handles and optionally repeat it on every page.
-- “Apply to all queued PDFs” copies the position to the current queue with one action. Individual documents can still be edited. This deliberately applies a template without previewing every input.
+- “Apply to all queued PDFs” copies the position to the current queue with one action. Individual documents can still be edited. This deliberately applies a template without previewing every input. The copy is fitted to each document (`fitted(pageCount:)` in every core): pages a document does not have are left out, a stamp left without a page goes to that document's last page, and “all pages” stays all pages. A two-page file in a queue stamped on pages 5-7 is therefore signed and stamped on page 2, not refused.
 - Website signing has a separate, persisted preference, off by default. When enabled, show the placement editor once per origin/card/batch. Reuse its position (including the user's decision to sign invisibly) for later documents. Reopen placement if the chosen page does not exist in a later PDF.
 - Cached batch positions are memory-only and expire after five minutes without use. A different site, certificate or batch gets a separate decision. Stopping/restarting the bridge must not reuse a prior batch's position.
 - Cancelling placement cancels the request. It must not fall back to signing invisibly. Placement does not replace the existing site consent or PIN authorization.
 
 Website requests carrying PDF bytes open placement before PIN authorization. Native Desktop Suite path routes retain their existing rule: authorize access before reading local paths, then preview. The CLI has no interactive PDF preview; its existing behavior remains invisible. The shared signing APIs accept an optional placement.
+
+## Reason, pages, picture (2026-12)
+
+- **Reason.** `standard` writes `MoldSign Signature` (what the vendor suite writes, unchanged in every language);
+  `approved` and `endorsed` write `Aprobat` / `Avizat` (`Approved` / `Endorsed`, `Утверждено` / `Согласовано`) in
+  the stamp's language; a custom text of at most 80 characters is written as typed. The same text goes to the
+  signature's `/Reason` and to the stamp's reason line. A signature without a stamp takes the reason from the
+  app's setting; website requests keep `standard` unless the person sets another in the placement editor.
+  Non-ASCII reasons are written as UTF-16BE hex strings.
+- **Pages.** One page, all pages, or a list written like a print dialog takes it: `1, 3, 5-7` (`PDFStampPages`).
+  The field's widget is on the page being edited when it is in the list, else on the first; the other pages
+  get the `/Stamp` + `/Link` pair described below.
+- **Picture.** The right side of the stamp (64 × 82 points at 174,12 of the 240 × 96 form) holds the coat of
+  arms of Moldova by default, nothing, or an SVG file of the person's own. The SVG is converted to PDF path
+  operators (`SVGEmblem`): shapes, paths, groups, transforms, solid fills and strokes, opacity as a constant;
+  no text, images, gradients, patterns, filters, scripts or external references; at most 512 KiB in, 2 MiB of
+  operators out. A file outside these limits is refused before the card is used. With a picture the text has
+  168 points; without one, 228.
+- **App line.** "Semnat cu eSemnBun" can be left out (`showsAppName`).
+- The last reason, picture and app-line choice are remembered as preferences; a new stamp starts from them.
+- CLI: `sign --reason … --stamp … --stamp-at … --stamp-emblem … --stamp-language … --stamp-no-app-name`
+  (`spec/cli.md`). Vectors every core reproduces: `spec/pdf/stamp-vectors.json`.
 
 ## Coordinates and identity
 
@@ -36,7 +58,33 @@ A signature field has **one** widget, on the chosen page. Its `/V` references th
 
 This follows the one-annotation restriction in [ISO 32000-2, signature fields](https://developer.adobe.com/document-services/docs/assets/5b15559b96303194340b99820d3a70fa/PDF_ISO_32000-2.pdf). Repeating a signature field's widget across pages is intentionally avoided.
 
-The incremental signer's existing plain-object limitations remain: encrypted PDFs, compressed page dictionaries/object streams, unsupported generations, malformed page trees, unsupported AcroForm/annotation arrays and non-default UserUnit values cannot be stamped. Certified PDFs with `/Perms` are rejected. This is not a general-purpose PDF parser or a PDF normalization pass. An approval signature's earlier revision remains unchanged; that does not imply that adding annotations is permitted by every prior certification policy.
+Signing and stamping read the file through one structure reader (`PDFStructure`): classic cross-reference
+tables, cross-reference streams, object streams, hybrid files, linearized files (whose last trailer does not name
+the catalog), incremental chains, bytes before the header, and files whose cross-reference data is damaged (read
+once from start to end, as viewers do). The update is written in the form the file already uses: a classic
+table, or a cross-reference stream for a file that has one. Refused with a sentence that says why: encrypted
+PDFs (a password or restrictions; the vendor suite refuses them too), files whose catalog or page tree cannot
+be read, rotations that are not a multiple of 90, certified PDFs with `/Perms`. `spec/pdf/corpus/` holds 44
+generated files with the expected result of each (`scripts/pdf-corpus.py`); every core signs, counter-signs and
+stamps them in its tests, and `scripts/pdf-corpus-verify.py` checks outputs with qpdf, pypdf, OpenSSL and a
+viewer render.
+
+**What a file is not believed about** (the same in the three cores; `PDFHostileInputTests`, the `limit-*` corpus
+files):
+
+- An object number above 2,147,483,647 (`objectNumberLimit`): such a start or count in a cross-reference section
+  makes that section unusable (the file is then read by scanning), such a `/Size` is ignored, such a number in a
+  scanned object header is skipped, and no object of the update gets a number above it (the file is refused as
+  damaged when its numbers leave no room).
+- More objects than `min(8,388,608, 65,536 + file size in bytes)` (`entryLimit`): a cross-reference stream of
+  compressed zeros can list millions of objects in a few kilobytes. Such a table is not believed and the file is
+  read by scanning.
+- Object streams that unpack, in all, to more than `8 MiB + 64 × file size` (`unpackedLimit`); one stream never
+  to more than 128 MiB. The file is refused as damaged.
+- PNG predictor sizes outside 1…32 colors, 1…16 bits, or a row longer than the data; a `/Filter` or
+  `/DecodeParms` that can only be read through the stream it describes; a `/Length` past the end of the file.
+- A name or a literal string with bytes above `0x7F` is written back byte for byte, never as UTF-8 text.
+- An SVG arc whose angles cannot be computed (coordinates near the range of a double) makes the picture unusable.
 
 ## Platform routes
 

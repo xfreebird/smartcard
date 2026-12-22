@@ -188,17 +188,18 @@ final class DialogTests: GnomeTestCase {
         GTKTest.pump()
         GTKTest.click(GTKTest.button(preferences, labelled: L10n.text(.ui_restart)))
         XCTAssertEqual(h.bridge.starts, 4)
-        // Theme and language combo rows.
-        let combos = GTKTest.widgets(preferences, ofType: adw_combo_row_get_type())
-        XCTAssertEqual(combos.count, 2)
-        adw_combo_row_set_selected(combos[0].cast(), 2)
+        // The reason, theme and language combo rows.
+        XCTAssertEqual(GTKTest.widgets(preferences, ofType: adw_combo_row_get_type()).count, 3)
+        let theme = try XCTUnwrap(row(.ui_theme))
+        let language = try XCTUnwrap(row(.ui_language))
+        adw_combo_row_set_selected(theme.cast(), 2)
         GTKTest.pump()
         XCTAssertEqual(h.controller.settings.theme, "dark")
-        adw_combo_row_set_selected(combos[0].cast(), 0)
-        adw_combo_row_set_selected(combos[1].cast(), 2)
+        adw_combo_row_set_selected(theme.cast(), 0)
+        adw_combo_row_set_selected(language.cast(), 2)
         GTKTest.pump()
         XCTAssertEqual(h.controller.settings.language, "en")
-        adw_combo_row_set_selected(combos[1].cast(), 0)
+        adw_combo_row_set_selected(language.cast(), 0)
         GTKTest.pump()
         L10n.language = "en"
         // The import button opens a PKCS#12 chooser; cancelling it keeps the identity.
@@ -210,6 +211,57 @@ final class DialogTests: GnomeTestCase {
         }
         XCTAssertFalse(h.controller.settings.bridgeEnabled)
         XCTAssertFalse(h.controller.settings.agentApprovalEnabled)
+    }
+
+    func testShowWindowAtLaunchRowKeepsTheChoiceAndSaysWhyTheWindowStillComes() throws {
+        var settings = TestSettings.defaults
+        settings.runInBackground = false
+        let h = ControllerHarness(cards: 1, settings: settings)
+        harness = h
+        presentPreferences(parent: window.widget, controller: h.controller)
+        let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let row = try XCTUnwrap(GTKTest.row(preferences, titled: L10n.text(.startup_show_main_window)))
+        let backgroundRow = try XCTUnwrap(GTKTest.row(preferences, titled: L10n.text(.ui_run_in_the_background)))
+        func subtitle() -> String? { adw_action_row_get_subtitle(row.cast()).map { String(cString: $0) } }
+        XCTAssertEqual(adw_switch_row_get_active(row.opaque), 1, "The window is shown at launch unless the owner says otherwise")
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        // Off: the background comes with it, as for the other background choices. Nothing runs there yet.
+        GTKTest.setActive(row, false)
+        XCTAssertFalse(h.settings.value.showWindowAtLaunch)
+        XCTAssertTrue(h.settings.value.runInBackground)
+        XCTAssertEqual(adw_switch_row_get_active(backgroundRow.opaque), 1)
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_needs_background))
+        // Background work makes the choice effective.
+        h.controller.setShowOnCardInsertion(true)
+        GTKTest.pump()
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        GTKTest.setActive(backgroundRow, false)
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_needs_background))
+        XCTAssertFalse(h.settings.value.showWindowAtLaunch, "The choice is kept while it cannot apply")
+        XCTAssertNotEqual(gtk_widget_get_sensitive(row), 0)
+        // Where a hidden app could not be opened again, the row says so and cannot be changed.
+        h.controller.canReopenWhenHidden = false
+        GTKTest.pump()
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_unavailable))
+        XCTAssertEqual(gtk_widget_get_sensitive(row), 0)
+        h.controller.canReopenWhenHidden = true
+        GTKTest.setActive(row, true)
+        XCTAssertTrue(h.settings.value.showWindowAtLaunch)
+        XCTAssertFalse(h.settings.value.runInBackground, "Showing the window does not turn the background on")
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        XCTAssertNotEqual(gtk_widget_get_sensitive(row), 0)
+        // Romanian, English and Russian each have their own wording.
+        let keys: [L10n.Key] = [.startup_show_main_window, .startup_show_main_window_detail,
+                                .startup_show_main_window_needs_background, .startup_show_main_window_unavailable]
+        for key in keys {
+            var wordings = Set<String>()
+            for language in ["ro", "en", "ru"] {
+                L10n.language = language
+                wordings.insert(L10n.text(key))
+            }
+            XCTAssertEqual(wordings.count, 3, key.rawValue)
+        }
+        L10n.language = "en"
     }
 
     func testPreferencesOpenCardsSavedPINsAndAbout() throws {

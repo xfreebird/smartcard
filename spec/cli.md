@@ -18,6 +18,10 @@ esemnbun capabilities [--json]                    Discover supported commands an
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
+         [--reason standard|approved|endorsed|<text>]            the signature's reason (Swift CLI; see below)
+         [--stamp <pages|all|last>] [--stamp-at x,y[,width]]     visible stamp; pages like 1,3,5-7
+         [--stamp-emblem coat-of-arms|none|<file.svg>] [--stamp-language ro|en|ru] [--stamp-no-app-name]
+esemnbun probe [--out <file>]                      Read-only report about the device in the reader (spec/diagnostics.md §2); no PIN
 esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
                                                    XAdES signature (detached, SHA-256 by default; SHA-1 only where a
                                                    relying party asks for it, like the portal's Xml/Text contents)
@@ -34,6 +38,26 @@ Global options: `--reader <name>` (default: first reader with a card), `--quiet`
 `MSIGN_EXPERIMENTAL_TOKENS=1`; Phase TOK, off by default). With it, `readers` names a recognized USB token
 (by ATR, `spec/tokens/token-families.json`) and card commands stop at a token with "not available yet"
 (exit 1) before sending it any APDU. No token can sign yet. Without it, behavior is unchanged.
+
+`--diagnostic-log <file>` appends what the run did to a file a person can send to the developer: kinds of card
+commands with their status words, sizes, timings and error codes; never a PIN, a name, a document or a file name
+([`diagnostics.md`](diagnostics.md) §1). `probe` and `--diagnostic-log` exist in the Windows CLI too.
+
+### `sign` options (Swift CLI: macOS and Linux)
+
+Options are checked before the card is touched; a wrong one ends with exit 1 and no card access.
+
+| Option | Meaning |
+|---|---|
+| `--reason standard\|approved\|endorsed\|<text>` | `/Reason` of the signature and the stamp's reason line. `standard` is `MoldSign Signature` (what the vendor writes); `approved` and `endorsed` are `Aprobat` / `Avizat` in the stamp's language; any other text of at most 80 characters is used as written. |
+| `--stamp <pages>` | A visible stamp on these pages: `all`, `last`, or a list like `1,3,5-7`. Without it the signature is invisible. |
+| `--stamp-at x,y[,width]` | Bottom-left corner in points from the page's bottom-left, and the width (default 240; the height follows). Default: bottom right with a 36 pt margin. |
+| `--stamp-emblem coat-of-arms\|none\|<file.svg>` | The picture at the right of the stamp. Default: the coat of arms of Moldova. An SVG file must use plain shapes, paths and solid fills (`spec/pdf/visible-signature.md`). |
+| `--stamp-language ro\|en\|ru` | Language of the stamp's fixed words. Default: the system's. |
+| `--stamp-no-app-name` | Leaves out the "Semnat cu eSemnBun" line. |
+
+A PDF protected with a password or restrictions is refused (the vendor suite refuses it too); so is a file whose
+structure cannot be read. Both are exit 1 with a sentence that says which.
 
 ## Capability discovery and structured output
 

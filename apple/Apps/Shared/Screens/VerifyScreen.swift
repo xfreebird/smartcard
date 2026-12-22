@@ -33,17 +33,19 @@ struct VerifyScreen: View {
             VStack(alignment: .leading, spacing: shortViewport ? 12 : 24) {
                 #if os(iOS)
                 if model.verifiedDocuments.isEmpty && model.verifyFile == nil {
-                    VStack(alignment: .leading, spacing: 14) {
+                    // Centered like the Sign tab's introduction: the icon, then the title and the hint under it.
+                    VStack(spacing: 14) {
                         Image(systemName: "checkmark.seal")
                             .font(.system(size: 28, weight: .medium)).foregroundStyle(Theme.brand)
                             .frame(width: 56, height: 56)
                             .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: 15))
                             .accessibilityHidden(true)
                         Text(L10n.text(.ui_choose_the_signed_document)).font(.title.bold())
+                            .multilineTextAlignment(.center)
                         Text(L10n.text(.ui_or_drop_it_here_signed_pdf_or_xades_signature_xml))
-                            .font(.body).foregroundStyle(.secondary)
+                            .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
-                    .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20).frame(maxWidth: .infinity)
                     .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("verify.dropZone")
                 }

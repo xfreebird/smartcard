@@ -45,6 +45,7 @@ internal static class CliApp
           esemnbun readers                                   List PC/SC readers and card presence
           esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN)
           esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
+          esemnbun probe [--out <file>]                      Read-only report about the device in the reader; no PIN
 
         Not yet available in the Windows CLI (use the desktop app for document signing and verification):
           esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf)
@@ -59,6 +60,8 @@ internal static class CliApp
           --quiet           No protocol traces on stderr
           --pin-stdin       Read the PIN from the first line of stdin
           --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
+          --diagnostic-log <file> Append what this run did to a file you can send to the developer
+                            (no PIN, name, document or file name is written)
 
         PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              The PIN is never accepted as an argument.
@@ -90,6 +93,16 @@ internal static class CliApp
             return ExitCodes.UsageOrUnexpected;
         }
 
+        if (options.DiagnosticLog is { } logFile)
+        {
+            var system = Environment.OSVersion.Version;
+            if (!DiagnosticLog.Shared.Start(logFile, "esemnbun-cli", "-", $"Windows-{system.Major}.{system.Minor}.{system.Build}", "en"))
+            {
+                host.Error.WriteLine("error: the diagnostic log file cannot be written");
+                return ExitCodes.UsageOrUnexpected;
+            }
+        }
+
         try
         {
             return options.Command switch
@@ -98,6 +111,7 @@ internal static class CliApp
                 "readers" => Readers(host),
                 "cert" => Cert(host, options),
                 "sign-hex" => SignHex(host, options),
+                "probe" => Probe(host, options),
                 // TODO(WIN-01): sign (PAdES-T), xades, verify, cms-for-hash once the formats are ported.
                 // TODO(WIN-06): server = the BridgeHost protocol without the tray app.
                 "sign" or "xades" or "verify" or "server" or "cms-for-hash" => throw new NotImplementedException(),
@@ -124,6 +138,31 @@ internal static class CliApp
             host.Error.WriteLine($"error: {e.Message}");
             return ExitCodes.UsageOrUnexpected;
         }
+        finally
+        {
+            if (options.DiagnosticLog is not null) DiagnosticLog.Shared.Stop();
+        }
+    }
+
+    /// <summary>
+    /// spec/diagnostics.md §2. No authentication and no PIN: only the commands <see cref="DeviceProbe.Allows"/> knows
+    /// reach the device.
+    /// </summary>
+    private static int Probe(CliHost host, CliOptions options)
+    {
+        string report;
+        using (var transport = host.Cards.Connect(options.Reader))
+            report = "app esemnbun-cli\nreader " + DiagnosticLog.ReaderCode(transport.ReaderName) + "\n" + DeviceProbe.Run(transport);
+        if (options.Out is { } path)
+        {
+            File.WriteAllText(path, report, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            host.Out.WriteLine($"Saved: {path}");
+        }
+        else
+        {
+            host.Out.Write(report);
+        }
+        return ExitCodes.Success;
     }
 
     private static int Capabilities(IReadOnlyList<string> args, string? command, CliHost host)
@@ -152,7 +191,7 @@ internal static class CliApp
             return ExitCodes.UsageOrUnexpected;
         }
 
-        string[] commands = ["capabilities", "help", "readers", "cert", "sign-hex", "mcp", "encrypt", "decrypt", "encryption-certs", "remove-file"];
+        string[] commands = ["capabilities", "help", "readers", "cert", "sign-hex", "mcp", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"];
         if (json) WriteCapabilityJson(host, writer =>
         {
             writer.WriteBoolean("ok", true);

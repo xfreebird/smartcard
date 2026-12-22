@@ -200,7 +200,7 @@ final class SignPage {
                 self?.controller.remove(id)
             }
             setSensitive(remove, !c.isSigning)
-            let stampSummary = item.stamp.map { $0.allPages ? L10n.text(.file_stamp_all) : "\(L10n.text(.file_stamp_page)) \($0.page+1)" } ?? L10n.text(.file_stamp_off)
+            let stampSummary = StampPageChoice.summary(item.stamp)
             let formatTag = hbox(spacing: 4, [image("x-office-document-symbolic"), label(item.format.label)])
             addClasses(formatTag, ["file-tag", "format-tag"])
             let tags = vbox(spacing: 6, [formatTag]); gtk_widget_set_halign(tags, GTK_ALIGN_START)
@@ -213,10 +213,14 @@ final class SignPage {
                 let stamp = button(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit)) { [weak self] in
                     guard let self else { return }
                     gtk_popover_popdown(popover.cast())
-                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder, applyQueue: { value in
+                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder,
+                                          memory: self.controller.stampMemory, applyQueue: { value in
                         for queued in self.controller.signItems where queued.format == .padesT {
                             var template = value
-                            if queued.id != item.id { template?.documentSHA256 = nil }
+                            // Another document: not bound to this one's bytes, and only the pages it has.
+                            if queued.id != item.id, let stamp = value {
+                                template = StampPageChoice.fitted(stamp, toDocumentAt: queued.url)
+                            }
                             self.controller.setStamp(template, for: queued.id)
                         }
                     }) { value in self.controller.setStamp(value, for: id) }

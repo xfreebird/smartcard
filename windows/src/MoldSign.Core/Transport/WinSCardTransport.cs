@@ -239,6 +239,58 @@ public sealed class WinSCardTransport : ICardTransport
         _activeProtocol = protocol;
     }
 
+    private bool _inTransaction;
+
+    /// <summary>
+    /// <c>SCardBeginTransaction</c> on a shared connection. Windows resets a card whose transaction sits idle for
+    /// five seconds, so the transaction covers mutual authentication only, never a wait for a person or the network.
+    /// A refusal is not an error: the session goes on as it did before transactions were used.
+    /// </summary>
+    public void BeginExclusive()
+    {
+        if (_card == 0 || _inTransaction || _shareMode != SCARD_SHARE_SHARED) return;
+        var rv = SCardBeginTransaction(_card);
+        if (unchecked((uint)rv) == SCARD_W_RESET_CARD)
+        {
+            // Another program reset the card since the connection: take the card again, once.
+            if (SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_LEAVE_CARD, out var protocol) == SCARD_S_SUCCESS)
+            {
+                _activeProtocol = protocol;
+                rv = SCardBeginTransaction(_card);
+            }
+        }
+        _inTransaction = rv == SCARD_S_SUCCESS;
+    }
+
+    public void EndExclusive()
+    {
+        if (!_inTransaction) return;
+        _inTransaction = false;
+        if (_card != 0) _ = SCardEndTransaction(_card, SCARD_LEAVE_CARD);
+    }
+
+    /// <summary>
+    /// Cold reset (<c>SCARD_UNPOWER_CARD</c>); a warm reset is only the fallback, because it did not clear a refused
+    /// authentication on this card.
+    /// </summary>
+    public bool PowerCycle()
+    {
+        if (_card == 0) return false;
+        uint protocol = 0;
+        bool Reconnect() =>
+            SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_UNPOWER_CARD, out protocol) == SCARD_S_SUCCESS ||
+            SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_RESET_CARD, out protocol) == SCARD_S_SUCCESS;
+        var done = Reconnect();
+        if (!done && _inTransaction)
+        {
+            EndExclusive();
+            done = Reconnect();
+        }
+        if (!done) return false;
+        _activeProtocol = protocol;
+        return true;
+    }
+
     /// <summary>The connected card's ATR (SCardGetAttrib, no APDU), or null if the reader does not report it.</summary>
     public byte[]? Atr
     {
@@ -270,6 +322,7 @@ public sealed class WinSCardTransport : ICardTransport
     {
         if (_card != 0)
         {
+            EndExclusive();
             _ = SCardDisconnect(_card, SCARD_LEAVE_CARD);
             _card = 0;
         }

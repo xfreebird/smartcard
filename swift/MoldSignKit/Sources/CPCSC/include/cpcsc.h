@@ -15,6 +15,9 @@ extern int32_t c_scard_list_readers(void *ctx, char *readers, uint32_t *len);
 extern int32_t c_scard_connect(void *ctx, const char *reader, uint32_t share, uint32_t proto, void *card_out, uint32_t *active_proto);
 extern int32_t c_scard_reconnect(void *card, uint32_t share, uint32_t proto, uint32_t disposition, uint32_t *active_proto);
 extern int32_t c_scard_disconnect(void *card, uint32_t disposition);
+/* One program at a time talks to the card between these two (SCardBeginTransaction / SCardEndTransaction). */
+extern int32_t c_scard_begin_transaction(void *card);
+extern int32_t c_scard_end_transaction(void *card, uint32_t disposition);
 extern int32_t c_scard_release(void *ctx);
 extern int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len);
 /// Non-blocking reader state (SCardGetStatusChange, timeout 0). *state_out gets SCARD_STATE_* bits

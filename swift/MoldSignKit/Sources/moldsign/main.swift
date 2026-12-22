@@ -109,7 +109,7 @@ if discoveryCommand == "capabilities" || discoveryArguments.contains("--json") {
     #else
     let platform = "macos"
     #endif
-    let commands = ["capabilities", "help", "version", "readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file"]
+    let commands = ["capabilities", "help", "version", "readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"]
     if json {
         let envelope: [String: Any] = ["schemaVersion": 1, "ok": true, "data": [
             "product": "eSemnBun", "interface": "cli", "platform": platform,
@@ -154,6 +154,27 @@ if let i = args.firstIndex(of: "--pin-stdin") {
 if let i = args.firstIndex(of: "--reader"), i + 1 < args.count {
     readerName = args[i + 1]
     args.removeSubrange(i...(i + 1))
+}
+/// Diagnostic log (spec/diagnostics.md): what this run did, without PINs, names, documents or file names.
+if let i = args.firstIndex(of: "--diagnostic-log") {
+    guard i + 1 < args.count else {
+        FileHandle.standardError.write(Data("error: --diagnostic-log needs a file\n".utf8))
+        exit(1)
+    }
+    let file = URL(fileURLWithPath: args[i + 1])
+    args.removeSubrange(i...(i + 1))
+    #if os(Linux)
+    let platformCode = "Linux"
+    #else
+    let platformCode = "macOS"
+    #endif
+    let system = ProcessInfo.processInfo.operatingSystemVersion
+    guard DiagnosticLog.shared.start(file: file, app: "esemnbun-cli", version: "-",
+                                     platform: "\(platformCode)-\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
+                                     language: "-") else {
+        FileHandle.standardError.write(Data("error: the diagnostic log cannot be written to \(file.path)\n".utf8))
+        exit(1)
+    }
 }
 /// Experimental USB token recognition (Phase TOK): `--experimental-tokens` or MSIGN_EXPERIMENTAL_TOKENS=1.
 let experimentalTokens = ExperimentalTokens.enabled(arguments: &args, environment: ProcessInfo.processInfo.environment)
@@ -200,19 +221,26 @@ func usage() -> Never {
       readers                                  list readers and card presence
       cert [--out <file.der>]                  read the signing certificate (no PIN)
       sign <in.pdf> [<out.pdf>]                PAdES-T signature
+           [--reason standard|approved|endorsed|<text>]
+           [--stamp <pages|all|last>] [--stamp-at x,y[,width]] [--stamp-emblem coat-of-arms|none|<file.svg>]
+           [--stamp-language ro|en|ru] [--stamp-no-app-name]     visible stamp; pages like 1,3,5-7
       xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
       verify [--json] <file.pdf|sig.xml> [<docs_dir>]   offline validation
       server [<port> [<https_port>]]           browser bridge (MoldSign Server protocol)
       sign-hex <digestinfo_hex>                raw card signature (developer)
       cms-for-hash <sha256_hex>                detached CMS for a content digest (developer)
+      probe [--out <file>]                     read-only report about the device in the reader, for
+                                               developers adding support for a token; no PIN, nothing is changed
     Options: --reader <name>  --quiet  --pin-stdin      PIN: MSIGN_PIN or prompt
+             --diagnostic-log <file>: append what this run did to a file you can send to the developer
+                                      (no PIN, names, documents or file names)
              --experimental-tokens (or MSIGN_EXPERIMENTAL_TOKENS=1): recognize USB tokens (not signing yet)
     """)
     exit(1)
 }
 
 /// PAdES flow (unchanged since the portal-proven CLI): connect → authenticate → PIN → sign.
-func signPDF(_ inputPath: String, _ outputPath: String) -> Never {
+func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptions = .init()) -> Never {
     guard FileManager.default.fileExists(atPath: inputPath) else {
         FileHandle.standardError.write(Data("error: input PDF not found at \(inputPath)\n".utf8))
         exit(1)
@@ -230,7 +258,7 @@ func signPDF(_ inputPath: String, _ outputPath: String) -> Never {
         let pin = cliPIN()
         guard !pin.isEmpty else { FileHandle.standardError.write(Data("error: no PIN provided\n".utf8)); exit(1) }
         print("Signing PDF...")
-        let signedPDF = try card.signPDF(pdfData, pin: pin)
+        let signedPDF = try card.signPDF(pdfData, pin: pin, appearance: options.stamp, reason: options.reason)
         FileManager.default.createFile(atPath: outputPath, contents: signedPDF)
         print("\n✅ Signed PDF saved to: \(outputPath)")
         print("Verify at: https://msign.gov.md/#/")
@@ -266,6 +294,27 @@ case "readers":
     MSLog.sink = saved
     exit(0)
 
+case "probe":
+    // No authentication and no PIN: only the commands `DeviceProbe.allows` knows reach the device.
+    let saved = MSLog.sink
+    MSLog.sink = nil
+    do {
+        let transport = try PCSCTransport(readerName: readerName)
+        defer { transport.disconnect() }
+        let report = "app esemnbun-cli\nreader \(DiagnosticLog.readerCode(transport.readerName))\n"
+            + DeviceProbe.run(transport: transport)
+        if let i = args.firstIndex(of: "--out"), i + 1 < args.count {
+            try Data(report.utf8).write(to: URL(fileURLWithPath: args[i + 1]))
+            print("Saved: \(args[i + 1])")
+        } else {
+            print(report, terminator: "")
+        }
+    } catch {
+        MSLog.sink = saved
+        fail(error)
+    }
+    exit(0)
+
 case "cert":
     do {
         let card = try openCard()
@@ -291,9 +340,18 @@ case "cert":
     exit(0)
 
 case "sign":
-    guard args.count >= 3 else { usage() }
+    guard args.count >= 3, !args[2].hasPrefix("--") else { usage() }
+    // The reason and the stamp are checked against the document before the card is touched.
+    var options = PDFSigningOptions()
+    do {
+        let document = FileManager.default.contents(atPath: args[2]) ?? Data()
+        options = try PDFSigningOptions(arguments: &args, document: document) { try Data(contentsOf: URL(fileURLWithPath: $0)) }
+    } catch {
+        fail(error)
+    }
+    guard args.count <= 4, !args.dropFirst(3).contains(where: { $0.hasPrefix("--") }) else { usage() }
     let output = args.count >= 4 ? args[3] : SigningService.outputURL(for: URL(fileURLWithPath: args[2])).path
-    signPDF(args[2], output)
+    signPDF(args[2], output, options: options)
 
 // sign-hex <digestinfo_hex> — signs a raw DigestInfo, outputs signature hex
 case "sign-hex":

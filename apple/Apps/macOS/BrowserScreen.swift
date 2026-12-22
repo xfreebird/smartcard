@@ -218,7 +218,8 @@ struct MacBrowserScreen: View {
                     if bookmarks.items.isEmpty {
                         Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 86, maximum: 104), spacing: 14)],
+                        // Top-aligned cells: a name on two lines never moves the icons of its row.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 86, maximum: 104), spacing: 14, alignment: .top)],
                                   alignment: .leading, spacing: 22) {
                             ForEach(bookmarks.items) { item in
                                 Button { openFromLauncher(item.url) } label: {

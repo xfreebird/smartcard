@@ -2,6 +2,20 @@ import Foundation
 import MoldSignKit
 
 enum UserFacingError {
+    /// The document itself cannot be signed as it is (protected, damaged, or its stamp picture is refused):
+    /// its row says what to do about it, because the batch goes on without a message of its own.
+    static func isDocumentFailure(_ error: Error) -> Bool {
+        guard case CardError.signFailed(let message) = error else { return false }
+        return [PDFSigningFailure.encrypted, PDFSigningFailure.damaged, PDFSigningFailure.emblem].contains(message)
+    }
+
+    /// One line for a document's row in the Sign list.
+    static func documentLine(_ error: Error, describe: (Error) -> (message: String, recovery: String)) -> String {
+        let text = describe(error)
+        guard isDocumentFailure(error), !text.recovery.isEmpty else { return text.message }
+        return text.message + ". " + text.recovery
+    }
+
     // MARK: - Errors (docs/09 §3.3)
 
     /// A request answered by a paired phone (PS-12). Card errors keep their usual copy; nothing here suggests
@@ -43,10 +57,16 @@ enum UserFacingError {
             return (L10n.text(.ui_the_card_is_in_an_invalid_state), L10n.text(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6988), CardError.macVerificationFailed:
             return (L10n.text(.ui_the_secure_session_was_interrupted), L10n.text(.ui_try_again))
+        case CardError.signFailed(PDFSigningFailure.encrypted):
+            return (L10n.text(.error_pdf_encrypted), L10n.text(.error_pdf_encrypted_recovery))
+        case CardError.signFailed(PDFSigningFailure.damaged):
+            return (L10n.text(.error_pdf_damaged), L10n.text(.error_pdf_damaged_recovery))
+        case CardError.signFailed(PDFSigningFailure.emblem):
+            return (L10n.text(.error_stamp_picture), L10n.text(.error_stamp_picture_recovery))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return (L10n.text(.ui_the_timestamp_service_is_not_responding), L10n.text(.ui_check_the_connection_and_try_again))
         case CardError.signFailed:
-            return ("This document could not be signed. It may be damaged or use an unsupported format.", "")
+            return (L10n.text(.error_sign_failed), L10n.text(.ui_try_again))
         case is TrustServices.NetworkError:
             return (L10n.text(.ui_pki_services_are_not_responding), L10n.text(.ui_check_the_connection_and_try_again))
         case let token as UnsupportedTokenError:

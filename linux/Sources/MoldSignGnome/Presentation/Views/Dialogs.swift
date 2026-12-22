@@ -305,6 +305,14 @@ func presentPreferences(parent: Widget, controller: AppController) {
     groupAdd(cardsGroup, tokens)
     adw_preferences_page_add(page.cast(), cardsGroup.cast())
 
+    // Written into PDF signatures made in the app, with or without a stamp; the stamp editor shows the same rows.
+    let reasonGroup = preferencesGroup(title: L10n.text(.reason_setting), description: L10n.text(.reason_setting_detail))
+    let reason = SignatureReasonRows(controller.signatureReason)
+    reason.changed = { controller.setSignatureReason($0) }
+    groupAdd(reasonGroup, reason.kind)
+    groupAdd(reasonGroup, reason.words)
+    adw_preferences_page_add(page.cast(), reasonGroup.cast())
+
     let bridge = preferencesGroup(title: L10n.text(.ui_browser_connection),
                                   description: L10n.text(.ui_allows_government_sites_e_g_msign_gov_md_to_request_signatures) +
                                                L10n.text(.ui_just_like_moldsign_desktop_each_request_requires_your_consent))
@@ -352,6 +360,9 @@ func presentPreferences(parent: Widget, controller: AppController) {
     adw_preferences_row_set_title(login.cast(), L10n.text(.ui_start_at_sign_in))
     adw_action_row_set_subtitle(login.cast(), L10n.text(.ui_start_in_the_background_to_detect_inserted_cards))
     groupAdd(background, login)
+    let launchWindow = adw_switch_row_new()!
+    adw_preferences_row_set_title(launchWindow.cast(), L10n.text(.startup_show_main_window))
+    groupAdd(background, launchWindow)
 
     let appearance = preferencesGroup(title: L10n.text(.ui_appearance))
     func choice(_ title: String, values: [String], labels: [String], current: String,
@@ -388,6 +399,11 @@ func presentPreferences(parent: Widget, controller: AppController) {
     adw_preferences_page_add(page.cast(), bridge.cast())
     adw_preferences_page_add(page.cast(), automation.cast())
 
+    let diagnostics = diagnosticsGroup(parent: parent, controller: controller) { text in
+        adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
+    }
+    adw_preferences_page_add(page.cast(), diagnostics.group.cast())
+
     let about = preferencesGroup(title: nil)
     groupAdd(about, preferencesAction(title: L10n.text(.ui_about_esemnbun), icon: "help-about-symbolic") {
         presentAbout(parent: parent)
@@ -411,6 +427,14 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_switch_row_set_active(backgroundRow.opaque, controller.settings.runInBackground ? 1 : 0)
         adw_switch_row_set_active(login.opaque, controller.settings.launchAtLogin ? 1 : 0)
         gtk_widget_set_sensitive(login, controller.configuringLoginStartup || controller.isDemo ? 0 : 1)
+        let shown = controller.settings.showWindowAtLaunch
+        let obstacle = controller.launchWindowObstacle
+        adw_switch_row_set_active(launchWindow.opaque, shown ? 1 : 0)
+        adw_action_row_set_subtitle(launchWindow.cast(), L10n.text(launchWindowDetail(shown: shown, obstacle: obstacle)))
+        gtk_widget_set_sensitive(launchWindow, obstacle == .cannotReopen ? 0 : 1)
+        // A stamp saved meanwhile may have chosen another reason. The field is left alone while it says the same.
+        if reason.reason != controller.signatureReason { reason.show(controller.signatureReason) }
+        diagnostics.refresh()
         updating = false
     }
     onSignal(agents, "notify::active") { _ in
@@ -441,8 +465,22 @@ func presentPreferences(parent: Widget, controller: AppController) {
         guard !updating else { return }
         controller.setRunInBackground(adw_switch_row_get_active(backgroundRow.opaque) != 0)
     }
+    onSignal(launchWindow, "notify::active") { _ in
+        guard !updating else { return }
+        controller.setShowWindowAtLaunch(adw_switch_row_get_active(launchWindow.opaque) != 0)
+    }
     onSignal(dialog, "closed") { controller.unobserve(token) }
     adw_dialog_present(dialog, parent)
+}
+
+/// What the row "Show the window when the app starts" says under its title: what the choice does, or why
+/// the window comes anyway.
+func launchWindowDetail(shown: Bool, obstacle: LaunchWindowPolicy.Obstacle?) -> L10n.Key {
+    switch obstacle {
+    case .cannotReopen: return .startup_show_main_window_unavailable
+    case .noBackgroundWork where !shown: return .startup_show_main_window_needs_background
+    default: return .startup_show_main_window_detail
+    }
 }
 
 /// A full-row action opens a focused native dialog without replacing the preferences page.

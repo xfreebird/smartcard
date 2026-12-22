@@ -47,6 +47,12 @@ public sealed class AppServices : IAsyncDisposable
         dependencies ??= new AppServiceDependencies();
         _ui = ui;
         Settings = AppSettings.Load();
+        Stamps = new StampPreferences(Settings, Path.Combine(AppSettings.DataFolder, StampPreferences.PictureFileName));
+        Diagnostics = new AppDiagnostics(Path.Combine(AppSettings.DataFolder, AppDiagnostics.FileName), AppInfo.Version,
+            Environment.OSVersion.Version, () => string.IsNullOrEmpty(Settings.Language)
+                ? System.Globalization.CultureInfo.CurrentUICulture.Name : Settings.Language);
+        // Left on in Settings: this start continues the log.
+        if (Settings.DiagnosticLogEnabled) Diagnostics.SetEnabled(true);
         var demoScenario = dependencies.DemoScenario ?? DemoMode.Scenario;
         IsDemo = demoScenario is not null;
         Readers = demoScenario is { } scenario ? new DemoReaderSource(scenario) : dependencies.Readers ?? new ReaderWatcher();
@@ -102,7 +108,8 @@ public sealed class AppServices : IAsyncDisposable
                         token.ThrowIfCancellationRequested();
                         var window = App.Current.EnsureMainWindow(activate: true);
                         using var presentation = WindowHelpers.PresentConsent(window, aboveBrowser: true);
-                        var row = new MoldSign.App.Views.FileRow(path) { Stamp = new PdfStampPlacement() };
+                        // The last picture and app line; the reason stays the standard one unless the person names another.
+                        var row = new MoldSign.App.Views.FileRow(path) { Stamp = Stamps.NewStamp(website: true) };
                         if (!await MoldSign.App.Views.PdfStampEditor.ShowAsync(window.Content.XamlRoot, row, requester: origin, cancellationToken: token))
                             throw new OperationCanceledException();
                         answer.TrySetResult(row.Stamp);
@@ -142,6 +149,7 @@ public sealed class AppServices : IAsyncDisposable
             if (_disposed) return;
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
+            if (outcome.Error is { } shown and not CardException { Kind: CardErrorKind.Cancelled }) Diagnostics.ShownError(shown);
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             var action = outcome.Error is null ? Loc.Get("Activity_Signed")
                 : outcome.Remote ? PhoneFailureText(outcome.Error)
@@ -160,6 +168,10 @@ public sealed class AppServices : IAsyncDisposable
     private readonly MoldSign.Desktop.InsertionActivationPolicy _activationPolicy = new();
 
     public AppSettings Settings { get; }
+    /// <summary>The last reason, picture and app line of a stamp; the reason is also the one of signatures without a stamp.</summary>
+    public StampPreferences Stamps { get; }
+    /// <summary>The diagnostic log's switch and file, and the app's line on a device report (spec/diagnostics.md).</summary>
+    public AppDiagnostics Diagnostics { get; }
     internal UpdateChecker Updates { get; } = new();
     public IPinVault Pins { get; }
     public IReaderSource Readers { get; }
@@ -389,6 +401,8 @@ public sealed class AppServices : IAsyncDisposable
                     finally { staging.Remove(previewId); }
                 }
                 cancellation.ThrowIfCancellationRequested();
+                // An agent's request names no reason: it signs with the standard one, as a website's does
+                // and as on macOS and GNOME. The reason in Settings is for documents the person signs here.
                 var signed = await Task.Run(() => Signing.SignPdfBytes(pdf, request =>
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -468,6 +482,7 @@ public sealed class AppServices : IAsyncDisposable
             var request = new PhoneAgentRequest(Signing, session, certificate.Der);
             // The owner may stop here at any time, as on the Sign page; the agent only until the phone's owner approved.
             using var stopped = owner.Token.Register(session.CancelPending);
+            // The standard reason, as with a reader: an agent's request names none.
             return await Task.Run(() => request.SignPdf(pdf, name,
                 stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }),
                 signing, cancellation), CancellationToken.None);
@@ -549,12 +564,18 @@ public sealed class AppServices : IAsyncDisposable
         {
             Debug.WriteLine($"certificate read failed in {card.Reader}: {e.Kind}: {e.Message}");
             // Removed while reading: the next reader snapshot drops the card anyway.
-            if (!_disposed && e.Kind is not (CardErrorKind.NoCard or CardErrorKind.NoReader)) State.FailRead(card, e.Kind);
+            if (!_disposed && e.Kind is not (CardErrorKind.NoCard or CardErrorKind.NoReader))
+            {
+                Diagnostics.ShownError(e);
+                State.FailRead(card, e.Kind);
+            }
         }
         catch (Exception e)
         {
             AppLog.Error(e);
-            if (!_disposed) State.FailRead(card, CardErrorKind.CardNotResponding);
+            if (_disposed) return;
+            Diagnostics.ShownError(e);
+            State.FailRead(card, CardErrorKind.CardNotResponding);
         }
         finally { Interlocked.Decrement(ref _activeOperations); }
     }
@@ -588,6 +609,8 @@ public sealed class AppServices : IAsyncDisposable
             FailedInputs = failures,
             FailedInput = !success && failed ? frozenJobs.FirstOrDefault(job => !completedInputs.Contains(job.Path))?.Path : null,
         };
+        // The reason from Settings, for every PDF of the batch that has no stamp with its own.
+        var reason = Stamps.Reason;
         try
         {
             SetBusy(true);
@@ -600,7 +623,7 @@ public sealed class AppServices : IAsyncDisposable
                         completedInputs.Add(job.Path);
                         Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format)}",
                             true, signed.OutputFiles.FirstOrDefault(), signedOutput: true);
-                    }, failed: (job, error) => failures[job.Path] = error is CardException cardError ? (cardError.Kind == CardErrorKind.Format ? "This document could not be signed. It may be damaged or use an unsupported format." : AppState.ErrorText(cardError.Kind)) : "The signed document could not be saved. Check the destination folder and available disk space.");
+                    }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             Consent.LastRemainingAttempts = null;
@@ -612,23 +635,27 @@ public sealed class AppServices : IAsyncDisposable
         }
         catch (CardException e)
         {
-            return Outcome(false, HandleCardError(e, reader, certificate.Sha1));
+            Diagnostics.ShownError(e);
+            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? HandleCardError(e, reader, certificate.Sha1));
         }
         catch (DocumentBatchBusyException)
         {
             return Outcome(false, Loc.Get("Light_Busy"), failed: false);
         }
-        catch (NotImplementedException)
+        catch (NotImplementedException e)
         {
+            Diagnostics.ShownError(e);
             return Outcome(false, Loc.Get("Error_NotImplemented"));
         }
         catch (IOException e)
         {
+            Diagnostics.ShownError(e);
             return Outcome(false, e.Message);
         }
         catch (Exception e)
         {
             AppLog.Error(e);
+            Diagnostics.ShownError(e);
             return Outcome(false, Loc.Get("Error_Generic"));
         }
         finally
@@ -657,6 +684,8 @@ public sealed class AppServices : IAsyncDisposable
         };
         using var cancel = new CancellationTokenSource();
         _phoneCancel = cancel;
+        // The document is built on this computer, so it takes the reason from Settings as with a reader.
+        var reason = Stamps.Reason;
         try
         {
             SetBusy(true);
@@ -674,8 +703,7 @@ public sealed class AppServices : IAsyncDisposable
                         Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path),
                                $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {signed.Format}", true,
                                signed.OutputFiles.FirstOrDefault(), signedOutput: true);
-                    }, cancel.Token, (job, error) => failures[job.Path] = error is CardException { Kind: CardErrorKind.Network }
-                        ? AppState.ErrorText(CardErrorKind.Network) : error.Message);
+                    }, cancel.Token, (job, error) => failures[job.Path] = PhoneDocumentFailureText(error), reason);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(false), outputs.Count) : "", failed: false);
@@ -687,7 +715,8 @@ public sealed class AppServices : IAsyncDisposable
         catch (Exception e) when (e is CardException or PhoneSignerException)
         {
             // Reported by the phone or its card. A PIN saved on this computer for the same card is left alone: it was not used.
-            return Outcome(false, PhoneFailureText(e));
+            Diagnostics.ShownError(e);
+            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? PhoneFailureText(e));
         }
         catch (DocumentBatchBusyException)
         {
@@ -695,11 +724,13 @@ public sealed class AppServices : IAsyncDisposable
         }
         catch (IOException e)
         {
+            Diagnostics.ShownError(e);
             return Outcome(false, e.Message);
         }
         catch (Exception e)
         {
             AppLog.Error(e);
+            Diagnostics.ShownError(e);
             return Outcome(false, Loc.Get("Error_Generic"));
         }
         finally
@@ -723,6 +754,7 @@ public sealed class AppServices : IAsyncDisposable
                 if (result.Status != VerificationStatus.Completed)
                 {
                     if (result.Status == VerificationStatus.Failed && result.Error is { } error) AppLog.Error(error);
+                    if (result.Error is { } shown) Diagnostics.ShownError(shown);
                     var message = result.Status == VerificationStatus.Unreadable ? result.Error!.Message
                         : Loc.Get(OutcomeMessages.VerificationFailureKey(result.Status));
                     return new OperationOutcome(false, message, []);
@@ -736,6 +768,7 @@ public sealed class AppServices : IAsyncDisposable
             catch (Exception error)
             {
                 AppLog.Error(error);
+                Diagnostics.ShownError(error);
                 return new OperationOutcome(false, Loc.Get("Verify_Failed"), []);
             }
             finally { Interlocked.Decrement(ref _activeOperations); }
@@ -773,6 +806,52 @@ public sealed class AppServices : IAsyncDisposable
     }
 
     /// <summary>docs/09 §3.3 on the UI thread: drop rejected PINs, mark stuck cards, re-read swapped ones.</summary>
+    /// <summary>
+    /// What a document's row says when that document failed and the batch went on. A PDF the signer refused gets
+    /// the app's own two sentences (<see cref="PdfFailureMessages"/>); other failures keep their wording.
+    /// </summary>
+    private string DocumentFailureText(Exception error)
+    {
+        Diagnostics.ShownError(error);
+        return PdfFailureMessages.Text(error, Loc.Get) ?? (error is CardException card
+            ? card.Kind == CardErrorKind.Format ? Loc.Get("Error_SignFailed") + "." : AppState.ErrorText(card.Kind)
+            : "The signed document could not be saved. Check the destination folder and available disk space.");
+    }
+
+    /// <summary>The same for a document built here and signed by the phone's card.</summary>
+    private string PhoneDocumentFailureText(Exception error)
+    {
+        Diagnostics.ShownError(error);
+        return PdfFailureMessages.Text(error, Loc.Get) ?? (error is CardException { Kind: CardErrorKind.Network }
+            ? AppState.ErrorText(CardErrorKind.Network) : error.Message);
+    }
+
+    /// <summary>
+    /// The read-only report about the device in the chosen reader, or in the first reader that holds one
+    /// (spec/diagnostics.md §2), under the app's line. Null when no reader has a device. Never asks for a PIN.
+    /// </summary>
+    public async Task<string?> DeviceReportAsync()
+    {
+        if (IsDemo || _disposed) return null;
+        var reader = State.SelectedReader;
+        Interlocked.Increment(ref _activeOperations);
+        try
+        {
+            return Diagnostics.Report(await Task.Run(() => Signing.ProbeDevice(reader)));
+        }
+        catch (CardException)
+        {
+            // No reader, no device in it, or a device that does not answer: the dialog says what to do.
+            return null;
+        }
+        catch (Exception error)
+        {
+            AppLog.Error(error);
+            return null;
+        }
+        finally { Interlocked.Decrement(ref _activeOperations); }
+    }
+
     private string HandleCardError(CardException e, string reader, string certificateSha1)
     {
         switch (e.Kind)

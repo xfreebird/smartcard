@@ -1,0 +1,358 @@
+{
+  "about": "Written by scripts/pdf-corpus.py. result: signed | encrypted | damaged. field: the name the new signature field gets. xref: the form of the appended cross-reference section. stamp: whether a visible stamp can be placed. limit: a sound file the cores refuse for what it unpacks to (PDFStructure.unpackedLimit).",
+  "files": {
+    "annots-indirect": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "page 1 keeps /Annots in another object, page 2 has a direct array"
+    },
+    "classic-cr": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "CR line ends, as old Mac writers produced"
+    },
+    "classic-crlf": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "CR LF line ends everywhere, 20-byte entries ending in CR LF"
+    },
+    "classic-id": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "/ID must be carried into the new trailer"
+    },
+    "classic-minimal": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "one page, one cross-reference table"
+    },
+    "classic-no-info": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "no /Info and no /ID in the trailer"
+    },
+    "decoy-text": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "keywords inside strings, comments and stream data must not be taken for structure"
+    },
+    "encrypted-aes256": {
+      "result": "encrypted",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": false,
+      "note": "AES-256, opens without a password"
+    },
+    "encrypted-rc4": {
+      "result": "encrypted",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": "RC4, opens without a password, restrictions set"
+    },
+    "encrypted-user-password": {
+      "result": "encrypted",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": false,
+      "note": "AES-256, needs a password to open"
+    },
+    "extensions-adbe": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "an /Extensions dictionary of another vendor: ESIC is added beside it"
+    },
+    "form-indirect": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "/AcroForm in its own object, /Fields in another"
+    },
+    "form-inline": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "inline /AcroForm in the catalog with a text field"
+    },
+    "form-sigflags": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "/SigFlags 1 must become 3 and the other form entries stay"
+    },
+    "free-objects": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "unused numbers in the middle of the table and /Size above the last object"
+    },
+    "generation-reused": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "a page object with generation 2 and a free list"
+    },
+    "hybrid": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "classic table with /XRefStm: the font and the info live in an object stream"
+    },
+    "incremental-three": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "three revisions; the newest replaces a page and adds one"
+    },
+    "junk-before-header": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "bytes before %PDF; offsets count from the header, in the file and in the update"
+    },
+    "limit-heavy-object-streams": {
+      "result": "damaged",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": "the catalog and the pages in an object stream of 12 KB that unpacks to 12 MiB: refused for what it unpacks to",
+      "limit": true
+    },
+    "limit-many-entries": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "a cross-reference stream of compressed zeros that lists 400,000 objects in a file of 3 KB: not believed, the file is read by scanning it and the update carries a complete table"
+    },
+    "linearized-layout": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "the file's last trailer has no /Root; startxref leads to the first-page section, whose /Prev names the main one"
+    },
+    "name-escapes": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "/AcroForm spelled /Acro#46orm, inline, with other entries to keep"
+    },
+    "no-catalog": {
+      "result": "damaged",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": "/Root names an object that does not exist"
+    },
+    "no-final-newline": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "the file ends with %%EOF, no line end"
+    },
+    "not-a-pdf": {
+      "result": "damaged",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": ""
+    },
+    "object-streams": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "catalog, page tree and pages inside an object stream"
+    },
+    "object-streams-form": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "the form and its fields inside an object stream"
+    },
+    "pages-many": {
+      "result": "signed",
+      "pages": 24,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "for stamps on chosen pages"
+    },
+    "pages-nested-rotated": {
+      "result": "signed",
+      "pages": 4,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "nested page tree, inherited boxes, rotations 0/90/180/270, crop box away from the origin"
+    },
+    "pdf-2.0": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "PDF 2.0 header"
+    },
+    "qpdf-linearized": {
+      "result": "signed",
+      "pages": 3,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "linearized by qpdf with classic tables: the last trailer has no /Root"
+    },
+    "qpdf-linearized-streams": {
+      "result": "signed",
+      "pages": 3,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "linearized by qpdf with object streams and cross-reference streams"
+    },
+    "qpdf-object-streams": {
+      "result": "signed",
+      "pages": 3,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "qpdf object streams with compressed stream data"
+    },
+    "signature-fields": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature8",
+      "xref": "table",
+      "stamp": true,
+      "note": "empty signature fields named '/T (Signature1)' with a space, Signature3, and Signature7 as a kid"
+    },
+    "size-too-small": {
+      "result": "signed",
+      "pages": 2,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "/Size smaller than the highest object: new objects must not reuse numbers"
+    },
+    "startxref-wrong": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "startxref points into the middle of the table: objects are found by scanning"
+    },
+    "trailing-bytes": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "zero bytes and blank lines after the last %%EOF"
+    },
+    "truncated": {
+      "result": "damaged",
+      "pages": 0,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": "cut inside the first objects"
+    },
+    "userunit": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": false,
+      "note": "signs; a visible stamp is refused because of /UserUnit"
+    },
+    "xref-from-one": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "one subsection that starts at object 1, without the free head"
+    },
+    "xref-missing": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "table",
+      "stamp": true,
+      "note": "no cross-reference table at all, only a trailer"
+    },
+    "xref-stream": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "cross-reference stream, no object streams, PDF 1.5"
+    },
+    "xref-stream-predictor": {
+      "result": "signed",
+      "pages": 1,
+      "field": "Signature1",
+      "xref": "stream",
+      "stamp": true,
+      "note": "cross-reference stream with the PNG Up predictor"
+    }
+  }
+}

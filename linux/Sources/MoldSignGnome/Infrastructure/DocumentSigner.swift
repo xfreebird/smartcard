@@ -17,7 +17,8 @@ struct CardSignatureProducer: SignatureProducing {
                                          expectedCertificateSHA1: certificateSHA1, progress: progress)
         }
         return try service.signPDF(try Data(contentsOf: item.url), pin: pin, reader: reader,
-                                   expectedCertificateSHA1: certificateSHA1, appearance: item.stamp, progress: progress)
+                                   expectedCertificateSHA1: certificateSHA1, appearance: item.stamp,
+                                   reason: item.reason, progress: progress)
     }
 }
 

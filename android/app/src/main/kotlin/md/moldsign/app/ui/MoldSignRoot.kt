@@ -165,6 +165,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     val savedPinIds by vm.savedPinIds.collectAsStateWithLifecycle()
     val pendingPinSave by vm.pendingPinSave.collectAsStateWithLifecycle()
     val nfcPhase by vm.nfcPhase.collectAsStateWithLifecycle()
+    val nfcBatch by vm.nfcBatch.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
     val pending by vm.pendingConsent.collectAsStateWithLifecycle()
     val stamp by vm.pendingStamp.collectAsStateWithLifecycle()
@@ -387,7 +388,13 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             title = { Text(stringResource(R.string.nfc_scan_title)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 androidx.compose.material3.CircularProgressIndicator()
-                Text(stringResource(if (phase == md.moldsign.app.nfc.NfcSigningController.Phase.Waiting) R.string.nfc_scan_hold else R.string.nfc_scan_keep))
+                val batch = nfcBatch
+                Text(when {
+                    phase == md.moldsign.app.nfc.NfcSigningController.Phase.Waiting -> stringResource(R.string.nfc_scan_hold)
+                    // Between two documents of a batch: say so, or the card is taken away too early.
+                    batch != null && batch.total > 1 -> stringResource(R.string.nfc_scan_batch_keep, batch.signed, batch.total)
+                    else -> stringResource(R.string.nfc_scan_keep)
+                })
             } },
             confirmButton = { TextButton(onClick = vm::cancelNfc) { Text(stringResource(R.string.action_cancel)) } })
     }

@@ -115,6 +115,8 @@ final class AppController {
     var presentWindow: (() -> Void)?
     var configureLoginStartup: ((Bool, @escaping (Bool) -> Void) -> Void)?
     private(set) var configuringLoginStartup = false
+    /// A hidden app is opened by starting it again. `MoldSignApp` says whether that reaches this process.
+    var canReopenWhenHidden = true { didSet { if canReopenWhenHidden != oldValue { changed() } } }
     /// Shows a file in the file manager (OpenURI portal / FileManager1).
     var reveal: ((URL) -> Void)?
 
@@ -124,6 +126,8 @@ final class AppController {
     private let batchSigner: any BatchSigning
     private let allowsDemoSigning: Bool
     private let documentVerifier: any DocumentVerifying
+    private let stampPictures: any StampPictureStoring
+    private let diagnostics: AppDiagnostics
 
     init(service: SigningService = .shared, vault: any PINStoring = PinVault(),
          monitor: any CardMonitoring = ReaderMonitor(),
@@ -133,10 +137,14 @@ final class AppController {
          settingsStore: any SettingsStoring = JSONSettingsStore(), bridge: any BridgeHosting = BridgeHost(),
          phoneStore: (any PhoneSignerPeerStoring)? = nil, phoneCentral: (() -> PhoneSignerScanning)? = nil,
          bridgeNameResolver: @escaping BridgeNameCheck.Resolver = BridgeNameCheck.systemResolver,
+         stampPictures: (any StampPictureStoring)? = nil, diagnostics: AppDiagnostics? = nil,
          demo: DemoMode? = DemoMode.current) {
         self.demo = demo
         self.bridgeNameResolver = bridgeNameResolver
         let demoSession = demo != nil
+        // The demo keeps its own stamp picture and log: never the real app's files.
+        self.stampPictures = stampPictures ?? (demoSession ? MemoryStampPictureStore() as any StampPictureStoring : FileStampPictureStore())
+        self.diagnostics = diagnostics ?? (demoSession ? AppDiagnostics.demo() : AppDiagnostics())
         // The demo never reads the real key or the paired phones, and never touches Bluetooth.
         let phoneStore: any PhoneSignerPeerStoring = demoSession ? DemoPhoneStore() : (phoneStore ?? PhoneSignerKeyStore())
         self.phoneStore = phoneStore
@@ -253,6 +261,8 @@ final class AppController {
             #endif
             return
         }
+        // Left on in Preferences: the log continues with this start (spec/diagnostics.md §1).
+        if settings.diagnosticLogEnabled { diagnostics.start(language: appLanguage) }
         readers.start()
         setSigningSource(phone: settings.signWithPhone, remember: false)
         if settings.agentApprovalEnabled { setAgentApprovalEnabled(true) }
@@ -313,6 +323,7 @@ final class AppController {
         agentBroker.stop()
         readers.stop()
         stopBridge()
+        diagnostics.stop()
     }
 
     func rereadCards() { readers.rereadCards() }
@@ -367,7 +378,14 @@ final class AppController {
         signBatch([item])
     }
 
-    private func signBatch(_ items: [SignItem]) {
+    private func signBatch(_ queued: [SignItem]) {
+        // The reason from Preferences, read once for the batch. A stamp that names its own overrides it.
+        let reason = signatureReason
+        let items = queued.map { item -> SignItem in
+            var copy = item
+            copy.reason = reason
+            return copy
+        }
         if usesPhone { return signWithPhone(items) }
         guard canSign, let card = selectedCard, let cert = card.certificate else { return }
         if isDemo {
@@ -438,8 +456,9 @@ final class AppController {
         case .failure(let error):
             // Stopped by the owner (here or on the phone): the document simply stays in the list.
             guard !(error is CancellationError) else { break }
+            diagnostics.recordShown(error)
             if let index = signItems.firstIndex(where: { $0.id == item.id }) {
-                signItems[index].error = describe(error).message
+                signItems[index].error = UserFacingError.documentLine(error, describe: describe)
             }
             log(ActivityItem(kind: .failed, title: item.url.lastPathComponent,
                              subtitle: describe(error).message, ok: false, filePath: item.url.path))
@@ -956,6 +975,74 @@ final class AppController {
         case phone(String)
     }
 
+    // MARK: - Signature reason and the stamp's look
+
+    /// Written into PDF signatures made in the app, with or without a stamp. Requests from websites and from
+    /// agents keep the standard reason.
+    var signatureReason: PDFSignatureReason { PDFSignatureReason(storedValue: settings.signatureReason) }
+
+    func setSignatureReason(_ reason: PDFSignatureReason) {
+        guard reason != signatureReason else { return }
+        preferences.update { $0.signatureReason = reason.storedValue }
+        changed()
+    }
+
+    /// What a new stamp starts from, and where a saved stamp leaves its choices.
+    var stampMemory: StampEditorMemory {
+        let picture = stampPictures.load()
+        return StampEditorMemory(look: StampLook(settings: settings, picture: picture), picture: picture,
+                                 remember: { [weak self] in self?.rememberStamp($0) })
+    }
+
+    /// The reason, picture and app line of a saved stamp become the start of the next one.
+    func rememberStamp(_ placement: PDFStampPlacement) {
+        let look = StampLook(settings: settings, picture: stampPictures.load()).remembering(placement)
+        if case .svg(let svg) = placement.emblem { stampPictures.save(svg) }
+        preferences.update { look.write(to: &$0) }
+        changed()
+    }
+
+    // MARK: - Diagnostics (spec/diagnostics.md)
+
+    /// "ro", "en" or "ru": the language the app shows.
+    private var appLanguage: String {
+        let chosen = settings.language == "system" ? nil : settings.language
+        return chosen ?? L10n.language ?? Locale.current.language.languageCode?.identifier ?? "ro"
+    }
+
+    var diagnosticLogHasContent: Bool { diagnostics.hasContent }
+
+    /// The switch in Preferences. A log that cannot be written stays off.
+    func setDiagnosticLogEnabled(_ on: Bool) {
+        let running = on && diagnostics.start(language: appLanguage)
+        if !running { diagnostics.stop() }
+        preferences.update { $0.diagnosticLogEnabled = running }
+        changed()
+    }
+
+    /// Removes the file. A log that is still on starts a new one.
+    func deleteDiagnosticLog() {
+        diagnostics.delete(restart: settings.diagnosticLogEnabled ? appLanguage : nil)
+        changed()
+    }
+
+    /// A copy of the log for the person to send.
+    func saveDiagnosticLog(to url: URL) -> Bool { diagnostics.save(to: url) }
+
+    /// The read-only report about the device in the selected reader, or nil when there is none
+    /// (spec/diagnostics.md §2). No PIN and no authentication; answers on the main thread. The demo has no
+    /// reader and reads none.
+    func readDeviceReport(completion: @escaping (String?) -> Void) {
+        guard !isDemo else { return completion(nil) }
+        let service = self.service
+        let reader = selectedCard?.reader
+        let line = AppDiagnostics.appLine
+        DispatchQueue.global(qos: .userInitiated).async {
+            let report = (try? service.probeDevice(reader: reader)).map { line + "\n" + $0 }
+            onMain { completion(report) }
+        }
+    }
+
     /// Browser page: where a launcher address opens.
     func setBrowserExternal(_ on: Bool) {
         preferences.update { $0.browserExternal = on }
@@ -1004,6 +1091,17 @@ final class AppController {
     func setShowOnCardInsertion(_ on: Bool) {
         preferences.setShowOnCardInsertion(on)
         changed()
+    }
+
+    func setShowWindowAtLaunch(_ shown: Bool) {
+        preferences.setShowWindowAtLaunch(shown)
+        changed()
+    }
+
+    /// Why a plain start shows the window even with "Show the window when the app starts" off. The demo
+    /// preview is a process of its own and describes the choice as the app itself has it.
+    var launchWindowObstacle: LaunchWindowPolicy.Obstacle? {
+        LaunchWindowPolicy.obstacle(canReopen: isDemo || canReopenWhenHidden, backgroundAllowed: shouldRunInBackground)
     }
 
     /// First-run onboarding (docs/10 §4.7): any dismissal completes it; the switches applied it live.
@@ -1139,6 +1237,7 @@ final class AppController {
             guard let self else { return }
             self.bridgeSigning = false
             self.applyPhoneWanted()   // the window may have been closed while the phone was asked
+            if let error { self.diagnostics.recordShown(error) }
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             guard let error, !request.remoteCard else { return }

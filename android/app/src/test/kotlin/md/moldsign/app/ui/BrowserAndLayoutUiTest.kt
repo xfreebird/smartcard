@@ -1,15 +1,27 @@
 package md.moldsign.app.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import android.Manifest
+import android.view.inputmethod.InputMethodManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import md.moldsign.app.R
 import md.moldsign.app.bridge.BridgeService
@@ -142,6 +154,158 @@ class BrowserAndLayoutUiTest : AppUiTest() {
     }
 
     private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** Where a node is laid out, also where the page's scrolling hides a part of it. */
+    private fun frame(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+    private fun frame(tag: String) = frame(compose.onNodeWithTag(tag, useUnmergedTree = true))
+
+    /** Whether the keyboard is up, as the app last told the input method service. */
+    private fun keyboardShown() = shadowOf(app.getSystemService(InputMethodManager::class.java)).isSoftInputVisible
+
+    // Reported on the phones: "Go" with nothing typed showed the invalid-address message and the keyboard stayed.
+    @Test fun goWithNothingTypedOnlyPutsTheKeyboardAway() {
+        launch("one", "browser").use {
+            awaitTag("browser.address")
+            val address = compose.onNodeWithTag("browser.address")
+            for (nothing in listOf("", "   ")) {
+                address.performTouchInput { click() }
+                address.performTextReplacement(nothing)
+                address.assertIsFocused()
+                assertTrue(keyboardShown())
+                address.performImeAction()
+                compose.waitForIdle()
+                assertFalse("no message for '$nothing'", shows(string(R.string.browser_invalid_address)))
+                address.assertIsNotFocused()
+                assertFalse(keyboardShown())
+                assertEquals("spaces are not kept", "", address.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+                assertFalse("no site was asked for", showsTag("browser.startAndOpen"))
+            }
+            // An address that cannot be opened still says so, and stays in the field to be corrected.
+            address.performTouchInput { click() }
+            address.performTextReplacement("not an address")
+            address.performImeAction()
+            compose.waitForIdle()
+            assertTrue(shows(string(R.string.browser_invalid_address)))
+            address.assertIsFocused()
+            assertTrue(keyboardShown())
+            // A usable one is asked for, and the keyboard is not left over the question.
+            address.performTextReplacement("example.org")
+            assertFalse("typing takes the message away", shows(string(R.string.browser_invalid_address)))
+            address.performImeAction()
+            awaitTag("browser.startAndOpen")
+            address.assertIsNotFocused()
+            assertFalse(keyboardShown())
+        }
+    }
+
+    private fun assertATapBesideTheControlsAndADragOfThePagePutTheKeyboardAway() {
+        launch("one", "browser").use {
+            awaitTag("browser.address")
+            val address = compose.onNodeWithTag("browser.address")
+            val beside = compose.onNodeWithText(string(R.string.browser_bookmarks))
+            fun tapTheField() {
+                address.performScrollTo()
+                address.performTouchInput { click() }
+                address.assertIsFocused()
+                assertTrue("a tap in the field is the field's own: the keyboard comes", keyboardShown())
+            }
+            fun assertTheKeyboardIsAway() {
+                address.assertIsNotFocused()
+                assertFalse(keyboardShown())
+            }
+            tapTheField()
+            beside.performTouchInput { click() }
+            assertTheKeyboardIsAway()
+            // A tile still opens its site with the keyboard up, and the keyboard is not left over the question.
+            tapTheField()
+            clickTag("browser.tile.builtin:https://mpass.gov.md/")
+            awaitTag("browser.startAndOpen")
+            assertTheKeyboardIsAway()
+            clickText(string(R.string.action_cancel))
+            tapTheField()
+            beside.performTouchInput { swipe(center, center - Offset(0f, 120f)) }
+            assertTheKeyboardIsAway()
+        }
+    }
+
+    @Test fun aTapBesideTheControlsOrADragOfThePagePutsTheKeyboardAway() =
+        assertATapBesideTheControlsAndADragOfThePagePutTheKeyboardAway()
+
+    // The page is taller than the window here, so the drag also scrolls it.
+    @Test @Config(qualifiers = "w800dp-h360dp")
+    fun aTapBesideTheControlsOrADragOfThePagePutsTheKeyboardAwayOnAShortLandscapePhone() =
+        assertATapBesideTheControlsAndADragOfThePagePutTheKeyboardAway()
+
+    // Reported on the phones: a bookmark whose name takes two lines stood taller than its neighbour, its icon lower.
+    private fun assertALongNameKeepsItsRowAligned() {
+        val long = "Endava Sign for the whole company, its partners, its suppliers and every subsidiary in the country and abroad"
+        app.getSharedPreferences("browser-bookmarks", 0).edit().putBoolean("hasMPassCatalog", true).putString("items",
+            listOf("short" to "MPass", "long" to long, "long2" to "$long too", "short2" to "EVO", "alone" to "Endava Sign")
+                .joinToString(",", "[", "]") { (id, title) ->
+                    """{"id":"custom:$id","title":"$title","url":"https://$id.example.org/","icon":"building"}"""
+                }).commit()
+        launch("one", "browser").use {
+            awaitTag("browser.tile.custom:long")
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(long, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("the name takes two lines", 2, layouts.single().lineCount)
+            assertTrue("and ends in an ellipsis", layouts.single().isLineEllipsized(1))
+            for ((left, right) in listOf("short" to "long", "long2" to "short2")) {
+                val first = frame("browser.tile.custom:$left")
+                val second = frame("browser.tile.custom:$right")
+                assertEquals("the row's tiles start level", first.top, second.top, 0.5f)
+                assertEquals("and share one height", first.height, second.height, 0.5f)
+                assertEquals("and one width", first.width, second.width, 1f)
+                val firstIcon = frame("browser.tile.icon.custom:$left")
+                val secondIcon = frame("browser.tile.icon.custom:$right")
+                assertEquals("the icons share their top edge", firstIcon.top, secondIcon.top, 0.5f)
+                assertEquals("at one distance from the tile's edge", firstIcon.left - first.left, secondIcon.left - second.left, 0.5f)
+            }
+            val shortName = frame(compose.onNodeWithText("MPass", useUnmergedTree = true))
+            assertEquals("the names start level", shortName.top, frame(compose.onNodeWithText(long, useUnmergedTree = true)).top, 0.5f)
+            assertEquals("and each icon stands in its name's first line", shortName.top + layouts.single().getLineBottom(0) / 2,
+                frame("browser.tile.icon.custom:short").center.y, 1f)
+            assertEquals("a tile alone in its row keeps the width", frame("browser.tile.custom:short").width, frame("browser.tile.custom:alone").width, 1f)
+            drawAll()
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun aBookmarkWithALongNameKeepsItsRowAlignedOnANarrowPhone() = assertALongNameKeepsItsRowAligned()
+
+    @Test @Config(qualifiers = "w360dp-h780dp")
+    fun aBookmarkWithALongNameKeepsItsRowAlignedWithLargeText() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        assertALongNameKeepsItsRowAligned()
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp")
+    fun aBookmarkWithALongNameKeepsItsRowAlignedOnATablet() = assertALongNameKeepsItsRowAligned()
+
+    // Asked for on the phones: the Verify screen's icon stands in the middle, whatever the window.
+    private fun assertTheVerifyIconIsCentred() {
+        launch("one", "verify").use {
+            awaitTag("verify.dropZone")
+            val zone = frame("verify.dropZone")
+            assertEquals("the icon is in the middle of its zone", zone.center.x, frame("pickZone.icon").center.x, 0.5f)
+            assertEquals("over its title", zone.center.x,
+                frame(compose.onNodeWithText(string(R.string.action_choose_document), useUnmergedTree = true)).center.x, 0.5f)
+            assertEquals("and the zone in the middle of the screen's column", frame("verify.pickFiles").center.x, zone.center.x, 0.5f)
+            drawAll()
+        }
+    }
+
+    @Test fun theVerifyIconIsCentredOnAPhone() = assertTheVerifyIconIsCentred()
+
+    @Test @Config(qualifiers = "w800dp-h360dp")
+    fun theVerifyIconIsCentredOnAShortLandscapePhone() = assertTheVerifyIconIsCentred()
+
+    @Test @Config(qualifiers = "w800dp-h1280dp")
+    fun theVerifyIconIsCentredOnATabletInPortrait() = assertTheVerifyIconIsCentred()
+
+    @Test @Config(qualifiers = "w1280dp-h800dp")
+    fun theVerifyIconIsCentredOnATabletInLandscape() = assertTheVerifyIconIsCentred()
 
     // Asked to show a page in the app, the AppGallery edition still shows the launcher, with no choice of destination.
     @Test @Config(qualifiers = "w360dp-h780dp")

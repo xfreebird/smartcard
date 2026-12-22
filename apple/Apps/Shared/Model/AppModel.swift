@@ -601,6 +601,17 @@ final class AppModel {
         pruneMissingFiles()
     }
 
+    /// The read-only report about the device in the selected reader, or nil when there is none
+    /// (spec/diagnostics.md §2). No PIN and no authentication.
+    func deviceReport() async -> String? {
+        let service = service
+        let reader = selectedReaderName
+        let line = AppDiagnostics.appLine
+        return await Task.detached {
+            (try? service.probeDevice(reader: reader)).map { line + "\n" + $0 }
+        }.value
+    }
+
     nonisolated static func defaultTransport(_ reader: String?) throws -> CardTransport {
         #if APP_STORE
         return try TKSmartCardTransport.connect(slotName: reader)
@@ -613,6 +624,7 @@ final class AppModel {
         guard !started else { return }
         started = true
         MSLog.sink = nil   // SEC-04: no SM traces or session keys in app logs
+        AppDiagnostics.startIfWanted()
         let selected = selectedReader
         let connect = transportFactory
         let gate = hardwareGate
@@ -1035,6 +1047,8 @@ final class AppModel {
                 return error is CocoaError || error is TrustServices.NetworkError
             }
         )
+        // An NFC batch keeps one sheet for all its documents: release it however the batch ended.
+        await context.signer.endBatch()
     }
 
     #if os(macOS) && !APP_STORE
@@ -1204,7 +1218,8 @@ final class AppModel {
             guard nfcAvailable else { throw NFCSigningError.unavailable }
             let identity = NFCSigningIdentity(expectedCertificate: nfcCertificate?.der)
             return BatchContext(reader: "Core NFC", certificate: nfcCertificate,
-                                signer: NFCDocumentSigner(hardwareGate: hardwareGate, identity: identity),
+                                signer: NFCDocumentSigner(hardwareGate: hardwareGate, identity: identity,
+                                                          batch: NFCBatch(documents: documentNames.count)),
                                 contactless: true, scannedCertificate: {
                 identity.certificateDER.map { SigningService.CertificateSummary(der: $0) }
             })
@@ -1539,6 +1554,7 @@ final class AppModel {
     // MARK: - Errors (docs/09 §3.3)
 
     static func describe(_ error: Error) -> PresentedError {
+        DiagnosticLog.shared.record("ui.error", error: error)
         switch error {
         case CardError.wrongPIN(let remaining):
             return PresentedError(messageText: .localized(.ui_incorrect_pin), recoveryText: .count(.ui_attempts_left_count, remaining))
@@ -1554,10 +1570,16 @@ final class AppModel {
             return PresentedError(messageText: .localized(.ui_the_card_is_in_an_invalid_state), recoveryText: .localized(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6988), CardError.macVerificationFailed:
             return PresentedError(messageText: .localized(.ui_the_secure_session_was_interrupted), recoveryText: .localized(.ui_try_again))
+        case CardError.signFailed(PDFSigningFailure.encrypted):
+            return PresentedError(messageText: .localized(.error_pdf_encrypted), recoveryText: .localized(.error_pdf_encrypted_recovery))
+        case CardError.signFailed(PDFSigningFailure.damaged):
+            return PresentedError(messageText: .localized(.error_pdf_damaged), recoveryText: .localized(.error_pdf_damaged_recovery))
+        case CardError.signFailed(PDFSigningFailure.emblem):
+            return PresentedError(messageText: .localized(.error_stamp_picture), recoveryText: .localized(.error_stamp_picture_recovery))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return PresentedError(messageText: .localized(.ui_the_timestamp_service_is_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
         case CardError.signFailed:
-            return PresentedError(messageText: .verbatim("This document could not be signed. It may be damaged or use an unsupported format."), recoveryText: .verbatim(""))
+            return PresentedError(messageText: .localized(.error_sign_failed), recoveryText: .localized(.ui_try_again))
         case is TrustServices.NetworkError:
             return PresentedError(messageText: .localized(.ui_pki_services_are_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
         case let failure as PhoneSignerFailure:

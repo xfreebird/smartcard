@@ -6,6 +6,9 @@ struct SignItem: Equatable {
     let url: URL
     var format: SignFormat
     var stamp: PDFStampPlacement?
+    /// The reason written into a PDF signature. A batch takes it from Preferences when it starts; a stamp
+    /// that names its own reason overrides it.
+    var reason: PDFSignatureReason = .standard
     var error: String?
 
     init(url: URL) {

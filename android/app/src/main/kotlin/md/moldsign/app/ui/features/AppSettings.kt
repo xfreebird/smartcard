@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +89,18 @@ fun BrowserSigningSettings(vm: MainViewModel, enabled: Boolean) {
 
 }
 
+/** The reason for PDF signatures made without opening the stamp editor; a stamp carries its own. */
+@Composable
+fun SignatureReasonSettings(vm: MainViewModel, enabled: Boolean) {
+    var reason by remember { mutableStateOf(vm.signatureReason) }
+    SignatureReasonPicker(reason, enabled) {
+        reason = it
+        vm.signatureReason = it
+    }
+    Text(stringResource(R.string.reason_setting_detail), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+}
+
 /** Phase TOK: USB signing tokens, experimental and off by default (recognition only until the drivers land). */
 @Composable
 fun ExperimentalTokenSettings(vm: MainViewModel, enabled: Boolean) {
@@ -107,12 +120,13 @@ fun ExperimentalTokenSettings(vm: MainViewModel, enabled: Boolean) {
 }
 
 @Composable
-private fun PreferenceChoice(title: String, value: String, choices: List<Pair<String, String>>, enabled: Boolean, onSelect: (String) -> Unit) {
+internal fun PreferenceChoice(title: String, value: String, choices: List<Pair<String, String>>, enabled: Boolean,
+                              modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
+            modifier = modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
             headlineContent = { Text(title) },
             supportingContent = { Text(choices.firstOrNull { it.first == value }?.second ?: choices.first().second) },
         )

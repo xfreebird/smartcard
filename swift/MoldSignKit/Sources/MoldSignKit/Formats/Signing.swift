@@ -33,162 +33,178 @@ public final class PAdESSigner {
 
     // MARK: - PDF signing (incremental update, iText/MoldSign style)
 
+    /// Appends one signature to `pdfData`. The original bytes are never changed. `reason` is written to the
+    /// signature and shown on the stamp; a stamp that names its own reason overrides it.
     public func signPDF(_ pdfData: Data, certDER: Data, tsaUnsignedAttr: Data? = nil, appearance: PDFStampPlacement? = nil,
-                 signBlock: (Data) throws -> Data) throws -> Data {
-        guard let text = String(data: pdfData, encoding: .isoLatin1) else { throw CardError.signFailed("Cannot read PDF bytes") }
+                 reason: PDFSignatureReason = .standard, signBlock: (Data) throws -> Data) throws -> Data {
         try appearance?.validate(document: pdfData)
         let signingDate = Date()
-        dbg("S1 text ok")
+        let document = try PDFStructure(pdfData)
+        guard !document.isEncrypted else { throw CardError.signFailed(PDFSigningFailure.encrypted) }
+        let root = try document.root()
+        var catalog = try document.catalog()
+        dbg("S1 structure ok, root=\(root.number) stream=\(document.usesXRefStream) rebuilt=\(document.rebuilt)")
+        DiagnosticLog.shared.record("pdf.sign", [
+            "bytes": .int(pdfData.count), "xref": .code(document.usesXRefStream ? "stream" : "table"),
+            "rebuilt": .bool(document.rebuilt), "before-header": .int(document.origin),
+            "stamp": .bool(appearance != nil),
+        ])
 
-        // --- trailer info ---
-        guard pdfData.range(of: Data("%%EOF".utf8), options: .backwards) != nil else {
-            throw CardError.signFailed("Cannot find %%EOF")
-        }
-        let appendOffset = pdfData.count
-        guard let startxrefRange = text.range(of: "startxref", options: .backwards),
-              let eofRange = text.range(of: "%%EOF", options: .backwards) else {
-            throw CardError.signFailed("Cannot find trailer")
-        }
-        let sxNumStr = text[startxrefRange.upperBound..<eofRange.lowerBound]
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let origXref = Int(sxNumStr) else { throw CardError.signFailed("Bad startxref") }
+        var update = PDFIncrement(document)
+        let sigNum = try update.allocate(), acroNum = try update.allocate(), fieldNum = try update.allocate()
+        let language = appearance?.language ?? .current
+        let reasonText = (appearance?.reason ?? reason).text(language)
 
-        dbg("S2 eof/startxref ok")
-        let trailerTail = String(text.suffix(2048))
-        guard let rootNum = firstMatchInt(trailerTail, #"/Root (\d+) 0 R"#) else {
-            throw CardError.signFailed("No /Root in trailer")
-        }
-        let idPair = firstMatch(trailerTail, #"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>"#)
-
-        // --- original catalog object (plain-text search) ---
-        dbg("S3 root=\(rootNum)")
-        guard let catDict = findObjectDict(text, num: rootNum) else {
-            throw CardError.signFailed("Catalog object not found")
-        }
-        // multi-signature: reuse the existing AcroForm and append our field to /Fields
-        let existingAcroNum = firstMatchInt(catDict, #"/AcroForm\s+(\d+)\s+0\s+R\b"#)
-
-        dbg("S4 catDict ok")
-        // object numbers for the update
-        let scannedMax = (try? NSRegularExpression(pattern: #"(?<!\d)(\d+) 0 obj"#)
-            .matches(in: text, range: NSRange(text.startIndex..., in: text))
-            .compactMap { Range($0.range(at: 1), in: text).map { Int(text[$0])! } }
-            .max()) ?? 0
-        let declaredMax = (try? NSRegularExpression(pattern: #"/Size\s+(\d+)\b"#)
-            .matches(in: text, range: NSRange(text.startIndex..., in: text))
-            .compactMap { Range($0.range(at: 1), in: text).flatMap { Int(text[$0]) } }.max()) ?? 1
-        let maxObj = max(scannedMax, declaredMax - 1)
-        let sigNum = maxObj + 1, acroNum = maxObj + 2, fieldNum = maxObj + 3
-
-        dbg("S5 maxObj=\(maxObj)")
-        // first page object for the widget's /P (optional)
-        let pageNum = findFirstPage(text)
-
-        dbg("S6 page=\(String(describing: pageNum))")
-        // --- build appended objects (ByteRange + Contents use fixed-width placeholders) ---
+        // --- signature dictionary (ByteRange + Contents use fixed-width placeholders) ---
         let brDummy = "/ByteRange [0 0000000000 0000000000 0000000000 ]"
-        let contents = "/Contents<" + String(repeating: "0", count: Self.placeholderHexLen) + ">"
-        let sigDict = "\n\(sigNum) 0 obj\n<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached \(brDummy) \(contents) /M(\(pdfDate(signingDate))) /Reason(MoldSign Signature) /Location(Moldova) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>\nendobj\n"
-        let acroForm = "\(acroNum) 0 obj\n<</Fields[\(fieldNum) 0 R]/SigFlags 3>>\nendobj\n"
-        let pref = pageNum.map { "/P \($0) 0 R" } ?? ""
-        // next unique field name: max existing "/T (SignatureN)" index (whitespace-tolerant)
-        var sigCount = 0
-        if let nameRE = try? NSRegularExpression(pattern: #"/T\s*\(\s*Signature(\d+)"#) {
-            for m in nameRE.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-                if let r = Range(m.range(at: 1), in: text), let n = Int(text[r]) { sigCount = max(sigCount, n) }
-            }
-        }
-        let sigField = "\(fieldNum) 0 obj\n<</FT/Sig /T(Signature\(sigCount + 1)) /Type/Annot /Subtype/Widget /Rect[0 0 0 0] /F 0 \(pref) /V \(sigNum) 0 R>>\nendobj\n"
+        let contentsMarker = "/Contents<"
+        let contents = contentsMarker + String(repeating: "0", count: Self.placeholderHexLen) + ">"
+        let sigDict = "<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached \(brDummy) \(contents) /M(\(pdfDate(signingDate))) /Reason\(PDFValue.text(reasonText).serialized) /Location(Moldova) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
 
-        var chunks: [String]
-        if let acroRef = existingAcroNum {
-            // counter-sign: update the existing AcroForm's /Fields; catalog keeps pointing at it
-            guard let acroDict = findObjectDict(text, num: acroRef) else {
+        // --- form: a new one, or the existing one with our field appended (counter-signature) ---
+        let fieldRef = PDFValue.ref(fieldNum, 0)
+        var existingFields: [PDFValue] = []
+        func extended(_ form: PDFDict) throws -> PDFDict {
+            var form = form
+            switch try document.resolve(form["/Fields"]) {
+            case .array(let items)?: existingFields = items
+            case nil, .null?: existingFields = []
+            default: throw CardError.signFailed("Cannot resolve AcroForm /Fields safely")
+            }
+            form["/Fields"] = .array(existingFields + [fieldRef])
+            let flags = try document.resolve(form["/SigFlags"])?.intValue ?? 0
+            form["/SigFlags"] = .number(String(flags | 3))
+            return form
+        }
+        // (object number, body) written after the signature dictionary and the field
+        var formObjects: [(Int, String)] = []
+        var newForm: String?
+        switch catalog["/AcroForm"] {
+        case .ref(let number, _)?:
+            // counter-sign: the catalog keeps pointing at the form, which gets a new version
+            guard let form = try document.object(number).dictValue else {
                 throw CardError.signFailed("AcroForm object not found")
             }
-            let newFields = try Self.appendingSignatureField(fieldNum, to: acroDict, in: text)
-            var newAcroDict = try StampPDF.set(acroDict, "/Fields", newFields)
-            if !newAcroDict.contains("/SigFlags") {
-                newAcroDict = dictInserting(newAcroDict, "/SigFlags 3")
-            }
-            chunks = [sigDict, sigField, "\(acroRef) 0 obj\n\(newAcroDict)\nendobj\n"]
-        } else {
-            let acroForm = "\(acroNum) 0 obj\n<</Fields[\(fieldNum) 0 R]/SigFlags 3>>\nendobj\n"
-            let esic = "/Extensions<</ESIC<</BaseVersion/1.7/ExtensionLevel 2>>>>"
-            let catUpdated = "\(rootNum) 0 obj\n\(dictInserting(catDict, "/AcroForm \(acroNum) 0 R \(esic)"))\nendobj\n"
-            chunks = [sigDict, acroForm, sigField, catUpdated]
+            formObjects = [(number, try extended(form).serialized)]
+        case .dict(let form)?:
+            catalog["/AcroForm"] = .dict(try extended(form))
+            formObjects = [(root.number, Self.addingESIC(catalog).serialized)]
+        case nil, .null?:
+            newForm = "<</Fields[\(fieldNum) 0 R]/SigFlags 3>>"
+            catalog["/AcroForm"] = .ref(acroNum, 0)
+            formObjects = [(root.number, Self.addingESIC(catalog).serialized)]
+        default:
+            throw PDFStructure.damaged()
         }
+        let name = "Signature\(Self.highestSignatureIndex(document, fields: existingFields) + 1)"
+        dbg("S2 form ok, field=\(name)")
 
-        var nextObject = maxObj + 4
+        var field: String
+        var extra: [(Int, String)] = []
         if let appearance {
-            let (visibleField, extra, next) = try StampPDF.appearance(text: text, catalog: catDict,
-                field: fieldNum, signature: sigNum, first: nextObject, name: "Signature\(sigCount + 1)",
-                placement: appearance, holder: Validator.subjectCN(certDER) ?? "", date: signingDate)
-            chunks = chunks.map { $0 == sigField ? visibleField : $0 } + extra
-            nextObject = next
+            (field, extra) = try StampPDF.appearance(document: document, catalog: catalog, update: &update,
+                field: fieldNum, signature: sigNum, name: name, placement: appearance, reason: reasonText,
+                holder: Validator.subjectCN(certDER) ?? "", date: signingDate)
+        } else {
+            // first page for the widget's /P (optional)
+            let page = Self.firstPage(document, catalog).map { "/P \($0.number) \($0.generation) R" } ?? ""
+            field = "<</FT/Sig /T(\(name)) /Type/Annot /Subtype/Widget /Rect[0 0 0 0] /F 0 \(page) /V \(sigNum) 0 R>>"
         }
-        dbg("S7 objs built")
-        var body = chunks.map { $0.data(using: .isoLatin1)! }.reduce(Data(), +)
+        update.put(sigNum, sigDict)
+        if let newForm { update.put(acroNum, newForm) }
+        update.put(fieldNum, field)
+        for (number, body) in formObjects + extra { update.put(number, body) }
+        dbg("S3 objects built")
 
-        // --- xref (per-object subsections, iText style) ---
-        var offsets: [(Int, Int)] = [] // (objNum, offset)
-        var pos = appendOffset
-        for chunk in chunks {
-            let num = Int(chunk.drop(while: { !$0.isNumber }).prefix(while: { $0.isNumber })) ?? 0
-            offsets.append((num, pos + (chunk.hasPrefix("\n") ? 1 : 0)))
-            pos += chunk.data(using: .isoLatin1)!.count
-        }
-        dbg("S8 offsets ok")
-        let xrefPos = appendOffset + body.count
-        var xref = "xref\n0 1\n0000000000 65535 f \n"
-        for (num, off) in offsets.sorted(by: { $0.0 < $1.0 }) {
-            xref += "\(num) 1\n\(pad10(off)) 00000 n \n"
-        }
-        var trailer = "trailer\n<</Size \(nextObject) /Root \(rootNum) 0 R /Prev \(origXref)"
-        if let idPair = idPair { trailer += " /ID [<\(idPair[1])><\(idPair[2])>]" }
-        trailer += ">>\nstartxref\n\(xrefPos)\n%%EOF\n"
-
-        dbg("S9 xref/trailer ok")
-        var signedPDF = pdfData + body + Data(xref.utf8) + Data(trailer.utf8)
-
-        // --- ByteRange around the /Contents hex (single canonical occurrence) ---
-        let marker = Data("/Contents<".utf8)
-        guard let mRange = signedPDF.range(of: marker, options: .backwards) else {
+        // --- cross-reference section in the form the file already uses ---
+        let appendOffset = pdfData.count
+        guard let contentsAt = update.position(of: contentsMarker, inObject: sigNum),
+              let rangeAt = update.position(of: brDummy, inObject: sigNum) else {
             throw CardError.signFailed("Contents marker not found")
         }
-        dbg("S10 contents marker ok")
-        let cStart = signedPDF.distance(from: signedPDF.startIndex, to: mRange.upperBound)   // first hex char
-        let cEnd = cStart + Self.placeholderHexLen                                        // byte after last hex char
+        var signedPDF = pdfData + Data(try update.finish(appendOffset: appendOffset - document.origin))
+
+        // --- ByteRange around the /Contents hex ---
+        let cStart = appendOffset + contentsAt + contentsMarker.utf8.count        // first hex char
+        let cEnd = cStart + Self.placeholderHexLen                                  // byte after last hex char
         let total = signedPDF.count
         let brActual = "/ByteRange [0 \(pad10(cStart - 1)) \(pad10(cEnd + 1)) \(pad10(total - cEnd - 1)) ]"
-
-        // patch the ByteRange in place (same width as dummy)
-        let brDummyBytes = Data(brDummy.utf8)
-        guard let brRange = signedPDF.range(of: brDummyBytes) else {
+        let brStart = appendOffset + rangeAt
+        guard signedPDF.subdata(in: brStart..<(brStart + brDummy.utf8.count)) == Data(brDummy.utf8),
+              signedPDF[cStart - 1] == UInt8(ascii: "<"), signedPDF[cEnd] == UInt8(ascii: ">") else {
             throw CardError.signFailed("ByteRange placeholder not found")
         }
-        dbg("S11 br found")
-        signedPDF.replaceSubrange(brRange, with: Data(brActual.utf8))
+        signedPDF.replaceSubrange(brStart..<(brStart + brDummy.utf8.count), with: Data(brActual.utf8))
 
         // content digest over the two ranges (hex region excluded, '<'/'>' excluded)
         var digestInput = Data()
         digestInput += signedPDF.subdata(in: 0..<(cStart - 1))
         digestInput += signedPDF.subdata(in: (cEnd + 1)..<total)
-        dbg("S12 ranges ok")
         let contentDigest = digestInput.sha256()
         MSLog.debug("    Content digest: \(contentDigest.hexString)")
 
         // --- CMS ---
-        dbg("S13 digest ok")
         let cms = try buildFullCMS(contentDigest: contentDigest, certDER: certDER, tsaUnsignedAttr: tsaUnsignedAttr, signingDate: signingDate, signBlock: signBlock)
         let cmsHex = cms.hexString.lowercased()
         guard cmsHex.count <= Self.placeholderHexLen else {
             throw CardError.signFailed("CMS too large for placeholder")
         }
         let paddedHex = cmsHex + String(repeating: "0", count: Self.placeholderHexLen - cmsHex.count)
-        let hexBytes = Data(paddedHex.utf8)
-        for i in 0..<hexBytes.count { signedPDF[cStart + i] = hexBytes[i] }
+        signedPDF.replaceSubrange(cStart..<cEnd, with: Data(paddedHex.utf8))
         return signedPDF
+    }
+
+    /// PAdES needs the ESIC extension level in the catalog. An /Extensions entry kept in another object is left alone.
+    static func addingESIC(_ catalog: PDFDict) -> PDFDict {
+        var catalog = catalog
+        let esic = PDFValue.dict(PDFDict([("/BaseVersion", .name("/1.7")), ("/ExtensionLevel", .number("2"))]))
+        switch catalog["/Extensions"] {
+        case nil, .null?:
+            catalog["/Extensions"] = .dict(PDFDict([("/ESIC", esic)]))
+        case .dict(var extensions)?:
+            if extensions["/ESIC"] == nil {
+                extensions["/ESIC"] = esic
+                catalog["/Extensions"] = .dict(extensions)
+            }
+        default:
+            break
+        }
+        return catalog
+    }
+
+    /// The highest N among fields named "SignatureN", whatever object or object stream holds them.
+    static func highestSignatureIndex(_ document: PDFStructure, fields: [PDFValue]) -> Int {
+        var highest = 0
+        var visited = Set<Int>()
+        var pending = fields
+        var steps = 0
+        while let item = pending.popLast(), steps < 50_000 {
+            steps += 1
+            if case .ref(let number, _) = item, !visited.insert(number).inserted { continue }
+            guard let field = ((try? document.resolve(item)) ?? nil)?.dictValue else { continue }
+            if let title = ((try? document.resolve(field["/T"])) ?? nil)?.textValue {
+                let trimmed = title.drop { $0 == " " }
+                // A number that leaves no room for the next one is not a name this signer continues from.
+                if trimmed.hasPrefix("Signature"), let index = Int(trimmed.dropFirst(9).prefix { $0.isASCII && $0.isNumber }),
+                   index < PDFStructure.objectNumberLimit {
+                    highest = max(highest, index)
+                }
+            }
+            if let kids = ((try? document.resolve(field["/Kids"])) ?? nil)?.arrayValue { pending += kids }
+        }
+        return highest
+    }
+
+    /// The first leaf of the page tree.
+    static func firstPage(_ document: PDFStructure, _ catalog: PDFDict) -> (number: Int, generation: Int)? {
+        var node = catalog["/Pages"]
+        for _ in 0..<64 {
+            guard case .ref(let number, let generation)? = node,
+                  let dict = (try? document.object(number))?.dictValue else { return nil }
+            guard let kids = ((try? document.resolve(dict["/Kids"])) ?? nil)?.arrayValue else { return (number, generation) }
+            node = kids.first
+        }
+        return nil
     }
 
     /// Build full detached CMS via buildFullCMS (legacy entry used by cms-for-hash mode).
@@ -312,87 +328,15 @@ public final class PAdESSigner {
 
     private func pdfDate(_ date: Date) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current   // not ICU's guess on Linux (see PDFStampLanguage.lines)
         f.dateFormat = "'D:'yyyyMMddHHmmssXXX"
         let s = f.string(from: date) // +03:00 -> +03'00'
         return s.replacingOccurrences(of: ":00", with: "'00'")
     }
 
-    /// Insert dictionary entries immediately before the final ">>" of a "<< ... >>" dict.
-    private func dictInserting(_ dict: String, _ entries: String) -> String {
-        var d = dict
-        guard let r = d.range(of: ">>", options: .backwards) else { return dict }
-        d.replaceSubrange(r, with: entries + ">>")
-        return d
-    }
-
     private func pad10(_ v: Int) -> String {
         let s = String(v)
         return String(repeating: "0", count: max(0, 10 - s.count)) + s
-    }
-
-    private func firstMatch(_ text: String, _ pattern: String) -> [String]? {
-        guard let re = try? NSRegularExpression(pattern: pattern),
-              let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
-        return (0..<re.numberOfCaptureGroups + 1).compactMap { Range(m.range(at: $0), in: text).map { String(text[$0]) } }
-    }
-
-    private func firstMatchInt(_ text: String, _ pattern: String) -> Int? {
-        guard let g = firstMatch(text, pattern), g.count > 1 else { return nil }
-        return Int(g[1])
-    }
-
-    /// Resolve direct and indirect field arrays without rewriting the signed revision.
-    /// Reject unsupported/missing objects instead of dropping existing signature fields.
-    static func appendingSignatureField(_ field: Int, to acroForm: String, in text: String) throws -> String {
-        do {
-            guard var fields = try StampPDF.value(acroForm, "/Fields") else {
-                throw CardError.signFailed("AcroForm /Fields not found")
-            }
-            if !fields.hasPrefix("[") {
-                fields = try StampPDF.object(text, StampPDF.ref(fields))
-            }
-            let references = try StampPDF.refs(fields)
-            return "[" + (references + [field]).map { "\($0) 0 R" }.joined(separator: " ") + "]"
-        } catch {
-            throw CardError.signFailed("Cannot resolve AcroForm /Fields safely")
-        }
-    }
-
-    /// Extract the "<< ... >>" dictionary of the LATEST version of object `num` (plain-text objects only).
-    private func findObjectDict(_ text: String, num: Int) -> String? {
-        guard let re = try? NSRegularExpression(pattern: "(?<!\\d)\(num) 0 obj") else { return nil }
-        let ns = text as NSString
-        let matches = re.matches(in: text, range: NSRange(location: 0, length: ns.length))
-        guard let last = matches.last, let rLast = Range(last.range, in: text) else { return nil }
-        let objRange = rLast
-        var i = objRange.upperBound
-        guard let start = text.range(of: "<<", range: i..<text.endIndex) else { return nil }
-        var depth = 0
-        i = start.lowerBound
-        while i < text.endIndex {
-            if text[i...].hasPrefix("<<") {
-                depth += 1; i = text.index(i, offsetBy: 2)
-            } else if text[i...].hasPrefix(">>") {
-                depth -= 1; i = text.index(i, offsetBy: 2)
-                if depth == 0 { return String(text[start.lowerBound..<i]) }
-            } else {
-                i = text.index(after: i)
-            }
-        }
-        return nil
-    }
-
-    private func findFirstPage(_ text: String) -> Int? {
-        let ns = text as NSString
-        guard let re = try? NSRegularExpression(pattern: #"(?<!\d)(\d+) 0 obj"#) else { return nil }
-        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let after = m.range.upperBound
-            let slice = ns.substring(with: NSRange(location: after, length: min(300, ns.length - after)))
-            if slice.contains("/Type/Page"), !slice.contains("/Type/Pages") {
-                return Int(ns.substring(with: m.range(at: 1)))
-            }
-        }
-        return nil
     }
 }
 

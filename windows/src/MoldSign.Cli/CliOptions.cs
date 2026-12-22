@@ -7,7 +7,7 @@ internal sealed class UsageException(string message) : Exception(message);
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "help"];
+        ["readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "probe", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
@@ -20,11 +20,13 @@ internal sealed record CliOptions
     public bool Enveloping { get; init; }
     /// <summary>Phase TOK: recognize USB tokens and stop at them before any APDU (also MSIGN_EXPERIMENTAL_TOKENS=1).</summary>
     public bool ExperimentalTokens { get; init; }
+    /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
+    public string? DiagnosticLog { get; init; }
 
     public static CliOptions Parse(IReadOnlyList<string> args)
     {
         var positionals = new List<string>();
-        string? reader = null, output = null;
+        string? reader = null, output = null, diagnosticLog = null;
         bool quiet = false, pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
         for (var i = 0; i < args.Count; i++)
@@ -62,6 +64,9 @@ internal sealed record CliOptions
                     break;
                 case "--out":
                     output = inlineValue ?? Next(args, ref i, name);
+                    break;
+                case "--diagnostic-log":
+                    diagnosticLog = inlineValue ?? Next(args, ref i, name);
                     break;
                 case "--pin" or "-p":
                     throw new UsageException(
@@ -101,6 +106,7 @@ internal sealed record CliOptions
             Out = output,
             Enveloping = enveloping,
             ExperimentalTokens = experimentalTokens,
+            DiagnosticLog = diagnosticLog,
         };
         options.Validate();
         return options;
@@ -110,7 +116,7 @@ internal sealed record CliOptions
     {
         var (min, max) = Command switch
         {
-            "readers" or "cert" or "help" => (0, 0),
+            "readers" or "cert" or "probe" or "help" => (0, 0),
             "sign" => (1, 2),
             "xades" => (3, 3),
             "verify" => (1, 2),
@@ -120,8 +126,8 @@ internal sealed record CliOptions
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
-        if (Out is not null && Command != "cert")
-            throw new UsageException("--out only applies to 'cert'");
+        if (Out is not null && Command is not ("cert" or "probe"))
+            throw new UsageException("--out only applies to 'cert' and 'probe'");
         if (Enveloping && Command != "xades")
             throw new UsageException("--enveloping only applies to 'xades'");
         if (Command == "xades" && !XadesFormats.Contains(Arguments[0], StringComparer.Ordinal))

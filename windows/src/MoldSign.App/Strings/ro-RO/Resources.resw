@@ -172,6 +172,8 @@
   <data name="SettingsPageTitle.Text" xml:space="preserve"><value>Setări</value></data>
   <data name="SettingsGeneral.Text" xml:space="preserve"><value>GENERAL</value></data>
   <data name="SettingsStartAtLogin.Header" xml:space="preserve"><value>Pornește la autentificare</value></data>
+  <data name="Settings_ShowWindowAtLaunch" xml:space="preserve"><value>Arată fereastra la pornirea aplicației</value></data>
+  <data name="Settings_ShowWindowAtLaunchDetail" xml:space="preserve"><value>Când opțiunea este oprită, eSemnBun pornește în fundal; deschide fereastra de la pictograma din zona de notificare.</value></data>
   <data name="SettingsReaderToasts.Header" xml:space="preserve"><value>Notificări la conectarea cititorului</value></data>
   <data name="SettingsLanguage.Header" xml:space="preserve"><value>Limba</value></data>
   <data name="SettingsBridge.Text" xml:space="preserve"><value>CONEXIUNE BROWSER</value></data>
@@ -521,4 +523,48 @@ eSemnBun</value></data>
   <data name="BridgeName_CopyLine" xml:space="preserve"><value>Copiază linia</value></data>
   <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Verifică din nou</value></data>
   <data name="BridgeName_HowToFix" xml:space="preserve"><value>Cum se rezolvă</value></data>
+  <data name="Stamp_Chosen" xml:space="preserve"><value>Alese</value></data>
+  <data name="Stamp_ChosenPages" xml:space="preserve"><value>Pagini alese</value></data>
+  <data name="Stamp_PagesField" xml:space="preserve"><value>Pagini</value></data>
+  <data name="Stamp_PagesHint" xml:space="preserve"><value>De exemplu: 1, 3, 5-7</value></data>
+  <data name="Stamp_PagesInvalid" xml:space="preserve"><value>Scrie paginile ca 1, 3, 5-7. Documentul are {0} pagini.</value></data>
+  <data name="File_StampPages" xml:space="preserve"><value>Ștampilă: paginile {0}</value></data>
+  <data name="Stamp_Reason" xml:space="preserve"><value>Motiv</value></data>
+  <data name="Reason_Standard" xml:space="preserve"><value>Semnătură MoldSign</value></data>
+  <data name="Reason_Approved" xml:space="preserve"><value>Aprobat</value></data>
+  <data name="Reason_Endorsed" xml:space="preserve"><value>Avizat</value></data>
+  <data name="Reason_Custom" xml:space="preserve"><value>Alt motiv…</value></data>
+  <data name="Reason_CustomField" xml:space="preserve"><value>Motivul semnării</value></data>
+  <data name="Reason_Setting" xml:space="preserve"><value>Motivul semnăturii</value></data>
+  <data name="Reason_SettingDetail" xml:space="preserve"><value>Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard.</value></data>
+  <data name="Stamp_Picture" xml:space="preserve"><value>Imagine</value></data>
+  <data name="Stamp_PictureArms" xml:space="preserve"><value>Stema Republicii Moldova</value></data>
+  <data name="Stamp_PictureNone" xml:space="preserve"><value>Fără imagine</value></data>
+  <data name="Stamp_PictureFile" xml:space="preserve"><value>Fișier SVG</value></data>
+  <data name="Stamp_PictureChoose" xml:space="preserve"><value>Alege fișierul…</value></data>
+  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.</value></data>
+  <data name="Stamp_AppLine" xml:space="preserve"><value>Rândul „Semnat cu eSemnBun”</value></data>
+  <data name="Error_PdfEncrypted" xml:space="preserve"><value>PDF-ul este protejat cu parolă sau restricții</value></data>
+  <data name="Error_PdfEncryptedRecovery" xml:space="preserve"><value>Elimină protecția, apoi semnează din nou.</value></data>
+  <data name="Error_PdfDamaged" xml:space="preserve"><value>PDF-ul este deteriorat sau are o structură neacceptată</value></data>
+  <data name="Error_PdfDamagedRecovery" xml:space="preserve"><value>Deschide-l, salvează-l din nou ca PDF și încearcă iar.</value></data>
+  <data name="Error_StampPicture" xml:space="preserve"><value>Imaginea ștampilei nu poate fi folosită</value></data>
+  <data name="Error_StampPictureRecovery" xml:space="preserve"><value>Alege alt fișier SVG sau stema.</value></data>
+  <data name="Error_SignFailed" xml:space="preserve"><value>Documentul nu a putut fi semnat</value></data>
+  <data name="Diag_Title" xml:space="preserve"><value>Diagnosticare</value></data>
+  <data name="Diag_Log" xml:space="preserve"><value>Jurnal de diagnosticare</value></data>
+  <data name="Diag_LogDetail" xml:space="preserve"><value>Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.</value></data>
+  <data name="Diag_Share" xml:space="preserve"><value>Trimite jurnalul…</value></data>
+  <data name="Diag_Save" xml:space="preserve"><value>Salvează jurnalul…</value></data>
+  <data name="Diag_Delete" xml:space="preserve"><value>Șterge jurnalul</value></data>
+  <data name="Diag_Empty" xml:space="preserve"><value>Jurnalul este gol.</value></data>
+  <data name="Diag_Probe" xml:space="preserve"><value>Raport despre dispozitiv…</value></data>
+  <data name="Diag_ProbeTitle" xml:space="preserve"><value>Raport despre dispozitiv</value></data>
+  <data name="Diag_ProbeDetail" xml:space="preserve"><value>Pentru cei care ne ajută să adăugăm tokenuri USB (Feitian ePass2003, SafeNet): citește tipul dispozitivului din cititor și aranjarea fișierelor lui, doar cu comenzi de citire. Nu cere PIN și nu schimbă nimic pe dispozitiv. Numele și numerele de serie sunt ascunse. Citește raportul înainte să-l trimiți.</value></data>
+  <data name="Diag_ProbeRun" xml:space="preserve"><value>Citește dispozitivul</value></data>
+  <data name="Diag_ProbeNone" xml:space="preserve"><value>Conectează cititorul cu dispozitivul și încearcă din nou.</value></data>
+  <data name="Diag_ProbeShare" xml:space="preserve"><value>Trimite raportul…</value></data>
+  <data name="Diag_ProbeSave" xml:space="preserve"><value>Salvează raportul…</value></data>
+  <data name="Diag_Copy" xml:space="preserve"><value>Copiază</value></data>
+  <data name="Diag_SaveFailed" xml:space="preserve"><value>Fișierul nu a putut fi salvat. Alege alt dosar și încearcă din nou.</value></data>
 </root>

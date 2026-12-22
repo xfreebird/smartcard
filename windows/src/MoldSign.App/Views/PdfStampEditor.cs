@@ -10,12 +10,17 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media.Imaging;
 using MoldSign.App.Services;
 using MoldSign.Core;
+using MoldSign.Desktop;
 using Windows.Data.Pdf;
 using Windows.Storage.Streams;
 
 namespace MoldSign.App.Views;
 
-/// <summary>Native PDF preview. Placement is saved on the queued document, never on its source file.</summary>
+/// <summary>
+/// Native PDF preview. Placement is saved on the queued document, never on its source file. The pages that show the
+/// stamp, the reason, the picture and the app's line are chosen here (spec/pdf/visible-signature.md, "Reason, pages,
+/// picture"); the stamp on the page is the one the signing code draws (<see cref="PdfStampPlacement.Preview"/>).
+/// </summary>
 internal static class PdfStampEditor
 {
     [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
@@ -26,11 +31,43 @@ internal static class PdfStampEditor
     {
         var appLanguage = Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride;
         if (string.IsNullOrEmpty(appLanguage)) appLanguage = Microsoft.Windows.Globalization.ApplicationLanguages.Languages.FirstOrDefault() ?? "ro";
-        var placement = (row.Stamp ?? new PdfStampPlacement()) with { Language = PdfStampText.FromLocale(appLanguage) };
-        var enabled = new ToggleSwitch { Header = Loc.Get("Stamp_Visible"), IsOn = !previewOnly, Visibility = previewOnly ? Visibility.Collapsed : Visibility.Visible };
+        var services = App.Current.Services;
+        var stamps = services.Stamps;
+        // A new stamp starts from the last choices; one that is edited keeps its own. A website's document is signed
+        // with the standard reason unless the person names another here.
+        var placement = (row.Stamp ?? stamps.NewStamp(website: requester is not null)) with { Language = PdfStampText.FromLocale(appLanguage) };
+        var selection = StampPageSelection.From(placement);
+        var pageCount = 0; var syncing = false; var closed = false;
+        // The SVG file of this stamp, or the one chosen while the editor is open: offered again without the picker.
+        var ownPicture = placement.Emblem is { Kind: PdfStampEmblemKind.Svg } own ? own.SvgData.ToArray() : null;
+        var enabled = new ToggleSwitch { Header = Loc.Get("Stamp_Visible"), IsOn = !previewOnly, Visibility = previewOnly ? Visibility.Collapsed : Visibility.Visible,
+            OnContent = Loc.Get("toggle_on"), OffContent = Loc.Get("toggle_off") };
         var queue = new CheckBox { Content = Loc.Get("Stamp_Queue") };
-        var all = new RadioButton { Content = Loc.Get("Stamp_AllPages"), GroupName="StampScope", IsChecked = placement.AllPages };
-        var selected = new RadioButton { Content=Loc.Get("Stamp_SelectedPage"), GroupName="StampScope", IsChecked = !placement.AllPages };
+        var selected = new RadioButton { Content=Loc.Get("Stamp_SelectedPage"), GroupName="StampScope", IsChecked = selection.Scope == StampScope.SelectedPage };
+        var all = new RadioButton { Content = Loc.Get("Stamp_AllPages"), GroupName="StampScope", IsChecked = selection.Scope == StampScope.AllPages };
+        var chosen = new RadioButton { Content = Loc.Get("Stamp_ChosenPages"), GroupName="StampScope", IsChecked = selection.Scope == StampScope.ChosenPages };
+        var pages = new TextBox { Header = Loc.Get("Stamp_PagesField"), PlaceholderText = Loc.Get("Stamp_PagesHint"), Text = selection.PagesText, HorizontalAlignment = HorizontalAlignment.Stretch };
+        // Resolved in the editor's visual tree, as the groups below are.
+        TextBlock Warning(string automationId) {
+            var warning = (TextBlock)XamlReader.Load("""
+                <TextBlock xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TextWrapping="Wrap"
+                           Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                """);
+            AutomationProperties.SetAutomationId(warning, automationId);
+            AutomationProperties.SetLiveSetting(warning, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+            return warning;
+        }
+        var pagesInvalid = Warning("StampPagesInvalid");
+        var reason = new SignatureReasonPicker(placement.Reason, Loc.Get("Stamp_Reason"), "StampReason");
+        var picture = new ComboBox { Header = Loc.Get("Stamp_Picture"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var key in (string[])["Stamp_PictureArms", "Stamp_PictureNone", "Stamp_PictureFile"]) picture.Items.Add(Loc.Get(key));
+        var choose = new Button { Content = Loc.Get("Stamp_PictureChoose") };
+        var pictureInvalid = Warning("StampPictureInvalid");
+        pictureInvalid.Text = Loc.Get("Stamp_PictureInvalid");
+        var appLine = new ToggleSwitch { Header = Loc.Get("Stamp_AppLine"), IsOn = placement.ShowsAppName, OnContent = Loc.Get("toggle_on"), OffContent = Loc.Get("toggle_off") };
+        foreach (var (control, automationId) in new (FrameworkElement, string)[] { (enabled, "StampVisible"), (selected, "StampScopeSelected"), (all, "StampScopeAll"),
+            (chosen, "StampScopeChosen"), (pages, "StampPages"), (picture, "StampPicture"), (choose, "StampPictureChoose"), (appLine, "StampAppLine"), (queue, "StampQueue") })
+            AutomationProperties.SetAutomationId(control, automationId);
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var previewColumn = new StackPanel { Spacing=16, Padding=new Thickness(16) };
         var pageScroll = new ScrollViewer { Content=previewColumn, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
@@ -50,11 +87,14 @@ internal static class PdfStampEditor
         options.Children.Add(Group(enabled,new TextBlock { Text=Path.GetFileName(row.Path), TextWrapping=TextWrapping.Wrap, Opacity=.65 }));
         var scope=new StackPanel { Spacing=12 };
         scope.Children.Add(new TextBlock { Text=Loc.Get("Stamp_Scope") });
-        scope.Children.Add(selected); scope.Children.Add(all);
+        scope.Children.Add(selected); scope.Children.Add(all); scope.Children.Add(chosen);
+        scope.Children.Add(pages); scope.Children.Add(pagesInvalid);
         if (onBatch is not null) scope.Children.Add(queue);
         if (!previewOnly)
         {
             options.Children.Add(Group(scope));
+            options.Children.Add(Group(reason.Kind, reason.OwnWords));
+            options.Children.Add(Group(picture, choose, pictureInvalid, appLine));
             options.Children.Add(new TextBlock { Text=Loc.Get("Stamp_MoveHint"), TextWrapping=TextWrapping.Wrap, Opacity=.65 });
         }
         if (requester is not null) options.Children.Add(new TextBlock { Text=requester, TextWrapping=TextWrapping.Wrap });
@@ -95,8 +135,37 @@ internal static class PdfStampEditor
             editorPresenter.IsAlwaysOnTop=ownerPresenter.IsAlwaysOnTop;
         cancel.Click += (_,_) => editor.Close();
         apply.Click += (_,_) => { completion.TrySetResult(true); editor.Close(); };
-        editor.Closed += (_,_) => completion.TrySetResult(false);
+        editor.Closed += (_,_) => { closed = true; completion.TrySetResult(false); };
         PdfDocument? document = null; InMemoryRandomAccessStream? source = null; var rendering = false; var resizing = false;
+        static async Task<InMemoryRandomAccessStream> StreamOf(byte[] bytes) {
+            var stream = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(stream.GetOutputStreamAt(0))) { writer.WriteBytes(bytes); await writer.StoreAsync(); await writer.FlushAsync(); }
+            stream.Seek(0);
+            return stream;
+        }
+        // The stamp as it will be signed: the one-page PDF of the signing code, drawn over every page that shows it.
+        var stampImages=new List<Image>(); BitmapImage? stampBitmap = null; var look = 0;
+        async Task LookAsync() {
+            var version = ++look; var drawn = placement; var holder = AppState.Current.Certificate?.CommonName ?? "";
+            BitmapImage? bitmap = null;
+            try {
+                var pdf = await Task.Run(() => drawn.Preview(holder));
+                using var data = await StreamOf(pdf);
+                var stampDocument = await PdfDocument.LoadFromStreamAsync(data);
+                using var stampPage = stampDocument.GetPage(0);
+                using var rendered = new InMemoryRandomAccessStream();
+                // Four pixels per point, transparent where the stamp is.
+                await stampPage.RenderToStreamAsync(rendered, new PdfPageRenderOptions { DestinationWidth=960, DestinationHeight=384, BackgroundColor=Colors.Transparent });
+                bitmap = new BitmapImage(); await bitmap.SetSourceAsync(rendered);
+            }
+            // A picture or a name the stamp cannot draw: signing says so; the box stays to show the position.
+            catch (CardException) { bitmap = null; }
+            catch (Exception e) { AppLog.Error(e); bitmap = null; }
+            if (version != look || closed) return;
+            stampBitmap = bitmap;
+            foreach (var image in stampImages) image.Source = stampBitmap;
+        }
+        void Look() => _ = LookAsync();
         var overlays=new List<Action>();
         var pageLayouts=new List<Action>();
         void LayoutPages() {
@@ -106,8 +175,54 @@ internal static class PdfStampEditor
         pageScroll.SizeChanged += (_,_) => LayoutPages();
         void Overlay() {
             foreach (var refresh in overlays) refresh();
-            apply.IsEnabled = !enabled.IsOn || document is not null && !rendering && string.IsNullOrEmpty(error.Text);
-            all.IsEnabled=selected.IsEnabled=enabled.IsOn;
+            var listed = selection.Scope == StampScope.ChosenPages;
+            var valid = selection.IsValid(pageCount);
+            apply.IsEnabled = !enabled.IsOn || document is not null && !rendering && string.IsNullOrEmpty(error.Text) && valid;
+            // The options describe a stamp of this document: they wait for its pages.
+            var editable = enabled.IsOn && document is not null;
+            all.IsEnabled=selected.IsEnabled=chosen.IsEnabled=pages.IsEnabled=picture.IsEnabled=choose.IsEnabled=appLine.IsEnabled=editable;
+            reason.IsEnabled=editable;
+            pages.Visibility = listed ? Visibility.Visible : Visibility.Collapsed;
+            pagesInvalid.Visibility = listed && document is not null && !valid ? Visibility.Visible : Visibility.Collapsed;
+            choose.Visibility = placement.Emblem?.Kind == PdfStampEmblemKind.Svg ? Visibility.Visible : Visibility.Collapsed;
+        }
+        // The controls follow the selection; their own events are ignored meanwhile.
+        void ShowScope() {
+            syncing = true;
+            selected.IsChecked = selection.Scope == StampScope.SelectedPage; all.IsChecked = selection.Scope == StampScope.AllPages;
+            chosen.IsChecked = selection.Scope == StampScope.ChosenPages;
+            if (pages.Text != selection.PagesText) pages.Text = selection.PagesText;
+            syncing = false;
+        }
+        void Choose(StampScope scope) {
+            if (syncing) return;
+            selection = selection.Choosing(scope, placement.Page, pageCount); ShowScope(); Overlay();
+        }
+        // Working on a page that a list does not name adds it to the list.
+        void Focus(int page) {
+            var focused = selection.Focusing(page, pageCount);
+            if (focused == selection) return;
+            selection = focused; ShowScope();
+        }
+        void ShowPicture() {
+            syncing = true;
+            picture.SelectedIndex = (placement.Emblem ?? PdfStampEmblem.CoatOfArms).Kind switch { PdfStampEmblemKind.None => 1, PdfStampEmblemKind.Svg => 2, _ => 0 };
+            syncing = false;
+        }
+        async Task ChoosePictureAsync() {
+            string? file = null;
+            try { file = await WindowHelpers.PickFileAsync(editor.AppWindow.Id, ".svg"); }
+            catch (Exception e) when (e is COMException or InvalidOperationException) { AppLog.Error(e); }
+            if (closed) return;
+            if (file is not null) {
+                // Measured before it is read; a drawing the stamp cannot show is refused here, not at signing.
+                var svg = await Task.Run(() => StampPreferences.ReadPicture(file));
+                if (closed) return;
+                pictureInvalid.Visibility = svg is null ? Visibility.Visible : Visibility.Collapsed;
+                if (svg is not null) { ownPicture = svg; placement = placement with { Emblem = PdfStampEmblem.Svg(svg) }; Look(); }
+            }
+            // Cancelled or refused: the picture stays the one it was.
+            ShowPicture(); Overlay();
         }
         async Task RenderAsync() {
             if (document is null) return;
@@ -117,23 +232,10 @@ internal static class PdfStampEditor
                 using var page=document.GetPage((uint)index);
         var preview = new Canvas { Width = 500, Height = 480, Background = new SolidColorBrush(Colors.White) };
         var image = new Image(); preview.Children.Add(image);
-        var artwork = new StackPanel { Spacing = 0 };
-        var ink = new SolidColorBrush(Colors.Black);
-        var lines = (placement.Language ?? PdfStampText.CurrentLanguage).Lines(AppState.Current.Certificate?.CommonName ?? "", DateTimeOffset.Now);
-        TextBlock StampLine(int index, double maximumWidth)
-        {
-            var line = new TextBlock { Text = lines[index], FontFamily = new FontFamily("Times New Roman"), FontSize = index == 5 ? 7 : 13, Foreground = ink };
-            line.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (line.DesiredSize.Width > maximumWidth) line.FontSize *= maximumWidth / line.DesiredSize.Width;
-            return line;
-        }
-        for (var line = 0; line < 4; line++) artwork.Children.Add(StampLine(line, 228));
-        artwork.Children.Add(new Border { BorderBrush = new SolidColorBrush(Colors.Gray), BorderThickness = new Thickness(.5), Padding = new Thickness(5, 1, 5, 1), Width = 175, HorizontalAlignment = HorizontalAlignment.Left,
-            Child = StampLine(4, 164) });
-        artwork.Children.Add(StampLine(5, 228));
-        artwork.Width = 240;
+        var artwork = new Image { Stretch = Stretch.Fill, Source = stampBitmap };
+        stampImages.Add(artwork);
         var stamp = new Border { BorderBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], BorderThickness = new Thickness(1),
-            Child = new Viewbox { Child = artwork, Stretch = Stretch.Fill } };
+            Child = artwork };
         preview.Children.Add(stamp);
         var handles = new List<Thumb>();
                 var pageRatio=page.Size.Width/page.Size.Height;
@@ -152,7 +254,7 @@ internal static class PdfStampEditor
                 var badge=new TextBlock { HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,8,0,0) };
                 var card=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center }; card.Children.Add(preview); card.Children.Add(badge); previewColumn.Children.Add(card);
                 overlays.Add(() => {
-                    var visible=enabled.IsOn && (all.IsChecked==true || placement.Page==index);
+                    var visible=enabled.IsOn && selection.Shows(index, placement.Page, pageCount);
                     stamp.Visibility=visible ? Visibility.Visible : Visibility.Collapsed;
                     stamp.Width=preview.Width*placement.Width; stamp.Height=preview.Height*placement.Height;
                     Canvas.SetLeft(stamp,preview.Width*placement.X); Canvas.SetTop(stamp,preview.Height*placement.Y);
@@ -167,7 +269,7 @@ internal static class PdfStampEditor
         {
             if (!enabled.IsOn || rendering || resizing || preview.Width <= 0) return;
             placement = placement with { Page=index, X = Math.Clamp(point.X / preview.Width - placement.Width / 2, 0, 1 - placement.Width),
-                Y = Math.Clamp(point.Y / preview.Height - placement.Height / 2, 0, 1 - placement.Height) }; Overlay();
+                Y = Math.Clamp(point.Y / preview.Height - placement.Height / 2, 0, 1 - placement.Height) }; Focus(index); Overlay();
         }
         preview.PointerPressed += (_, e) => { if (e.OriginalSource is Thumb) return; preview.CapturePointer(e.Pointer); Move(e.GetCurrentPoint(preview).Position); };
         preview.PointerMoved += (_, e) => { if (e.GetCurrentPoint(preview).Properties.IsLeftButtonPressed) Move(e.GetCurrentPoint(preview).Position); };
@@ -177,7 +279,7 @@ internal static class PdfStampEditor
             var cornerIndex = corner; var start = placement; double dx=0,dy=0;
             var handle = new Thumb { Width=16, Height=16, Background=(Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], BorderBrush=new SolidColorBrush(Colors.White), BorderThickness=new Thickness(2) };
             AutomationProperties.SetName(handle, Loc.Get("Stamp_Size"));
-            handle.DragStarted += (_, _) => { resizing=true; placement=placement with { Page=index }; start=placement; dx=0; dy=0; };
+            handle.DragStarted += (_, _) => { resizing=true; placement=placement with { Page=index }; Focus(index); start=placement; dx=0; dy=0; };
             handle.DragCompleted += (_, _) => resizing=false;
             handle.DragDelta += (_, e) => { dx+=e.HorizontalChange/preview.Width; dy+=e.VerticalChange/preview.Height; placement=start.Resized(cornerIndex,dx,dy); Overlay(); };
             handle.KeyDown += (_, e) => {
@@ -191,16 +293,41 @@ internal static class PdfStampEditor
             rendering=false; Overlay();
         }
         enabled.Toggled += (_,_) => Overlay();
-        all.Checked += (_,_) => Overlay(); all.Unchecked += (_,_) => Overlay();
+        selected.Checked += (_,_) => Choose(StampScope.SelectedPage);
+        all.Checked += (_,_) => Choose(StampScope.AllPages);
+        chosen.Checked += (_,_) => Choose(StampScope.ChosenPages);
+        pages.TextChanged += (_,_) => { if (syncing || pages.Text == selection.PagesText) return; selection = selection with { PagesText = pages.Text }; Overlay(); };
+        reason.Changed += value => { placement = placement with { Reason = value }; Look(); };
+        picture.SelectionChanged += async (_,_) => {
+            if (syncing) return;
+            pictureInvalid.Visibility = Visibility.Collapsed;
+            switch (picture.SelectedIndex) {
+                case 1: placement = placement with { Emblem = PdfStampEmblem.None }; break;
+                case 2:
+                    // The file chosen last is offered again; without one the person chooses now.
+                    var saved = ownPicture ?? await Task.Run(() => stamps.PictureFile);
+                    if (closed) return;
+                    if (saved is null) { await ChoosePictureAsync(); return; }
+                    placement = placement with { Emblem = PdfStampEmblem.Svg(saved) };
+                    break;
+                default: placement = placement with { Emblem = PdfStampEmblem.CoatOfArms }; break;
+            }
+            Look(); Overlay();
+        };
+        choose.Click += async (_,_) => { pictureInvalid.Visibility = Visibility.Collapsed; await ChoosePictureAsync(); };
+        appLine.Toggled += (_,_) => { if (placement.ShowsAppName == appLine.IsOn) return; placement = placement with { ShowsAppName = appLine.IsOn }; Look(); };
+        ShowPicture(); Overlay();
+        if (!previewOnly) Look();
         try {
                 var bytes = await File.ReadAllBytesAsync(row.Path, cancellationToken);
                 placement = placement with { DocumentSHA256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) };
                 // Preview the same private bytes bound to the placement, including provider-backed files.
-                source = new InMemoryRandomAccessStream();
-                using (var writer = new DataWriter(source.GetOutputStreamAt(0))) { writer.WriteBytes(bytes); await writer.StoreAsync(); await writer.FlushAsync(); }
-                source.Seek(0); document = await PdfDocument.LoadFromStreamAsync(source); await RenderAsync();
+                source = await StreamOf(bytes);
+                document = await PdfDocument.LoadFromStreamAsync(source); pageCount = (int)document.PageCount;
+                pagesInvalid.Text = Loc.Format("Stamp_PagesInvalid", pageCount);
+                await RenderAsync();
             }
-        catch (Exception e) { rendering=false; error.Text = e.Message; Overlay(); }
+        catch (Exception e) { rendering=false; error.Text = e.Message; services.Diagnostics.ShownError(e); Overlay(); }
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -211,7 +338,16 @@ internal static class PdfStampEditor
             cancellationToken.ThrowIfCancellationRequested();
             if (applied)
             {
-                row.Stamp = enabled.IsOn ? placement with { AllPages = all.IsChecked == true } : null;
+                // Apply waits for a list that can be used, so a stamp that is on always has its pages.
+                var stamp = enabled.IsOn ? selection.Apply(placement, pageCount) : null;
+                if (enabled.IsOn && stamp is null) return false;
+                row.Stamp = stamp;
+                if (stamp is not null)
+                {
+                    // The reason, the picture and the app's line are offered next time.
+                    stamps.Remember(stamp);
+                    services.Settings.Save();
+                }
                 if (queue.IsChecked == true) onBatch?.Invoke(row.Stamp);
             }
             return applied;

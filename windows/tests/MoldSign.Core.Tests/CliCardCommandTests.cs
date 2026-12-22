@@ -4,6 +4,7 @@ using MoldSign.Cli;
 namespace MoldSign.Core.Tests;
 
 /// <summary>spec/cli.md card commands (cert, sign-hex) end to end over the SM card simulator: output, PIN order, exit codes.</summary>
+[Collection("card statics")]
 public class CliCardCommandTests
 {
     private static readonly byte[] s_certificate = IdentityGuardTests.TestCertificate("CN=ION POPESCU, SN=POPESCU, G=ION, C=MD");
@@ -184,6 +185,45 @@ public class CliCardCommandTests
             Assert.Equal("", output);
             Assert.StartsWith("error: ", error);
         }
+    }
+
+    /// <summary>A device that knows none of the files and applications the probe asks for.</summary>
+    private sealed class UnknownDevice : ICardAccess, ICardTransport
+    {
+        public List<byte[]> Commands { get; } = [];
+        public string ReaderName => "ACME Reader (1234) 00";
+        public IReadOnlyList<SmartCardReaderInfo> ListReaders() => [new(ReaderName, true)];
+        public ICardTransport Connect(string? readerName) => this;
+        public byte[] Transmit(byte[] apdu) { Commands.Add(apdu); return [0x6A, 0x82]; }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void Probe_reports_the_device_without_authentication_or_pin_and_saves_the_report()
+    {
+        var device = new UnknownDevice();
+        var (code, output, error) = Run(["probe"], device, prompt: _ => throw new InvalidOperationException("no PIN is asked for"));
+
+        Assert.Equal(0, code);
+        Assert.Equal("", error);
+        Assert.StartsWith("app esemnbun-cli\nreader ACME-Reader--1234--00\neSemnBun device probe 1\natr -\nfamily -\n", output.ReplaceLineEndings("\n"));
+        Assert.EndsWith("power-cycle no\n", output.ReplaceLineEndings("\n"));
+        Assert.NotEmpty(device.Commands);
+        Assert.All(device.Commands, command => Assert.True(DeviceProbe.Allows(command), Hex.Encode(command)));
+
+        var directory = Directory.CreateTempSubdirectory("esemnbun-cli-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "report.txt");
+            var log = Path.Combine(directory.FullName, "log.jsonl");
+            var (saved, text, _) = Run(["probe", "--out", path, "--diagnostic-log", log], new UnknownDevice());
+            Assert.Equal(0, saved);
+            Assert.Contains($"Saved: {path}", text);
+            Assert.Equal(output.ReplaceLineEndings("\n"), File.ReadAllText(path));
+            Assert.Contains("\"e\":\"log.start\",\"schema\":1,\"app\":\"esemnbun-cli\"", File.ReadAllText(log));
+            Assert.False(DiagnosticLog.Shared.IsEnabled);
+        }
+        finally { directory.Delete(true); }
     }
 
     private static (int Code, string Out, string Err) Run(string[] args, ICardAccess cards, string stdin = "",

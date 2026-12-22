@@ -114,7 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         AppUpdateChecker.shared.start()
         #endif
         observeWindows()
-        if ShortcutNavigation.shared.request != nil || ProcessInfo.processInfo.arguments.contains("--show-main-window") {
+        if ShortcutNavigation.shared.request != nil || ProcessInfo.processInfo.arguments.contains("--show-main-window")
+            || settingShowsMainWindowAtLaunch {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(250))
                 NotificationCenter.default.post(name: .showMainWindow, object: nil)
@@ -126,6 +127,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             showDesignPreviews()
         }
         #endif
+    }
+
+    /// Settings › General › "Show the window when the app starts": a plain start asks for the window like the
+    /// insertion helper's `--show-main-window`. The first run's window already comes with the scene.
+    private var settingShowsMainWindowAtLaunch: Bool {
+        let defaults = AppPreferencesStore.defaults
+        let key = LaunchWindowPolicy.showsAtLaunchKey
+        let firstRun = WindowPresentation.shared.presentsMainWindowAtLaunch
+        let shows = LaunchWindowPolicy.showsMainWindow(
+            firstRun: firstRun,
+            showsAtLaunch: defaults.object(forKey: key) == nil ? LaunchWindowPolicy.showsAtLaunchDefault
+                : defaults.bool(forKey: key),
+            atSignIn: launchedAtSignIn)
+        return shows && !firstRun
+    }
+
+    /// The sign-in item's start ("Start at sign-in") says so in its open event, which AppKit keeps current
+    /// only while it delivers `applicationDidFinishLaunching`.
+    private var launchedAtSignIn: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     #if DEBUG
@@ -175,7 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     // MARK: Dock / Cmd-Tab presence
 
     /// A menu-bar agent (LSUIElement) has no Dock icon and is missing from Cmd-Tab. While the main window or Settings
-    /// is open the app becomes a regular app; when the last such window closes it goes back to the menu bar only.
+    /// is open or miniaturized the app becomes a regular app; when the last such window closes it goes back to the
+    /// menu bar only (`DockPresencePolicy`).
     private func observeWindows() {
         // occlusion changes whenever a window is ordered in or out, even if it never becomes key
         let names = [NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification,
@@ -192,13 +216,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     private func updateActivationPolicy(closing: NSWindow?) {
-        let hasAppWindow = NSApp.windows.contains { window in
-            window !== closing && (window.isVisible || window.isMiniaturized) && window.canBecomeMain
-                && window.styleMask.contains(.titled) && !(window is NSPanel)
-                && !window.className.contains("MenuBarExtra")
+        let windows = NSApp.windows.map { window in
+            AppWindowState(isOrderedIn: window.isVisible, isMiniaturized: window.isMiniaturized,
+                           canBecomeMain: window.canBecomeMain,
+                           isStandardWindow: window.styleMask.contains(.titled) && !(window is NSPanel)
+                               && !window.className.contains("MenuBarExtra"),
+                           isClosing: window === closing)
         }
-        let policy: NSApplication.ActivationPolicy =
-            hasAppWindow || WindowPresentation.shared.hasPendingRequest ? .regular : .accessory
+        let presence = DockPresencePolicy.presence(windows: windows,
+                                                   pendingRequest: WindowPresentation.shared.hasPendingRequest)
+        let policy: NSApplication.ActivationPolicy = presence == .dock ? .regular : .accessory
         guard NSApp.activationPolicy() != policy else { return }
         NSApp.setActivationPolicy(policy)
         if policy == .regular { NSApp.activate() }

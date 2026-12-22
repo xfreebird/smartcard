@@ -50,6 +50,15 @@ interface SigningService {
         requester: String? = null, reader: String? = null, expectedCertificateSha1: String? = null): SignResult =
         throw CardError.Format("Visible signatures are not supported by this signer")
 
+    /**
+     * [signPdf] or, with a [placement], [signPdfVisible], with the [reason] written to the signature and shown on
+     * the stamp; a stamp that names its own reason overrides it. A service that knows no reasons writes the standard one.
+     */
+    fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement? = null,
+        requester: String? = null, reader: String? = null, expectedCertificateSha1: String? = null): SignResult =
+        if (placement == null) signPdf(input, consent, requester, reader, expectedCertificateSha1)
+        else signPdfVisible(input, consent, placement, requester, reader, expectedCertificateSha1)
+
     fun signXades(
         files: List<Document>,
         level: XadesLevel,
@@ -93,6 +102,12 @@ interface SigningService {
     ): RawSignature
 
     fun verify(file: Document, detachedDocuments: List<Document> = emptyList()): List<ValidationReport>
+
+    /**
+     * The read-only report about the device in [reader] (spec/diagnostics.md §2), serialized with every other
+     * card call. No authentication and no PIN: only what [DeviceProbe.allows] knows is sent.
+     */
+    fun probeDevice(reader: String? = null): String = throw CardError.NoReader()
 }
 
 class CardSigningService(
@@ -119,6 +134,12 @@ class CardSigningService(
     override fun decryptFile(envelope: ByteArray, identity: md.moldsign.core.protection.CardEncryptionIdentity, pin: CharArray, reader: String?) =
         withCard(reader) { md.moldsign.core.protection.CardFileProtection.decrypt(it,envelope,identity,pin) }
 
+    override fun probeDevice(reader: String?): String = CARD_LOCK.withLock {
+        transports.open(reader).use { transport ->
+            "reader " + DiagnosticLog.readerCode(transport.readerName) + "\n" + DeviceProbe.run(transport)
+        }
+    }
+
     override fun certificate(reader: String?): CertificateSummary = withCard(reader) { card ->
         card.selectMF()
         card.selectGenericADF()
@@ -138,13 +159,18 @@ class CardSigningService(
         requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult =
         signPdfInternal(input, consent, requester, reader, expectedCertificateSha1, placement)
 
+    override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+        requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult =
+        signPdfInternal(input, consent, requester, reader, expectedCertificateSha1, placement, reason)
+
     private fun signPdfInternal(input: Document, consent: Consent, requester: String?, reader: String?,
-        expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult = withCard(reader) { card ->
+        expectedCertificateSha1: String?, placement: PdfStampPlacement?, reason: PdfSignatureReason? = null): SignResult = withCard(reader) { card ->
         val certDer = readCertificate(card, expectedCertificateSha1)
         val summary = CertificateSummary.parse(certDer)
         val request = ConsentRequest(requester, listOf(input.name), FORMAT_PADES_T, summary)
         val raw = cardSigner(card, request, consent)
-        val signed = if (placement == null) pades.sign(input.bytes, certDer, chainDer, raw)
+        val signed = if (reason != null) pades.sign(input.bytes, certDer, chainDer, raw, reason, placement)
+            else if (placement == null) pades.sign(input.bytes, certDer, chainDer, raw)
             else pades.signVisible(input.bytes, certDer, chainDer, raw, placement)
         step(SigningStep.Done)
         SignResult(signed, summary, FORMAT_PADES_T)
@@ -191,14 +217,24 @@ class CardSigningService(
 
     private fun <T> withCard(reader: String?, block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
         step(SigningStep.Connecting)
+        val diagnostics = DiagnosticLog.shared
+        val started = System.nanoTime()
+        fun elapsed() = DiagnosticValue.int((System.nanoTime() - started) / 1_000_000)
         try {
             transports.open(reader).use { transport ->
+                if (diagnostics.isEnabled) {
+                    diagnostics.record("card.session", "reader" to DiagnosticValue.code(DiagnosticLog.readerCode(transport.readerName)),
+                        "atr" to DiagnosticValue.hex(transport.answerToReset() ?: ByteArray(0)))
+                }
                 if (experimentalTokens()) TokenRecognizer.family(transport.answerToReset())?.let { throw UnsupportedTokenException(it) }
                 val card = CosmoXCard(transport, log)
                 step(SigningStep.Authenticating)
                 card.authenticate()
                 block(card)
-            }
+            }.also { diagnostics.record("card.session.done", "ms" to elapsed()) }
+        } catch (error: Exception) {
+            diagnostics.record("card.session.failed", "error" to DiagnosticValue.code(DiagnosticLog.codeFor(error)), "ms" to elapsed())
+            throw error
         } finally {
             if (progressFlow.value != SigningStep.Done) step(SigningStep.Idle)
         }

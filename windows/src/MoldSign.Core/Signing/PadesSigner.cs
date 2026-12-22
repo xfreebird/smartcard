@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace MoldSign.Core;
 
 /// <summary>
 /// PAdES-B-T signer: detached CMS (signingCertificateV2!) + iText-style incremental update, RFC 3161
-/// token from MDQTSA (docs/02-pades-signing.md). Port target: <c>apple/Sources/MoldSignKit/Signing.swift</c>.
+/// token from MDQTSA (docs/02-pades-signing.md). The file is read through <see cref="PdfStructure"/> and the
+/// update written by <see cref="PdfIncrement"/>, as in Swift <c>Formats/Signing.swift</c>.
 /// </summary>
 public sealed class PadesSigner
 {
@@ -18,136 +18,217 @@ public sealed class PadesSigner
     public TrustServices Trust { get; }
     internal Action<SigningStep>? Progress { get; init; }
 
+    private const int Reserve = 37960;   // same reserve as the MoldSign Java app
+    private const string RangePlaceholder = "/ByteRange [0 0000000000 0000000000 0000000000 ]";
+    private const string ContentsMarker = "/Contents<";
+
     /// <summary>
-    /// Signs <paramref name="pdf"/> (or counter-signs it when it already carries signatures).
+    /// Signs <paramref name="pdf"/> (or counter-signs it when it already carries signatures). The original
+    /// bytes are never changed: one incremental update is appended.
     /// <paramref name="signDigestInfo"/> receives the DigestInfo(SHA-256) of the signed attributes and
     /// returns the card's 512-byte RSA signature; it is where consent + VERIFY happen.
-    /// Mirrors Swift <c>PAdESSigner.signPDF(_:certDER:tsaUnsignedAttr:signBlock:)</c>.
+    /// <paramref name="reason"/> is written to the signature and shown on the stamp; a stamp that names its
+    /// own reason overrides it. Mirrors Swift <c>PAdESSigner.signPDF</c>.
     /// </summary>
-    public byte[] Sign(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo, PdfStampPlacement? placement = null)
+    public byte[] Sign(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo,
+                       PdfStampPlacement? placement = null, PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
         ArgumentNullException.ThrowIfNull(signDigestInfo);
-        if (placement?.DocumentSHA256 is { } expected && !string.Equals(expected, Convert.ToHexString(SHA256.HashData(pdf)), StringComparison.OrdinalIgnoreCase))
-            throw Format("The PDF changed after stamp placement. Open the preview again");
+        placement?.Validate(pdf);
         using var processing = DocumentRegex.BeginProcessing();
         var signingDate = DateTimeOffset.Now;
-        DocumentRegex.CheckLength(pdf.Length);
-        var text = Encoding.Latin1.GetString(pdf);
-        if (!text.StartsWith("%PDF-", StringComparison.Ordinal)) throw Format("Not a PDF");
-        if (DocumentRegex.IsMatch(text, @"/Encrypt\b")) throw Format("Encrypted PDFs are not supported");
-        var end = text.LastIndexOf("%%EOF", StringComparison.Ordinal);
-        var start = text.LastIndexOf("startxref", StringComparison.Ordinal);
-        if (end < 0 || start < 0 || start > end ||
-            !long.TryParse(text[(start + 9)..end].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var previousXref))
-            throw Format("Cannot find the PDF trailer");
-        var roots = DocumentRegex.Matches(text, @"/Root\s+(\d+)\s+0\s+R\b");
-        if (roots.Count == 0) throw Format("No uncompressed PDF root (object streams are not supported)");
-        var root = int.Parse(roots[^1].Groups[1].Value, CultureInfo.InvariantCulture);
-        var catalog = ObjectDictionary(text, root);
-        var objects = DocumentRegex.Matches(text, @"(?<!\d)(\d+)\s+0\s+obj\b");
-        var max = objects.Max(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
-        var declaredSizes = DocumentRegex.Matches(text, @"/Size\s+(\d+)\b");
-        if (declaredSizes.Count > 0)
-            max = Math.Max(max, declaredSizes.Max(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)) - 1);
-        var sig = checked(max + 1);
-        var acro = checked(max + 2);
-        var field = checked(max + 3);
-        var names = DocumentRegex.Matches(text, @"/T\s*\(\s*Signature(\d+)");
-        var next = names.Count == 0 ? 1 : names.Max(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)) + 1;
-        const int reserve = 37960;
-        const string dummy = "/ByteRange [0 0000000000 0000000000 0000000000 ]";
-        var chunks = new List<(int Number, string Body)>();
-        var date = signingDate.UtcDateTime.ToString("'D:'yyyyMMddHHmmss'Z'", CultureInfo.InvariantCulture);
-        chunks.Add((sig, $"<< /Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached {dummy} " +
-            $"/Contents<{new string('0', reserve)}> /M({date}) /Reason(MoldSign Signature) /Location(Moldova) " +
-            "/ContactInfo() /Prop_Build<</App<</Name/>>>> >>"));
-        chunks.Add((field, $"<< /FT/Sig /T(Signature{next}) /Type/Annot /Subtype/Widget /Rect[0 0 0 0] /F 0 /V {sig} 0 R >>"));
-        var existing = DocumentRegex.Match(catalog, @"/AcroForm\s+(\d+)\s+0\s+R\b");
-        string? acroDictionary = null;
-        if (existing.Success)
+        var holder = placement is null ? "" : CertificateSummary.FromDer(certificateDer).CommonName;
+        byte[] result;
+        int hexStart;
+        try
         {
-            acro = int.Parse(existing.Groups[1].Value, CultureInfo.InvariantCulture);
-            acroDictionary = ObjectDictionary(text, acro);
+            (result, hexStart) = Prepare(pdf, placement, reason ?? PdfSignatureReason.Standard, holder, signingDate);
         }
-        else
+        // The readers check what they index; a file that still gets past a check is refused, never half-signed.
+        catch (Exception error) when (error is IndexOutOfRangeException or ArgumentOutOfRangeException or OverflowException)
         {
-            var inline = DocumentRegex.Match(catalog, @"/AcroForm\s*(?=<<)");
-            if (inline.Success)
-            {
-                var at = inline.Index + inline.Length;
-                acroDictionary = ReadDictionary(catalog, at);
-                catalog = catalog[..inline.Index] + $"/AcroForm {acro} 0 R " + catalog[(at + acroDictionary.Length)..];
-            }
-            else if (DocumentRegex.IsMatch(catalog, @"/AcroForm\b"))
-                throw Format("Unsupported AcroForm reference");
+            throw PdfStructure.Damaged();
         }
-        if (acroDictionary is not null)
-        {
-            acroDictionary = StampPdf.AppendSignatureField(text, acroDictionary, field);
-            var flags = DocumentRegex.Match(acroDictionary, @"/SigFlags\s+(\d+)\b");
-            if (flags.Success)
-                acroDictionary = acroDictionary[..flags.Index] +
-                    FormattableString.Invariant($"/SigFlags {int.Parse(flags.Groups[1].Value, CultureInfo.InvariantCulture) | 3}") +
-                    acroDictionary[(flags.Index + flags.Length)..];
-            else if (!DocumentRegex.IsMatch(acroDictionary, @"/SigFlags\b")) acroDictionary = Insert(acroDictionary, "/SigFlags 3");
-        }
-        else
-        {
-            acroDictionary = $"<< /Fields[{field} 0 R] /SigFlags 3 >>";
-            catalog = Insert(catalog, $"/AcroForm {acro} 0 R");
-        }
-        chunks.Add((acro, acroDictionary));
-        if (!existing.Success)
-        {
-            if (!DocumentRegex.IsMatch(catalog, @"/Extensions\b"))
-                catalog = Insert(catalog, "/Extensions<</ESIC<</BaseVersion/1.7/ExtensionLevel 2>>>>");
-            chunks.Add((root, catalog));
-        }
-        var nextObject = max + 4;
-        if (placement is not null)
-        {
-            var visible = StampPdf.Create(text, catalog, field, sig, nextObject, $"Signature{next}", placement,
-                CertificateSummary.FromDer(certificateDer).CommonName, signingDate);
-            chunks.RemoveAll(c => c.Number == field);
-            chunks.Add((field, visible.Field)); chunks.AddRange(visible.Chunks); nextObject = visible.Next;
-        }
-        var append = new StringBuilder("\n");
-        var offsets = new List<(int Number, long Offset)>();
-        foreach (var (number, body) in chunks)
-        {
-            offsets.Add((number, pdf.LongLength + append.Length));
-            append.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
-        }
-        var xref = pdf.LongLength + append.Length;
-        append.Append("xref\n0 1\n0000000000 65535 f \n");
-        foreach (var (number, offset) in offsets.OrderBy(o => o.Number))
-            append.Append(CultureInfo.InvariantCulture, $"{number} 1\n{offset:D10} 00000 n \n");
-        var ids = DocumentRegex.Matches(text, @"/ID\s*\[\s*<[0-9A-Fa-f]+>\s*<[0-9A-Fa-f]+>\s*\]");
-        var infos = DocumentRegex.Matches(text, @"/Info\s+\d+\s+\d+\s+R\b");
-        append.Append(CultureInfo.InvariantCulture, $"trailer\n<</Size {nextObject} /Root {root} 0 R /Prev {previousXref} ");
-        if (ids.Count > 0) append.Append(ids[^1].Value);
-        if (infos.Count > 0) append.Append(' ').Append(infos[^1].Value);
-        append.Append(CultureInfo.InvariantCulture, $">>\nstartxref\n{xref}\n%%EOF\n");
-        var update = append.ToString();
-        var hexStart = pdf.Length + update.IndexOf("/Contents<", StringComparison.Ordinal) + 10;
-        var hexEnd = hexStart + reserve;
-        var total = pdf.Length + update.Length;
-        var range = FormattableString.Invariant($"/ByteRange [0 {hexStart - 1:D10} {hexEnd + 1:D10} {total - hexEnd - 1:D10} ]");
-        if (range.Length != dummy.Length) throw Format("PDF is too large");
-        update = update.Replace(dummy, range, StringComparison.Ordinal);
-        var result = new byte[total];
-        pdf.CopyTo(result, 0);
-        Encoding.Latin1.GetBytes(update).CopyTo(result, pdf.Length);
+        var hexEnd = hexStart + Reserve;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(result.AsSpan(0, hexStart - 1));
         hash.AppendData(result.AsSpan(hexEnd + 1));
         var cms = BuildCms(hash.GetHashAndReset(), certificateDer, signDigestInfo, signingDate);
         var hex = Convert.ToHexString(cms).ToLowerInvariant();
-        if (hex.Length > reserve) throw Format("CMS exceeds the reserved signature size");
+        if (hex.Length > Reserve) throw Format("CMS too large for placeholder");
         Encoding.ASCII.GetBytes(hex).CopyTo(result, hexStart);
         return result;
+    }
+
+    /// <summary>The file with its update appended and /ByteRange filled in; <c>HexStart</c> is the first hex digit of /Contents.</summary>
+    private static (byte[] Signed, int HexStart) Prepare(byte[] pdf, PdfStampPlacement? placement, PdfSignatureReason reason,
+                                                        string holder, DateTimeOffset signingDate)
+    {
+        var invariant = CultureInfo.InvariantCulture;
+        var document = new PdfStructure(pdf);
+        if (document.IsEncrypted) throw Format(PdfSigningFailure.Encrypted);
+        var root = document.Root();
+        var catalog = document.Catalog();
+        // For a report about a file that would not sign or open: how it is built, never what it holds.
+        DiagnosticLog.Shared.Record("pdf.sign",
+            ("bytes", DiagnosticValue.Int(pdf.Length)), ("xref", DiagnosticValue.Code(document.UsesXRefStream ? "stream" : "table")),
+            ("rebuilt", DiagnosticValue.Bool(document.Rebuilt)), ("before-header", DiagnosticValue.Int(document.Origin)),
+            ("stamp", DiagnosticValue.Bool(placement is not null)));
+
+        var update = new PdfIncrement(document);
+        long sigNum = update.Allocate(), acroNum = update.Allocate(), fieldNum = update.Allocate();
+        var language = placement?.Language ?? PdfStampText.CurrentLanguage;
+        var reasonText = (placement?.Reason ?? reason).Text(language);
+
+        // --- signature dictionary (ByteRange + Contents use fixed-width placeholders) ---
+        // The text the portal accepted, byte for byte; only /Reason can differ, and the standard one does not.
+        var date = signingDate.UtcDateTime.ToString("'D:'yyyyMMddHHmmss'Z'", invariant);
+        var sigDict = $"<< /Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached {RangePlaceholder} " +
+            $"{ContentsMarker}{new string('0', Reserve)}> /M({date}) /Reason{PdfValue.TextString(reasonText).Serialized} /Location(Moldova) " +
+            "/ContactInfo() /Prop_Build<</App<</Name/>>>> >>";
+
+        // --- form: a new one, or the existing one with our field appended (counter-signature) ---
+        var fieldRef = PdfValue.Ref(fieldNum, 0);
+        IReadOnlyList<PdfValue> existingFields = [];
+        PdfDict Extended(PdfDict form)
+        {
+            existingFields = document.Resolve(form["/Fields"]) switch
+            {
+                { ArrayValue: { } items } => items,
+                null or { IsNull: true } => [],
+                _ => throw Format("Cannot resolve AcroForm /Fields safely"),
+            };
+            form = form.With("/Fields", PdfValue.Array([.. existingFields, fieldRef]));
+            var flags = document.Resolve(form["/SigFlags"])?.IntValue ?? 0;
+            return form.With("/SigFlags", PdfValue.Number(flags | 3));
+        }
+        // (object number, body) written after the signature dictionary and the field
+        (long Number, string Body) formObject;
+        string? newForm = null;
+        switch (catalog["/AcroForm"])
+        {
+            case { RefValue: { } reference }:
+                // counter-sign: the catalog keeps pointing at the form, which gets a new version
+                if (document.Object(reference.Number).DictValue is not { } stored) throw Format("AcroForm object not found");
+                formObject = (reference.Number, Extended(stored).Serialized);
+                break;
+            case { DictValue: { } inline }:
+                catalog = catalog.With("/AcroForm", PdfValue.Dict(Extended(inline)));
+                formObject = (root.Number, AddingEsic(catalog).Serialized);
+                break;
+            case null or { IsNull: true }:
+                newForm = string.Create(invariant, $"<</Fields[{fieldNum} 0 R]/SigFlags 3>>");
+                catalog = catalog.With("/AcroForm", PdfValue.Ref(acroNum, 0));
+                formObject = (root.Number, AddingEsic(catalog).Serialized);
+                break;
+            default:
+                throw PdfStructure.Damaged();
+        }
+        var name = string.Create(invariant, $"Signature{HighestSignatureIndex(document, existingFields) + 1}");
+
+        string field;
+        List<(long Number, string Body)> extra = [];
+        if (placement is not null)
+            (field, extra) = StampPdf.Appearance(document, catalog, update, fieldNum, sigNum, name, placement, reasonText, holder, signingDate);
+        else
+        {
+            // first page for the widget's /P (optional)
+            var page = FirstPage(document, catalog) is { } first ? string.Create(invariant, $"/P {first.Number} {first.Generation} R") : "";
+            field = string.Create(invariant, $"<</FT/Sig /T({name}) /Type/Annot /Subtype/Widget /Rect[0 0 0 0] /F 0 {page} /V {sigNum} 0 R>>");
+        }
+        update.Put(sigNum, sigDict);
+        if (newForm is not null) update.Put(acroNum, newForm);
+        update.Put(fieldNum, field);
+        update.Put(formObject.Number, formObject.Body);
+        foreach (var (number, body) in extra) update.Put(number, body);
+
+        // --- cross-reference section in the form the file already uses ---
+        var appendOffset = pdf.Length;
+        if (update.Position(ContentsMarker, sigNum) is not { } contentsAt || update.Position(RangePlaceholder, sigNum) is not { } rangeAt)
+            throw Format("Contents marker not found");
+        // Offsets count from the %PDF- header; /ByteRange below counts from the first byte of the file.
+        var appended = update.Finish(appendOffset - document.Origin);
+        DocumentRegex.CheckLength(appended.Length);
+        var signed = new byte[appendOffset + appended.Length];
+        pdf.CopyTo(signed, 0);
+        appended.CopyTo(signed, appendOffset);
+
+        // --- ByteRange around the /Contents hex ---
+        var hexStart = appendOffset + contentsAt + ContentsMarker.Length;   // first hex char
+        var hexEnd = hexStart + Reserve;                                     // byte after last hex char
+        var range = string.Create(invariant, $"/ByteRange [0 {hexStart - 1:D10} {hexEnd + 1:D10} {signed.Length - hexEnd - 1:D10} ]");
+        if (range.Length != RangePlaceholder.Length) throw Format("PDF is too large");
+        var rangeStart = appendOffset + rangeAt;
+        if (!signed.AsSpan(rangeStart, RangePlaceholder.Length).SequenceEqual(Encoding.ASCII.GetBytes(RangePlaceholder)) ||
+            signed[hexStart - 1] != (byte)'<' || signed[hexEnd] != (byte)'>')
+            throw Format("ByteRange placeholder not found");
+        Encoding.ASCII.GetBytes(range).CopyTo(signed, rangeStart);
+        return (signed, hexStart);
+    }
+
+    /// <summary>PAdES needs the ESIC extension level in the catalog. An /Extensions entry kept in another object is left alone.</summary>
+    internal static PdfDict AddingEsic(PdfDict catalog)
+    {
+        var esic = PdfValue.Dict(new PdfDict([("/BaseVersion", PdfValue.Name("/1.7")), ("/ExtensionLevel", PdfValue.Number("2"))]));
+        return catalog["/Extensions"] switch
+        {
+            null or { IsNull: true } => catalog.With("/Extensions", PdfValue.Dict(new PdfDict([("/ESIC", esic)]))),
+            { DictValue: { } extensions } when extensions["/ESIC"] is null =>
+                catalog.With("/Extensions", PdfValue.Dict(extensions.With("/ESIC", esic))),
+            _ => catalog,
+        };
+    }
+
+    // A part of the file that cannot be read counts as absent here; the time budget still ends the work.
+    private static PdfValue? TryResolve(PdfStructure document, PdfValue? value)
+    {
+        try { return document.Resolve(value); }
+        catch (CardException error) when (error.Message == PdfSigningFailure.Damaged) { return null; }
+    }
+
+    /// <summary>The highest N among fields named "SignatureN", whatever object or object stream holds them.</summary>
+    internal static long HighestSignatureIndex(PdfStructure document, IReadOnlyList<PdfValue> fields)
+    {
+        long highest = 0;
+        var visited = new HashSet<long>();
+        var pending = new List<PdfValue>(fields);
+        for (var steps = 0; pending.Count > 0 && steps < 50_000; steps++)
+        {
+            var item = pending[^1];
+            pending.RemoveAt(pending.Count - 1);
+            if (item.RefValue is { } reference && !visited.Add(reference.Number)) continue;
+            if (TryResolve(document, item)?.DictValue is not { } field) continue;
+            if (TryResolve(document, field["/T"])?.TextValue is { } title)
+            {
+                var trimmed = title.AsSpan().TrimStart(' ');
+                if (trimmed.StartsWith("Signature", StringComparison.Ordinal))
+                {
+                    var digits = trimmed[9..];
+                    var count = 0;
+                    while (count < digits.Length && digits[count] is >= '0' and <= '9') count++;
+                    if (long.TryParse(digits[..count], NumberStyles.None, CultureInfo.InvariantCulture, out var index)) highest = Math.Max(highest, index);
+                }
+            }
+            if (TryResolve(document, field["/Kids"])?.ArrayValue is { } kids) pending.AddRange(kids);
+        }
+        // No number is left after the largest one.
+        if (highest == long.MaxValue) throw PdfStructure.Damaged();
+        return highest;
+    }
+
+    /// <summary>The first leaf of the page tree.</summary>
+    internal static (long Number, long Generation)? FirstPage(PdfStructure document, PdfDict catalog)
+    {
+        var node = catalog["/Pages"];
+        for (var level = 0; level < 64; level++)
+        {
+            if (node?.RefValue is not { } reference || TryResolve(document, node)?.DictValue is not { } dict) return null;
+            if (TryResolve(document, dict["/Kids"])?.ArrayValue is not { } kids) return reference;
+            node = kids.Count > 0 ? kids[0] : null;
+        }
+        return null;
     }
 
     internal byte[] BuildCms(byte[] contentDigest, byte[] certificateDer, Func<byte[], byte[]> signer, DateTimeOffset? signingDate = null)
@@ -179,49 +260,4 @@ public sealed class PadesSigner
     }
 
     private static CardException Format(string message) => new(CardErrorKind.Format, message);
-    private static string Insert(string dictionary, string entries) => dictionary[..^2] + " " + entries + " >>";
-    private static string ObjectDictionary(string text, int number)
-    {
-        var matches = DocumentRegex.Matches(text, FormattableString.Invariant($@"(?<!\d){number}\s+0\s+obj\b"));
-        if (matches.Count == 0) throw Format("PDF dictionary is compressed or missing");
-        var at = matches[^1].Index + matches[^1].Length;
-        while (at < text.Length && char.IsWhiteSpace(text[at])) at++;
-        return ReadDictionary(text, at);
-    }
-
-    private static string ReadDictionary(string text, int start)
-    {
-        if (!text.AsSpan(start).StartsWith("<<", StringComparison.Ordinal)) throw Format("Expected PDF dictionary");
-        var depth = 0;
-        var literal = 0;
-        for (var i = start; i < text.Length - 1; i++)
-        {
-            if (literal > 0)
-            {
-                if (text[i] == '\\') i++;
-                else if (text[i] == '(') literal++;
-                else if (text[i] == ')') literal--;
-                continue;
-            }
-            if (text[i] == '(') { literal++; continue; }
-            if (text[i] == '%')
-            {
-                while (i < text.Length - 1 && text[i] is not '\n' and not '\r') i++;
-                continue;
-            }
-            if (text[i] == '<' && text[i + 1] != '<')
-            {
-                i = text.IndexOf('>', i + 1);
-                if (i < 0) break;
-                continue;
-            }
-            if (text[i] == '<' && text[i + 1] == '<') { depth++; i++; }
-            else if (text[i] == '>' && text[i + 1] == '>')
-            {
-                i++;
-                if (--depth == 0) return text[start..(i + 1)];
-            }
-        }
-        throw Format("Unterminated PDF dictionary");
-    }
 }

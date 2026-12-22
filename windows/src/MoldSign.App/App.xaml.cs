@@ -176,7 +176,13 @@ public partial class App : Application
         _ = TaskbarActions.RefreshAsync();
         if (!Services.IsDemo && Services.Settings.InsertionHelperEnabled) InsertionHelperRegistration.Start();
 
-        if (Services.IsDemo || !Services.Settings.FirstRunDone || !StartupRegistration.LaunchedAtSignIn(args.Arguments))
+        // A start at sign-in stays in the notification area, and so does a plain start when Settings › General
+        // says so; Sign, Verify and the insertion helper still open the window.
+        var showsWindow = LaunchWindowPolicy.ShowsMainWindow(Services.Settings, Services.IsDemo,
+            atSignIn: StartupRegistration.LaunchedAtSignIn(args.Arguments),
+            asksForWindow: LaunchWindowPolicy.AsksForWindow(launchArguments.Skip(1)));
+        AppLog.Stage(showsWindow ? "launch opens the window" : "launch stays in the notification area");
+        if (showsWindow)
         {
             // First run (WIN-04, docs/10 §4.7): open the main window once and show the onboarding.
             EnsureMainWindow(activate: true);

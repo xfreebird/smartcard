@@ -135,6 +135,14 @@ class CcidTransport internal constructor(
     /** The ATR of the current power-on (the session powers the card on before any APDU). */
     override fun answerToReset(): ByteArray? = atr
 
+    /** IccPowerOff + IccPowerOn (`CardRecovery`, X-06): false when the card did not come back. */
+    override fun powerCycle(): Boolean = try {
+        resetCard()
+        true
+    } catch (_: CardError) {
+        false
+    }
+
     override fun transmit(apdu: ByteArray): ByteArray = synchronized(lock) {
         if (atr == null) resetCard()
         t1?.let { engine ->
@@ -172,6 +180,7 @@ class CcidTransport internal constructor(
             override val readerName: String get() = this@CcidTransport.readerName
             override fun transmit(apdu: ByteArray): ByteArray = this@CcidTransport.transmit(apdu)
             override fun answerToReset(): ByteArray? = this@CcidTransport.atr
+            override fun powerCycle(): Boolean = this@CcidTransport.powerCycle()
             override fun close() = powerOff()
         }
     }

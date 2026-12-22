@@ -25,6 +25,12 @@ public sealed class AppSettings : DesktopPreferences
         }
     }
     internal static string ActivityPath => Path.Combine(Path.GetDirectoryName(PreferencesPath)!, "activity.json");
+    /// <summary>
+    /// Where the app keeps its own files beside the settings (the stamp's picture, the diagnostic log). A preview
+    /// scenario that saves no settings keeps them apart from the person's.
+    /// </summary>
+    internal static string DataFolder => DemoMode.PreviewScenario is not null && !IsolatedTestPreferences
+        ? Path.Combine(Path.GetTempPath(), "esemnbun-preview") : Path.GetDirectoryName(PreferencesPath)!;
     internal static bool IsolatedTestPreferences
     {
         get

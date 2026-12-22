@@ -66,6 +66,8 @@ class AppContainer(
     val readerMonitor: ReaderGateway = if (userDemoMode) DemoReaderGateway() else readerFactory(app, scope)
     val consentBroker = ConsentBroker()
     val stampBroker = StampBroker(app)
+    val stampPreferences = StampPreferences(app)
+    val diagnostics = AppDiagnostics(app)
     val pinVault = PinVault(app)
     val savedCardIdentities = md.moldsign.app.pin.SavedCardIdentities(app)
     val nfc = nfcFactory(app)
@@ -81,7 +83,7 @@ class AppContainer(
         SignDocuments(signingService, previewData,
             DocumentOutputStore { name, _, _ -> ProtectedFileStore(app).save(name, previewData.outputBytes()) },
             outputName = { previewData.outputName(it.doc.name) })
-    } else SignDocuments(signingService, data, signedFiles)
+    } else SignDocuments(signingService, data, signedFiles, reason = { stampPreferences.reason })
 
     private val trust = MdTrustServices()
 

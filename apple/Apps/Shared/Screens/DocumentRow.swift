@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import MoldSignKit
 #if os(iOS)
 import QuickLook
 #endif
@@ -106,7 +107,11 @@ struct DocumentRow: View {
         }
     }
     private var stampSummary: String {
-        item.stamp.map { $0.allPages ? L10n.text(.file_stamp_all) : "\(L10n.text(.file_stamp_page)) \($0.page + 1)" } ?? L10n.text(.file_stamp_off)
+        item.stamp.map { stamp in
+            if stamp.allPages { return L10n.text(.file_stamp_all) }
+            if !stamp.otherPages.isEmpty { return L10n.text(.file_stamp_pages, PDFStampPages.text(stamp.stampedPages(pageCount: 0))) }
+            return "\(L10n.text(.file_stamp_page)) \(stamp.page + 1)"
+        } ?? L10n.text(.file_stamp_off)
     }
     @ViewBuilder private var selectionTags: some View {
         ViewThatFits(in: .horizontal) {
@@ -189,7 +194,14 @@ struct DocumentRow: View {
                         }, onBatch: { value in
                             for index in model.signItems.indices where model.signItems[index].format == .padesT {
                                 var template = value
-                                if model.signItems[index].id != item.id { template?.documentSHA256 = nil }
+                                if model.signItems[index].id != item.id {
+                                    template?.documentSHA256 = nil
+                                    // Another document may have fewer pages than the one the stamp was made on.
+                                    if let data = try? Data(contentsOf: model.signItems[index].url),
+                                       let count = PDFStampDocument.pageSizes(data)?.count {
+                                        template = template?.fitted(pageCount: count)
+                                    }
+                                }
                                 model.signItems[index].stamp = template
                             }
                         })

@@ -9,6 +9,7 @@ import md.moldsign.app.application.ProtectDocument
 import md.moldsign.app.application.ImportDocuments
 import md.moldsign.app.application.DeleteSavedDocuments
 import md.moldsign.app.application.AppContainer
+import md.moldsign.app.application.AppDiagnostics
 
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.R
@@ -183,11 +184,12 @@ class MainViewModel @JvmOverloads constructor(
                 try {
                     kotlinx.coroutines.withContext(Dispatchers.IO) { container.browserNfc.identify() }
                     container.browserNfc.certificate.value?.let { learned(it) }
-                } catch (error: Exception) { _message.value = UiMessage.Error(error) }
+                } catch (error: Exception) { show(error) }
             }
         }
     }
     val nfcPhase = container.nfc.phase
+    val nfcBatch = container.nfc.batch
     val nfcAvailable get() = container.isDemo || container.nfc.available
     val progress = combine(signingMethod, container.signingService.progress, container.nfc.progress) { method, usb, nfc ->
         if (method == SigningMethod.NFC && !container.isDemo) nfc else usb
@@ -272,6 +274,44 @@ class MainViewModel @JvmOverloads constructor(
     var experimentalTokensEnabled: Boolean
         get() = container.experimentalTokens
         set(value) { container.experimentalTokens = value }
+
+    /** Written into PDF signatures made in the app without a stamp; a stamp carries its own (Settings). */
+    var signatureReason: md.moldsign.core.PdfSignatureReason
+        get() = container.stampPreferences.reason
+        set(value) { container.stampPreferences.reason = value }
+
+    /** The diagnostic log's switch and file (spec/diagnostics.md §1). */
+    val diagnostics get() = container.diagnostics
+
+    /** Fictional cards have no device to report on. */
+    val deviceReportAvailable get() = !container.isDemo
+
+    private val _deviceReport = MutableStateFlow<String?>(null)
+
+    /** The report read last in this run of the app. Kept here, not in saved state: it can be long. */
+    val deviceReport: StateFlow<String?> = _deviceReport.asStateFlow()
+
+    /**
+     * Reads the report about the device in the USB reader (spec/diagnostics.md §2) and puts the app's own line
+     * before it; null when no device answered. No PIN and no authentication: the core sends only its probe's
+     * commands. A device the app could not read is the one a report is wanted for; else the card in use.
+     */
+    suspend fun readDeviceReport(): String? {
+        if (container.isDemo || _working.value || container.busy.value) return null
+        val wallet = container.wallet.value
+        val reader = (wallet.cards.firstOrNull { it.problem != null } ?: wallet.selectedCard)?.readerId
+        val report = try {
+            container.diagnostics.appLine + "\n" +
+                container.whileBusy { withContext(Dispatchers.IO) { container.signingService.probeDevice(reader) } }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            md.moldsign.core.DiagnosticLog.shared.record("probe.failed", error)
+            null
+        }
+        _deviceReport.value = report
+        return report
+    }
     val bridgeRunning = BridgeService.running
     val bridgeStartupFailed = BridgeService.startupFailed
 
@@ -422,7 +462,7 @@ class MainViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             container.computerSigning.failures.collect { (document, error) ->
                 container.activity.browser(document, ok = false, errorText(getApplication(), error))
-                _message.value = UiMessage.Error(error)
+                show(error)
             }
         }
     }
@@ -449,7 +489,7 @@ class MainViewModel @JvmOverloads constructor(
                     _signingMethod.value = SigningMethod.NFC
                 } catch (_: CardError.Cancelled) {
                     // The owner closed the scan.
-                } catch (error: Exception) { _message.value = UiMessage.Error(error) }
+                } catch (error: Exception) { show(error) }
             }
         }
     }
@@ -460,6 +500,12 @@ class MainViewModel @JvmOverloads constructor(
 
     fun consumeMessage() {
         _message.value = null
+    }
+
+    /** Shows [error]; a diagnostic log that is on notes its code, never its text. */
+    private fun show(error: Throwable) {
+        AppDiagnostics.shown(error)
+        _message.value = UiMessage.Error(error)
     }
 
     // ---------------------------------------------------------------- card wallet
@@ -602,13 +648,15 @@ documents.copy(source, target)
                         _signItems.update { list -> list.filterNot { it.doc.uri == item.doc.uri } }
                     }
                     is SignDocuments.Event.Failed -> {
+                        AppDiagnostics.shown(event.error)
                         _signItems.update { list -> list.map { if (it.doc.uri == item.doc.uri) it.copy(error = event.error) else it } }
                         log(item.doc, ok = false, text(R.string.activity_failed, item.format.label, errorText(getApplication(), event.error)))
                     }
                 }
             }
             try {
-                if (nfc) md.moldsign.app.nfc.NfcSignDocuments(container.nfc, container.consentBroker, documentData, container.signedFiles)
+                if (nfc) md.moldsign.app.nfc.NfcSignDocuments(container.nfc, container.consentBroker, documentData, container.signedFiles,
+                    reason = { container.stampPreferences.reason })
                     .execute(items, selectedNfc, { attemptedCertificate = it; learned(it) }, emit)
                 else signDocuments.execute(items, card!!.readerId, certificate!!.sha1Hex, consent, emit)
                 successfulCertificate?.let { cert ->
@@ -711,7 +759,7 @@ documents.copy(source, target)
         } catch (e: Throwable) {
             _verifyOutcome.value = null
             log(doc, ok = false, text(R.string.activity_verify_failed, errorText(getApplication(), e)))
-            if (_signItems.value.none { it.error === e }) _message.value = UiMessage.Error(e)
+            if (_signItems.value.none { it.error === e }) show(e)
         }
     }
 
@@ -798,17 +846,17 @@ documents.copy(source, target)
                 // silent (docs/09 §3.3)
             } catch (e: CardError.CardChanged) {
                 // Another card is in the reader now: nothing was sent to it; show who is there and let the user retry.
-                if (_signItems.value.none { it.error === e }) _message.value = UiMessage.Error(e)
+                if (_signItems.value.none { it.error === e }) show(e)
                 if (signingMethod.value == SigningMethod.Reader) container.rereadCards()
             } catch (e: CardError) {
                 Log.w(TAG, "card operation failed: ${e.javaClass.simpleName}")
-                if (_signItems.value.none { it.error === e }) _message.value = UiMessage.Error(e)
+                if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: NotImplementedError) {
-                if (_signItems.value.none { it.error === e }) _message.value = UiMessage.Error(e)
+                if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: Exception) {
                 if (signingMethod.value == SigningMethod.NFC) Log.w(TAG, "NFC operation failed: ${e.javaClass.simpleName}")
                 else Log.w(TAG, "operation failed", e)
-                if (_signItems.value.none { it.error === e }) _message.value = UiMessage.Error(e)
+                if (_signItems.value.none { it.error === e }) show(e)
             } finally {
                 _working.value = false
             }

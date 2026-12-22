@@ -12,7 +12,8 @@ enum TestEnvironment {
     }()
 
     private static let once: Void = {
-        for (name, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache")] {
+        for (name, folder) in [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache"),
+                               ("XDG_STATE_HOME", "state")] {
             let url = root.appendingPathComponent(folder)
             try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             setenv(name, url.path, 1)

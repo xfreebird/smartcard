@@ -46,6 +46,8 @@ class MoldSignApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, userDemoMode = demoModeEnabled)
+        // Before the readers are watched: a log left on also holds this start's first card events.
+        container.diagnostics.startIfWanted()
         container.start()
         removeLeftoverBrowserData()
     }

@@ -63,8 +63,10 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
   position. Card management keeps the actual card artwork and carousel, puts the selected card's PIN
   status before its certificate, and folds troubleshooting into a disclosure. Saved PINs shows connected
   identities with individual trash actions plus the existing confirmed delete-all action; deleting another
-  card's saved PIN does not change the signing selection. Appearance and background behavior remain inline;
-  browser compatibility and HTTPS identity import are under Technical details. About opens the native dialog.
+  card's saved PIN does not change the signing selection. Signature reason follows (the text written into PDF
+  signatures made in the app). Appearance and background behavior remain inline; browser compatibility and
+  HTTPS identity import are under Technical details. Diagnostics (the log switch, "Save log…", "Delete log",
+  "Device report…") comes before About, which opens the native dialog.
 
 ### Browser and bookmarks
 
@@ -284,11 +286,17 @@ Sources/MoldSignGnome/
     BatchSigningService.swift frozen identity/PIN, stop-on-first-error, one vault-save attempt
     SettingsCoordinator.swift preference invariants and SettingsStoring persistence
     ActivationPolicy.swift   first presentation before background activation
+    LaunchWindowPolicy.swift whether a start shows the window ("Show the window when the app starts")
+    StampPreferences.swift   the stamp's remembered look (reason, picture, app line), the SVG picture check,
+                             and which pages a stamp covers (one, all, a list like 1, 3, 5-7)
   Domain/                    card, signing, verification, activity value types
   Infrastructure/            PC/SC, Secret Service, JSON settings/launch state, portal/login adapters
     BridgeHost.swift         HTTPS listener lifetime and worker/main-loop boundary
     DocumentSigner.swift     core signing and output-file persistence
     DocumentVerifier.swift   signature validation and detached-file resolution
+    StampPictureStore.swift  the SVG file chosen last for the stamp ($XDG_DATA_HOME/moldsign/stamp-picture.svg)
+    AppDiagnostics.swift     the diagnostic log's file ($XDG_STATE_HOME/moldsign/esemnbun-diagnostics.jsonl)
+                             and the `app eSemnBun <version> <platform>` line of a device report
     GTK/                     thin C API helpers and native file dialogs
     Localization/            generated typed catalog keys and format helper
   Presentation/
@@ -407,12 +415,60 @@ and the Background portal inside Flatpak. A denied portal request leaves the opt
 removes only this app's login registration. The app never runs a privileged daemon or stores a PIN in
 the startup entry. Enabling login startup also enables background mode.
 
+**Show the window when the app starts** (on by default) decides what a plain start does. Off, the app starts
+in the background, with the same notification as after closing the window, and starting it again shows the
+window. Turning it off also enables background mode. The window still comes at a start when nothing keeps the
+app running without one (background mode off, or no browser connection, automation, login startup or card
+watch), on the first run, and where a hidden app could not be opened again: without a session bus a second
+start is a second process, so the row is disabled there and says so. In Flatpak the start asks the Background
+portal first and shows the window if it refuses. Opened files, a second start of the running app and
+`--background` behave as before. The decision is `LaunchWindowPolicy` (`Application/`), ahead of
+`ActivationPolicy`.
+
+### Visible stamp, signature reason and diagnostics
+
+**Stamp editor** (`Views/PDFStampEditor.swift`, spec/pdf/visible-signature.md). "Apply to" chooses the selected
+page, all pages or chosen pages; chosen pages are typed as a list like `1, 3, 5-7` (`PDFStampPages`). A list that
+names no page of this document shows why under the field and cannot be saved. Working on a page that is not in
+the list adds it, and that page carries the signature field. Below: the reason (standard, Approved, Endorsed, or
+the person's own words, 80 characters at most), the picture (the coat of arms, none, or an SVG file of at most
+512 KiB that `PDFStampEmblem.canUse` accepts; a refused file changes nothing and says so) and the switch for the
+"Semnat cu eSemnBun" line. The stamp on the page previews is the real one: the core's `placement.preview(holder:)`
+PDF, painted once by Poppler (`StampArtwork`) and drawn at the stamp's place on every page that shows it. The
+Sign list's tag names the pages ("Stamp: pages 1, 3, 5-7").
+
+A new stamp starts from the last reason, picture and app-line choice (`StampLook` in the settings file; the SVG
+itself in `stamp-picture.svg` beside the app's data). The place and the pages are never remembered: they belong
+to one document. A stamp asked for by a website starts from the standard look and names a reason only when the
+person chooses one in the editor.
+
+**Signature reason** (Preferences, `Views/SignatureReasonRows.swift`, the same rows as in the editor). It is
+written into every PDF signature made in the app, with or without a stamp: the batch takes it once when it starts
+(`SignItem.reason` → `signPDF(reason:)`), for the card and for a phone. Saving a stamp with another reason changes
+it. Signing for websites (the bridge) and for agents keeps the standard reason.
+
+**PDF errors.** A PDF the core refuses (`PDFSigningFailure.encrypted`, `.damaged`, `.emblem`) is described in the
+app's language with what to do (`UserFacingError`), on the document's row as well: the batch goes on, so the row
+is where the person reads it. Any other signing failure reads "The document could not be signed".
+
+**Diagnostics** (Preferences, `Views/DiagnosticsSettings.swift`, spec/diagnostics.md). "Diagnostic log" is off by
+default. On, `DiagnosticLog.shared` writes to `$XDG_STATE_HOME/moldsign/esemnbun-diagnostics.jsonl` (mode 0600)
+and continues that file at the next start; off, it stops and the file stays until "Delete log". A log that
+cannot be written leaves the switch off. "Save log…" writes a copy where the person chooses; nothing is sent.
+The log's API takes numbers, booleans, card bytes and code words only: never add a text field to it.
+"Device report…" opens a dialog with the explanation and "Read the device": `SigningService.probeDevice` runs
+off the main thread with read-only commands (no PIN, no authentication), the report appears in a monospaced
+selectable view under an `app eSemnBun <version> <platform>` line (`Linux-<kernel>+<distribution>-<version>`,
+`+flatpak` in the sandbox), and "Save report…" and "Copy" hand it over. The demo has no reader: it keeps a log
+of its own in the temporary folder and does not offer the device report.
+
 Multiple cards use one horizontal scrollable row; click another card to select it, or use Left/Right,
 Home/End. The selected card has an accent outline. The card illustration uses golden-ratio proportions and the portrait frame uses a 3:5 width-to-height
 ratio, with an unstretched silhouette. The chip is centered vertically on the right margin.
 
 `AppController` accepts a signing service, `CardMonitoring`, `PINStoring`, a card transport factory,
-`BatchSigning`, `DocumentVerifying`, `SettingsStoring`, and `BridgeHosting`. `MoldSignApp` accepts a
+`BatchSigning`, `DocumentVerifying`, `SettingsStoring`, `BridgeHosting`, a `StampPictureStoring` and the
+`AppDiagnostics` file. `MoldSignApp` accepts a
 `LaunchStateStoring` adapter. Run `swift test` inside `linux/` for hardware-free application tests.
 
 ### Tests
@@ -435,7 +491,8 @@ xvfb-run -a env MSIGN_REQUIRE_DISPLAY=1 GDK_BACKEND=x11 \
 
 On a fresh profile, `--background` still presents the main window. Only after GTK maps it does the app
 persist `$XDG_CONFIG_HOME/moldsign/launch-state.json`; subsequent background activation may hide the window
-when the configured background features are available. A normal launch always presents it.
+when the configured background features are available. A normal launch presents it, unless **Show the window
+when the app starts** is off (see Desktop preferences above).
 
 Localization uses generated `L10n.Key` values, including formatted and accessibility text. Views and GTK
 helpers render already-localized strings; certificate names, file paths and external diagnostic details

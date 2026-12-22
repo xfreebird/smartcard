@@ -46,7 +46,6 @@ struct BrowserScreen: View {
             .onChange(of: addressFocused) { _, focused in
                 if focused, pageOpen, !addressError { address = browser.url?.absoluteString ?? "" }
             }
-            .onChange(of: address) { _, _ in addressError = false }
             .onChange(of: locale.identifier) { _, _ in browser.synchronizeLanguage() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { PortalBrowserProxy.shared.refresh() }
@@ -86,6 +85,13 @@ struct BrowserScreen: View {
                                        description: Text(L10n.text(.demo_settings_description)))
             } else if pageOpen {
                 PortalWebView(browser: browser).id(browser.id)
+                    // As in Safari: while the address is being edited, a tap on the page ends the editing.
+                    .overlay {
+                        if addressFocused {
+                            Color.clear.contentShape(Rectangle()).onTapGesture { addressFocused = false }
+                                .accessibilityHidden(true)
+                        }
+                    }
             } else {
                 launcher
             }
@@ -211,6 +217,9 @@ struct BrowserScreen: View {
             .padding(.horizontal, 24).padding(.top, supportsAlongside ? 52 : 28)
             .frame(maxWidth: .infinity)
         }
+        // The keyboard leaves on a drag or a tap anywhere on the launcher; a tile still opens its site.
+        .scrollDismissesKeyboard(.immediately)
+        .simultaneousGesture(TapGesture().onEnded { addressFocused = false })
         .disabled(model.demoMode)
     }
 
@@ -228,6 +237,7 @@ struct BrowserScreen: View {
                 if pageOpen && !addressFocused { backButton }
                 addressField.frame(maxWidth: !pageOpen && !addressFocused && !typeSize.isAccessibilitySize ? 285 : .infinity)
                 if pageOpen && !addressFocused { pageMenu(includeForward: true) }
+                if showsKeyboardDismissal { keyboardDismissal }
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
         }
@@ -245,12 +255,16 @@ struct BrowserScreen: View {
                     navigationActions
                     if pageOpen { pageMenu(includeForward: true) }
                 }
-                addressField
+                HStack(spacing: 6) {
+                    addressField
+                    if showsKeyboardDismissal { keyboardDismissal }
+                }
             } else {
                 HStack(spacing: 6) {
                     backButton
                     forwardButton
                     addressField
+                    if showsKeyboardDismissal { keyboardDismissal }
                     navigationActions
                     if pageOpen { pageMenu(includeForward: false) }
                 }
@@ -269,7 +283,7 @@ struct BrowserScreen: View {
                 .font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L10n.text(.browser_address_prompt), text: Binding(
                 get: { pageOpen && !addressFocused ? browser.url?.host ?? "" : address },
-                set: { address = $0 }
+                set: { editAddress($0) }
             ))
             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             .multilineTextAlignment(addressFocused ? .leading : .center)
@@ -277,7 +291,7 @@ struct BrowserScreen: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("browser.address")
             if addressFocused && !address.isEmpty {
-                Button { address = "" } label: { controlIcon(.ui_clear, "xmark.circle.fill") }
+                Button { editAddress("") } label: { controlIcon(.ui_clear, "xmark.circle.fill") }
                     .accessibilityIdentifier("browser.clearAddress")
             } else if pageOpen && !addressFocused {
                 Button { browser.webView.reload() } label: { controlIcon(.ui_reload, "arrow.clockwise") }
@@ -303,6 +317,16 @@ struct BrowserScreen: View {
     private func controlIcon(_ key: L10n.Key, _ symbol: String) -> some View {
         Label(L10n.text(key), systemImage: symbol).labelStyle(.iconOnly)
             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+
+    /// A phone's keyboard has no key that hides it; an iPad's has one.
+    private var showsKeyboardDismissal: Bool { addressFocused && UIDevice.current.userInterfaceIdiom == .phone }
+
+    private var keyboardDismissal: some View {
+        Button { addressFocused = false } label: {
+            controlIcon(.browser_hide_keyboard, "keyboard.chevron.compact.down")
+        }
+        .accessibilityIdentifier("browser.hideKeyboard")
     }
 
     private var backButton: some View {
@@ -389,7 +413,21 @@ struct BrowserScreen: View {
         browser.open(url)
     }
 
+    /// An edit withdraws the message with the edit itself. A change observer runs with the next view update,
+    /// which can come after a Go that follows the last key at once, and would then remove the new message.
+    private func editAddress(_ text: String) {
+        if text != address { addressError = false }
+        address = text
+    }
+
     private func openAddress() {
+        // Go on an empty field has nothing to correct: put the keyboard away without a message.
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            addressError = false
+            addressFocused = false
+            return
+        }
+        // Keep the keyboard for a correction; the field, the launcher and the page can each dismiss it.
         guard let url = BrowserBookmark.webURL(address) else {
             addressError = true
             addressFocused = true

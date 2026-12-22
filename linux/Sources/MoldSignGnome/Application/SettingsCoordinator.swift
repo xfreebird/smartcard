@@ -28,6 +28,11 @@ final class SettingsCoordinator {
         update { $0.showOnCardInsertion = enabled; if enabled { $0.runInBackground = true } }
     }
 
+    /// A start without the window needs the app to run in the background, like the two choices above.
+    func setShowWindowAtLaunch(_ shown: Bool) {
+        update { $0.showWindowAtLaunch = shown; if !shown { $0.runInBackground = true } }
+    }
+
     /// First-run onboarding (docs/10 §4.7): any dismissal completes it; the choices apply live in the dialog.
     func completeOnboarding() {
         update { $0.onboardingCompleted = true }

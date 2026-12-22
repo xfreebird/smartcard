@@ -44,8 +44,21 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
     var verification: List<ValidationReport> = listOf(ValidationReport("TEST HOLDER", null, null, "PAdES-B-T", true, true, true))
     val signed = mutableListOf<String>()
     var certificateReads = 0
+    /** The reason of every PDF signature asked for, and the stamp that came with it. */
+    val reasons = mutableListOf<PdfSignatureReason>()
+    val stamps = mutableListOf<PdfStampPlacement?>()
+    /** What the device in the reader answers to a probe; null: no device. */
+    var deviceReport: String? = null
+    val probedReaders = mutableListOf<String?>()
 
-    override fun certificate(reader: String?): CertificateSummary { certificateReads++; return certificate }
+    /** Readers whose device is no card the app knows (a USB token it does not support). */
+    var unreadable = emptySet<String>()
+
+    override fun certificate(reader: String?): CertificateSummary {
+        certificateReads++
+        if (reader in unreadable) throw CardError.Protocol("unknown device")
+        return certificate
+    }
 
     private fun sign(name: String, consent: Consent, requester: String?, format: String): SignResult {
         failure?.let { throw it }
@@ -63,6 +76,16 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
         sign(input.name, consent, requester, "PAdES-T")
     override fun signPdfVisible(input: Document, consent: Consent, placement: PdfStampPlacement, requester: String?, reader: String?, expectedCertificateSha1: String?) =
         sign(input.name, consent, requester, "PAdES-T")
+    override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+                         requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult {
+        reasons += reason
+        stamps += placement
+        return super.signPdf(input, consent, reason, placement, requester, reader, expectedCertificateSha1)
+    }
+    override fun probeDevice(reader: String?): String {
+        probedReaders += reader
+        return deviceReport ?: throw CardError.NoReader()
+    }
     override fun signXades(files: List<Document>, level: XadesLevel, packaging: XadesPackaging, consent: Consent, requester: String?,
                            reader: String?, expectedCertificateSha1: String?, digest: XadesDigest) =
         sign(files.first().name, consent, requester, "XAdES-${level.name}")

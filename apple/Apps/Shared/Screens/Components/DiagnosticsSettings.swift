@@ -1,0 +1,138 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import MoldSignKit
+
+/// Settings → Diagnostics: the log a person can send to the developer, and the report about a device we
+/// do not support yet (spec/diagnostics.md). Nothing leaves the device unless the person shares it.
+struct DiagnosticsSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var enabled = AppDiagnostics.isEnabled
+    @State private var hasContent = AppDiagnostics.hasContent
+    @State private var showsReport = false
+    #if os(macOS)
+    @State private var saving = false
+    #endif
+
+    var body: some View {
+        Section {
+            Toggle(L10n.text(.diag_log), isOn: Binding(get: { enabled }, set: { value in
+                enabled = value
+                AppDiagnostics.setEnabled(value)
+                hasContent = AppDiagnostics.hasContent
+            })).accessibilityIdentifier("settings.diagnosticLog")
+            if hasContent {
+                ShareLink(item: AppDiagnostics.file) { Label(L10n.text(.diag_share), systemImage: "square.and.arrow.up") }
+                    .accessibilityIdentifier("settings.diagnosticLog.share")
+                #if os(macOS)
+                Button { saving = true } label: { Label(L10n.text(.diag_save), systemImage: "square.and.arrow.down") }
+                    .accessibilityIdentifier("settings.diagnosticLog.save")
+                    .fileExporter(isPresented: $saving, document: TextFile(data: (try? Data(contentsOf: AppDiagnostics.file)) ?? Data()),
+                                  contentType: .plainText, defaultFilename: "esemnbun-diagnostics.jsonl") { _ in }
+                #endif
+                Button(role: .destructive) {
+                    AppDiagnostics.delete()
+                    hasContent = AppDiagnostics.hasContent
+                } label: { Label(L10n.text(.diag_delete), systemImage: "trash") }
+                    .accessibilityIdentifier("settings.diagnosticLog.delete")
+            }
+            if !model.demoMode {
+                Button { showsReport = true } label: { Label(L10n.text(.diag_probe), systemImage: "doc.text.magnifyingglass") }
+                    .accessibilityIdentifier("settings.deviceReport")
+            }
+        } header: {
+            Text(L10n.text(.diag_title))
+        } footer: {
+            Text(L10n.text(.diag_log_detail)).font(.caption).foregroundStyle(.secondary)
+        }
+        .onAppear { hasContent = AppDiagnostics.hasContent }
+        .sheet(isPresented: $showsReport) { DeviceReportSheet().environment(model) }
+    }
+}
+
+/// A text file handed to the system's save and share sheets.
+struct TextFile: FileDocument, Transferable {
+    static let readableContentTypes: [UTType] = [.plainText]
+    var data: Data
+    var name = "esemnbun-device-report.txt"
+
+    init(data: Data, name: String = "esemnbun-device-report.txt") {
+        self.data = data
+        self.name = name
+    }
+
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .plainText) { $0.data }.suggestedFileName { $0.name }
+    }
+}
+
+/// Reads the device in the reader with read-only commands and shows the report before anything is shared.
+struct DeviceReportSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var report: String?
+    @State private var failed = false
+    @State private var reading = false
+    #if os(macOS)
+    @State private var saving = false
+    #endif
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(L10n.text(.diag_probe_detail)).font(.callout).foregroundStyle(.secondary)
+                    Button {
+                        Task { await read() }
+                    } label: {
+                        if reading { ProgressView().controlSize(.small) } else { Text(L10n.text(.diag_probe_run)) }
+                    }.buttonStyle(.borderedProminent).disabled(reading).accessibilityIdentifier("deviceReport.read")
+                    if failed {
+                        Text(L10n.text(.diag_probe_none)).font(.callout).foregroundStyle(.red)
+                            .accessibilityIdentifier("deviceReport.failed")
+                    }
+                    if let report {
+                        Text(verbatim: report).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                            .accessibilityIdentifier("deviceReport.text")
+                        HStack(spacing: 12) {
+                            ShareLink(item: TextFile(data: Data(report.utf8)), preview: SharePreview(L10n.text(.diag_probe_title))) {
+                                Label(L10n.text(.diag_probe_share), systemImage: "square.and.arrow.up")
+                            }.accessibilityIdentifier("deviceReport.share")
+                            #if os(macOS)
+                            Button { saving = true } label: { Label(L10n.text(.diag_probe_save), systemImage: "square.and.arrow.down") }
+                                .fileExporter(isPresented: $saving, document: TextFile(data: Data(report.utf8)), contentType: .plainText,
+                                              defaultFilename: "esemnbun-device-report.txt") { _ in }
+                            #endif
+                        }
+                    }
+                }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle(L10n.text(.diag_probe_title))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.text(.ui_done)) { dismiss() }.accessibilityIdentifier("deviceReport.done")
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 560, height: 520)
+        #endif
+    }
+
+    private func read() async {
+        reading = true
+        failed = false
+        defer { reading = false }
+        let result = await model.deviceReport()
+        report = result
+        failed = result == nil
+    }
+}

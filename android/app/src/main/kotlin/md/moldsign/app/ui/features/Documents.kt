@@ -238,7 +238,12 @@ fun DocumentList(
         items.forEachIndexed { i, item ->
 
             val stampSummary = if (item.format != SignFormat.PadesT) null else item.stamp?.let {
-                if (it.allPages) stringResource(R.string.file_stamp_all) else "${stringResource(R.string.file_stamp_page)} ${it.page+1}"
+                when {
+                    it.allPages -> stringResource(R.string.file_stamp_all)
+                    // Chosen pages, written as they were typed: 1, 3, 5-7.
+                    it.otherPages.isNotEmpty() -> stringResource(R.string.file_stamp_pages, md.moldsign.core.PdfStampPages.text(it.stampedPages(0)))
+                    else -> "${stringResource(R.string.file_stamp_page)} ${it.page+1}"
+                }
             } ?: if (item.format == SignFormat.PadesT) stringResource(R.string.file_stamp_off) else null
             key(item.doc.uri) {
                 val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { value ->

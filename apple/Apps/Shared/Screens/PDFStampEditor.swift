@@ -21,6 +21,61 @@ struct PDFStampEditor: View {
     @State private var resizeStart: PDFStampPlacement?
     @State private var moveStart: PDFStampPlacement?
     @State private var visiblePage: Int? = 0
+    /// "Chosen pages": a list like 1, 3, 5-7 instead of one page or all of them.
+    @State private var chosen = false
+    @State private var pagesText = ""
+    /// The stamp as the signing code draws it; nil until drawn, or when the picture cannot be used.
+    @State private var artwork: Image?
+    @State private var showsLook = false
+
+    private var pageCount: Int { document?.pageCount ?? 0 }
+    private var chosenPages: [Int]? { PDFStampPages.parse(pagesText, pageCount: pageCount) }
+    private var listsPages: Bool { enabled && chosen && !placement.allPages }
+
+    private func shows(_ index: Int) -> Bool {
+        if placement.allPages { return true }
+        if chosen { return chosenPages?.contains(index) == true }
+        return index == placement.page
+    }
+
+    /// The page being worked on. With a list of pages, touching a page that is not in it adds it.
+    private func focus(_ index: Int) {
+        placement.page = index
+        guard listsPages, var pages = chosenPages, !pages.contains(index) else { return }
+        pages.append(index)
+        pagesText = PDFStampPages.text(pages)
+    }
+
+    private var canSave: Bool { !enabled || (document != nil && (!listsPages || chosenPages != nil)) }
+
+    private func finish() {
+        answered = true
+        var value: PDFStampPlacement?
+        if enabled {
+            var stamp = placement
+            stamp.otherPages = []
+            if listsPages, let pages = chosenPages { stamp = stamp.selecting(pages: pages, preferred: placement.page) }
+            StampPreferences.remember(stamp)
+            value = stamp
+        }
+        save(value)
+        if applyToQueue { onBatch?(value) }
+        dismiss()
+    }
+
+    @ViewBuilder private var pagesField: some View {
+        TextField(L10n.text(.stamp_pages_hint), text: $pagesText)
+            .textFieldStyle(.roundedBorder)
+            #if os(iOS)
+            .keyboardType(.numbersAndPunctuation)
+            #endif
+            .accessibilityLabel(L10n.text(.stamp_chosen_pages))
+            .accessibilityIdentifier("stamp.pages")
+        if chosenPages == nil {
+            Text(L10n.text(.stamp_pages_invalid, pageCount)).font(.footnote).foregroundStyle(.red)
+                .accessibilityIdentifier("stamp.pages.invalid")
+        }
+    }
 
     var body: some View {
         Group {
@@ -77,13 +132,26 @@ struct PDFStampEditor: View {
                             #endif
                             .frame(maxWidth: .infinity).padding(.top, 12)
                         Picker(L10n.text(.stamp_visible), selection: Binding(
-                            get: { !enabled ? 0 : (placement.allPages ? 2 : 1) },
-                            set: { mode in enabled = mode != 0; if mode != 0 { placement.allPages = mode == 2 } }
+                            get: { !enabled ? 0 : placement.allPages ? 2 : chosen ? 3 : 1 },
+                            set: { mode in
+                                enabled = mode != 0
+                                guard mode != 0 else { return }
+                                placement.allPages = mode == 2
+                                chosen = mode == 3
+                                if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
+                            }
                         )) {
                             Text(L10n.text(.stamp_off)).tag(0)
                             Text(L10n.text(.stamp_single)).tag(1)
                             Text(L10n.text(.stamp_every)).tag(2)
-                        }.pickerStyle(.segmented).padding(.vertical, 8)
+                            Text(L10n.text(.stamp_chosen)).tag(3)
+                        }.pickerStyle(.segmented).padding(.vertical, 8).accessibilityIdentifier("stamp.mode")
+                        if listsPages { pagesField }
+                        if enabled {
+                            Button { showsLook = true } label: {
+                                Label(L10n.text(.stamp_options), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, minHeight: 44)
+                            }.accessibilityIdentifier("stamp.look")
+                        }
                         if onBatch != nil {
                             Divider()
                             Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).font(.subheadline).frame(minHeight: 44)
@@ -99,22 +167,46 @@ struct PDFStampEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L10n.text(.ui_cancel)) { answered = true; onCancel?(); dismiss() }.accessibilityIdentifier("stamp.cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.text(.stamp_save)) {
-                        answered = true
-                        let value = enabled ? placement : nil
-                        save(value)
-                        if applyToQueue { onBatch?(value) }
-                        dismiss()
-                    }
-                        .disabled(enabled && document == nil)
+                    Button(L10n.text(.stamp_save)) { finish() }.disabled(!canSave)
                 }
+            }
+            .sheet(isPresented: $showsLook) {
+                NavigationStack {
+                    Form { StampLookOptions(placement: $placement) }
+                        .navigationTitle(L10n.text(.stamp_options))
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(L10n.text(.ui_done)) { showsLook = false }.accessibilityIdentifier("stamp.look.done")
+                            }
+                        }
+                }.presentationDetents([.medium, .large])
             }
         }
         #endif
         }
+        .task(id: StampPreview.key(placement, holder: holder)) {
+            // Drawn off the main thread: the font and the picture make it a few hundred kilobytes.
+            let current = placement, name = holder
+            let bitmap = await Task.detached(priority: .userInitiated) { StampPreview.bitmap(current, holder: name) }.value
+            guard !Task.isCancelled else { return }
+            artwork = bitmap.map { Image(decorative: $0.image, scale: 4) }
+        }
         .onDisappear { if !answered { onCancel?() } }
         .task {
-            placement = initial ?? PDFStampPlacement()
+            if let initial {
+                placement = initial
+                if !initial.allPages, !initial.otherPages.isEmpty {
+                    chosen = true
+                    pagesText = PDFStampPages.text(initial.stampedPages(pageCount: 0))
+                }
+            } else {
+                var fresh = PDFStampPlacement()
+                StampPreferences.apply(to: &fresh)
+                placement = fresh
+            }
             let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
             placement.language = PDFStampLanguage(localeIdentifier: preference == "system" ? (Locale.preferredLanguages.first ?? "ro") : preference)
             visiblePage = placement.page
@@ -149,7 +241,7 @@ struct PDFStampEditor: View {
                                         .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
                                         .overlay(alignment: .bottom) {
                                             HStack(spacing: 6) {
-                                                if placement.allPages || placement.page == index {
+                                                if shows(index) {
                                                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
                                                 }
                                                 Text("\(index + 1) / \(document.pageCount)").monospacedDigit()
@@ -181,10 +273,19 @@ struct PDFStampEditor: View {
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(L10n.text(.stamp_scope))
-                            Picker(L10n.text(.stamp_scope), selection: $placement.allPages) {
-                                Text(L10n.text(.stamp_selected_page)).tag(false)
-                                Text(L10n.text(.stamp_all_pages)).tag(true)
-                            }.labelsHidden().pickerStyle(.radioGroup).disabled(!enabled)
+                            Picker(L10n.text(.stamp_scope), selection: Binding(
+                                get: { placement.allPages ? 1 : chosen ? 2 : 0 },
+                                set: { mode in
+                                    placement.allPages = mode == 1
+                                    chosen = mode == 2
+                                    if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
+                                }
+                            )) {
+                                Text(L10n.text(.stamp_selected_page)).tag(0)
+                                Text(L10n.text(.stamp_all_pages)).tag(1)
+                                Text(L10n.text(.stamp_chosen_pages)).tag(2)
+                            }.labelsHidden().pickerStyle(.radioGroup).disabled(!enabled).accessibilityIdentifier("stamp.mode")
+                            if listsPages { pagesField }
                         }.padding(.vertical, 4)
                         if onBatch != nil {
                             Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).toggleStyle(.switch)
@@ -192,6 +293,7 @@ struct PDFStampEditor: View {
                     } footer: {
                         Text(L10n.text(.stamp_move_hint))
                     }
+                    if enabled { StampLookOptions(placement: $placement) }
                     if let requester {
                         Section { Text(requester).font(.callout).foregroundStyle(.secondary) }
                     }
@@ -201,14 +303,8 @@ struct PDFStampEditor: View {
                     Button { answered = true; onCancel?(); dismiss() } label: {
                         Text(L10n.text(.ui_cancel)).frame(minWidth: 64)
                     }.accessibilityIdentifier("stamp.cancel").keyboardShortcut(.cancelAction)
-                    Button {
-                        answered = true
-                        let value = enabled ? placement : nil
-                        save(value)
-                        if applyToQueue { onBatch?(value) }
-                        dismiss()
-                    } label: { Text(L10n.text(.stamp_save)).frame(minWidth: 64) }
-                        .keyboardShortcut(.defaultAction).disabled(enabled && document == nil)
+                    Button { finish() } label: { Text(L10n.text(.stamp_save)).frame(minWidth: 64) }
+                        .keyboardShortcut(.defaultAction).disabled(!canSave)
                 }.controlSize(.regular).padding(20)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.frame(width: 820, height: 620)
@@ -221,7 +317,16 @@ struct PDFStampEditor: View {
         return page.rotation % 180 == 0 ? box.width / box.height : box.height / box.width
     }
 
-    private var stampArtwork: some View {
+    @ViewBuilder private var stampArtwork: some View {
+        if let artwork {
+            artwork.resizable().accessibilityHidden(true)
+        } else {
+            stampText
+        }
+    }
+
+    /// The lines alone, until the stamp is drawn.
+    private var stampText: some View {
         GeometryReader { geometry in
             let scale = geometry.size.width / 240
             let vertical = geometry.size.height / 96
@@ -254,14 +359,14 @@ struct PDFStampEditor: View {
                 #else
                 Image(uiImage: page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .cropBox)).resizable()
                 #endif
-                if enabled && (pageIndex == nil || placement.allPages || pageIndex == placement.page) {
+                if enabled && (pageIndex.map(shows) ?? true) {
                     stampArtwork
                         .frame(width: width * placement.width, height: height * placement.height)
                         .overlay(Rectangle().stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                             .onChanged { event in
-                                if let pageIndex { placement.page = pageIndex }
+                                if let pageIndex { focus(pageIndex) }
                                 if moveStart == nil { moveStart = placement }
                                 guard let start = moveStart else { return }
                                 placement.x = min(max(0, start.x + event.translation.width / width), 1 - placement.width)
@@ -278,7 +383,7 @@ struct PDFStampEditor: View {
                                     y: height * (placement.y + (bottom ? placement.height : 0)) - 22)
                             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                                 .onChanged { event in
-                                    if let pageIndex { placement.page = pageIndex }
+                                    if let pageIndex { focus(pageIndex) }
                                     if resizeStart == nil { resizeStart = placement }
                                     placement = resizeStart!.resized(corner: corner, dx: event.translation.width / width, dy: event.translation.height / height)
                                 }.onEnded { _ in resizeStart = nil })
@@ -296,7 +401,7 @@ struct PDFStampEditor: View {
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { location in
                 guard enabled, resizeStart == nil else { return }
-                if let pageIndex { placement.page = pageIndex }
+                if let pageIndex { focus(pageIndex) }
                 placement.x = min(max(0, location.x / width - placement.width / 2), 1 - placement.width)
                 placement.y = min(max(0, location.y / height - placement.height / 2), 1 - placement.height)
             }

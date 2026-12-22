@@ -67,6 +67,8 @@ abstract class AppUiTest {
     @After fun closeEverything() {
         scenarios.forEach { runCatching { it.close() } }
         runCatching { app.container.stop() }
+        // A test that turned the diagnostic log on leaves no open file to the next one.
+        md.moldsign.core.DiagnosticLog.shared.stop()
     }
 
     /** Launches MainActivity; [scenario] is a debug DemoMode fixture, [capture] the screenshot (store) variant. */

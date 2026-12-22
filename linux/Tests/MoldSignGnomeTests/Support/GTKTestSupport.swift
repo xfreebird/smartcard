@@ -381,6 +381,29 @@ enum GTKTest {
         pump()
     }
 
+    /// Chooses entry `index` of an AdwComboRow, as picking it in the row's list does.
+    static func select(_ row: Widget?, _ index: UInt32) {
+        guard let row else { return XCTFail("No combo row") }
+        adw_combo_row_set_selected(row.cast(), index)
+        pump()
+    }
+
+    static func selected(_ row: Widget?) -> UInt32? {
+        row.map { adw_combo_row_get_selected($0.cast()) }
+    }
+
+    /// The text in an entry or entry row.
+    static func text(_ editable: Widget?) -> String? {
+        editable.flatMap { gtk_editable_get_text($0.opaque) }.map { String(cString: $0) }
+    }
+
+    /// A label with exactly this text is there and shown.
+    static func showsLabel(_ root: Widget, _ text: String) -> Bool {
+        widgets(root, ofType: gtk_label_get_type()).contains { label in
+            gtk_widget_get_visible(label) != 0 && gtk_label_get_text(label.opaque).map { String(cString: $0) } == text
+        }
+    }
+
     static func activateRow(_ row: Widget?) {
         guard let row else { return XCTFail("No row") }
         emit(row, "activated")

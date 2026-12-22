@@ -176,6 +176,35 @@ internal static partial class WindowHelpers
         return files is null ? [] : files.Select(f => f.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
     }
 
+    /// <summary>One file the person chooses in a picker owned by <paramref name="windowId"/>; null when cancelled.</summary>
+    public static async Task<string?> PickFileAsync(WindowId windowId, params string[] extensions)
+    {
+        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(windowId);
+        foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
+        var file = await picker.PickSingleFileAsync();
+        return string.IsNullOrEmpty(file?.Path) ? null : file.Path;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="content"/> to the file the person names in a save picker owned by the window of
+    /// <paramref name="root"/>; false when cancelled.
+    /// </summary>
+    public static async Task<bool> SaveFileAsync(XamlRoot root, string suggestedName, byte[] content)
+    {
+        var windowId = root.ContentIslandEnvironment.AppWindowId;
+        if (windowId.Value == 0) windowId = App.Current.EnsureMainWindow(activate: true).AppWindow.Id;
+        var extension = Path.GetExtension(suggestedName);
+        var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(windowId)
+        {
+            SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName), DefaultFileExtension = extension,
+        };
+        picker.FileTypeChoices.Add(extension.TrimStart('.').ToUpperInvariant(), new List<string> { extension });
+        var file = await picker.PickSaveFileAsync();
+        if (string.IsNullOrEmpty(file?.Path)) return false;
+        await File.WriteAllBytesAsync(file.Path, content);
+        return true;
+    }
+
     /// <summary>File paths from a drag-and-drop payload (storage items only).</summary>
     public static async Task<IReadOnlyList<string>> DroppedPathsAsync(Windows.ApplicationModel.DataTransfer.DataPackageView data)
     {

@@ -8,7 +8,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,10 +24,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -91,6 +98,15 @@ fun BrowserScreen(vm: MainViewModel) {
         onPauseOrDispose {}
     }
 
+    // The address field's keyboard. Android's Back always closes it; "Go" with nothing typed, a tap beside the
+    // controls, a drag of the page and a site being asked for close it too, and the field gives up the cursor.
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun dismissKeyboard() {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+
     fun open(url: String, inExternal: Boolean) {
         externalError = false
         if (inExternal || embedded == null) {
@@ -105,6 +121,7 @@ fun BrowserScreen(vm: MainViewModel) {
         }
     }
     fun request(url: String, inExternal: Boolean) {
+        dismissKeyboard()
         if (vm.demoMode) return
         if (vm.bridgeRunning.value) open(url, inExternal)
         else {
@@ -186,9 +203,14 @@ fun BrowserScreen(vm: MainViewModel) {
     val opened = page
     if (opened != null && embedded != null && !vm.demoMode) {
         embedded(vm, opened, revision, { page = null }, header)
-    } else Column(Modifier.fillMaxSize()) {
+    } else Column(Modifier.fillMaxSize().pointerInput(focus, keyboard) { detectTapGestures(onTap = { dismissKeyboard() }) }) {
+        // A finger that drags the page, not the scrolling that brings the focused field into view.
+        val scroll = rememberScrollState()
+        LaunchedEffect(scroll, focus, keyboard) {
+            scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) dismissKeyboard() }
+        }
         header(null, null, null)
-        ScreenColumn(PaddingValues(0.dp)) {
+        ScreenColumn(PaddingValues(0.dp), scrollState = scroll) {
             Column(Modifier.fillMaxWidth().then(Gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BrowserServiceSwitch(running, !starting && !vm.demoMode, compact = false, onChange = setService)
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -204,9 +226,17 @@ fun BrowserScreen(vm: MainViewModel) {
                     enabled = !vm.demoMode,
                     invalid = invalid,
                     submit = {
-                        val url = BookmarkUrl.normalize(address)
-                        invalid = url == null
-                        if (url != null) request(url, external)
+                        // "Go" with nothing typed only puts the keyboard away. The message is for an address that
+                        // cannot be opened, and that one stays in the field to be corrected.
+                        if (address.isBlank()) {
+                            address = ""
+                            invalid = false
+                            dismissKeyboard()
+                        } else {
+                            val url = BookmarkUrl.normalize(address)
+                            invalid = url == null
+                            if (url != null) request(url, external)
+                        }
                     },
                 )
                 if (externalError) Text(stringResource(R.string.browser_external_unavailable), color = MaterialTheme.colorScheme.error)
@@ -216,13 +246,20 @@ fun BrowserScreen(vm: MainViewModel) {
                 Text(stringResource(R.string.browser_bookmarks), style = MaterialTheme.typography.titleMedium)
                 if (bookmarks.isEmpty()) Text(stringResource(R.string.browser_bookmark_empty))
                 bookmarks.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // A name that takes two lines made its tile taller than its neighbour, with its icon lower.
+                    // The row's tiles share one height and keep the icon and the name at the top.
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { item ->
                             OutlinedCard(onClick = { request(item.url, external) }, enabled = !vm.demoMode,
-                                modifier = Modifier.weight(1f).testTag("browser.tile.${item.id}")) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f).fillMaxHeight().testTag("browser.tile.${item.id}")) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    BookmarkImage(item)
+                                    // The icon stands in the middle of the name's first line, whatever the text
+                                    // size: an empty line of the name's style has that line's height.
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("", Modifier.clearAndSetSemantics {}, maxLines = 1)
+                                        BookmarkImage(item, Modifier.size(24.dp).testTag("browser.tile.icon.${item.id}"))
+                                    }
                                     Column {
                                         Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Text(Uri.parse(item.url).host.orEmpty(), style = MaterialTheme.typography.bodySmall,

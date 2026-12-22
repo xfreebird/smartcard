@@ -73,6 +73,94 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
+    public void A_plain_start_follows_the_show_window_setting()
+    {
+        var preferences = new DesktopPreferences { FirstRunDone = true };
+        Assert.True(preferences.ShowWindowAtLaunch); // the default: what the app did before the setting existed
+        Assert.True(LaunchWindowPolicy.ShowsMainWindow(preferences, demo: false, atSignIn: false, asksForWindow: false));
+        preferences.ShowWindowAtLaunch = false;
+        Assert.False(LaunchWindowPolicy.ShowsMainWindow(preferences, demo: false, atSignIn: false, asksForWindow: false));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_start_that_asks_for_the_window_opens_it_and_a_start_at_sign_in_does_not(bool showWindowAtLaunch)
+    {
+        var preferences = new DesktopPreferences { FirstRunDone = true, ShowWindowAtLaunch = showWindowAtLaunch };
+        Assert.True(LaunchWindowPolicy.ShowsMainWindow(preferences, demo: false, atSignIn: false, asksForWindow: true));
+        Assert.False(LaunchWindowPolicy.ShowsMainWindow(preferences, demo: false, atSignIn: true, asksForWindow: false));
+        Assert.False(LaunchWindowPolicy.ShowsMainWindow(preferences, demo: false, atSignIn: true, asksForWindow: true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_first_run_and_demo_mode_always_open_the_window(bool atSignIn)
+    {
+        var firstRun = new DesktopPreferences { ShowWindowAtLaunch = false };
+        Assert.True(LaunchWindowPolicy.ShowsMainWindow(firstRun, demo: false, atSignIn, asksForWindow: false));
+        var later = new DesktopPreferences { FirstRunDone = true, ShowWindowAtLaunch = false };
+        Assert.True(LaunchWindowPolicy.ShowsMainWindow(later, demo: true, atSignIn, asksForWindow: false));
+    }
+
+    [Fact]
+    public void The_default_setting_keeps_every_start_as_it_was()
+    {
+        foreach (var firstRunDone in new[] { false, true })
+            foreach (var demo in new[] { false, true })
+                foreach (var atSignIn in new[] { false, true })
+                    foreach (var asksForWindow in new[] { false, true })
+                    {
+                        var preferences = new DesktopPreferences { FirstRunDone = firstRunDone };
+                        // The rule of App.OnLaunched before the setting existed.
+                        var before = demo || !firstRunDone || !atSignIn;
+                        Assert.Equal(before, LaunchWindowPolicy.ShowsMainWindow(preferences, demo, atSignIn, asksForWindow));
+                    }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(false, "--autostart")]
+    [InlineData(false, @"C:\Documents\contract.pdf")]
+    [InlineData(false, "--SIGN")]
+    [InlineData(true, "--sign")]
+    [InlineData(true, "--sign", @"C:\Documents\contract.pdf")]
+    [InlineData(true, "--verify")]
+    [InlineData(true, "--verify", @"C:\Documents\contract.pdf", @"C:\Documents\annex.xml")]
+    [InlineData(true, "--open")]
+    public void Only_sign_verify_and_the_insertion_helper_ask_for_the_window(bool expected, params string[] arguments)
+    {
+        Assert.Equal(expected, LaunchWindowPolicy.AsksForWindow(arguments));
+        Assert.Equal("--open", LaunchWindowPolicy.OpenArgument); // what the insertion helper starts the app with
+    }
+
+    [Fact]
+    public void The_show_window_setting_is_saved_with_the_apps_own_settings_and_absent_means_on()
+    {
+        var directory = Directory.CreateTempSubdirectory("moldsign-preferences-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            var store = new DesktopPreferenceStore(path);
+            // A file written before the setting existed.
+            File.WriteAllText(path, """{ "FirstRunDone": true, "BridgeEnabled": false }""");
+            Assert.True(store.Load<AppLikePreferences>().ShowWindowAtLaunch);
+
+            store.Save(new AppLikePreferences { FirstRunDone = true, ShowWindowAtLaunch = false, BrowserStampsEnabled = true });
+            var restored = store.Load<AppLikePreferences>();
+            Assert.False(restored.ShowWindowAtLaunch);
+            Assert.True(restored.BrowserStampsEnabled);
+            Assert.False(store.Load<DesktopPreferences>().ShowWindowAtLaunch); // the insertion helper's view of the file
+
+            restored.ShowWindowAtLaunch = true;
+            store.Save(restored);
+            Assert.True(store.Load<AppLikePreferences>().ShowWindowAtLaunch);
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public async Task Activation_ignores_malformed_and_oversized_commands_and_keeps_listening()
     {
         if (!OperatingSystem.IsWindows()) return; // per-session named pipes are the Windows activation channel
@@ -126,6 +214,12 @@ public sealed class DesktopPolicyTests
         public bool Equals((string Action, IReadOnlyList<string> Paths) x, (string Action, IReadOnlyList<string> Paths) y) =>
             x.Action == y.Action && x.Paths.SequenceEqual(y.Paths);
         public int GetHashCode((string Action, IReadOnlyList<string> Paths) value) => value.Action.GetHashCode(StringComparison.Ordinal);
+    }
+
+    /// <summary>The app's settings class in small: the store must write a derived type whole.</summary>
+    private sealed class AppLikePreferences : DesktopPreferences
+    {
+        public bool BrowserStampsEnabled { get; set; }
     }
 
     private sealed class LegacyProcessor : IPasswordFileProcessor

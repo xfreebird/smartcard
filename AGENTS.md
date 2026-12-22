@@ -31,11 +31,16 @@ spec/                        Cross-platform contracts every port must honour
   bridge/allowed-origins.properties   Vendor origin allow-list for the browser bridge
   cli.md                     `esemnbun` CLI contract (commands, PIN rules, exit codes)
   phone-signer.md            Phone as the card reader of a computer: pairing, encryption, messages, Bluetooth profile
+  diagnostics.md             Diagnostic log, device probe and card recovery, with diagnostics/vectors.json
+  pdf/                       visible-signature.md (stamp), stamp-vectors.json, corpus/ (44 generated PDFs + manifest
+                             every core signs in its tests; scripts/pdf-corpus.py writes it)
 swift/MoldSignKit/           SwiftPM package — THE CORE (moved from MoldSignMac/, history kept), used by
                              the Apple apps AND the Linux CLI/GNOME app
   Sources/MoldSignKit/
     Card/                    CosmoXCard (IAS/ECC), SecureChannel, AES/CMAC, CardTransport (PC/SC, TKSmartCard)
-    Formats/                 PAdES (Signing.swift), XAdES, Validation, RSAVerifier, ChainCerts, TimestampRequest
+    Formats/                 PAdES (Signing.swift), PDFStructure/PDFSyntax/Inflate (the PDF reader), PDFStamp,
+                             SVGEmblem, XAdES, Validation, RSAVerifier, ChainCerts, TimestampRequest
+    Diagnostics/             DiagnosticLog (opt-in log without free text), DeviceProbe (read-only token report)
     Network/TrustServices    TSA/OCSP/CRL over plain HTTP (NWConnection on Apple, POSIX on Linux)
     Bridge/                  MoldSign Server replica (Server.swift) + BridgeOriginPolicy
     Services/SigningService  App facade: one card op at a time, progress steps, output naming
@@ -74,6 +79,10 @@ swift build && swift test                                # MSIGN_NETWORK_TESTS=1
 .build/debug/esemnbun readers                            # PC/SC readers + card presence
 .build/debug/esemnbun cert --out leaf.der                # signing certificate, no PIN
 .build/debug/esemnbun sign <in.pdf> [<out.pdf>]          # PAdES-T (default <name>-semnat.pdf)
+#   [--reason standard|approved|endorsed|<text>] [--stamp <pages|all|last>] [--stamp-at x,y[,width]]
+#   [--stamp-emblem coat-of-arms|none|<file.svg>] [--stamp-language ro|en|ru] [--stamp-no-app-name]   (spec/cli.md)
+.build/debug/esemnbun probe [--out <file>]               # read-only report about the device in the reader, no PIN
+#   --diagnostic-log <file> on any command: what the run did, without PIN, names, documents (spec/diagnostics.md)
 .build/debug/esemnbun <in.pdf> <out.pdf>                 # legacy form, same as `sign`
 .build/debug/esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping]
 .build/debug/esemnbun verify <signed.pdf>                # PAdES validate (exit 2 = invalid)
@@ -122,6 +131,13 @@ the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); i
 * **Card-state traps**: `SW=6988` (SM out of sync — re-check SSC/Le logic), `SW=6985`
   (stuck state / counter — physically re-insert the card; do NOT keep blindly probing auth —
   the retry counter was already burned once this way).
+* **Card recovery (X-06, spec/diagnostics.md §3)**: a reader keeps the card powered between sessions, so a card
+  can refuse mutual authentication (`6985`, `6988`, bad MAC) after another program's command landed in a session
+  (seen on macOS as "The card is in an invalid state" after a successful signature). The cores now hold a PC/SC
+  transaction (macOS/Linux: whole session; Windows: mutual authentication only, because Windows resets a card
+  whose transaction idles 5 s) and, on such a refusal, power-cycle the card once (`SCARD_UNPOWER_CARD`; a warm
+  reset did not clear it) and authenticate once more: `CardRecovery`, at most once per reader in 30 s, never
+  after a PIN was sent, never for `63xx`, never over NFC. Do not add further retries.
 
 ### iOS NFC knowledge (2026-11-16)
 
@@ -130,8 +146,10 @@ iPhone 11 Pro / iOS 27.2. OpenSSL independently accepted the detached CMS and re
 The main app has a working-tree implementation of an explicit **Card reader / NFC** choice in Sign,
 using the same PIN coordinator/vault and document pipeline. Builds and automated checks passed;
 main-app card acceptance remains open after an intermittent pre-PIN scan failure. The probe does not
-establish production PAdES, timestamp or trust validation. The owner requested one presentation per
-document: collect PIN first, then identify and sign in one NFC session. Known saved-PIN identities
+establish production PAdES, timestamp or trust validation. The owner requested one presentation:
+collect PIN first, then identify and sign in one NFC session. A batch is one presentation too: every
+document is signed over the one sheet and connection (`NFCBatch`, `NFCBatchPlan`); a sheet per document
+broke the second document ("The NFC connection ended"), reported by the owner in December 2026. Known saved-PIN identities
 must match; use another card clears the selection. Debug-only metadata diagnostics are retrievable.
 Card identity and saved PIN accounts are shared across reader/NFC using the existing certificate SHA-1,
 never a transport-specific key. NFC can select a card learned through the reader; exact DER is checked
@@ -167,7 +185,7 @@ no response was received, so its PIN-command outcome is unknown. Never automatic
 
 Android uses explicit Card reader / NFC selection, the same PIN dialog and certificate SHA-1
 vault account, exact DER binding before authentication/PIN, and one foreground IsoDep connection
-per document. PIN is collected first; another-card selection requires manual entry. Both methods
+per batch (`NfcSignDocuments`: a connection per document lost the card on the second document). PIN is collected first; another-card selection requires manual entry. Both methods
 remain available with USB connected. Saved certificate metadata is public, separate from encrypted
 PIN records; deleting a PIN applies to both methods. See [docs/17-android-nfc.md](docs/17-android-nfc.md).
 Debug metadata collection: `android/scripts/collect-nfc-diagnostics.sh SERIAL [PACKAGE]`.
@@ -203,6 +221,21 @@ The winning recipe (proved on the live portal):
 5. **Verification of PDF work**: `/tmp/pk7/Probe.java` (iText `getSignatureNames` +
    `readSignatureData` + `verifySignatureIntegrityAndAuthenticity`) and
    `openssl cms -verify -binary -content <byterange-content> -noverify`.
+
+6. **Reading the input**: one structure reader per core (`PDFStructure` / `PdfStructure`): classic tables,
+   cross-reference streams, object streams, hybrid and linearized files, bytes before the header, and a
+   damaged cross-reference rebuilt by scanning. The update is written in the form the file uses (a table,
+   or a cross-reference stream). Encrypted files and unreadable page trees are refused with
+   `PDFSigningFailure` sentences the apps localize. The owner's `demo_file.pdf` (cross-reference stream +
+   object streams) failed in the mobile apps before this. Regression set: `spec/pdf/corpus/` + manifest;
+   outside checks: `scripts/pdf-corpus-verify.py` (qpdf, pypdf, OpenSSL, a viewer render). Numbers a file
+   supplies are bounded before any arithmetic or allocation (object numbers, table entries, unpacked sizes:
+   `spec/pdf/visible-signature.md` "What a file is not believed about"); keep that when touching the reader.
+   Text copied from a file is Latin-1, one character per byte: write it back with `PDFParser.bytes`, never `.utf8`.
+7. **Reason and stamp** (`spec/pdf/visible-signature.md`): `/Reason` is `MoldSign Signature` by default,
+   or Approved / Endorsed / custom text; the stamp shows the coat of arms (or nothing, or a simple SVG),
+   on one page, all pages or a list like `1, 3, 5-7`; the "Semnat cu eSemnBun" line is optional.
+   `spec/pdf/stamp-vectors.json` holds the bytes all three cores must write.
 
 **How to re-derive the structure if the vendor app changes**: sign a fresh PDF with the vendor
 app, diff it against its unsigned source (`first diff at len(unsigned)` = update start); every
@@ -361,9 +394,19 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
   after the portal's POST has loaded it (`DesktopLoginPolicy`, AND-18); MPass decides that list on the server by user
   agent. To tell an app fault from an emulator fault, open the site in Chrome on the same emulator. The box is ticked
   by a person, never by automation.
+* A `DateFormatter` on Linux that is not told its zone takes ICU's guess, not the computer's zone: Istanbul for a
+  computer set to Chisinau, so winter times came out an hour ahead (LNX-20). Set `timeZone = .current` on every
+  formatter that prints local time. `TimeZone.current` and `Calendar.current` are right there.
 * Fedora and RHEL builds of OpenSSL refuse SHA-1 wherever a signature names it, also for a check (`openssl dgst -sha1
   -verify` fails; Ubuntu's does not, so CI never sees it). Never name the digest to OpenSSL in a check: `c_rsa_verify_digest`
   recovers the block and compares the DigestInfo itself (LNX-18). The portals ask for SHA-1 in XAdES (MPass sign-in).
+* Windows resets a card whose PC/SC transaction sits idle for five seconds, and the Windows session waits for the
+  PIN dialog with the card connected: never hold `SCardBeginTransaction` across a wait for a person or the
+  network there (`ICardTransport.BeginExclusive` covers mutual authentication only).
+* The diagnostic log (`DiagnosticLog`, all three cores) takes numbers, booleans, card bytes and code words only.
+  Do not add a text field or log an error's description: descriptions carry paths and names. The device probe
+  (`DeviceProbe`) sends only what `allows` knows (SELECT, READ BINARY, GET RESPONSE, GET DATA); do not add a
+  command that verifies, authenticates, signs or writes.
 * Chrome (142+) asks "Local network access" before msign.gov.md may call `localhost.cts.md`; if the user refuses, the
   portal lists no identities although the bridge works. A system HTTP proxy (Charles) also hides the bridge.
 

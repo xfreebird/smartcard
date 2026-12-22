@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -107,15 +108,82 @@ class PadesCmsSignerTest {
         verify(signatures[1], keys.public, second.size)
         val updatedFields = Regex("""/Fields\s*\[([^\]]*)\]""").findAll(String(second, ISO_8859_1)).last().groupValues[1]
         assertTrue(updatedFields.startsWith(oldFields.removePrefix("[").removeSuffix("]").trim()))
+        // Read the way a viewer would: the form keeps the earlier field and gains the new one.
+        val after = PdfStructure(second)
+        val retained = after.resolve(after.obj(acro.toLong()).dictValue!!["/Fields"])!!.arrayValue!!
+        assertEquals(listOf(oldFields.removePrefix("[").removeSuffix("]").trim(), "${after.nextObjectNumber - 1} 0 R"), retained.map { it.serialized })
+        assertFalse(after.rebuilt)
     }
 
     @Test
-    fun rejectsMissingMalformedAndWrongTypeFieldArrays() {
-        for (body in listOf("", "12 0 obj << /Other [] >> endobj", "12 0 obj [13 0 R")) {
-            org.junit.Assert.assertThrows(CardError.Format::class.java) {
-                StampPdf.appendSignatureField(body, "<< /Fields 12 0 R >>", 20)
+    fun unresolvableFieldArrayFailsBeforeSigning() {
+        for (fields in listOf("12 0 R", "(text)", "5")) {
+            val pdf = TestPdf.build(listOf(1 to "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>",
+                3 to "<< /Type /Page /Parent 1 0 R >>", 12 to "<< /Other [] >>",
+                2 to "<< /Type /Catalog /Pages 1 0 R /AcroForm << /Fields $fields >> >>"), root = 2)
+            var asked = false
+            org.junit.Assert.assertThrows(fields, CardError.Format::class.java) {
+                signer.sign(pdf, certificate, ChainCerts.chain, RawSigner { asked = true; card.sign(it) })
+            }
+            org.junit.Assert.assertFalse("the card must not be asked to sign", asked)
+        }
+    }
+
+    @Test
+    fun reasonIsWrittenToTheSignatureAndTheStamp() {
+        val pdf = TestDocuments.samplePdf()
+        fun signed(reason: PdfSignatureReason, placement: PdfStampPlacement?): String {
+            val out = signer.sign(pdf, certificate, ChainCerts.chain, card, reason, placement)
+            verify(signatures(out).single(), keys.public, out.size)
+            return TestPdf.update(out, pdf)
+        }
+        assertTrue(signed(PdfSignatureReason.Standard, null).contains("/Reason(MoldSign Signature)"))
+        assertTrue(signed(PdfSignatureReason.Custom("Verificat (juridic)"), null).contains("/Reason(Verificat \\(juridic\\))"))
+        // Text outside ASCII is written as UTF-16 with a byte order mark, which every reader understands.
+        assertTrue(signed(PdfSignatureReason.Endorsed, PdfStampPlacement(language = PdfStampLanguage.RU)).contains("/Reason<FEFF0421043E0433043B0430"))
+        // A stamp that names its own reason wins over the call's.
+        assertTrue(signed(PdfSignatureReason.Standard, PdfStampPlacement(language = PdfStampLanguage.RO, reason = PdfSignatureReason.Approved)).contains("/Reason(Aprobat)"))
+        // The reason is on the stamp too.
+        val stamped = signed(PdfSignatureReason.Approved, PdfStampPlacement(language = PdfStampLanguage.EN, emblem = PdfStampEmblem.None))
+        assertTrue(stamped.contains("/Reason(Approved)"))
+        assertEquals(6, TestPdf.hexStreams(stamped).first { it.startsWith("q 0.65 G") }.split(" Tj ET").size - 1)
+    }
+
+    @Test
+    fun aSignerWithoutReasonsStillSignsThroughTheReasonCall() {
+        // Other implementations of the interface keep working: the reason call falls back to the two older ones.
+        val calls = ArrayList<String>()
+        val plain = object : PadesSigner {
+            override fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner): ByteArray {
+                calls += "sign"
+                return pdf
+            }
+
+            override fun signVisible(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement): ByteArray {
+                calls += "visible"
+                return pdf
             }
         }
+        plain.sign(ByteArray(0), certificate, ChainCerts.chain, card, PdfSignatureReason.Approved)
+        plain.sign(ByteArray(0), certificate, ChainCerts.chain, card, PdfSignatureReason.Approved, PdfStampPlacement())
+        assertEquals(listOf("sign", "visible"), calls)
+    }
+
+    @Test
+    fun protectedAndDamagedFilesFailWithMessagesTheAppCanTellApart() {
+        val pages = listOf(1 to "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>", 3 to "<< /Type /Page /Parent 1 0 R >>",
+            2 to "<< /Type /Catalog /Pages 1 0 R >>")
+        val protectedPdf = TestPdf.build(pages + (4 to "<< /Filter /Standard /V 1 /R 2 >>"), root = 2, trailerExtra = "/Encrypt 4 0 R")
+        val noCatalog = TestPdf.build(pages, root = 3)
+        fun failure(pdf: ByteArray): String? = org.junit.Assert.assertThrows(CardError.Format::class.java) {
+            signer.sign(pdf, certificate, ChainCerts.chain, RawSigner { throw AssertionError("the card must not be asked to sign") })
+        }.message
+        assertEquals(PdfSigningFailure.ENCRYPTED, failure(protectedPdf))
+        assertEquals(PdfSigningFailure.DAMAGED, failure(noCatalog))
+        assertEquals(PdfSigningFailure.DAMAGED, failure("just text".toByteArray()))
+        assertEquals("The PDF is protected with a password or restrictions and cannot be signed", PdfSigningFailure.ENCRYPTED)
+        assertEquals("The PDF is damaged or has a structure that is not supported", PdfSigningFailure.DAMAGED)
+        assertEquals("The stamp picture is not a supported SVG file", PdfSigningFailure.EMBLEM)
     }
 
     @Test

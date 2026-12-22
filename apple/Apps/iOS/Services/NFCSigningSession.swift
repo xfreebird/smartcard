@@ -5,12 +5,14 @@ import Security
 
 enum NFCSigningError: LocalizedError {
     case unavailable, connectionLost, multipleCards, busy
+    /// The system refused the sheet before any card was reached (it was still closing another one).
+    case systemBusy
     var errorDescription: String? {
         switch self {
         case .unavailable: return L10n.text(.nfc_unavailable)
         case .connectionLost: return L10n.text(.nfc_connection_lost)
         case .multipleCards: return L10n.text(.nfc_one_card)
-        case .busy: return L10n.text(.nfc_busy)
+        case .busy, .systemBusy: return L10n.text(.nfc_busy)
         }
     }
 }
@@ -27,15 +29,51 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
     private var ending = false
     private var opened: CheckedContinuation<NFCISO7816Transport, Error>?
     private var closed: [CheckedContinuation<Void, Never>] = []
+    /// When any NFC sheet of the app last closed: the system refuses a new one for a moment after that.
+    private static var lastSheetClosed: Date?
+    private var shownAt: Date?
 
     init(purpose: String) {
         diagnostics = NFCSessionDiagnostics(purpose: purpose)
         super.init()
     }
 
+    static var sinceLastSheetClosed: TimeInterval? { lastSheetClosed.map { Date().timeIntervalSince($0) } }
+    /// Seconds since this sheet was shown, while its card is connected and usable.
+    var liveAge: TimeInterval? {
+        guard session != nil, !ending, transport != nil, let shownAt else { return nil }
+        return Date().timeIntervalSince(shownAt)
+    }
+
+    func show(message: String) {
+        guard !ending else { return }
+        session?.alertMessage = message
+    }
+
+    /// Shows the sheet and waits for one card. The system can refuse a sheet that follows another one too
+    /// closely: that is waited out, and tried once more when it still happens. No card command is repeated
+    /// by this, because no card was reached.
     func open(message: String) async throws -> NFCISO7816Transport {
         guard Self.available else { throw NFCSigningError.unavailable }
         guard session == nil else { throw NFCSigningError.busy }
+        let wait = NFCBatchPlan.wait(sinceLastSheetClosed: Self.sinceLastSheetClosed)
+        if wait > 0 {
+            diagnostics.record("sheetPause")
+            try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        }
+        do {
+            return try await begin(message: message)
+        } catch NFCSigningError.systemBusy {
+            diagnostics.record("sheetRefusedRetry")
+            try await Task.sleep(nanoseconds: UInt64(NFCBatchPlan.pause * 1_000_000_000))
+            do { return try await begin(message: message) } catch NFCSigningError.systemBusy { throw NFCSigningError.busy }
+        }
+    }
+
+    private func begin(message: String) async throws -> NFCISO7816Transport {
+        guard session == nil else { throw NFCSigningError.busy }
+        ending = false
+        connecting = false
         diagnostics.record("sessionRequested")
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -47,6 +85,7 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
                     return
                 }
                 session = reader
+                shownAt = Date()
                 reader.alertMessage = message
                 reader.begin()
             }
@@ -101,10 +140,12 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
                 self.connectingTag = nil
                 if let error {
                     self.diagnostics.record("connectFailed", error: error)
+                    DiagnosticLog.shared.record("nfc.connect-failed", ["code": .int((error as NSError).code)])
                     self.finish(error: NFCSigningError.connectionLost)
                     return
                 }
                 self.diagnostics.record("tagConnected")
+                DiagnosticLog.shared.record("nfc.connected")
                 let transport = NFCISO7816Transport(tag: tag, diagnostics: self.diagnostics) { [weak self] error in
                     Task { @MainActor in self?.finish(error: error) }
                 }
@@ -119,10 +160,19 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
         Task { @MainActor in
             guard self.session === session else { return }
             self.diagnostics.record("sessionInvalidated", error: error)
-            let failure: Error = (error as NSError).code == 200 ? CancellationError() : NFCSigningError.connectionLost
+            Self.lastSheetClosed = Date()
+            let code = (error as NSError).code
+            // The system's code for why the sheet closed, and whether a card had been reached: nothing of the card.
+            DiagnosticLog.shared.record("nfc.ended", ["code": .int(code), "card": .bool(self.transport != nil),
+                                                      "ours": .bool(self.ending)])
+            // 203: the system is busy. Before a card was reached this only means "not yet".
+            let refused = code == 203 && self.transport == nil && !self.connecting && !self.ending
+            let failure: Error = code == 200 ? CancellationError() : refused ? NFCSigningError.systemBusy : NFCSigningError.connectionLost
             self.transport?.invalidate(failure)
             if let opened = self.opened { self.opened = nil; opened.resume(throwing: failure) }
             self.session = nil
+            self.shownAt = nil
+            self.connecting = false
             self.connectingTag = nil
             self.transport = nil
             let waiting = self.closed
@@ -188,59 +238,135 @@ final class NFCISO7816Transport: CardTransport, @unchecked Sendable {
     }
 }
 
+/// Lets the signing core finish its work with a card without ending the NFC connection, which the batch
+/// keeps for the next document. The sheet's owner ends the connection.
+final class NFCSharedTransport: CardTransport, @unchecked Sendable {
+    private let base: NFCISO7816Transport
+    init(_ base: NFCISO7816Transport) { self.base = base }
+    var readerName: String { base.readerName }
+    func transmit(_ apdu: Data) throws -> Data { try base.transmit(apdu) }
+    func disconnect() {}
+}
+
+/// The NFC sheet and card connection shared by the documents of one batch (see `NFCBatchPlan`).
+@MainActor
+final class NFCBatch {
+    private(set) var plan: NFCBatchPlan
+    private var session: NFCSigningSession?
+    private var transport: NFCISO7816Transport?
+
+    init(documents: Int) { plan = NFCBatchPlan(total: documents) }
+
+    private func prompt(_ name: String) -> String {
+        let hold = L10n.text(.nfc_hold_to_sign, name)
+        return plan.total > 1 ? L10n.text(.nfc_batch_document, plan.current, plan.total) + " " + hold : hold
+    }
+
+    /// The connection for the next document. `fresh`: the card was just presented and must be identified.
+    func connection(for name: String) async throws -> (session: NFCSigningSession, transport: NFCISO7816Transport, fresh: Bool) {
+        let step = plan.connection(sheetAge: transport == nil ? nil : session?.liveAge,
+                                   sinceLastSheetClosed: NFCSigningSession.sinceLastSheetClosed)
+        if case .reuse = step, let session, let transport {
+            session.diagnostics.record("connectionReused")
+            session.show(message: prompt(name))
+            return (session, transport, false)
+        }
+        if let session {
+            // Too old for another document, or its card is gone: this sheet is done.
+            await session.close()
+            self.session = nil
+            transport = nil
+        }
+        let session = NFCSigningSession(purpose: "sign")
+        self.session = session
+        let transport = try await session.open(message: prompt(name))
+        self.transport = transport
+        return (session, transport, true)
+    }
+
+    /// The card has signed this document. The last one releases the card; before that it stays connected.
+    func cardStepComplete(session: NFCSigningSession) {
+        guard session === self.session else { return }
+        if plan.isLastDocument {
+            session.finish()
+        } else {
+            session.show(message: L10n.text(.nfc_batch_keep_holding, plan.current, plan.total))
+        }
+    }
+
+    func documentSigned() { plan.documentSigned() }
+
+    func cancel() { session?.finish(error: CancellationError()) }
+
+    func close(error: Error? = nil) async {
+        let session = self.session
+        self.session = nil
+        transport = nil
+        await session?.close(error: error)
+    }
+}
+
 struct NFCDocumentSigner: DocumentSigning {
     let hardwareGate: DemoHardwareGate
     let identity: NFCSigningIdentity
+    let batch: NFCBatch
+
     func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
         guard hardwareGate.begin() else { throw NFCSigningError.unavailable }
         defer { hardwareGate.end() }
-        let session = await NFCSigningSession(purpose: "sign")
         return try await withTaskCancellationHandler {
-            try await sign(item, pin: pin, reader: reader, certificateSHA1: certificateSHA1,
-                           progress: progress, session: session)
+            try await signOnCard(item, pin: pin, reader: reader, progress: progress)
         } onCancel: {
-            Task { @MainActor in session.finish(error: CancellationError()) }
+            Task { @MainActor in batch.cancel() }
         }
     }
 
-    private func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
-                      progress: @escaping @Sendable (SigningService.Step) -> Void,
-                      session: NFCSigningSession) async throws -> URL {
-        let diagnostics = await session.diagnostics
+    /// Releases the sheet when the batch stops before its last document.
+    func endBatch() async { await batch.close() }
+
+    private func signOnCard(_ item: SignItem, pin: String, reader: String,
+                            progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+        var diagnostics: NFCSessionDiagnostics?
         do {
             progress(.connecting)
-            let transport = try await session.open(message: L10n.text(.nfc_hold_to_sign, item.url.lastPathComponent))
-            progress(.readingCertificate)
-            diagnostics.record("step.identifyingCard")
-            let certificate = try await Task.detached {
-                let der = try ContactlessCertificateReader.read(using: transport)
-                guard let cert = SecCertificateCreateWithData(nil, der as CFData), SecCertificateCopyKey(cert) != nil else {
-                    throw CardError.cardNotResponding
-                }
-                guard identity.bind(der) else { throw CardError.cardChanged }
-                return SigningService.CertificateSummary(der: der)
-            }.value
+            let (session, transport, fresh) = try await batch.connection(for: item.url.lastPathComponent)
+            diagnostics = await session.diagnostics
+            if fresh {
+                progress(.readingCertificate)
+                diagnostics?.record("step.identifyingCard")
+                try await Task.detached {
+                    let der = try ContactlessCertificateReader.read(using: transport)
+                    guard let cert = SecCertificateCreateWithData(nil, der as CFData), SecCertificateCopyKey(cert) != nil else {
+                        throw CardError.cardNotResponding
+                    }
+                    guard identity.bind(der) else { throw CardError.cardChanged }
+                }.value
+                diagnostics?.record("identityRead")
+            }
             try Task.checkCancellation()
-            diagnostics.record("identityRead")
+            // Bound by this batch's first scan; the core compares it again on the card before every VERIFY.
+            guard let bound = identity.certificateDER else { throw CardError.cardNotResponding }
             let service = SigningService()
-            service.transportFactory = { _ in transport }
-            let output = try await CoreDocumentSigner(service: service).sign(item, pin: pin, reader: reader,
-                                                                             certificateSHA1: certificate.sha1Hex) { step in
-                diagnostics.record("step." + step.rawValue)
+            service.transportFactory = { _ in NFCSharedTransport(transport) }
+            let record = diagnostics
+            let output = try await CoreDocumentSigner(service: service).sign(
+                item, pin: pin, reader: reader, certificateSHA1: SigningService.CertificateSummary(der: bound).sha1Hex) { step in
+                record?.record("step." + step.rawValue)
                 progress(step)
-                // The card is no longer needed once its signature has been obtained. Do not keep
-                // the owner holding it while timestamps or revocation data are fetched online.
+                // The card is no longer needed for this document once its signature has been obtained.
                 if step == .timestamping || step == .done {
-                    Task { @MainActor in session.finish() }
+                    Task { @MainActor in batch.cardStepComplete(session: session) }
                 }
             }
-            diagnostics.record("documentWritten")
-            await session.close()
+            diagnostics?.record("documentWritten")
+            let last = await batch.plan.isLastDocument
+            await batch.documentSigned()
+            if last { await batch.close() }
             return output
         } catch {
-            diagnostics.record("documentFailed", error: error)
-            await session.close(error: error)
+            diagnostics?.record("documentFailed", error: error)
+            await batch.close(error: error)
             throw error
         }
     }

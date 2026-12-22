@@ -16,6 +16,7 @@ import md.moldsign.app.testing.awaitReadyCard
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
+import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampPlacement
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SignFormat
@@ -309,6 +310,58 @@ class MainViewModelTest {
         assertTrue(vm.exportPublicCertificate(der, Uri.parse("test://export/recipient.cer")))
         assertArrayEquals(der, documents.written[Uri.parse("test://export/recipient.cer")])
         try { vm.protectionPreview(decrypt = false); throw AssertionError("preview needs demo mode") } catch (_: IllegalStateException) {}
+    }
+
+    @Test fun theReasonFromSettingsReachesEveryPdfSignature() {
+        assertEquals(PdfSignatureReason.Standard, vm.signatureReason)
+        vm.signatureReason = PdfSignatureReason.Custom("Verificat")
+        assertEquals(PdfSignatureReason.Custom("Verificat"), container.stampPreferences.reason)
+        queue("a.pdf", "b.txt", "c.pdf")
+        val stamp = PdfStampPlacement(reason = PdfSignatureReason.Endorsed)
+        vm.setStamp(vm.signItems.value[2], stamp)
+        vm.sign()
+        awaitMain(30_000) { idle() && vm.signedResults.value.size == 3 }
+        assertEquals(listOf("a.pdf", "b.txt", "c.pdf"), signing.signed)
+        // The XML signature has no reason. A stamp goes along with the reason from Settings and names its own.
+        assertEquals(listOf(PdfSignatureReason.Custom("Verificat"), PdfSignatureReason.Custom("Verificat")), signing.reasons)
+        assertEquals(listOf(null, stamp), signing.stamps)
+    }
+
+    @Test fun theDeviceReportStartsWithTheAppLine() = runBlocking {
+        assertTrue(vm.deviceReportAvailable)
+        assertNull("no device in the reader", vm.readDeviceReport())
+        assertNull(vm.deviceReport.value)
+        signing.deviceReport = "reader Test-reader\natr 3B9F\n"
+        val report = vm.readDeviceReport()!!
+        assertEquals(listOf(container.diagnostics.appLine, "reader Test-reader", "atr 3B9F"), report.trim().lines())
+        assertEquals("kept for the page that shows it", report, vm.deviceReport.value)
+        assertEquals("the reader of the selected card", listOf<String?>("usb-1", "usb-1"), signing.probedReaders)
+        assertFalse("the light goes off again", container.busy.value)
+
+        // A device the app could not read is the one a report is wanted for.
+        signing.unreadable = setOf("usb-2")
+        readers.readers.value = listOf(ReaderSlot("usb-1", "Test reader", ReaderSlot.State.Card, 1), ReaderSlot("usb-2", "Token", ReaderSlot.State.Card, 2))
+        awaitMain { container.wallet.value.cards.size == 2 && container.wallet.value.cards.none { it.isReading } && !container.status.value.busy }
+        assertEquals("usb-1", container.wallet.value.selectedCard?.readerId)
+        assertNotNull(container.wallet.value.cards.single { it.readerId == "usb-2" }.problem)
+        assertNotNull(vm.readDeviceReport())
+        assertEquals("usb-2", signing.probedReaders.last())
+    }
+
+    @Test fun aLogThatIsOnNotesTheCodeOfEveryShownError() {
+        val log = container.diagnostics
+        try {
+            log.setEnabled(true)
+            queue("Contract Ion Exemplu.pdf")
+            signing.failure = CardError.Network("http://tsp.pki.gov.md/moldsign2/ did not answer")
+            vm.sign()
+            awaitMain(30_000) { idle() && vm.signItems.value.single().error != null }
+            val written = log.file.readLines()
+            assertEquals(1, written.count { it.contains("\"e\":\"ui.error\"") && it.contains("\"error\":\"net.transport\"") })
+            assertFalse("no document name and no address", written.any { it.contains("Exemplu") || it.contains("tsp.pki") })
+        } finally {
+            md.moldsign.core.DiagnosticLog.shared.stop()
+        }
     }
 
     private fun string(id: Int, vararg args: Any) = app.getString(id, *args)

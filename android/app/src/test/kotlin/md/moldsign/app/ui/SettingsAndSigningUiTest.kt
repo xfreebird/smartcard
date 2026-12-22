@@ -1,7 +1,12 @@
 package md.moldsign.app.ui
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextReplacement
+import md.moldsign.core.DiagnosticLog
+import md.moldsign.core.PdfSignatureReason
+import org.robolectric.Shadows.shadowOf
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import org.junit.Assert.assertEquals
@@ -27,9 +32,10 @@ class SettingsAndSigningUiTest : AppUiTest() {
 
     @Test fun appearanceAndDocumentPreferences() {
         launchRecreatable("cards", "settings").let { scenario ->
-            // Switches: demo mode, experimental USB tokens, recent documents in the widget, visible browser stamps.
+            // Switches: demo mode, experimental USB tokens, recent documents in the widget, visible browser stamps,
+            // the diagnostic log.
             val switches = compose.onAllNodes(androidx.compose.ui.test.isToggleable())
-            assertEquals(4, switches.fetchSemanticsNodes().size)
+            assertEquals(5, switches.fetchSemanticsNodes().size)
             assertTrue(showsTag("settings.experimentalTokens"))
             assertFalse("USB tokens are off by default", app.container.experimentalTokens)
             scenario.onActivity { activity ->
@@ -55,6 +61,75 @@ class SettingsAndSigningUiTest : AppUiTest() {
                 it.changeAppTheme("dark")
                 assertEquals("dark", it.themePreference)
             }
+        }
+    }
+
+    @Test fun signatureReasonIsChosenInSettings() {
+        launch("cards", "settings").use {
+            val preferences = app.container.stampPreferences
+            assertTrue(shows(string(R.string.reason_setting)))
+            assertTrue(shows(string(R.string.reason_standard)))
+            clickTag("reason.kind")
+            clickMenuItem(string(R.string.reason_approved))
+            assertEquals(PdfSignatureReason.Approved, preferences.reason)
+            assertFalse("only the person's own words need a field", showsTag("reason.text"))
+            clickTag("reason.kind")
+            clickMenuItem(string(R.string.reason_custom))
+            awaitTag("reason.text")
+            tag("reason.text").performTextReplacement("Verificat de contabilitate")
+            compose.waitForIdle()
+            assertEquals(PdfSignatureReason.Custom("Verificat de contabilitate"), preferences.reason)
+            tag("reason.text").performTextReplacement("x".repeat(120))
+            compose.waitForIdle()
+            assertEquals("eighty characters at most", PdfSignatureReason.Custom("x".repeat(80)), preferences.reason)
+            drawAll()
+            clickTag("reason.kind")
+            clickMenuItem(string(R.string.reason_endorsed))
+            assertEquals(PdfSignatureReason.Endorsed, preferences.reason)
+            // The same choice is what the view model hands to the signer.
+            it.onActivity { activity -> assertEquals(PdfSignatureReason.Endorsed, vm(activity).signatureReason) }
+        }
+    }
+
+    @Test fun diagnosticLogIsSwitchedSharedAndDeleted() {
+        launch("cards", "settings").use {
+            val diagnostics = app.container.diagnostics
+            assertFalse(diagnostics.isEnabled)
+            assertFalse("nothing to share yet", showsTag("settings.diagnosticLog.share"))
+            assertFalse("fictional cards have no device to report on", showsTag("settings.deviceReport"))
+            assertTrue(shows(string(R.string.diag_log_detail)))
+            clickTag("settings.diagnosticLog")
+            assertTrue(diagnostics.isEnabled)
+            assertTrue(DiagnosticLog.shared.isEnabled)
+            assertEquals(diagnostics.file, DiagnosticLog.shared.file)
+            awaitTag("settings.diagnosticLog.share")
+            drawAll()
+            while (shadowOf(app).nextStartedActivity != null) { /* drain the fixture launch */ }
+            clickTag("settings.diagnosticLog.share")
+            val chooser = shadowOf(app).nextStartedActivity
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals(Intent.ACTION_SEND, send.action)
+            assertEquals("text/plain", send.type)
+            assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            @Suppress("DEPRECATION") val stream = send.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)!!
+            assertEquals("${app.packageName}.protected-files", stream.authority)
+            assertEquals("esemnbun-diagnostics.jsonl", stream.lastPathSegment)
+
+            // Deleting a log that is on starts a new file.
+            DiagnosticLog.shared.record("card.connect")
+            assertEquals(2, diagnostics.file.readLines().size)
+            clickTag("settings.diagnosticLog.delete")
+            assertEquals(1, diagnostics.file.readLines().size)
+            assertTrue(showsTag("settings.diagnosticLog.share"))
+
+            clickTag("settings.diagnosticLog")
+            assertFalse(diagnostics.isEnabled)
+            assertFalse(DiagnosticLog.shared.isEnabled)
+            assertTrue("the file stays until it is deleted", showsTag("settings.diagnosticLog.delete"))
+            clickTag("settings.diagnosticLog.delete")
+            compose.waitUntil(30_000) { !showsTag("settings.diagnosticLog.share") }
+            assertFalse(diagnostics.file.exists())
         }
     }
 

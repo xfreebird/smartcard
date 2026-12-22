@@ -172,6 +172,8 @@
   <data name="SettingsPageTitle.Text" xml:space="preserve"><value>Настройки</value></data>
   <data name="SettingsGeneral.Text" xml:space="preserve"><value>ОБЩИЕ</value></data>
   <data name="SettingsStartAtLogin.Header" xml:space="preserve"><value>Запускать при входе в систему</value></data>
+  <data name="Settings_ShowWindowAtLaunch" xml:space="preserve"><value>Показывать окно при запуске приложения</value></data>
+  <data name="Settings_ShowWindowAtLaunchDetail" xml:space="preserve"><value>Если выключено, eSemnBun запускается в фоновом режиме; откройте окно с помощью значка в области уведомлений.</value></data>
   <data name="SettingsReaderToasts.Header" xml:space="preserve"><value>Уведомлять при подключении считывателя</value></data>
   <data name="SettingsLanguage.Header" xml:space="preserve"><value>Язык</value></data>
   <data name="SettingsBridge.Text" xml:space="preserve"><value>ПОДКЛЮЧЕНИЕ К БРАУЗЕРУ</value></data>
@@ -521,4 +523,48 @@ eSemnBun</value></data>
   <data name="BridgeName_CopyLine" xml:space="preserve"><value>Скопировать строку</value></data>
   <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Проверить снова</value></data>
   <data name="BridgeName_HowToFix" xml:space="preserve"><value>Как исправить</value></data>
+  <data name="Stamp_Chosen" xml:space="preserve"><value>Выбранные</value></data>
+  <data name="Stamp_ChosenPages" xml:space="preserve"><value>Выбранные страницы</value></data>
+  <data name="Stamp_PagesField" xml:space="preserve"><value>Страницы</value></data>
+  <data name="Stamp_PagesHint" xml:space="preserve"><value>Например: 1, 3, 5-7</value></data>
+  <data name="Stamp_PagesInvalid" xml:space="preserve"><value>Укажите страницы в виде 1, 3, 5-7. Страниц в документе: {0}.</value></data>
+  <data name="File_StampPages" xml:space="preserve"><value>Штамп: страницы {0}</value></data>
+  <data name="Stamp_Reason" xml:space="preserve"><value>Причина</value></data>
+  <data name="Reason_Standard" xml:space="preserve"><value>Подпись MoldSign</value></data>
+  <data name="Reason_Approved" xml:space="preserve"><value>Утверждено</value></data>
+  <data name="Reason_Endorsed" xml:space="preserve"><value>Согласовано</value></data>
+  <data name="Reason_Custom" xml:space="preserve"><value>Другая причина…</value></data>
+  <data name="Reason_CustomField" xml:space="preserve"><value>Причина подписания</value></data>
+  <data name="Reason_Setting" xml:space="preserve"><value>Причина подписи</value></data>
+  <data name="Reason_SettingDetail" xml:space="preserve"><value>Записывается в подписи PDF, сделанные в приложении, и на штамп. При подписании на сайтах используется стандартная причина.</value></data>
+  <data name="Stamp_Picture" xml:space="preserve"><value>Изображение</value></data>
+  <data name="Stamp_PictureArms" xml:space="preserve"><value>Герб Республики Молдова</value></data>
+  <data name="Stamp_PictureNone" xml:space="preserve"><value>Без изображения</value></data>
+  <data name="Stamp_PictureFile" xml:space="preserve"><value>Файл SVG</value></data>
+  <data name="Stamp_PictureChoose" xml:space="preserve"><value>Выбрать файл…</value></data>
+  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ.</value></data>
+  <data name="Stamp_AppLine" xml:space="preserve"><value>Строка «Подписано с eSemnBun»</value></data>
+  <data name="Error_PdfEncrypted" xml:space="preserve"><value>PDF защищён паролем или ограничениями</value></data>
+  <data name="Error_PdfEncryptedRecovery" xml:space="preserve"><value>Снимите защиту и подпишите снова.</value></data>
+  <data name="Error_PdfDamaged" xml:space="preserve"><value>PDF повреждён или имеет неподдерживаемую структуру</value></data>
+  <data name="Error_PdfDamagedRecovery" xml:space="preserve"><value>Откройте его, сохраните заново как PDF и повторите.</value></data>
+  <data name="Error_StampPicture" xml:space="preserve"><value>Изображение штампа использовать нельзя</value></data>
+  <data name="Error_StampPictureRecovery" xml:space="preserve"><value>Выберите другой файл SVG или герб.</value></data>
+  <data name="Error_SignFailed" xml:space="preserve"><value>Не удалось подписать документ</value></data>
+  <data name="Diag_Title" xml:space="preserve"><value>Диагностика</value></data>
+  <data name="Diag_Log" xml:space="preserve"><value>Журнал диагностики</value></data>
+  <data name="Diag_LogDetail" xml:space="preserve"><value>Записывает технические шаги приложения: тип команд карте и их ответы, длительность, коды ошибок. Никогда не содержит PIN-код, ваше имя, документы, имена файлов и сертификаты. Ничего не отправляется: вы сами решаете, передавать ли файл.</value></data>
+  <data name="Diag_Share" xml:space="preserve"><value>Поделиться журналом…</value></data>
+  <data name="Diag_Save" xml:space="preserve"><value>Сохранить журнал…</value></data>
+  <data name="Diag_Delete" xml:space="preserve"><value>Удалить журнал</value></data>
+  <data name="Diag_Empty" xml:space="preserve"><value>Журнал пуст.</value></data>
+  <data name="Diag_Probe" xml:space="preserve"><value>Отчёт об устройстве…</value></data>
+  <data name="Diag_ProbeTitle" xml:space="preserve"><value>Отчёт об устройстве</value></data>
+  <data name="Diag_ProbeDetail" xml:space="preserve"><value>Для тех, кто помогает нам добавить USB-токены (Feitian ePass2003, SafeNet): читает тип устройства в считывателе и расположение его файлов, только командами чтения. PIN-код не запрашивается, на устройстве ничего не меняется. Имена и серийные номера скрыты. Прочитайте отчёт перед отправкой.</value></data>
+  <data name="Diag_ProbeRun" xml:space="preserve"><value>Прочитать устройство</value></data>
+  <data name="Diag_ProbeNone" xml:space="preserve"><value>Подключите считыватель с устройством и повторите.</value></data>
+  <data name="Diag_ProbeShare" xml:space="preserve"><value>Поделиться отчётом…</value></data>
+  <data name="Diag_ProbeSave" xml:space="preserve"><value>Сохранить отчёт…</value></data>
+  <data name="Diag_Copy" xml:space="preserve"><value>Копировать</value></data>
+  <data name="Diag_SaveFailed" xml:space="preserve"><value>Не удалось сохранить файл. Выберите другую папку и повторите.</value></data>
 </root>

@@ -12,10 +12,14 @@ public protocol CardTransport: AnyObject {
     var atr: Data? { get }
     func transmit(_ apdu: Data) throws -> Data
     func disconnect()
+    /// Takes power from the card and gives it back, as removing and inserting it does (card recovery, X-06).
+    /// False when the transport cannot do it (NFC) or the card did not come back. Default: false.
+    func powerCycle() -> Bool
 }
 
 extension CardTransport {
     public var atr: Data? { nil }
+    public func powerCycle() -> Bool { false }
 }
 
 public enum CardTransports {
@@ -66,6 +70,8 @@ public final class PCSCTransport: CardTransport {
     private var ctx: Int64 = 0
     private var hCard: Int64 = 0
     private var shareMode: UInt32 = 2
+    /// The card session is a PC/SC transaction: no other program's commands land between ours.
+    private var inTransaction = false
 
     /// Names of all PC/SC readers currently attached.
     public static func readerNames() -> [String] {
@@ -153,6 +159,50 @@ public final class PCSCTransport: CardTransport {
         self.hCard = hCard
         self.activeProtocol = proto
         MSLog.info("Connected, protocol: \(proto)")
+        beginTransaction()
+    }
+
+    /// A shared connection lets every program send commands to the card. One of them in the middle of mutual
+    /// authentication (the system's own token probing after a session ends is enough) makes the card refuse
+    /// with 6985. A transaction keeps the others waiting until this session ends (X-06).
+    private func beginTransaction() {
+        guard shareMode == 2, hCard != 0, !inTransaction else { return }
+        var result = c_scard_begin_transaction(&hCard)
+        if result != 0 {
+            // Another program reset the card since the connection: take the card again, once.
+            var proto: UInt32 = 0
+            if c_scard_reconnect(&hCard, shareMode, 3, 0, &proto) == 0 {
+                activeProtocol = proto
+                result = c_scard_begin_transaction(&hCard)
+            }
+        }
+        inTransaction = result == 0
+        if !inTransaction { MSLog.info("PC/SC transaction refused: \(String(UInt32(bitPattern: result), radix: 16))") }
+    }
+
+    private func endTransaction() {
+        guard inTransaction else { return }
+        _ = c_scard_end_transaction(&hCard, 0)
+        inTransaction = false
+    }
+
+    /// Cold reset (SCARD_UNPOWER_CARD), inside the transaction where the PC/SC stack allows it. A warm reset
+    /// did not clear a refused authentication on this card, so it is only the fallback.
+    public func powerCycle() -> Bool {
+        guard hCard != 0 else { return false }
+        var proto: UInt32 = 0
+        func reconnect() -> Bool {
+            c_scard_reconnect(&hCard, shareMode, 3, 2, &proto) == 0 || c_scard_reconnect(&hCard, shareMode, 3, 1, &proto) == 0
+        }
+        var done = reconnect()
+        if !done, inTransaction {
+            endTransaction()
+            done = reconnect()
+        }
+        guard done else { return false }
+        activeProtocol = proto
+        beginTransaction()
+        return true
     }
 
     deinit { disconnect() }
@@ -175,7 +225,7 @@ public final class PCSCTransport: CardTransport {
     }
 
     public func disconnect() {
-        if hCard != 0 { _ = c_scard_disconnect(&hCard, 0); hCard = 0 }
+        if hCard != 0 { endTransaction(); _ = c_scard_disconnect(&hCard, 0); hCard = 0 }
         if ctx != 0 { _ = c_scard_release(&ctx); ctx = 0 }
     }
 }
@@ -190,6 +240,7 @@ public final class TKSmartCardTransport: CardTransport {
     public let readerName: String
     private let card: TKSmartCard
     private let timeout: TimeInterval
+    private var sessionOpen = true
 
     private init(readerName: String, card: TKSmartCard, timeout: TimeInterval) {
         self.readerName = readerName
@@ -227,6 +278,25 @@ public final class TKSmartCardTransport: CardTransport {
 
     public var atr: Data? { card.slot.atr?.bytes }
 
-    public func disconnect() { card.endSession() }
+    public func disconnect() {
+        guard sessionOpen else { return }
+        sessionOpen = false
+        card.endSession()
+    }
+
+    /// CryptoTokenKit resets the card when a sensitive session ends; the next session starts after that reset.
+    public func powerCycle() -> Bool {
+        guard sessionOpen else { return false }
+        card.isSensitive = true
+        card.endSession()
+        card.isSensitive = false
+        sessionOpen = false
+        let done = DispatchSemaphore(value: 0)
+        var began = false
+        card.beginSession { success, _ in began = success; done.signal() }
+        guard done.wait(timeout: .now() + timeout) == .success, began else { return false }
+        sessionOpen = true
+        return true
+    }
 }
 #endif

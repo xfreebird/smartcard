@@ -44,7 +44,7 @@ windows/
     Package.appxmanifest         single-project MSIX (identity placeholders, startup task)
   installer/
     MoldSign.Installer.wixproj   WiX Toolset v5 MSI project
-    Package.wxs                  eSemnBun MSI: app + CLI on PATH + Start menu + optional start at sign-in
+    Package.wxs                  eSemnBun MSI: app + CLI on PATH + Start menu and desktop shortcuts + optional start at sign-in
     winget/                      winget manifest templates (eSemnBun.eSemnBun.*.yaml)
   scripts/
     package-windows.ps1          builds dist/windows: MSI, MSIX, winget manifests, SHA256SUMS (Windows only)
@@ -156,6 +156,38 @@ python3 scripts/make-strings.py
   first; a sign/verify result reopens it. The main window is a normal app window (taskbar, Alt+Tab).
 * **Start at sign-in** (Settings): StartupTask under MSIX; the HKCU Run key unpackaged. If the MSI was configured
   to start for all users, the app explains that this installer setting cannot be changed there.
+* **Show the window when the app starts** (Settings › General, on by default): turned off, an ordinary start (Start
+  menu, desktop shortcut, the executable) stays in the notification area. Sign and Verify from Explorer or the
+  taskbar, the insertion helper's `--open` and a second start of a running app still open the window, and so do the
+  first run and demo mode. A start at sign-in (`--autostart`) stays in the notification area whatever the setting
+  says. The rule is `LaunchWindowPolicy` in `MoldSign.Desktop` (unit-tested); the setting is `ShowWindowAtLaunch` in
+  `settings.json`.
+* **Stamp editor** (`Views/PdfStampEditor.cs`; spec/pdf/visible-signature.md, "Reason, pages, picture"): the stamp
+  goes on the selected page, on all pages or on chosen pages typed like `1, 3, 5-7` (Apply waits while the list
+  cannot be used; working on a page outside the list adds it). Reason: MoldSign signature, Approved, Endorsed or
+  the person's own words (80 characters at most). Picture: the coat of arms, none, or an SVG file (512 KB at most,
+  measured before it is read; a file the stamp cannot draw is refused in the editor). A switch hides the "Semnat cu
+  eSemnBun" line. The stamp on the page is the one-page PDF of the signing code (`PdfStampPlacement.Preview`)
+  rendered by Windows.Data.Pdf, so the picture, the reason and the lines are those of the signed document. The last
+  reason, picture and app-line choice are offered next time (`SignatureReason`, `StampPicture`, `StampHidesAppLine`
+  in `settings.json`; the SVG as the app's own copy `stamp-picture.svg` beside it). "Apply to all queued PDFs" gives
+  every other document the stamp fitted to its own pages (`QueuedStamp`, on `PdfStampPlacement.Fitted`): pages it
+  does not have are left out and a stamp left without a page goes to its last page, so a shorter file is still
+  signed and stamped. The rules are `StampPreferences`, `StampPageSelection`, `QueuedStamp` and
+  `SignatureReasonChoice` in `MoldSign.Desktop` (unit-tested).
+* **Signature reason** (Settings): written into every PDF signature the person makes in the app, with or without a
+  stamp, with a reader or with the phone as the card; a stamp that names its own reason keeps it. Signing on
+  websites and requests from local agents (MCP) keep the standard reason, as on macOS and GNOME; on a website the
+  person can name another in the stamp editor.
+* **A PDF the signer refuses** (protected, damaged, or a stamp picture that cannot be drawn) is said in the app's own
+  two sentences on the document's row (`PdfFailureMessages`; `Error_PdfEncrypted`, `Error_PdfDamaged`,
+  `Error_StampPicture` with their `…Recovery` strings).
+* **Diagnostics** (Settings; spec/diagnostics.md): the diagnostic log is off until its switch is turned on, is
+  written to `%LOCALAPPDATA%\MoldSign\esemnbun-diagnostics.jsonl`, continues at the next start while the switch is
+  on (`DiagnosticLogEnabled`), and leaves the computer only when the person saves or copies it; Delete removes the
+  file. An error shown to the person is logged as its code (`ui.error`), never as text. "Device report…" (hidden in
+  demo mode) runs the read-only probe off the UI thread, shows the report under an `app eSemnBun <version>
+  <platform>` line and offers Save and Copy; it asks for no PIN.
 
 ## Installers (WIN-08, WIN-09)
 
@@ -169,8 +201,8 @@ pwsh windows/scripts/package-windows.ps1 -SelfSignForTesting   # throwaway cert 
 
 | Output | What it is |
 |---|---|
-| `eSemnBun-0.2.0-x64.msi` | WiX v5, per machine: `Program Files\eSemnBun\eSemnBun.exe` (self-contained, no prerequisites), the CLI as `Program Files\eSemnBun\bin\esemnbun.exe` with `bin\` on the system PATH, Start menu entry "eSemnBun", optional start at sign-in for all users (`STARTATLOGIN=1`; new installations default to `0` and remember the installer choice across upgrades), Add/Remove Programs entry. Fixed UpgradeCode + MajorUpgrade: a newer MSI upgrades in place, downgrades are refused. Closes the running tray app before replacing files |
-| `eSemnBun-0.2.0-x64.msix` | Single-project MSIX (`Package.appxmanifest`): DisplayName eSemnBun, startup task, `runFullTrust`, self-contained. Identity placeholders are replaced from environment variables during the build |
+| `eSemnBun-0.2.0-x64.msi` | WiX v5, per machine: `Program Files\eSemnBun\eSemnBun.exe` (self-contained, no prerequisites), the CLI as `Program Files\eSemnBun\bin\esemnbun.exe` with `bin\` on the system PATH, Start menu entry "eSemnBun" and a desktop shortcut "eSemnBun" for all users (`DESKTOPSHORTCUT=0` leaves the desktop one out; an upgrade does not put back a desktop shortcut the user deleted, and remembers the choice), optional start at sign-in for all users (`STARTATLOGIN=1`; new installations default to `0` and remember the installer choice across upgrades), Add/Remove Programs entry. Fixed UpgradeCode + MajorUpgrade: a newer MSI upgrades in place, downgrades are refused. Closes the running tray app before replacing files |
+| `eSemnBun-0.2.0-x64.msix` | Single-project MSIX (`Package.appxmanifest`): DisplayName eSemnBun, startup task, `runFullTrust`, self-contained. Windows adds the Start menu entry itself; the package creates no desktop shortcut, and the app does not drop one at first run. Identity placeholders are replaced from environment variables during the build |
 | `winget/0.2.0/eSemnBun.eSemnBun*.yaml` | winget manifests (MSI installer, machine scope, command `esemnbun`) with the MSI's URL, SHA-256 and ProductCode filled in; `__LICENSE__` / `__HOMEPAGE__` stay to fill before submitting |
 | `SHA256SUMS.txt` | checksums of the MSI/MSIX files |
 
@@ -210,6 +242,7 @@ warns), but an unsigned MSIX does not install (use `-SelfSignForTesting` and tru
 ```powershell
 msiexec /i eSemnBun-0.2.0-x64.msi                         # interactive (UAC prompt)
 msiexec /i eSemnBun-0.2.0-x64.msi /qn STARTATLOGIN=0      # silent, no start at sign-in (Intune, GPO, SCCM)
+msiexec /i eSemnBun-0.2.0-x64.msi /qn DESKTOPSHORTCUT=0   # silent, no desktop shortcut (DESKTOPSHORTCUT=1 with a newer version brings it back)
 msiexec /x eSemnBun-0.2.0-x64.msi /qn                     # uninstall (or Settings › Apps)
 Add-AppxPackage .\eSemnBun-0.2.0-x64.msix                 # signed MSIX (or double-click: App Installer)
 winget install eSemnBun.eSemnBun                          # once the manifest is published (or: winget install --manifest <dir>)
@@ -218,7 +251,9 @@ esemnbun --help                                           # new terminal after i
 
 ## CLI (spec/cli.md)
 
-The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` are real. `sign`, `xades`,
+The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` and `probe [--out report.txt]`
+(read-only device report, no PIN; spec/diagnostics.md §2) are real, and `--diagnostic-log <file>` works on each of
+them. `sign`, `xades`,
 `verify`, `server`, `cms-for-hash` print `error: not implemented yet (WIN-01)` and exit 1. Global options:
 `--reader <name|substring>` (default: first reader with a card), `--quiet`, `--pin-stdin`. PIN order: `--pin-stdin` →
 `MSIGN_PIN` → prompt without echo (`Console.ReadKey(intercept: true)`); `--pin` is rejected. Exit codes: 0 ok,
@@ -378,15 +413,16 @@ Home, End, Page Up and Page Down. `scripts/test-card-page-scroll.ps1` checks rea
 saved-PIN action/help at 1100 × 720 and 900 × 580, with the second card fully visible and centered after resizing. PIN dialogs use a480px content column and a larger,
 centered input. Portraits use the shared circular-head/short-shoulder geometry; chips contain exactly eight contact regions.
 
-Ordinary launches show the main window, including later manual launches after setup. `--autostart` keeps subsequent
-login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
+Ordinary launches show the main window, including later manual launches after setup, unless the user turned off
+**Show the window when the app starts**. `--autostart` keeps subsequent login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
 accepts PINs or performs signing. Document launches pass only selected file paths into the signing queue. Package builds publish and include the independent helper in MSI/MSIX.
 
 `test-insertion-helper.ps1` drives the Debug helper through an injected reader snapshot source and isolated preference file:
 it waits for the helper's baseline-ready marker, inserts a synthetic reader, closes the resulting mock app, inserts a card,
 and disables both options. `test-first-launch.ps1` runs the ordinary app without mock/force-show switches against a fresh
-isolated Debug profile and verifies first and subsequent manual launches. It requires detached smart-card readers and
-performs no signing actions. `MSIGN_TEST_PREFERENCES` only exists in Debug builds and isolates activity storage too.
+isolated Debug profile and verifies first and subsequent manual launches, then the same profile with
+`ShowWindowAtLaunch` off: an ordinary launch stays in the notification area, a second launch opens the running app's
+window, and `--sign` opens it. It requires detached smart-card readers and performs no signing actions. `MSIGN_TEST_PREFERENCES` only exists in Debug builds and isolates activity storage too.
 
 Native validation details and remaining release gates: [Windows correction report](../docs/reports/windows-platform-corrections-2026-10-31.md).
 
@@ -457,7 +493,7 @@ No compiler registration or system-wide installation is required. To build an MS
 
 ## Taskbar actions and signing results
 
-The taskbar jump list offers Sign and Verify, plus up to eight existing signed documents. Store installations use the packaged jump-list API; standalone installations use the Windows Shell API and the MSI shortcut's `md.esemnbun.desktop` identity. Removed entries are respected, and Windows may hide recent documents when document history is disabled. Standalone history stores paths in `%LOCALAPPDATA%\MoldSign\taskbar.json`; demo outputs never enter the real taskbar history.
+The taskbar jump list offers Sign and Verify, plus up to eight existing signed documents. Store installations use the packaged jump-list API; standalone installations use the Windows Shell API and the `md.esemnbun.desktop` identity of the MSI's Start menu and desktop shortcuts. Removed entries are respected, and Windows may hide recent documents when document history is disabled. Standalone history stores paths in `%LOCALAPPDATA%\MoldSign\taskbar.json`; demo outputs never enter the real taskbar history.
 
 Completed outputs remain on the Sign page as links that reveal the file in Explorer. Partial success keeps completed outputs while leaving the failed input queued with its error and retry action. The page uses one vertical scroll area so documents and controls remain reachable in shorter windows.
 

@@ -126,8 +126,10 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>PAdES-T signature of <paramref name="input"/> into <paramref name="output"/>.</summary>
     /// <param name="reader">Reader holding the card to sign with; null = the connect callback's default.</param>
     /// <param name="expectedCertificateSha1">Identity guard, see <see cref="SignDigestInfo"/>.</param>
+    /// <param name="reason">Written to the signature (/Reason); null = the standard one. A stamp that names its own reason overrides it.</param>
     public SignResult SignPdf(string input, string output, ConsentProvider consent, string requester = "Tu",
-                              string? reader = null, string? expectedCertificateSha1 = null, PdfStampPlacement? placement = null)
+                              string? reader = null, string? expectedCertificateSha1 = null, PdfStampPlacement? placement = null,
+                              PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(consent);
         var pdf = ReadBoundedDocument(input);
@@ -136,7 +138,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             var der = ReadCertificate(card, expectedCertificateSha1);
             var summary = CertificateSummary.FromDer(der);
             var signed = _pades.Sign(pdf, der, digestInfo =>
-                SignWithConsent(card, summary, digestInfo, consent, requester, [Path.GetFileName(input)], "PAdES-T"), placement);
+                SignWithConsent(card, summary, digestInfo, consent, requester, [Path.GetFileName(input)], "PAdES-T"), placement, reason);
             Report(SigningStep.Writing);
             WriteNew(output, signed);
             Report(SigningStep.Done);
@@ -147,7 +149,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>Signs an immutable in-memory PDF while retaining the shared card-operation lock.
     /// The consent callback sees the exact certificate before PIN verification and may reject it.</summary>
     public byte[] SignPdfBytes(byte[] pdf, ConsentProvider consent, string requester = "Local automation",
-                               string? reader = null)
+                               string? reader = null, PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
@@ -158,7 +160,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             var der = ReadCertificate(card, expectedCertificateSha1: null);
             var summary = CertificateSummary.FromDer(der);
             return _pades.Sign(snapshot, der, digestInfo =>
-                SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"));
+                SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), reason: reason);
         });
     }
 
@@ -192,7 +194,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// Output next to the input, never overwriting (<see cref="SignatureFormats.OutputPath"/>).
     /// </summary>
     public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
-                           string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null)
+                           string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
+                           PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (!SignatureFormats.Allowed(input).Contains(format))
@@ -200,7 +203,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var output = SignatureFormats.OutputPath(input, format);
         return SignatureFormats.ToXades(format) is { } xades
             ? SignXades([input], xades, packaging, output, consent, requester, reader, expectedCertificateSha1)
-            : SignPdf(input, output, consent, requester, reader, expectedCertificateSha1);
+            : SignPdf(input, output, consent, requester, reader, expectedCertificateSha1, reason: reason);
     }
 
     public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
@@ -216,7 +219,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// is opened and no PIN is asked here; timestamps, validation data and the output file stay on the computer.
     /// </summary>
     public SignResult SignRemote(string input, SignatureFormat format, XadesPackaging packaging, byte[] certificateDer,
-                                 Func<byte[], byte[]> remoteSignature, PdfStampPlacement? placement = null)
+                                 Func<byte[], byte[]> remoteSignature, PdfStampPlacement? placement = null,
+                                 PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(certificateDer);
@@ -239,7 +243,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         }
         else
         {
-            signed = _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement);
+            signed = _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement, reason);
         }
         Report(SigningStep.Writing);
         WriteNew(output, signed);
@@ -252,13 +256,13 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// another device. No card of this computer is opened, no PIN is asked and nothing is written.
     /// </summary>
     public byte[] SignPdfRemote(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> remoteSignature,
-                                PdfStampPlacement? placement = null)
+                                PdfStampPlacement? placement = null, PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(certificateDer);
         ArgumentNullException.ThrowIfNull(remoteSignature);
         DocumentRegex.CheckLength(pdf.Length);
-        return _pades.Sign((byte[])pdf.Clone(), certificateDer, Checked(certificateDer, remoteSignature), placement);
+        return _pades.Sign((byte[])pdf.Clone(), certificateDer, Checked(certificateDer, remoteSignature), placement, reason);
     }
 
     /// <summary>
@@ -318,6 +322,19 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         return candidate;
     }
 
+    /// <summary>
+    /// The read-only report about the device in <paramref name="reader"/> (spec/diagnostics.md §2), serialized with
+    /// every other card call. No authentication and no PIN: only what <see cref="DeviceProbe.Allows"/> knows is sent.
+    /// </summary>
+    public string ProbeDevice(string? reader = null)
+    {
+        lock (s_cardLock)
+        {
+            using var transport = _connect(reader);
+            return "reader " + DiagnosticLog.ReaderCode(transport.ReaderName) + "\n" + DeviceProbe.Run(transport);
+        }
+    }
+
     // MARK: - Internals
 
     private T WithCard<T>(string? reader, Func<CosmoXCard, T> operation)
@@ -341,8 +358,14 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             {
                 var connected = transport.ReaderName;
                 var idle = previous as ReaderState.CardPresent ?? new ReaderState.CardPresent(connected, null);
+                var log = DiagnosticLog.Shared;
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                DiagnosticValue Elapsed() => DiagnosticValue.Int((long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 try
                 {
+                    if (log.IsEnabled)
+                        log.Record("card.session", ("reader", DiagnosticValue.Code(DiagnosticLog.ReaderCode(connected))),
+                            ("atr", DiagnosticValue.Hex(transport.Atr ?? [])));
                     if (ExperimentalTokens && TokenRecognizer.Family(transport.Atr) is { } token)
                         throw new CardException(CardErrorKind.UnsupportedToken,
                             $"{token.DisplayName()} recognized; signing with USB tokens is not available yet");
@@ -352,16 +375,19 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                     card.Authenticate();
                     var result = operation(card);
                     PublishReaderState(idle);
+                    log.Record("card.session.done", ("ms", Elapsed()));
                     return result;
                 }
                 catch (CardException e) when (e.Kind is not CardErrorKind.Cancelled and not CardErrorKind.Format and not CardErrorKind.Network)
                 {
+                    log.Record("card.session.failed", ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(e))), ("ms", Elapsed()));
                     PublishReaderState(new ReaderState.Error(e.Kind, e.Message, connected));
                     throw;
                 }
-                catch
+                catch (Exception e)
                 {
                     // Consent, document and network failures do not mean the card itself failed.
+                    log.Record("card.session.failed", ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(e))), ("ms", Elapsed()));
                     PublishReaderState(idle);
                     throw;
                 }

@@ -27,6 +27,8 @@ internal static partial class WinSCardNative
     /// <summary>SCardGetAttrib: the card's answer-to-reset.</summary>
     public const uint SCARD_ATTR_ATR_STRING = 0x00090303;
     public const uint SCARD_RESET_CARD = 1;
+    /// <summary>Power the card down and up again (cold reset).</summary>
+    public const uint SCARD_UNPOWER_CARD = 2;
 
     // SCARD_READERSTATE dwCurrentState / dwEventState bits; the upper 16 bits of dwEventState count card events.
     public const uint SCARD_STATE_UNAWARE = 0x0000;
@@ -115,6 +117,12 @@ internal static partial class WinSCardNative
 
     [LibraryImport(Lib)]
     public static partial int SCardDisconnect(nint hCard, uint dwDisposition);
+
+    [LibraryImport(Lib)]
+    public static partial int SCardBeginTransaction(nint hCard);
+
+    [LibraryImport(Lib)]
+    public static partial int SCardEndTransaction(nint hCard, uint dwDisposition);
 
     [LibraryImport(Lib, EntryPoint = "SCardGetStatusChangeW")]
     public static unsafe partial int SCardGetStatusChange(nint hContext, uint dwTimeout,

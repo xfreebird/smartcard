@@ -92,6 +92,31 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertEqual(tsa.requests.count, 1)
     }
 
+    /// An NFC batch keeps one connection for all its documents (IOS NFC batch fix): every document
+    /// authenticates, verifies the PIN and signs again on the card that was never released in between.
+    func testABatchSignsSeveralDocumentsOverOneConnection() throws {
+        final class Held: CardTransport {
+            let base: CardTransport
+            var disconnects = 0
+            init(_ base: CardTransport) { self.base = base }
+            var readerName: String { base.readerName }
+            func transmit(_ apdu: Data) throws -> Data { try base.transmit(apdu) }
+            func disconnect() { disconnects += 1 }
+        }
+        let connection = Held(SimulatedCosmoXCard(state: card))
+        let service = SigningService()
+        service.transportFactory = { _ in connection }
+        let original = try Fixtures.data("unsigned.pdf")
+        for count in 1...3 {
+            let signed = try service.signPDF(original, pin: "1234",
+                                             expectedCertificateSHA1: TestIdentity.shared.certDER.sha1().hexString)
+            assertValidSignedPDF(signed, original: original)
+            XCTAssertEqual(card.verifyAttempts, count, "one VERIFY per document, never repeated")
+            XCTAssertEqual(card.signedDigestInfos.count, count)
+        }
+        XCTAssertEqual(connection.disconnects, 3, "the core lets go after each document; the batch keeps the card")
+    }
+
     func testDirectCardPDFSigningUsesTheSameSequence() throws {
         let original = try Fixtures.data("unsigned.pdf")
         let cosmo = CosmoXCard(transport: SimulatedCosmoXCard(state: card))

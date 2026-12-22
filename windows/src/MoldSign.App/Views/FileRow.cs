@@ -32,10 +32,11 @@ public sealed class FileRow(string path) : INotifyPropertyChanged
         SignatureFormat.XadesT => "format_xml_time", _ => "format_xml_data"
     });
     public string TypeLabel => HumanLabel(Format);
-    public string StampSummary => Stamp is null ? Loc.Get("file_stamp_off") : Stamp.AllPages ? Loc.Get("file_stamp_all") : $"{Loc.Get("file_stamp_page")} {Stamp.Page+1}";
+    public string StampSummary => Stamp is null ? Loc.Get("file_stamp_off") : Stamp.AllPages ? Loc.Get("file_stamp_all")
+        : Stamp.OtherPages is { Count: > 0 } ? Loc.Format("File_StampPages", PdfStampPages.Text(Stamp.StampedPages(0)))
+        : $"{Loc.Get("file_stamp_page")} {Stamp.Page+1}";
     public string OptionsLabel => Loc.Get("file_options");
-    public string OptionsSummary => HumanLabel(Format) + (Format != SignatureFormat.PadesT ? "" : " · " +
-        (Stamp is null ? Loc.Get("file_stamp_off") : Stamp.AllPages ? Loc.Get("file_stamp_all") : $"{Loc.Get("file_stamp_page")} {Stamp.Page+1}"));
+    public string OptionsSummary => HumanLabel(Format) + (Format != SignatureFormat.PadesT ? "" : " · " + StampSummary);
     public string Path { get; } = path;
 
     public string Name => System.IO.Path.GetFileName(Path);

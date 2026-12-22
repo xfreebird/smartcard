@@ -133,7 +133,8 @@ struct PhoneDocumentSigner: DocumentSigning {
                                                progress: progress, remoteSignature: remote)
             } else {
                 signed = try service.signPDF(Data(contentsOf: item.url), certificateDER: certificate,
-                                             appearance: item.stamp, progress: progress, remoteSignature: remote)
+                                             appearance: item.stamp, reason: StampPreferences.reason, progress: progress,
+                                             remoteSignature: remote)
             }
             progress(.writing)
             try Task.checkCancellation()

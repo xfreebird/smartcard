@@ -337,6 +337,8 @@ enum L10n {
         case saved_unavailable_hint
         case saved_xml_hint
         case startup_allow
+        case startup_show_main_window
+        case startup_show_main_window_detail
         case shortcut_open_documents
         case shortcut_open_documents_description
         case shortcut_verification_result
@@ -499,6 +501,8 @@ enum L10n {
         case nfc_card_step_complete
         case nfc_cancelled
         case nfc_hold_to_sign
+        case nfc_batch_document
+        case nfc_batch_keep_holding
         case nfc_card_changed
         case nfc_pin_for_card
         case nfc_use_another_card
@@ -576,6 +580,7 @@ enum L10n {
         case nfc_choose_card
         case browser_favorites
         case browser_page_actions
+        case browser_hide_keyboard
         case browser_address_prompt
         case phone_source_label
         case phone_source_reader
@@ -665,6 +670,49 @@ enum L10n {
         case bridge_name_copy_line
         case bridge_name_check_again
         case bridge_name_how_to_fix
+        case stamp_chosen
+        case stamp_chosen_pages
+        case stamp_pages_field
+        case stamp_pages_hint
+        case stamp_pages_invalid
+        case file_stamp_pages
+        case stamp_reason
+        case reason_standard
+        case reason_approved
+        case reason_endorsed
+        case reason_custom
+        case reason_custom_field
+        case reason_setting
+        case reason_setting_detail
+        case stamp_picture
+        case stamp_picture_arms
+        case stamp_picture_none
+        case stamp_picture_file
+        case stamp_picture_choose
+        case stamp_picture_invalid
+        case stamp_app_line
+        case error_pdf_encrypted
+        case error_pdf_encrypted_recovery
+        case error_pdf_damaged
+        case error_pdf_damaged_recovery
+        case error_stamp_picture
+        case error_stamp_picture_recovery
+        case error_sign_failed
+        case diag_title
+        case diag_log
+        case diag_log_detail
+        case diag_share
+        case diag_save
+        case diag_delete
+        case diag_empty
+        case diag_probe
+        case diag_probe_title
+        case diag_probe_detail
+        case diag_probe_run
+        case diag_probe_none
+        case diag_probe_share
+        case diag_probe_save
+        case diag_copy
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

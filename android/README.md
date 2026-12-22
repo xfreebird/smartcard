@@ -319,6 +319,12 @@ VID/PID · `TODO(AND-04)` start/stop with the reader, FGS prerequisite · `TODO(
 3. **63Cx maps to `WrongPin` only on VERIFY.** Elsewhere it stays an `UnexpectedStatus`, so an EXTERNAL
    AUTHENTICATE 63Cx can never delete a stored PIN.
 
+4. **PDF reader** (`PdfStructure`, X-14): object numbers above the limit are never written (Swift and C# now
+   refuse the same way), bytes above `0x7F` in names and `/ID` go back unchanged, `java.util.zip.Inflater` is
+   stricter than the Swift inflater on malformed Huffman tables, and SVG arcs can differ from Swift in the last
+   printed digit (`StrictMath` against Darwin's libm; the coat of arms has no arcs and the vectors agree).
+5. **Stamp date line** prints the zone as Java names it (`EET`), where Swift prints `GMT+2`.
+
 Kept faithful even though they look odd: `authenticate()` ignores the SW of the plain SELECT MF (Swift re-checks the
 AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag `8E` is not MAC-checked.
 
@@ -350,6 +356,15 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
   on each device, turning the phone with the PIN dialog open and during the scan (nothing may be dismissed),
   leaving the app mid-request, Bluetooth off or refused, forgetting the computer on either side,
   a second computer, discovery time, Android 11 and 12+ permission paths, a Huawei phone (no Play services).
+- NFC batch (AND-19): choose three documents → one PIN, one presentation, all three signed over the one connection;
+  take the card away during the second one → the batch stops, the first stays signed, no second PIN attempt.
+- Stamp options (X-15): chosen pages "1, 3", reason Approved, an SVG picture, the app line off → the signed file
+  shows exactly the preview on those pages. The preview is the core's stamp PDF drawn by `PdfRenderer`: check the
+  coat of arms and a person's SVG on a real phone.
+- Diagnostics (X-07): Settings → the log switch on, sign once, "Share log…" → a JSON Lines file without a name,
+  a PIN, a file name; "Device report" with a card or a token in the reader → the report, shared or copied.
+- Card recovery (X-06) over USB: nothing to do by hand; a card that refuses mutual authentication is powered off
+  and on once (`CcidTransport.powerCycle`). Not exercised on a real reader yet.
 - Never test with the real PIN in automated runs; a wrong PIN burns the retry counter (R-07).
 
 ## Tablets, architectures and batch signing (ADJ-13 / ADJ-14)

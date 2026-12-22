@@ -106,13 +106,37 @@ public final class SigningService: @unchecked Sendable {
         cardLock.lock()
         defer { cardLock.unlock() }
         progress?(.connecting)
+        let log = DiagnosticLog.shared
+        let started = Date()
+        do {
+            let transport = try transportFactory(reader)
+            if log.isEnabled {
+                log.record("card.session", ["reader": .code(DiagnosticLog.readerCode(transport.readerName)),
+                                            "atr": .hex(transport.atr ?? Data())])
+            }
+            try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
+            let card = CosmoXCard(transport: transport)
+            defer { card.disconnect() }
+            progress?(.authenticating)
+            try card.authenticate()
+            let result = try body(card)
+            log.record("card.session.done", ["ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            return result
+        } catch {
+            log.record("card.session.failed", ["error": .code(DiagnosticLog.code(for: error)),
+                                               "ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            throw error
+        }
+    }
+
+    /// The read-only report about the device in `reader` (spec/diagnostics.md §2), serialized with every
+    /// other card call. No authentication and no PIN: only what `DeviceProbe.allows` knows is sent.
+    public func probeDevice(reader: String? = nil) throws -> String {
+        cardLock.lock()
+        defer { cardLock.unlock() }
         let transport = try transportFactory(reader)
-        try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
-        let card = CosmoXCard(transport: transport)
-        defer { card.disconnect() }
-        progress?(.authenticating)
-        try card.authenticate()
-        return try body(card)
+        defer { transport.disconnect() }
+        return "reader " + DiagnosticLog.readerCode(transport.readerName) + "\n" + DeviceProbe.run(transport: transport)
     }
 
     /// Certificate without a PIN (reader monitor greets the holder by name).
@@ -157,7 +181,7 @@ public final class SigningService: @unchecked Sendable {
     /// before VERIFY.
     public func signPDF(_ pdf: Data, pin: String, reader: String? = nil, expectedCertificateSHA1: String? = nil,
                         appearance: PDFStampPlacement? = nil, expectedCertificateSHA256: String? = nil,
-                        progress: ((Step) -> Void)? = nil) throws -> Data {
+                        reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil) throws -> Data {
         try withCard(reader: reader, progress: progress) { card in
             try card.selectMF()
             try card.selectGenericADF()
@@ -169,7 +193,7 @@ public final class SigningService: @unchecked Sendable {
             if let expected = expectedCertificateSHA256, cert.sha256().hexString.lowercased() != expected.lowercased() {
                 throw CardError.cardChanged
             }
-            let signed = try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance) { digestInfo in
+            let signed = try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { digestInfo in
                 try card.selectGenericADF()
                 progress?(.verifyingPIN)
                 try card.verifyPIN(pin)

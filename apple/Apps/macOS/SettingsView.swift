@@ -28,6 +28,8 @@ private struct GeneralSettings: View {
     @State private var launchNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @AppStorage("appLanguage", store: AppPreferencesStore.defaults) private var language = "system"
     @AppStorage("appTheme", store: AppPreferencesStore.defaults) private var theme = "system"
+    @AppStorage(LaunchWindowPolicy.showsAtLaunchKey, store: AppPreferencesStore.defaults)
+    private var showsMainWindowAtLaunch = LaunchWindowPolicy.showsAtLaunchDefault
 
     private var languageChoice: Binding<String> {
         Binding(get: { language }, set: { value in
@@ -45,7 +47,9 @@ private struct GeneralSettings: View {
                 }.accessibilityIdentifier("settings.card")
                 PhoneSignerSettingsRow()
             }
+            SignatureReasonSettings()
             ExperimentalTokenSettings()
+            DiagnosticsSettings()
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")
@@ -77,6 +81,9 @@ private struct GeneralSettings: View {
                     Button(L10n.text(.startup_allow)) { SMAppService.openSystemSettingsLoginItems() }
                 }
                 if let launchError { Text(launchError).font(.caption).foregroundStyle(Theme.danger) }
+                Toggle(L10n.text(.startup_show_main_window), isOn: $showsMainWindowAtLaunch)
+                    .accessibilityIdentifier("settings.showMainWindowAtLaunch")
+                Text(L10n.text(.startup_show_main_window_detail)).font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("settings.background")
             #if !APP_STORE
             Section {

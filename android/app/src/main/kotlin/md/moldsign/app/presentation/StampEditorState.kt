@@ -1,0 +1,102 @@
+package md.moldsign.app.presentation
+
+import md.moldsign.core.PdfStampLanguage
+import md.moldsign.core.PdfStampPages
+import md.moldsign.core.PdfStampPlacement
+
+/**
+ * What the stamp editor holds between its controls and "Apply" (Apple `PDFStampEditor`): the placement being
+ * edited, whether a stamp is wanted at all, and the pages typed for "Chosen pages". No Android types.
+ */
+data class StampEditorState(
+    val placement: PdfStampPlacement,
+    val enabled: Boolean = true,
+    /** "Chosen pages": a list like 1, 3, 5-7 instead of one page or all of them. */
+    val chosen: Boolean = false,
+    val pagesText: String = "",
+    /** Zero until the document is read. */
+    val pageCount: Int = 0,
+) {
+    enum class Mode { Off, OnePage, AllPages, ChosenPages }
+
+    val mode: Mode
+        get() = when {
+            !enabled -> Mode.Off
+            placement.allPages -> Mode.AllPages
+            chosen -> Mode.ChosenPages
+            else -> Mode.OnePage
+        }
+
+    /** Zero-based; null while the text is not a list of this document's pages. */
+    val chosenPages: List<Int>? get() = PdfStampPages.parse(pagesText, pageCount)
+
+    val listsPages: Boolean get() = enabled && chosen && !placement.allPages
+
+    /** The typed list is wrong for this document. Not before the document is read: its page count is not known. */
+    val pagesInvalid: Boolean get() = listsPages && pageCount > 0 && chosenPages == null
+
+    fun shows(page: Int): Boolean = enabled && when {
+        placement.allPages -> true
+        chosen -> chosenPages?.contains(page) == true
+        else -> page == placement.page
+    }
+
+    val canApply: Boolean get() = !enabled || (pageCount > 0 && (!listsPages || chosenPages != null))
+
+    fun select(mode: Mode): StampEditorState {
+        if (mode == Mode.Off) return copy(enabled = false)
+        val next = copy(enabled = true, chosen = mode == Mode.ChosenPages, placement = placement.copy(allPages = mode == Mode.AllPages))
+        // A list that cannot be used starts again from the page on screen.
+        return if (next.chosen && next.chosenPages == null) next.copy(pagesText = "${placement.page + 1}") else next
+    }
+
+    /** The page on screen. */
+    fun viewing(page: Int): StampEditorState = if (page == placement.page) this else copy(placement = placement.copy(page = page))
+
+    /** The page being worked on. With a list of pages, touching a page that is not in it adds it. */
+    fun focus(page: Int): StampEditorState {
+        val next = viewing(page)
+        val pages = chosenPages
+        return if (listsPages && pages != null && page !in pages) next.copy(pagesText = PdfStampPages.text(pages + page)) else next
+    }
+
+    fun edit(change: PdfStampPlacement.() -> PdfStampPlacement): StampEditorState = copy(placement = placement.change())
+
+    /**
+     * What "Apply" hands over: null without a stamp. With a list, the signature field goes to the page on screen
+     * when it is in the list, else to the first listed page.
+     */
+    fun result(): PdfStampPlacement? {
+        if (!enabled) return null
+        val stamp = placement.copy(otherPages = emptyList())
+        val pages = chosenPages
+        return if (listsPages && pages != null) stamp.selecting(pages, preferred = placement.page) else stamp
+    }
+
+    companion object {
+        /** An existing stamp is edited as it is; a new one starts from [fresh] (the remembered look). */
+        fun start(initial: PdfStampPlacement?, language: PdfStampLanguage, fresh: () -> PdfStampPlacement): StampEditorState {
+            val placement = (initial ?: fresh()).copy(language = language)
+            val lists = initial != null && !initial.allPages && initial.otherPages.isNotEmpty()
+            return StampEditorState(placement, chosen = lists,
+                pagesText = if (lists) PdfStampPages.text(placement.stampedPages(0)) else "")
+        }
+    }
+}
+
+/**
+ * A custom reason as it is typed: one line of at most 80 characters as a reader counts them, so that an accent
+ * or a pair of code units is never cut in two. The signing core applies the same limit to what it writes.
+ */
+fun limitedReason(typed: String): String {
+    val line = typed.replace('\n', ' ').replace('\r', ' ')
+    val boundaries = java.text.BreakIterator.getCharacterInstance(java.util.Locale.ROOT)
+    boundaries.setText(line)
+    var end = 0
+    repeat(md.moldsign.core.PdfSignatureReason.MAXIMUM_LENGTH) {
+        val next = boundaries.next()
+        if (next == java.text.BreakIterator.DONE) return line
+        end = next
+    }
+    return line.substring(0, end)
+}

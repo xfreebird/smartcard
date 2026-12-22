@@ -72,6 +72,32 @@ public sealed class DocumentBatchSignerTests
         Assert.Equal(3, signer.Identities.Count);
     }
 
+    [Fact]
+    public void The_batch_reason_reaches_every_document_and_a_stamp_without_one()
+    {
+        var signer = new FakeSigner();
+        var own = new PdfStampPlacement(Reason: PdfSignatureReason.Endorsed);
+        var result = new DocumentBatchSigner(signer).Sign(
+            [new("plain.pdf", SignatureFormat.PadesT), new("stamped.pdf", SignatureFormat.PadesT, new PdfStampPlacement()),
+             new("own.pdf", SignatureFormat.PadesT, own)],
+            "reader", Certificate.Sha1, XadesPackaging.Detached, _ => ConsentResult.WithPin("0000"), // simulator-only
+            reason: PdfSignatureReason.Approved);
+        Assert.Null(result.Error);
+        Assert.Equal([PdfSignatureReason.Approved, PdfSignatureReason.Approved, PdfSignatureReason.Endorsed], signer.Reasons);
+        Assert.Equal([false, true, true], signer.Stamped);
+    }
+
+    [Fact]
+    public void Without_a_batch_reason_nothing_is_named()
+    {
+        var signer = new FakeSigner();
+        var result = new DocumentBatchSigner(signer).Sign(
+            [new("plain.pdf", SignatureFormat.PadesT), new("stamped.pdf", SignatureFormat.PadesT, new PdfStampPlacement())],
+            "reader", Certificate.Sha1, XadesPackaging.Detached, _ => ConsentResult.WithPin("0000")); // simulator-only
+        Assert.Null(result.Error);
+        Assert.Equal([null, null], signer.Reasons);
+    }
+
     private static ConsentRequest Request(string file) => new()
     { Certificate = Certificate, Documents = [file], Format = "PAdES-T", Requester = "Tu" };
 
@@ -80,9 +106,22 @@ public sealed class DocumentBatchSignerTests
         public List<(string?, string?)> Identities { get; } = [];
         public Action<int>? BeforeSign { get; set; }
         public ConsentProvider? LastConsent { get; private set; }
-        public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
-                               string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null)
+        public List<PdfSignatureReason?> Reasons { get; } = [];
+        public List<bool> Stamped { get; } = [];
+        public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
+                                      PdfStampPlacement placement, string requester = "Tu", string? reader = null,
+                                      string? expectedCertificateSha1 = null)
         {
+            Stamped.Add(true);
+            return Sign(input, format, packaging, consent, requester, reader, expectedCertificateSha1, placement.Reason);
+        }
+
+        public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
+                               string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
+                               PdfSignatureReason? reason = null)
+        {
+            Reasons.Add(reason);
+            if (Stamped.Count < Reasons.Count) Stamped.Add(false);
             LastConsent = consent;
             Identities.Add((reader, expectedCertificateSha1));
             BeforeSign?.Invoke(Identities.Count);

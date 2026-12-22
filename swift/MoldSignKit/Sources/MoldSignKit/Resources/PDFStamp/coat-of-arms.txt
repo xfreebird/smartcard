@@ -1,0 +1,12 @@
+coat-of-arms.svg: the coat of arms of the Republic of Moldova, drawn on the signature stamp.
+
+Source: Wikimedia Commons, "Coat of arms of Moldova.svg"
+https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Moldova.svg (fetched 2026-12-22, unchanged).
+
+Public domain. Law of the Republic of Moldova on copyright and neighbouring rights no. 139 of 2 July 2010,
+article 8: copyright does not extend to state emblems and official signs (flags, armorial bearings,
+decorations, monetary signs). Commons marks the file PD-MD-exempt.
+
+The drawing uses only paths, circles, an ellipse and polygons with plain colours, which is what the stamp's
+SVG reader supports. Replace it only with a file that still converts: the stamp vectors
+(spec/pdf/stamp-vectors.json, "coatOfArms") record the size and digest of its conversion.

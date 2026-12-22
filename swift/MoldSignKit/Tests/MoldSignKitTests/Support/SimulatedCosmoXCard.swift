@@ -48,6 +48,28 @@ final class SimulatedCardState: @unchecked Sendable {
     private(set) var verifyAttempts = 0
     private(set) var signedDigestInfos: [Data] = []
     private let lock = NSLock()
+    /// The card answers EXTERNAL AUTHENTICATE with this status until it loses power (a session left open).
+    var refusal: UInt16?
+    /// A refusal that survives a power cycle: the card must be taken to the issuer.
+    var refusalSurvivesPower = false
+    /// The reader cannot take the card's power away (NFC).
+    var powerCycleSupported = true
+    private(set) var powerCycles = 0
+    private(set) var authentications = 0
+
+    func powerCycled() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard powerCycleSupported else { return false }
+        powerCycles += 1
+        if !refusalSurvivesPower { refusal = nil }
+        return true
+    }
+
+    func authenticationAsked() -> UInt16? {
+        lock.lock(); defer { lock.unlock() }
+        authentications += 1
+        return refusal
+    }
 
     init(pin: String = "1234", tries: Int = 3) {
         self.pin = pin
@@ -98,6 +120,12 @@ final class SimulatedCosmoXCard: CardTransport {
 
     func disconnect() {}
 
+    func powerCycle() -> Bool {
+        guard state.powerCycled() else { return false }
+        selectedFile = []; rndICC = Data(); verified = false; sessENC = nil; sessMAC = Data(); ssc = Data()
+        return true
+    }
+
     func transmit(_ apdu: Data) throws -> Data {
         let a = [UInt8](apdu)
         if a[0] & 0x0C == 0x0C { return try secureMessaging(a) }
@@ -115,6 +143,7 @@ final class SimulatedCosmoXCard: CardTransport {
             rndICC = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
             return rndICC + sw(0x9000)
         case 0x82:
+            if let refusal = state.authenticationAsked() { return sw(refusal) }
             return try externalAuthenticate(Data(a[5..<(5 + Int(a[4]))]))
         default:
             return sw(0x6D00)

@@ -21,8 +21,13 @@ public sealed class DemoSession : IDocumentSigner, IDocumentVerifier, IDisposabl
         Documents = [pdf, text];
     }
     public bool Owns(string path) => _owned.Contains(Path.GetFullPath(path));
+    /// <summary>A stamp changes nothing here: the output is the same sample, and nothing is signed or drawn.</summary>
+    public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
+        PdfStampPlacement placement, string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null) =>
+        Sign(input, format, packaging, consent, requester, reader, expectedCertificateSha1);
     public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
-        string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null)
+        string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
+        PdfSignatureReason? reason = null)
     {
         if (!Owns(input)) throw new InvalidOperationException("Only demo fixtures are allowed.");
         var extension = format == SignatureFormat.PadesT ? ".pdf" : ".xml";

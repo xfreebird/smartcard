@@ -134,7 +134,7 @@ struct PhoneSignatureProducer: SignatureProducing {
                                          progress: progress, remoteSignature: remote)
         }
         return try service.signPDF(try Data(contentsOf: item.url), certificateDER: certificate, appearance: item.stamp,
-                                   progress: progress, remoteSignature: remote)
+                                   reason: item.reason, progress: progress, remoteSignature: remote)
     }
 }
 

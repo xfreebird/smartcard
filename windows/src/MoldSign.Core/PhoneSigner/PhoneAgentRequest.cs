@@ -21,8 +21,9 @@ public sealed class PhoneAgentRequest(SigningService service, PhoneSignerCompute
     /// <paramref name="approved"/>: the request is withdrawn from the phone and the call throws
     /// <see cref="OperationCanceledException"/>.
     /// </param>
+    /// <param name="reason">Written to the signature (/Reason); null = the standard one.</param>
     public byte[] SignPdf(byte[] pdf, string name, Action<PhoneSignerStage?> stage, Action approved,
-                          CancellationToken withdraw = default)
+                          CancellationToken withdraw = default, PdfSignatureReason? reason = null)
     {
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(approved);
@@ -55,7 +56,7 @@ public sealed class PhoneAgentRequest(SigningService service, PhoneSignerCompute
             {
                 stage(null);
             }
-        });
+        }, reason: reason);
     }
 }
 

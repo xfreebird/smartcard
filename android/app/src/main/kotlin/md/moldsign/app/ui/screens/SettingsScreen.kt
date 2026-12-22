@@ -23,6 +23,7 @@ import md.moldsign.app.ui.features.AppearanceSettings
 import md.moldsign.app.ui.features.BrowserSigningSettings
 import md.moldsign.app.ui.features.ExperimentalTokenSettings
 import md.moldsign.app.ui.features.DocumentSettings
+import md.moldsign.app.ui.features.SignatureReasonSettings
 
 /** Preferences stay together; focused card, PIN and help tasks return to the same place. */
 @Composable
@@ -48,9 +49,11 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 SettingsDivider()
                 ExperimentalTokenSettings(vm, enabled && !vm.demoMode)
             }
+            SettingsSection(stringResource(R.string.reason_setting)) { SignatureReasonSettings(vm, enabled) }
             SettingsSection(stringResource(R.string.settings_appearance_language)) { AppearanceSettings(enabled) }
             SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
             SettingsSection(stringResource(R.string.nav_browser)) { BrowserSigningSettings(vm, enabled) }
+            SettingsSection(stringResource(R.string.diag_title)) { DiagnosticsSettings(vm, enabled) { onPageChange("report") } }
             SettingsGroup {
                 ChoiceRow(Icons.Outlined.HelpOutline, stringResource(R.string.nfc_how_it_works),
                     onClick = { onPageChange("help") }, modifier = Modifier.testTag("settings.help"))
@@ -65,6 +68,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             "card" -> R.string.settings_card_reader
             "pins" -> R.string.pin_saved_title
             "computer" -> R.string.computer_title
+            "report" -> R.string.diag_probe_title
             "help" -> R.string.nfc_how_it_works
             else -> R.string.about_title
         })
@@ -73,6 +77,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 "card" -> CardScreen(vm, PaddingValues(0.dp))
                 "pins" -> SavedCardPins(vm)
                 "computer" -> ComputerSigningScreen(vm)
+                "report" -> DeviceReportContent(vm, enabled)
                 "help" -> {
                     val method by vm.signingMethod.collectAsState()
                     if (method == MainViewModel.SigningMethod.NFC) NfcHelpContent() else ConnectionGuide()
@@ -92,11 +97,11 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
 }
 
 @Composable
-private fun SettingsDivider() = HorizontalDivider(Modifier.padding(start = 56.dp),
+internal fun SettingsDivider() = HorizontalDivider(Modifier.padding(start = 56.dp),
     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
 @Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.fillMaxWidth(), content = content)
     }

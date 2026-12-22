@@ -1,6 +1,6 @@
 eSemnBun Privacy Policy
 
-Draft updated: 10 December 2026; publish an effective date when the policy goes live.
+Draft updated: 22 December 2026; publish an effective date when the policy goes live.
 Developer: Nicolae Ghimbovschi, Republic of Moldova
 Contact: nicolae.ghimbovschi@gmail.com
 
@@ -33,6 +33,15 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 - Activity list (file names, dates, results): stored only on your device so you can find recent documents. You can
   clear it at any time.
 - Settings: stored only on your device.
+- Diagnostic log (optional, off by default): if you turn it on in Settings, the app writes to a file on your device
+  what it did: times, the app version, system version and language, the model name of the card reader, the type of
+  the card, the kind and size of each command sent to the card with the card's status answer, error codes and
+  whether a network request succeeded. It cannot hold free text, so it does not contain your PIN, your name or
+  anything from your certificate, document contents, file names or web addresses. The app does not send the file
+  anywhere: you choose whether to share it with the developer, and you can delete it in Settings.
+- Device report (optional): on request, the app asks a card or USB token in the reader which applications and files
+  it has, without a PIN and without changing it, and shows you the report before you save or share it. Names,
+  serial numbers and other text on the device are hidden in the report; it can still identify the device's model.
 - Embedded-browser data: website cookies, caches, local site storage and session navigation are managed by the platform WebView. They may retain website login state. The browser offers controls to clear cache, cookies/site data and history separately; clearing cookies can sign you out. Downloaded files and separately saved documents are not removed by clearing browser data.
 
 Biometric checks (Face ID, Touch ID, Windows Hello) are performed by your operating system; the app never receives
@@ -79,7 +88,7 @@ PERMISSIONS
 
 DATA RETENTION AND DELETION
 
-PINs, settings, the activity list and the phones or computers you connected are stored on your device. Forget a connected phone or computer in Settings; forgetting the last one also deletes that device's connection key. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
+PINs, settings, the activity list, the optional diagnostic log and the phones or computers you connected are stored on your device. Delete the diagnostic log in Settings → Diagnostics. Forget a connected phone or computer in Settings; forgetting the last one also deletes that device's connection key. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
 Reports sent with your consent by earlier versions may remain with the former diagnostics provider;
 contact the developer to request access or deletion.
 

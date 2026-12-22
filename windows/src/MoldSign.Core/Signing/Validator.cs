@@ -77,7 +77,8 @@ public static class Validator
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
         var text = Encoding.Latin1.GetString(pdf);
-        if (!text.StartsWith("%PDF-", StringComparison.Ordinal)) return [Failed("PAdES", "", "Not a PDF")];
+        // Bytes before the header are allowed, as viewers and the signer allow them; /ByteRange counts from the first byte.
+        if (PdfStructure.Find("%PDF-"u8, pdf, 0, Math.Min(pdf.Length, 1024)) < 0) return [Failed("PAdES", "", "Not a PDF")];
         var objects = DocumentRegex.Matches(text, @"(?<!\d)(\d+)\s+0\s+obj\b(?<body>.*?)endobj", RegexOptions.Singleline);
         var fields = new Dictionary<int, string>();
         foreach (Match obj in objects)

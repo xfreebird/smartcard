@@ -16,6 +16,13 @@ interface PadesSigner {
     fun signVisible(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement): ByteArray =
         throw CardError.Format("Visible signatures are not supported by this signer")
     fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner): ByteArray
+
+    /**
+     * [sign] or, with a [placement], [signVisible], with the [reason] written to the signature and shown on the
+     * stamp; a stamp that names its own reason overrides it. A signer that knows no reasons writes the standard one.
+     */
+    fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, reason: PdfSignatureReason, placement: PdfStampPlacement? = null): ByteArray =
+        if (placement == null) sign(pdf, certificateDer, chainDer, signer) else signVisible(pdf, certificateDer, chainDer, signer, placement)
 }
 
 /** XAdES-BES/T/C, detached or enveloping, middleware-faithful (docs/03). Port of Swift `XAdES.swift`: [XadesDocumentSigner]. */

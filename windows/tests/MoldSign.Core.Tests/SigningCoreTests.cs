@@ -54,12 +54,73 @@ public sealed partial class SigningCoreTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("12 0 obj << /Other [] >> endobj")]
-    [InlineData("12 0 obj [13 0 R")]
-    public void Unresolvable_field_arrays_are_rejected(string body)
+    [InlineData("12 0 R", "<< /Other [] >>", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("12 0 R", "[13 0 R", PdfSigningFailure.Damaged)]
+    [InlineData("12 0 R", "(text)", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("(text)", "null", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("5", "null", "Cannot resolve AcroForm /Fields safely")]
+    public void Unresolvable_field_arrays_are_rejected(string fields, string other, string message)
     {
-        Assert.Throws<CardException>(() => StampPdf.AppendSignatureField(body, "<< /Fields 12 0 R >>", 20));
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = TestPdf.Build([(1, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),
+            (3, "<< /Type /Page /Parent 1 0 R >>"), (12, other),
+            (2, $"<< /Type /Catalog /Pages 1 0 R /AcroForm << /Fields {fields} >> >>")], root: 2);
+        var error = Assert.Throws<CardException>(() => new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign));
+        Assert.Equal(CardErrorKind.Format, error.Kind);
+        Assert.Equal(message, error.Message);
+        Assert.Equal(0, identity.SignCalls);
+    }
+
+    [Theory]
+    [InlineData("/Fields 12 0 R", "null")]
+    [InlineData("/Fields 13 0 R", "null")]
+    [InlineData("/Fields null", "null")]
+    [InlineData("/DA (x)", "null")]
+    [InlineData("/Fields 12 0 R /SigFlags 14 0 R", "[]")]
+    public void A_form_without_a_field_list_gets_one(string form, string other)
+    {
+        // A reference to an object the file does not define is the null object (ISO 32000-1, 7.3.10).
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = TestPdf.Build([(1, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),
+            (3, "<< /Type /Page /Parent 1 0 R >>"), (12, other), (14, "1"),
+            (2, $"<< /Type /Catalog /Pages 1 0 R /AcroForm << {form} >> >>")], root: 2);
+        var signed = new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign);
+        var update = TestPdf.Update(signed, pdf);
+        Assert.Contains("/Fields[17 0 R]", update);
+        Assert.Contains("/SigFlags 3", update);
+        var report = Assert.Single(Validator.ValidatePdf(signed));
+        Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+    }
+
+    [Fact]
+    public void Reason_is_written_to_the_signature_and_the_stamp()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = MinimalPdf();
+        string Signed(PdfSignatureReason? reason, PdfStampPlacement? placement)
+        {
+            var signed = new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign, placement, reason);
+            var report = Assert.Single(Validator.ValidatePdf(signed));
+            Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+            return TestPdf.Update(signed, pdf);
+        }
+        Assert.Contains("/Reason(MoldSign Signature) /Location(Moldova)", Signed(null, null));
+        Assert.Contains("/Reason(MoldSign Signature) /Location(Moldova)", Signed(PdfSignatureReason.Standard, null));
+        Assert.Contains("/Reason(Verificat \\(juridic\\)) /Location(Moldova)", Signed(PdfSignatureReason.Custom("Verificat (juridic)"), null));
+        // Text outside ASCII is written as UTF-16 with a byte order mark, which every reader understands.
+        var russian = Signed(PdfSignatureReason.Endorsed, new PdfStampPlacement(Language: PdfStampLanguage.Ru));
+        Assert.Contains("/Reason<FEFF0421043E0433043B04300441043E04320430043D043E> /Location(Moldova)", russian);
+        Assert.Contains("Причина: Согласовано", TestPdf.StampText(russian));
+        // A stamp that names its own reason wins over the call's.
+        var own = Signed(PdfSignatureReason.Standard, new PdfStampPlacement(Language: PdfStampLanguage.Ro, Reason: PdfSignatureReason.Approved));
+        Assert.Contains("/Reason(Aprobat)", own);
+        Assert.Contains("Motiv: Aprobat", TestPdf.StampText(own));
+        Assert.Contains("Semnat digital de TEST SIGNER", TestPdf.StampText(own));
+        // Characters outside the Basic Multilingual Plane go in as surrogate pairs.
+        Assert.Contains("/Reason<FEFF0061D83DDE00>", Signed(PdfSignatureReason.Custom("a\uD83D\uDE00"), null));
     }
 
     [Fact]

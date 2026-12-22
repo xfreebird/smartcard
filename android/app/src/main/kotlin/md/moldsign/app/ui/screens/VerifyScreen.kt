@@ -80,8 +80,8 @@ fun VerifyScreen(vm: MainViewModel, padding: PaddingValues) {
                 Column(Gutter, verticalArrangement = Arrangement.spacedBy(Tokens.S4)) {
                     val current = doc
                     if (verifiedDocuments.isEmpty() && current == null) {
-                        DocumentPickZone(onPick = choose, title = stringResource(R.string.action_choose_document),
-                            body = stringResource(R.string.verify_hint))
+                        DocumentPickZone(onPick = choose, modifier = Modifier.testTag("verify.dropZone"),
+                            title = stringResource(R.string.action_choose_document), body = stringResource(R.string.verify_hint))
                     } else {
                         if (current != null) key(current.uri) {
                             VerificationFile(current, outcome, onRemove = vm::clearVerifyDoc,

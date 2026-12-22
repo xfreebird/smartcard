@@ -34,7 +34,13 @@ wallpaper-derived colors, with neutral light/dark surfaces. New copy supports RO
    certificate, authentication, protected PIN verification and signature use one connection.
    The app releases the card before timestamp/network work and shows the saved document afterwards.
 
-Each document in a batch gets one NFC presentation. The batch PIN remains in memory only,
+A batch is one NFC presentation: the public identity and every document use **one ISO-DEP
+connection**, and the card is released with the last document's signature (the dialog says
+"Signed 1 of 3. Keep the card in place for the next document."). Each document still
+authenticates, compares the certificate and verifies the PIN on the card again. The first
+version opened a connection per document; a card that stays at the antenna is not reliably
+found and activated again after its connection was closed, which broke the second document.
+The batch PIN remains in memory only,
 is bound to the first identified card, and is cleared at completion or failure. Any NFC,
 authentication, PIN, document or storage error stops the NFC batch. Retry requires a new
 explicit user action. Loss of the VERIFY response does **not** establish whether the card
@@ -53,8 +59,8 @@ processed the PIN; never infer remaining attempts from a transport error.
   therefore stays on and absorbs (never connects to) further discoveries until the activity pauses. On
   pause the last tag is passed to `NfcAdapter.ignore` with a 1 s debounce before reader mode is released, so
   a card that keeps its UID is not dispatched while it stays in range. A session that never saw a card
-  releases reader mode at once. The next document of a batch reuses the enabled reader mode and asks the
-  platform to present the held card again; it still opens its own connection. While reader mode is held,
+  releases reader mode at once. A batch keeps one session and one connection for all its documents
+  (`NfcSignDocuments`, `Session.shared()`); the next signing action after it opens a new one. While reader mode is held,
   other NFC uses (for example tap-to-pay) wait until eSemnBun leaves the foreground.
 - Turning the phone is not leaving the app. The activity handles rotation, window resizing and an attached
   keyboard or reader itself (`configChanges`), so it is not recreated and nothing touches reader mode, the

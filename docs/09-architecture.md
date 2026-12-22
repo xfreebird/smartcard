@@ -145,10 +145,10 @@ The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests
 | `noCard` | reader empty / connect fails | "Introdu cardul" (`error.noCard`) |
 | `wrongPin(remaining)` | `63Cx` | delete stored PIN, show remaining, **never auto-retry** |
 | `pinBlocked` | `6983` | stop, explain PUK/unblock at CEV |
-| `cardStateStuck` | `6985` | "Scoate și reintrodu cardul". Do not retry auth |
-| `smOutOfSync` | `6988` / MAC failure | drop session, reconnect once |
+| `cardStateStuck` | `6985` | During mutual authentication: one power cycle by the reader and one more attempt (`CardRecovery`, spec/diagnostics.md §3). Otherwise and after that: "Scoate și reintrodu cardul". No further retry |
+| `smOutOfSync` | `6988` / MAC failure | the same single recovery during mutual authentication; otherwise drop the session |
 | `network(service)` | TSA/OCSP/CRL failure | retry button; PAdES-B fallback is **not** offered (portal requires T) |
-| `format(message)` | PDF/XML parse errors | show file name + message |
+| `format(message)` | PDF/XML parse errors | show file name + message; the fixed `PDFSigningFailure` sentences (encrypted, damaged, stamp picture) are shown in the app's language |
 | `cancelled` | user dismissed PIN/consent | silent |
 
 ### 3.4 SigningService (app-facing facade)

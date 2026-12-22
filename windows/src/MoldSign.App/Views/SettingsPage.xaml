@@ -58,6 +58,13 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
+                    <Button Tag="reason" AutomationProperties.AutomationId="SettingsReason" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE70F;" FontSize="20" />
+                            <TextBlock x:Name="ReasonCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
                     <Button Tag="general" Margin="0,16,0,0" AutomationProperties.AutomationId="SettingsGeneral" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE713;" FontSize="20" />
@@ -76,6 +83,13 @@
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE115;" FontSize="20" />
                             <TextBlock x:Name="AdvancedCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
+                    <Button Tag="diagnostics" AutomationProperties.AutomationId="SettingsDiagnostics" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE9D9;" FontSize="20" />
+                            <TextBlock x:Name="DiagnosticsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -100,6 +114,15 @@
                 Style="{StaticResource MsCaptionTextStyle}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
+            <!-- A plain start opens the main window, or stays in the notification area (LaunchWindowPolicy). -->
+            <ToggleSwitch
+                x:Name="ShowWindowAtLaunchToggle"
+                AutomationProperties.AutomationId="SettingsShowWindowAtLaunch"
+                Toggled="OnShowWindowAtLaunchToggled" />
+            <TextBlock
+                x:Name="ShowWindowAtLaunchDetail"
+                Style="{StaticResource MsCaptionTextStyle}"
+                TextWrapping="Wrap" />
             <ToggleSwitch
                 x:Name="ToastsToggle"
                 x:Uid="SettingsReaderToasts"
@@ -195,7 +218,34 @@
             <TextBlock x:Name="McpApprovalDescription" TextWrapping="Wrap" />
             <TextBlock x:Name="McpApprovalDirectory" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             <TextBlock x:Name="McpApprovalStatus" TextWrapping="Wrap" />
-            <!-- TODO(WIN-04): diagnostics export (no PIN, no session keys: SEC-04) and reset. -->
+            <!-- TODO(WIN-04): reset. The diagnostic log and the device report are in DiagnosticsSection. -->
+              </StackPanel>
+<!-- The reason written into PDF signatures made in the app; filled in code (SignatureReasonPicker). -->
+<StackPanel x:Name="ReasonSection" Spacing="16" Width="400" Visibility="Collapsed">
+            <StackPanel x:Name="ReasonHost" Spacing="12" />
+            <TextBlock x:Name="ReasonDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+              </StackPanel>
+<!-- spec/diagnostics.md: off until the person turns it on; the file stays on this computer until they save a copy. -->
+<StackPanel x:Name="DiagnosticsSection" Spacing="16" Visibility="Collapsed">
+            <ToggleSwitch x:Name="DiagnosticLogToggle" AutomationProperties.AutomationId="SettingsDiagnosticLog" Toggled="OnDiagnosticLogToggled" />
+            <TextBlock x:Name="DiagnosticLogDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <StackPanel x:Name="DiagnosticLogActions" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="DiagnosticSaveButton" AutomationProperties.AutomationId="SettingsDiagnosticSave" Click="OnDiagnosticSaveClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74E;" FontSize="16"/><TextBlock x:Name="DiagnosticSaveLabel" /></StackPanel>
+                </Button>
+                <Button x:Name="DiagnosticCopyButton" AutomationProperties.AutomationId="SettingsDiagnosticCopy" Click="OnDiagnosticCopyClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8C8;" FontSize="16"/><TextBlock x:Name="DiagnosticCopyLabel" /></StackPanel>
+                </Button>
+                <Button x:Name="DiagnosticDeleteButton" AutomationProperties.AutomationId="SettingsDiagnosticDelete" Click="OnDiagnosticDeleteClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="DiagnosticDeleteLabel" /></StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="DiagnosticEmpty" AutomationProperties.AutomationId="SettingsDiagnosticEmpty" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="DiagnosticStatus" AutomationProperties.AutomationId="SettingsDiagnosticStatus" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
+            <!-- Read-only report about a device we do not support yet. Fictional cards have no device to read. -->
+            <Button x:Name="DeviceReportButton" AutomationProperties.AutomationId="SettingsDeviceReport" Margin="0,8,0,0" Click="OnDeviceReportClick">
+                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9F9;" FontSize="16"/><TextBlock x:Name="DeviceReportLabel" /></StackPanel>
+            </Button>
               </StackPanel>
 <StackPanel x:Name="AboutContent" MaxWidth="720"
                 HorizontalAlignment="Stretch" Spacing="16" Visibility="Collapsed">

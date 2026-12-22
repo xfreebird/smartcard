@@ -20,6 +20,72 @@ final class ApplicationTests: GnomeTestCase {
         XCTAssertEqual(ActivationPolicy(store: store).destination(backgroundRequested: true, backgroundAllowed: false), .mainWindow)
     }
 
+    func testOnlyTheFirstPlainActivationIsALaunch() {
+        typealias Policy = LaunchWindowPolicy
+        XCTAssertEqual(Policy.activation(first: true, backgroundArgument: false, service: false), .launch)
+        XCTAssertEqual(Policy.activation(first: true, backgroundArgument: true, service: false), .backgroundLaunch)
+        XCTAssertEqual(Policy.activation(first: true, backgroundArgument: true, service: true), .backgroundLaunch)
+        XCTAssertEqual(Policy.activation(first: true, backgroundArgument: false, service: true), .request,
+                       "A D-Bus service is activated by whoever wants the window")
+        XCTAssertEqual(Policy.activation(first: false, backgroundArgument: false, service: false), .request)
+        XCTAssertEqual(Policy.activation(first: false, backgroundArgument: true, service: false), .request,
+                       "Starting the running app again shows the window")
+    }
+
+    func testPlainLaunchStaysHiddenOnlyWithTheChoiceOffWhereTheAppCanBeOpenedAgain() {
+        typealias Policy = LaunchWindowPolicy
+        XCTAssertFalse(Policy.asksForBackground(.launch, showWindowAtLaunch: true, canReopen: true), "The default shows the window")
+        XCTAssertTrue(Policy.asksForBackground(.launch, showWindowAtLaunch: false, canReopen: true))
+        XCTAssertFalse(Policy.asksForBackground(.launch, showWindowAtLaunch: false, canReopen: false),
+                       "Without the session bus a hidden app could not be opened again")
+        for shown in [true, false] {
+            for reopen in [true, false] {
+                XCTAssertTrue(Policy.asksForBackground(.backgroundLaunch, showWindowAtLaunch: shown, canReopen: reopen),
+                              "--background keeps its own rule")
+                XCTAssertFalse(Policy.asksForBackground(.request, showWindowAtLaunch: shown, canReopen: reopen),
+                               "A request for the window is never answered in the background")
+            }
+        }
+        // The choice goes through the same gate as --background: background work, and never before the first window.
+        let store = LaunchMemory()
+        let asked = Policy.asksForBackground(.launch, showWindowAtLaunch: false, canReopen: true)
+        XCTAssertEqual(ActivationPolicy(store: store).destination(backgroundRequested: asked, backgroundAllowed: true), .mainWindow)
+        store.hasPresentedMainWindow = true
+        XCTAssertEqual(ActivationPolicy(store: store).destination(backgroundRequested: asked, backgroundAllowed: false), .mainWindow)
+        XCTAssertEqual(ActivationPolicy(store: store).destination(backgroundRequested: asked, backgroundAllowed: true), .background)
+    }
+
+    func testLaunchWindowObstacleNamesWhyTheWindowStillComes() {
+        XCTAssertNil(LaunchWindowPolicy.obstacle(canReopen: true, backgroundAllowed: true))
+        XCTAssertEqual(LaunchWindowPolicy.obstacle(canReopen: true, backgroundAllowed: false), .noBackgroundWork)
+        XCTAssertEqual(LaunchWindowPolicy.obstacle(canReopen: false, backgroundAllowed: true), .cannotReopen)
+        XCTAssertEqual(LaunchWindowPolicy.obstacle(canReopen: false, backgroundAllowed: false), .cannotReopen)
+        XCTAssertEqual(launchWindowDetail(shown: true, obstacle: nil), .startup_show_main_window_detail)
+        XCTAssertEqual(launchWindowDetail(shown: false, obstacle: nil), .startup_show_main_window_detail)
+        XCTAssertEqual(launchWindowDetail(shown: true, obstacle: .noBackgroundWork), .startup_show_main_window_detail,
+                       "Nothing to explain while the window is wanted anyway")
+        XCTAssertEqual(launchWindowDetail(shown: false, obstacle: .noBackgroundWork), .startup_show_main_window_needs_background)
+        XCTAssertEqual(launchWindowDetail(shown: true, obstacle: .cannotReopen), .startup_show_main_window_unavailable)
+        XCTAssertEqual(launchWindowDetail(shown: false, obstacle: .cannotReopen), .startup_show_main_window_unavailable)
+    }
+
+    func testShowWindowAtLaunchDefaultsOnPersistsAndNeedsBackground() throws {
+        XCTAssertTrue(AppSettings().showWindowAtLaunch)
+        XCTAssertTrue(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).showWindowAtLaunch,
+                      "Settings saved before the choice existed keep showing the window")
+        let store = SettingsMemory()
+        let settings = SettingsCoordinator(store: store)
+        settings.update { $0.runInBackground = false }
+        settings.setShowWindowAtLaunch(false)
+        XCTAssertFalse(store.value.showWindowAtLaunch)
+        XCTAssertTrue(store.value.runInBackground, "A start without the window needs the background")
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(store.value)).showWindowAtLaunch)
+        settings.update { $0.runInBackground = false }
+        settings.setShowWindowAtLaunch(true)
+        XCTAssertTrue(store.value.showWindowAtLaunch)
+        XCTAssertFalse(store.value.runInBackground, "Showing the window asks nothing of the background")
+    }
+
     func testMissingCorruptAndRecordedLaunchState() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

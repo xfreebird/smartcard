@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
 using MoldSign.App.Controls;
 using MoldSign.Core;
+using MoldSign.Desktop;
 using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Views;
@@ -191,8 +192,10 @@ public sealed partial class SignPage : Page
         if (State.IsBusy || (sender as FrameworkElement)?.Tag is not string path) return;
         if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is { } row)
             await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
-                foreach (var queued in Files.Where(f => f.Format == SignatureFormat.PadesT))
-                    queued.Stamp = value is null ? null : queued.Path == row.Path ? value : value with { DocumentSHA256 = null };
+                // Every other document gets the stamp on the pages it has: a shorter file is still signed and stamped.
+                var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
+                var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
+                foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
             });
     }
 

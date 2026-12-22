@@ -5,9 +5,36 @@ import kotlinx.coroutines.CancellationException
 import md.moldsign.core.BatchConsent
 import md.moldsign.core.CardError
 import md.moldsign.core.Consent
+import md.moldsign.core.Document
+import md.moldsign.core.PdfSignatureReason
+import md.moldsign.core.PdfStampDocument
+import md.moldsign.core.PdfStampPlacement
 import md.moldsign.core.SignFormat
+import md.moldsign.core.SignResult
 import md.moldsign.core.SigningService
+import md.moldsign.core.isPdf
 import java.io.IOException
+
+/**
+ * One document in the format of its row. A PDF signature carries [reason], unless the stamp names its own; the
+ * XML formats have no reason. A PDF signature asked for another kind of file is refused by the core as before.
+ */
+internal fun SigningService.signItem(input: Document, item: SignItem, reason: PdfSignatureReason, consent: Consent,
+                                     reader: String?, expectedCertificateSha1: String?): SignResult =
+    if (item.format.xadesLevel == null && input.isPdf())
+        signPdf(input, consent, reason, stampFor(input, item), reader = reader, expectedCertificateSha1 = expectedCertificateSha1)
+    else sign(input, item.format, consent, reader = reader, expectedCertificateSha1 = expectedCertificateSha1, placement = item.stamp)
+
+/**
+ * The row's stamp for this document. A stamp that is not bound to a document was made on another file of the queue
+ * ("apply to all"): pages this document does not have are left out, so a shorter file is still signed and stamped.
+ */
+internal fun stampFor(input: Document, item: SignItem): PdfStampPlacement? {
+    val stamp = item.stamp ?: return null
+    if (stamp.documentSHA256 != null) return stamp
+    val pages = PdfStampDocument.pageSizes(input.bytes)?.size ?: return stamp
+    return stamp.fitted(pages)
+}
 
 /** Executes on the caller's worker dispatcher; emits results without owning UI state or localized copy. */
 class SignDocuments(
@@ -15,6 +42,8 @@ class SignDocuments(
     private val data: DocumentDataProvider,
     private val outputs: DocumentOutputStore,
     private val outputName: (SignItem) -> String = { SignFormat.outputName(it.doc.name, it.format) },
+    /** The reason from Settings, read once per batch. */
+    private val reason: () -> PdfSignatureReason = { PdfSignatureReason.Standard },
 ) {
     sealed interface Event {
         val item: SignItem
@@ -25,6 +54,7 @@ class SignDocuments(
 
     fun execute(items: List<SignItem>, reader: String, certificateSHA1: String,
                 authorize: Consent, emit: (Event) -> Unit) {
+        val reason = reason()
         BatchConsent(
             authorize,
             documentNames = items.map { it.doc.name },
@@ -35,8 +65,7 @@ class SignDocuments(
             for (item in items) {
                 emit(Event.Started(item))
                 val saved = try {
-                    val result = signing.sign(data.document(item.doc), item.format, consent,
-                        reader = reader, expectedCertificateSha1 = certificateSHA1, placement = item.stamp)
+                    val result = signing.signItem(data.document(item.doc), item, reason, consent, reader, certificateSHA1)
                     val name = outputName(item)
                     val uri = outputs.save(name, if (item.format.xadesLevel == null) "application/pdf" else "application/xml", result.output)
                     Event.Saved(item, name, uri, result.certificate)

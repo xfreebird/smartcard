@@ -82,6 +82,13 @@ T=+37369448913, C=MD`; issuer: MDQSign (CN), mdtrustca root above it.
 | `6985` | conditions not satisfied / counter stuck | **physically re-insert card**, never blind-probe auth (retry counter) |
 | `63Cx` | PIN wrong, x tries left | — |
 
+**What the cores do on their own (X-06, [spec/diagnostics.md](../spec/diagnostics.md) §3).** A reader keeps the card
+powered between sessions, so one program's half-finished exchange is the next session's refusal. When mutual
+authentication is refused with `6985`, `6988` or a bad MAC, the reader power-cycles the card once and authentication
+runs once more; a session is also held in a PC/SC transaction so another program cannot interleave. Never after a
+PIN was sent, never for `63xx`, never over NFC, at most once per reader in 30 seconds. If the card still refuses,
+the person is told to take it out and put it back, as before.
+
 ## If the vendor firmware/middleware changes
 
 Rebuild ground truth:

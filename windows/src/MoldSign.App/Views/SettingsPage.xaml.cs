@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
 using MoldSign.Core;
+using MoldSign.Desktop;
 
 namespace MoldSign.App.Views;
 
@@ -89,14 +90,31 @@ public sealed partial class SettingsPage : Page
         PhoneSettingsLabel.Text = Loc.Get("phone_settings_title");
         // Fictional cards have no phone to sign on (PS-15).
         PhoneSettingsButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
+        ReasonCategoryLabel.Text = Loc.Get("Reason_Setting");
+        ReasonDetail.Text = Loc.Get("Reason_SettingDetail");
+        DiagnosticsCategoryLabel.Text = Loc.Get("Diag_Title");
+        DiagnosticLogToggle.Header = Loc.Get("Diag_Log");
+        DiagnosticLogDetail.Text = Loc.Get("Diag_LogDetail");
+        DiagnosticSaveLabel.Text = Loc.Get("Diag_Save");
+        DiagnosticCopyLabel.Text = Loc.Get("Diag_Copy");
+        DiagnosticDeleteLabel.Text = Loc.Get("Diag_Delete");
+        DiagnosticEmpty.Text = Loc.Get("Diag_Empty");
+        DeviceReportLabel.Text = Loc.Get("Diag_Probe");
+        // A button whose content is an icon and a text has no name of its own for a screen reader.
+        foreach (var (button, label) in new[] { (DiagnosticSaveButton, DiagnosticSaveLabel), (DiagnosticCopyButton, DiagnosticCopyLabel),
+            (DiagnosticDeleteButton, DiagnosticDeleteLabel), (DeviceReportButton, DeviceReportLabel) })
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label.Text);
+        // Fictional cards have no device to read.
+        DeviceReportButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
         BrowserCategoryLabel.Text = Loc.Get("BridgeLabel/Text");
         AdvancedCategoryLabel.Text = Loc.Get("SignAdvanced/Header");
         BrowserAdvanced.Header = AdvancedCategoryLabel.Text;
         AboutCategoryLabel.Text = Loc.Get("about_app_title");
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
-        foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ToastsToggle,
+        foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
-            BridgeToggle, BrowserStampsToggle, LegacyClientToggle, McpApprovalToggle, ExperimentalTokensToggle })
+            BridgeToggle, BrowserStampsToggle, LegacyClientToggle, McpApprovalToggle, ExperimentalTokensToggle,
+            DiagnosticLogToggle })
         {
             toggle.OnContent = Loc.Get("toggle_on");
             toggle.OffContent = Loc.Get("toggle_off");
@@ -110,6 +128,10 @@ public sealed partial class SettingsPage : Page
         DemoModeDescription.Text = Loc.Get("demo_mode_description");
         RememberPinToggle.IsEnabled = !App.Current.Services.IsDemo;
         DeleteAllPinsButton.IsEnabled = !App.Current.Services.IsDemo;
+        ShowWindowAtLaunchToggle.Header = Loc.Get("Settings_ShowWindowAtLaunch");
+        ShowWindowAtLaunchDetail.Text = Loc.Get("Settings_ShowWindowAtLaunchDetail");
+        ShowWindowAtLaunchToggle.IsOn = settings.ShowWindowAtLaunch;
+        DiagnosticLogToggle.IsOn = settings.DiagnosticLogEnabled;
         ToastsToggle.IsOn = settings.ReaderToasts;
         OpenOnInsertionToggle.IsOn = settings.OpenOnCardInsertion;
         OpenOnReaderInsertionToggle.IsOn = settings.OpenOnReaderInsertion;
@@ -233,6 +255,93 @@ public sealed partial class SettingsPage : Page
         services.Bridge.AllowsLegacyDesktopClient = LegacyClientToggle.IsOn;
     }
 
+    /// <summary>
+    /// The reason written into PDF signatures made in the app without a stamp, and the one a new stamp starts with
+    /// (spec/pdf/visible-signature.md). Saved as it is chosen; signing on websites keeps the standard reason.
+    /// </summary>
+    private void ShowReason()
+    {
+        var services = App.Current.Services;
+        var picker = new SignatureReasonPicker(services.Stamps.Reason, Loc.Get("Stamp_Reason"), "SettingsReasonKind");
+        picker.Changed += reason =>
+        {
+            services.Stamps.Reason = reason;
+            services.Settings.Save();
+        };
+        ReasonHost.Children.Clear();
+        ReasonHost.Children.Add(picker.Kind);
+        ReasonHost.Children.Add(picker.OwnWords);
+    }
+
+    /// <summary>Save, copy and delete are offered while there is a log; else the page says that it is empty.</summary>
+    private void ShowDiagnostics(string status = "")
+    {
+        var has = App.Current.Services.Diagnostics.HasContent;
+        DiagnosticLogActions.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticEmpty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        DiagnosticStatus.Text = status;
+        DiagnosticStatus.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnDiagnosticLogToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences) return;
+        var services = App.Current.Services;
+        // A file that cannot be written leaves the log off.
+        var enabled = services.Diagnostics.SetEnabled(DiagnosticLogToggle.IsOn) && DiagnosticLogToggle.IsOn;
+        services.Settings.DiagnosticLogEnabled = enabled;
+        services.Settings.Save();
+        if (enabled != DiagnosticLogToggle.IsOn)
+        {
+            _loadingPreferences = true;
+            DiagnosticLogToggle.IsOn = enabled;
+            _loadingPreferences = false;
+        }
+        ShowDiagnostics();
+    }
+
+    private async void OnDiagnosticSaveClick(object sender, RoutedEventArgs e)
+    {
+        var content = App.Current.Services.Diagnostics.Read();
+        if (content.Length == 0) { ShowDiagnostics(); return; }
+        DiagnosticSaveButton.IsEnabled = false;
+        var status = "";
+        try { await WindowHelpers.SaveFileAsync(XamlRoot, AppDiagnostics.FileName, content); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            AppLog.Error(error);
+            status = Loc.Get("Diag_SaveFailed");
+        }
+        finally { DiagnosticSaveButton.IsEnabled = true; }
+        ShowDiagnostics(status);
+    }
+
+    private void OnDiagnosticCopyClick(object sender, RoutedEventArgs e)
+    {
+        var content = App.Current.Services.Diagnostics.Read();
+        if (content.Length > 0)
+        {
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetText(System.Text.Encoding.UTF8.GetString(content));
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        }
+        ShowDiagnostics();
+    }
+
+    private void OnDiagnosticDeleteClick(object sender, RoutedEventArgs e)
+    {
+        var services = App.Current.Services;
+        services.Diagnostics.Delete(services.Settings.DiagnosticLogEnabled);
+        ShowDiagnostics();
+    }
+
+    private async void OnDeviceReportClick(object sender, RoutedEventArgs e)
+    {
+        DeviceReportButton.IsEnabled = false;
+        try { await DeviceReportDialog.ShowAsync(this); }
+        finally { DeviceReportButton.IsEnabled = true; }
+    }
+
     public AppState State => AppState.Current;
 
     private async void OnCategoryClick(object sender, RoutedEventArgs e)
@@ -244,6 +353,11 @@ public sealed partial class SettingsPage : Page
             await ShowDetailsAsync(PinsSection, PinsCategoryLabel.Text, "SettingsPinsDialog");
         }
         else if (category == "about") await ShowDetailsAsync(AboutContent, AboutCategoryLabel.Text, "SettingsAboutDialog");
+        else if (category == "reason")
+        {
+            ShowReason();
+            await ShowDetailsAsync(ReasonSection, ReasonCategoryLabel.Text, "SettingsReasonDialog");
+        }
         else ShowCategory(category);
     }
 
@@ -286,10 +400,13 @@ public sealed partial class SettingsPage : Page
         PinsSection.Visibility = category == "pins" ? Visibility.Visible : Visibility.Collapsed;
         BrowserSection.Visibility = category == "browser" ? Visibility.Visible : Visibility.Collapsed;
         AdvancedSection.Visibility = category == "advanced" ? Visibility.Visible : Visibility.Collapsed;
+        DiagnosticsSection.Visibility = category == "diagnostics" ? Visibility.Visible : Visibility.Collapsed;
+        if (category == "diagnostics") ShowDiagnostics();
         AboutContent.Visibility = category == "about" ? Visibility.Visible : Visibility.Collapsed;
         CategoryTitle.Text = category switch {
             "general" => GeneralCategoryLabel.Text, "pins" => PinsCategoryLabel.Text,
             "browser" => BrowserCategoryLabel.Text, "advanced" => AdvancedCategoryLabel.Text,
+            "diagnostics" => DiagnosticsCategoryLabel.Text,
             "about" => AboutCategoryLabel.Text, _ => Loc.Get("SettingsPageTitle/Text")
         };
         SettingsScroll.UpdateLayout();
@@ -402,6 +519,14 @@ public sealed partial class SettingsPage : Page
             _ => "",
         };
         StartAtLoginNote.Visibility = StartAtLoginNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnShowWindowAtLaunchToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences) return;
+        var settings = App.Current.Services.Settings;
+        settings.ShowWindowAtLaunch = ShowWindowAtLaunchToggle.IsOn;
+        settings.Save();
     }
 
     private void OnToastsToggled(object sender, RoutedEventArgs e)

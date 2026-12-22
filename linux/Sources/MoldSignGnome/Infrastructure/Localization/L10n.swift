@@ -38,6 +38,10 @@ enum L10n {
         case ui_the_file_does_not_contain_the_moldsign_https_identity_choose_localhost_p12_from_moldsign
         case ui_the_signed_file_could_not_be_saved
         case ui_works_while_the_app_runs_in_the_background
+        case startup_show_main_window
+        case startup_show_main_window_detail
+        case startup_show_main_window_needs_background
+        case startup_show_main_window_unavailable
         case ui_no_timestamp
         case ui_clear_list
         case ui_clear_the_list
@@ -534,6 +538,50 @@ enum L10n {
         case browser_data_reset_note
         case browser_page_unavailable
         case browser_download_failed
+        case stamp_chosen
+        case stamp_chosen_pages
+        case stamp_pages_field
+        case stamp_pages_hint
+        case stamp_pages_invalid
+        case file_stamp_pages
+        case stamp_reason
+        case reason_standard
+        case reason_approved
+        case reason_endorsed
+        case reason_custom
+        case reason_custom_field
+        case reason_setting
+        case reason_setting_detail
+        case stamp_picture
+        case stamp_picture_arms
+        case stamp_picture_none
+        case stamp_picture_file
+        case stamp_picture_choose
+        case stamp_picture_invalid
+        case stamp_app_line
+        case error_pdf_encrypted
+        case error_pdf_encrypted_recovery
+        case error_pdf_damaged
+        case error_pdf_damaged_recovery
+        case error_stamp_picture
+        case error_stamp_picture_recovery
+        case error_sign_failed
+        case diag_title
+        case diag_log
+        case diag_log_detail
+        case diag_share
+        case diag_save
+        case diag_delete
+        case diag_empty
+        case diag_probe
+        case diag_probe_title
+        case diag_probe_detail
+        case diag_probe_run
+        case diag_probe_none
+        case diag_probe_share
+        case diag_probe_save
+        case diag_save_failed
+        case diag_copy
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -717,6 +765,26 @@ enum L10n {
     "ro": "Funcționează cât timp aplicația rulează în fundal",
     "en": "Works while the app runs in the background",
     "ru": "Работает, пока приложение выполняется в фоновом режиме"
+  },
+  "startup_show_main_window": {
+    "ro": "Arată fereastra la pornirea aplicației",
+    "en": "Show the window when the app starts",
+    "ru": "Показывать окно при запуске приложения"
+  },
+  "startup_show_main_window_detail": {
+    "ro": "Când este oprit, eSemnBun pornește în fundal. Deschide-l din nou din lista de aplicații.",
+    "en": "When off, eSemnBun starts in the background. Open it again from the applications list.",
+    "ru": "Если выключено, eSemnBun запускается в фоновом режиме. Откройте его снова из списка приложений."
+  },
+  "startup_show_main_window_needs_background": {
+    "ro": "Fereastra se arată în continuare cât timp nimic nu rulează în fundal",
+    "en": "The window is still shown while nothing runs in the background",
+    "ru": "Окно по-прежнему показывается, пока ничего не работает в фоновом режиме"
+  },
+  "startup_show_main_window_unavailable": {
+    "ro": "Indisponibil aici: aplicația ascunsă nu ar mai putea fi deschisă",
+    "en": "Not available here: the hidden app could not be opened again",
+    "ru": "Здесь недоступно: скрытое приложение нельзя было бы открыть снова"
   },
   "ui_no_timestamp": {
     "ro": "Fără marcă temporală",
@@ -3197,6 +3265,226 @@ enum L10n {
     "ro": "Fișierul nu a putut fi descărcat.",
     "en": "Could not download this file.",
     "ru": "Не удалось загрузить файл."
+  },
+  "stamp_chosen": {
+    "ro": "Alese",
+    "en": "Chosen",
+    "ru": "Выбранные"
+  },
+  "stamp_chosen_pages": {
+    "ro": "Pagini alese",
+    "en": "Chosen pages",
+    "ru": "Выбранные страницы"
+  },
+  "stamp_pages_field": {
+    "ro": "Pagini",
+    "en": "Pages",
+    "ru": "Страницы"
+  },
+  "stamp_pages_hint": {
+    "ro": "De exemplu: 1, 3, 5-7",
+    "en": "For example: 1, 3, 5-7",
+    "ru": "Например: 1, 3, 5-7"
+  },
+  "stamp_pages_invalid": {
+    "ro": "Scrie paginile ca 1, 3, 5-7. Documentul are %1$d pagini.",
+    "en": "Write the pages like 1, 3, 5-7. The document has %1$d pages.",
+    "ru": "Укажите страницы в виде 1, 3, 5-7. Страниц в документе: %1$d."
+  },
+  "file_stamp_pages": {
+    "ro": "Ștampilă: paginile %1$s",
+    "en": "Stamp: pages %1$s",
+    "ru": "Штамп: страницы %1$s"
+  },
+  "stamp_reason": {
+    "ro": "Motiv",
+    "en": "Reason",
+    "ru": "Причина"
+  },
+  "reason_standard": {
+    "ro": "Semnătură MoldSign",
+    "en": "MoldSign signature",
+    "ru": "Подпись MoldSign"
+  },
+  "reason_approved": {
+    "ro": "Aprobat",
+    "en": "Approved",
+    "ru": "Утверждено"
+  },
+  "reason_endorsed": {
+    "ro": "Avizat",
+    "en": "Endorsed",
+    "ru": "Согласовано"
+  },
+  "reason_custom": {
+    "ro": "Alt motiv…",
+    "en": "Other reason…",
+    "ru": "Другая причина…"
+  },
+  "reason_custom_field": {
+    "ro": "Motivul semnării",
+    "en": "Reason for signing",
+    "ru": "Причина подписания"
+  },
+  "reason_setting": {
+    "ro": "Motivul semnăturii",
+    "en": "Signature reason",
+    "ru": "Причина подписи"
+  },
+  "reason_setting_detail": {
+    "ro": "Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard.",
+    "en": "Written into PDF signatures made in the app and on the stamp. Signing on websites uses the standard reason.",
+    "ru": "Записывается в подписи PDF, сделанные в приложении, и на штамп. При подписании на сайтах используется стандартная причина."
+  },
+  "stamp_picture": {
+    "ro": "Imagine",
+    "en": "Picture",
+    "ru": "Изображение"
+  },
+  "stamp_picture_arms": {
+    "ro": "Stema Republicii Moldova",
+    "en": "Coat of arms of Moldova",
+    "ru": "Герб Республики Молдова"
+  },
+  "stamp_picture_none": {
+    "ro": "Fără imagine",
+    "en": "No picture",
+    "ru": "Без изображения"
+  },
+  "stamp_picture_file": {
+    "ro": "Fișier SVG",
+    "en": "SVG file",
+    "ru": "Файл SVG"
+  },
+  "stamp_picture_choose": {
+    "ro": "Alege fișierul…",
+    "en": "Choose file…",
+    "ru": "Выбрать файл…"
+  },
+  "stamp_picture_invalid": {
+    "ro": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.",
+    "en": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.",
+    "ru": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+  },
+  "stamp_app_line": {
+    "ro": "Rândul „Semnat cu eSemnBun”",
+    "en": "The “Signed with eSemnBun” line",
+    "ru": "Строка «Подписано с eSemnBun»"
+  },
+  "error_pdf_encrypted": {
+    "ro": "PDF-ul este protejat cu parolă sau restricții",
+    "en": "The PDF is protected with a password or restrictions",
+    "ru": "PDF защищён паролем или ограничениями"
+  },
+  "error_pdf_encrypted_recovery": {
+    "ro": "Elimină protecția, apoi semnează din nou.",
+    "en": "Remove the protection, then sign again.",
+    "ru": "Снимите защиту и подпишите снова."
+  },
+  "error_pdf_damaged": {
+    "ro": "PDF-ul este deteriorat sau are o structură neacceptată",
+    "en": "The PDF is damaged or has an unsupported structure",
+    "ru": "PDF повреждён или имеет неподдерживаемую структуру"
+  },
+  "error_pdf_damaged_recovery": {
+    "ro": "Deschide-l, salvează-l din nou ca PDF și încearcă iar.",
+    "en": "Open it, save it again as a PDF and try once more.",
+    "ru": "Откройте его, сохраните заново как PDF и повторите."
+  },
+  "error_stamp_picture": {
+    "ro": "Imaginea ștampilei nu poate fi folosită",
+    "en": "The stamp picture cannot be used",
+    "ru": "Изображение штампа использовать нельзя"
+  },
+  "error_stamp_picture_recovery": {
+    "ro": "Alege alt fișier SVG sau stema.",
+    "en": "Choose another SVG file or the coat of arms.",
+    "ru": "Выберите другой файл SVG или герб."
+  },
+  "error_sign_failed": {
+    "ro": "Documentul nu a putut fi semnat",
+    "en": "The document could not be signed",
+    "ru": "Не удалось подписать документ"
+  },
+  "diag_title": {
+    "ro": "Diagnosticare",
+    "en": "Diagnostics",
+    "ru": "Диагностика"
+  },
+  "diag_log": {
+    "ro": "Jurnal de diagnosticare",
+    "en": "Diagnostic log",
+    "ru": "Журнал диагностики"
+  },
+  "diag_log_detail": {
+    "ro": "Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.",
+    "en": "Records the app's technical steps: the kind of each card command and its answer, timings, error codes. It never contains your PIN, your name, your documents, file names or certificates. Nothing is sent: you choose whether to share the file.",
+    "ru": "Записывает технические шаги приложения: тип команд карте и их ответы, длительность, коды ошибок. Никогда не содержит PIN-код, ваше имя, документы, имена файлов и сертификаты. Ничего не отправляется: вы сами решаете, передавать ли файл."
+  },
+  "diag_share": {
+    "ro": "Trimite jurnalul…",
+    "en": "Share log…",
+    "ru": "Поделиться журналом…"
+  },
+  "diag_save": {
+    "ro": "Salvează jurnalul…",
+    "en": "Save log…",
+    "ru": "Сохранить журнал…"
+  },
+  "diag_delete": {
+    "ro": "Șterge jurnalul",
+    "en": "Delete log",
+    "ru": "Удалить журнал"
+  },
+  "diag_empty": {
+    "ro": "Jurnalul este gol.",
+    "en": "The log is empty.",
+    "ru": "Журнал пуст."
+  },
+  "diag_probe": {
+    "ro": "Raport despre dispozitiv…",
+    "en": "Device report…",
+    "ru": "Отчёт об устройстве…"
+  },
+  "diag_probe_title": {
+    "ro": "Raport despre dispozitiv",
+    "en": "Device report",
+    "ru": "Отчёт об устройстве"
+  },
+  "diag_probe_detail": {
+    "ro": "Pentru cei care ne ajută să adăugăm tokenuri USB (Feitian ePass2003, SafeNet): citește tipul dispozitivului din cititor și aranjarea fișierelor lui, doar cu comenzi de citire. Nu cere PIN și nu schimbă nimic pe dispozitiv. Numele și numerele de serie sunt ascunse. Citește raportul înainte să-l trimiți.",
+    "en": "For people helping us add USB tokens (Feitian ePass2003, SafeNet): reads the type of the device in the reader and the layout of its files, with read-only commands. It asks for no PIN and changes nothing on the device. Names and serial numbers are hidden. Read the report before you send it.",
+    "ru": "Для тех, кто помогает нам добавить USB-токены (Feitian ePass2003, SafeNet): читает тип устройства в считывателе и расположение его файлов, только командами чтения. PIN-код не запрашивается, на устройстве ничего не меняется. Имена и серийные номера скрыты. Прочитайте отчёт перед отправкой."
+  },
+  "diag_probe_run": {
+    "ro": "Citește dispozitivul",
+    "en": "Read the device",
+    "ru": "Прочитать устройство"
+  },
+  "diag_probe_none": {
+    "ro": "Conectează cititorul cu dispozitivul și încearcă din nou.",
+    "en": "Connect the reader with the device and try again.",
+    "ru": "Подключите считыватель с устройством и повторите."
+  },
+  "diag_probe_share": {
+    "ro": "Trimite raportul…",
+    "en": "Share report…",
+    "ru": "Поделиться отчётом…"
+  },
+  "diag_probe_save": {
+    "ro": "Salvează raportul…",
+    "en": "Save report…",
+    "ru": "Сохранить отчёт…"
+  },
+  "diag_save_failed": {
+    "ro": "Fișierul nu a putut fi salvat. Alege un dosar în care poți scrie.",
+    "en": "The file could not be saved. Choose a folder you can write to.",
+    "ru": "Не удалось сохранить файл. Выберите папку, в которую можно записывать."
+  },
+  "diag_copy": {
+    "ro": "Copiază",
+    "en": "Copy",
+    "ru": "Копировать"
   }
 }
 """#.utf8)

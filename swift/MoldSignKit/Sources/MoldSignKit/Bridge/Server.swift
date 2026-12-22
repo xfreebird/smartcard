@@ -364,6 +364,12 @@ public final class MoldSignServer {
         guard path.hasPrefix("/") else {
             reply(BridgeWireFormat.respond(400, "", contentType: "text/plain", origin: nil)); return
         }
+        if DiagnosticLog.shared.isEnabled {
+            // The first two parts of the path name the operation; what follows can be an identifier.
+            let route = path.split(separator: "/").prefix(2).joined(separator: ".")
+            DiagnosticLog.shared.record("bridge.request", ["method": .code(method), "route": .code(route.isEmpty ? "root" : route),
+                                                          "body": .int(body.count)])
+        }
         let query = Self.queryItems(fullPath)
         let caller = BridgeWireFormat.headerValue(head, "Origin")
         // Never reflect a caller-controlled authority into the async result Location.
