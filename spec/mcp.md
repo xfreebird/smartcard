@@ -1,9 +1,16 @@
 # Native local MCP interface
 
-`esemnbun-mcp` is a separate SwiftPM executable for macOS/Linux. Windows exposes the same
-local protocol through `esemnbun.exe mcp` in the native CLI. Both use core library APIs,
-not shell commands or CLI-output parsing. There is no HTTP
-listener, remote signing service, runtime package download, client-root grant, or PIN tool argument.
+This specification covers **stdio**. On macOS and Linux, `esemnbun` runs [ordinary CLI commands](cli.md)
+and `esemnbun-mcp` is a separate executable that an MCP client launches. On Windows the native CLI
+exposes the same protocol through `esemnbun.exe mcp`. Both implementations use core library APIs
+directly. The stdio service has no HTTP listener, remote signing service, runtime package download,
+client-root grant or PIN tool argument.
+
+The [Mac app’s built-in HTTP server](../apple/README.md#built-in-mcp-on-macos-unreleased)
+works without either executable. Its clients use **Manage MCP…**. The separate **Command-line requests**
+setting applies only to [desktop approval](#foreground-approval-broker) for the stdio helper.
+The helper can verify documents and, with [explicit unattended configuration](#explicit-unattended-signing),
+sign PDFs while the app is closed.
 
 ## Protocol
 

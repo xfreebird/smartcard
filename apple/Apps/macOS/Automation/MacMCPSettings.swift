@@ -237,11 +237,13 @@ private struct MacMCPAddClient: View {
     @State private var customName: String?
     @State private var format = MacMCPConfig.claude
     @State private var copied = false
+    @State private var copiedURL = false
     @State private var failure: L10n.Key?
 
     // Keep a person's label across format changes. Only an untouched suggestion follows the picker.
     private var name: String {
         if let customName { return customName }
+        guard format != .other else { return "" }
         var suggestion = format.title
         for suffix in 2...(MacMCPService.maxClients + 1) {
             if service.availableClientName(suggestion) != nil { break }
@@ -251,57 +253,69 @@ private struct MacMCPAddClient: View {
     }
 
     private var validName: String? { service.availableClientName(name) }
+    private var showInvalidName: Bool { validName == nil && (customName != nil || format != .other) }
 
-    private var destination: String {
-        switch format {
-        case .claude: return "~/.claude.json"
-        case .cursor: return "~/.cursor/mcp.json"
-        case .codex: return "~/.codex/config.toml"
-        }
+    private var copiedMessage: String {
+        L10n.text(format == .other ? .automation_mcp_header_copied : .automation_mcp_copied)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             if copied {
-                Label(L10n.text(.automation_mcp_copied), systemImage: "checkmark.circle.fill")
+                Label(copiedMessage, systemImage: "checkmark.circle.fill")
                     .font(.title3.weight(.semibold)).foregroundStyle(Theme.success)
             } else {
                 Text(L10n.text(.automation_mcp_add_title)).font(.title3.weight(.semibold))
-                HStack {
-                    Text(L10n.text(.automation_mcp_format)).fontWeight(.medium)
-                    Spacer()
-                    Picker(L10n.text(.automation_mcp_format), selection: $format) {
-                        ForEach(MacMCPConfig.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
+                Picker(selection: $format) {
+                    ForEach(MacMCPConfig.allCases.filter { $0 != .other }, id: \.self) { client in
+                        Text(verbatim: client.title).tag(client)
                     }
-                    .labelsHidden().pickerStyle(.segmented).controlSize(.large)
-                    .accessibilityIdentifier("settings.mcp.config")
+                    Divider()
+                    Text(L10n.text(.automation_mcp_other)).tag(MacMCPConfig.other)
+                } label: {
+                    Text(L10n.text(.automation_mcp_format)).fontWeight(.medium)
+                }
+                .pickerStyle(.menu).controlSize(.large)
+                .accessibilityIdentifier("settings.mcp.config")
+                .onChange(of: format) { _, _ in
+                    failure = nil
+                    copiedURL = false
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text(L10n.text(.automation_mcp_name)).fontWeight(.medium)
+                    // AppKit keeps the focused field's old value when a menu changes its suggestion.
                     TextField(L10n.text(.automation_mcp_name), text: Binding(
-                        get: { name }, set: { customName = $0 }))
+                        get: { name }, set: { if $0 != name { customName = $0 } }))
+                        .id(format)
                         .labelsHidden().textFieldStyle(.roundedBorder).controlSize(.large)
                         .accessibilityIdentifier("settings.mcp.clientName")
-                    Text(L10n.text(validName == nil ? .automation_mcp_invalid_name : .automation_mcp_name_hint))
-                        .font(.callout).foregroundStyle(validName == nil ? Theme.danger : Color.secondary)
+                    Text(L10n.text(showInvalidName ? .automation_mcp_invalid_name : .automation_mcp_name_hint))
+                        .font(.callout).foregroundStyle(showInvalidName ? Theme.danger : Color.secondary)
                 }
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Label {
-                        Text(verbatim: destination).font(.body.monospaced().weight(.medium))
-                    } icon: {
-                        Image(systemName: "doc.text").foregroundStyle(Theme.brand)
+                    if let path = format.destination {
+                        Label {
+                            Text(verbatim: path).font(.body.monospaced().weight(.medium))
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "doc.text").foregroundStyle(Theme.brand)
+                        }
+                        Text(L10n.text(.automation_mcp_destination, format == .codex ? "TOML" : "JSON"))
+                            .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        manualSetup
                     }
-                    Text(L10n.text(.automation_mcp_destination, format == .codex ? "TOML" : "JSON"))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(6)
             }
-            Label(L10n.text(copied ? .automation_mcp_paste_hint : .automation_mcp_secret),
-                  systemImage: copied ? "clock" : "key.fill")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !copied || format != .other {
+                Label(L10n.text(copied ? .automation_mcp_paste_hint : .automation_mcp_secret),
+                      systemImage: copied ? "clock" : "key.fill")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let failure { Text(L10n.text(failure)).foregroundStyle(Theme.danger) }
             HStack {
                 Spacer()
@@ -319,6 +333,45 @@ private struct MacMCPAddClient: View {
         .frame(width: 446)
     }
 
+    @ViewBuilder private var manualSetup: some View {
+        HStack {
+            Label {
+                Text(verbatim: MacMCPConfig.endpoint).font(.body.monospaced().weight(.medium))
+                    .textSelection(.enabled)
+            } icon: {
+                Image(systemName: "link").foregroundStyle(Theme.brand)
+            }
+            Spacer()
+            // Once issued, don't offer a copy action that would overwrite the one-time credential.
+            if !copied {
+                let hint = L10n.text(copiedURL ? .identity_copied : .identity_copy_value, "URL")
+                Button {
+                    let board = NSPasteboard.general
+                    board.prepareForNewContents(with: .currentHostOnly)
+                    copiedURL = board.setString(MacMCPConfig.endpoint, forType: .string)
+                    failure = copiedURL ? nil : .identity_copy_error
+                    if copiedURL {
+                        AccessibilityNotification.Announcement(L10n.text(.identity_copied, "URL")).post()
+                    }
+                } label: {
+                    Image(systemName: copiedURL ? "checkmark" : "doc.on.doc")
+                        .foregroundStyle(copiedURL ? Theme.success : Color.secondary)
+                        .frame(width: 26, height: 26).contentShape(Circle())
+                }
+                .nativeButtonStyle(.borderless).buttonBorderShape(.circle)
+                .accessibilityLabel(hint).help(hint)
+                .accessibilityIdentifier("settings.mcp.copyURL")
+                .task(id: copiedURL) {
+                    guard copiedURL else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { copiedURL = false }
+                }
+            }
+        }
+        Text(L10n.text(copied ? .automation_mcp_manual_paste : .automation_mcp_manual_setup))
+            .font(.callout).fixedSize(horizontal: false, vertical: true)
+    }
+
     private func createAndCopy() {
         guard let validName else { return }
         do {
@@ -331,7 +384,7 @@ private struct MacMCPAddClient: View {
             }
             failure = nil
             copied = true
-            AccessibilityNotification.Announcement(L10n.text(.automation_mcp_copied)).post()
+            AccessibilityNotification.Announcement(copiedMessage).post()
         } catch {
             failure = .automation_mcp_create_error
         }

@@ -479,6 +479,10 @@ enum L10n {
         case automation_mcp_add_title
         case automation_mcp_name
         case automation_mcp_format
+        case automation_mcp_other
+        case automation_mcp_manual_setup
+        case automation_mcp_header_copied
+        case automation_mcp_manual_paste
         case automation_mcp_name_hint
         case automation_mcp_invalid_name
         case automation_mcp_destination

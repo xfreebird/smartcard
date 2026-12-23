@@ -13348,18 +13348,18 @@
       "platform": "apple",
       "key": "automation_enable",
       "translations": {
-        "ro": "Permite cereri de semnare de la clienți locali",
-        "en": "Allow signing requests from local clients",
-        "ru": "Разрешить запросы на подписание от локальных клиентов"
+        "ro": "Examinează cererile de semnare de la esemnbun-mcp",
+        "en": "Review signing requests from esemnbun-mcp",
+        "ru": "Проверять запросы на подписание от esemnbun-mcp"
       }
     },
     {
       "platform": "apple",
       "key": "automation_hint",
       "translations": {
-        "ro": "Fiecare cerere necesită verificarea PDF-ului și aprobarea în eSemnBun. PIN-ul rămâne în aplicație. Dezactivează pentru a respinge cererile în așteptare.",
-        "en": "Every request requires a PDF review and approval in eSemnBun. PINs stay in the app. Turn this off to reject pending requests.",
-        "ru": "Каждый запрос требует проверки PDF и одобрения в eSemnBun. PIN остаётся в приложении. Отключите, чтобы отклонить ожидающие запросы."
+        "ro": "Activează opțiunea doar dacă pornești utilitarul cu --broker-directory pentru a aproba fiecare PDF pe Mac. Serverul MCP integrat și verificarea din linia de comandă funcționează și cu opțiunea dezactivată.",
+        "en": "Turn this on only when you start the helper with --broker-directory to approve each PDF on this Mac. The built-in MCP server and command-line verification work with this off.",
+        "ru": "Включите, только если запускаете утилиту с параметром --broker-directory, чтобы подтверждать подписание каждого PDF на Mac. Встроенный сервер MCP и проверка из командной строки работают и без этой настройки."
       }
     },
     {
@@ -13591,9 +13591,9 @@
       "platform": "apple",
       "key": "automation_mcp_add_hint",
       "translations": {
-        "ro": "Creează o configurație privată pentru Claude Code, Cursor sau Codex.",
-        "en": "Create a private configuration for Claude Code, Cursor or Codex.",
-        "ru": "Создайте личную конфигурацию для Claude Code, Cursor или Codex."
+        "ro": "Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând.",
+        "en": "Add each app separately so you can revoke its access at any time.",
+        "ru": "Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них."
       }
     },
     {
@@ -13672,9 +13672,45 @@
       "platform": "apple",
       "key": "automation_mcp_format",
       "translations": {
-        "ro": "Format",
-        "en": "Format",
-        "ru": "Формат"
+        "ro": "Aplicație client",
+        "en": "Client app",
+        "ru": "Приложение-клиент"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_other",
+      "translations": {
+        "ro": "Altă aplicație (Streamable HTTP)",
+        "en": "Other (Streamable HTTP)",
+        "ru": "Другое (Streamable HTTP)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_manual_setup",
+      "translations": {
+        "ro": "Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea.",
+        "en": "Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value.",
+        "ru": "Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_header_copied",
+      "translations": {
+        "ro": "Valoarea antetului Authorization a fost copiată",
+        "en": "Authorization value copied",
+        "ru": "Значение заголовка Authorization скопировано"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_manual_paste",
+      "translations": {
+        "ro": "Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer.",
+        "en": "Paste into the Authorization header within 60 seconds. The value already includes Bearer.",
+        "ru": "Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён."
       }
     },
     {
@@ -13708,9 +13744,9 @@
       "platform": "apple",
       "key": "automation_mcp_secret",
       "translations": {
-        "ro": "Configurația conține un token secret. O poți copia o singură dată. Nu o distribui. Clipboardul se golește după 60 de secunde.",
-        "en": "This copy contains a secret token. You can copy it only once. Keep it private and paste it within 60 seconds.",
-        "ru": "В конфигурации есть секретный токен. Её можно скопировать один раз. Никому её не передавайте и вставьте в течение 60 секунд."
+        "ro": "Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde.",
+        "en": "You can copy this secret token only once. Keep it private and paste it within 60 seconds.",
+        "ru": "Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд."
       }
     },
     {

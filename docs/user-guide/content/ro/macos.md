@@ -231,8 +231,10 @@ Indexarea Spotlight este opțională și limitată; un fișier scris lângă sur
 
 1. Deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Apasă **Alege un dosar…** și selectează un dosar separat. Toți clienții folosesc acest dosar. Pune PDF-urile direct în el, de cel mult 32 MiB fiecare.
 2. Selectează **Activează MCP pe acest Mac**. Așteaptă să apară **Pornit** înainte de a conecta un client.
-3. Apasă **Adaugă un client…**. La **Format**, alege Claude Code, Cursor sau Codex. În câmpul **Numele clientului**, păstrează numele sugerat sau introdu un nume unic pe care îl vei recunoaște în cererile de semnare.
-4. Deschide fișierul privat de configurare indicat în fereastră. Apasă **Creează și copiază** și adaugă setările în acel fișier în cel mult 60 de secunde. Aplicația copiază tokenul secret o singură dată, apoi îl șterge din clipboard. Nu îl trimite în conversații și nu îl salva în fișiere partajate.
+3. Apasă **Adaugă un client…** și alege aplicația din meniul **Aplicație client**. În câmpul **Numele clientului**, introdu un nume unic pe care îl vei recunoaște în cererile de semnare sau păstrează numele sugerat, dacă apare.
+4. Urmează instrucțiunile de mai jos pentru aplicația ta. eSemnBun copiază tokenul secret o singură dată și îl șterge din clipboard după 60 de secunde. Nu îl trimite în conversații și nu îl salva în fișiere partajate.
+   - Pentru Google Antigravity CLI (agy), Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode (2.x) sau Zed, deschide fișierul privat de configurare la calea indicată. Apasă **Creează și copiază** și adaugă configurația copiată în fișier, păstrând setările existente.
+   - Dacă ai ales **Altă aplicație (Streamable HTTP)**, copiază mai întâi `http://127.0.0.1:18481/mcp`. În aplicația client, selectează Streamable HTTP, lipește adresa serverului și adaugă antetul `Authorization`. În eSemnBun, apasă **Creează și copiază**. Lipește în antet întreaga valoare copiată. Aceasta include deja prefixul `Bearer`.
 5. Pentru semnare, alege în eSemnBun cititorul de carduri sau telefonul asociat și pregătește cardul. Cere clientului să verifice un PDF offline sau să-l pregătească pentru semnare. Indică numele exact, de exemplu `Contract.pdf`, fără calea către dosar.
 
 Implicit, semnătura nu are ștampilă vizibilă. Dacă ceri una, clientul poate propune doar paginile, poziția și lățimea ștampilei.
@@ -254,7 +256,11 @@ Deconectează clientul când termini. Dacă pierzi tokenul, apasă **Revocă…*
 
 ### Aprobă cereri din linia de comandă
 
-Doar ediția independentă oferă această opțiune separată. În **Automatizare locală → Cereri din linia de comandă**, permite cererile de semnare și configurează dosarul privat de aprobare conform [ghidului CLI pentru macOS](./macos-cli/approval.md). Înainte de aprobare, verifică PDF-ul, amprenta și identitatea în eSemnBun. Verifică rezultatul înainte de a cere o nouă semnătură.
+Utilitarul separat `esemnbun-mcp` poate verifica documentele dintr-un dosar configurat cu `--root` chiar și când aplicația pentru Mac este închisă. [Semnarea nesupravegheată](./macos-cli/unattended.md) funcționează și ea independent și necesită o configurare explicită separată.
+
+Pentru a examina fiecare PDF pe Mac, lasă ediția independentă deschisă. În **Automatizare locală → Cereri din linia de comandă**, activează **Examinează cererile de semnare de la esemnbun-mcp**. Transmite utilitarului calea dosarului afișat prin opțiunea `--broker-directory`, conform [ghidului CLI pentru macOS](./macos-cli/approval.md). Verifică PDF-ul, amprenta și identitatea înainte de aprobare.
+
+Lasă această opțiune dezactivată pentru serverul HTTP integrat, chiar dacă folosești clientul în terminal.
 
 ## Configurările browserului și curățarea datelor
 

@@ -38,15 +38,31 @@ are documented in [DEMO.md](DEMO.md).
 
 Both standalone and Mac App Store builds run [the MCP server](Apps/macOS/Automation/MCP)
 inside the app. It is off by default and inactive in Demo mode. The [Mac setup guide](../website/docs/platforms/macos/automation.md#approve-a-local-automation-request)
-covers folder selection and per-client configuration. The [stdio CLI](../spec/mcp.md) and its
-standalone-only Mac approval directory are independent. The app server has no unattended signing mode.
+covers folder selection and per-client configuration. The app server has no unattended signing mode.
+
+The separate [stdio helper](../spec/mcp.md) `esemnbun-mcp` can verify documents under a configured
+`--root` with the Mac app closed. Its [unattended signing policy](../spec/mcp.md#explicit-unattended-signing)
+also works independently and requires explicit configuration. Only foreground approval needs
+the standalone app running with **Command-line requests → Review signing requests from esemnbun-mcp**
+enabled and the helper pointed at the displayed folder with `--broker-directory`. Leave this
+switch off for built-in HTTP clients, including clients that run in a terminal.
 
 While eSemnBun is running and MCP is enabled, a local client sends one JSON-RPC message per
 HTTP POST to `http://127.0.0.1:18481/mcp`. Send `Content-Type: application/json`, `Content-Length`
 and `Authorization: Bearer <token>` on each request. The listener rejects browser `Origin` headers.
-The app copies the static token once in a Claude Code, Cursor or Codex configuration and stores
-only its hash with the named client. Revoke individual clients in Settings. Replacing or forgetting
-the folder revokes every token.
+
+Under **Manage MCP… → Add Client…**, choose the **Client app** and a unique **Client name**.
+
+- For Google Antigravity CLI (agy), Claude Code, Cline CLI, Codex, Cursor, Gemini CLI,
+  GitHub Copilot CLI, Kiro, OpenCode (2.x) and Zed, click **Create and Copy**. Merge the copied
+  configuration into the private file at the path shown in the app. Preserve existing settings.
+- For **Other (Streamable HTTP)**, enter the endpoint above in the client first. Click
+  **Create and Copy** and paste the entire value into the `Authorization` header. It already
+  includes the `Bearer` prefix.
+
+The app copies the secret once and clears it from the clipboard after 60 seconds. Keep it out
+of chats and shared files. The app stores only the token hash with the named client. Revoke
+individual clients in Settings. Replacing or forgetting the folder revokes every token.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |

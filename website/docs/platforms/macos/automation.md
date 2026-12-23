@@ -40,8 +40,10 @@ Spotlight indexing is opt-in and limited; a file written beside its source by th
 
 1. Open **Settings → General → Local automation → Manage MCP…**. Click **Choose Folder…** and select a dedicated folder. All clients share it. Place PDFs up to 32 MiB each directly in that folder.
 2. Turn on **Enable MCP on this Mac**. Wait for **Running** before connecting a client.
-3. Click **Add Client…**. Under **Format**, select Claude Code, Cursor or Codex. Keep the suggested **Client name** or enter a unique name you’ll recognize on signing requests.
-4. Open the private configuration file shown in the window. Click **Create and Copy** and merge the settings into that file within 60 seconds. The app copies the secret token only once, then clears it from the clipboard. Keep it out of chats and shared files.
+3. Click **Add Client…** and choose your app from the **Client app** menu. Enter a unique **Client name** you’ll recognize on signing requests or keep the suggested name if one appears.
+4. Follow the instructions for your app below. eSemnBun copies the secret token only once and clears it from the clipboard after 60 seconds. Keep it out of chats and shared files.
+   - For Google Antigravity CLI (agy), Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode (2.x) or Zed, open the private configuration file at the path shown. Click **Create and Copy** and merge the copied configuration into the file, keeping your existing settings.
+   - If you chose **Other (Streamable HTTP)**, copy `http://127.0.0.1:18481/mcp` first. In the client, select Streamable HTTP, paste the server URL and add an `Authorization` header. Click **Create and Copy** in eSemnBun. Paste the entire copied value into that header. It already includes `Bearer`.
 5. For signing, select your card reader or paired phone in eSemnBun and have your card ready. Ask the client to verify a PDF offline or prepare it for signing. Give the exact filename, such as `Contract.pdf`, without a folder path.
 
 Signatures have no visible stamp by default. If you ask for one, the client can suggest only the pages, position and width.
@@ -63,4 +65,8 @@ Disconnect the client when finished. If you lose the token, choose **Revoke…**
 
 ### Approve requests from the CLI
 
-Only the standalone edition offers this separate option. Under **Local automation → Command-line requests**, allow signing requests and configure the private approval directory in the [macOS CLI guide](../macos-cli/approval.md). Review the PDF, hash and identity in eSemnBun before approving. Check the result before requesting another signature.
+The separate `esemnbun-mcp` helper can verify documents in a folder configured with `--root` while the Mac app is closed. [Unattended signing](../macos-cli/unattended.md) also works independently and requires its own explicit setup.
+
+To review each PDF on the Mac, keep the standalone edition running. Under **Local automation → Command-line requests**, turn on **Review signing requests from esemnbun-mcp**. Pass the displayed folder to the helper with `--broker-directory` as shown in the [macOS CLI guide](../macos-cli/approval.md). Review the PDF, hash and identity before approving.
+
+Leave this switch off for the built-in HTTP server, even if your client runs in a terminal.

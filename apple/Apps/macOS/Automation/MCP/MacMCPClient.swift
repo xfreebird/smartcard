@@ -56,39 +56,81 @@ struct MacMCPClient: Identifiable, Codable, Sendable {
 }
 
 enum MacMCPConfig: String, CaseIterable {
-    case claude, cursor, codex
+    case antigravity, claude, cline, codex, cursor, gemini, copilot, kiro, opencode, zed, other
 
     static let endpoint = "http://127.0.0.1:18481/mcp"
 
     var title: String {
         switch self {
+        case .antigravity: return "Google Antigravity CLI"
         case .claude: return "Claude Code"
-        case .cursor: return "Cursor"
+        case .cline: return "Cline CLI"
         case .codex: return "Codex"
+        case .cursor: return "Cursor"
+        case .gemini: return "Gemini CLI"
+        case .copilot: return "GitHub Copilot CLI"
+        case .kiro: return "Kiro"
+        case .opencode: return "OpenCode"
+        case .zed: return "Zed"
+        case .other: return "Other"
+        }
+    }
+
+    var destination: String? {
+        switch self {
+        case .antigravity: return "~/.gemini/config/mcp_config.json"
+        case .claude: return "~/.claude.json"
+        case .cline: return "~/.cline/data/settings/cline_mcp_settings.json"
+        case .codex: return "~/.codex/config.toml"
+        case .cursor: return "~/.cursor/mcp.json"
+        case .gemini: return "~/.gemini/settings.json"
+        case .copilot: return "~/.copilot/mcp-config.json"
+        case .kiro: return "~/.kiro/settings/mcp.json"
+        case .opencode: return "~/.config/opencode/opencode.json"
+        case .zed: return "~/.config/zed/settings.json"
+        case .other: return nil
         }
     }
 
     func snippet(token: String) -> String {
         guard MacMCPClient.isToken(token) else { return "" }
+        let bearer = "Bearer \(token)"
+        var server: [String: Any]
         switch self {
-        case .claude, .cursor:
-            let type = self == .claude ? #""type": "http", "# : ""
-            return """
-            {
-              "mcpServers": {
-                "esemnbun": {
-                  \(type)"url": "\(Self.endpoint)",
-                  "headers": { "Authorization": "Bearer \(token)" }
-                }
-              }
-            }
-            """
+        case .antigravity:
+            server = ["serverUrl": Self.endpoint]
+        case .claude:
+            server = ["type": "http", "url": Self.endpoint]
+        case .cline:
+            server = ["type": "streamableHttp", "url": Self.endpoint]
         case .codex:
             return """
             [mcp_servers.esemnbun]
             url = "\(Self.endpoint)"
-            http_headers = { "Authorization" = "Bearer \(token)" }
+            http_headers = { "Authorization" = "\(bearer)" }
             """
+        case .cursor, .kiro, .zed:
+            server = ["url": Self.endpoint]
+        case .gemini:
+            server = ["httpUrl": Self.endpoint]
+        case .copilot:
+            server = ["type": "http", "url": Self.endpoint, "tools": ["*"]]
+        case .opencode:
+            // OpenCode v2 otherwise probes server/discover before the initialize handshake.
+            server = ["type": "remote", "url": Self.endpoint, "oauth": false, "protocol": "legacy"]
+        case .other:
+            return bearer
         }
+        server["headers"] = ["Authorization": bearer]
+        let servers = ["esemnbun": server]
+        let config: [String: Any]
+        switch self {
+        case .opencode: config = ["mcp": ["servers": servers]]
+        case .zed: config = ["context_servers": servers]
+        default: config = ["mcpServers": servers]
+        }
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? JSONSerialization.data(withJSONObject: config, options: options) else { return "" }
+        return String(decoding: data, as: UTF8.self)
     }
 }

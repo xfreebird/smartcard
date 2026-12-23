@@ -9664,19 +9664,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permite cereri de semnare de la clienți locali"
+            "value": "Examinează cererile de semnare de la esemnbun-mcp"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow signing requests from local clients"
+            "value": "Review signing requests from esemnbun-mcp"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешить запросы на подписание от локальных клиентов"
+            "value": "Проверять запросы на подписание от esemnbun-mcp"
           }
         }
       }
@@ -9686,19 +9686,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fiecare cerere necesită verificarea PDF-ului și aprobarea în eSemnBun. PIN-ul rămâne în aplicație. Dezactivează pentru a respinge cererile în așteptare."
+            "value": "Activează opțiunea doar dacă pornești utilitarul cu --broker-directory pentru a aproba fiecare PDF pe Mac. Serverul MCP integrat și verificarea din linia de comandă funcționează și cu opțiunea dezactivată."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every request requires a PDF review and approval in eSemnBun. PINs stay in the app. Turn this off to reject pending requests."
+            "value": "Turn this on only when you start the helper with --broker-directory to approve each PDF on this Mac. The built-in MCP server and command-line verification work with this off."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждый запрос требует проверки PDF и одобрения в eSemnBun. PIN остаётся в приложении. Отключите, чтобы отклонить ожидающие запросы."
+            "value": "Включите, только если запускаете утилиту с параметром --broker-directory, чтобы подтверждать подписание каждого PDF на Mac. Встроенный сервер MCP и проверка из командной строки работают и без этой настройки."
           }
         }
       }
@@ -10258,19 +10258,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creează o configurație privată pentru Claude Code, Cursor sau Codex."
+            "value": "Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a private configuration for Claude Code, Cursor or Codex."
+            "value": "Add each app separately so you can revoke its access at any time."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Создайте личную конфигурацию для Claude Code, Cursor или Codex."
+            "value": "Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них."
           }
         }
       }
@@ -10456,19 +10456,107 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Format"
+            "value": "Aplicație client"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Format"
+            "value": "Client app"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Формат"
+            "value": "Приложение-клиент"
+          }
+        }
+      }
+    },
+    "automation_mcp_other": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altă aplicație (Streamable HTTP)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other (Streamable HTTP)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое (Streamable HTTP)"
+          }
+        }
+      }
+    },
+    "automation_mcp_manual_setup": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение."
+          }
+        }
+      }
+    },
+    "automation_mcp_header_copied": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valoarea antetului Authorization a fost copiată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorization value copied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Значение заголовка Authorization скопировано"
+          }
+        }
+      }
+    },
+    "automation_mcp_manual_paste": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste into the Authorization header within 60 seconds. The value already includes Bearer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён."
           }
         }
       }
@@ -10544,19 +10632,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurația conține un token secret. O poți copia o singură dată. Nu o distribui. Clipboardul se golește după 60 de secunde."
+            "value": "Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This copy contains a secret token. You can copy it only once. Keep it private and paste it within 60 seconds."
+            "value": "You can copy this secret token only once. Keep it private and paste it within 60 seconds."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В конфигурации есть секретный токен. Её можно скопировать один раз. Никому её не передавайте и вставьте в течение 60 секунд."
+            "value": "Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд."
           }
         }
       }
