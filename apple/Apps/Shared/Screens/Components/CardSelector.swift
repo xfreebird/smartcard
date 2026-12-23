@@ -133,6 +133,7 @@ struct CardSelector: View {
     var showsConnectionHelp = true
     #if os(iOS)
     var homeDocument: IdentityDocument?
+    var homeIllustration: CGImage?
     var homeDetails: MobileIdentityDisclosure?
     #endif
     @State private var showGuide = false
@@ -331,6 +332,7 @@ struct CardSelector: View {
         let showAction = !wraps && (sample || document != nil || model.canReadIdentityDocument(for: card))
         let actionWidth = showAction ? CardDetailsLabel.width(for: cardWidth) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
+        let illustration: CGImage? = nil
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
@@ -338,11 +340,12 @@ struct CardSelector: View {
         let showAction = homeDetails != nil && card == model.selectedCard
         let actionWidth = showAction ? (homeDetails?.width ?? cardWidth * 0.35) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
-        let portrait = document?.portrait
+        let illustration = model.demoMode && card == model.selectedCard ? homeIllustration : nil
+        let portrait = illustration == nil ? document?.portrait : nil
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
                           disclosureWidth: actionWidth, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
-                          wrappingWidth: wraps ? cardWidth : nil, portrait: portrait)
+                          wrappingWidth: wraps ? cardWidth : nil, portrait: portrait, illustration: illustration)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(content.accessibilityLabel)

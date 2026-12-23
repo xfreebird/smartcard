@@ -5,6 +5,10 @@ import SwiftUI
 struct MobileDemoCard: Identifiable {
     let id: String
     let document: IdentityDocument
+    let illustration: CGImage?
+    // Decode the two static drawings once. Paging can mount and discard offscreen
+    // card views before the asynchronous decoder for live portraits starts.
+    @MainActor private static let drawings = portraits.map { IDCardFace.thumbnail($0) }
 
     @MainActor init?(_ certificate: SigningService.CertificateSummary?, model: AppModel) {
         guard model.demoMode, let certificate else { return nil }
@@ -14,6 +18,7 @@ struct MobileDemoCard: Identifiable {
                                                        jpeg: Self.portraits[index % Self.portraits.count]) else { return nil }
         id = certificate.sha1Hex
         self.document = document
+        illustration = Self.drawings[index % Self.drawings.count]
     }
 
     @MainActor private static let portraits = [false, true].map { alternate -> Data in
@@ -57,7 +62,7 @@ struct MobileDemoCardSheet: View {
         let doc = sample.document
         NavigationStack {
             List {
-                IDCardFace(card: .mobile(doc, saved: true), portrait: doc.portrait)
+                IDCardFace(card: .mobile(doc, saved: true), illustration: sample.illustration)
                     .frame(maxWidth: 400).frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 Section(L10n.text(.identity_details)) {

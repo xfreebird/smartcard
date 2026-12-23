@@ -62,6 +62,7 @@ struct IDCardFace: View {
     var inUse = false
     var wrappingWidth: CGFloat? = nil
     var portrait: Data? = nil
+    var illustration: CGImage? = nil
     /// Only the unlocked NFC home card opts in to the iOS app switcher.
     var allowsSwitcherPreview = false
     @State private var decodedPortrait: (data: Data, image: CGImage)?
@@ -234,7 +235,8 @@ struct IDCardFace: View {
         // SwiftUI sets the privacy reason during a switcher snapshot even for a
         // non-sensitive Canvas. Only the NFC home preview permits that reason.
         let visible = redactionReasons.isEmpty || (allowsSwitcherPreview && redactionReasons == .privacy)
-        let image = visible && decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
+        let decoded = decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
+        let image = visible ? (portrait == nil ? illustration : decoded) : nil
         return Canvas { context, size in
             Self.drawPaper(context, size, hueShift: card.hueShift, image: image)
         }

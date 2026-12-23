@@ -18,7 +18,8 @@ struct SignScreen: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var batchExpansion: Bool?
-    private var stackExpanded: Bool { batchExpansion ?? (windowSize == .regular) }
+    @State private var hasVerticalRoom = false
+    private var stackExpanded: Bool { batchExpansion ?? (windowSize == .regular && hasVerticalRoom) }
     @State private var batchStamp: SignItem?
     @State private var presentedSetting: MobileSettingsDestination?
     @State private var signedCertificate: Data?
@@ -37,7 +38,8 @@ struct SignScreen: View {
                     if model.signItems.isEmpty {
                         if model.lastSigned.isEmpty {
                             SigningCardChoice(signing: true, homeIdle: !importing && presentedSetting == nil &&
-                                               shortcutNavigation.pendingPDFSelection == nil && shortcutNavigation.request == nil)
+                                               shortcutNavigation.pendingPDFSelection == nil && shortcutNavigation.request == nil,
+                                              shortWorkspace: windowSize == .regular && !hasVerticalRoom)
                                 .frame(maxWidth: .infinity)
                         }
                     } else {
@@ -54,6 +56,9 @@ struct SignScreen: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .modifier(SignWorkspaceAlignment(centered: windowSize == .regular &&
                 model.signItems.isEmpty && model.lastSigned.isEmpty))
+            // A wide, short window (including Duo opened sideways) still needs
+            // room for the method and card above the sticky Continue button.
+            .onGeometryChange(for: Bool.self) { $0.size.height >= 720 } action: { hasVerticalRoom = $0 }
             .accessibilityIdentifier("signing.compactWorkspace")
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.signItems.isEmpty)
             .safeAreaInset(edge: .bottom, spacing: 0) {

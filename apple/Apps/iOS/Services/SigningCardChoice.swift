@@ -9,6 +9,7 @@ struct SigningCardChoice: View {
     var signing = false
     var inlineReaderCards = false
     var homeIdle = false
+    var shortWorkspace = false
     @State private var showsGuide = false
     @State private var showsReaderGuide = false
     @State private var showsReaderCards = false
@@ -23,14 +24,15 @@ struct SigningCardChoice: View {
     private var readerHero: Bool { signing && !compact && !nfc }
 
     var body: some View {
-        VStack(spacing: compact ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
+        VStack(spacing: compact || shortWorkspace ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
             if !compact {
                 if signing {
                     MobileIdentityHome(nfc: nfc, idle: homeIdle && !showsGuide && !showsReaderGuide)
+                        .frame(maxWidth: shortWorkspace ? 336 : .infinity)
                 }
                 VStack(spacing: 10) {
                     Text(L10n.text(signing ? .guided_start : .guided_card_title))
-                        .font(signing && sizeClass == .compact ? .title2.bold() : .largeTitle.bold())
+                        .font(signing && (sizeClass == .compact || shortWorkspace) ? .title2.bold() : .largeTitle.bold())
                         .multilineTextAlignment(.center)
                     Text(L10n.text(signing ? .guided_start_body : .guided_card_body))
                         .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)

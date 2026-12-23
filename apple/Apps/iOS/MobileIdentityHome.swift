@@ -67,7 +67,8 @@ struct MobileIdentityHome: View {
             if nfc {
                 if let face {
                     IDCardFace(card: face.content, disclosureWidth: details?.width ?? 0,
-                               portrait: face.portrait, allowsSwitcherPreview: true)
+                               portrait: sample?.illustration == nil ? face.portrait : nil,
+                               illustration: sample?.illustration, allowsSwitcherPreview: true)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(L10n.text(.identity_preview_source))
                         .overlay { details?.onCard }
@@ -81,6 +82,7 @@ struct MobileIdentityHome: View {
             // Reserve the same space for both methods and keep reader paging stable.
             CardSelector(size: sizeClass == .compact ? .phone : .large,
                          homeDocument: nfc ? nil : document,
+                         homeIllustration: nfc ? nil : sample?.illustration,
                          homeDetails: nfc ? nil : details)
                 .frame(maxWidth: 400)
                 .opacity(nfc ? 0 : 1)
