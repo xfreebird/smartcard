@@ -334,6 +334,37 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertThrowsError(try MobileIdentityVault.decode(Data(repeating: 1, count: 300_000), account: account))
     }
 
+    func testAppSwitchKeepsFreshChipReadAndRelocksSavedCopyOfSameCard() throws {
+        let copy = MobileIdentityVault.Copy(try example())
+        var result = MobileIdentityResult.chip(copy)
+        result.background()
+        XCTAssertNil(result.takeLockedAccount(in: [copy.account]))
+        XCTAssertFalse(result.fromSaved)
+        XCTAssertEqual(result.copy?.account, copy.account)
+        XCTAssertEqual(result.copy?.document.portrait, copy.document.portrait)
+
+        result = .saved(copy)
+        XCTAssertTrue(result.fromSaved)
+        result.background()
+        XCTAssertNil(result.copy)
+        result.background()
+        XCTAssertEqual(result.takeLockedAccount(in: ["another", copy.account]), copy.account)
+        XCTAssertNil(result.takeLockedAccount(in: [copy.account]))
+        XCTAssertNil(result.copy)
+    }
+
+    func testResumeNeverOpensAnotherCardOrRestartsFaceIDOnInactivity() {
+        var result = MobileIdentityResult.unlocking("first")
+        XCTAssertNil(result.takeLockedAccount(in: ["first"]))
+        result.background()
+        XCTAssertNil(result.takeLockedAccount(in: ["second"]))
+        XCTAssertNil(result.takeLockedAccount(in: ["first"]))
+        XCTAssertNil(result.copy)
+        result = .unlocking("second")
+        result.background()
+        XCTAssertEqual(result.takeLockedAccount(in: ["first", "second"]), "second")
+    }
+
     @MainActor
     func testSelectedCardUsesItsOwnSavedCopyEvenForTwoCardsWithSameHolder() async throws {
         let holder = "0000000000000"

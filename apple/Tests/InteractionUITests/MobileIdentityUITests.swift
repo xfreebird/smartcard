@@ -68,6 +68,44 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.exists)
     }
 
+    func testDraftAndStickySaveSurviveSwitchingApps() {
+        let app = launch("intro", language: "ro")
+        fillManualEntry(in: app)
+        let read = app.buttons["identity.entry.read"]
+        wait { read.exists && read.isEnabled }
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(read.waitForPresence(timeout: 8))
+        XCTAssertTrue(read.isEnabled)
+        XCTAssertEqual(app.textFields["identity.entry.identity_number"].value as? String, "T00000001")
+        XCTAssertFalse(result(in: app).exists)
+        for _ in 0..<3 where !read.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        read.tapWhenReady()
+        let save = app.buttons["identity.save"]
+        let close = app.buttons["settings.sheet.done"]
+        XCTAssertTrue(save.waitForPresence(timeout: 8))
+        XCTAssertEqual(save.label, "Salvează cardul")
+        XCTAssertEqual(close.label, "Închide")
+        XCTAssertFalse(app.navigationBars.buttons["Gata"].exists)
+        XCTAssertTrue(close.isHittable && save.isHittable)
+        let bottom = save.frame.midY
+        XCTAssertGreaterThan(bottom, app.frame.height * 0.7)
+        capture(app, "identity-save-ro")
+        app.scrollViews.firstMatch.swipeUp()
+        XCTAssertEqual(save.frame.midY, bottom, accuracy: 2)
+        XCTAssertTrue(close.isHittable && save.isHittable)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(save.waitForPresence(timeout: 8))
+        XCTAssertFalse(read.exists)
+        save.tapWhenReady()
+        let status = app.descendants(matching: .any).matching(identifier: "identity.savedStatus").firstMatch
+        wait { !save.exists && status.exists && close.isHittable }
+        capture(app, "identity-saved-ro")
+        close.tapWhenReady()
+        wait { !close.exists && !status.exists }
+    }
+
     func testChipReadShowsOnlyOneProgressIndicator() {
         let app = launch("reader-recheck", language: "ro")
         XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))

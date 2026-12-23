@@ -140,10 +140,14 @@ struct MobileSettingsSheet: View {
                 case .about: AboutContent()
                 }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.text(.ui_done)) { dismiss() }
-                    .accessibilityIdentifier("settings.sheet.done")
-            } }
+            .toolbar {
+                if destination != .identity {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.text(.ui_done)) { dismiss() }
+                            .accessibilityIdentifier("settings.sheet.done")
+                    }
+                }
+            }
         }
         .presentationDragIndicator(.visible)
         .appPreferences()

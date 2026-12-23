@@ -12,7 +12,7 @@ struct MobileIdentityCamera: View {
     #if DEBUG && targetEnvironment(simulator)
     @Environment(AppModel.self) private var model
     #endif
-    @State private var authorized = false
+    @State private var captureID: UUID?
     @State private var message: L10n.Key?
     @State private var closed = false
 
@@ -20,8 +20,13 @@ struct MobileIdentityCamera: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    if authorized, phase == .active, !closed {
-                        CardPreview(expectedHolderID: expectedHolderID, update: { receive($0) })
+                    if let captureID, phase == .active, !closed {
+                        CardPreview(expectedHolderID: expectedHolderID, update: { event in
+                            // A result queued before the pause belongs to the old stream.
+                            guard self.captureID == captureID else { return }
+                            receive(event)
+                        })
+                            .id(captureID)
                             .aspectRatio(CardStream.ratio, contentMode: .fit)
                             .overlay {
                                 GeometryReader { rect in
@@ -64,7 +69,8 @@ struct MobileIdentityCamera: View {
             }
         }
         .appPreferences()
-        .task {
+        .task(id: phase) {
+            guard phase == .active, !closed else { return }
             #if DEBUG && targetEnvironment(simulator)
             if model.identityOffline {
                 // Exercise the real cover and its dismissal with checked, fictional rows.
@@ -79,13 +85,18 @@ struct MobileIdentityCamera: View {
                 return
             }
             #endif
-            let granted = await AVCaptureDevice.requestAccess(for: .video)
-            guard !Task.isCancelled, !closed else { return }
-            authorized = granted
-            if !granted { message = .mobile_entry_camera_denied }
+            // Permission may have changed in Settings while this cover was paused.
+            let status = AVCaptureDevice.authorizationStatus(for: .video)
+            let granted = status == .notDetermined
+                ? await AVCaptureDevice.requestAccess(for: .video)
+                : status == .authorized
+            guard !Task.isCancelled, !closed, phase == .active else { return }
+            message = granted ? nil : .mobile_entry_camera_denied
+            captureID = granted ? UUID() : nil
         }
         .onChange(of: phase) { _, next in
-            if next == .background { finish(nil) }
+            // Removing the preview stops capture and recognition, leaving the cover open.
+            if next != .active { captureID = nil }
         }
         .onDisappear { closed = true }
     }
@@ -96,7 +107,7 @@ struct MobileIdentityCamera: View {
         case .matched(let fields): finish(fields)
         case .mismatch: message = .mobile_entry_mismatch
         case .unavailable:
-            authorized = false
+            captureID = nil
             message = .identity_camera_failed
         }
     }

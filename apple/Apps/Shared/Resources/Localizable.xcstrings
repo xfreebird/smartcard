@@ -16897,6 +16897,94 @@
         }
       }
     },
+    "mobile_identity_close": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închide"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть"
+          }
+        }
+      }
+    },
+    "mobile_save_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează cardul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить карту"
+          }
+        }
+      }
+    },
+    "mobile_signed_card_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificatul de semnare a fost salvat. Fotografia și datele sunt opționale."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing certificate saved. Your photo and details are optional."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификат подписи сохранён. Фото и данные можно добавить по желанию."
+          }
+        }
+      }
+    },
+    "mobile_signed_card_add": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaugă datele cardului"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add card details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить данные карты"
+          }
+        }
+      }
+    },
     "mobile_same_card_title": {
       "localizations": {
         "ro": {
@@ -18882,19 +18970,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Păstrează o copie în Portchei doar pe acest dispozitiv. Autentifică-te ca să o vezi din nou fără carte."
+            "value": "Salvează fotografia și datele în Portchei pe acest dispozitiv. PIN-ul este opțional."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep a copy in Keychain on this device only. Authenticate to view it again without the card."
+            "value": "Save the photo and details in Keychain on this device. Saving your PIN is optional."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохраните копию в Связке ключей только на этом устройстве. Подтвердите личность для просмотра без карты."
+            "value": "Сохраните фото и данные в Связке ключей на этом устройстве. Сохранять PIN необязательно."
           }
         }
       }
@@ -18948,19 +19036,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Datele se închid când ieși din aplicație."
+            "value": "Pentru a deschide din nou copia salvată după ce schimbi aplicația, autentifică-te."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The details close when you leave the app."
+            "value": "To reopen a saved copy after switching apps, authenticate again."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные закроются при выходе из приложения."
+            "value": "Чтобы открыть сохранённую копию после переключения приложений, подтвердите личность снова."
           }
         }
       }

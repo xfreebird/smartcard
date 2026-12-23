@@ -21,6 +21,8 @@ struct SignScreen: View {
     @State private var stackExpanded = false
     @State private var batchStamp: SignItem?
     @State private var presentedSetting: MobileSettingsDestination?
+    @State private var signedNFCCertificate: Data?
+    @State private var addDetailsFor: CardRecord?
     private var groupedFiles: Bool { sizeClass == .compact && model.signItems.count > 1 }
     #else
     private var groupedFiles: Bool { false }
@@ -117,6 +119,9 @@ struct SignScreen: View {
             }
         }
         .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, identitySource: .nfc) }
+        .sheet(item: $addDetailsFor) { card in
+            MobileSettingsSheet(destination: .identity, identitySource: .read(expected: card.id))
+        }
         #else
         .navigationTitle(L10n.text(.ui_sign))
         #endif
@@ -316,7 +321,10 @@ struct SignScreen: View {
                     Label(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed), systemImage: "checkmark.circle.fill")
                         .font(.headline).foregroundStyle(.green)
                     Spacer(minLength: 8)
-                    Button { model.lastSigned = [] } label: {
+                    Button {
+                        signedNFCCertificate = nil
+                        model.lastSigned = []
+                    } label: {
                         #if os(iOS)
                         Image(systemName: "xmark").nativeButtonIconFrame()
                         #else
@@ -343,6 +351,20 @@ struct SignScreen: View {
                     Label(L10n.text(.results_documents), systemImage: "folder")
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }.nativeButtonStyle()
+                if let card = signedCardWithoutDetails {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(L10n.text(.mobile_signed_card_hint))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button { addDetailsFor = card } label: {
+                            Text(L10n.text(.mobile_signed_card_add))
+                                .font(.subheadline.weight(.medium))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("sign.addCardDetails")
+                    }
+                }
             }
             .padding(16)
             .background(Color.green.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
@@ -359,12 +381,36 @@ struct SignScreen: View {
 
     private var canSign: Bool { model.canSignDocuments }
 
+    #if os(iOS)
+    private var signedCardWithoutDetails: CardRecord? {
+        guard let signedNFCCertificate, !model.demoMode, !model.identityOffline,
+              model.signingMethod == .nfc, model.nfcCertificate?.der == signedNFCCertificate,
+              model.signItems.isEmpty, model.lastError == nil, model.canChangeSigningMethod else { return nil }
+        return model.registeredCards.first { $0.certificateDER == signedNFCCertificate && $0.documentAccounts.isEmpty }
+    }
+    #endif
+
     private var signActionTitle: String {
         model.signItems.count > 1 ? L10n.text(.ui_sign_count_documents, model.signItems.count) : L10n.text(.ui_sign)
     }
 
     @ViewBuilder private var signButton: some View {
-        let button = Button { Task { await model.signAll() } } label: {
+        let button = Button {
+            Task {
+                #if os(iOS)
+                signedNFCCertificate = nil
+                let nfcCount = canSign && !model.demoMode && model.signingMethod == .nfc ? model.signItems.count : 0
+                #endif
+                await model.signAll()
+                #if os(iOS)
+                // The first NFC signature can identify a previously unknown card.
+                // Capture it only after every requested file has been written.
+                if nfcCount > 0, model.lastSigned.count == nfcCount, model.signItems.isEmpty, model.lastError == nil {
+                    signedNFCCertificate = model.nfcCertificate?.der
+                }
+                #endif
+            }
+        } label: {
             #if os(iOS)
             Label(L10n.text(.guided_continue), systemImage: "arrow.right")
                 .labelStyle(.titleAndIcon)

@@ -5,6 +5,33 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Kept only by the current setup session, including while a confirmation replaces the form.
+@MainActor @Observable
+final class MobileIdentityDraft {
+    fileprivate var editing = false
+    fileprivate var scanned: IdentityDocumentScan.Fields?
+    fileprivate var holder: String?
+    fileprivate var number = ""
+    fileprivate var birth = ""
+    fileprivate var expiry = ""
+    fileprivate var fromSaved = false
+
+    func clearSavedFields() {
+        // Even an edited prefill can still contain fields from the unlocked copy.
+        if fromSaved { clear() }
+    }
+
+    func clear(keepingReader: Bool = false) {
+        if !keepingReader { holder = nil }
+        editing = false
+        scanned = nil
+        number = ""
+        birth = ""
+        expiry = ""
+        fromSaved = false
+    }
+}
+
 /// Collect the printed access fields independently of the signing flow. Only the final
 /// explicit button passes data to a reader. Nothing here opens an NFC session or saves a scan.
 struct MobileIdentityEntry: View {
@@ -13,22 +40,17 @@ struct MobileIdentityEntry: View {
     let ready: Bool
     let read: (IdentityDocumentScan.Fields) -> Void
     let savedDocument: IdentityDocument?
+    @Bindable var draft: MobileIdentityDraft
 
     private enum Field: Int { case number = 1, birth, expiry }
     @FocusState private var focus: Field?
-    @State private var editing = false
     @State private var camera = false
     @State private var photo: PhotosPickerItem?
     @State private var message: L10n.Key?
-    @State private var scanned: IdentityDocumentScan.Fields?
-    @State private var holder: String?
-    @State private var number = ""
-    @State private var birth = ""
-    @State private var expiry = ""
 
     var body: some View {
         VStack(spacing: 16) {
-            if editing {
+            if draft.editing {
                 review
             } else {
                 choices
@@ -42,35 +64,37 @@ struct MobileIdentityEntry: View {
         }
         .frame(maxWidth: .infinity)
         .privacySensitive()
-        .onChange(of: savedDocument?.documentReference, initial: true) { _, reference in
+        .onChange(of: savedDocument?.documentReference, initial: true) { previous, reference in
+            if reference == nil || previous != reference { draft.clearSavedFields() }
             // Linking an already unlocked copy should not require a second scan
             // of its printed fields. The Read button still starts the chip session.
-            guard reference != nil, let document = savedDocument, let id = document.personalNumber else { return }
+            guard !draft.editing, reference != nil, let document = savedDocument,
+                  let id = document.personalNumber else { return }
             review(.init(documentNumber: document.documentNumber, birthDate: document.birthDate,
-                         expiryDate: document.expiryDate, holderID: id))
+                         expiryDate: document.expiryDate, holderID: id), fromSaved: true)
         }
         .onChange(of: expectedHolderID, initial: true) { _, id in
             // The same card may leave the reader briefly to show its back to the camera.
             guard let id else { return }
-            if let previous = holder ?? scanned?.holderID, previous != id {
+            if let previous = draft.holder ?? draft.scanned?.holderID, previous != id {
                 clear()
                 message = .mobile_entry_mismatch
             }
-            holder = id
+            draft.holder = id
         }
         .onChange(of: isNFC) { _, nfc in
             // Only an unchanged scan carries a holder ID that we can check against
             // a new reader. A different holder still clears the form above.
-            if let scanned, validated == scanned {
+            if let scanned = draft.scanned, validated == scanned {
                 focus = nil
-                if nfc { holder = nil }
+                if nfc { draft.holder = nil }
             } else {
                 clear()
-                holder = expectedHolderID
+                draft.holder = expectedHolderID
             }
         }
         .fullScreenCover(isPresented: $camera) {
-            MobileIdentityCamera(expectedHolderID: expectedHolderID ?? holder) { result in
+            MobileIdentityCamera(expectedHolderID: expectedHolderID ?? draft.holder) { result in
                 guard camera else { return }
                 camera = false
                 if let result { review(result) }
@@ -129,7 +153,7 @@ struct MobileIdentityEntry: View {
             .accessibilityIdentifier("identity.entry.photo")
             Button {
                 message = nil
-                editing = true
+                draft.editing = true
             } label: {
                 Label(L10n.text(.identity_manual), systemImage: "keyboard")
                     .font(.headline).frame(maxWidth: .infinity)
@@ -143,21 +167,22 @@ struct MobileIdentityEntry: View {
     }
 
     @ViewBuilder private var review: some View {
-        if scanned == nil {
+        if draft.scanned == nil {
             MobileCardGuide(back: false, focus: focus?.rawValue).frame(maxWidth: 236)
         }
-        Text(L10n.text(scanned == nil ? .mobile_entry_front : .mobile_entry_review))
+        Text(L10n.text(draft.scanned == nil ? .mobile_entry_front : .mobile_entry_review))
             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         VStack(spacing: 12) {
-            field(.number, .identity_number, .identity_number_hint, value: $number)
-            field(.birth, .identity_birth, .identity_birth_hint, value: $birth)
-            field(.expiry, .identity_expiry, .identity_expiry_hint, value: $expiry)
+            field(.number, .identity_number, .identity_number_hint, value: $draft.number)
+            field(.birth, .identity_birth, .identity_birth_hint, value: $draft.birth)
+            field(.expiry, .identity_expiry, .identity_expiry_hint, value: $draft.expiry)
         }
         Button {
             focus = nil
             guard ready else { return }
             guard let fields = validated else { message = .identity_invalid; return }
-            if let scanned, let expected = expectedHolderID ?? holder, scanned.holderID != expected {
+            if let scanned = draft.scanned, let expected = expectedHolderID ?? draft.holder,
+               scanned.holderID != expected {
                 message = .mobile_entry_mismatch
                 return
             }
@@ -171,7 +196,7 @@ struct MobileIdentityEntry: View {
         .nativeButtonStyle(.prominent).controlSize(.large)
         .disabled(!ready || validated == nil)
         .accessibilityIdentifier("identity.entry.read")
-        if !number.isEmpty, !birth.isEmpty, !expiry.isEmpty, validated == nil, focus == nil {
+        if !draft.number.isEmpty, !draft.birth.isEmpty, !draft.expiry.isEmpty, validated == nil, focus == nil {
             Text(L10n.text(.identity_invalid)).font(.callout).foregroundStyle(Theme.danger)
         }
         Text(L10n.text(.mobile_entry_no_pin)).font(.footnote).foregroundStyle(.secondary)
@@ -224,36 +249,33 @@ struct MobileIdentityEntry: View {
     }
 
     private var validated: IdentityDocumentScan.Fields? {
-        guard let result = IdentityDocumentScan.manual(documentNumber: number, birthDate: birth, expiryDate: expiry)
-        else { return nil }
-        if let scanned, scanned.documentNumber == result.documentNumber,
+        guard let result = IdentityDocumentScan.manual(documentNumber: draft.number, birthDate: draft.birth,
+                                                       expiryDate: draft.expiry) else { return nil }
+        if let scanned = draft.scanned, scanned.documentNumber == result.documentNumber,
            scanned.birthDate == result.birthDate, scanned.expiryDate == result.expiryDate { return scanned }
         return result
     }
 
-    private func review(_ result: IdentityDocumentScan.Fields) {
-        guard let id = result.holderID, (expectedHolderID ?? holder).map({ $0 == id }) ?? true else {
+    private func review(_ result: IdentityDocumentScan.Fields, fromSaved: Bool = false) {
+        guard let id = result.holderID, (expectedHolderID ?? draft.holder).map({ $0 == id }) ?? true else {
             message = .mobile_entry_mismatch
             return
         }
         message = nil
-        scanned = result
-        number = result.documentNumber
-        birth = IdentityCardContent.printedDate(result.birthDate)
-        expiry = IdentityCardContent.printedDate(result.expiryDate, expiry: true)
-        editing = true
+        draft.fromSaved = fromSaved
+        draft.scanned = result
+        draft.number = result.documentNumber
+        draft.birth = IdentityCardContent.printedDate(result.birthDate)
+        draft.expiry = IdentityCardContent.printedDate(result.expiryDate, expiry: true)
+        draft.editing = true
     }
 
     private func clear() {
         focus = nil
         camera = false
         photo = nil
-        scanned = nil
-        number = ""
-        birth = ""
-        expiry = ""
         message = nil
-        editing = false
+        draft.clear(keepingReader: true)
     }
 }
 

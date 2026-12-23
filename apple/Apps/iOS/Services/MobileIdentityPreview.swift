@@ -1,6 +1,41 @@
 import Foundation
 import Observation
 
+/// The same document may come from the current physical read or from Keychain.
+/// Only the former is a draft the user can finish saving after switching apps.
+enum MobileIdentityResult {
+    typealias Copy = MobileIdentityVault.Copy
+    case empty, chip(Copy), saved(Copy), unlocking(String), locked(String)
+
+    var copy: Copy? {
+        switch self {
+        case .chip(let copy), .saved(let copy): copy
+        default: nil
+        }
+    }
+
+    var fromSaved: Bool {
+        if case .saved = self { return true }
+        return false
+    }
+
+    mutating func background() {
+        switch self {
+        case .saved(let copy): self = .locked(copy.account)
+        case .unlocking(let account): self = .locked(account)
+        case .empty, .chip, .locked: break
+        }
+    }
+
+    /// Only resume the original selection, once. Face ID itself can cause
+    /// an inactive/active transition without actually backgrounding the app.
+    mutating func takeLockedAccount(in accounts: [String]) -> String? {
+        guard case .locked(let account) = self else { return nil }
+        self = .empty
+        return accounts.contains(account) ? account : nil
+    }
+}
+
 /// Pick from opaque Keychain accounts only. v1 used a certificate fingerprint
 /// as the account. v2 copies predating card registration have no binding until
 /// another verified read of that exact document. Never infer a permanent link.

@@ -65,6 +65,8 @@ For website requests, inspect the requesting origin and the whole document list 
 
 For NFC, hold the card in place until the app completes the scan. For USB, keep the reader connected and the card inserted until signing and timestamping finish. Completion is shown separately from the input queue. Use the available result action, or open Documents and select the completed file, then Share to save it in Files or send it to another app. Share the signed output, not the unsigned source; include the original with detached XML.
 
+After successful NFC signing, eSemnBun saves the card’s public signing certificate on this iPhone. If the photo and details aren’t saved yet, tap **Add card details** to read them separately without a signing PIN. You can skip this step or do it later in **Settings → Saved cards**.
+
 <GuideScreenshot src="/img/guide/iphone/en/progress.png" alt="Wait for the current signing stage to finish without removing the card." steps={[{"text": "Wait for the current signing stage to finish without removing the card.", "x": 10, "y": 45}]} />
 <GuideScreenshot src="/img/guide/iphone/en/success.png" alt="Select the completed file to open it. Use Share beside its name to send a copy." steps={[{"text": "Select the completed file to open it. Use Share beside its name to send a copy.", "x": 39, "y": 29}]} />
 
@@ -145,11 +147,13 @@ Signing successfully adds the card to **Settings → Saved cards** even if you l
 3. For NFC, tap **Read via NFC** and hold the card against the top of the iPhone until the scan finishes. With a reader, insert the same card and tap **Read from reader**.
 4. After an NFC scan, eSemnBun may ask before linking the signing certificate. Confirm only if you used the same card for the entire scan. If the certificate is already linked to this document, the app skips this question.
 5. Review the photo and details. During the same read, eSemnBun checks the card’s public signing certificate. Once confirmed, the certificate is registered automatically and linked to any saved copy of that exact document.
-6. Tap **Save photo and details** if you want a protected copy on this iPhone. You can view and save the photo and details even if the app couldn’t confirm the certificate.
+6. **Close** and **Save card** stay visible as you scroll. Tap **Save card** to keep a protected copy of the photo and details on this iPhone, even if the certificate couldn’t be confirmed. Tap **Close** to leave without saving a copy.
+
+When you switch apps, eSemnBun keeps the fields you entered or scanned and the photo and details from a completed read in memory. Closing the card screen or losing access to protected data on your iPhone clears this draft. To reopen a saved copy after switching apps, authenticate again.
 
 ### Save the signing PIN
 
-Once the certificate is confirmed, you can tap **Save PIN** after the read or later by opening the card in **Settings → Saved cards**. This option appears if you haven’t saved a PIN for that card. Saving the photo is optional.
+Saving the PIN is a separate choice. Once the certificate is confirmed, tap **Save PIN** after the read or later by opening the card in **Settings → Saved cards**. This option appears if you haven’t saved a PIN for that card. You can save the PIN without saving the photo.
 
 Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it only on this iPhone for use with both NFC and a card reader. The card checks the PIN only when you sign.
 

@@ -18,8 +18,8 @@ enum MobileIdentitySource {
     }
 }
 
-/// A separate, foreground-only viewer. A temporary inactive phase can be a system
-/// authentication sheet, so obscure the content then, and discard it on background or lock.
+/// Conceal the sheet in the app switcher without discarding the in-memory setup.
+/// Losing access to protected data ends the entire session, including the draft.
 struct MobileIdentityView: View {
     var source: MobileIdentitySource = .settings
     @Environment(AppModel.self) private var model
@@ -30,21 +30,21 @@ struct MobileIdentityView: View {
     var body: some View {
         ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            if !model.demoMode && protected && phase != .background {
+            if !model.demoMode && protected {
                 IdentitySession(source: source)
                     .id(session)
                     .privacySensitive()
                     .opacity(phase == .active ? 1 : 0)
+                    .allowsHitTesting(phase == .active)
                     .accessibilityHidden(phase != .active)
             }
-            if phase != .active || !protected {
+            if !protected {
                 Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary)
             }
         }
         .navigationTitle(L10n.text(.identity_title))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: phase) { _, next in
-            if next == .background { session = UUID() }
             if next == .active { protected = UIApplication.shared.isProtectedDataAvailable }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
@@ -61,13 +61,16 @@ private struct IdentitySession: View {
     let source: MobileIdentitySource
     @Environment(MobileIdentityPreview.self) private var preview
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @Environment(AppModel.self) private var model
+    @State private var draft = MobileIdentityDraft()
+    @State private var result = MobileIdentityResult.empty
     @State private var useNFC = true
     @State private var selectedReader: String?
     @State private var accounts = [String]()
-    @State private var copy: MobileIdentityVault.Copy?
+    private var copy: MobileIdentityVault.Copy? { result.copy }
     @State private var copied: L10n.Key?
-    @State private var fromSaved = false
+    private var fromSaved: Bool { result.fromSaved }
     @State private var adding = false
     @State private var pendingDeletion: String?
     @State private var pinRequest: MobilePINRequest?
@@ -138,6 +141,11 @@ private struct IdentitySession: View {
         }
         .id(confirmation != nil ? 3 : copy == nil ? (viewingList ? 1 : 0) : 2)
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let copy { resultActions(copy) }
+        }
+        .interactiveDismissDisabled(progress == .mobile_identity_saving ||
+                                    copy.map { !accounts.contains($0.account) } == true)
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
         // Keep the scanned fields mounted for recovery without showing competing instructions.
         .opacity(progress == .identity_reading ? 0 : 1)
@@ -156,10 +164,17 @@ private struct IdentitySession: View {
             Button(L10n.text(.ui_done)) { error = nil }
         } message: { text in Text(verbatim: text) }
         .toolbar {
-            if !source.fromRegistry && sourceCard == nil && !viewingList && (copy != nil || !accounts.isEmpty) {
+            if copy == nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.text(.mobile_identity_close)) { dismiss() }
+                        .accessibilityIdentifier("settings.sheet.done")
+                }
+            }
+            if !source.fromRegistry && sourceCard == nil && !viewingList && !accounts.isEmpty {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
-                        copy = nil
+                        draft.clear()
+                        result = .empty
                         adding = false
                         error = nil
                     } label: {
@@ -198,22 +213,27 @@ private struct IdentitySession: View {
                 return
             case .saved(let account):
                 guard accounts.contains(account) else { error = L10n.text(.identity_preview_failed); return }
-                if preview.copy?.account == account { copy = preview.copy; fromSaved = true }
+                if let copy = preview.copy, copy.account == account { result = .saved(copy) }
                 else { unlock(account) }
                 return
             case .nfc:
                 useNFC = nfcAvailable
                 let certificate = model.signingCertificate
-                copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber,
-                                        certificate: certificate?.der)
+                if let copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber,
+                                               certificate: certificate?.der) {
+                    result = .saved(copy)
+                    return
+                }
             case .reader(let card):
                 useNFC = false
                 selectedReader = card.reader
                 guard model.selectedCard == card, model.cards.contains(card) else { adding = true; return }
-                copy = preview.matching(requiresHolder: true, holder: card.certificate?.subjectSerialNumber,
-                                        certificate: card.certificate?.der)
+                if let copy = preview.matching(requiresHolder: true, holder: card.certificate?.subjectSerialNumber,
+                                               certificate: card.certificate?.der) {
+                    result = .saved(copy)
+                    return
+                }
             }
-            if copy != nil { fromSaved = true; return }
             let certificate = sourceCard?.certificate ?? model.signingCertificate
             let candidates = preview.index.candidates(for: certificate?.der)
             if candidates.isEmpty || (sourceCard != nil && candidates.count == 1 && candidates.first == preview.copy?.account) {
@@ -223,12 +243,35 @@ private struct IdentitySession: View {
                 unlock(account)
             }
         }
+        .onChange(of: phase) { _, next in
+            if next == .background {
+                draft.clearSavedFields()
+                pendingDeletion = nil
+                copied = nil
+                result.background()
+                // An interrupted read needs another explicit tap. A completed scan
+                // awaiting the user's decision and an approved save can finish.
+                if confirmation == nil && progress != .mobile_identity_saving {
+                    work?.cancel()
+                    work = nil
+                    progress = nil
+                }
+            } else if next == .active, UIApplication.shared.isProtectedDataAvailable {
+                if !preview.checkedAccounts {
+                    if model.identityOffline { preview.refresh(accounts) }
+                    else {
+                        preview.refresh(model.mobileIdentityIndex())
+                        accounts = preview.accounts
+                    }
+                }
+                if let account = result.takeLockedAccount(in: accounts) { unlock(account) }
+            }
+        }
         .onDisappear {
             work?.cancel()
             cardDecision.resolve(false)
             work = nil
             progress = nil
-            copy = nil
         }
     }
 
@@ -314,7 +357,7 @@ private struct IdentitySession: View {
             if let selectedReader, !ids.contains(selectedReader) { self.selectedReader = nil }
         }
         MobileIdentityEntry(expectedHolderID: reader?.certificate?.subjectSerialNumber,
-                            isNFC: useNFC, ready: ready, read: read, savedDocument: unlockedDocument)
+                            isNFC: useNFC, ready: ready, read: read, savedDocument: unlockedDocument, draft: draft)
     }
 
     @ViewBuilder private var saved: some View {
@@ -345,6 +388,52 @@ private struct IdentitySession: View {
             Label(L10n.text(.mobile_identity_read_new), systemImage: "plus")
                 .frame(maxWidth: .infinity, minHeight: 44)
         }.accessibilityIdentifier("identity.add")
+    }
+
+    private func resultActions(_ result: MobileIdentityVault.Copy) -> some View {
+        let saved = accounts.contains(result.account)
+        let close = Button { dismiss() } label: {
+            Text(L10n.text(.mobile_identity_close))
+                .frame(maxWidth: saved ? .infinity : nil, minHeight: 24)
+        }
+        .nativeButtonStyle(saved ? .prominent : .standard)
+        .accessibilityIdentifier("settings.sheet.done")
+        let saveCard = Button { save(result) } label: {
+            Text(L10n.text(.mobile_save_card)).font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 24)
+        }
+        .nativeButtonStyle(.prominent)
+        .accessibilityIdentifier("identity.save")
+
+        return VStack(spacing: 0) {
+            Divider()
+            VStack(spacing: 10) {
+                if saved {
+                    Label(L10n.text(.identity_preview_ready), systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.success)
+                        .accessibilityIdentifier("identity.savedStatus")
+                    close
+                } else {
+                    Text(L10n.text(.mobile_identity_keychain))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            close.fixedSize(horizontal: true, vertical: false)
+                            saveCard.lineLimit(1)
+                        }
+                        VStack(spacing: 8) { saveCard; close }
+                    }
+                }
+            }
+            .controlSize(.large)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .disabled(progress != nil)
     }
 
     @ViewBuilder private func details(_ result: MobileIdentityVault.Copy) -> some View {
@@ -379,22 +468,9 @@ private struct IdentitySession: View {
             VStack(spacing: 4) {
                 if !fromSaved, certificate != nil {
                     Label(L10n.text(.card_link_done), systemImage: "checkmark.circle.fill")
-                } else {
-                    Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
                 }
                 Text(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased())).monospacedDigit()
             }.font(.subheadline).foregroundStyle(.secondary)
-        } else {
-            VStack(spacing: 10) {
-                Button { save(result) } label: {
-                    Label(L10n.text(.identity_preview_save), systemImage: "lock.shield")
-                        .frame(maxWidth: .infinity).font(.headline)
-                }
-                .nativeButtonStyle(.prominent).controlSize(.large)
-                .accessibilityIdentifier("identity.save")
-                Text(L10n.text(.mobile_identity_keychain)).font(.footnote)
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
         }
         if let certificate {
             if model.hasStoredPIN(certID: certificate.sha1Hex) {
@@ -425,8 +501,10 @@ private struct IdentitySession: View {
                 field(.identity_place, document.birthPlace)
                 field(.identity_address, document.address)
             }.padding(.horizontal, 16).panel()
-            Text(L10n.text(.mobile_identity_cleared))
-                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
+            if saved {
+                Text(L10n.text(.mobile_identity_cleared))
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
+            }
         }
         if accounts.contains(account) {
             Button(L10n.text(.identity_preview_delete), role: .destructive) { pendingDeletion = account }
@@ -501,8 +579,8 @@ private struct IdentitySession: View {
                     preview.refresh(index)
                 }
                 let display = result.usingSavedAccount(in: accounts, preferred: source.expected)
-                copy = display
-                fromSaved = false
+                draft.clear()
+                self.result = .chip(display)
                 if accounts.contains(display.account) {
                     preview.show(display, accounts: accounts)
                 }
@@ -544,12 +622,17 @@ private struct IdentitySession: View {
             }
             try Task.checkCancellation()
             if !accounts.contains(account) { accounts.append(account) }
-            preview.show(result, accounts: accounts)
+            if phase != .background { preview.show(result, accounts: accounts) }
         }
     }
 
     private func unlock(_ account: String) {
+        guard work == nil else { return }
+        result = .unlocking(account)
         perform(.identity_preview_progress, failure: .identity_preview_failed) {
+            defer {
+                if !Task.isCancelled, case .unlocking = self.result { self.result = .empty }
+            }
             let result: MobileIdentityVault.Copy?
             if model.identityOffline {
                 #if DEBUG && targetEnvironment(simulator)
@@ -580,8 +663,7 @@ private struct IdentitySession: View {
                     return
                 }
             }
-            fromSaved = true
-            copy = result
+            self.result = .saved(result)
             preview.show(result, accounts: accounts)
         }
     }
@@ -596,7 +678,7 @@ private struct IdentitySession: View {
         if !model.identityOffline { model.mobileCopiesChanged() }
         accounts.removeAll { $0 == account }
         preview.refresh(accounts)
-        copy = nil
+        result = .empty
         if source.fromRegistry { dismiss() }
         adding = sourceCard != nil
     }
@@ -612,8 +694,8 @@ private struct IdentitySession: View {
                 accounts = try (0...1).map { try MobileIdentitySample.copy($0).account }
             }
             if mode == "fresh" || mode == "restored" {
-                copy = try MobileIdentitySample.copy(0)
-                fromSaved = mode == "restored"
+                let sample = try MobileIdentitySample.copy(0)
+                result = mode == "restored" ? .saved(sample) : .chip(sample)
             }
         } catch { self.error = L10n.text(.identity_missing_data) }
     }
