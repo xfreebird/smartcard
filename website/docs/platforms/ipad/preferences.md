@@ -18,15 +18,21 @@ Manage language, appearance, saved PINs, startup and updates.
 
 In **Settings**, Demo mode uses fictional data and produces no valid signatures. Turn it off to read your own card.
 
-Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
+Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links.
 
-<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 15, "y": 25}]} />
+In **Settings → Signing**, the card icon beside **Default method** shows that iPad uses a **Card reader**. **Sign** and **Browser** share the same card selection.
+
+To change the card marked **Default**, open **Saved cards** under **Signing**. Select a card with a registered signing certificate and tap **Set as default**.
+
+In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason.
+
+<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Saved cards under Signing to choose your default card.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 78, "y": 38}]} />
 
 ### Read a card and save its photo
 
-A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
+A successful signature adds the card to **Settings → Signing → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
 
 1. In **Saved cards**, tap **Read card** or the plus button. Connect a compatible card reader and insert your card.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
@@ -35,7 +41,7 @@ A successful signature adds the card to **Settings → Saved cards**, even if yo
 
 ### Manage a saved card
 
-Open **Saved cards** and tap the card you want. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
+Open **Saved cards** and tap the card you want. If two names match, check the card reference. The **PIN** row shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 

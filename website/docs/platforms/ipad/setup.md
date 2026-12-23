@@ -26,9 +26,9 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 ## Choose the identity that will sign
 
-Open **Settings → Cards and readers** to inspect a connected card. In **Sign**, tap the information button to check the current card. Opening a different entry in **Settings → Saved cards** lets you review it without changing the signer.
+If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Signing → Saved cards** and tap a registered card. Viewing a card keeps your signing selection unchanged.
 
-<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 15, "y": 25}]} />
+<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Settings → Signing → Saved cards to check a registered card’s PIN status and certificate.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/en/batch-current.png" alt="Review the selected document before tapping Continue." steps={[{"text": "Review the selected document before tapping Continue.", "x": 38, "y": 19}]} />
 

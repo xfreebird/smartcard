@@ -32,11 +32,11 @@ Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **C
 
 ## Alege identitatea care va semna
 
-Primul card înregistrat cu certificat de semnare devine cardul implicit pentru NFC. Adăugarea altor carduri nu schimbă această alegere. Poți alege alt card în **Semnează** când verifici cererea.
+Primul card înregistrat cu certificat de semnare devine cardul implicit. Adăugarea altor carduri nu schimbă alegerea. **Semnează** și **Browser** folosesc aceeași metodă de semnare și același card.
 
-Deschide **Setări → Carduri și cititoare** pentru a consulta un card conectat. În **Semnează**, apasă butonul de informații pentru a verifica ce card ai selectat. Poți consulta alt card în **Setări → Carduri salvate** fără a schimba cardul ales pentru semnare. NFC și USB folosesc același PIN salvat pentru acel card.
+Dacă pe ecranul **Semnează** apare un card, verifică numele titularului înainte de a semna. Pentru a vedea dacă ai salvat PIN-ul sau pentru a consulta certificatul de semnătură, deschide **Setări → Semnare → Carduri salvate** și apasă pe un card înregistrat. Poți consulta un alt card fără a schimba cardul ales pentru semnare. NFC și USB folosesc același PIN salvat pentru acel card.
 
-<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Consultă identitatea selectată înainte de semnare." steps={[{"text": "Consultă identitatea selectată înainte de semnare.", "x": 29, "y": 34}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Setări → Semnare → Carduri salvate pentru a verifica dacă ai salvat PIN-ul și a consulta certificatul cardului.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 37, "y": 28}]} />
 

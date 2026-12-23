@@ -13,7 +13,11 @@ struct BrowserScreen: View {
     @State private var pageOpen = false
     @State private var duoOpen = false
     @State private var alongside = false
-    @State private var displayedAuthentication: String?
+    private struct Authentication: Equatable {
+        let method: AppModel.SigningMethod
+        let certificate: Data?
+    }
+    @State private var displayedAuthentication: Authentication?
     @State private var showingAuthentication = false
     @State private var scanAfterDismissal = false
     @State private var address = ""
@@ -31,11 +35,23 @@ struct BrowserScreen: View {
     @FocusState private var addressFocused: Bool
 
     private var supportsAlongside: Bool { UIDevice.current.userInterfaceIdiom == .pad || duoOpen }
-    private var useNFC: Bool { model.nfcAvailable && model.browserNFC.enabled }
+    private var useNFC: Bool { model.signingMethod == .nfc }
+    private var authentication: Authentication {
+        // USB always advertises all readers. A temporary USB disconnect must
+        // not reload the page while it is waiting for the signing result.
+        Authentication(method: model.signingMethod, certificate: useNFC ? model.nfcCertificate?.der : nil)
+    }
+    private var showsAuthentication: Bool {
+        #if DEBUG
+        if model.isScreenshotCapture,
+           ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] == "browser-authentication" { return true }
+        #endif
+        return !model.demoMode
+    }
 
     private var attention: String? {
         if useNFC {
-            guard model.browserNFC.certificate == nil else { return nil }
+            guard model.nfcCertificate == nil else { return nil }
             return L10n.text(model.knownSigningCertificates.isEmpty ? .browser_nfc_read : .nfc_choose_card)
         }
         return model.status.cardPresent ? nil : model.status.title
@@ -63,15 +79,10 @@ struct BrowserScreen: View {
                 browser = PortalBrowser()
                 showHome()
             }
-            .onChange(of: model.browserNFC.enabled) { _, _ in refreshAuthentication() }
-            .onChange(of: model.browserNFC.certificate?.sha1Hex) { _, _ in
-                model.rememberBrowserCard()
-                refreshAuthentication()
-            }
+            .onChange(of: authentication) { _, _ in refreshAuthentication() }
             .onDisappear { model.browserNFC.visible = false; model.browserNFC.cancel() }
             .onAppear {
                 model.browserNFC.visible = true
-                if model.browserNFC.certificate == nil { model.browserNFC.certificate = model.nfcCertificate }
                 browser.synchronizeLanguage()
                 refreshAuthentication()
             }
@@ -115,7 +126,7 @@ struct BrowserScreen: View {
         .sheet(isPresented: $showingAuthentication, onDismiss: {
             if scanAfterDismissal {
                 scanAfterDismissal = false
-                Task { await model.browserNFC.identify(); model.rememberBrowserCard() }
+                Task { await model.identifyBrowserCard() }
             }
         }) {
             BrowserAuthenticationOptions {
@@ -145,7 +156,7 @@ struct BrowserScreen: View {
     }
 
     @ViewBuilder private var navigationActions: some View {
-        if !model.demoMode {
+        if showsAuthentication {
             Button { showingAuthentication = true } label: {
                 HStack(spacing: 4) {
                     Image(systemName: useNFC ? "wave.3.right" : "creditcard")
@@ -274,7 +285,6 @@ struct BrowserScreen: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 12).padding(.vertical, 4)
         .background(.bar)
-        .disabled(model.demoMode)
     }
 
     private var addressField: some View {
@@ -301,6 +311,7 @@ struct BrowserScreen: View {
         .background(.regularMaterial, in: Capsule())
         .overlay { Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(supportsAlongside ? 0.04 : 0.1), radius: 4, y: 1)
+        .disabled(model.demoMode)
     }
 
     @ViewBuilder private var browserFeedback: some View {
@@ -331,12 +342,12 @@ struct BrowserScreen: View {
 
     private var backButton: some View {
         Button { browser.webView.goBack() } label: { controlIcon(.ui_back, "chevron.left") }
-            .disabled(!pageOpen || !browser.canGoBack).accessibilityIdentifier("browser.back")
+            .disabled(model.demoMode || !pageOpen || !browser.canGoBack).accessibilityIdentifier("browser.back")
     }
 
     private var forwardButton: some View {
         Button { browser.webView.goForward() } label: { controlIcon(.ui_forward, "chevron.right") }
-            .disabled(!pageOpen || !browser.canGoForward).accessibilityIdentifier("browser.forward")
+            .disabled(model.demoMode || !pageOpen || !browser.canGoForward).accessibilityIdentifier("browser.forward")
     }
 
     private func pageMenu(includeForward: Bool) -> some View {
@@ -351,6 +362,7 @@ struct BrowserScreen: View {
             Button(action: showHome) { Label(L10n.text(.browser_home), systemImage: "square.grid.2x2") }
                 .accessibilityIdentifier("browser.home")
         } label: { controlIcon(.browser_page_actions, "ellipsis") }
+        .disabled(model.demoMode)
         .accessibilityIdentifier("browser.actions")
     }
 
@@ -400,7 +412,7 @@ struct BrowserScreen: View {
     #if DEBUG
     /// Isolated Debug fixtures open one page without the system's "Open in…" prompt, as on the Mac.
     private func openCaptureURLIfNeeded() {
-        guard model.isScreenshotCapture, !pageOpen,
+        guard model.isScreenshotCapture, !showsAuthentication, !pageOpen,
               let raw = ProcessInfo.processInfo.environment["MSIGN_BROWSER_URL"],
               let url = URL(string: raw) else { return }
         openInApp(url)
@@ -438,7 +450,7 @@ struct BrowserScreen: View {
 
     private func refreshAuthentication() {
         guard model.browserNFC.visible, !model.demoMode else { return }
-        let selection = "\(model.browserNFC.enabled):\(model.browserNFC.certificate?.sha1Hex ?? "")"
+        let selection = authentication
         guard displayedAuthentication != selection else { return }
         let wasDisplayed = displayedAuthentication != nil
         displayedAuthentication = selection
@@ -611,12 +623,12 @@ private struct PortalWebView: UIViewRepresentable {
 /// Adapter tiles (docs/10 §3 ConnectionGuide).
 struct ConnectionGuideView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         NavigationStack {
             ReaderGuideContent()
-            .navigationTitle(L10n.text(.ui_connect_the_reader))
+            .navigationTitle(L10n.text(.nfc_how_it_works))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(L10n.text(.ui_done)) { dismiss() } }
         }
     }
@@ -639,6 +651,9 @@ struct ReaderGuideContent: View {
                     Text(L10n.text(.ui_the_bit4id_minilector_reader_is_detected_automatically_insert_the_card_with_the_chip_fac))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+                Section {
+                    CardHelpSection(usesReader: true).padding(.vertical, 4)
                 }
             }
     }

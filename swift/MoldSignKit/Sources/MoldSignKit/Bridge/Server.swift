@@ -755,9 +755,18 @@ public final class MoldSignServer {
     /// Consent first (SEC-02), then the PIN: request JSON → host decision → env / native dialog / tty.
     struct Authorization {
         let pin: String
-        /// Card the PIN belongs to (nil: typed into the web page / env / dialog, no expectation).
+        /// The approved card, if the host or a previous document in the batch selected one.
         let certificateSHA1: String?
         var contactless: Bool = false
+    }
+
+    /// Keep the approved card with this request through completion, even when the
+    /// website omitted it or a later document reuses the same batch decision.
+    private func authorization(for request: inout BridgeRequest, session: String?, requestPIN: String?) throws -> Authorization {
+        let reused = session.flatMap { reusablePIN(session: $0, origin: request.origin) }
+        let auth = try reused ?? authorizedPIN(request, requestPIN: requestPIN)
+        if request.certificateSHA1 == nil { request.certificateSHA1 = auth.certificateSHA1 }
+        return auth
     }
 
     private func authorizedPIN(_ request: BridgeRequest, requestPIN: String?) throws -> Authorization {
@@ -785,9 +794,9 @@ public final class MoldSignServer {
                   hostCert == nil || hostCert == selected.sha1Hex else { throw Denied() }
             return Authorization(pin: hostPIN, certificateSHA1: selected.sha1Hex, contactless: true)
         }
-        if let pin = requestPIN, !pin.isEmpty { return Authorization(pin: pin, certificateSHA1: nil) }
+        if let pin = requestPIN, !pin.isEmpty { return Authorization(pin: pin, certificateSHA1: hostCert) }
         if let pin = hostPIN, !pin.isEmpty { return Authorization(pin: pin, certificateSHA1: hostCert) }
-        return Authorization(pin: fallbackPIN() ?? "", certificateSHA1: nil)
+        return Authorization(pin: fallbackPIN() ?? "", certificateSHA1: hostCert)
     }
 
     private func fallbackPIN() -> String? {
@@ -868,9 +877,7 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                // later documents of a portal batch reuse the PIN the first one signed with (no new consent)
-                let reused = usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
-                let auth = try reused ?? self.authorizedPIN(request, requestPIN: m["pin"] as? String)
+                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String)
                 let out: SignedOutput
                 if contentType.lowercased() == "pdf" {
                     let tmp = FileManager.default.temporaryDirectory
@@ -941,8 +948,7 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                let auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
-                    ?? self.authorizedPIN(request, requestPIN: m["pin"] as? String)
+                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String)
                 let bytes = try Data(contentsOf: URL(fileURLWithPath: origPath))
                 let placement = try self.stampPlacement(request, bytes, batch: usePinSession ?? id)
                 let output = try self.signPDFFile(URL(fileURLWithPath: origPath), URL(fileURLWithPath: outPath),
@@ -1010,8 +1016,7 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                let auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
-                    ?? self.authorizedPIN(request, requestPIN: pinField)
+                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: pinField)
                 let signed = try self.withBridgeCard(reader: try self.reader(for: auth, request), expectedDER: certB64.flatMap { Data(base64Encoded: $0) }) { card -> SignedOutput in
                     let cardCert = try card.prepareForSigning(pin: auth.pin,
                                                               expectedCertificateSHA1: auth.certificateSHA1 ?? request.certificateSHA1)

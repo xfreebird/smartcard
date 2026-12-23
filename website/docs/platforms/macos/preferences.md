@@ -20,6 +20,8 @@ Open **Settings → General** for Demo mode, language and appearance. Turn off D
 
 Under **Signing**, choose **Card reader** or **Phone** next to **Cards and readers**. Open **Cards and readers** to use the same switch and check the connection. If you choose **Phone** before pairing a phone, this window opens automatically so you can connect one.
 
+In **Settings → Stamp**, you can also turn on **Show stamp when signing on websites**. Websites use the standard signing reason.
+
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
 <GuideScreenshot src="/img/guide/macos/en/settings.png" alt="Choose the interface language." steps={[{"text": "Choose the interface language.", "x": 87, "y": 61}, {"text": "Choose an appearance.", "x": 88, "y": 69}, {"text": "Enable signed-document discovery for Siri and Spotlight if desired.", "x": 86, "y": 85}]} />

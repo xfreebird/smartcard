@@ -99,20 +99,6 @@ final class DemoModeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts.containing(demoOnly).firstMatch.exists, app.debugDescription)
     }
 
-    private func waitForValue(_ value: String, on element: XCUIElement) {
-        let expected = NSPredicate(format: "value == %@", value)
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: element)], timeout: 10), .completed)
-    }
-
-    private func tapSwitch(_ element: XCUIElement) {
-        guard element.waitUntilReady() else { return }
-        // SwiftUI exposes the entire row. Target the thumb in its current position,
-        // after navigation has settled, rather than the track between its two states.
-        let inset: CGFloat = element.value as? String == "1" ? 35 : 65
-        element.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-            .withOffset(CGVector(dx: -inset, dy: 0)).tap()
-    }
-
     private func navigate(_ title: String, in app: XCUIApplication) {
         app.selectMainTab(title)
     }

@@ -18,7 +18,7 @@ final class MobileIdentityUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["signing.method"].waitForPresence(timeout: 20))
         app.selectSigningMethod("reader")
-        app.buttons["sign.cardDetails"].tapWhenReady()
+        app.openCardDetailsFromGuide()
         let holder = app.buttons["certificate.copy.ui_holder"]
         XCTAssertTrue(holder.waitForPresence(timeout: 10))
         for field in ["ui_issuer", "ui_valid_until", "ui_serial_number", "ui_sha_1", "ui_reader"] {
@@ -222,7 +222,7 @@ final class MobileIdentityUITests: XCTestCase {
                 XCTAssertTrue(app.staticTexts[guide].waitForPresence(timeout: 10))
             }
             guard app.buttons["signing.method"].waitUntilReady() else { return }
-            XCTAssertEqual(app.buttons["sign.cardDetails"].exists, inserted)
+            XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
             XCTAssertEqual(app.buttons["identity.home.open"].exists, inserted)
             XCTAssertFalse(app.buttons["identity.home.view"].exists)
             capture(app, "identity-layout-\(sample)")
@@ -351,7 +351,7 @@ final class MobileIdentityUITests: XCTestCase {
         app.launchEnvironment = [
             "MSIGN_QA_NO_HARDWARE": "1",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.identity.\(UUID().uuidString)",
-            "MSIGN_DEMO_TAB": homeButton == nil ? "card" : "sign",
+            "MSIGN_DEMO_TAB": homeButton == nil ? "settings" : "sign",
             "MSIGN_QA_IDENTITY": sample
         ]
         app.launchArguments = ["-appLanguage", language, "-AppleLanguages", "(\(language))",

@@ -28,11 +28,11 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 ## Choose the identity that will sign
 
-The first card you register with a signing certificate becomes the default for NFC. Adding more cards leaves that choice unchanged. You can choose a different card in **Sign** when reviewing the request.
+The first card you register with a signing certificate becomes your default. Adding more cards leaves that choice unchanged. **Sign** and **Browser** use the same signing method and card.
 
-Open **Settings → Cards and readers** to inspect a connected card. In **Sign**, tap the information button to check the current card. Opening a different entry in **Settings → Saved cards** lets you review it without changing the signer. NFC and USB use the same saved PIN for the same card.
+If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Signing → Saved cards** and tap a registered card. Viewing a card keeps your signing selection unchanged. NFC and USB use the same saved PIN for the same card.
 
-<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 29, "y": 34}]} />
+<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Settings → Signing → Saved cards to check a registered card’s PIN status and certificate.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/en/batch-current.png" alt="Review the selected document before tapping Continue." steps={[{"text": "Review the selected document before tapping Continue.", "x": 37, "y": 28}]} />
 
@@ -54,6 +54,8 @@ Open a queued PDF’s options and choose Add/Edit stamp. A visible stamp is opti
 
 Stamp text follows the selected app language (Romanian, English or Russian).
 
+In **Settings → Stamp**, choose the reason for PDFs you sign in the app and whether to show the “Signed with eSemnBun” line. Use the coat of arms of Moldova, choose **No picture** or select a custom SVG, PNG or JPEG from Files. You can also pick an image from Photos.
+
 <GuideScreenshot src="/img/guide/iphone/en/stamp.png" alt="Drag the stamp to move it; drag its corner handles to resize it." steps={[{"text": "Drag the stamp to move it; drag its corner handles to resize it.", "x": 30, "y": 61}, {"text": "Select the page and choose Off, One page or All pages.", "x": 25, "y": 86}, {"text": "Optionally apply the placement to all queued PDFs, then choose Apply.", "x": 87, "y": 12}]} />
 
 ## Review the request and authorize signing
@@ -69,7 +71,7 @@ For NFC, hold the card in place until the app completes the scan. For USB, keep 
 
 In **Sign**, find the completed files under **Signed documents**. Tap **Share** beside a file to save it in Files or send it to another app. You can also share it later from **Documents**. Include the original file with a detached XML signature.
 
-After successful NFC signing, eSemnBun saves the card’s public signing certificate on this iPhone. If the photo and details aren’t saved yet, tap **Add card details** to read them separately without a signing PIN. You can skip this step or do it later in **Settings → Saved cards**.
+After successful NFC signing, eSemnBun saves the card’s public signing certificate on this iPhone. If the photo and details aren’t saved yet, tap **Add card details** to read them separately without a signing PIN. You can skip this step or do it later in **Settings → Signing → Saved cards**.
 
 <GuideScreenshot src="/img/guide/iphone/en/progress.png" alt="Wait for the current signing stage to finish without removing the card." steps={[{"text": "Wait for the current signing stage to finish without removing the card.", "x": 10, "y": 45}]} />
 <GuideScreenshot src="/img/guide/iphone/en/success.png" alt="Select the completed file to open it. Use Share beside its name to send a copy." steps={[{"text": "Select the completed file to open it. Use Share beside its name to send a copy.", "x": 39, "y": 29}]} />
@@ -126,9 +128,9 @@ Open **Browser**. On iPhone, tap a site in **Favorites**, including MPass, or en
 
 <GuideScreenshot src="/img/guide/iphone/en/browser.png" alt="Favorites, the address field and signing status on iPhone." steps={[{"x": 16, "y": 39, "text": "Tap MPass in Favorites to open the site."}, {"x": 50, "y": 87, "text": "Tap the address field to open another website."}, {"x": 66, "y": 10, "text": "Check the active signing method. Tap the indicator if it needs attention."}, {"x": 90, "y": 10, "text": "Open Bookmarks to add or edit a saved site."}]} />
 
-The indicator beside Bookmarks shows the active signing method. Tap it to choose NFC or Card reader; an exclamation mark means that method needs attention. For NFC, read or select an identity. For a reader, connect it and insert your card.
+Tap the indicator beside Bookmarks to change the signing method or card for both **Browser** and **Sign**. An exclamation mark means you need to select or read a card, or connect a reader and insert the card.
 
-<GuideScreenshot src="/img/guide/iphone/en/browser-authentication.png" alt="In Settings → Browser, open Authentication to choose NFC or a card reader. The badge shows the current method." caption="Native iPhone capture focused on Browser authentication." steps={[{"text": "In Settings → Browser, open Authentication to choose NFC or a card reader. The badge shows the current method.", "x": 83, "y": 71}]} />
+<GuideScreenshot src="/img/guide/iphone/en/browser-authentication.png" alt="Browser settings in an earlier version of eSemnBun." caption="Browser settings in an earlier version of eSemnBun." steps={[{"text": "The current app uses Settings → Signing → Default method for both Sign and Browser.", "x": 83, "y": 71}]} />
 
 On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
 
@@ -136,15 +138,21 @@ On an open page, **Bookmarks → Save this page** fills in its title and address
 
 In **Settings**, Demo mode uses fictional data and produces no valid signatures. Turn it off to read your own card.
 
-Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
+Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links.
 
-<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 29, "y": 34}]} />
+In **Settings → Signing**, the icon beside **Default method** shows what’s selected. Waves mean **NFC** and a card means **Card reader**. Tap the row to switch if both are available. Changing the method in **Sign** or **Browser** updates both.
+
+To change the card marked **Default**, open **Saved cards** under **Signing**. Select a card with a registered signing certificate and tap **Set as default**.
+
+In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason.
+
+<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Saved cards under Signing to choose your default card.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 80, "y": 30}]} />
 
 ### Read a card and save its photo
 
-Signing successfully adds the card to **Settings → Saved cards** even if you leave the PIN unsaved. You can also add the card by reading its photo and details. This read requires no signing PIN.
+Signing successfully adds the card to **Settings → Signing → Saved cards** even if you leave the PIN unsaved. You can also add the card by reading its photo and details. This read requires no signing PIN.
 
 1. In **Saved cards**, tap **Read card** or **+**. Choose **NFC** or **Card reader**.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
@@ -157,7 +165,7 @@ When you switch apps, eSemnBun keeps the fields you entered or scanned and the p
 
 ### Save the signing PIN
 
-Saving the PIN is optional. For a registered signing card, open **Settings → Saved cards**, select the card and tap **Save PIN**. You don’t need a photo to manage the PIN or sign.
+Saving the PIN is optional. For a registered signing card, open **Settings → Signing → Saved cards**, select the card and tap **Save PIN**. You don’t need a photo to manage the PIN or sign.
 
 Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it only on this iPhone for use with both NFC and a card reader. The card checks the PIN only when you sign.
 
@@ -192,6 +200,8 @@ For document search, enable Find signed documents in Siri and Spotlight in Setti
 Portrait uses compact tabs. Rotate the phone or expand a supported device/window when you need more space for the card and files. Scroll to reach document options and the PIN review when the keyboard reduces available space. Device posture and rotation support follow iOS; do not assume a foldable posture is identical to a standard landscape phone.
 
 ## Get help without sharing secrets
+
+In **Sign**, tap **How it works** and scroll to **Card problems?** for troubleshooting steps.
 
 For no reader, check the cable, adapter and power. For an empty reader, reinsert the card and wait. For a repeated card error, stop the operation before reconnecting. For a locked PIN, contact the official card provider. When requesting [support](/support), include app/iOS versions, reader and adapter models and reproduction steps with a fictional sample. Never send your PIN, private identity details or confidential documents.
 

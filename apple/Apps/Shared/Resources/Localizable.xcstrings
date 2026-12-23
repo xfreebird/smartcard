@@ -7112,19 +7112,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ștampilă vizibilă la semnarea de pe site-uri"
+            "value": "Arată ștampila la semnarea pe site-uri"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visible stamps for website signing"
+            "value": "Show stamp when signing on websites"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видимый штамп при подписании с сайтов"
+            "value": "Показывать штамп при подписании на сайтах"
           }
         }
       }
@@ -7134,19 +7134,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri."
+            "value": "Alege poziția ștampilei la semnare. O poți folosi pentru toate PDF-urile din lot."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional. Choose a position once per batch; reuse it for the remaining PDFs."
+            "value": "Choose the stamp position when signing. You can reuse it for every PDF in the batch."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF."
+            "value": "Выберите положение штампа при подписании. Его можно применить ко всем PDF в пакете."
           }
         }
       }
@@ -12827,6 +12827,226 @@
         }
       }
     },
+    "signing_default_method": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metodă implicită"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default method"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Способ по умолчанию"
+          }
+        }
+      }
+    },
+    "signing_shared_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnare și Browser folosesc aceeași metodă și același card."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign and Browser share the same method and card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для подписи и браузера используются одни и те же способ и карта."
+          }
+        }
+      }
+    },
+    "signing_default_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card implicit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта по умолчанию"
+          }
+        }
+      }
+    },
+    "signing_default_badge": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Implicit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию"
+          }
+        }
+      }
+    },
+    "signing_make_default": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setează implicit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set as default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать основной"
+          }
+        }
+      }
+    },
+    "signing_default_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-a putut schimba cardul implicit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the default card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сменить карту по умолчанию."
+          }
+        }
+      }
+    },
+    "settings_stamp": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ștampilă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Штамп"
+          }
+        }
+      }
+    },
+    "stamp_picture_remove": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimină imaginea personalizată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove custom image"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить своё изображение"
+          }
+        }
+      }
+    },
+    "stamp_sample": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemplu de ștampilă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp preview"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Образец штампа"
+          }
+        }
+      }
+    },
+    "stamp_sample_signer": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nume Prenume"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя и фамилия"
+          }
+        }
+      }
+    },
     "settings_signing": {
       "localizations": {
         "ro": {
@@ -15868,19 +16088,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard."
+            "value": "Motivul se aplică și semnăturilor PDF fără ștampilă. Site-urile folosesc motivul standard."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Written into PDF signatures made in the app and on the stamp. Signing on websites uses the standard reason."
+            "value": "The reason also applies to PDFs signed without a stamp. Websites use the standard reason."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Записывается в подписи PDF, сделанные в приложении, и на штамп. При подписании на сайтах используется стандартная причина."
+            "value": "Причина указывается и в подписях PDF без штампа. На сайтах используется стандартная причина."
           }
         }
       }
@@ -15956,19 +16176,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fișier SVG"
+            "value": "Imagine personalizată"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SVG file"
+            "value": "Custom image"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Файл SVG"
+            "value": "Своё изображение"
           }
         }
       }
@@ -16000,19 +16220,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB."
+            "value": "Alege o imagine PNG sau JPEG de cel mult 4 MB și 16 MP sau un SVG simplu de cel mult 512 KB."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most."
+            "value": "Choose a PNG or JPEG up to 4 MB and 16 MP, or a simple SVG up to 512 KB."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+            "value": "Выберите PNG или JPEG до 4 МБ и 16 Мп либо простой SVG до 512 КБ."
           }
         }
       }
@@ -16022,19 +16242,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rândul „Semnat cu eSemnBun”"
+            "value": "Arată „Semnat cu eSemnBun”"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The “Signed with eSemnBun” line"
+            "value": "Show “Signed with eSemnBun”"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Строка «Подписано с eSemnBun»"
+            "value": "Показывать «Подписано с eSemnBun»"
           }
         }
       }

@@ -2,6 +2,23 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MoldSignKit
 
+struct CardTroubleshooting: View {
+    let usesReader: Bool
+
+    var body: some View {
+        if usesReader {
+            Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
+        }
+        #if os(iOS)
+        if !usesReader {
+            Label(L10n.text(.nfc_one_card), systemImage: "wave.3.right")
+        }
+        #endif
+        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked), systemImage: "lock.shield")
+        Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
+    }
+}
+
 /// "Card": the card selector + the selected card's certificate and PIN.
 struct CardScreen: View {
     var detailsOnly = false
@@ -150,7 +167,6 @@ struct CardScreen: View {
         } else {
             Section { savedPINsLink }
         }
-        Section(L10n.text(.ui_card_problems)) { cardProblems }.font(.callout)
     }
     #endif
 
@@ -167,15 +183,6 @@ struct CardScreen: View {
             LabeledContent(L10n.text(.phone_source_phone), value: phone.name)
         }
         #endif
-    }
-
-    @ViewBuilder
-    private var cardProblems: some View {
-        if !model.cardIsOnPhone {
-            Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
-        }
-        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked), systemImage: "lock.shield")
-        Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
     }
 
     #if os(macOS)
@@ -214,7 +221,7 @@ struct CardScreen: View {
                         Divider().padding(.leading, 54)
                     }
                     cardDisclosure(.ui_card_problems, symbol: "questionmark.circle") {
-                        cardProblems.font(.callout)
+                        CardTroubleshooting(usesReader: !model.cardIsOnPhone).font(.callout)
                     }
                     .accessibilityIdentifier("card.troubleshooting")
                 }

@@ -133,16 +133,19 @@ final class AppModel {
 
     #if os(iOS)
     let browserNFC = NFCBrowserCoordinator()
-    func rememberBrowserCard() {
-        guard !demoMode, let card = browserNFC.certificate else { return }
-        rememberCard(card)
-    }
     enum SigningMethod: String, CaseIterable { case nfc, reader }
     private(set) var signingMethod: SigningMethod = .reader
     private var nfcChoice = NFCCardChoice<SigningService.CertificateSummary>.automatic
     private var defaultNFCAccount: String?
+    private var explicitReader: (name: String, generation: Int)?
+    var defaultSigningCertificate: SigningService.CertificateSummary? {
+        defaultNFCAccount.flatMap { knownCertificates[$0] }
+    }
+    func isDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+        defaultSigningCertificate?.sha1Hex == certificate.sha1Hex && defaultSigningCertificate?.der == certificate.der
+    }
     var nfcCertificate: SigningService.CertificateSummary? {
-        nfcChoice.resolved(defaultCard: defaultNFCAccount.flatMap { knownCertificates[$0] })
+        nfcChoice.resolved(defaultCard: defaultSigningCertificate)
     }
     var usingAnotherNFCCard: Bool {
         if case .another = nfcChoice { return true }
@@ -150,8 +153,47 @@ final class AppModel {
     }
 
     private func restoreNFCDefault() {
-        guard !demoMode, !fixtureMode, !identityOffline else { return }
+        if demoMode {
+            if defaultSigningCertificate == nil {
+                defaultNFCAccount = knownCertificates.count == 1 ? knownCertificates.keys.first : nil
+            }
+            return
+        }
+        guard !fixtureMode, !identityOffline else { return }
         defaultNFCAccount = savedCardIdentities.defaultNFCAccount(among: knownCertificates.values.map(\.der))
+    }
+
+    /// Explicit choices are shared by Sign, Saved cards and Browser. Never register
+    /// a card, unlock a copy or switch the user's chosen transport here.
+    @discardableResult func setDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard canChangeSigningMethod, !batchRunner.isRunning, !stampDecision.isPending,
+              let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der else { return false }
+        if !demoMode {
+            guard !fixtureMode, !identityOffline, savedCardIdentities.setDefaultSigningCard(known.der) else { return false }
+        }
+        defaultNFCAccount = known.sha1Hex
+        nfcChoice = .selected(known)
+        explicitReader = nil
+        preferMatchingReader()
+        browserNFC.error = nil
+        lastError = nil
+        return true
+    }
+
+    /// Reader discovery can finish out of order. Only follow the exact saved card,
+    /// and never override a live manual choice or a frozen signing operation.
+    private func preferMatchingReader() {
+        guard signingMethod == .reader, canChangeSigningMethod, status != .unavailable,
+              explicitReader == nil, let preferred = defaultSigningCertificate,
+              let slot = cards.first(where: {
+                  $0.problemText == nil && $0.certificate?.sha1Hex == preferred.sha1Hex &&
+                  $0.certificate?.der == preferred.der
+              }), selectedReaderName != slot.reader else { return }
+        selectedReaderName = slot.reader
+    }
+
+    private func restoreSigningMethod() {
+        signingMethod = savedCardIdentities.prefersNFC(available: nfcAvailable, demo: demoMode) ? .nfc : .reader
     }
     var nfcAvailable: Bool {
         #if DEBUG
@@ -351,31 +393,44 @@ final class AppModel {
     }
 
     func selectSigningMethod(_ method: SigningMethod) {
-        guard canChangeSigningMethod else { return }
-        if method == .nfc, signingMethod == .reader, let certificate,
+        guard canChangeSigningMethod, method == .reader || nfcAvailable else { return }
+        if method == .nfc, signingMethod == .reader, defaultSigningCertificate == nil, let certificate,
            let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der {
             nfcChoice.switchFromReader(known)
         }
         signingMethod = method
+        savedCardIdentities.saveSigningMethod(nfc: method == .nfc, available: nfcAvailable, demo: demoMode || identityOffline)
+        preferMatchingReader()
+        browserNFC.error = nil
         lastError = nil
     }
     func useReaderCardWithNFC() {
-        guard canChangeSigningMethod, nfcAvailable, let card = certificate else { return }
-        rememberCard(card)
-        selectNFCCard(card.sha1Hex)
-        signingMethod = .nfc
+        guard canChangeSigningMethod, nfcAvailable, status.canSign, let card = certificate,
+              rememberCard(card), setDefaultSigningCard(card) else { return }
+        selectSigningMethod(.nfc)
     }
 
     func selectNFCCard(_ certificateID: String) {
-        guard canChangeSigningMethod else { return }
-        guard let certificate = knownSigningCertificates.first(where: { $0.sha1Hex == certificateID }) else { return }
-        nfcChoice = .selected(certificate)
-        lastError = nil
+        guard let certificate = knownCertificates[certificateID] else { return }
+        setDefaultSigningCard(certificate)
     }
     func useAnotherNFCCard() {
         guard canChangeSigningMethod else { return }
         nfcChoice = .another
+        browserNFC.error = nil
         lastError = nil
+    }
+
+    func identifyBrowserCard() async {
+        guard canChangeSigningMethod, signingMethod == .nfc, nfcAvailable, browserNFC.visible, !demoMode,
+              !identityOffline, hardwareGate.begin() else { return }
+        defer { hardwareGate.end() }
+        guard let card = await browserNFC.identify(), !Task.isCancelled, browserNFC.visible, !demoMode,
+              signingMethod == .nfc, canChangeSigningMethod else { return }
+        guard rememberCard(card), setDefaultSigningCard(card) else {
+            browserNFC.error = L10n.text(.operation_failed_safe)
+            return
+        }
     }
 
     // Phone signer, phone side (spec/phone-signer.md, PS-06): a paired computer asks for one signature.
@@ -415,7 +470,7 @@ final class AppModel {
             guard SecCertificateCreateWithData(nil, der as CFData) != nil else { throw CardError.cardNotResponding }
             await session.close()
             let card = SigningService.CertificateSummary(der: der)
-            rememberCard(card)
+            guard !Task.isCancelled, canChangeSigningMethod, rememberCard(card) else { return }
             selectSigningMethod(.nfc)
             selectNFCCard(card.sha1Hex)
         } catch {
@@ -1150,7 +1205,7 @@ final class AppModel {
 
     var canChangeDemoMode: Bool {
         #if os(iOS)
-        if computerSigner.sharingPreview { return false }
+        if browserNFC.busy || computerSigner.sharingPreview { return false }
         #else
         if phoneSigner.preview.busy || phoneSigner.pairing != nil { return false }
         #endif
@@ -1344,7 +1399,7 @@ final class AppModel {
                                        onDocumentsChanged: demo ? {} : { DocumentDiscovery.refresh() })
         restoreSavedCards()
         #if os(iOS)
-        signingMethod = nfcAvailable ? .nfc : .reader
+        restoreSigningMethod()
         #else
         signingSource = AppPreferencesStore.defaults.string(forKey: "signingSource").flatMap(SigningSource.init) ?? .reader
         #endif
@@ -1487,10 +1542,11 @@ final class AppModel {
         cards = []; readers = []; selectedReaderName = nil
         knownCertificates = [:]
         #if os(iOS)
-        browserNFC.certificate = nil
+        browserNFC.error = nil
         nfcChoice = .automatic
         defaultNFCAccount = nil
-        signingMethod = nfcAvailable ? .nfc : .reader
+        explicitReader = nil
+        restoreSigningMethod()
         setComputerSigningActive(!enabled)
         #else
         phoneSigner.setWanted(usesPhone)
@@ -1548,6 +1604,12 @@ final class AppModel {
         // user's preference through that transient absence; selectedCard supplies a safe fallback.
         selectedReaderName = ReaderSelectionPolicy.preferredReader(previous: selectedReaderName,
                                                                     available: next.map(\.reader))
+        #if os(iOS)
+        if let explicitReader, !next.contains(where: {
+            $0.reader == explicitReader.name && $0.generation == explicitReader.generation
+        }) { self.explicitReader = nil }
+        preferMatchingReader()
+        #endif
         selectedReader.name = selectedCard?.reader
         recomputeStatus()
         for card in toRead { Task { await readCertificate(of: card) } }
@@ -1580,6 +1642,12 @@ final class AppModel {
                MobileIdentityVault.hasRegistration(for: summary.der, in: MobileIdentityVault().cardIndex()) {
                 rememberCard(summary)
                 mobileCopiesChanged()
+            }
+            if explicitReader?.name == reader, explicitReader?.generation == card.generation,
+               signingMethod == .reader, status != .unavailable {
+                setDefaultSigningCard(summary)
+            } else {
+                preferMatchingReader()
             }
             #endif
         case .failure(let error): cards[index].problemText = Self.describe(error).messageText
@@ -1723,6 +1791,14 @@ final class AppModel {
     }
 
     func selectCard(_ reader: String) {
+        #if os(iOS)
+        guard canChangeSigningMethod, status != .unavailable,
+              let slot = cards.first(where: { $0.reader == reader }) else { return }
+        if signingMethod == .reader {
+            explicitReader = (reader, slot.generation)
+            if slot.problemText == nil, let card = slot.certificate { setDefaultSigningCard(card) }
+        }
+        #endif
         guard selectedReaderName != reader else { return }
         selectedReaderName = reader
     }
@@ -1786,13 +1862,6 @@ final class AppModel {
             lastError = Self.describe(error)
             return
         }
-        defer {
-            #if os(iOS)
-            if context.contactless, let card = context.resolvedCertificate {
-                nfcChoice = .selected(card)
-            }
-            #endif
-        }
         currentStep = nil
         status = .busy(reader: context.reader, holder: context.certificate?.holder ?? L10n.text(.nfc_card_title))
         var didRecordCard = false
@@ -1825,7 +1894,12 @@ final class AppModel {
                                       subtitle: L10n.text(.ui_signed_value, item.format.label), ok: true, fileURL: output, signedOutput: true))
                 if !context.remote, !didRecordCard, let certificate = context.resolvedCertificate {
                     didRecordCard = true
-                    self.rememberCard(certificate)
+                    // NFC binds a certificate before signing can fail or be cancelled.
+                    // Only share a successfully registered choice with Browser.
+                    guard self.rememberCard(certificate) else { return }
+                    #if os(iOS)
+                    if context.contactless { self.nfcChoice = .selected(certificate) }
+                    #endif
                     if entry.remember {
                         do {
                             try self.vault.save(entry.pin, certID: certificate.sha1Hex)
@@ -2110,12 +2184,16 @@ final class AppModel {
         lastRemoval[certID] = .now
         #if os(iOS)
         let wasSelected = nfcCertificate?.sha1Hex == certID
-        if defaultNFCAccount == certID { defaultNFCAccount = nil }
-        if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
+        let wasDefault = defaultNFCAccount == certID
         #endif
         knownCertificates.removeValue(forKey: certID)
         #if os(iOS)
-        nfcChoice.forgotCard(selected: wasSelected, hasRemainingCards: !knownCertificates.isEmpty)
+        if wasDefault || defaultNFCAccount == nil {
+            defaultNFCAccount = nil
+            restoreNFCDefault()
+            preferMatchingReader()
+        }
+        nfcChoice.forgotCard(selected: wasSelected, hasRemainingCards: !knownCertificates.isEmpty, wasDefault: wasDefault)
         if wasSelected { lastError = nil }
         #endif
         return true
@@ -2210,21 +2288,29 @@ final class AppModel {
                 return [message.message, message.recovery].filter { !$0.isEmpty }.joined(separator: " ")
             }) ?? L10n.text(.operation_failed_safe)
         }
-        server.readerCertificatesEnabled = { [weak self] in
-            (try? NFCBrowserResult<Bool>.wait { self.map { !$0.browserNFC.enabled || !$0.nfcAvailable } ?? false }) ?? false
+        server.readerCertificatesEnabled = { [weak self, weak server] in
+            (try? NFCBrowserResult<Bool>.wait {
+                guard let self, let server, self.server === server, !self.demoMode else { return false }
+                return self.signingMethod == .reader
+            }) ?? false
         }
-        server.contactlessCertificates = { [weak self] in
+        server.contactlessCertificates = { [weak self, weak server] in
             (try? NFCBrowserResult<[SigningService.CertificateSummary]>.wait {
-                guard let self, !self.demoMode, self.nfcAvailable, self.browserNFC.enabled,
-                      self.browserNFC.visible, let certificate = self.browserNFC.certificate else { return [] }
+                guard let self, let server, self.server === server,
+                      let certificate = self.browserNFCCertificate else { return [] }
                 return [certificate]
             }) ?? []
         }
         server.openContactlessCard = { [weak self, weak server] expected in
             try NFCBrowserResult<CardTransport>.wait {
-                guard let self, let server, self.server === server, !self.demoMode,
-                      self.browserNFC.visible, !self.signing else { throw CancellationError() }
-                return try await self.browserNFC.open(expected: expected)
+                guard let self, let server, self.server === server, self.canChangeSigningMethod,
+                      self.browserNFCCertificate?.der == expected else { throw CancellationError() }
+                let transport = try await self.browserNFC.open()
+                guard self.server === server, self.browserNFCCertificate?.der == expected else {
+                    transport.finish(error: CancellationError())
+                    throw CancellationError()
+                }
+                return transport
             }
         }
         #endif
@@ -2272,14 +2358,14 @@ final class AppModel {
                 self.rememberCard(card)
             }
         }
-        server.onSignResult = { [weak self] request, error in
+        server.onSignResult = { [weak self, weak server] request, error in
             Task { @MainActor in
-                guard let self, !self.demoMode else { return }
+                guard let self, let server, self.server === server, !self.demoMode else { return }
                 self.log(Self.bridgeActivity(request, error))   // MAC-10: outcome, not just "request received"
                 // A stored PIN the card rejected during a browser request must go, like in the UI flow (MAC-05).
                 // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
                 guard let error, !request.remoteCard,
-                      let certID = request.certificateSHA1 ?? self.certificate?.sha1Hex else { return }
+                      let certID = request.certificateSHA1 else { return }
                 switch error {
                 case CardError.wrongPIN, CardError.pinBlocked: self.handleCardError(error, certID: certID)
                 default: break
@@ -2376,8 +2462,13 @@ final class AppModel {
             let url = folder.appendingPathComponent("document.pdf")
             try data.write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            #if os(iOS)
+            let holder = request.certificateHolder ?? signingCertificate?.holder ?? ""
+            #else
+            let holder = request.certificateHolder ?? certificate?.holder ?? ""
+            #endif
             return await stampDecision.request(fallback: .cancel, present: {
-                bridgeStampRequest = BridgeStampRequest(url: url, holder: request.certificateHolder ?? certificate?.holder ?? "", origin: request.origin)
+                bridgeStampRequest = BridgeStampRequest(url: url, holder: holder, origin: request.origin)
                 presentAuthUI?()
             }, dismiss: { [weak self] in self?.bridgeStampRequest = nil })
         } catch { return .cancel }
@@ -2389,20 +2480,42 @@ final class AppModel {
         stampDecision.resolve(decision)
     }
 
+    #if os(iOS)
+    private var browserNFCCertificate: SigningService.CertificateSummary? {
+        guard !demoMode, signingMethod == .nfc, nfcAvailable, browserNFC.visible,
+              let card = nfcCertificate, knownCertificates[card.sha1Hex]?.der == card.der else { return nil }
+        return card
+    }
+    #endif
+
     private func authorize(_ request: BridgeRequest) async -> BridgeDecision {
         #if os(macOS)
         guard !readingIdentityDocument else { return .deny }
         #else
-        guard !computerSigner.sharingPreview else { return .deny }
+        guard canChangeSigningMethod else { return .deny }
         #endif
         guard !demoMode, !signing, !obtainingPIN, consentRequest == nil else { return .deny }
         #if os(iOS)
-        let nfcTarget = browserNFC.enabled && browserNFC.visible ? browserNFC.certificate : nil
+        // The bridge freezes the transport before approval. A stale page must
+        // never borrow a PIN for another card or silently fall back to USB.
+        let target: SigningService.CertificateSummary
+        if signingMethod == .nfc {
+            guard request.requiresNativePIN, let selected = browserNFCCertificate,
+                  request.certificateSHA1 == selected.sha1Hex else { return .deny }
+            target = selected
+        } else {
+            guard !request.requiresNativePIN, status != .unavailable else { return .deny }
+            let slot: CardSlot?
+            if let id = request.certificateSHA1 {
+                slot = cards.first { $0.certificate?.sha1Hex == id }
+            } else { slot = selectedCard }
+            guard let slot, slot.problemText == nil, let selected = slot.certificate else { return .deny }
+            target = selected
+        }
         #else
-        let nfcTarget: SigningService.CertificateSummary? = nil
-        #endif
-        let target = ((request.certificateSHA1 == nil || request.certificateSHA1 == nfcTarget?.sha1Hex) ? nfcTarget : nil) ?? request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
+        let target = request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
             ?? (request.certificateSHA1 == nil ? certificate : nil)
+        #endif
         return await authorization.authorize(request, target: target, vault: vault,
             present: { [weak self] in self?.presentAuthUI?() },
             obtainPIN: { [weak self] certID, holder in

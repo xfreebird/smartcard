@@ -10198,18 +10198,18 @@
       "platform": "apple",
       "key": "stamp_browser",
       "translations": {
-        "ro": "Ștampilă vizibilă la semnarea de pe site-uri",
-        "en": "Visible stamps for website signing",
-        "ru": "Видимый штамп при подписании с сайтов"
+        "ro": "Arată ștampila la semnarea pe site-uri",
+        "en": "Show stamp when signing on websites",
+        "ru": "Показывать штамп при подписании на сайтах"
       }
     },
     {
       "platform": "apple",
       "key": "stamp_batch_hint",
       "translations": {
-        "ro": "Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.",
-        "en": "Optional. Choose a position once per batch; reuse it for the remaining PDFs.",
-        "ru": "Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF."
+        "ro": "Alege poziția ștampilei la semnare. O poți folosi pentru toate PDF-urile din lot.",
+        "en": "Choose the stamp position when signing. You can reuse it for every PDF in the batch.",
+        "ru": "Выберите положение штампа при подписании. Его можно применить ко всем PDF в пакете."
       }
     },
     {
@@ -17108,6 +17108,96 @@
     },
     {
       "platform": "apple",
+      "key": "signing_default_method",
+      "translations": {
+        "ro": "Metodă implicită",
+        "en": "Default method",
+        "ru": "Способ по умолчанию"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "signing_shared_hint",
+      "translations": {
+        "ro": "Semnare și Browser folosesc aceeași metodă și același card.",
+        "en": "Sign and Browser share the same method and card.",
+        "ru": "Для подписи и браузера используются одни и те же способ и карта."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "signing_default_card",
+      "translations": {
+        "ro": "Card implicit",
+        "en": "Default card",
+        "ru": "Карта по умолчанию"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "signing_default_badge",
+      "translations": {
+        "ro": "Implicit",
+        "en": "Default",
+        "ru": "По умолчанию"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "signing_make_default",
+      "translations": {
+        "ro": "Setează implicit",
+        "en": "Set as default",
+        "ru": "Сделать основной"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "signing_default_failed",
+      "translations": {
+        "ro": "Nu s-a putut schimba cardul implicit.",
+        "en": "Couldn’t change the default card.",
+        "ru": "Не удалось сменить карту по умолчанию."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "settings_stamp",
+      "translations": {
+        "ro": "Ștampilă",
+        "en": "Stamp",
+        "ru": "Штамп"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "stamp_picture_remove",
+      "translations": {
+        "ro": "Elimină imaginea personalizată",
+        "en": "Remove custom image",
+        "ru": "Удалить своё изображение"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "stamp_sample",
+      "translations": {
+        "ro": "Exemplu de ștampilă",
+        "en": "Stamp preview",
+        "ru": "Образец штампа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "stamp_sample_signer",
+      "translations": {
+        "ro": "Nume Prenume",
+        "en": "Full name",
+        "ru": "Имя и фамилия"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "settings_signing",
       "translations": {
         "ro": "Semnare",
@@ -21223,9 +21313,9 @@
       "platform": "apple",
       "key": "reason_setting_detail",
       "translations": {
-        "ro": "Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard.",
-        "en": "Written into PDF signatures made in the app and on the stamp. Signing on websites uses the standard reason.",
-        "ru": "Записывается в подписи PDF, сделанные в приложении, и на штамп. При подписании на сайтах используется стандартная причина."
+        "ro": "Motivul se aplică și semnăturilor PDF fără ștampilă. Site-urile folosesc motivul standard.",
+        "en": "The reason also applies to PDFs signed without a stamp. Websites use the standard reason.",
+        "ru": "Причина указывается и в подписях PDF без штампа. На сайтах используется стандартная причина."
       }
     },
     {
@@ -21259,9 +21349,9 @@
       "platform": "apple",
       "key": "stamp_picture_file",
       "translations": {
-        "ro": "Fișier SVG",
-        "en": "SVG file",
-        "ru": "Файл SVG"
+        "ro": "Imagine personalizată",
+        "en": "Custom image",
+        "ru": "Своё изображение"
       }
     },
     {
@@ -21277,18 +21367,18 @@
       "platform": "apple",
       "key": "stamp_picture_invalid",
       "translations": {
-        "ro": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.",
-        "en": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.",
-        "ru": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+        "ro": "Alege o imagine PNG sau JPEG de cel mult 4 MB și 16 MP sau un SVG simplu de cel mult 512 KB.",
+        "en": "Choose a PNG or JPEG up to 4 MB and 16 MP, or a simple SVG up to 512 KB.",
+        "ru": "Выберите PNG или JPEG до 4 МБ и 16 Мп либо простой SVG до 512 КБ."
       }
     },
     {
       "platform": "apple",
       "key": "stamp_app_line",
       "translations": {
-        "ro": "Rândul „Semnat cu eSemnBun”",
-        "en": "The “Signed with eSemnBun” line",
-        "ru": "Строка «Подписано с eSemnBun»"
+        "ro": "Arată „Semnat cu eSemnBun”",
+        "en": "Show “Signed with eSemnBun”",
+        "ru": "Показывать «Подписано с eSemnBun»"
       }
     },
     {

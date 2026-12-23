@@ -28,11 +28,11 @@ Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **C
 
 ## Alege identitatea care va semna
 
-Primul card înregistrat cu certificat de semnare devine cardul implicit pentru NFC. Adăugarea altor carduri nu schimbă această alegere. Poți alege alt card în **Semnează** când verifici cererea.
+Primul card înregistrat cu certificat de semnare devine cardul implicit. Adăugarea altor carduri nu schimbă alegerea. **Semnează** și **Browser** folosesc aceeași metodă de semnare și același card.
 
-Deschide **Setări → Carduri și cititoare** pentru a consulta un card conectat. În **Semnează**, apasă butonul de informații pentru a verifica ce card ai selectat. Poți consulta alt card în **Setări → Carduri salvate** fără a schimba cardul ales pentru semnare. NFC și USB folosesc același PIN salvat pentru acel card.
+Dacă pe ecranul **Semnează** apare un card, verifică numele titularului înainte de a semna. Pentru a vedea dacă ai salvat PIN-ul sau pentru a consulta certificatul de semnătură, deschide **Setări → Semnare → Carduri salvate** și apasă pe un card înregistrat. Poți consulta un alt card fără a schimba cardul ales pentru semnare. NFC și USB folosesc același PIN salvat pentru acel card.
 
-<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Consultă identitatea selectată înainte de semnare." steps={[{"text": "Consultă identitatea selectată înainte de semnare.", "x": 29, "y": 34}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Setări → Semnare → Carduri salvate pentru a verifica dacă ai salvat PIN-ul și a consulta certificatul cardului.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 37, "y": 28}]} />
 
@@ -54,6 +54,8 @@ Deschide opțiunile unui PDF și alege Adaugă/Editează ștampila. Ștampila vi
 
 Textul ștampilei urmează limba aleasă în aplicație (română, engleză sau rusă).
 
+În **Setări → Ștampilă**, alege motivul semnării PDF-urilor în aplicație și dacă vrei să apară rândul „Semnat cu eSemnBun”. Poți folosi stema Republicii Moldova, alege **Fără imagine** sau selecta un fișier SVG, PNG ori JPEG din Fișiere. Poți alege o imagine și din Poze.
+
 <GuideScreenshot src="/img/guide/iphone/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Trage ștampila pentru mutare și colțurile pentru redimensionare.", "x": 30, "y": 61}, {"text": "Alege pagina și modul Oprit, O pagină sau Toate paginile.", "x": 25, "y": 86}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 87, "y": 12}]} />
 
 ## Verifică cererea și autorizează semnarea
@@ -69,7 +71,7 @@ Pentru NFC, ține cardul lângă telefon până se încheie scanarea. Pentru USB
 
 În **Semnează**, găsești fișierele finalizate la **Documente semnate**. Apasă **Partajează** lângă un fișier pentru a-l salva în Fișiere sau a-l trimite către altă aplicație. Îl poți partaja și mai târziu din **Documente**. Pentru o semnătură XML detașată, trimite și fișierul original.
 
-După o semnare reușită prin NFC, eSemnBun salvează certificatul public de semnare al cardului pe acest iPhone. Dacă nu ai salvat încă fotografia și datele, apasă **Adaugă datele cardului** pentru a le citi separat, fără PIN-ul de semnare. Poți sări peste acest pas sau îl poți face mai târziu în **Setări → Carduri salvate**.
+După o semnare reușită prin NFC, eSemnBun salvează certificatul public de semnare al cardului pe acest iPhone. Dacă nu ai salvat încă fotografia și datele, apasă **Adaugă datele cardului** pentru a le citi separat, fără PIN-ul de semnare. Poți sări peste acest pas sau îl poți face mai târziu în **Setări → Semnare → Carduri salvate**.
 
 <GuideScreenshot src="/img/guide/iphone/ro/progress.png" alt="Așteaptă finalizarea etapei curente fără a scoate cardul." steps={[{"text": "Așteaptă finalizarea etapei curente fără a scoate cardul.", "x": 10, "y": 45}]} />
 <GuideScreenshot src="/img/guide/iphone/ro/success.png" alt="Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie." steps={[{"text": "Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie.", "x": 39, "y": 29}]} />
@@ -126,9 +128,9 @@ Deschide **Browser**. Pe iPhone, apasă un site din **Favorite**, de exemplu MPa
 
 <GuideScreenshot src="/img/guide/iphone/ro/browser.png" alt="Favoritele, câmpul de adresă și metoda de semnare pe iPhone." steps={[{"x": 16, "y": 39, "text": "Apasă MPass în Favorite pentru a deschide site-ul."}, {"x": 50, "y": 87, "text": "Apasă câmpul de adresă pentru a deschide alt site."}, {"x": 66, "y": 10, "text": "Verifică metoda de semnare. Apasă indicatorul dacă metoda necesită atenție."}, {"x": 90, "y": 10, "text": "Deschide Marcaje pentru a adăuga sau edita un site salvat."}]} />
 
-Indicatorul de lângă Marcaje arată metoda activă. Apasă-l pentru a alege NFC sau cititorul. Semnul exclamării indică o problemă cu metoda aleasă. Pentru NFC, citește sau selectează o identitate. Pentru cititor, conectează-l și introdu cardul.
+Apasă indicatorul de lângă Marcaje pentru a schimba metoda de semnare sau cardul atât în **Browser**, cât și în **Semnează**. Dacă apare semnul exclamării, alege sau citește un card ori conectează cititorul și introdu cardul.
 
-<GuideScreenshot src="/img/guide/iphone/ro/browser-authentication.png" alt="În Setări → Browser, deschide Autentificare pentru a alege NFC sau un cititor de carduri. Eticheta arată metoda curentă." caption="Captură nativă iPhone, focalizată pe autentificarea în browser." steps={[{"text": "În Setări → Browser, deschide Autentificare pentru a alege NFC sau un cititor de carduri. Eticheta arată metoda curentă.", "x": 83, "y": 71}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/browser-authentication.png" alt="Setările browserului într-o versiune anterioară a aplicației eSemnBun." caption="Setările browserului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, alege metoda pentru Semnează și Browser în Setări → Semnare → Metodă implicită.", "x": 83, "y": 71}]} />
 
 Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
 
@@ -136,15 +138,21 @@ Pe pagina deschisă, **Marcaje → Salvează această pagină** completează tit
 
 În **Setări**, modul demonstrativ folosește date fictive și nu produce semnături valide. Dezactivează-l pentru a citi propriul card.
 
-Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență. Activează ștampila PDF din browser dacă vrei o marcă vizibilă pentru solicitările acceptate.
+Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență.
 
-<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Carduri și cititoare în Setări" steps={[{"text": "Carduri și cititoare în Setări", "x": 29, "y": 34}]} />
+În **Setări → Semnare**, pictograma de lângă **Metodă implicită** arată ce ai ales. Undele indică **NFC**, iar cardul indică **Cititor de carduri**. Apasă pe rând pentru a schimba metoda dacă ambele sunt disponibile. Dacă schimbi metoda în **Semnează** sau în **Browser**, alegerea se aplică în ambele locuri.
+
+Pentru a schimba cardul marcat **Implicit**, deschide **Carduri salvate** în secțiunea **Semnare**. Alege un card cu certificat de semnare înregistrat și apasă **Setează implicit**.
+
+În **Setări → Ștampilă**, activează **Arată ștampila la semnarea pe site-uri** pentru a alege poziția ștampilei când un site cere semnarea unui PDF compatibil. Semnarea pe site-uri folosește întotdeauna motivul standard.
+
+<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Carduri salvate în secțiunea Semnare pentru a alege cardul implicit.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ro/saved-cards.png" alt="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." caption="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide cardul din Carduri salvate pentru a găsi opțiunea Uită cardul.", "x": 28, "y": 35}]} />
 
 ### Citește un card și salvează fotografia
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Poți adăuga cardul și citind fotografia și datele sale. Pentru această citire nu ai nevoie de PIN-ul de semnare.
+După o semnare reușită, cardul apare în **Setări → Semnare → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Poți adăuga cardul și citind fotografia și datele sale. Pentru această citire nu ai nevoie de PIN-ul de semnare.
 
 1. În **Carduri salvate**, apasă **Citește cardul** sau **+**. Alege **NFC** sau **Cititor de carduri**.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
@@ -157,7 +165,7 @@ Când treci la altă aplicație, eSemnBun păstrează în memorie valorile intro
 
 ### Setează PIN-ul pe acest iPhone
 
-Salvarea PIN-ului este opțională. Pentru un card de semnare deja înregistrat, deschide **Setări → Carduri salvate**, alege cardul și apasă **Setează PIN-ul**. Nu ai nevoie de fotografie pentru a gestiona PIN-ul sau a semna.
+Salvarea PIN-ului este opțională. Pentru un card de semnare deja înregistrat, deschide **Setări → Semnare → Carduri salvate**, alege cardul și apasă **Setează PIN-ul**. Nu ai nevoie de fotografie pentru a gestiona PIN-ul sau a semna.
 
 Introdu de două ori PIN-ul de semnare pe care îl folosești deja (4–8 cifre). Aplicația îl salvează în Portchei doar pe acest iPhone. **PIN-ul de pe cip rămâne neschimbat.** Poți folosi PIN-ul salvat atât prin NFC, cât și cu un cititor de carduri. Cardul îl verifică doar când semnezi.
 
@@ -192,6 +200,8 @@ Pentru căutare, activează Găsește documentele semnate în Siri și Spotlight
 În portret sunt folosite file compacte. Rotește telefonul sau extinde dispozitivul/fereastra acceptată pentru mai mult spațiu la card și fișiere. Derulează pentru opțiuni și verificarea PIN când tastatura reduce spațiul. Postura și rotația depind de iOS; o postură pliabilă nu este identică automat cu un telefon în peisaj.
 
 ## Cere ajutor fără a trimite secrete
+
+În **Semnează**, apasă **Cum funcționează** și derulează până la secțiunea **Probleme cu cardul?** pentru a vedea soluțiile.
 
 Fără cititor: verifică firul, adaptorul și alimentarea. Cititor gol: reintrodu cardul și așteaptă. Eroare repetată a cardului: oprește operația înainte de reconectare. PIN blocat: contactează furnizorul oficial. Pentru [asistență](/support), include versiunile aplicației/iOS, modelele cititorului și adaptorului și pașii cu un exemplu fictiv. Nu trimite PIN-ul, date private de identitate sau documente confidențiale.
 

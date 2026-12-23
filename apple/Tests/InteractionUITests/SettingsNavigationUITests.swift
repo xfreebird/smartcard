@@ -3,15 +3,27 @@ import XCTest
 
 @MainActor
 final class SettingsNavigationUITests: XCTestCase {
-    func testSettingsCombinesCardsPINsAndPreferencesInBothOrientations() {
+    override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func launch(tab: String = "sign", scenario: String = "ready", language: String = "en",
+                        files: Bool = false) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
             "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_SHARED_PINS": "1",
+            "MSIGN_DEMO_TAB": tab, "MSIGN_DEMO_SCENARIO": scenario,
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.settings.\(UUID())"]
-        app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-appTheme", "light"]
+        if files { app.launchEnvironment["MSIGN_DEMO_FILES"] = "fixture-single" }
+        app.launchArguments = ["-appLanguage", language, "-AppleLanguages", "(\(language))",
+                               "-appTheme", "light", "-bridgeEnabled", "NO"]
         app.launch()
+        return app
+    }
+
+    func testSettingsCombinesCardsPINsAndPreferencesInBothOrientations() {
+        let app = launch()
         defer { XCUIDevice.shared.orientation = .portrait }
         XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 20))
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
@@ -29,38 +41,39 @@ final class SettingsNavigationUITests: XCTestCase {
                                     min(400, app.buttons["sign.pickFiles"].frame.width) - 12)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
         selectTab("Settings", in: app)
-        let cards = app.buttons["settings.card"]
+        let method = app.buttons["settings.signingMethod"]
+        assertSelection("Card reader", in: method)
         capture(app, "settings-top")
         XCTAssertTrue(app.switches["settings.demoMode"].isHittable || app.descendants(matching: .any)["settings.demoMode"].isHittable)
         reveal(app.buttons["card.savedPINs"], in: app)
         capture(app, "settings-portrait")
         XCTAssertFalse(app.buttons["signing.method"].exists)
-        app.buttons["settings.help"].tapWhenReady()
+        let help = app.buttons["settings.help"]
+        reveal(help, in: app)
+        help.tapWhenReady()
         XCTAssertTrue(app.descendants(matching: .any)["settings.help.page"].waitForPresence(timeout: 5))
-        closeSheet(app, returningTo: app.buttons["card.savedPINs"])
+        closeSheet(app, returningTo: help)
+        if !app.buttons["card.savedPINs"].isHittable { app.swipeDown() }
         app.buttons["card.savedPINs"].tapWhenReady()
         let cardID = "14" + String(repeating: "0", count: 38)
         app.buttons["savedCard.identity." + cardID].tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete." + cardID].waitForPresence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         app.navigationBars.buttons.firstMatch.tapWhenReady()
-        XCTAssertTrue(cards.waitForPresence(timeout: 5))
+        XCTAssertTrue(method.waitForPresence(timeout: 5))
         capture(app, "settings-after-pin-dismissal")
-        reveal(cards, in: app)
+        for _ in 0..<3 where !method.isHittable { app.swipeDown() }
         capture(app, "settings-returned")
-        cards.tapWhenReady()
-        app.selectSigningMethod("reader")
-        XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].waitForPresence(timeout: 5))
-        capture(app, "settings-reader-cards")
-        app.buttons["card.details"].tapWhenReady()
-        XCTAssertTrue(app.descendants(matching: .any)["card.pin.status"].waitForPresence(timeout: 5))
-        capture(app, "card-details-modal")
-        closeSheet(app, returningTo: app.buttons["signing.method"])
-        closeSheet(app, returningTo: cards)
+        app.selectSettingsSigningMethod("nfc")
+        selectTab("Sign", in: app)
+        assertSelection("NFC", in: app.buttons["signing.method"])
+        selectTab("Settings", in: app)
+        app.selectSettingsSigningMethod("reader")
         XCUIDevice.shared.orientation = .landscapeLeft
         Thread.sleep(forTimeInterval: 3)
-        reveal(cards, in: app)
+        reveal(method, in: app)
         capture(app, "settings-landscape")
         selectTab("Sign", in: app)
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
@@ -76,31 +89,132 @@ final class SettingsNavigationUITests: XCTestCase {
         app.buttons["documents.protectFiles"].tapWhenReady()
         XCTAssertTrue(app.buttons["protect.chooseFile"].waitForPresence(timeout: 5))
         capture(app, "documents-direct-protection")
-        XCUIDevice.shared.orientation = .portrait
-        app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
-            "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.browser-authentication",
-            "MSIGN_DEMO_CARDS": "1", "MSIGN_DEMO_SCENARIO": "browser-authentication", "MSIGN_DEMO_TAB": "settings"]
-        app.launchArguments = ["-appTheme", "light", "-appLanguage", "ro", "-AppleLanguages", "(ro)", "-bridgeEnabled", "NO"]
-        app.launch()
-        let authentication = app.buttons["settings.browserAuthentication"]
-        XCTAssertTrue(authentication.waitForPresence(timeout: 15))
-        reveal(authentication, in: app)
+    }
+
+    func testDiagnosticsIncludesUSBTokensJustBeforeAbout() {
+        let app = launch(tab: "settings", language: "ro")
+        XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        let about = app.buttons["settings.about"]
+        for _ in 0..<5 where !about.isHittable { app.swipeUp() }
+        XCTAssertTrue(about.isHittable)
+        let tokens = app.switches["settings.experimentalTokens"]
+        let log = app.switches["settings.diagnosticLog"]
+        XCTAssertTrue(tokens.exists)
+        XCTAssertTrue(log.exists)
+        XCTAssertLessThan(tokens.frame.midY, log.frame.midY)
+        XCTAssertLessThan(log.frame.midY, about.frame.midY)
+        capture(app, "settings-diagnostics-ro")
+    }
+
+    func testDefaultCardIsSharedBySavedCardsAndSigning() {
+        let app = launch(files: true)
+        let picker = app.buttons["signing.nfc.card"]
+        XCTAssertTrue(picker.waitForPresence(timeout: 15))
+        assertSelection("Popescu Ion", in: picker)
+        selectTab("Settings", in: app)
+        let saved = app.buttons["card.savedPINs"]
+        reveal(saved, in: app)
+        saved.tapWhenReady()
+        let first = "14" + String(repeating: "0", count: 38)
+        let second = "75" + String(repeating: "0", count: 38)
+        app.buttons["savedCard.identity." + second].tapWhenReady()
+        let makeDefault = app.buttons["savedCard.makeDefault." + second]
+        makeDefault.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["savedCard.default." + second].waitForPresence(timeout: 5))
+        XCTAssertFalse(makeDefault.exists)
+        capture(app, "saved-card-default")
+        app.navigationBars.buttons.firstMatch.tapWhenReady()
+        app.buttons["savedCard.identity." + first].tapWhenReady()
+        XCTAssertTrue(app.buttons["savedCard.makeDefault." + first].waitForPresence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tapWhenReady()
+        app.navigationBars.buttons.firstMatch.tapWhenReady()
+        selectTab("Sign", in: app)
+        assertSelection("Mîndru Ștefan", in: picker)
+        app.selectSigningMethod("reader")
+        assertSelection("Mîndru Ștefan", in: app.buttons["signing.reader.cards"])
+    }
+
+    func testBrowserUsesSettingsMethodAndUpdatesSigning() {
+        let app = launch(tab: "settings", scenario: "browser-authentication", language: "ro", files: true)
+        XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        app.selectSettingsSigningMethod("reader")
+        selectTab("Browser", in: app)
+        let authentication = app.buttons["browser.authentication"]
+        assertSelection("Cititor de carduri", in: authentication)
         authentication.tapWhenReady()
         app.buttons["NFC"].firstMatch.tapWhenReady()
+        let second = "75" + String(repeating: "0", count: 38)
+        app.buttons["browser.nfc.identity." + second].tapWhenReady()
         app.buttons["Gata"].firstMatch.tapWhenReady()
-        XCTAssertTrue(authentication.waitForPresence(timeout: 5))
-        XCTAssertTrue(authentication.label.contains("NFC"), authentication.label)
-        capture(app, "settings-browser-authentication-selection")
+        assertSelection("NFC", in: authentication)
+        capture(app, "browser-authentication-selection")
+        selectTab("Semnează", in: app)
+        assertSelection("NFC", in: app.buttons["signing.method"])
+        assertSelection("Mîndru Ștefan", in: app.buttons["signing.nfc.card"])
+    }
+
+    func testStampSettingsSurviveRelaunch() {
+        let app = launch(tab: "settings")
+        var picture: XCUIElement { app.buttons["stamp.picture"] }
+        var reason: XCUIElement { app.buttons["reason.kind"] }
+        var line: XCUIElement { app.switches["stamp.appLine"] }
+        var browser: XCUIElement { app.switches["stamp.browser"] }
+        XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        reveal(app.descendants(matching: .any)["stamp.sample"], in: app)
+        reveal(picture, in: app)
+        assertSelection("Coat of arms of Moldova", in: picture)
+        picture.tapWhenReady()
+        XCTAssertTrue(app.buttons["stamp.picture.choose"].waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons["stamp.picture.photo"].exists)
+        app.buttons["No picture"].tapWhenReady()
+        assertSelection("No picture", in: picture)
+        reveal(reason, in: app)
+        reason.tapWhenReady()
+        app.buttons["Approved"].tapWhenReady()
+        assertSelection("Approved", in: reason)
+        reveal(line, in: app)
+        waitForValue("1", on: line)
+        tapSwitch(line)
+        waitForValue("0", on: line)
+        reveal(browser, in: app)
+        waitForValue("0", on: browser)
+        tapSwitch(browser)
+        waitForValue("1", on: browser)
+        capture(app, "settings-stamp-preferences")
+
+        // Reuse the same isolated defaults suite to check the saved choices.
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        reveal(picture, in: app)
+        assertSelection("No picture", in: picture)
+        reveal(reason, in: app)
+        assertSelection("Approved", in: reason)
+        reveal(line, in: app)
+        waitForValue("0", on: line)
+        reveal(browser, in: app)
+        waitForValue("1", on: browser)
     }
 
     private func selectTab(_ title: String, in app: XCUIApplication) {
         app.selectMainTab(title)
     }
 
+    private func assertSelection(_ text: String, in control: XCUIElement) {
+        let selected = NSPredicate { _, _ in
+            control.exists && (control.label.contains(text) || (control.value as? String)?.contains(text) == true)
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: nil)], timeout: 5),
+                       .completed, "Expected \(text) in \(control)")
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<4 {
-            if element.isHittable { return }
-            app.swipeUp()
+            // A SwiftUI row can be hittable while the switch on its right
+            // is under the floating tab bar. Expose the entire control.
+            if element.isHittable && element.frame.maxY < app.frame.maxY - 100 { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.70))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(element.isHittable, app.debugDescription)
     }
@@ -116,7 +230,9 @@ final class SettingsNavigationUITests: XCTestCase {
     }
 
     private func capture(_ app: XCUIApplication, _ name: String) {
-        let image = XCTAttachment(screenshot: app.screenshot())
+        // The app snapshot can keep portrait bounds after rotating the simulator.
+        let image = XCTAttachment(screenshot: app.frame.width > app.frame.height
+                                  ? XCUIScreen.main.screenshot() : app.screenshot())
         image.name = name; image.lifetime = .keepAlways; add(image)
         print("MSIGN_UI_CAPTURE " + name)
         Thread.sleep(forTimeInterval: 1)

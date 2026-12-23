@@ -20,6 +20,8 @@ Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.
 
 În secțiunea **Semnare**, alege **Cititor de carduri** sau **Telefon** lângă **Carduri și cititoare**. Deschide **Carduri și cititoare** pentru a folosi același selector și a verifica starea conexiunii. Dacă alegi **Telefon** fără să ai încă un telefon asociat, fereastra se deschide automat pentru a putea conecta unul.
 
+În **Setări → Ștampilă** poți activa și **Arată ștampila la semnarea pe site-uri**. Semnarea pe site-uri folosește motivul standard.
+
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
 <GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Alege limba interfeței." steps={[{"text": "Alege limba interfeței.", "x": 87, "y": 61}, {"text": "Alege aspectul aplicației.", "x": 88, "y": 69}, {"text": "Poți activa descoperirea documentelor semnate în Siri și Spotlight.", "x": 86, "y": 85}]} />

@@ -11,6 +11,10 @@ struct SettingsView: View {
                 .tag(SettingsSelection.Tab.general)
             MacSavedCardsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle") }
                 .tag(SettingsSelection.Tab.pins)
+            Form { StampSettings() }
+                .formStyle(.grouped)
+                .tabItem { Label(L10n.text(.settings_stamp), systemImage: "seal") }
+                .tag(SettingsSelection.Tab.stamp)
             BridgeSettings().tabItem { Label(L10n.text(.ui_browser_connection), systemImage: "globe") }
                 .tag(SettingsSelection.Tab.browser)
             AboutContent().tabItem { Label(L10n.text(.about_app_title), systemImage: "info.circle") }
@@ -57,9 +61,6 @@ private struct GeneralSettings: View {
                 }
                 PhoneSignerSettingsRow()
             }
-            SignatureReasonSettings()
-            ExperimentalTokenSettings()
-            DiagnosticsSettings(showsReport: $showsDeviceReport)
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")
@@ -101,6 +102,7 @@ private struct GeneralSettings: View {
                     .accessibilityIdentifier("settings.automation")
             }
             #endif
+            DiagnosticsSettings(showsReport: $showsDeviceReport)
         }
         .formStyle(.grouped)
         .deviceReportSheet(isPresented: $showsDeviceReport)
@@ -165,7 +167,6 @@ private struct BridgeNameNotice: View {
 }
 
 private struct BridgeSettings: View {
-    @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var browserStamps = false
     @AppStorage("legacyDesktopClientEnabled", store: AppPreferencesStore.defaults) private var legacyDesktop = false
     @Environment(AppModel.self) private var model
     #if !APP_STORE
@@ -179,8 +180,6 @@ private struct BridgeSettings: View {
         @Bindable var model = model
         Form {
             Toggle(L10n.text(.ui_respond_to_signing_requests_from_the_browser), isOn: $model.bridgeEnabled)
-            Toggle(L10n.text(.stamp_browser), isOn: $browserStamps)
-            Text(L10n.text(.stamp_batch_hint)).font(.caption).foregroundStyle(.secondary)
             if model.bridgeState == .portBusy {
                 #if !APP_STORE
                 Text(L10n.text(vendorListening ? .ui_the_ports_are_in_use_by_moldsign_desktop_suite_java_quit_it_to_use_this_application : .vendor_other_conflict))

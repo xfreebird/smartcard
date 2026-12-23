@@ -17,6 +17,7 @@ struct DiagnosticsSettings: View {
 
     var body: some View {
         Section {
+            ExperimentalTokenSettings()
             // The switch shows what is so: a log whose file could not be created is off, with the reason below.
             Toggle(L10n.text(.diag_log), isOn: Binding(get: { enabled }, set: { value in
                 startFailed = !AppDiagnostics.setEnabled(value)

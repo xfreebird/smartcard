@@ -18,15 +18,21 @@ Manage language, appearance, saved PINs, startup and updates.
 
 In **Settings**, Demo mode uses fictional data and produces no valid signatures. Turn it off to read your own card.
 
-Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
+Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links.
 
-<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 29, "y": 34}]} />
+In **Settings → Signing**, the icon beside **Default method** shows what’s selected. Waves mean **NFC** and a card means **Card reader**. Tap the row to switch if both are available. Changing the method in **Sign** or **Browser** updates both.
+
+To change the card marked **Default**, open **Saved cards** under **Signing**. Select a card with a registered signing certificate and tap **Set as default**.
+
+In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason.
+
+<GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Saved cards under Signing to choose your default card.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 80, "y": 30}]} />
 
 ### Read a card and save its photo
 
-Signing successfully adds the card to **Settings → Saved cards** even if you leave the PIN unsaved. You can also add the card by reading its photo and details. This read requires no signing PIN.
+Signing successfully adds the card to **Settings → Signing → Saved cards** even if you leave the PIN unsaved. You can also add the card by reading its photo and details. This read requires no signing PIN.
 
 1. In **Saved cards**, tap **Read card** or **+**. Choose **NFC** or **Card reader**.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
@@ -39,7 +45,7 @@ When you switch apps, eSemnBun keeps the fields you entered or scanned and the p
 
 ### Save the signing PIN
 
-Saving the PIN is optional. For a registered signing card, open **Settings → Saved cards**, select the card and tap **Save PIN**. You don’t need a photo to manage the PIN or sign.
+Saving the PIN is optional. For a registered signing card, open **Settings → Signing → Saved cards**, select the card and tap **Save PIN**. You don’t need a photo to manage the PIN or sign.
 
 Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it only on this iPhone for use with both NFC and a card reader. The card checks the PIN only when you sign.
 

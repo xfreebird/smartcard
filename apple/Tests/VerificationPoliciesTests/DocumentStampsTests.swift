@@ -329,6 +329,46 @@ final class StampLookStoreTests: XCTestCase {
         XCTAssertEqual(store.pictureFile, picture)
     }
 
+    func testLegacySVGAndNewImagesShareOnePreferenceAcrossAppAndWebsite() throws {
+        defaults.set("svg", forKey: "stampEmblem")
+        defaults.set(picture, forKey: "stampEmblemSVG")
+        XCTAssertEqual(store.customPicture, .svg(picture))
+        XCTAssertEqual(store.emblem, .svg(picture))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(suite + ".png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        try png.write(to: url)
+        let imported = try XCTUnwrap(StampPictureImport.picture(at: url, svg: false))
+        guard case .raster = imported else { return XCTFail("Expected a PNG") }
+        store.emblem = imported
+        XCTAssertNil(store.pictureFile)
+        let restored = StampLookStore(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        var document = PDFStampPlacement()
+        restored.apply(to: &document)
+        XCTAssertEqual(document.emblem, imported)
+        XCTAssertEqual(restored.requestStamp.emblem, imported)
+        restored.emblem = .none
+        XCTAssertEqual(restored.customPicture, imported)
+        restored.removeCustomPicture()
+        XCTAssertNil(restored.customPicture)
+        XCTAssertEqual(restored.emblem, PDFStampEmblem.none)
+        restored.emblem = imported
+        restored.removeCustomPicture()
+        XCTAssertEqual(restored.requestStamp.emblem, .coatOfArms)
+    }
+
+    func testPictureImportBoundsAndRejectsUnsupportedData() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(suite + ".svg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try picture.write(to: url)
+        XCTAssertEqual(StampPictureImport.picture(at: url, svg: true), .svg(picture))
+        XCTAssertNil(StampPictureImport.picture(at: url, svg: false))
+        try Data(repeating: 0, count: PDFStampEmblem.maximumRasterBytes + 1).write(to: url)
+        XCTAssertNil(StampPictureImport.picture(at: url, svg: true))
+        XCTAssertNil(StampPictureImport.picture(at: url, svg: false))
+        XCTAssertNil(StampPictureImport.picture(at: url.deletingLastPathComponent(), svg: false))
+    }
+
     /// What the person changes in the editor of a request is a choice like any other.
     func testChoicesMadeForARequestAreUsedAndRemembered() {
         var own = PDFStampPlacement()

@@ -50,11 +50,11 @@ final class ScreenshotReviewUITests: XCTestCase {
          Scenario(name: "documents-details-unavailable", tab: "documents", fixture: "documents-details-unavailable"),
          Scenario(name: "history-empty", tab: "documents", fixture: "history-empty"),
          Scenario(name: "history-populated", tab: "documents", fixture: "history-populated"),
-         Scenario(name: "card-ready", tab: "card"),
-         Scenario(name: "card-multiple", tab: "card", fixture: "multiple"),
+         Scenario(name: "card-ready", tab: "sign", action: "reader"),
+         Scenario(name: "card-multiple", tab: "sign", fixture: "multiple", action: "reader"),
          Scenario(name: "browser-empty", tab: "browser"),
-         Scenario(name: "settings", tab: "card", action: "settings"),
-         Scenario(name: "about", tab: "card", action: "about"),
+         Scenario(name: "settings", tab: "settings", action: "settings"),
+         Scenario(name: "about", tab: "settings", action: "about"),
          Scenario(name: "documents-preview", tab: "documents", fixture: "documents-details-valid", action: "preview")]
     }
 
@@ -99,7 +99,7 @@ final class ScreenshotReviewUITests: XCTestCase {
         } + [
             Scenario(name: "verify-certificate-content", tab: "verify", fixture: "verify-valid", action: "certificate-content"),
             Scenario(name: "verify-technical-content", tab: "verify", fixture: "verify-valid", action: "technical-content"),
-            Scenario(name: "card-certificate-content", tab: "card", action: "card-content")])
+            Scenario(name: "card-certificate-content", tab: "sign", action: "card-content")])
     }
 
     private func capture(_ scenarios: [Scenario], requireKeyboard: Bool = false, syntheticPIN: Bool = false) throws {
@@ -115,10 +115,9 @@ final class ScreenshotReviewUITests: XCTestCase {
                 XCUIDevice.shared.orientation = .portrait
                 let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
                 app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
-                    "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.capture.review", "MSIGN_DEMO_CARDS": scenario.fixture == "multiple" ? "3" : "1",
+                    "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.capture.review.\(UUID())", "MSIGN_DEMO_CARDS": scenario.fixture == "multiple" ? "3" : "1",
                     "MSIGN_DEMO_SCENARIO": scenario.fixture, "MSIGN_DEMO_TAB": scenario.tab,
                     "MSIGN_DEMO_FILES": scenario.files ? "fixture" : ":"]
-                if ["settings", "about"].contains(scenario.action) { app.launchEnvironment["MSIGN_CAPTURE_SHEET"] = "settings" }
                 if scenario.action == "stamp" {
                     app.launchEnvironment["MSIGN_QA_STAMP_PREVIEW"] = "1"
                     app.launchEnvironment["MSIGN_DEMO_FILES"] = "fixture-single"
@@ -136,15 +135,22 @@ final class ScreenshotReviewUITests: XCTestCase {
                         app.terminate(); continue
                     }
                 }
-                if scenario.action == "about" {
-                    _ = app.buttons["Gata"].waitForExistence(timeout: 10)
-                    let about = app.buttons["Despre eSemnBun"]
-                    for _ in 0..<4 where !about.exists { app.swipeUp() }
-                    guard about.waitForExistence(timeout: 5) else {
-                        print("MSIGN_CAPTURE_SKIP \(deviceName)|\(scenario.name)|\(theme)|about-route-unavailable")
-                        app.terminate(); continue
+                if scenario.action == "reader" || scenario.action == "card-content" {
+                    app.selectSigningMethod("reader")
+                    XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].waitForPresence(timeout: 10))
+                    if scenario.action == "card-content" {
+                        app.openCardDetailsFromGuide()
+                        XCTAssertTrue(app.descendants(matching: .any)["card.pin.status"].waitForPresence(timeout: 5))
                     }
-                    about.tap()
+                }
+                if scenario.tab == "settings" {
+                    XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 10))
+                }
+                if scenario.action == "about" {
+                    let about = app.buttons["settings.about"]
+                    for _ in 0..<6 where !about.isHittable { app.swipeUp() }
+                    about.tapWhenReady()
+                    XCTAssertTrue(app.buttons["settings.sheet.done"].waitForPresence(timeout: 5))
                 }
                 if scenario.action == "preview" {
                     let preview = app.buttons["Previzualizare"]

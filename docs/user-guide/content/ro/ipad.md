@@ -20,9 +20,9 @@ Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **C
 
 ## Alege identitatea care va semna
 
-Deschide **Setări → Carduri și cititoare** pentru a consulta un card conectat. În **Semnează**, apasă butonul de informații pentru a verifica ce card ai selectat. Poți consulta alt card în **Setări → Carduri salvate** fără a schimba cardul ales pentru semnare.
+Dacă pe ecranul **Semnează** apare un card, verifică numele titularului înainte de a semna. Pentru a vedea dacă ai salvat PIN-ul sau pentru a consulta certificatul de semnătură, deschide **Setări → Semnare → Carduri salvate** și apasă pe un card înregistrat. Poți consulta un alt card fără a schimba cardul ales pentru semnare.
 
-<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Consultă identitatea selectată înainte de semnare." steps={[{"text": "Consultă identitatea selectată înainte de semnare.", "x": 15, "y": 25}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Setări → Semnare → Carduri salvate pentru a verifica dacă ai salvat PIN-ul și a consulta certificatul cardului.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 38, "y": 19}]} />
 
@@ -43,6 +43,8 @@ Deschide Semnează și alege fișiere din Fișiere sau dintr-un furnizor cloud. 
 Deschide opțiunile unui PDF și alege Adaugă/Editează ștampila. Ștampila vizibilă este opțională; dovada semnării rămâne semnătura criptografică. Evită acoperirea textului existent.
 
 Textul ștampilei urmează limba aleasă în aplicație (română, engleză sau rusă).
+
+În **Setări → Ștampilă**, alege motivul semnării PDF-urilor în aplicație și dacă vrei să apară rândul „Semnat cu eSemnBun”. Poți folosi stema Republicii Moldova, alege **Fără imagine** sau selecta un fișier SVG, PNG ori JPEG din Fișiere. Poți alege o imagine și din Poze.
 
 <GuideScreenshot src="/img/guide/ipad/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Trage ștampila pentru mutare și colțurile pentru redimensionare.", "x": 42, "y": 55}, {"text": "Alege pagina și modul Oprit, O pagină sau Toate paginile.", "x": 25, "y": 70}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 79, "y": 26}]} />
 
@@ -112,6 +114,8 @@ Deschide Documente și selectează un element salvat. Fereastra detaliilor folos
 
 Deschide **Browser** și alege **În aplicație** sau **Alături de aplicație**. Apasă un site din **Favorite**, de exemplu MPass, sau introdu adresa în bara de sus. Apasă numele site-ului pentru a edita adresa completă. Metoda de semnare apare lângă Marcaje. Pentru semnare în browserul extern, lasă eSemnBun vizibilă alături.
 
+Apasă indicatorul de lângă Marcaje pentru a verifica cititorul și a alege un card conectat. Alegerea se aplică și în **Semnează**.
+
 <GuideScreenshot src="/img/guide/ipad/ro/browser.png" alt="Favoritele, câmpul de adresă și metoda de semnare pe iPad." steps={[{"x": 62, "y": 24, "text": "Apasă MPass în Favorite pentru a deschide site-ul."}, {"x": 42, "y": 10, "text": "Apasă câmpul de adresă pentru a deschide alt site."}, {"x": 82, "y": 10, "text": "Verifică metoda de semnare. Apasă indicatorul dacă metoda necesită atenție."}, {"x": 95, "y": 10, "text": "Deschide Marcaje pentru a adăuga sau edita un site salvat."}]} />
 
 Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
@@ -120,15 +124,21 @@ Pe pagina deschisă, **Marcaje → Salvează această pagină** completează tit
 
 În **Setări**, modul demonstrativ folosește date fictive și nu produce semnături valide. Dezactivează-l pentru a citi propriul card.
 
-Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență. Activează ștampila PDF din browser dacă vrei o marcă vizibilă pentru solicitările acceptate.
+Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență.
 
-<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Carduri și cititoare în Setări" steps={[{"text": "Carduri și cititoare în Setări", "x": 15, "y": 25}]} />
+În **Setări → Semnare**, pictograma unui card de lângă **Metodă implicită** arată că iPad-ul folosește un cititor de carduri. **Semnează** și **Browser** folosesc același card.
+
+Pentru a schimba cardul marcat **Implicit**, deschide **Carduri salvate** în secțiunea **Semnare**. Alege un card cu certificat de semnare înregistrat și apasă **Setează implicit**.
+
+În **Setări → Ștampilă**, activează **Arată ștampila la semnarea pe site-uri** pentru a alege poziția ștampilei când un site cere semnarea unui PDF compatibil. Semnarea pe site-uri folosește întotdeauna motivul standard.
+
+<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Carduri salvate în secțiunea Semnare pentru a alege cardul implicit.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." caption="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide cardul din Carduri salvate pentru a găsi opțiunea Uită cardul.", "x": 79, "y": 38}]} />
 
 ### Citește un card și salvează fotografia
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Ține cardul la îndemână când îi citești fotografia prima dată. Nu ai nevoie de PIN-ul de semnare.
+După o semnare reușită, cardul apare în **Setări → Semnare → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Ține cardul la îndemână când îi citești fotografia prima dată. Nu ai nevoie de PIN-ul de semnare.
 
 1. În **Carduri salvate**, apasă **Citește cardul** sau butonul plus. Conectează un cititor compatibil și introdu cardul.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
@@ -137,7 +147,7 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 
 ### Gestionează un card salvat
 
-În **Carduri salvate**, apasă pe cardul dorit. Dacă numele coincid, verifică identificatorul cardului. La **PIN pentru semnare** vezi dacă PIN-ul este salvat. Dacă apare **Certificat de semnătură**, extinde această secțiune pentru a verifica data expirării.
+În **Carduri salvate**, apasă pe cardul dorit. Dacă numele coincid, verifică identificatorul cardului. Rândul **PIN** arată dacă ai salvat PIN-ul. Dacă apare **Certificat de semnătură**, extinde această secțiune pentru a verifica data expirării.
 
 La **Fotografie și date**, apasă **Citește cardul** dacă nu ai salvat încă o copie. Dacă ai o copie, apasă **Deblochează** și autentifică-te pe dispozitiv pentru a o deschide fără cardul fizic. Dacă ai deblocat deja copia, apasă **Vezi**.
 
@@ -164,6 +174,8 @@ Pentru căutare, activează Găsește documentele semnate în Siri și Spotlight
 Ghidul folosește capturi iPad native, nu imagini de telefon mărite. Aspectul urmează lățimea ferestrei. Într-o fereastră largă, cardul și comenzile fișierelor pot rămâne vizibile împreună; într-una îngustă, navigarea devine compactă. Deschide Fișiere alături de eSemnBun și alege sau trage documentele unde sistemul permite. Mărește fereastra ori derulează dacă o comandă este ascunsă. Păstrează aplicația activă pentru cererile web. Capturile arată fereastra portret nativă, nu verificarea tuturor gesturilor de multitasking.
 
 ## Cere ajutor fără a trimite secrete
+
+În **Semnează**, apasă **Cum funcționează** și derulează până la secțiunea **Probleme cu cardul?** pentru a vedea soluțiile.
 
 Fără cititor: verifică firul, adaptorul și alimentarea. Cititor gol: reintrodu cardul și așteaptă. Eroare repetată a cardului: oprește operația înainte de reconectare. PIN blocat: contactează furnizorul oficial. Pentru [asistență](/support), include versiunile aplicației/iOS, modelele cititorului și adaptorului și pașii cu un exemplu fictiv. Nu trimite PIN-ul, date private de identitate sau documente confidențiale.
 

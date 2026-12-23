@@ -18,15 +18,21 @@ Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.
 
 În **Setări**, modul demonstrativ folosește date fictive și nu produce semnături valide. Dezactivează-l pentru a citi propriul card.
 
-Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență. Activează ștampila PDF din browser dacă vrei o marcă vizibilă pentru solicitările acceptate.
+Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență.
 
-<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Carduri și cititoare în Setări" steps={[{"text": "Carduri și cititoare în Setări", "x": 29, "y": 34}]} />
+În **Setări → Semnare**, pictograma de lângă **Metodă implicită** arată ce ai ales. Undele indică **NFC**, iar cardul indică **Cititor de carduri**. Apasă pe rând pentru a schimba metoda dacă ambele sunt disponibile. Dacă schimbi metoda în **Semnează** sau în **Browser**, alegerea se aplică în ambele locuri.
+
+Pentru a schimba cardul marcat **Implicit**, deschide **Carduri salvate** în secțiunea **Semnare**. Alege un card cu certificat de semnare înregistrat și apasă **Setează implicit**.
+
+În **Setări → Ștampilă**, activează **Arată ștampila la semnarea pe site-uri** pentru a alege poziția ștampilei când un site cere semnarea unui PDF compatibil. Semnarea pe site-uri folosește întotdeauna motivul standard.
+
+<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Carduri salvate în secțiunea Semnare pentru a alege cardul implicit.", "x": 29, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ro/saved-cards.png" alt="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." caption="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide cardul din Carduri salvate pentru a găsi opțiunea Uită cardul.", "x": 28, "y": 35}]} />
 
 ### Citește un card și salvează fotografia
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Poți adăuga cardul și citind fotografia și datele sale. Pentru această citire nu ai nevoie de PIN-ul de semnare.
+După o semnare reușită, cardul apare în **Setări → Semnare → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Poți adăuga cardul și citind fotografia și datele sale. Pentru această citire nu ai nevoie de PIN-ul de semnare.
 
 1. În **Carduri salvate**, apasă **Citește cardul** sau **+**. Alege **NFC** sau **Cititor de carduri**.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
@@ -39,7 +45,7 @@ Când treci la altă aplicație, eSemnBun păstrează în memorie valorile intro
 
 ### Setează PIN-ul pe acest iPhone
 
-Salvarea PIN-ului este opțională. Pentru un card de semnare deja înregistrat, deschide **Setări → Carduri salvate**, alege cardul și apasă **Setează PIN-ul**. Nu ai nevoie de fotografie pentru a gestiona PIN-ul sau a semna.
+Salvarea PIN-ului este opțională. Pentru un card de semnare deja înregistrat, deschide **Setări → Semnare → Carduri salvate**, alege cardul și apasă **Setează PIN-ul**. Nu ai nevoie de fotografie pentru a gestiona PIN-ul sau a semna.
 
 Introdu de două ori PIN-ul de semnare pe care îl folosești deja (4–8 cifre). Aplicația îl salvează în Portchei doar pe acest iPhone. **PIN-ul de pe cip rămâne neschimbat.** Poți folosi PIN-ul salvat atât prin NFC, cât și cu un cititor de carduri. Cardul îl verifică doar când semnezi.
 

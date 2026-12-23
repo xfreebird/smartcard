@@ -150,6 +150,35 @@ struct NFCGuideView: View {
     }
 }
 
+struct CardHelpSection: View {
+    @Environment(AppModel.self) private var model
+    let usesReader: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L10n.text(.ui_card_problems))
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("signing.help.cardProblems")
+            CardTroubleshooting(usesReader: usesReader)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.signingCertificate != nil {
+                NavigationLink {
+                    CardScreen(detailsOnly: true)
+                } label: {
+                    Label(L10n.text(.card_details_title), systemImage: "person.text.rectangle")
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.brand)
+                .accessibilityIdentifier("help.cardDetails")
+            }
+        }
+    }
+}
+
 struct NFCGuideContent: View {
     var body: some View {
             ScrollView {
@@ -160,6 +189,8 @@ struct NFCGuideContent: View {
                     step(3, .nfc_guide_tap, .nfc_guide_tap_ios)
                     Label(L10n.text(.nfc_guide_result), systemImage: "checkmark.circle")
                         .font(.subheadline).foregroundStyle(.secondary)
+                    Divider()
+                    CardHelpSection(usesReader: false)
                 }.padding(24).frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
             }

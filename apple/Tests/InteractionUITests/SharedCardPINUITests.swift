@@ -6,15 +6,14 @@ final class SharedCardPINUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     func testForgettingCardAlsoRemovesReaderPINAndNFCCardSelection() {
-        let app = launch(cards: "2")
-        app.selectMainTab("Settings")
-        app.buttons["settings.card"].tapWhenReady()
-        let choice = app.buttons["signing.method"]
-        XCTAssertTrue(choice.waitForPresence(timeout: 10))
+        // The fixture registers two cards. Leave only the first attached so the
+        // reader PIN check still targets it after the remaining card becomes default.
+        let app = launch(cards: "1")
         app.selectSigningMethod("reader")
         app.selectSigningMethod("nfc")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "signing.nfc.card").firstMatch.label.contains("Popescu Ion"))
-        app.buttons["card.details"].tapWhenReady()
+        let details = app.buttons["sign.cardDetails"]
+        details.tapWhenReady()
         let status = app.descendants(matching: .any).matching(identifier: "card.pin.status").firstMatch
         reveal(status, in: app)
         XCTAssertTrue(status.label.contains("PIN is saved"))
@@ -22,28 +21,29 @@ final class SharedCardPINUITests: XCTestCase {
         app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         let picker = app.buttons["signing.nfc.card"]
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
-        XCTAssertTrue(picker.label.contains("The card you tap"))
+        XCTAssertTrue(picker.label.contains("Mîndru Ștefan"))
         picker.tapWhenReady()
         let first = "14" + String(repeating: "0", count: 38)
         let second = "75" + String(repeating: "0", count: 38)
         XCTAssertFalse(app.buttons["signing.nfc.identity.\(first)"].exists)
         XCTAssertTrue(app.buttons["signing.nfc.identity.\(second)"].exists)
         app.buttons["signing.nfc.anotherCard"].tapWhenReady()
+        XCTAssertTrue(picker.label.contains("The card you tap"))
 
         // The USB card remains physically usable. Explicitly choose it again without saving a PIN.
         app.selectSigningMethod("reader")
-        app.buttons["card.details"].tapWhenReady()
+        details.tapWhenReady()
         reveal(status, in: app)
         XCTAssertTrue(status.label.contains("PIN is not saved"))
         XCTAssertFalse(app.buttons["card.pin.delete"].exists)
         app.buttons["card.useWithNFC"].tapWhenReady()
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
         XCTAssertTrue(picker.label.contains("Popescu Ion"))
-        app.buttons["card.details"].tapWhenReady()
+        details.tapWhenReady()
         app.buttons["card.pin.delete"].tapWhenReady()
         app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
-        XCTAssertTrue(picker.label.contains("The card you tap"))
+        XCTAssertTrue(picker.label.contains("Mîndru Ștefan"))
     }
 
     func testAnotherNFCCardDoesNotBorrowConnectedCardsPIN() {
@@ -113,7 +113,7 @@ final class SharedCardPINUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
-            "MSIGN_DEMO_CARDS": cards, "MSIGN_DEMO_FILES": "fixture", "MSIGN_DEMO_SHARED_PINS": "1",
+            "MSIGN_DEMO_CARDS": cards, "MSIGN_DEMO_FILES": "fixture-single", "MSIGN_DEMO_SHARED_PINS": "1",
             "MSIGN_DEMO_SCENARIO": "ready", "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.shared-pins.\(UUID())"]
         app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-bridgeEnabled", "NO", "-mainSection", "sign"]
         app.launch()

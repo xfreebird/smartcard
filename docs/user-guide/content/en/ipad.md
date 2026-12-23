@@ -20,9 +20,9 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 ## Choose the identity that will sign
 
-Open **Settings → Cards and readers** to inspect a connected card. In **Sign**, tap the information button to check the current card. Opening a different entry in **Settings → Saved cards** lets you review it without changing the signer.
+If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Signing → Saved cards** and tap a registered card. Viewing a card keeps your signing selection unchanged.
 
-<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 15, "y": 25}]} />
+<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Settings → Signing → Saved cards to check a registered card’s PIN status and certificate.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/en/batch-current.png" alt="Review the selected document before tapping Continue." steps={[{"text": "Review the selected document before tapping Continue.", "x": 38, "y": 19}]} />
 
@@ -43,6 +43,8 @@ Open Sign and choose files from Files or a cloud provider. Download cloud-only d
 Open a queued PDF’s options and choose Add/Edit stamp. A visible stamp is optional artwork; the cryptographic signature remains the actual signing proof. Position the stamp away from existing text.
 
 Stamp text follows the selected app language (Romanian, English or Russian).
+
+In **Settings → Stamp**, choose the reason for PDFs you sign in the app and whether to show the “Signed with eSemnBun” line. Use the coat of arms of Moldova, choose **No picture** or select a custom SVG, PNG or JPEG from Files. You can also pick an image from Photos.
 
 <GuideScreenshot src="/img/guide/ipad/en/stamp.png" alt="Drag the stamp to move it; drag its corner handles to resize it." steps={[{"text": "Drag the stamp to move it; drag its corner handles to resize it.", "x": 42, "y": 55}, {"text": "Select the page and choose Off, One page or All pages.", "x": 25, "y": 70}, {"text": "Optionally apply the placement to all queued PDFs, then choose Apply.", "x": 79, "y": 26}]} />
 
@@ -112,6 +114,8 @@ In Documents, switch to History, choose Clear list and confirm. Clearing history
 
 Open **Browser** and choose **In app** or **Alongside app**. Tap a site in **Favorites**, including MPass, or enter its address in the top toolbar. Tap the site name to edit its full address. The signing method appears beside Bookmarks. Keep eSemnBun visible when signing alongside another browser.
 
+Tap the indicator beside Bookmarks to check the reader and choose a connected card. This choice also applies in **Sign**.
+
 <GuideScreenshot src="/img/guide/ipad/en/browser.png" alt="Favorites, the address field and signing status on iPad." steps={[{"x": 62, "y": 24, "text": "Tap MPass in Favorites to open the site."}, {"x": 42, "y": 10, "text": "Tap the address field to open another website."}, {"x": 82, "y": 10, "text": "Check the active signing method. Tap the indicator if it needs attention."}, {"x": 95, "y": 10, "text": "Open Bookmarks to add or edit a saved site."}]} />
 
 On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
@@ -120,15 +124,21 @@ On an open page, **Bookmarks → Save this page** fills in its title and address
 
 In **Settings**, Demo mode uses fictional data and produces no valid signatures. Turn it off to read your own card.
 
-Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
+Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links.
 
-<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 15, "y": 25}]} />
+In **Settings → Signing**, the card icon beside **Default method** shows that iPad uses a **Card reader**. **Sign** and **Browser** share the same card selection.
+
+To change the card marked **Default**, open **Saved cards** under **Signing**. Select a card with a registered signing certificate and tap **Set as default**.
+
+In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason.
+
+<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Card settings in an earlier version of eSemnBun." caption="Card settings in an earlier version of eSemnBun." steps={[{"text": "In the current app, open Saved cards under Signing to choose your default card.", "x": 15, "y": 25}]} />
 
 <GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 78, "y": 38}]} />
 
 ### Read a card and save its photo
 
-A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
+A successful signature adds the card to **Settings → Signing → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
 
 1. In **Saved cards**, tap **Read card** or the plus button. Connect a compatible card reader and insert your card.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
@@ -137,7 +147,7 @@ A successful signature adds the card to **Settings → Saved cards**, even if yo
 
 ### Manage a saved card
 
-Open **Saved cards** and tap the card you want. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
+Open **Saved cards** and tap the card you want. If two names match, check the card reference. The **PIN** row shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 
@@ -164,6 +174,8 @@ For document search, enable Find signed documents in Siri and Spotlight in Setti
 This guide uses native iPad captures, not enlarged phone screenshots. The layout follows available window width. In a wider window, keep the card and file controls visible together; in a narrow window, expect compact navigation. Use Files beside eSemnBun to locate documents and choose or drag them where the system permits. If a split window hides controls, enlarge it or scroll before signing. Keep the app active for a website request. The captures below show the native portrait window; they do not establish that every multitasking gesture has been exercised.
 
 ## Get help without sharing secrets
+
+In **Sign**, tap **How it works** and scroll to **Card problems?** for troubleshooting steps.
 
 For no reader, check the cable, adapter and power. For an empty reader, reinsert the card and wait. For a repeated card error, stop the operation before reconnecting. For a locked PIN, contact the official card provider. When requesting [support](/support), include app/iOS versions, reader and adapter models and reproduction steps with a fictional sample. Never send your PIN, private identity details or confidential documents.
 

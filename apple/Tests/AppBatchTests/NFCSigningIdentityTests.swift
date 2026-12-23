@@ -2,6 +2,19 @@ import XCTest
 @testable import AppBatch
 
 final class NFCSigningIdentityTests: XCTestCase {
+    func testForgettingDefaultThenAnotherCardFollowsSoleRemainingCardUnlessExplicitlyOptedOut() {
+        var choice = NFCCardChoice<String>.selected("A")
+        choice.forgotCard(selected: true, hasRemainingCards: true, wasDefault: true)
+        XCTAssertNil(choice.resolved(defaultCard: nil))
+        choice.forgotCard(selected: false, hasRemainingCards: true)
+        XCTAssertEqual(choice.resolved(defaultCard: "C"), "C")
+
+        choice = .another
+        choice.forgotCard(selected: false, hasRemainingCards: true, wasDefault: true)
+        choice.forgotCard(selected: false, hasRemainingCards: true)
+        XCTAssertNil(choice.resolved(defaultCard: "C"))
+    }
+
     func testEmptyMethodSwitchStillUsesFirstSavedCardAndForgettingLastAllowsNewDefault() {
         var choice = NFCCardChoice<String>.automatic
         choice.switchFromReader(nil)

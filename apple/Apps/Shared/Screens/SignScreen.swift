@@ -103,18 +103,15 @@ struct SignScreen: View {
         .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         // Keep the workspace height stable on short and landscape displays.
         .navigationBarTitleDisplayMode(.inline)
-        // An empty reader has no info button. Keep the same top inset as a ready card.
-        .toolbar(.visible, for: .navigationBar)
+        .toolbar(model.signItems.isEmpty ? .hidden : .visible, for: .navigationBar)
         .toolbar {
-            if model.signingMethod == .nfc || model.signingCertificate != nil {
+            if !model.signItems.isEmpty, model.signingCertificate != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    let photo = model.signingCertificate == nil && !model.demoMode && model.signItems.isEmpty
-                    Button { presentedSetting = photo ? .identity : .details } label: {
+                    Button { presentedSetting = .details } label: {
                         Image(systemName: "info.circle")
                     }
-                    .accessibilityLabel(L10n.text(photo ? .identity_title : .card_details_title))
+                    .accessibilityLabel(L10n.text(.card_details_title))
                     .accessibilityIdentifier("sign.cardDetails")
-                    .disabled(!photo && model.signingCertificate == nil)
                 }
             }
         }

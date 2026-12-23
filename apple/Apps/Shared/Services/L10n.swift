@@ -586,6 +586,16 @@ enum L10n {
         case guided_next_reader
         case guided_method_caption
         case guided_reader_swipe
+        case signing_default_method
+        case signing_shared_hint
+        case signing_default_card
+        case signing_default_badge
+        case signing_make_default
+        case signing_default_failed
+        case settings_stamp
+        case stamp_picture_remove
+        case stamp_sample
+        case stamp_sample_signer
         case settings_signing
         case settings_card_reader
         case browser_nfc_read

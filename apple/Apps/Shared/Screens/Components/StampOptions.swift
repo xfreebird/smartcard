@@ -1,6 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import MoldSignKit
+#if os(iOS)
+import CoreTransferable
+import PhotosUI
+#endif
 
 /// The last choices for the signature's reason and the stamp's look, in the app's preferences
 /// (`StampLookStore` holds the rules).
@@ -13,8 +17,8 @@ enum StampPreferences {
         set { store.reason = newValue }
     }
 
-    /// The SVG file chosen last, kept so that the choice survives the next stamp.
-    static var pictureFile: Data? { store.pictureFile }
+    static var customPicture: PDFStampEmblem? { store.customPicture }
+    static func removeCustomPicture() { store.removeCustomPicture() }
 
     static var emblem: PDFStampEmblem {
         get { store.emblem }
@@ -32,7 +36,12 @@ enum StampPreferences {
     /// The stamp a website's request starts with: the last picture and app line, no reason of its own.
     static var requestStamp: PDFStampPlacement { store.requestStamp }
 
-    static func remember(_ placement: PDFStampPlacement) { store.remember(placement) }
+    static let editorDidApply = Notification.Name("StampPreferences.editorDidApply")
+
+    static func remember(_ placement: PDFStampPlacement) {
+        store.remember(placement)
+        NotificationCenter.default.post(name: editorDidApply, object: nil)
+    }
 }
 
 /// Standard, Approved, Endorsed, or the person's own words.
@@ -76,58 +85,132 @@ struct SignatureReasonPicker: View {
     }
 }
 
-/// The coat of arms, nothing, or an SVG file of the person's own.
+#if os(iOS)
+/// The system picker grants access to the single selected photo.
+private struct StampPhoto: Transferable {
+    let emblem: PDFStampEmblem
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { item in
+            guard let image = StampPictureImport.picture(at: item.file, svg: false) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return StampPhoto(emblem: image)
+        }
+    }
+}
+#endif
+
+/// Used by Settings and the per-document editor. Only Settings can delete the saved image.
 struct StampPicturePicker: View {
     @Binding var emblem: PDFStampEmblem
+    var inSettings = false
     @State private var choosing = false
+    @State private var file: URL?
     @State private var refused = false
+    #if os(iOS)
+    @State private var choosingPhoto = false
+    @State private var photo: PhotosPickerItem?
+    #endif
 
-    private var kind: Binding<Int> {
-        Binding(get: {
-            switch emblem {
-            case .coatOfArms: return 0
-            case .none: return 1
-            case .svg: return 2
-            }
-        }, set: { value in
+    private var title: L10n.Key {
+        switch emblem {
+        case .coatOfArms: return .stamp_picture_arms
+        case .none: return .stamp_picture_none
+        case .svg, .raster: return .stamp_picture_file
+        }
+    }
+
+    private func option(_ value: PDFStampEmblem, _ name: L10n.Key) -> some View {
+        Button {
             refused = false
-            switch value {
-            case 1: emblem = .none
-            case 2:
-                if let saved = StampPreferences.pictureFile, PDFStampEmblem.canUse(svg: saved) { emblem = .svg(saved) }
-                else { choosing = true }
-            default: emblem = .coatOfArms
-            }
-        })
+            emblem = value
+        } label: {
+            if emblem == value { Label(L10n.text(name), systemImage: "checkmark") }
+            else { Text(L10n.text(name)) }
+        }
     }
 
     var body: some View {
-        Picker(L10n.text(.stamp_picture), selection: kind) {
-            Text(L10n.text(.stamp_picture_arms)).tag(0)
-            Text(L10n.text(.stamp_picture_none)).tag(1)
-            Text(L10n.text(.stamp_picture_file)).tag(2)
-        }
-        .accessibilityIdentifier("stamp.picture")
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.svg]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            // The size is checked before the file is read into memory.
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
-            guard size <= 512 * 1024, let data = try? Data(contentsOf: url), PDFStampEmblem.canUse(svg: data) else {
-                refused = true
-                return
+        LabeledContent(L10n.text(.stamp_picture)) {
+            Menu {
+                option(.coatOfArms, .stamp_picture_arms)
+                option(.none, .stamp_picture_none)
+                if let saved = StampPreferences.customPicture {
+                    option(saved, .stamp_picture_file)
+                }
+                Divider()
+                Button { choosing = true } label: {
+                    Label(L10n.text(.stamp_picture_choose), systemImage: "folder")
+                }.accessibilityIdentifier("stamp.picture.choose")
+                #if os(iOS)
+                Button { choosingPhoto = true } label: {
+                    Label(L10n.text(.identity_choose), systemImage: "photo")
+                }.accessibilityIdentifier("stamp.picture.photo")
+                #endif
+                if inSettings, StampPreferences.customPicture != nil {
+                    Divider()
+                    Button(role: .destructive) {
+                        StampPreferences.removeCustomPicture()
+                        emblem = StampPreferences.emblem
+                        refused = false
+                    } label: {
+                        Label(L10n.text(.stamp_picture_remove), systemImage: "trash")
+                    }.accessibilityIdentifier("stamp.picture.remove")
+                }
+            } label: {
+                #if os(iOS)
+                HStack(spacing: 6) {
+                    Text(L10n.text(title)).multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
+                }
+                #else
+                Text(L10n.text(title))
+                #endif
             }
-            refused = false
-            emblem = .svg(data)
+            .accessibilityIdentifier("stamp.picture")
+            .accessibilityLabel(L10n.text(.stamp_picture))
+            .accessibilityValue(L10n.text(title))
+            .disabled(file != nil)
+            #if os(iOS)
+            .disabled(photo != nil)
+            #endif
         }
-        if case .svg = emblem {
-            Button(L10n.text(.stamp_picture_choose)) { choosing = true }.accessibilityIdentifier("stamp.picture.choose")
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.svg, .png, .jpeg]) { result in
+            switch result {
+            case .success(let url): file = url
+            case .failure(let error): refused = (error as? CocoaError)?.code != .userCancelled
+            }
         }
+        .task(id: file) {
+            guard let file else { return }
+            let image = await Task.detached(priority: .userInitiated) {
+                StampPictureImport.picture(at: file, svg: file.pathExtension.lowercased() == "svg")
+            }.value
+            guard !Task.isCancelled, self.file == file else { return }
+            accept(image)
+            self.file = nil
+        }
+        #if os(iOS)
+        .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images,
+                      preferredItemEncoding: .compatible)
+        .task(id: photo) {
+            guard let photo else { return }
+            let imported = try? await photo.loadTransferable(type: StampPhoto.self)
+            guard !Task.isCancelled, self.photo == photo else { return }
+            accept(imported?.emblem)
+            self.photo = nil
+        }
+        #endif
         if refused {
             Text(L10n.text(.stamp_picture_invalid)).font(.footnote).foregroundStyle(.red)
                 .accessibilityIdentifier("stamp.picture.refused")
         }
+    }
+
+    private func accept(_ image: PDFStampEmblem?) {
+        refused = image == nil
+        if let image { emblem = image }
     }
 }
 
@@ -146,18 +229,81 @@ struct StampLookOptions: View {
     }
 }
 
-/// The reason for signatures made without opening the stamp editor (Settings).
-struct SignatureReasonSettings: View {
+/// Settings uses the same artwork and preferences as the PDF editor. No card or document is needed.
+struct StampSettings: View {
+    @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var website = false
+    @AppStorage("appLanguage", store: AppPreferencesStore.defaults) private var language = "system"
     @State private var reason = StampPreferences.reason
+    @State private var emblem = StampPreferences.emblem
+    @State private var showsAppName = StampPreferences.showsAppName
+    @State private var artwork: Image?
+
+    private var sample: PDFStampPlacement {
+        var stamp = PDFStampPlacement()
+        stamp.emblem = emblem
+        stamp.showsAppName = showsAppName
+        stamp.reason = reason
+        stamp.language = PDFStampLanguage(localeIdentifier: language == "system" ? (Locale.preferredLanguages.first ?? "ro") : language)
+        return stamp
+    }
+
+    private var preview: some View {
+        let stamp = sample
+        let signer = L10n.text(.stamp_sample_signer)
+        return Color.white.aspectRatio(2.5, contentMode: .fit)
+            .overlay { artwork?.resizable().scaledToFit() }
+            .frame(maxWidth: 270)
+            .padding(12)
+            .background(.white, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.16)))
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.text(.stamp_sample))
+            .accessibilityIdentifier("stamp.sample")
+            .task(id: StampPreview.key(stamp, holder: signer)) {
+                let result = await Task.detached(priority: .userInitiated) {
+                    StampPreview.bitmap(stamp, holder: signer)
+                }.value
+                guard !Task.isCancelled else { return }
+                artwork = result.map { Image(decorative: $0.image, scale: 4) }
+            }
+    }
 
     var body: some View {
         Section {
-            SignatureReasonPicker(reason: Binding(get: { reason }, set: { reason = $0; StampPreferences.reason = $0 }))
+            preview
+            StampPicturePicker(emblem: Binding(get: { emblem }, set: {
+                emblem = $0
+                StampPreferences.emblem = $0
+            }), inSettings: true)
+            SignatureReasonPicker(reason: Binding(get: { reason }, set: {
+                reason = $0
+                StampPreferences.reason = $0
+            }))
+            Toggle(L10n.text(.stamp_app_line), isOn: Binding(get: { showsAppName }, set: {
+                showsAppName = $0
+                StampPreferences.showsAppName = $0
+            })).accessibilityIdentifier("stamp.appLine")
+            Toggle(L10n.text(.stamp_browser), isOn: $website)
+                .accessibilityIdentifier("stamp.browser")
         } header: {
-            Text(L10n.text(.reason_setting))
+            #if os(iOS)
+            Text(L10n.text(.settings_stamp))
+            #endif
         } footer: {
-            Text(L10n.text(.reason_setting_detail)).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.text(.reason_setting_detail))
+                if website { Text(L10n.text(.stamp_batch_hint)) }
+            }.font(.caption).foregroundStyle(.secondary)
         }
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: StampPreferences.editorDidApply)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        reason = StampPreferences.reason
+        emblem = StampPreferences.emblem
+        showsAppName = StampPreferences.showsAppName
     }
 }
 
@@ -169,6 +315,7 @@ enum StampPreview {
         switch placement.emblem {
         case .coatOfArms: picture = "arms"
         case .none: picture = "none"
+        case .raster(let data): picture = "png\(data.count)-\(data.hashValue)"
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
         return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",

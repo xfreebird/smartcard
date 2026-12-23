@@ -208,6 +208,38 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertEqual(secondState.verifyAttempts, 2)
     }
 
+    func testWebsitePINWithoutCertificateUsesOnlyTheCardApprovedByTheHost() throws {
+        let port = 28774
+        let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28775)
+        let first = card!, second = SimulatedCardState()
+        let other = try TestIdentity(commonName: "SECOND SIGNER")
+        let approved = other.certDER.sha1().hexString.lowercased()
+        SigningService.shared.readersWithCards = { ["First", "Second"] }
+        SigningService.shared.transportFactory = { reader in
+            reader == "Second" ? SimulatedCosmoXCard(state: second, identity: other)
+                               : SimulatedCosmoXCard(state: first)
+        }
+        server.authorize = { request in
+            XCTAssertNil(request.certificateSHA1)
+            XCTAssertTrue(request.pinIncluded)
+            return .allow(pin: nil, certificateSHA1: approved)
+        }
+        let reported = expectation(description: "approved card identified on failure")
+        server.onSignResult = { request, error in
+            XCTAssertEqual(request.certificateSHA1, approved)
+            guard case CardError.wrongPIN? = error else { return XCTFail("Expected a simulated rejection") }
+            reported.fulfill()
+        }
+        try server.start()
+        defer { server.stop() }
+        let body = Data(#"{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","pin":"9999"}"#.utf8)
+        let result = try get(try location(try post("/sign/data", body, port: port)), port: port)
+        wait(for: [reported], timeout: 10)
+        XCTAssertTrue(result.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(first.verifyAttempts, 0)
+        XCTAssertEqual(second.verifyAttempts, 1)
+    }
+
     func testWrongPINFromTheBrowserIsTriedOnceAndReported() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28496, httpsPort: 28497)
         server.onLocalCardSigned = { _ in XCTFail("a rejected PIN must not register the card") }

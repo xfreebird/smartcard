@@ -49,8 +49,20 @@ struct SavedCardIdentityStore {
     private let legacyKey = "savedPINCardCertificates"
     private let key = "registeredCardCertificates.v2"
     private let nfcDefaultKey = "defaultNFCCard.v1"
+    // Keep the previous iOS browser choice across upgrades. Sign and Browser now share it.
+    private let methodKey = "browserAuthenticationNFC"
 
     init(defaults: UserDefaults) { self.defaults = defaults }
+
+    func prefersNFC(available: Bool, demo: Bool) -> Bool {
+        available && (demo || (defaults.object(forKey: methodKey) as? Bool ?? true))
+    }
+
+    func saveSigningMethod(nfc: Bool, available: Bool, demo: Bool) {
+        // A device with no choice must not erase the owner's preference.
+        guard available, !demo else { return }
+        defaults.set(nfc, forKey: methodKey)
+    }
 
     /// Legacy metadata could outlive its protected item. Let the caller promote
     /// a validated entry with remember(_:) and retry on any later launch if the
@@ -92,6 +104,13 @@ struct SavedCardIdentityStore {
 
     func isRegistered(_ certificate: Data) -> Bool {
         !certificate.isEmpty && (records(for: key)?[Self.account(for: certificate)] as? Data) == certificate
+    }
+
+    func setDefaultSigningCard(_ certificate: Data) -> Bool {
+        guard isRegistered(certificate) else { return false }
+        let account = Self.account(for: certificate)
+        defaults.set(account, forKey: nfcDefaultKey)
+        return defaults.string(forKey: nfcDefaultKey) == account
     }
 
     /// Called after a new registration or a complete restore, never halfway through

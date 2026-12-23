@@ -30,6 +30,8 @@ Open a queued PDF’s options and choose Add/Edit stamp. A visible stamp is opti
 
 Stamp text follows the selected app language (Romanian, English or Russian).
 
+In **Settings → Stamp**, choose the reason for PDFs you sign in the app and whether to show the “Signed with eSemnBun” line. Use the coat of arms of Moldova, choose **No picture** or select a custom SVG, PNG or JPEG from Files. You can also pick an image from Photos.
+
 <GuideScreenshot src="/img/guide/ipad/en/stamp.png" alt="Drag the stamp to move it; drag its corner handles to resize it." steps={[{"text": "Drag the stamp to move it; drag its corner handles to resize it.", "x": 42, "y": 55}, {"text": "Select the page and choose Off, One page or All pages.", "x": 25, "y": 70}, {"text": "Optionally apply the placement to all queued PDFs, then choose Apply.", "x": 79, "y": 26}]} />
 
 ## Review the request and authorize signing

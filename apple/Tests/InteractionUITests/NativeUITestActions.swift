@@ -119,6 +119,22 @@ extension XCUIElement {
 
 #if os(iOS)
 @MainActor
+extension XCTestCase {
+    func waitForValue(_ value: String, on element: XCUIElement) {
+        let expected = NSPredicate(format: "value == %@", value)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: element)], timeout: 10), .completed)
+    }
+
+    func tapSwitch(_ element: XCUIElement) {
+        guard element.waitUntilReady() else { return }
+        // SwiftUI exposes the entire row. Target the thumb in its current position.
+        let inset: CGFloat = element.value as? String == "1" ? 35 : 65
+        element.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -inset, dy: 0)).tap()
+    }
+}
+
+@MainActor
 extension XCUIApplication {
     func selectMainTab(_ title: String) {
         // iPad switches from tab buttons to sidebar cells in wide layouts.
@@ -149,6 +165,25 @@ extension XCUIApplication {
     func selectSigningMethod(_ method: String) {
         buttons["signing.method"].tapWhenReady()
         buttons["signing.method." + method].tapWhenReady()
+    }
+
+    func openCardDetailsFromGuide() {
+        XCTAssertFalse(buttons["sign.cardDetails"].exists)
+        buttons["signing.nfc.help"].tapWhenReady()
+        let details = buttons["help.cardDetails"]
+        for _ in 0..<3 where !details.isHittable { swipeUp() }
+        XCTAssertTrue(staticTexts["signing.help.cardProblems"].exists)
+        details.tapWhenReady()
+    }
+
+    func selectSettingsSigningMethod(_ method: String) {
+        let picker = buttons["settings.signingMethod"]
+        for _ in 0..<3 where !picker.isHittable { swipeUp() }
+        picker.tapWhenReady()
+        // Native picker menus may expose the localized option label alone.
+        let labels = method == "reader" ? ["Card reader", "Cititor de carduri"] : ["NFC"]
+        buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
+                                     "settings.method." + method, labels)).firstMatch.tapWhenReady()
     }
 }
 #endif

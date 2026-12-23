@@ -91,6 +91,22 @@ struct StampEditing: Equatable {
     }
 }
 
+/// Import only the selected file. A document from Files may be accessible only inside its security scope.
+enum StampPictureImport {
+    static func picture(at url: URL, svg: Bool) -> PDFStampEmblem? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let limit = svg ? 512 * 1024 : PDFStampEmblem.maximumRasterBytes
+        guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              info.isRegularFile == true, let size = info.fileSize, (1...limit).contains(size),
+              let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: limit + 1), data.count == size else { return nil }
+        if svg { return PDFStampEmblem.canUse(svg: data) ? .svg(data) : nil }
+        return PDFStampEmblem.normalizedRaster(data).map(PDFStampEmblem.raster)
+    }
+}
+
 /// The last choices for the signature's reason and the stamp's look, in a preferences store. Preferences, not
 /// secrets. The app reads and writes them through `StampPreferences`, which gives this its own store.
 struct StampLookStore {
@@ -99,6 +115,7 @@ struct StampLookStore {
     private static let reasonKey = "signatureReason"
     private static let emblemKey = "stampEmblem"
     private static let emblemFileKey = "stampEmblemSVG"
+    private static let rasterKey = "stampEmblemPNG"
     private static let hidesAppLineKey = "stampHidesAppLine"
 
     /// Written into every PDF signature made in the app, with or without a stamp.
@@ -110,11 +127,23 @@ struct StampLookStore {
     /// The SVG file chosen last, kept so that the choice survives the next stamp.
     var pictureFile: Data? { defaults.data(forKey: Self.emblemFileKey) }
 
+    /// Keep one custom image available even when temporarily using another style.
+    var customPicture: PDFStampEmblem? {
+        if let png = defaults.data(forKey: Self.rasterKey) { return .raster(png) }
+        return pictureFile.map(PDFStampEmblem.svg)
+    }
+
+    func removeCustomPicture() {
+        if let customPicture, emblem == customPicture { emblem = .coatOfArms }
+        defaults.removeObject(forKey: Self.rasterKey)
+        defaults.removeObject(forKey: Self.emblemFileKey)
+    }
+
     var emblem: PDFStampEmblem {
         get {
             switch defaults.string(forKey: Self.emblemKey) {
             case "none": return .none
-            case "svg": return pictureFile.map { .svg($0) } ?? .coatOfArms
+            case "svg", "raster": return customPicture ?? .coatOfArms
             default: return .coatOfArms
             }
         }
@@ -123,8 +152,13 @@ struct StampLookStore {
             case .coatOfArms: defaults.set("coat-of-arms", forKey: Self.emblemKey)
             case .none: defaults.set("none", forKey: Self.emblemKey)
             case .svg(let data):
-                defaults.set("svg", forKey: Self.emblemKey)
                 defaults.set(data, forKey: Self.emblemFileKey)
+                defaults.removeObject(forKey: Self.rasterKey)
+                defaults.set("svg", forKey: Self.emblemKey)
+            case .raster(let png):
+                defaults.set(png, forKey: Self.rasterKey)
+                defaults.removeObject(forKey: Self.emblemFileKey)
+                defaults.set("raster", forKey: Self.emblemKey)
             }
         }
     }

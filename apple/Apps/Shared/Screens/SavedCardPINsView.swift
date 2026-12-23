@@ -27,7 +27,60 @@ private struct CardViewer: Identifiable {
     let id = UUID()
 }
 
-/// The list never reads protected values or changes the selected signing card.
+/// Use the same identity header in the list and in card details. Keep the
+/// holder readable when the name and the accessory need separate lines.
+private struct SavedCardHeading<Accessory: View>: View {
+    let name: String
+    let reference: String?
+    var summary: String? = nil
+    @ViewBuilder let accessory: () -> Accessory
+
+    private var identity: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name).font(.headline)
+            if let reference { Text(reference).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.text.rectangle")
+                .font(.title2).foregroundStyle(Theme.brand).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        identity.fixedSize(horizontal: true, vertical: true)
+                        Spacer(minLength: 0)
+                        accessory().fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        identity
+                        accessory()
+                    }
+                }
+                if let summary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.vertical, 4)
+    }
+}
+
+private struct DefaultCardBadge: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "checkmark").font(.caption2.bold())
+            Text(L10n.text(.signing_default_badge))
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Theme.brand)
+        .padding(.horizontal, 9).padding(.vertical, 5)
+        .background(Theme.brand.opacity(0.10), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.text(.signing_default_card))
+    }
+}
+
+/// Showing the list neither unlocks personal data nor changes the selected card.
 struct SavedCardPINsView: View {
     @Environment(AppModel.self) private var model
     @Environment(MobileIdentityPreview.self) private var preview
@@ -41,20 +94,19 @@ struct SavedCardPINsView: View {
                 Section {
                     ForEach(cards) { card in
                         let holder = certificates.first { $0.sha1Hex == card.id }?.holder ?? preview.holder(for: card)
+                        let isDefault = model.defaultSigningCertificate.map {
+                            $0.sha1Hex == card.id && (model.demoMode || $0.der == card.certificateDER)
+                        } ?? false
                         let ambiguous = holder != nil && (card.certificateDER == nil || certificates.contains {
                             $0.holder == holder && $0.sha1Hex != card.id
                         })
                         NavigationLink {
                             RegisteredMobileCardView(id: card.id)
                         } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(holder ?? card.reference).font(.headline)
-                                    if ambiguous { Text(card.reference).font(.caption).foregroundStyle(.secondary) }
-                                    Text(L10n.text(card.summary)).font(.subheadline).foregroundStyle(.secondary)
-                                }.padding(.vertical, 4)
-                            } icon: {
-                                Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand)
+                            SavedCardHeading(name: holder ?? card.reference,
+                                             reference: ambiguous ? card.reference : nil,
+                                             summary: L10n.text(card.summary)) {
+                                if isDefault { DefaultCardBadge() }
                             }
                         }
                         .accessibilityIdentifier("savedCard.identity.\(card.id)")
@@ -117,6 +169,7 @@ private struct RegisteredMobileCardView: View {
     @State private var removal: SavedCardRemoval?
     @State private var viewer: CardViewer?
     @State private var pinRequest: MobilePINRequest?
+    @State private var defaultFailed = false
 
     var body: some View {
         // Unlocking or linking a document can promote it to a certificate-backed
@@ -129,12 +182,29 @@ private struct RegisteredMobileCardView: View {
                 let certificate = (model.knownSigningCertificates + model.cards.compactMap(\.certificate))
                     .first { $0.sha1Hex == id }
                 Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(certificate?.holder ?? preview.holder(for: card) ?? L10n.text(.ui_identity_card)).font(.headline)
-                            Text(card.reference).font(.subheadline).foregroundStyle(.secondary)
-                        }.padding(.vertical, 4)
-                    } icon: { Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand) }
+                    SavedCardHeading(name: certificate?.holder ?? preview.holder(for: card) ?? L10n.text(.ui_identity_card),
+                                     reference: card.reference) {
+                        if let certificate, model.demoMode || certificate.der == card.certificateDER,
+                           model.knownSigningCertificates.contains(where: { $0.sha1Hex == id && $0.der == certificate.der }) {
+                            if model.isDefaultSigningCard(certificate) {
+                                DefaultCardBadge()
+                                    .accessibilityIdentifier("savedCard.default.\(id)")
+                            } else {
+                                Button {
+                                    defaultFailed = !model.setDefaultSigningCard(certificate)
+                                } label: {
+                                    Text(L10n.text(.signing_make_default))
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(Theme.brand)
+                                        .multilineTextAlignment(.leading)
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("savedCard.makeDefault.\(id)")
+                            }
+                        }
+                    }
                 }
                 Section {
                     if !model.demoMode {
@@ -198,6 +268,7 @@ private struct RegisteredMobileCardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .tint(Theme.brand)
         .disabled(!model.canChangeSigningMethod)
+        .alert(L10n.text(.signing_default_failed), isPresented: $defaultFailed) {}
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: { dismiss() }))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }

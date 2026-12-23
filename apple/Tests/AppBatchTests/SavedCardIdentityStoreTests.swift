@@ -12,6 +12,53 @@ final class SavedCardIdentityStoreTests: XCTestCase {
     }
     override func tearDown() { defaults.removePersistentDomain(forName: suite) }
 
+    func testSigningMethodRestoresBrowserPreferenceAndIgnoresDemoAndUnavailableFallback() {
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertTrue(store.prefersNFC(available: true, demo: false))
+        defaults.set(false, forKey: "browserAuthenticationNFC")
+        XCTAssertFalse(store.prefersNFC(available: true, demo: false))
+        XCTAssertTrue(store.prefersNFC(available: true, demo: true))
+        store.saveSigningMethod(nfc: true, available: true, demo: true)
+        XCTAssertFalse(store.prefersNFC(available: true, demo: false))
+        store.saveSigningMethod(nfc: true, available: true, demo: false)
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertFalse(restored.prefersNFC(available: false, demo: false))
+        restored.saveSigningMethod(nfc: false, available: false, demo: false)
+        XCTAssertTrue(restored.prefersNFC(available: true, demo: false))
+        restored.saveSigningMethod(nfc: false, available: true, demo: false)
+        XCTAssertFalse(store.prefersNFC(available: true, demo: false))
+    }
+
+    func testExplicitDefaultRequiresExactRegistrationAndSurvivesAdditionalCardsAndRelaunch() {
+        let first = Data([1]), second = Data([2]), third = Data([3])
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertTrue(store.remember(first))
+        let initial = store.defaultNFCAccount(among: [first])
+        XCTAssertFalse(store.setDefaultSigningCard(second))
+        XCTAssertEqual(store.defaultNFCAccount(among: [first]), initial)
+        XCTAssertTrue(store.remember(second))
+        XCTAssertTrue(store.setDefaultSigningCard(second))
+        XCTAssertTrue(store.remember(third))
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        let account = SavedCardIdentityStore.account(for: second)
+        XCTAssertEqual(restored.defaultNFCAccount(among: [third, first, second]), account)
+        defaults.set([account: third], forKey: "registeredCardCertificates.v2")
+        XCTAssertFalse(restored.setDefaultSigningCard(second))
+        XCTAssertNil(restored.defaultNFCAccount(among: [third, first, second]))
+    }
+
+    func testForgettingDefaultOnlyAdoptsAnUnambiguousRemainingCard() {
+        let first = Data([1]), second = Data([2]), third = Data([3])
+        let store = SavedCardIdentityStore(defaults: defaults)
+        for der in [first, second, third] { XCTAssertTrue(store.remember(der)) }
+        XCTAssertTrue(store.setDefaultSigningCard(third))
+        XCTAssertTrue(store.remove(account: SavedCardIdentityStore.account(for: third)))
+        XCTAssertNil(store.defaultNFCAccount(among: [second, first]))
+        XCTAssertTrue(store.setDefaultSigningCard(second))
+        XCTAssertTrue(store.remove(account: SavedCardIdentityStore.account(for: second)))
+        XCTAssertEqual(store.defaultNFCAccount(among: [first]), SavedCardIdentityStore.account(for: first))
+    }
+
     func testFirstRegistrationRemainsDefaultAcrossAdditionalCardsAndRelaunch() {
         let first = Data([1]), second = Data([2])
         let account = SavedCardIdentityStore.account(for: first)

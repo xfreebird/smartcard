@@ -87,6 +87,10 @@ public enum PDFStampEmblem: Sendable, Equatable {
     case none
     /// An SVG file chosen by the user (plain shapes and paths; see `SVGEmblem`).
     case svg(Data)
+    #if canImport(ImageIO) && canImport(CoreGraphics)
+    /// A PNG or JPEG logo. Use normalizedRaster(_:) before saving it in preferences.
+    case raster(Data)
+    #endif
 }
 
 /// Pages chosen as text, the way a print dialog takes them: "1, 3, 5-7". Page numbers start at 1 here and
@@ -409,13 +413,22 @@ enum StampPDF {
 
     static func num(_ n: Double) -> String { String(format: "%.5f", locale: Locale(identifier: "en_US_POSIX"), n) }
 
-    static func stream(_ data: Data, extra: String = "") -> String {
+    static func stream(_ data: Data, extra: String = "", filter: String = "/ASCIIHexDecode") -> String {
         let hex = data.hexString + ">"
-        return "<< /Length \(hex.utf8.count) /Filter /ASCIIHexDecode \(extra) >>\nstream\n\(hex)\nendstream"
+        return "<< /Length \(hex.utf8.count) /Filter \(filter) \(extra) >>\nstream\n\(hex)\nendstream"
     }
 
     /// The stamp is drawn in a box of 240 x 96 units. With an emblem the text keeps to the left of it.
     static let emblemArea = (x: 174.0, y: 12.0, width: 64.0, height: 82.0)
+
+    /// PDF forms have their own coordinate space. Image XObjects paint a unit square.
+    private static func drawEmblem(width: Double, height: Double, unitSquare: Bool) -> String {
+        let area = emblemArea
+        let scale = min(area.width / width, area.height / height)
+        let x = area.x + (area.width - width * scale) / 2, y = area.y + (area.height - height * scale) / 2
+        let sx = unitSquare ? width * scale : scale, sy = unitSquare ? height * scale : scale
+        return "q \(num(sx)) 0 0 \(num(sy)) \(num(x)) \(num(y)) cm /E Do Q\n"
+    }
 
     /// The stamp's drawing (240 × 96): its content stream, the resources it names, and the objects behind
     /// them (font, emblem). `allocate` hands out object numbers.
@@ -427,7 +440,7 @@ enum StampPDF {
         }
         let lines = placement.language.lines(holder: holder, date: date, reason: reason, showsAppName: placement.showsAppName)
         // Widths in thousandths of a unit at size 1: the room each line has.
-        let room = emblem == nil ? (line: 228000.0, boxed: 164000.0, box: 174.0) : (line: 168000.0, boxed: 158000.0, box: 168.0)
+        let room = placement.emblem == .none ? (line: 228000.0, boxed: 164000.0, box: 174.0) : (line: 168000.0, boxed: 158000.0, box: 168.0)
         var used: [Int: (UInt32, Int)] = [:]; var content = "q 0.65 G 0.5 w 0.5 10 \(num(room.box)) 21 re S 0 g\n"
         for (index, line) in lines.enumerated() {
             var hex = ""; var width = 0
@@ -444,13 +457,19 @@ enum StampPDF {
         var chunks: [(Int, String)] = []
         if let emblem {
             let object = try allocate()
-            let area = emblemArea
-            let scale = min(area.width / emblem.width, area.height / emblem.height)
-            let x = area.x + (area.width - emblem.width * scale) / 2, y = area.y + (area.height - emblem.height * scale) / 2
-            content += "q \(num(scale)) 0 0 \(num(scale)) \(num(x)) \(num(y)) cm /E Do Q\n"
+            content += drawEmblem(width: emblem.width, height: emblem.height, unitSquare: false)
             resources += " /XObject << /E \(object) 0 R >>"
             chunks.append((object, "<< /Type /XObject /Subtype /Form /BBox [0 0 \(num(emblem.width)) \(num(emblem.height))] /Length \(emblem.content.utf8.count) >>\nstream\n\(emblem.content)\nendstream"))
         }
+        #if canImport(ImageIO) && canImport(CoreGraphics)
+        if case .raster(let data) = placement.emblem {
+            guard let image = RasterEmblem(data) else { throw CardError.signFailed(PDFSigningFailure.emblem) }
+            let object = try allocate()
+            content += drawEmblem(width: Double(image.width), height: Double(image.height), unitSquare: true)
+            resources += " /XObject << /E \(object) 0 R >>"
+            chunks += try image.objects(number: object, allocate: allocate)
+        }
+        #endif
         content += "Q"
         let mappings = used.sorted { $0.key < $1.key }.map { gid, value in
             let utf16 = String(UnicodeScalar(value.0)!).utf16.map { String(format: "%04X", $0) }.joined()

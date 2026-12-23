@@ -18,8 +18,10 @@ enum NFCCardChoice<Card> {
         self = .selected(card)
     }
 
-    mutating func forgotCard(selected: Bool, hasRemainingCards: Bool) {
-        if !hasRemainingCards { self = .automatic }
+    mutating func forgotCard(selected: Bool, hasRemainingCards: Bool, wasDefault: Bool = false) {
+        // Dropping the default can leave several candidates, then just one.
+        // Inherit that last card unless the user chose "Use another card".
+        if !hasRemainingCards || (selected && wasDefault) { self = .automatic }
         else if selected { self = .another }
     }
 }
