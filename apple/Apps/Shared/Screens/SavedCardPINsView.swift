@@ -10,14 +10,22 @@ struct SavedCardPINsView: View {
 
     var body: some View {
         let accounts = model.savedPINAccounts
-        let otherCards = model.knownSigningCertificates.filter { !accounts.contains($0.sha1Hex) }
+        let known = model.knownSigningCertificates.map(\.sha1Hex)
+        #if os(macOS)
+        let previews = model.savedPreviewAccounts
+        let access = model.savedAccessAccounts
+        // A preview-only card may be disconnected, with no public certificate saved.
+        let otherCards = Set(known + previews + access).subtracting(accounts).sorted()
+        #else
+        let otherCards = known.filter { !accounts.contains($0) }
+        #endif
         Form {
             Section {
                 if accounts.isEmpty {
                     Text(L10n.text(.ui_no_saved_pins)).foregroundStyle(.secondary)
                 }
                 ForEach(accounts, id: \.self) { account in
-                    accountRow(account, holder: model.knownSigningCertificates.first { $0.sha1Hex == account }?.holder)
+                    accountRow(account)
                 }
                 #if os(macOS)
                 if !accounts.isEmpty {
@@ -36,13 +44,25 @@ struct SavedCardPINsView: View {
                 #endif
             }
             #if os(macOS)
-            if !model.savedAccessAccounts.isEmpty {
-                Section(L10n.text(.identity_access_heading)) {
-                    ForEach(model.savedAccessAccounts, id: \.self) { account in
+            if !previews.isEmpty {
+                Section(L10n.text(.identity_preview_heading)) {
+                    ForEach(previews, id: \.self) { account in
                         HStack {
-                            let holder = model.knownSigningCertificates.first { $0.sha1Hex == account }?.holder
-                            Text(holder ?? L10n.text(.ui_identity_card))
-                            Text(String(account.suffix(8))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            accountLabel(account)
+                            Spacer()
+                            Button(L10n.text(.identity_preview_delete), role: .destructive) {
+                                removalFailed = !model.forgetIdentityPreview(certID: account)
+                            }
+                            .accessibilityIdentifier("savedPreview.delete.\(account)")
+                        }
+                    }
+                }
+            }
+            if !access.isEmpty {
+                Section(L10n.text(.identity_access_heading)) {
+                    ForEach(access, id: \.self) { account in
+                        HStack {
+                            accountLabel(account)
                             Spacer()
                             Button(L10n.text(.identity_access_forget), role: .destructive) {
                                 removalFailed = !model.forgetIdentityAccess(certID: account)
@@ -54,8 +74,8 @@ struct SavedCardPINsView: View {
             #endif
             if !otherCards.isEmpty {
                 Section(L10n.text(.card_without_pin)) {
-                    ForEach(otherCards, id: \.sha1Hex) { card in
-                        accountRow(card.sha1Hex, holder: card.holder)
+                    ForEach(otherCards, id: \.self) { account in
+                        accountRow(account)
                     }
                 }
             }
@@ -68,12 +88,19 @@ struct SavedCardPINsView: View {
         .navigationTitle(L10n.text(.card_saved_identities_title))
     }
 
-    private func accountRow(_ account: String, holder: String?) -> some View {
+    private func accountLabel(_ account: String) -> some View {
+        let holder = model.knownSigningCertificates.first { $0.sha1Hex == account }?.holder
+            ?? model.cards.compactMap(\.certificate).first { $0.sha1Hex == account }?.holder
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(holder ?? L10n.text(.ui_identity_card))
+            Text(String(account.suffix(8))).font(.caption.monospaced()).foregroundStyle(.secondary)
+                .help(account)
+        }
+    }
+
+    private func accountRow(_ account: String) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(holder ?? L10n.text(.ui_identity_card))
-                Text(String(account.suffix(8))).font(.caption.monospaced()).foregroundStyle(.secondary)
-            }
+            accountLabel(account)
             Spacer()
             Button(role: .destructive) {
                 #if os(macOS)

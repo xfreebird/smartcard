@@ -139,25 +139,30 @@ its matching field. Only the explicit Read card action accesses the travel docum
 fields available for correction. After a successful read, the sheet shows the portrait and available document
 details until Done. The ⓘ button reopens these details and offers a clear action. The face, including the menu
 bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
-The green status in the header confirms that the app read the chip. The signing certificate expiry has
-its own labelled row below the document fields. Each row offers a copy action with a brief checkmark and
-a spoken confirmation of the field name. Export photo below the portrait opens the Mac save dialog for a
-full-resolution PNG. A separate Keychain section lists the three access fields and offers Save or Forget.
-Switching to Phone hides the preview. Switching back to the reader restores it for the same uninterrupted
-insertion and certificate. A card change, removal, screen lock or sleep clears it.
-The document number, birth date and document expiry can be saved after a successful read. This is opt-in.
-On a later insertion, ⓘ offers Read card with owner authentication. It never reads the portrait on insertion alone.
-The front of the card shows the verified document expiry only while the corresponding preview is available.
-A four-digit birth year from the chip takes precedence. The two-digit year on the back is shown as the most
-recent matching date that is not in the future. Card also offers Save PIN with a second entry for confirmation.
-Delete saved PIN and Forget saved details act independently. Forget card removes both.
+A green status confirms a successful chip read. The blue **Saved copy** label identifies a restored preview.
+The signing certificate expiry has its own row below the document fields. A four-digit birth year from the chip
+takes precedence. The two-digit year on the back is shown as the most recent matching date that is not in the
+future. Each row uses the signing certificate’s neutral two-sheet copy icon, a brief checkmark and spoken
+confirmation of the field name. **Export photo** opens a save dialog for a full-resolution PNG.
 
-On the Mac Card tab, the reader card sits above two action rows. Card photo and details shows Read card
-until the portrait is loaded, then View details. This button and the ⓘ button share a sheet that stays
-open while the user shows the card to the camera. The signing PIN row pairs its storage status with Save PIN
-or Delete saved PIN. The certificate and help expand underneath. Forget card sits apart from daily actions.
-Both removal actions require confirmation for the same card. Document copy buttons use the same neutral
-two-sheet symbol as the certificate fingerprint and briefly show a checkmark when copying succeeds.
+After a successful read, **Save photo and details** keeps an optional copy on this Mac. A separate option can
+remember just the document number, birth date and expiry for future chip reads. Each eID has its own choices.
+On a later insertion, the Card tab offers **Unlock details** when a copy exists. Opening it or ⓘ requests
+Touch ID or the Mac password once. Cancellation leaves an explicit retry and **Read chip instead**.
+Inserting a card alone never requests authentication. With only access details saved, **Read card** unlocks
+the three fields for a new chip read. With an open preview, **View details** returns to that preview.
+
+Switching to Phone hides the preview. Switching back restores it for the same uninterrupted insertion and
+certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
+the Keychain copy intact. **Delete saved copy** removes just that copy and closes any view restored from it.
+Settings → Saved cards and PINs lists saved copies even for disconnected cards, identified by a certificate
+suffix if a holder name is unavailable.
+
+On the Mac Card tab, the reader card sits above two action rows. The document action and ⓘ share a sheet
+that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
+or **Delete saved PIN**. Setup asks for a second entry for confirmation. The certificate and help expand
+underneath. **Forget card** sits apart from daily actions and removes the saved PIN, access details and copy
+for that eID. The Card tab confirms PIN deletion and forgetting a card against the selected insertion.
 
 The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
 hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals

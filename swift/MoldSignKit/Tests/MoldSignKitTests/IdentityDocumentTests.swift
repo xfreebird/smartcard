@@ -19,7 +19,7 @@ final class IdentityDocumentTests: XCTestCase {
     }
 
     private func tlv(_ tag: Int, _ data: Data) -> Data {
-        let size = data.count < 128 ? 0 : data.count <= 255 ? 1 : 2
+        let size = data.count < 128 ? 0 : data.count <= 255 ? 1 : data.count <= 65_535 ? 2 : 3
         var encoded = big(tag, tag <= 255 ? 1 : 2)
         if size > 0 { encoded.append(0x80 | UInt8(size)) }
         encoded += big(data.count, max(1, size))
@@ -161,5 +161,153 @@ final class IdentityDocumentTests: XCTestCase {
         }
         XCTAssertThrowsError(try parse(Data(repeating: 0, count: 129)))
         XCTAssertThrowsError(try parse(nil, nil, Data(repeating: 0, count: 16_385)))
+    }
+
+    private let testCertificate = Data([0x30, 3, 2, 1, 1])
+
+    func testPreviewPreservesAllFieldsAndOnlyTheSelectedPortrait() throws {
+        var info = tlv(0x5F0E, Data("ȘABLON<<ANNA<MARIA".utf8))
+        info += tlv(0x5F10, Data("TEST-123".utf8))
+        info += tlv(0x5F2B, Data([0x19, 0x74, 0x08, 0x12]))
+        info += tlv(0x5F11, Data("Oraș<UTO".utf8))
+        info += tlv(0x5F42, Data("Strada Exemplu 1<Șablon<UTO".utf8))
+        let unrelated = Data("UNUSED-DG11-ELEMENT".utf8)
+        info += tlv(0x5F12, unrelated)
+        for image in [jp2, Data(jp2.dropFirst(85))] {
+            let faces = record(face(image, format: 1) + face(jpeg), count: 2)
+            let original = try parse(nil, dg2(faces), tlv(0x6B, info))
+            let bytes = try original.savedPreview(certificateDER: testCertificate)
+            XCTAssertNil(bytes.range(of: unrelated))
+            XCTAssertNil(bytes.range(of: jpeg))
+            XCTAssertNil(bytes.range(of: Data((number + dates + namesLine).utf8)))
+            let saved = (Data([0]) + bytes).dropFirst()
+            let restored = try IdentityDocument(savedPreview: saved, certificateDER: testCertificate)
+            XCTAssertEqual(restored.documentNumber, original.documentNumber)
+            XCTAssertEqual(restored.givenNames, original.givenNames)
+            XCTAssertEqual(restored.surname, original.surname)
+            XCTAssertEqual(restored.issuingState, original.issuingState)
+            XCTAssertEqual(restored.nationality, original.nationality)
+            XCTAssertEqual(restored.sex, original.sex)
+            XCTAssertEqual(restored.birthDate, original.birthDate)
+            XCTAssertEqual(restored.expiryDate, original.expiryDate)
+            XCTAssertEqual(restored.birthPlace, original.birthPlace)
+            XCTAssertEqual(restored.address, original.address)
+            XCTAssertEqual(restored.personalNumber, original.personalNumber)
+            XCTAssertEqual(restored.fullName, original.fullName)
+            XCTAssertEqual(restored.fullBirthDate, original.fullBirthDate)
+            XCTAssertEqual(restored.portrait, image)
+            XCTAssertEqual(try restored.savedPreview(certificateDER: testCertificate), bytes)
+        }
+    }
+
+    func testTwoCardPreviewsRequireTheirOwnCertificateEvenForTheSameName() throws {
+        let otherCertificate = Data([0x30, 3, 2, 1, 2])
+        let first = try parse()
+        let otherZone = "I<UTOABCDE0123<456786<<<<<<<<<" + "0002299<3902286UTO<<<<<<<<<<<4" + namesLine
+        let second = try parse(dg1(otherZone), dg2(record(face(jp2, format: 1))))
+        let firstCopy = try first.savedPreview(certificateDER: testCertificate)
+        let secondCopy = try second.savedPreview(certificateDER: otherCertificate)
+
+        XCTAssertThrowsError(try IdentityDocument(savedPreview: firstCopy, certificateDER: otherCertificate))
+        XCTAssertThrowsError(try IdentityDocument(savedPreview: secondCopy, certificateDER: testCertificate))
+        let restoredSecond = try IdentityDocument(savedPreview: secondCopy, certificateDER: otherCertificate)
+        let restoredFirst = try IdentityDocument(savedPreview: firstCopy, certificateDER: testCertificate)
+        XCTAssertEqual(restoredFirst.documentNumber, first.documentNumber)
+        XCTAssertEqual(restoredSecond.documentNumber, second.documentNumber)
+        XCTAssertNotEqual(restoredFirst.documentNumber, restoredSecond.documentNumber)
+        XCTAssertEqual(restoredFirst.portrait, jpeg)
+        XCTAssertEqual(restoredSecond.portrait, jp2)
+    }
+
+    func testPreviewAllowsMissingDetailsAndRedactsDescriptions() throws {
+        let zone = "I<UTOABCDE0123<456786<<<<<<<<<" + "0002299<3902286UTO<<<<<<<<<<<4" + String(repeating: "A", count: 30)
+        let original = try parse(dg1(zone))
+        let saved = try original.savedPreview(certificateDER: testCertificate)
+        let restored = try IdentityDocument(savedPreview: saved, certificateDER: testCertificate)
+        XCTAssertEqual(restored.documentNumber, "ABCDE012345678")
+        XCTAssertEqual(restored.givenNames, "")
+        XCTAssertEqual(restored.sex, "<")
+        XCTAssertEqual(restored.portrait, jpeg)
+        XCTAssertNil(restored.birthPlace)
+        XCTAssertNil(restored.address)
+        XCTAssertNil(restored.personalNumber)
+        XCTAssertNil(restored.fullName)
+        XCTAssertNil(restored.fullBirthDate)
+        XCTAssertTrue(Mirror(reflecting: restored).children.isEmpty)
+        XCTAssertEqual(String(describing: restored), "IdentityDocument(<redacted>)")
+        XCTAssertEqual(String(reflecting: restored), "IdentityDocument(<redacted>)")
+        var output = ""
+        dump(restored, to: &output)
+        XCTAssertFalse(output.contains(restored.documentNumber))
+    }
+
+    func testPreviewFitsMaximumCardDataAndLongestFormattedPlace() throws {
+        // Add legal JPEG application segments without altering the encoded image or its dimensions.
+        func segment(_ count: Int) -> Data {
+            Data([0xFF, 0xE2]) + big(count - 2, 2) + Data(repeating: 0, count: count - 4)
+        }
+        var padding = Data()
+        for _ in 0..<4 { padding += segment(65_400) }
+        func group() -> Data { dg2(record(face(jpeg.prefix(2) + padding + jpeg.dropFirst(2)))) }
+        let remaining = 256 * 1024 - group().count
+        padding += segment(remaining)
+        let photo = group()
+        XCTAssertEqual(photo.count, 256 * 1024)
+        let place = Array(repeating: "X", count: 50).joined(separator: "<")
+        let known = tlv(0x5F11, Data(place.utf8)) + tlv(0x5F42, Data(place.utf8))
+        let ignored = tlv(0x5F12, Data(repeating: 42, count: 16_384 - known.count - 9))
+        let info = tlv(0x6B, known + ignored)
+        XCTAssertEqual(info.count, 16_384)
+        let original = try parse(nil, photo, info)
+        let saved = try original.savedPreview(certificateDER: testCertificate)
+        XCTAssertLessThanOrEqual(saved.count, 257 * 1024)
+        let restored = try IdentityDocument(savedPreview: saved, certificateDER: testCertificate)
+        XCTAssertEqual(restored.birthPlace?.utf8.count, 148)
+        XCTAssertEqual(restored.birthPlace, original.birthPlace)
+        XCTAssertEqual(restored.address, original.address)
+        XCTAssertEqual(restored.portrait, original.portrait)
+    }
+
+    func testPreviewRejectsWrongCertificateCorruptionTruncationAndOversize() throws {
+        let original = try parse()
+        let saved = try original.savedPreview(certificateDER: testCertificate)
+        for invalid in [Data(), Data(repeating: 1, count: 4097)] {
+            XCTAssertThrowsError(try original.savedPreview(certificateDER: invalid))
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: saved, certificateDER: invalid))
+        }
+        let different = Data([0x30, 3, 2, 1, 2])
+        XCTAssertThrowsError(try IdentityDocument(savedPreview: saved, certificateDER: different))
+        for offset in saved.indices {
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: saved.prefix(offset), certificateDER: testCertificate))
+            var corrupted = saved
+            corrupted[offset] ^= 1
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: corrupted, certificateDER: testCertificate))
+        }
+        for bad in [saved + Data([0]), Data(repeating: 0, count: 257 * 1024 + 1)] {
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: bad, certificateDER: testCertificate))
+        }
+    }
+
+    func testPreviewRejectsMalformedContentsEvenWithCorrectChecksum() throws {
+        let info = tlv(0x5F2B, Data("19740812".utf8)) + tlv(0x5F42, Data("SAMPLE".utf8))
+        let original = try parse(nil, dg2(record(face(jp2, format: 1))), tlv(0x6B, info))
+        let body = try original.savedPreview(certificateDER: testCertificate).dropLast(32)
+        let photo = try XCTUnwrap(body.range(of: jp2)?.lowerBound)
+        let surname = try XCTUnwrap(body.range(of: Data("ERIKSSON".utf8))?.lowerBound)
+        let address = try XCTUnwrap(body.range(of: Data("SAMPLE".utf8))?.lowerBound)
+        let birth = try XCTUnwrap(body.range(of: Data("19740812".utf8))?.lowerBound)
+        let expiry = try XCTUnwrap(body.range(of: Data("120415".utf8))?.lowerBound)
+        // Version, oversized length, forbidden character, control, invalid UTF-8, inconsistent date,
+        // impossible month, JP2 dimensions, codestream size and final marker.
+        let edits: [(Int, UInt8)] = [(3, 2), (36, 255), (surname, 48), (address, 0), (address, 255),
+                                     (birth + 7, 51), (expiry + 2, 57), (photo + 51, 255), (photo + 94, 255),
+                                     (body.count - 1, 0)]
+        for (offset, value) in edits {
+            var bytes = body
+            bytes[offset] = value
+            let malformed = bytes + bytes.sha256()
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: malformed, certificateDER: testCertificate),
+                                 "offset \(offset)")
+        }
     }
 }

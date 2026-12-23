@@ -13,11 +13,13 @@ Aplicația citește certificatul (nume, număr, emitent, valabilitate) pentru af
 
 Doar pe macOS poți folosi un cititor cu contact pentru a vedea fotografia și datele din cartea de identitate. Această opțiune este separată de semnare și nu folosește PIN-ul de semnare. Poți introduce manual numărul documentului, data nașterii și data expirării documentului. Alternativ, poți arăta spatele cardului unei camere conectate la Mac sau să alegi o fotografie a acestuia. Tehnologia Vision de la Apple citește din imagine aceste date și codul personal (IDNP) direct pe Mac. Aplicația compară IDNP-ul cu cel din certificatul de pe card.
 
-Fotografia de pe cip apare pe cardul afișat în aplicație. Apasă pe ⓘ pentru a vedea date precum numele, cetățenia, IDNP-ul, locul nașterii și domiciliul, dacă sunt disponibile. Aplicația prelucrează local imaginea și datele, fără a le încărca pe servere sau a le transmite prin conexiunea cu browserul. Nu salvează fotografia cu spatele cardului. Previzualizarea datelor de pe cip rămâne în memorie până când o ștergi, scoți cardul sau închizi aplicația.
+Fotografia de pe cip apare pe cardul afișat în aplicație. Apasă pe ⓘ pentru a vedea date precum numele, cetățenia, IDNP-ul, locul nașterii și domiciliul, dacă sunt disponibile. Aplicația prelucrează local imaginea și datele, fără a le încărca pe servere sau a le transmite prin conexiunea cu browserul. Nu salvează fotografia cu spatele cardului.
+
+Pe macOS, după ce aplicația citește cu succes cipul la cererea ta, poți alege „Salvează fotografia și datele”. Aplicația păstrează fotografia integrală și toate câmpurile afișate ale documentului într-o înregistrare separată pentru acest card, în Portchei (Keychain) pe acest Mac. Copia nu se salvează automat. Pentru a o vedea, introdu același card într-un cititor, alege „Deblochează datele” și autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația afișează copia fără a citi din nou fotografia și datele documentului de pe cip.
 
 Pe macOS, cu „Exportă fotografia…” poți exporta fotografia de pe cip ca fișier PNG. Fișierul rămâne în locul ales până când îl ștergi separat. Poți copia fiecare valoare în clipboardul macOS, de unde o pot citi și alte aplicații. Ștergerea previzualizării nu șterge fișierele exportate și nu golește clipboardul.
 
-Dacă alegi să salvezi datele de acces, aplicația păstrează trei valori în Keychain pe acest Mac, după o citire reușită. Numărul documentului, data nașterii și data expirării documentului sunt asociate certificatului de pe card. Le folosește doar când ceri o nouă citire și macOS te autentifică drept proprietarul dispozitivului. Simpla introducere a cardului în cititor nu declanșează citirea fotografiei sau a datelor documentului.
+Dacă alegi să salvezi datele de acces, aplicația păstrează trei valori în Portchei pe acest Mac, după o citire reușită. Numărul documentului, data nașterii și data expirării documentului sunt asociate certificatului de pe card. Le folosește doar când ceri o nouă citire și macOS te autentifică drept proprietarul dispozitivului. Simpla introducere a cardului în cititor nu declanșează citirea fotografiei sau a datelor documentului.
 
 Când semnezi, aplicația trimite PIN-ul doar cardului, prin canalul criptat. Dacă alegi memorarea, este păstrat în mecanismul securizat al platformei (Keychain, Android Keystore, stocarea de acreditări Windows sau GNOME Keyring), legat de card. Protecția și confirmările diferă între platforme. Dacă memorezi PIN-ul, aplicația păstrează local și detaliile certificatului, ca să recunoască ulterior cardul. Același PIN memorat poate fi folosit prin NFC sau cu cititorul pe dispozitivele compatibile. Îl poți șterge din Setări, la PIN-uri salvate. Sistemul de operare efectuează verificările prin Face ID, Touch ID și Windows Hello. Aplicația nu primește datele biometrice folosite pentru aceste verificări.
 
@@ -41,7 +43,14 @@ Versiunea curentă nu include raportare Sentry, publicitate sau analiză de util
 
 ## Păstrare și control
 
-Pe macOS, ștergerea previzualizării păstrează în Keychain datele de acces salvate. „Uită datele salvate” șterge cele trei valori salvate și păstrează PIN-ul salvat. Dacă ștergi doar PIN-ul, datele de acces rămân salvate. „Uită cardul” le șterge pe ambele de pe acest Mac. Aceste acțiuni nu modifică datele de pe card și nu șterg fișierul foto pe care l-ai ales.
+Pe macOS, „Închide previzualizarea” elimină doar datele afișate. La fel se întâmplă când scoți cardul, blochezi Mac-ul sau închizi aplicația. Înregistrările pe care ai ales să le salvezi rămân în Portchei.
+
+- „Șterge copia salvată” elimină doar copia fotografiei și a câmpurilor documentului.
+- „Uită datele de acces” elimină doar înregistrarea separată folosită la o nouă citire a cipului. Cele trei valori rămân și în copia documentului, dacă ai salvat-o.
+- Dacă ștergi doar PIN-ul, ambele înregistrări ale documentului rămân intacte.
+- „Uită cardul” șterge de pe acest Mac copia salvată, datele de acces și PIN-ul aferente cardului.
+
+Aceste acțiuni nu modifică datele de pe card, fișierele foto selectate, fișierele PNG exportate sau conținutul clipboardului.
 
 Șterge PIN-urile salvate, activitatea și datele browserului folosind controalele aplicației. Telefoanele și computerele conectate se uită din Setări; când îl uiți pe ultimul, se șterge și cheia de conectare a dispozitivului. Dezinstalarea și copiile de rezervă diferă între sisteme; nu presupune că dezinstalarea șterge acreditările sau documentele externe. Fișierele rămân unde le-ai salvat sau distribuit.
 

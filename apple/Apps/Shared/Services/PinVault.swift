@@ -31,8 +31,9 @@ struct PinVault: PinStoring {
     }
 
     #if os(macOS)
-    /// A separate item per certificate. Unlocking one purpose never returns the other secret.
+    /// Each purpose has its own protected items and account index, keyed by certificate.
     static let documentAccess = PinVault(service: "md.moldsign.document-access")
+    static let documentPreview = PinVault(service: "md.moldsign.document-preview")
     #endif
 
     // Production must not discover or release legacy records without a Keychain presence ACL.

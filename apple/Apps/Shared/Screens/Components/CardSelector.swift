@@ -209,7 +209,8 @@ struct CardSelector: View {
             #if os(macOS)
             .overlay(alignment: .bottomTrailing) {
                 if !wraps, model.canReadIdentityDocument(for: card) || document != nil {
-                    let title = L10n.text(document == nil ? .identity_title : .identity_details)
+                    let saved = card.certificate.map { model.hasStoredIdentityPreview(certID: $0.sha1Hex) } == true
+                    let title = L10n.text(document != nil ? .identity_details : (saved ? .identity_preview_open : .identity_title))
                     Button {
                         if let presentDocument { presentDocument(card) }
                         else { documentCard = card }

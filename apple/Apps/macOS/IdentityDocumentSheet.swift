@@ -25,6 +25,9 @@ struct IdentityDocumentSheet: View {
     @State private var reading = false
     @State private var rememberAccess = false
     @State private var usingSavedAccess = false
+    @State private var unlockingPreview = false
+    @State private var offeredPreview = false
+    @State private var useChip = false
     @State private var scanID: UUID?
     @FocusState private var focus: PrintedField?
 
@@ -50,6 +53,13 @@ struct IdentityDocumentSheet: View {
         return model.hasStoredIdentityAccess(certID: id)
     }
 
+    private var savedPreview: Bool {
+        guard let id = card.certificate?.sha1Hex else { return false }
+        return model.hasStoredIdentityPreview(certID: id)
+    }
+
+    private var showUnlock: Bool { !useChip && savedPreview }
+
     private var canRead: Bool {
         guard let inserted else { return false }
         return model.canReadIdentityDocument(for: inserted)
@@ -64,17 +74,19 @@ struct IdentityDocumentSheet: View {
                     .font(.title2.weight(.semibold))
                 if document != nil {
                     Spacer()
-                    Label(L10n.text(.identity_chip), systemImage: "checkmark.circle.fill")
+                    let restored = model.identityFromSavedPreview
+                    Label(L10n.text(restored ? .identity_preview_source : .identity_chip),
+                          systemImage: restored ? "lock.open.fill" : "checkmark.circle.fill")
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.success)
+                        .foregroundStyle(restored ? Theme.brand : Theme.success)
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Theme.successSoft, in: Capsule())
+                        .background(restored ? Theme.brandSoft : Theme.successSoft, in: Capsule())
                         .accessibilityIdentifier("identity.chipStatus")
                 }
             }
             if let document {
                 details(document)
-                accessControls
+                storageControls
             } else if camera {
                 IdentityCamera(expectedHolderID: card.certificate?.subjectSerialNumber) { result in
                     guard camera, !closing else { return }
@@ -92,8 +104,10 @@ struct IdentityDocumentSheet: View {
             } else if job != nil {
                 HStack(spacing: 14) {
                     ProgressView().controlSize(.small)
-                    Text(L10n.text(usingSavedAccess ? .identity_saved_reading : (reading ? .identity_reading : .identity_scanning)))
+                    Text(L10n.text(progressLabel))
                 }.frame(maxWidth: .infinity, minHeight: 110)
+            } else if showUnlock {
+                previewControls
             } else if entering {
                 entry
                 if !savedAccess {
@@ -112,12 +126,13 @@ struct IdentityDocumentSheet: View {
                     .foregroundStyle(document == nil ? Color.primary : Theme.danger).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("identity.error")
             }
-            if (entering || savedAccess) && inserted == nil && !reading && !camera {
+            if (entering || savedAccess || savedPreview) && inserted == nil && !reading && !camera {
                 Label(L10n.text(.identity_reinsert), systemImage: "creditcard")
                     .foregroundStyle(Theme.brand)
             }
-            if job == nil && !camera && (!entering || inserted != nil) {
-                Label(L10n.text(document == nil ? .identity_private : .identity_export_privacy), systemImage: "lock")
+            if job == nil && !camera && (!entering || inserted != nil) && !(showUnlock && document == nil) {
+                Label(L10n.text(savedPreview ? .identity_preview_retention :
+                                (document == nil ? .identity_private : .identity_export_privacy)), systemImage: "lock")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
@@ -132,6 +147,13 @@ struct IdentityDocumentSheet: View {
             case .success(let url): scan { try await IdentityDocumentScan.scan(url) }
             case .failure: message = .identity_scan_failed
             }
+        }
+        // A deliberate open (ⓘ or Unlock details) is the only automatic restore trigger.
+        // Cancelling authentication or reinserting a card must not cause another prompt.
+        .task {
+            guard !offeredPreview else { return }
+            offeredPreview = true
+            if document == nil, showUnlock, card == inserted { unlockPreview() }
         }
         .task(id: copied) {
             guard copied != nil else { return }
@@ -162,6 +184,12 @@ struct IdentityDocumentSheet: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in close() }
         .onReceive(DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))) { _ in close() }
         .onDisappear { reset() }
+    }
+
+    private var progressLabel: L10n.Key {
+        if unlockingPreview { return .identity_preview_progress }
+        if usingSavedAccess { return .identity_saved_reading }
+        return reading ? .identity_reading : .identity_scanning
     }
 
     private var introduction: some View {
@@ -242,12 +270,26 @@ struct IdentityDocumentSheet: View {
     private func actions(hasDocument: Bool) -> some View {
         HStack(spacing: 12) {
             if hasDocument {
-                Button(L10n.text(.identity_clear), role: .destructive) {
+                Button(L10n.text(savedPreview ? .identity_preview_clear : .identity_clear), role: .destructive) {
                     model.clearIdentityDocument()
                     close()
                 }.accessibilityIdentifier("identity.clear")
                 Spacer()
                 Button(L10n.text(.ui_done)) { close() }.keyboardShortcut(.defaultAction)
+            } else if showUnlock {
+                if job == nil {
+                    Button(L10n.text(.identity_preview_chip)) {
+                        message = nil
+                        useChip = true
+                    }.buttonStyle(.link).accessibilityIdentifier("identity.preview.chip")
+                }
+                Spacer()
+                Button(L10n.text(.ui_cancel)) { close() }.keyboardShortcut(.cancelAction)
+                if job == nil {
+                    Button(L10n.text(.identity_preview_open)) { unlockPreview() }
+                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                        .disabled(!canRead).accessibilityIdentifier("identity.preview.unlock")
+                }
             } else {
                 if !reading {
                     Button(L10n.text(entering || camera ? .ui_back : .identity_manual)) {
@@ -273,33 +315,94 @@ struct IdentityDocumentSheet: View {
         }
     }
 
-    @ViewBuilder private var accessControls: some View {
+    /// Saving the three access fields alone never grants consent to store a photo.
+    private var storageControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            previewControls
+            if savedAccess || !savedPreview {
+                accessControls
+            }
+        }
+    }
+
+    @ViewBuilder private var previewControls: some View {
         if let id = card.certificate?.sha1Hex {
+            let saved = savedPreview
             HStack(spacing: 12) {
-                Image(systemName: savedAccess ? "key.fill" : "key")
+                Image(systemName: saved ? "lock.shield.fill" : "lock.shield")
                     .font(.title3).foregroundStyle(Theme.brand)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.text(savedAccess ? .identity_access_ready : .identity_access_offer))
-                        .fontWeight(.semibold)
-                    Text(L10n.text(savedAccess ? .identity_access_summary : .identity_access_option))
+                    Text(L10n.text(saved ? .identity_preview_ready : .identity_preview_offer))
+                        .fontWeight(.semibold).accessibilityIdentifier("identity.previewStatus")
+                    Text(L10n.text(saved ? .identity_preview_locked : .identity_preview_explain))
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if savedAccess {
-                    Button(L10n.text(.identity_access_forget), role: .destructive) {
-                        message = model.forgetIdentityAccess(certID: id) ? nil : .identity_access_delete_failed
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if saved {
+                    Button(L10n.text(.identity_preview_delete), role: .destructive) {
+                        message = model.forgetIdentityPreview(certID: id) ? nil : .identity_access_delete_failed
                     }
-                    .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.forget")
+                    .disabled(!model.canChangeSigningMethod)
+                    .accessibilityIdentifier("identity.preview.delete")
                 } else if let inserted {
-                    Button(L10n.text(.identity_access_save)) { saveAccess(for: inserted) }
-                        .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.save")
+                    Button(L10n.text(.identity_preview_save)) {
+                        do {
+                            try model.saveIdentityPreview(for: inserted)
+                            message = nil
+                        } catch { message = .identity_preview_error }
+                    }
+                    .disabled(!model.canChangeSigningMethod || !showsPrivateContent)
+                    .accessibilityIdentifier("identity.preview.save")
                 }
             }
             .padding(14)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Theme.Radius.control))
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var accessControls: some View {
+        if let id = card.certificate?.sha1Hex {
+            HStack(spacing: 10) {
+                if savedAccess {
+                    Label(L10n.text(savedPreview ? .identity_preview_access : .identity_access_ready),
+                          systemImage: "key.fill")
+                        .help(L10n.text(.identity_access_summary))
+                    Spacer()
+                    Button(L10n.text(.identity_access_forget), role: .destructive) {
+                        message = model.forgetIdentityAccess(certID: id) ? nil : .identity_access_delete_failed
+                    }
+                    .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.forget")
+                } else if let inserted {
+                    Text(L10n.text(.identity_preview_access_info))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(L10n.text(.identity_access_save)) { saveAccess(for: inserted) }
+                        .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.save")
+                        .help(L10n.text(.identity_access_summary))
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func unlockPreview() {
+        guard !closing, let selected = inserted, showUnlock, canRead, job == nil,
+              model.identityDocument(for: selected) == nil else { return }
+        message = nil
+        unlockingPreview = true
+        job = Task { @MainActor in
+            defer { job = nil; unlockingPreview = false }
+            do {
+                try await model.restoreIdentityPreview(for: selected)
+            } catch is CancellationError {
+                // Leave an explicit choice, without a second prompt or a chip read.
+            } catch {
+                if !Task.isCancelled { message = .identity_preview_failed }
+            }
         }
     }
 

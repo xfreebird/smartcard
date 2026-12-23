@@ -7,8 +7,10 @@ public struct IdentityDocument: Sendable {
     public let portrait: Data
     public let birthPlace, address, personalNumber, fullName, fullBirthDate: String?
 
+    private static let portraitLimit = 256 * 1024
+
     public init(dg1: Data, dg2: Data, dg11: Data?) throws {
-        guard dg1.count <= 128, dg2.count <= 256 * 1024, (dg11?.count ?? 0) <= 16_384 else { throw Invalid.document }
+        guard dg1.count <= 128, dg2.count <= Self.portraitLimit, (dg11?.count ?? 0) <= 16_384 else { throw Invalid.document }
         let mrz = try Reader(dg1).only(0x61).only(0x5F1F)
         let bytes = Array(mrz.data)
         func letter(_ c: UInt8) -> Bool { (65...90).contains(c) }
@@ -213,8 +215,7 @@ public struct IdentityDocument: Sendable {
                 let kind = try face.int(1), format = try face.int(1)
                 let width = try face.int(2), height = try face.int(2)
                 _ = try face.take(6)
-                guard kind <= 2, (1...4096).contains(width), (1...4096).contains(height) else { throw Invalid.document }
-                try face.checkImage(format, width: width, height: height)
+                guard kind <= 2, try face.imageSize(format) == (width, height) else { throw Invalid.document }
                 if first == nil { first = Data(face.data) }
             }
             guard record.data.isEmpty, let first else { throw Invalid.document }
@@ -223,25 +224,29 @@ public struct IdentityDocument: Sendable {
 
         /// Check the encoded dimensions before handing compressed data to an image decoder.
         /// This checks framing, not the entropy-coded pixel data.
-        func checkImage(_ format: Int, width: Int, height: Int) throws {
+        func imageSize(_ format: Int) throws -> (Int, Int) {
+            func boundedSize(_ width: Int, _ height: Int) throws -> (Int, Int) {
+                guard (1...4096).contains(width), (1...4096).contains(height) else { throw Invalid.document }
+                return (width, height)
+            }
             var image = self
+            var dimensions: (Int, Int)?
             if format == 0 {
                 guard try image.int(2) == 0xFFD8, data.suffix(2) == Data([0xFF, 0xD9]) else { throw Invalid.document }
-                var frame = false
                 for _ in 0..<128 {
                     let marker = try image.int(2)
                     guard marker > 0xFF00, marker < 0xFFFF else { throw Invalid.document }
                     let size = try image.int(2)
                     var segment = Reader(try image.take(size - 2))
                     if (0xFFC0...0xFFC2).contains(marker) {
-                        guard !frame, try segment.int(1) == 8, try segment.int(2) == height,
-                              try segment.int(2) == width else { throw Invalid.document }
+                        guard dimensions == nil, try segment.int(1) == 8 else { throw Invalid.document }
+                        let height = try segment.int(2)
+                        dimensions = try boundedSize(segment.int(2), height)
                         let channels = try segment.int(1)
                         guard (1...4).contains(channels), segment.data.count == 3 * channels else { throw Invalid.document }
-                        frame = true
                     } else if marker == 0xFFDA {
-                        guard frame, size >= 8, image.data.count > 2 else { throw Invalid.document }
-                        return
+                        guard let dimensions, size >= 8, image.data.count > 2 else { throw Invalid.document }
+                        return dimensions
                     }
                 }
                 throw Invalid.document
@@ -252,17 +257,18 @@ public struct IdentityDocument: Sendable {
                 guard try image.take(12) == Data([0, 0, 0, 12, 0x6A, 0x50, 32, 32, 13, 10, 0x87, 10]) else {
                     throw Invalid.document
                 }
-                var header = false, stream: Reader?
+                var stream: Reader?
                 for _ in 0..<64 {
                     if image.data.isEmpty { break }
                     let size = try image.int(4), type = try image.int(4)
                     var box = Reader(try image.take(size == 0 ? image.data.count : size - 8))
                     if type == 0x6A703268 { // jp2h
-                        guard !header, try box.int(4) == 22, try box.int(4) == 0x69686472, // ihdr
-                              try box.int(4) == height, try box.int(4) == width, box.data.count >= 6 else { throw Invalid.document }
-                        header = true
+                        guard dimensions == nil, try box.int(4) == 22, try box.int(4) == 0x69686472, // ihdr
+                              box.data.count >= 14 else { throw Invalid.document }
+                        let height = try box.int(4)
+                        dimensions = try boundedSize(box.int(4), height)
                     } else if type == 0x6A703263 { // jp2c
-                        guard header, stream == nil else { throw Invalid.document }
+                        guard dimensions != nil, stream == nil else { throw Invalid.document }
                         stream = box
                     }
                 }
@@ -274,10 +280,100 @@ public struct IdentityDocument: Sendable {
             var siz = Reader(try image.take(size - 2))
             _ = try siz.take(2)
             let x = try siz.int(4), y = try siz.int(4)
-            guard x - (try siz.int(4)) == width, y - (try siz.int(4)) == height else { throw Invalid.document }
+            let actual = try boundedSize(x - siz.int(4), y - siz.int(4))
+            if let dimensions, dimensions != actual { throw Invalid.document }
             _ = try siz.take(16)
             let channels = try siz.int(2)
             guard (1...4).contains(channels), siz.data.count == 3 * channels, image.data.count > 2 else { throw Invalid.document }
+            return actual
         }
+    }
+}
+
+extension IdentityDocument: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { "IdentityDocument(<redacted>)" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: [:]) }
+}
+
+extension IdentityDocument {
+    private static let previewHeader = Data([0x49, 0x44, 0x50, 1]) // IDP, version 1
+    private static let previewLimit = portraitLimit + 1024
+
+    /// Plaintext for protected Keychain storage only. Contains the certificate digest, 13
+    /// length-prefixed UTF-8 fields, original portrait bytes and a corruption checksum.
+    /// The Keychain supplies confidentiality and integrity. No chip records are retained.
+    public func savedPreview(certificateDER: Data) throws -> Data {
+        guard (1...4096).contains(certificateDER.count) else { throw Invalid.document }
+        var bytes = Self.previewHeader
+        bytes.reserveCapacity(portrait.count + 1024)
+        bytes.append(certificateDER.sha256())
+        let fields: [String?] = [documentNumber, surname, givenNames, nationality, issuingState, sex,
+                                 birthDate, expiryDate, birthPlace, address, personalNumber, fullName, fullBirthDate]
+        for field in fields {
+            let text = (field ?? "").utf8
+            guard let length = UInt8(exactly: text.count) else { throw Invalid.document }
+            bytes.append(length)
+            bytes.append(contentsOf: text)
+        }
+        bytes.append(portrait)
+        let checksum = bytes.sha256()
+        bytes.append(checksum)
+        guard bytes.count <= Self.previewLimit else { throw Invalid.document }
+        return bytes
+    }
+
+    /// Restores a previously parsed preview for the same certificate. This does not
+    /// authenticate a document or establish that its chip is currently present.
+    public init(savedPreview: Data, certificateDER: Data) throws {
+        guard (1...4096).contains(certificateDER.count), (68...Self.previewLimit).contains(savedPreview.count) else {
+            throw Invalid.document
+        }
+        var reader = Reader(savedPreview.dropLast(32))
+        guard try reader.take(4) == Self.previewHeader, try reader.take(32) == certificateDER.sha256(),
+              savedPreview.suffix(32) == savedPreview.dropLast(32).sha256() else { throw Invalid.document }
+
+        func text(_ limit: Int) throws -> String {
+            let count = try reader.int(1)
+            guard count <= limit, let value = String(data: try reader.take(count), encoding: .utf8),
+                  value.rangeOfCharacter(from: .controlCharacters) == nil else { throw Invalid.document }
+            return value
+        }
+        func mrz(_ limit: Int, digits: Bool = false, allowEmpty: Bool = false) throws -> String {
+            let value = try text(limit)
+            guard allowEmpty || !value.isEmpty, !value.hasPrefix(" "), !value.hasSuffix(" "), !value.contains("  "),
+                  value.utf8.allSatisfy({ $0 == 32 || (65...90).contains($0) || (digits && (48...57).contains($0)) })
+            else { throw Invalid.document }
+            return value
+        }
+        func optional(_ limit: Int) throws -> String? {
+            let value = try text(limit)
+            return value.isEmpty ? nil : value
+        }
+
+        documentNumber = try mrz(22, digits: true)
+        surname = try mrz(30)
+        givenNames = try mrz(28, allowEmpty: true)
+        nationality = try mrz(3)
+        issuingState = try mrz(3)
+        sex = try text(1)
+        birthDate = try text(6)
+        expiryDate = try text(6)
+        guard givenNames.isEmpty || surname.count + 2 + givenNames.count <= 30,
+              ["M", "F", "<"].contains(sex), Self.validDate(birthDate), Self.validDate(expiryDate)
+        else { throw Invalid.document }
+
+        // Up to 99 DG11 bytes. Each separator in a place or address expands to ", ".
+        birthPlace = try optional(148)
+        address = try optional(148)
+        personalNumber = try optional(99)
+        fullName = try optional(99)
+        fullBirthDate = try optional(8)
+        if let date = fullBirthDate, date.count != 8 || !Self.validDate(date) || !date.hasSuffix(birthDate) {
+            throw Invalid.document
+        }
+        guard reader.data.count <= Self.portraitLimit else { throw Invalid.document }
+        _ = try reader.imageSize(reader.data.starts(with: [0xFF, 0xD8]) ? 0 : 1)
+        portrait = Data(reader.data)
     }
 }

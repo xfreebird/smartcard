@@ -737,6 +737,25 @@ enum L10n {
         case identity_remember
         case identity_access_save
         case identity_access_forget
+        case identity_preview_save
+        case identity_preview_offer
+        case identity_preview_explain
+        case identity_preview_heading
+        case identity_preview_ready
+        case identity_preview_locked
+        case identity_preview_unlock
+        case identity_preview_open
+        case identity_preview_progress
+        case identity_preview_chip
+        case identity_preview_source
+        case identity_preview_viewing
+        case identity_preview_delete
+        case identity_preview_error
+        case identity_preview_failed
+        case identity_preview_clear
+        case identity_preview_access
+        case identity_preview_retention
+        case identity_preview_access_info
         case identity_access_heading
         case identity_access_unlock
         case identity_access_intro
@@ -783,8 +802,6 @@ enum L10n {
         case identity_photo_unavailable
         case identity_access_ready
         case identity_access_summary
-        case identity_access_offer
-        case identity_access_option
         case identity_export_privacy
         case identity_chip
         case identity_name

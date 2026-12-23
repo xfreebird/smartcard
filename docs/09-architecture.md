@@ -183,20 +183,30 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
 
-On macOS the signing PIN and optional document access fields use separate Keychain services keyed by
-the same certificate account. The latter contains the verified document number, birth and expiry dates
-and a SHA-256 binding to the signing certificate. A separate device-only
-Keychain index contains just the account identifiers so disconnected cards can be listed without prompting.
-Debug builds use separate development services and need a provisioned app identity for real Keychain tests.
-Saving a PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal blocks
-reuse of that saved PIN until it is deleted or replaced.
+On macOS, each card can have three independent Data Protection Keychain items. Each service uses the
+signing certificate account for lookup. A separate device-only index per service stores just those account
+identifiers. Settings can therefore list and remove items on disconnected cards without opening them.
+Debug builds use development services and need a provisioned app identity for real Keychain tests.
 
-The Mac preview stays in memory for a single reader, insertion generation and certificate. Selecting
-Phone hides it while the reader monitor continues to check the binding. Changing cards, removing the card,
-clearing the preview, locking the Mac or putting it to sleep discards the result. An explicit copy writes
-one displayed value to the current Mac’s pasteboard. Only Export photo writes a portrait. The app decodes
-the full chip image after the user chooses a destination, rechecks the binding and saves a PNG without
-source metadata. Clearing the preview leaves exported files and the clipboard alone.
+* Saving a signing PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal
+  blocks reuse of that saved PIN until it is deleted or replaced.
+* Saved access details contain the verified document number, birth and expiry dates for a new chip read.
+* A saved copy contains the displayed document fields and original portrait from a successful chip read.
+  The versioned record is limited to 263,168 bytes before Base64 encoding. It excludes raw data groups
+  and the scanned image of the back. Saving access details never opts a card into saving this copy.
+
+Both document items carry a SHA-256 digest of the signing certificate. After local authentication the app
+rechecks the selected reader, insertion generation, exact certificate and vault revision before using the item.
+Restoring a copy skips the travel document session and makes no new claim about chip integrity or freshness.
+Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
+Forget card removes all three items for the chosen account.
+
+The open preview stays in memory for one reader, insertion and certificate. Selecting Phone hides it while the
+reader monitor continues to check the binding. Changing cards, removing the card, clearing the preview, locking
+the Mac or putting it to sleep discards the open result. A saved copy remains locked in Keychain for next time.
+An explicit copy writes one displayed value to this Mac’s pasteboard. Export photo decodes the full image after
+the user chooses a destination, rechecks the binding and saves a PNG without source metadata. Clearing the
+preview leaves exported files and the clipboard alone.
 
 ### 3.6 Bridge (MoldSign Server protocol)
 

@@ -274,7 +274,8 @@ final class AppModel {
 
     private var documentCard: DocumentCard?
     @ObservationIgnored private var accessVault: any PinStoring = PinVault.documentAccess
-    private var identityResult: IdentityDocument?
+    @ObservationIgnored private var previewVault: any PinStoring = PinVault.documentPreview
+    private var identityResult: (document: IdentityDocument, fromSavedPreview: Bool)?
     private var identityUnlock: Task<String?, Error>?
     private var identityRead: Task<IdentityDocument, Error>?
     @ObservationIgnored private var identitySessionEvents: AnyCancellable?
@@ -291,7 +292,12 @@ final class AppModel {
 
     func identityDocument(for card: CardSlot) -> IdentityDocument? {
         guard let documentCard, DocumentCard(card) == documentCard, documentPreview(for: documentCard) == .visible else { return nil }
-        return identityResult
+        return identityResult?.document
+    }
+
+    var identityFromSavedPreview: Bool {
+        guard let documentCard, documentPreview(for: documentCard) == .visible else { return false }
+        return identityResult?.fromSavedPreview == true
     }
 
     func canReadIdentityDocument(for card: CardSlot) -> Bool {
@@ -327,9 +333,35 @@ final class AppModel {
         return demoMode ? [] : accessVault.savedAccounts()
     }
 
+    func hasStoredIdentityPreview(certID: String) -> Bool {
+        _ = vaultRevision
+        return !demoMode && previewVault.hasPIN(certID: certID)
+    }
+
+    var savedPreviewAccounts: [String] {
+        _ = vaultRevision
+        return demoMode ? [] : previewVault.savedAccounts()
+    }
+
+    // Bound the Keychain value including Base64 expansion to 512 KiB.
+    private static let previewTextLimit = 512 * 1024
+
+    func saveIdentityPreview(for card: CardSlot) throws {
+        guard !readingIdentityDocument, !identityFromSavedPreview,
+              let cert = card.certificate, let doc = identityDocument(for: card),
+              !hasStoredIdentityPreview(certID: cert.sha1Hex),
+              let data = try? doc.savedPreview(certificateDER: cert.der),
+              !data.isEmpty, data.count <= Self.previewTextLimit / 4 * 3
+        else { throw CardStorageError.unavailable }
+        do { try previewVault.save(data.base64EncodedString(), certID: cert.sha1Hex) }
+        catch { throw CardStorageError.unavailable }
+        vaultRevision += 1
+    }
+
     /// Only use a successfully read and verified document. Never save typed or OCR input directly.
     func saveIdentityAccess(for card: CardSlot) throws {
-        guard let cert = card.certificate, let doc = identityDocument(for: card),
+        guard !readingIdentityDocument, !identityFromSavedPreview,
+              let cert = card.certificate, let doc = identityDocument(for: card),
               !hasStoredIdentityAccess(certID: cert.sha1Hex),
               let fields = IdentityAccessFields(documentNumber: doc.documentNumber, birthDate: doc.birthDate,
                                                 expiryDate: doc.expiryDate, certificateDER: cert.der)
@@ -339,13 +371,24 @@ final class AppModel {
     }
 
     func readUsingSavedAccess(for card: CardSlot) async throws {
-        guard let cert = card.certificate, canReadIdentityDocument(for: card),
-              hasStoredIdentityAccess(certID: cert.sha1Hex) else { throw CardStorageError.unavailable }
+        try await unlockIdentity(for: card, purpose: .access)
+    }
+
+    func restoreIdentityPreview(for card: CardSlot) async throws {
+        try await unlockIdentity(for: card, purpose: .preview)
+    }
+
+    private enum IdentityUnlockPurpose { case access, preview }
+
+    private func unlockIdentity(for card: CardSlot, purpose: IdentityUnlockPurpose) async throws {
+        let store = purpose == .preview ? previewVault : accessVault
+        guard let cert = card.certificate, let binding = DocumentCard(card), canReadIdentityDocument(for: card),
+              store.hasPIN(certID: cert.sha1Hex) else { throw CardStorageError.unavailable }
         try Task.checkCancellation()
         let revision = vaultRevision
-        let binding = DocumentCard(card)
-        let unlock = Task { [accessVault] in
-            try await accessVault.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
+        let reason = L10n.text(purpose == .preview ? .identity_preview_unlock : .identity_access_unlock)
+        let unlock = Task {
+            try await store.load(certID: cert.sha1Hex, reason: reason)
         }
         documentCard = binding
         identityUnlock = unlock
@@ -359,6 +402,16 @@ final class AppModel {
               canReadIdentityDocument(for: card) else { throw CardStorageError.unavailable }
         guard case .success(let value) = result else { throw CardStorageError.invalidAccess }
         guard let text = value else { throw CancellationError() }
+        if purpose == .preview {
+            // A local snapshot never starts a chip session, even if the snapshot is unreadable.
+            guard (4...Self.previewTextLimit).contains(text.utf8.count),
+                  let data = Data(base64Encoded: text), data.base64EncodedString() == text,
+                  let document = try? IdentityDocument(savedPreview: data, certificateDER: binding.certificateDER)
+            else { throw CardStorageError.invalidAccess }
+            try Task.checkCancellation()
+            identityResult = (document, true)
+            return
+        }
         guard let fields = IdentityAccessFields.decode(text, certificateDER: cert.der) else {
             throw CardStorageError.invalidAccess
         }
@@ -370,6 +423,17 @@ final class AppModel {
     func forgetIdentityAccess(certID: String) -> Bool {
         guard !demoMode, canChangeSigningMethod else { return false }
         let deleted = accessVault.delete(certID: certID)
+        vaultRevision += 1
+        return deleted
+    }
+
+    @discardableResult
+    func forgetIdentityPreview(certID: String) -> Bool {
+        guard !demoMode, canChangeSigningMethod else { return false }
+        let deleted = previewVault.delete(certID: certID)
+        if deleted, certID == certificate?.sha1Hex, identityResult?.fromSavedPreview == true {
+            clearIdentityDocument()
+        }
         vaultRevision += 1
         return deleted
     }
@@ -397,7 +461,7 @@ final class AppModel {
         } onCancel: { worker.cancel() }
         try Task.checkCancellation()
         guard !worker.isCancelled, documentCard == binding, documentPreview(for: binding) == .visible else { throw CancellationError() }
-        identityResult = try result.get()
+        identityResult = (try result.get(), false)
     }
 
     func clearIdentityDocument() {
@@ -708,6 +772,7 @@ final class AppModel {
     init(service: SigningService = .shared, monitor: any ReaderMonitoring = ReaderMonitor(),
          vault: any PinStoring = PinVault(),
          documentVault: (any PinStoring)? = nil,
+         previewVault: (any PinStoring)? = nil,
          certificateReader: (any CertificateReading)? = nil,
          documentSigner: (any DocumentSigning)? = nil,
          documentVerifier: (any DocumentVerifying)? = nil,
@@ -749,13 +814,17 @@ final class AppModel {
         #endif
         self.liveActivityStore = activityStore ?? PreferencesActivityStore(defaults: AppPreferencesStore.defaults)
         #if os(macOS) && DEBUG
-        if offlineQA { accessVault = MemoryPinVault() }
+        if offlineQA {
+            accessVault = MemoryPinVault()
+            self.previewVault = MemoryPinVault()
+        }
         self.liveVault = offlineQA ? MemoryPinVault() : vault
         #else
         self.liveVault = vault
         #endif
         #if os(macOS)
         if let documentVault { accessVault = documentVault }
+        if let previewVault { self.previewVault = previewVault }
         #endif
         #if DEBUG
         self.transportFactory = offlineQA ? { _ in throw CardError.noCard } : transportFactory
@@ -1475,8 +1544,9 @@ final class AppModel {
     @discardableResult func forgetCard(certID: String) -> Bool {
         guard canChangeSigningMethod else { return false }
         #if os(macOS)
-        if certID == certificate?.sha1Hex { clearIdentityDocument() }
+        if certID == certificate?.sha1Hex, identityResult?.fromSavedPreview != true { clearIdentityDocument() }
         let accessDeleted = demoMode || forgetIdentityAccess(certID: certID)
+        let previewDeleted = demoMode || forgetIdentityPreview(certID: certID)
         guard forgetPIN(certID: certID) else { return false }
         #else
         forgetPIN(certID: certID)
@@ -1487,7 +1557,7 @@ final class AppModel {
         if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
         return true
         #else
-        return accessDeleted
+        return accessDeleted && previewDeleted
         #endif
     }
 

@@ -265,8 +265,17 @@ struct CardScreen: View {
     private func readerCard(_ card: CardSlot, certificate: SigningService.CertificateSummary) -> some View {
         let saved = model.hasStoredPIN(certID: certificate.sha1Hex)
         let access = model.hasStoredIdentityAccess(certID: certificate.sha1Hex)
-        let canForget = saved || access || model.knownSigningCertificates.contains { $0.sha1Hex == certificate.sha1Hex }
+        let preview = model.hasStoredIdentityPreview(certID: certificate.sha1Hex)
+        let canForget = saved || access || preview || model.knownSigningCertificates.contains { $0.sha1Hex == certificate.sha1Hex }
         let hasDocument = model.identityDocument(for: card) != nil
+        let documentStatus: L10n.Key
+        if hasDocument {
+            documentStatus = model.identityFromSavedPreview ? .identity_preview_viewing :
+                             (preview ? .identity_preview_ready : (access ? .card_document_ready : .identity_chip))
+        } else {
+            documentStatus = preview ? .identity_preview_ready : (access ? .card_document_saved : .card_document_start)
+        }
+        let documentAction: L10n.Key = hasDocument ? .card_document_view : (preview ? .identity_preview_open : .identity_read)
         return ScrollView {
             VStack(spacing: 20) {
                 VStack(spacing: 8) {
@@ -275,11 +284,9 @@ struct CardScreen: View {
                 }
                 VStack(spacing: 0) {
                     if !model.demoMode {
-                        actionRow(symbol: "person.text.rectangle", title: .identity_title,
-                                  status: hasDocument ? (access ? .card_document_ready : .identity_chip)
-                                                      : (access ? .card_document_saved : .card_document_start)) {
+                        actionRow(symbol: "person.text.rectangle", title: .identity_title, status: documentStatus) {
                             Button { detailsFor = card } label: {
-                                Text(L10n.text(hasDocument ? .card_document_view : .identity_read))
+                                Text(L10n.text(documentAction))
                                     .frame(minWidth: 106)
                             }
                             .nativeButtonStyle(.prominent).tint(Theme.brand)

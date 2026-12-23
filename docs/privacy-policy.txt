@@ -27,7 +27,11 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   appears on the card in the app. Select ⓘ to see details such as your name, nationality, IDNP, place of birth
   and address, where available. The app processes the image and details locally, without uploading them or
   sharing them through the browser connection. It does not save the photo of the back of your card.
-  The chip preview stays in memory until you clear it, remove the card or quit the app.
+- On macOS, you can choose “Save photo and details” only after the app successfully reads the chip at your
+  request. This saves the full portrait and every displayed document field in a separate Keychain item for
+  that card on this Mac. The app never saves this copy automatically. To view it, insert the same card in a
+  reader, choose “Unlock details” and use Touch ID or your Mac password. The app shows the saved copy without
+  reading the portrait or document fields from the chip again.
 - On macOS, “Export photo…” saves the portrait from the chip as a PNG file. The file stays where you
   save it until you delete it separately. You can copy individual values to the macOS clipboard, where other
   apps may read them. Clearing the preview does not delete exported files or clear the clipboard.
@@ -106,15 +110,21 @@ PERMISSIONS
   On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
   Camera opens the code. eSemnBun does not request camera access there.
 - Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. On macOS, owner
-  authentication also protects access to the three saved document details.
+  authentication also protects the saved copy and the separate access details.
 
 
 DATA RETENTION AND DELETION
 
-On macOS, clearing the preview leaves any saved access details in Keychain. “Forget saved details” removes
-the three document details and keeps the saved PIN. Deleting only the PIN leaves the saved document details
-in place. “Forget card” removes both from this Mac. These actions do not change the card or delete an image
-file you selected.
+On macOS, “Clear preview” removes the displayed data. Removing your card, locking your Mac or quitting
+the app does the same. Any records you chose to save remain in Keychain.
+
+- “Delete saved copy” removes only the saved portrait and document fields.
+- “Forget access details” removes only the separate record used to read the chip again. The same three
+  values remain in any saved copy of the document.
+- Deleting only the PIN leaves both document records intact.
+- “Forget card” removes the saved copy, access details and PIN for that card from this Mac.
+
+These actions leave the physical card, selected image files, exported PNG files and clipboard unchanged.
 
 PINs, settings, the activity list, the optional diagnostic log and the phones or computers you connected are stored on your device. Delete the diagnostic log in Settings → Diagnostics. Forget a connected phone or computer in Settings; forgetting the last one also deletes that device's connection key. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
 Reports sent with your consent by earlier versions may remain with the former diagnostics provider;

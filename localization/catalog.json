@@ -22420,9 +22420,9 @@
       "platform": "apple",
       "key": "card_remove_pin_info",
       "translations": {
-        "ro": "La următoarea semnare vei introduce PIN-ul. Datele salvate pentru citirea cardului rămân în Portchei.",
-        "en": "You’ll enter your PIN the next time you sign. Any saved document access details will stay in Keychain.",
-        "ru": "При следующем подписании введите PIN. Сохранённые данные для доступа к документу останутся в Связке ключей."
+        "ro": "La următoarea semnare vei introduce PIN-ul. Celelalte date salvate rămân în Portchei.",
+        "en": "You’ll enter your PIN next time you sign. Other saved card data stays in Keychain.",
+        "ru": "При следующем подписании введите PIN. Остальные данные карты останутся в Связке ключей."
       }
     },
     {
@@ -22519,9 +22519,180 @@
       "platform": "apple",
       "key": "identity_access_forget",
       "translations": {
-        "ro": "Uită datele salvate",
-        "en": "Forget saved details",
-        "ru": "Забыть сохранённые данные"
+        "ro": "Uită datele de acces",
+        "en": "Forget access details",
+        "ru": "Забыть данные для доступа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_save",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_offer",
+      "translations": {
+        "ro": "Deschide datele fără a reciti cipul",
+        "en": "Skip the chip read next time",
+        "ru": "Открывайте данные без повторного чтения чипа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_explain",
+      "translations": {
+        "ro": "Păstrează fotografia și toate datele documentului în Portchei doar pe acest Mac.",
+        "en": "Keep the photo and all document details in Keychain on this Mac only.",
+        "ru": "Сохраните фото и все данные документа в Связке ключей только на этом Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_heading",
+      "translations": {
+        "ro": "Fotografii și date salvate",
+        "en": "Saved photos and details",
+        "ru": "Сохранённые фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_ready",
+      "translations": {
+        "ro": "Fotografia și datele sunt salvate în Portchei",
+        "en": "Photo and details saved in Keychain",
+        "ru": "Фото и данные сохранены в Связке ключей"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_locked",
+      "translations": {
+        "ro": "Folosește Touch ID sau parola Mac-ului pentru a deschide copia salvată.",
+        "en": "Use Touch ID or your Mac password to open the saved copy.",
+        "ru": "Откройте сохранённую копию с помощью Touch ID или пароля Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_unlock",
+      "translations": {
+        "ro": "Afișează fotografia și datele salvate pentru acest card.",
+        "en": "Show the photo and details saved for this card.",
+        "ru": "Показать сохранённые фото и данные этой карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_open",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Открыть данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_progress",
+      "translations": {
+        "ro": "Se deblochează copia salvată…",
+        "en": "Unlocking the saved copy…",
+        "ru": "Открытие сохранённой копии…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_chip",
+      "translations": {
+        "ro": "Citește de pe cip",
+        "en": "Read chip instead",
+        "ru": "Прочитать с чипа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_source",
+      "translations": {
+        "ro": "Copie din Portchei",
+        "en": "Saved copy",
+        "ru": "Сохранённая копия"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_viewing",
+      "translations": {
+        "ro": "Copie deschisă din Portchei pe acest Mac.",
+        "en": "Showing the copy saved on this Mac.",
+        "ru": "Открыта копия с этого Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_delete",
+      "translations": {
+        "ro": "Șterge copia salvată",
+        "en": "Delete saved copy",
+        "ru": "Удалить копию"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_error",
+      "translations": {
+        "ro": "Fotografia și datele nu au putut fi salvate în Portchei.",
+        "en": "Couldn’t save the photo and details in Keychain.",
+        "ru": "Не удалось сохранить фото и данные в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_failed",
+      "translations": {
+        "ro": "Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.",
+        "en": "Couldn’t open the saved copy. Try again or read the chip instead.",
+        "ru": "Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_clear",
+      "translations": {
+        "ro": "Închide previzualizarea",
+        "en": "Clear preview",
+        "ru": "Очистить просмотр"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_access",
+      "translations": {
+        "ro": "Datele de acces sunt salvate separat.",
+        "en": "Access details saved separately.",
+        "ru": "Данные для доступа сохранены отдельно."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_retention",
+      "translations": {
+        "ro": "Închiderea previzualizării păstrează copia în Portchei.",
+        "en": "Clearing the preview keeps your saved copy in Keychain.",
+        "ru": "После очистки просмотра копия останется в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_preview_access_info",
+      "translations": {
+        "ro": "Salvează doar cele trei date necesare pentru citirea cipului.",
+        "en": "You can save just the three fields needed to read the chip.",
+        "ru": "Можно сохранить только три поля для чтения чипа."
       }
     },
     {
@@ -22591,9 +22762,9 @@
       "platform": "apple",
       "key": "identity_forget_hint",
       "translations": {
-        "ro": "Dacă uiți cardul, se șterg și PIN-ul și datele de acces salvate pe acest Mac.",
-        "en": "Forgetting a card removes its saved PIN and document access details from this Mac.",
-        "ru": "Если забыть карту, её PIN-код и сохранённые данные доступа будут удалены с этого Mac."
+        "ro": "Dacă uiți cardul, ștergi de pe acest Mac PIN-ul salvat, datele de acces și copia cu fotografia și datele documentului.",
+        "en": "Forgetting this card removes its saved PIN, access details, photo and document details from this Mac.",
+        "ru": "Если забыть карту, с этого Mac будут удалены сохранённый PIN, данные для доступа, фото и данные документа."
       }
     },
     {
@@ -22654,9 +22825,9 @@
       "platform": "apple",
       "key": "identity_private",
       "translations": {
-        "ro": "Fotografia rămâne în memorie pe acest Mac până când scoți cardul sau o ștergi.",
-        "en": "The photo stays in memory on this Mac until you remove the card or clear the photo.",
-        "ru": "Фотография хранится в памяти этого Mac, пока вы не извлечёте карту или не очистите фото."
+        "ro": "Poți salva fotografia și datele după ce citești cardul.",
+        "en": "You can save the photo and details after reading the card.",
+        "ru": "Фото и данные можно сохранить после чтения карты."
       }
     },
     {
@@ -22940,29 +23111,11 @@
     },
     {
       "platform": "apple",
-      "key": "identity_access_offer",
-      "translations": {
-        "ro": "Citește cardul mai rapid data viitoare",
-        "en": "Skip entry next time",
-        "ru": "Без повторного ввода данных"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_option",
-      "translations": {
-        "ro": "Salvează în Portchei numărul documentului, data nașterii și data expirării.",
-        "en": "Save the document number, birth date and expiry in Keychain.",
-        "ru": "Сохраните номер документа, дату рождения и срок действия в Связке ключей."
-      }
-    },
-    {
-      "platform": "apple",
       "key": "identity_export_privacy",
       "translations": {
-        "ro": "Fotografia rămâne în memorie, dacă nu o exporți.",
-        "en": "The photo stays in memory unless you export it.",
-        "ru": "Фото хранится только в памяти, пока вы его не экспортируете."
+        "ro": "Fotografia rămâne în memorie dacă nu o salvezi sau exporți.",
+        "en": "The photo stays in memory unless you save or export it.",
+        "ru": "Фото хранится только в памяти, пока вы его не сохраните или не экспортируете."
       }
     },
     {
