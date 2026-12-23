@@ -28495,9 +28495,9 @@
       "platform": "windows",
       "key": "identity_introduction",
       "translations": {
-        "ro": "Pentru a citi fotografia de pe cip sunt necesare trei date tipărite pe card. Nu ai nevoie de PIN-ul de semnare.",
-        "en": "Three details printed on your card are needed to read the portrait from its chip. No signing PIN is needed.",
-        "ru": "Для чтения фото с чипа нужны данные из трёх полей на карте. PIN-код для подписи не нужен."
+        "ro": "Scanează verso-ul cardului sau completează cele trei câmpuri de mai jos. Nu ai nevoie de PIN.",
+        "en": "Scan the back of your card or enter the three fields below. No signing PIN is needed.",
+        "ru": "Отсканируйте оборот карты или заполните три поля ниже. ПИН для подписи не нужен."
       }
     },
     {
@@ -28624,6 +28624,51 @@
         "ro": "Indisponibil în modul demonstrativ",
         "en": "Unavailable in demo mode",
         "ru": "Недоступен в деморежиме"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_camera",
+      "translations": {
+        "ro": "Folosește camera",
+        "en": "Use camera",
+        "ru": "Снять камерой"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_choose_photo",
+      "translations": {
+        "ro": "Alege fotografia…",
+        "en": "Choose photo…",
+        "ru": "Выбрать фото…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_scanning",
+      "translations": {
+        "ro": "Se citește verso-ul cardului…",
+        "en": "Reading the back of the card…",
+        "ru": "Читаем оборот карты…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_scan_failed",
+      "translations": {
+        "ro": "Cardul nu a putut fi citit. Include toate cele trei rânduri de pe verso sau introdu datele manual.",
+        "en": "Couldn’t read the card. Include all three lines on the back, or enter the details manually.",
+        "ru": "Не удалось прочитать карту. Снимите все три строки на обороте или введите данные вручную."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_scan_unavailable",
+      "translations": {
+        "ro": "Recunoașterea textului nu este disponibilă. Introdu datele manual.",
+        "en": "Text recognition is unavailable. Enter the details manually.",
+        "ru": "Распознавание текста недоступно. Введите данные вручную."
       }
     }
   ],

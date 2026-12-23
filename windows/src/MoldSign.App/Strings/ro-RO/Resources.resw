@@ -746,7 +746,7 @@ eSemnBun</value></data>
   <data name="identity_preview_ready" xml:space="preserve"><value>Fotografia și datele sunt salvate pe acest calculator</value></data>
   <data name="identity_preview_source" xml:space="preserve"><value>Copie salvată</value></data>
   <data name="identity_preview_error" xml:space="preserve"><value>Fotografia și datele nu au putut fi salvate.</value></data>
-  <data name="identity_introduction" xml:space="preserve"><value>Pentru a citi fotografia de pe cip sunt necesare trei date tipărite pe card. Nu ai nevoie de PIN-ul de semnare.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Scanează verso-ul cardului sau completează cele trei câmpuri de mai jos. Nu ai nevoie de PIN.</value></data>
   <data name="identity_forget_hint" xml:space="preserve"><value>Cardul și toate datele lui, inclusiv PIN-ul, fotografia și datele documentului, se șterg de pe acest calculator. Documentele semnate rămân.</value></data>
   <data name="card_delete_details_info" xml:space="preserve"><value>Datele documentului și fotografia salvată vor fi șterse de pe acest calculator. Cardul și PIN-ul salvat rămân disponibile.</value></data>
   <data name="phone_preview_get" xml:space="preserve"><value>Preia datele de pe telefon</value></data>
@@ -759,4 +759,9 @@ eSemnBun</value></data>
   <data name="phone_preview_mismatch" xml:space="preserve"><value>Datele nu corespund certificatului selectat. Alege cardul corespunzător pe telefon.</value></data>
   <data name="phone_preview_failed" xml:space="preserve"><value>Datele nu au putut fi primite. Ține eSemnBun deschis pe telefon și încearcă din nou.</value></data>
   <data name="demo_mcp_unavailable" xml:space="preserve"><value>Indisponibil în modul demonstrativ</value></data>
+  <data name="identity_camera" xml:space="preserve"><value>Folosește camera</value></data>
+  <data name="identity_choose_photo" xml:space="preserve"><value>Alege fotografia…</value></data>
+  <data name="identity_scanning" xml:space="preserve"><value>Se citește verso-ul cardului…</value></data>
+  <data name="identity_scan_failed" xml:space="preserve"><value>Cardul nu a putut fi citit. Include toate cele trei rânduri de pe verso sau introdu datele manual.</value></data>
+  <data name="identity_scan_unavailable" xml:space="preserve"><value>Recunoașterea textului nu este disponibilă. Introdu datele manual.</value></data>
 </root>

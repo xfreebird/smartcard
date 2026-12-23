@@ -746,7 +746,7 @@ eSemnBun</value></data>
   <data name="identity_preview_ready" xml:space="preserve"><value>Photo and details saved on this computer</value></data>
   <data name="identity_preview_source" xml:space="preserve"><value>Saved copy</value></data>
   <data name="identity_preview_error" xml:space="preserve"><value>Couldn’t save the photo and details.</value></data>
-  <data name="identity_introduction" xml:space="preserve"><value>Three details printed on your card are needed to read the portrait from its chip. No signing PIN is needed.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Scan the back of your card or enter the three fields below. No signing PIN is needed.</value></data>
   <data name="identity_forget_hint" xml:space="preserve"><value>This removes the card and all its saved data from this computer, including its PIN, photo and document details. Signed documents stay.</value></data>
   <data name="card_delete_details_info" xml:space="preserve"><value>This removes the document details and saved photo from this computer. The card and its saved PIN stay available.</value></data>
   <data name="phone_preview_get" xml:space="preserve"><value>Get details from phone</value></data>
@@ -759,4 +759,9 @@ eSemnBun</value></data>
   <data name="phone_preview_mismatch" xml:space="preserve"><value>The details don’t match the selected certificate. Choose the matching card on your phone.</value></data>
   <data name="phone_preview_failed" xml:space="preserve"><value>Couldn’t receive the details. Keep eSemnBun open on your phone and try again.</value></data>
   <data name="demo_mcp_unavailable" xml:space="preserve"><value>Unavailable in demo mode</value></data>
+  <data name="identity_camera" xml:space="preserve"><value>Use camera</value></data>
+  <data name="identity_choose_photo" xml:space="preserve"><value>Choose photo…</value></data>
+  <data name="identity_scanning" xml:space="preserve"><value>Reading the back of the card…</value></data>
+  <data name="identity_scan_failed" xml:space="preserve"><value>Couldn’t read the card. Include all three lines on the back, or enter the details manually.</value></data>
+  <data name="identity_scan_unavailable" xml:space="preserve"><value>Text recognition is unavailable. Enter the details manually.</value></data>
 </root>

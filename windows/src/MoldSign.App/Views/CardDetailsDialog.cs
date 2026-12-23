@@ -45,7 +45,9 @@ internal sealed class CardDetailsDialog
     private readonly CardDetailsTarget _target;
     private readonly ContentDialog _dialog;
     private readonly StackPanel _body = new() { Width = ContentWidth, Spacing = 16 };
+    private Grid? _entryGrid;
     private readonly TextBox[] _fields;
+    private readonly StackPanel _fieldColumn = new() { Spacing = 12 };
     private readonly CancellationTokenSource _closed = new();
     private readonly byte[] _certificate;
     private CancellationTokenSource? _work;
@@ -63,6 +65,7 @@ internal sealed class CardDetailsDialog
         _target = target;
         _certificate = target.Certificate.Der;
         _fields = [.. Enumerable.Range(0, 3).Select(CreateField)];
+        foreach (var field in _fields) _fieldColumn.Children.Add(field);
         _dialog = new ContentDialog
         {
             XamlRoot = owner.XamlRoot, RequestedTheme = owner.ActualTheme, DefaultButton = ContentDialogButton.Close,
@@ -373,9 +376,39 @@ internal sealed class CardDetailsDialog
 
     private IdentityDocumentFields? Entered => IdentityEntry.Manual(_fields[0].Text, _fields[1].Text, _fields[2].Text);
 
+    private Task ScanAsync(bool camera) => WorkAsync("identity_scanning", async cancel =>
+    {
+        try
+        {
+            var scan = await PrintedCardScan.ReadAsync(_dialog.XamlRoot.ContentIslandEnvironment.AppWindowId, camera, cancel);
+            cancel.ThrowIfCancellationRequested();
+            if (scan is null) return null;
+            // Review only. A separate, explicit Read card starts the reader session.
+            _fields[0].Text = scan.DocumentNumber;
+            _fields[1].Text = IdentityDates.Printed(scan.BirthDate, separator: " ");
+            _fields[2].Text = IdentityDates.Printed(scan.ExpiryDate, expiry: true, separator: " ");
+            return null;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (NotSupportedException) { return "identity_scan_unavailable"; }
+        catch (Exception) { return "identity_scan_failed"; }
+    });
+
+    private Button ScanButton(bool camera)
+    {
+        var button = new Button { Content = Loc.Get(camera ? "identity_camera" : "identity_choose_photo") };
+        AutomationProperties.SetAutomationId(button, camera ? "CardDetailsCamera" : "CardDetailsChoosePhoto");
+        button.Click += async (_, _) => await ScanAsync(camera);
+        return button;
+    }
+
     private void ShowEntry()
     {
         _body.Children.Add(Text(Loc.Get("identity_introduction")));
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        actions.Children.Add(ScanButton(camera: true));
+        actions.Children.Add(ScanButton(camera: false));
+        _body.Children.Add(actions);
         _body.Children.Add(Text(Loc.Get("identity_front"), caption: true));
         var columns = new Grid { ColumnSpacing = 20 };
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -384,14 +417,12 @@ internal sealed class CardDetailsDialog
         example.Children.Add(new PrintedCardGuide(index => _fields[index].Focus(FocusState.Programmatic)));
         example.Children.Add(Text(Loc.Get("identity_example"), caption: true));
         columns.Children.Add(example);
-        var entry = new StackPanel { Spacing = 12 };
-        foreach (var field in _fields)
-        {
-            (field.Parent as Panel)?.Children.Remove(field);
-            entry.Children.Add(field);
-        }
-        Grid.SetColumn(entry, 1);
-        columns.Children.Add(entry);
+        // WinUI may return a null Parent while the previous form is unloaded,
+        // even though it still owns the fields. Detach from the owning collection.
+        _entryGrid?.Children.Remove(_fieldColumn);
+        _entryGrid = columns;
+        Grid.SetColumn(_fieldColumn, 1);
+        columns.Children.Add(_fieldColumn);
         _body.Children.Add(columns);
         _body.Children.Add(Text(Loc.Get(IsPresent ? "identity_private" : "identity_reinsert"), caption: true));
     }

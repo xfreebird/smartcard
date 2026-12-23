@@ -746,7 +746,7 @@ eSemnBun</value></data>
   <data name="identity_preview_ready" xml:space="preserve"><value>Фото и данные сохранены на этом компьютере</value></data>
   <data name="identity_preview_source" xml:space="preserve"><value>Сохранённая копия</value></data>
   <data name="identity_preview_error" xml:space="preserve"><value>Не удалось сохранить фото и данные.</value></data>
-  <data name="identity_introduction" xml:space="preserve"><value>Для чтения фото с чипа нужны данные из трёх полей на карте. PIN-код для подписи не нужен.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Отсканируйте оборот карты или заполните три поля ниже. ПИН для подписи не нужен.</value></data>
   <data name="identity_forget_hint" xml:space="preserve"><value>С этого компьютера будут удалены карта и все её данные, включая PIN, фото и данные документа. Подписанные документы останутся.</value></data>
   <data name="card_delete_details_info" xml:space="preserve"><value>Данные документа и сохранённое фото будут удалены с этого компьютера. Карта и сохранённый ПИН-код останутся доступны.</value></data>
   <data name="phone_preview_get" xml:space="preserve"><value>Получить данные с телефона</value></data>
@@ -759,4 +759,9 @@ eSemnBun</value></data>
   <data name="phone_preview_mismatch" xml:space="preserve"><value>Данные не соответствуют выбранному сертификату. Выберите нужную карту на телефоне.</value></data>
   <data name="phone_preview_failed" xml:space="preserve"><value>Не удалось получить данные. Оставьте eSemnBun открытым на телефоне и повторите попытку.</value></data>
   <data name="demo_mcp_unavailable" xml:space="preserve"><value>Недоступен в деморежиме</value></data>
+  <data name="identity_camera" xml:space="preserve"><value>Снять камерой</value></data>
+  <data name="identity_choose_photo" xml:space="preserve"><value>Выбрать фото…</value></data>
+  <data name="identity_scanning" xml:space="preserve"><value>Читаем оборот карты…</value></data>
+  <data name="identity_scan_failed" xml:space="preserve"><value>Не удалось прочитать карту. Снимите все три строки на обороте или введите данные вручную.</value></data>
+  <data name="identity_scan_unavailable" xml:space="preserve"><value>Распознавание текста недоступно. Введите данные вручную.</value></data>
 </root>
