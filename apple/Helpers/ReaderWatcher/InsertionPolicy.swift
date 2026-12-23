@@ -64,7 +64,11 @@ struct ReaderInsertionMonitor {
         return true
     }
 
-    func delivery(appRunning: Bool) -> ReaderInsertionDelivery {
-        .choose(appRunning: appRunning, storeEdition: storeEdition)
+    /// The paths belong to live apps with our bundle identifier. A second copy would
+    /// compete for the reader and could take focus while the owner reinserts a card.
+    func delivery(bundlePath: String, runningPaths: [String], mockSnapshot: Bool) -> ReaderInsertionDelivery? {
+        let appRunning = runningPaths.contains(bundlePath)
+        guard appRunning || runningPaths.isEmpty || mockSnapshot else { return nil }
+        return .choose(appRunning: appRunning, storeEdition: storeEdition)
     }
 }

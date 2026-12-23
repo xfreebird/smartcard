@@ -304,7 +304,9 @@ struct IdentityDocumentSheet: View {
                 switch error as? TravelDocumentReader.Failure {
                 case .wrongCard: message = .identity_mismatch
                 case .authenticationFailed, .invalidInput: message = .identity_auth_failed
-                case .applicationUnavailable, .fileUnavailable: message = .identity_unavailable
+                case .readerBusy: message = .identity_reader_busy
+                case .applicationUnavailable: message = .identity_unavailable
+                case .fileUnavailable: message = .identity_missing_data
                 case .integrityFailed, .invalidDocument, .invalidResponse: message = .identity_integrity
                 default: message = .identity_failed
                 }

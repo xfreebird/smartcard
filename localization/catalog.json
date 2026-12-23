@@ -22546,9 +22546,27 @@
       "platform": "apple",
       "key": "identity_unavailable",
       "translations": {
-        "ro": "Cititorul nu poate citi fotografia de pe acest card.",
-        "en": "This reader can’t read the photo from this card.",
-        "ru": "Этот считыватель не может прочитать фото с этой карты."
+        "ro": "Nu s-a putut deschide documentul de pe cip. Închide celelalte aplicații care folosesc cititorul, apoi scoate și reintrodu cardul.",
+        "en": "Couldn’t open the document on the chip. Quit other card apps, then remove and reinsert this card.",
+        "ru": "Не удалось открыть документ на чипе. Закройте другие приложения для работы с картой, извлеките и снова вставьте карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_reader_busy",
+      "translations": {
+        "ro": "Cititorul este ocupat. Închide celelalte aplicații care folosesc cardul, apoi apasă pe „Citește cardul”.",
+        "en": "The reader is busy. Quit other apps using the card, then click Read card.",
+        "ru": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Прочитать карту»."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_missing_data",
+      "translations": {
+        "ro": "Pe cip nu sunt disponibile toate datele necesare pentru a afișa fotografia.",
+        "en": "The chip didn’t provide all the data needed to display the photo.",
+        "ru": "На чипе недоступны некоторые данные, необходимые для показа фото."
       }
     },
     {

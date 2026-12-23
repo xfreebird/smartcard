@@ -128,8 +128,9 @@ public final class PCSCTransport: CardTransport {
 
     public var atr: Data? { Self.atr(context: &ctx, reader: readerName) }
 
-    /// Automation uses EXCLUSIVE ownership so another process cannot interleave APDUs.
-    /// Existing interactive callers retain SHARED, T0|T1 behavior.
+    enum ConnectionError: Error { case readerBusy }
+
+    /// Automation and Mac identity reads need exclusive ownership. Signing remains shared.
     public init(readerName: String? = nil, exclusive: Bool = false) throws {
         shareMode = exclusive ? 1 : 2
         var ctx: Int64 = 0
@@ -155,7 +156,12 @@ public final class PCSCTransport: CardTransport {
         var hCard: Int64 = 0
         var proto: UInt32 = 0
         let rv3 = c_scard_connect(&ctx, name, shareMode, 3, &hCard, &proto)
-        guard rv3 == 0 else { _ = c_scard_release(&self.ctx); throw CardError.noCard }
+        guard rv3 == 0 else {
+            _ = c_scard_release(&self.ctx)
+            // SCARD_E_SHARING_VIOLATION. Never downgrade an exclusive request to shared access.
+            if exclusive, UInt32(bitPattern: rv3) == 0x8010000B { throw ConnectionError.readerBusy }
+            throw CardError.noCard
+        }
         self.hCard = hCard
         self.activeProtocol = proto
         MSLog.info("Connected, protocol: \(proto)")

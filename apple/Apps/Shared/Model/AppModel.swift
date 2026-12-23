@@ -499,7 +499,7 @@ final class AppModel {
     @ObservationIgnored private let demoVault = MemoryPinVault()
     var vault: any PinStoring { demoMode ? demoVault : liveVault }
     @ObservationIgnored private let monitor: any ReaderMonitoring
-    @ObservationIgnored private let transportFactory: (String?) throws -> CardTransport
+    @ObservationIgnored private let transportFactory: ((String?) throws -> CardTransport)?
     @ObservationIgnored private let selectedReader = SelectedReader()
     @ObservationIgnored private var server: MoldSignServer?
     @ObservationIgnored private let bridgeRequests = CancellableRequestScope()
@@ -640,7 +640,7 @@ final class AppModel {
          activityStore: (any ActivityStoring)? = nil,
          demoServices: (any DemoServiceProviding)? = nil,
          fileProtection: (any FileProtectionProcessing)? = nil,
-         transportFactory: @escaping (String?) throws -> CardTransport = AppModel.defaultTransport) {
+         transportFactory: ((String?) throws -> CardTransport)? = nil) {
         self.fileProtection = fileProtection ?? FileProtectionService(outputDirectory:
             FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Protected", isDirectory: true), signingService: service)
@@ -730,13 +730,21 @@ final class AppModel {
         MSLog.sink = nil   // SEC-04: no SM traces or session keys in app logs
         AppDiagnostics.startIfWanted()
         let selected = selectedReader
-        let connect = transportFactory
         let gate = hardwareGate
-        service.transportFactory = { reader in
-            guard gate.begin() else { throw CardError.noCard }
-            do { return GatedCardTransport(base: try connect(reader ?? selected.name), gate: gate) }
-            catch { gate.end(); throw error }
+        func gated(_ connect: @escaping (String?) throws -> CardTransport) -> (String?) throws -> CardTransport {
+            { reader in
+                guard gate.begin() else { throw CardError.noCard }
+                do { return GatedCardTransport(base: try connect(reader ?? selected.name), gate: gate) }
+                catch { gate.end(); throw error }
+            }
         }
+        service.transportFactory = gated(transportFactory ?? AppModel.defaultTransport)
+        #if os(macOS) && !APP_STORE
+        // The contact reader can refuse the travel application on a shared connection even
+        // inside a transaction. Reserve it across both resets, certificate binding and chip read.
+        // An injected transport (including offline QA) must still handle both operations.
+        service.identityTransportFactory = gated(transportFactory ?? { try PCSCTransport(readerName: $0, exclusive: true) })
+        #endif
         #if os(macOS)
         observeIdentitySession()
         phoneSigner.setWanted(usesPhone)
@@ -873,7 +881,7 @@ final class AppModel {
 
     /// PIN-less certificate read so the UI can greet the holder (MAC-02). Ignored if the card changed meanwhile.
     private func readCertificate(of card: CardSlot) async {
-        guard !demoMode else { return }
+        guard !demoMode, cards.contains(where: { $0.reader == card.reader && $0.generation == card.generation }) else { return }
         readingCount += 1
         defer { readingCount -= 1 }
         let reader = card.reader

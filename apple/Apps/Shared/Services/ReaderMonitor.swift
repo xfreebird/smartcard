@@ -74,6 +74,7 @@ final class ReaderMonitor: ReaderMonitoring {
     }
 
     private func slotChanged(_ name: String, _ slot: TKSmartCardSlot) {
+        guard slots[name] === slot else { return }
         states[name] = slot.state
         if slot.state == .validCard {
             trackCard(in: name, slot)
@@ -93,7 +94,8 @@ final class ReaderMonitor: ReaderMonitoring {
         cardObservations[name] = card.observe(\.isValid, options: [.new]) { [weak self] card, _ in
             guard !card.isValid else { return }
             self?.queue.async {
-                guard let self else { return }
+                // A removal from the previous insertion can arrive after its replacement.
+                guard let self, self.cards[name] === card else { return }
                 self.cards[name] = nil
                 self.cardObservations[name] = nil
                 // removed and (maybe) already replaced: a still-valid slot means a new card

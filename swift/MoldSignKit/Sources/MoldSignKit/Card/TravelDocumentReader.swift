@@ -16,7 +16,7 @@ extension PCSCTransport: TravelDocumentResetting {}
 /// Each explicit read starts a fresh session. No authentication or read command is retried.
 public enum TravelDocumentReader {
     public enum Failure: Error, Equatable {
-        case invalidInput, applicationUnavailable, connectionLost, authenticationFailed
+        case invalidInput, applicationUnavailable, connectionLost, readerBusy, authenticationFailed
         case invalidResponse, fileUnavailable, invalidDocument, wrongCard, integrityFailed
     }
 

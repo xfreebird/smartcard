@@ -740,6 +740,8 @@ enum L10n {
         case identity_failed
         case identity_auth_failed
         case identity_unavailable
+        case identity_reader_busy
+        case identity_missing_data
         case identity_integrity
         case identity_clear
         case identity_chip

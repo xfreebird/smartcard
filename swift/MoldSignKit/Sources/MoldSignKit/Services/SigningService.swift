@@ -114,6 +114,9 @@ public final class SigningService: @unchecked Sendable {
     /// Opens a reader by name (nil = the app's current choice, else the first reader with a card).
     /// Apps pin their selection here; tests inject simulated cards.
     public var transportFactory: (String?) throws -> CardTransport = { try CardTransports.connect(reader: $0) }
+    /// An app can reserve the reader for the complete identity read, independently of signing.
+    /// A failed reservation is final for this request. No second connection is opened.
+    public var identityTransportFactory: ((String?) throws -> CardTransport)?
     /// Readers holding a card, for `listCards()`.
     public var readersWithCards: () -> [String] = { CardTransports.readersWithCards() }
 
@@ -185,7 +188,7 @@ public final class SigningService: @unchecked Sendable {
         defer { cardLock.unlock() }
         try Task.checkCancellation()
         do {
-            let transport = try transportFactory(reader)
+            let transport = try (identityTransportFactory ?? transportFactory)(reader)
             try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
             defer { transport.disconnect() }
             try Task.checkCancellation()
@@ -220,6 +223,9 @@ public final class SigningService: @unchecked Sendable {
             throw Failure.wrongCard
         } catch {
             try Task.checkCancellation()
+            #if os(macOS) || os(Linux)
+            if case PCSCTransport.ConnectionError.readerBusy = error { throw Failure.readerBusy }
+            #endif
             throw Failure.connectionLost
         }
     }

@@ -73,6 +73,41 @@ final class TravelDocumentReaderTests: XCTestCase {
         }
     }
 
+    func testReservedIdentityConnectionCoversBothResetsAndStopsAtUnavailableDocument() {
+        let service = SigningService()
+        let script = ResettableScript(certificateReplies + ["6A82"])
+        var reservations = 0
+        service.transportFactory = { _ in XCTFail("Shared transport used for identity read"); throw CardError.noCard }
+        service.identityTransportFactory = { reader in
+            XCTAssertEqual(reader, script.readerName)
+            reservations += 1
+            return script
+        }
+        XCTAssertThrowsError(try Self.read(service)) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .applicationUnavailable)
+        }
+        XCTAssertEqual(reservations, 1)
+        XCTAssertEqual(script.resets, [0, 5])
+        XCTAssertEqual(script.commands.map(\.hexString), publicCommands + ["00A4040C07A0000002471001"])
+        XCTAssertEqual(script.disconnected, 1)
+    }
+
+    #if os(macOS) || os(Linux)
+    func testBusyReaderNeverFallsBackToSharedOrRetries() {
+        let service = SigningService()
+        var attempts = 0
+        service.transportFactory = { _ in XCTFail("Unexpected fallback"); throw CardError.noCard }
+        service.identityTransportFactory = { _ in
+            attempts += 1
+            throw PCSCTransport.ConnectionError.readerBusy
+        }
+        XCTAssertThrowsError(try Self.read(service)) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .readerBusy)
+        }
+        XCTAssertEqual(attempts, 1)
+    }
+    #endif
+
     func testServiceRejectsDifferentReaderOrReplacedCardBeforeBAC() {
         for swappedReader in [true, false] {
             let script = ResettableScript(certificateReplies)
