@@ -78,6 +78,7 @@ public class IdentityPhonePreviewTests
             preview.Connect(card);
             await Assert.ThrowsAsync<IdentityDocumentException>(() => Load(preview, card, source, Copy(Selection())));
             await Expect(PhoneSignerFailureCode.CardChanged, () => Load(preview, card, source, Copy(card, issuer: "UTO")));
+            await Expect(PhoneSignerFailureCode.CardChanged, () => Load(preview, card, source, Copy(card, holder: "0000000000002")));
             Hidden(preview);
         }
         foreach (var (named, own) in ((string?, string?)[])[(null, Holder), (Holder, null), ("0000000000002", Holder), ("000000000000", "000000000000")])
@@ -117,6 +118,26 @@ public class IdentityPhonePreviewTests
         preview.Clear();
         Hidden(preview);
         Assert.False(preview.ShouldAutoUnlock);
+    }
+
+    [Fact]
+    public async Task DelayedPortraitCannotReplaceANewerOneForTheSamePhoneAndCard()
+    {
+        var preview = new PhoneIdentityPreview();
+        var card = Selection();
+        preview.Connect(card);
+        await Load(preview, card, Origin.SavedCopy, Copy(card));
+        var first = preview.Document;
+        var delayed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var displayed = new List<string?>();
+        var pending = preview.DecodePortraitAsync<string>(_ => delayed.Task, displayed.Add);
+        preview.Clear();
+        await Load(preview, card, Origin.Phone, Copy(card));
+        Assert.NotSame(first, preview.Document);
+        await preview.DecodePortraitAsync<string>(_ => Task.FromResult<string?>("new"), displayed.Add);
+        delayed.SetResult("stale");
+        await pending;
+        Assert.Equal("new", Assert.Single(displayed));
     }
 
     [Fact]

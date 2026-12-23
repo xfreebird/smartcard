@@ -39,9 +39,13 @@ final class IdentitySheet {
         return controller.cards.first { $0.key == slotKey } ?? controller.selectedCard
     }
     private var certificate: IdentityCards.Certificate? {
-        let cert = phone ? controller.phone.certificate : slot?.certificate
+        let cert = phone ? (controller.identitySession == nil ? nil : controller.phone.certificate) : slot?.certificate
         if let id = requestedID, cert?.sha1Hex != id { return nil }
         return cert
+    }
+
+    private func valid(_ copy: IdentityCards.Preview) -> Bool {
+        copy.source.matches(copy.certificate, cards: controller.cards, phone: controller.identitySession)
     }
 
     func present(_ parent: Widget, open: Bool = false) {
@@ -71,17 +75,22 @@ final class IdentitySheet {
         }
         adw_dialog_present(dialog, parent)
         if open, let id = requestedID {
-            if let copy = directory.preview(id) { show(copy, saved: directory.hasSaved(for: id)); return }
+            if let copy = directory.preview(id), valid(copy) {
+                show(copy, saved: directory.hasSaved(for: id))
+                return
+            }
             if directory.hasSaved(for: id) {
                 loading(.identity_preview_progress)
                 let expected = certificate?.der
+                let source: IdentityCards.Source
+                if let session = controller.identitySession, phone, expected != nil { source = .phone(session) }
+                else if !phone, let slot, expected != nil { source = .reader(slot.key) }
+                else { source = .local }
                 directory.unlock(id, matching: expected) { [weak self] copy in
                     guard let self, self.current else { return }
-                    guard expected == nil || expected == self.certificate?.der else {
-                        self.start()
-                        return self.message(.identity_mismatch)
-                    }
-                    if let copy {
+                    if var copy {
+                        copy.source = source
+                        guard self.valid(copy) else { return self.invalidate() }
                         self.directory.reveal(copy)
                         self.show(copy, saved: true)
                     } else {
@@ -95,23 +104,20 @@ final class IdentitySheet {
         start()
     }
 
+    private func invalidate() {
+        guard !closed else { return }
+        closed = true
+        preview = nil
+        task?.cancel()
+        clearBox(body)
+        clearBox(footer)
+        adw_dialog_force_close(dialog)
+    }
+
     private func update() {
-        guard current else {
-            if !closed {
-                preview = nil
-                task?.cancel()
-                clearBox(body)
-                clearBox(footer)
-                _ = adw_dialog_close(dialog)
-            }
-            return
-        }
-        if let preview, !directory.hasDetails(for: preview.certificate.sha1Hex) && !unsaved {
-            self.preview = nil
-            clearBox(body)
-            clearBox(footer)
-            _ = adw_dialog_close(dialog)
-            return
+        guard current else { return invalidate() }
+        if let preview, !valid(preview) || (!unsaved && !directory.hasDetails(for: preview.certificate.sha1Hex)) {
+            return invalidate()
         }
         if reading { renderForm() }
     }
@@ -178,7 +184,7 @@ final class IdentitySheet {
 
     private func renderForm() {
         let available = controller.cards.compactMap { $0.certificate == nil ? nil : $0 }
-        let connected = controller.phone.liveSession != nil
+        let connected = controller.identitySession != nil
         let key = [phone ? "P" : "R", certificate?.sha1Hex ?? "", slot?.key ?? "", controller.status.title,
                    String(connected), String(describing: controller.phonePanel.kind), available.map(\.key).joined()].joined(separator: "|")
         guard previous != key else { return }
@@ -204,7 +210,7 @@ final class IdentitySheet {
             if let cert = certificate, connected {
                 append(body, centered(cert.holder))
                 append(body, centered(L10n.text(.linux_cards_phone)))
-                if controller.phone.liveSession?.supportsPreview == true {
+                if controller.identitySession?.supportsPreview == true {
                     append(footer, button(L10n.text(.identity_read), classes: ["suggested-action"]) { [weak self] in
                         self?.read(cert: cert)
                     })
@@ -319,10 +325,13 @@ final class IdentitySheet {
               cert.der == certificate?.der else { return message(.identity_mismatch) }
         let directory = self.directory
         let activePhone = phone
-        let session = controller.phone.liveSession
+        let session = controller.identitySession
         let service = controller.service
         let reader = slot?.reader ?? ""
-        let key = slot?.key
+        let source: IdentityCards.Source
+        if activePhone, let session { source = .phone(session) }
+        else if !activePhone, let slot { source = .reader(slot.key) }
+        else { return message(.identity_mismatch) }
         let number = form[0].trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let birth = CardDates.mrz(form[1], birth: true) ?? ""
         let expiry = CardDates.mrz(form[2], birth: false) ?? ""
@@ -351,14 +360,14 @@ final class IdentitySheet {
                 guard let self, self.current else { return }
                 self.task = nil
                 guard self.certificate?.der == cert.der,
-                      activePhone ? self.controller.phone.liveSession === session : self.slot?.key == key else {
+                      source.matches(cert, cards: self.controller.cards, phone: self.controller.identitySession) else {
                     self.start()
                     return self.message(.identity_mismatch)
                 }
                 switch result {
                 case .success(let document):
                     self.form = ["", "", ""]
-                    self.show(.init(document: document, certificate: cert), saved: false)
+                    self.show(.init(document: document, certificate: cert, source: source), saved: false)
                 case .failure(let error):
                     self.start()
                     switch error {
@@ -441,18 +450,15 @@ final class IdentitySheet {
                 let draft = fieldGeneration
                 after(milliseconds: UInt32(min(60, directory.index.minutes)) * 60_000) { [weak self] in
                     guard let self, self.current, self.unsaved, self.fieldGeneration == draft else { return }
-                    self.preview = nil
-                    clearBox(self.body)
-                    clearBox(self.footer)
-                    _ = adw_dialog_close(self.dialog)
+                    self.invalidate()
                 }
             }
             if !controller.isDemo { append(body, centered(L10n.text(.linux_cards_privacy))) }
             append(footer, button(L10n.text(.linux_cards_save), classes: ["suggested-action"]) { [weak self] in
-                guard let self, self.current, let copy = self.preview else { return }
+                guard let self, self.current, let copy = self.preview, self.valid(copy) else { return }
                 setSensitive(self.footer, false)
                 self.directory.save(copy) { [weak self] success in
-                    guard let self, self.current else { return }
+                    guard let self, self.current, self.valid(copy) else { return }
                     setSensitive(self.footer, true)
                     guard success else { return self.message(.linux_cards_error) }
                     self.directory.reveal(copy)

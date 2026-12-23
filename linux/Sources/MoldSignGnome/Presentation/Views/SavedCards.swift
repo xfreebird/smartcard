@@ -34,7 +34,7 @@ func showSavedCards(parent: Widget, controller: AppController) {
     var phoneID: String?
     let token = controller.observe {
         let busy = controller.isSigning || controller.bridgeSigning || directory.busy
-        let currentPhone = controller.phone.certificate?.sha1Hex
+        let currentPhone = controller.identitySession == nil ? nil : controller.phone.certificate?.sha1Hex
         guard rendered != directory.revision || insertions != controller.cards ||
               previousBusy != busy || phoneID != currentPhone else { return }
         rendered = directory.revision
@@ -182,6 +182,7 @@ func showSavedCards(parent: Widget, controller: AppController) {
 }
 
 func showIdentityDetails(parent: Widget, controller: AppController, usingPhone: Bool) {
+    guard !usingPhone || controller.isDemo || controller.identitySession != nil else { return }
     let cert = usingPhone ? controller.phonePanel.certificate : controller.certificate
     IdentitySheet(controller, phone: usingPhone, id: cert?.sha1Hex).present(parent, open: true)
 }

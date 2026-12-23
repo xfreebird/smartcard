@@ -7,9 +7,26 @@ import MoldSignKit
 /// run on the same serial worker as PIN changes. Nothing here can sign a file.
 final class IdentityCards {
     typealias Certificate = SigningService.CertificateSummary
+    enum Source {
+        case local
+        case reader(String)
+        case phone(PhoneSignerComputerSession)
+
+        func matches(_ certificate: Certificate, cards: [CardSlot], phone: PhoneSignerComputerSession?) -> Bool {
+            switch self {
+            case .local: return true
+            case .reader(let key): return cards.contains { $0.key == key && $0.certificate?.der == certificate.der }
+            case .phone(let session):
+                return session === phone && session.isOpen && session.certificate == certificate.der
+            }
+        }
+    }
     struct Preview {
         let document: IdentityDocument
         let certificate: Certificate
+        // Only the document and certificate are persisted. Opening a saved
+        // copy offline needs neither the original insertion nor a phone.
+        var source: Source = .local
     }
 
     private(set) var index: SavedCardIndex
@@ -18,7 +35,6 @@ final class IdentityCards {
     private(set) var revision = 0
     private var previews = [String: Preview]()
     private(set) var demoCards = [Preview]()
-    private var visibleIDs = Set<String>()
     private var preferredInsertion: String?
     static let durations = [0, 1, 5, 15, 30, 60, -1]
     private var timers = [String: UUID]()
@@ -111,21 +127,16 @@ final class IdentityCards {
 
     /// Respect a manual selection until a fresh insertion, even when reader
     /// discovery finishes out of order. Switching providers is not removal.
-    func observe(cards: [CardSlot], phone: Certificate?, select: (String) -> Void) {
-        var ids = Set(cards.compactMap { $0.certificate?.sha1Hex })
-        if let phone { ids.insert(phone.sha1Hex) }
+    func observe(cards: [CardSlot], phone: PhoneSignerComputerSession?, select: (String) -> Void) {
         for slot in cards where slot.hasStoredPIN {
             if let id = slot.certificate?.sha1Hex, !index.cards.contains(where: { $0.id == id && $0.pin }) {
                 register(id, pin: true)
             }
         }
-        let departed = visibleIDs.subtracting(ids)
-        visibleIDs = ids
-        if !previews.keys.allSatisfy({ !departed.contains($0) }) {
-            for id in departed { timers[id] = nil }
-            previews = previews.filter { !departed.contains($0.key) }
-            notify()
-        }
+        // The same certificate can appear on both transports, or remain
+        // cached while reconnecting. Neither extends a previous live grant.
+        let departed = previews.filter { !$0.value.source.matches($0.value.certificate, cards: cards, phone: phone) }
+        for id in departed.keys { conceal(id) }
         guard let preferred = index.preferred, let slot = cards.first(where: { $0.certificate?.sha1Hex == preferred }) else {
             preferredInsertion = nil
             return

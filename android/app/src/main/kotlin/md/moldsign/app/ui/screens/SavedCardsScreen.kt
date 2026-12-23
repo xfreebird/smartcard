@@ -143,7 +143,8 @@ internal fun SavedCardsScreen(vm: MainViewModel, onBack: () -> Unit) {
 
 @Composable
 internal fun IdentityDetailsSheet(vm: MainViewModel, cardId: String?, onDismiss: () -> Unit) {
-    CardDialog(vm, cardId, startReading = cardId !in vm.savedDetailIds.value, onDismiss = onDismiss)
+    val saved by vm.savedDetailIds.collectAsStateWithLifecycle()
+    CardDialog(vm, cardId, startReading = cardId !in saved, onDismiss = onDismiss)
 }
 
 private val secureDialog = DialogProperties(
@@ -167,7 +168,6 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
     var reading by remember { mutableStateOf(startReading) }
     val cards by vm.knownCards.collectAsStateWithLifecycle()
     val card = cards.find { it.sha1Hex == selected }
-        ?: vm.knownCards.value.find { it.sha1Hex == selected }
     Dialog(onDismissRequest = onDismiss, properties = secureDialog) {
         IdentityDialogBars()
         Surface(Modifier.fillMaxSize()) {
@@ -181,7 +181,10 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
                     } else if (card != null) {
                         ManageCard(vm, card, onDismiss) { reading = true }
                     } else {
-                        LaunchedEffect(Unit) { onDismiss() }
+                        // A save can finish before lifecycle collection delivers the new list.
+                        LaunchedEffect(selected, cards) {
+                            if (vm.knownCards.value.none { it.sha1Hex == selected }) onDismiss()
+                        }
                     }
                 }
             }

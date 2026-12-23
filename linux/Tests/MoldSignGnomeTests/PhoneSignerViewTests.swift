@@ -274,6 +274,67 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertEqual(second.controller.phonePanel.kind, .intro)
     }
 
+    func testPreviewEndsWithItsOwnSourceEvenWhenTheOtherSourceHasTheSameCard() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        connect(h, phoneKey: phoneKey)
+        let session = try XCTUnwrap(h.controller.identitySession)
+        let cert = try XCTUnwrap(h.controller.phone.certificate)
+        let document = try XCTUnwrap(DemoMode("1").identities.first?.document)
+        let cards = h.controller.identityCards
+        cards.setDuration(-1)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.insert(1, generation: 2)
+        let slot = try XCTUnwrap(h.controller.cards.first)
+        XCTAssertEqual(slot.certificate?.der, cert.der)
+        cards.reveal(.init(document: document, certificate: cert, source: .reader(slot.key)))
+        h.insert(0)
+        XCTAssertFalse(cards.hasDetails(for: cert.sha1Hex))
+        XCTAssertTrue(session === h.controller.identitySession)
+
+        h.insert(1, generation: 3)
+        cards.reveal(.init(document: document, certificate: cert, source: .phone(session)))
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        XCTAssertNotNil(dialog)
+        session.close()
+        XCTAssertTrue(h.settle(until: {
+            !cards.hasDetails(for: cert.sha1Hex) && GTKTest.visibleDialog(self.window) == nil
+        }, timeout: 3))
+        XCTAssertEqual(h.controller.phone.certificate?.der, cert.der, "The cached certificate remains for reconnect")
+        XCTAssertEqual(h.controller.cards.first?.certificate?.der, cert.der)
+        XCTAssertNil(h.controller.identitySession)
+    }
+
+    func testLockWithdrawsPendingPhonePreviewWithoutSavingOrSigning() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        let started = Locked(false), cancelled = Locked(false)
+        let wait = AsyncStream<Void>.makeStream()
+        defer { wait.continuation.finish() }
+        var host = phoneHost()
+        host.sharePreview = { _, _ in
+            started.value = true
+            for await _ in wait.stream { break }
+            cancelled.value = Task.isCancelled
+            throw CancellationError()
+        }
+        connect(h, phoneKey: phoneKey, host: host)
+        let cards = h.controller.identityCards
+        let id = try XCTUnwrap(h.controller.phone.certificate?.sha1Hex)
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        let sheet = try XCTUnwrap(dialog)
+        GTKTest.click(GTKTest.button(sheet.cast(), labelled: L10n.text(.identity_read)))
+        XCTAssertTrue(h.settle(until: { started.value && cards.busy }, timeout: 3))
+        cards.lock()
+        XCTAssertTrue(h.settle(until: {
+            cancelled.value && !cards.busy && GTKTest.visibleDialog(self.window) == nil
+        }, timeout: 3))
+        XCTAssertFalse(cards.hasDetails(for: id))
+        XCTAssertFalse(cards.hasSaved(for: id))
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+    }
+
     // MARK: - Signing through the phone
 
     /// The batch the phone producer is handed to, scripted per test. Runs on the controller's phone queue.

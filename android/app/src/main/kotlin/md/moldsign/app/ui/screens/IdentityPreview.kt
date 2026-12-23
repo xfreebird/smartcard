@@ -53,6 +53,7 @@ internal fun rememberIdentityPortrait(document: IdentityDocument?): ImageBitmap?
 @Composable
 internal fun IdentityValueRow(label: String, value: String, copyable: Boolean = true) {
     val context = LocalContext.current
+    val copiedMessage = stringResource(R.string.eidui_copied, label)
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = if (copyable) 4.dp else 16.dp).heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -67,7 +68,7 @@ internal fun IdentityValueRow(label: String, value: String, copyable: Boolean = 
             clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
             if (Build.VERSION.SDK_INT < 33) Toast.makeText(context,
-                context.getString(R.string.eidui_copied, label), Toast.LENGTH_SHORT).show()
+                copiedMessage, Toast.LENGTH_SHORT).show()
         }) {
             Icon(Icons.Outlined.ContentCopy, stringResource(R.string.eidui_copy_value, label),
                 Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

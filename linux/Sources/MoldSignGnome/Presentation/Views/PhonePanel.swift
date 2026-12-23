@@ -127,7 +127,8 @@ final class PhonePanel {
         }
         let panel = c.phonePanel
         var next = PhonePanelContent(panel: panel, stage: c.phone.stage, busy: c.isSigning)
-        let id = next.face == nil ? nil : panel.certificate?.sha1Hex
+        let connected = c.isDemo || c.identitySession != nil
+        let id = connected && next.face != nil ? panel.certificate?.sha1Hex : nil
         next.face?.documentExpiry = id.flatMap { c.identityCards.expiry(for: $0) }
         next.face?.reservesDetails = id != nil
         identity.display(c, id: id, selected: true)

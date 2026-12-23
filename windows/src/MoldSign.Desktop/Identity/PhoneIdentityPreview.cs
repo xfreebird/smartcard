@@ -64,6 +64,14 @@ public sealed class PhoneIdentityPreview
         _request?.Cancel();
     }
 
+    /// <summary>Publish only while the exact document being decoded is still open, even on the same connection.</summary>
+    public async Task DecodePortraitAsync<T>(Func<IdentityDocument, Task<T?>> decode, Action<T?> publish) where T : class
+    {
+        if (Selected is not { } card || Document is not { } document) return;
+        var portrait = await decode(document);
+        if (ReferenceEquals(card, Selected) && ReferenceEquals(document, Document)) publish(portrait);
+    }
+
     /// <summary>
     /// Shows the preview <paramref name="acquire"/> returns, after checking it against <paramref name="selected"/>; the
     /// bytes are cleared. For the phone use <see cref="PhoneSigner.PhoneSignerComputer.ImportPreviewAsync"/>.
@@ -92,7 +100,7 @@ public sealed class PhoneIdentityPreview
             var der = selected.Certificate.Der;
             var copy = IdentityDocument.FromSavedPreview(bytes, der);
             // The certificate digest inside a peer's copy cannot by itself establish that it belongs to the holder.
-            if (copy.IssuingState != "MDA" || (source == Origin.Phone && !copy.MatchesSigningCertificate(der)))
+            if (source == Origin.SavedCopy ? !SavedCards.MatchesLocalHolder(copy, der) : !copy.MatchesSigningCertificate(der))
                 throw new PhoneSignerException(PhoneSignerFailureCode.CardChanged);
             Document = copy;
             Source = source;

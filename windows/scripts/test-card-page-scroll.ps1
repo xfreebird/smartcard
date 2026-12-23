@@ -40,9 +40,13 @@ $proof=@()
 $process=$null
 function Find-Id($parent,[string]$id) {
     $condition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
-    $element=$parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
-    if($null -eq $element) {throw "Missing native UI element: $id"}
-    return $element
+    # Some sections create their controls when the category is opened.
+    for($attempt=0;$attempt -lt 25;$attempt++) {
+        $element=$parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
+        if($null -ne $element) {return $element}
+        Start-Sleep -Milliseconds 100
+    }
+    throw "Missing native UI element: $id"
 }
 function Capture([IntPtr]$window,[string]$name) {
     if([CardScrollInput]::GetForegroundWindow() -ne $window) {throw 'Capture window is obscured.'}
@@ -87,7 +91,8 @@ try {
                 $demo=Find-Id $window 'DemoModeToggle'
                 if($demo.Current.IsOffscreen) {throw 'Demo is not visible at the top'}
                 Capture $handle ("settings-root-$($size.Height)-$theme")
-                foreach($category in 'General','Browser','Advanced') {
+                # Saved cards owns PIN preferences now. Diagnostics owns the log and experimental tokens.
+                foreach($category in 'General','Browser','SavedCards','Stamp','Automation','Diagnostics') {
                     $item=Find-Id $window ('Settings'+$category)
                     $scrollItem=$null
                     if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
@@ -95,34 +100,40 @@ try {
                     Start-Sleep -Milliseconds 350
                     $back=Find-Id $window 'SettingsBack'
                     if($back.Current.IsOffscreen) {throw "Back is hidden in $category"}
+                    if($category -eq 'SavedCards') {
+                        if((Find-Id $window 'SavedCard').Current.IsOffscreen) {throw 'No demo card is visible'}
+                        if((Find-Id $window 'RememberPin').Current.IsEnabled) {throw 'PIN storage must be disabled in demo mode'}
+                    }
+                    if($category -eq 'Stamp' -and (Find-Id $window 'SettingsStampPicture').Current.IsOffscreen) {
+                        throw 'The stamp picture selector is hidden'
+                    }
+                    if($category -eq 'Diagnostics') {
+                        if((Find-Id $window 'SettingsDiagnosticLog').Current.IsOffscreen) {throw 'Diagnostic log is hidden'}
+                        $null=Find-Id $window 'SettingsExperimentalTokens'
+                    }
                     Capture $handle ("settings-$category-$($size.Height)-$theme")
                     $back.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                     Start-Sleep -Milliseconds 250
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;BackVisible=$true}
                 }
-                foreach($category in 'Pins','About') {
+                # Card details and About are the two modal tasks available with fictional cards.
+                foreach($category in 'CardDetails','About') {
                     $item=Find-Id $window ('Settings'+$category)
                     $scrollItem=$null
                     if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
                     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    Start-Sleep -Milliseconds 400
-                    $dialog=Find-Id $window ('Settings'+$category+'Dialog')
+                    Start-Sleep -Milliseconds 600
+                    $dialogId=if($category -eq 'CardDetails') {'CardScroll'} else {'SettingsAboutDialog'}
+                    $dialog=Find-Id $window $dialogId
                     if($dialog.Current.IsOffscreen) {throw "Dialog is hidden: $category"}
-                    Capture $handle ("settings-$category-dialog-$($size.Height)-$theme")
+                    $captureName=if($category -eq 'CardDetails') {'card-details'} else {'About-dialog'}
+                    Capture $handle ("settings-$captureName-$($size.Height)-$theme")
                     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
                     Start-Sleep -Milliseconds 300
                     $rootItem=Find-Id $window ('Settings'+$category)
                     if($rootItem.Current.IsOffscreen) {throw "Dismissal lost Settings position: $category"}
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;Modal=$true;ReturnedToRow=$true}
                 }
-                $cardButton=Find-Id $window 'SettingsCardDetails'
-                $cardButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Start-Sleep -Milliseconds 600
-                $cardScroll=Find-Id $window 'CardScroll'
-                if($cardScroll.Current.IsOffscreen) {throw 'Card details did not open'}
-                Capture $handle ("settings-card-details-$($size.Height)-$theme")
-                [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-                Start-Sleep -Milliseconds 300
             }
         } finally {
             if(-not $process.HasExited) {Stop-Process -Id $process.Id -Force}

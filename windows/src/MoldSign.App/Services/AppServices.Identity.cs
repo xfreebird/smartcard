@@ -20,7 +20,7 @@ public sealed partial class AppServices
     }
 
     private OpenDetails? _details;
-    private (PhoneIdentityPreview.Card Card, ImageSource? Portrait)? _phonePortrait;
+    private ImageSource? _phonePortrait;
     /// <summary>Demo only: the drawn portraits of the fictional cards whose details were opened.</summary>
     private readonly Dictionary<string, ImageSource> _demoPortraits = [];
     private SessionWatch? _sessionWatch;
@@ -58,6 +58,7 @@ public sealed partial class AppServices
     private void StopDetails()
     {
         Phone.Preview.Changed -= OnPhonePreviewChanged;
+        _phonePortrait = null;
         _sessionWatch?.Dispose();
         LockDetails();
     }
@@ -119,8 +120,8 @@ public sealed partial class AppServices
         if (certificateSha1 is null) return null;
         if (IsDemo) return _demoPortraits.GetValueOrDefault(certificateSha1);
         if (reader is null)
-            return _phonePortrait is { } phone && ReferenceEquals(phone.Card, Phone.Preview.Selected) && Phone.Preview.Document is not null
-                && phone.Card.Certificate.Sha1 == certificateSha1 ? phone.Portrait : null;
+            return Phone.Preview.Document is not null && Phone.Preview.Selected?.Certificate.Sha1 == certificateSha1
+                ? _phonePortrait : null;
         return _details is { } open && open.Reader == reader && Convert.ToHexString(SHA1.HashData(open.Certificate))
             .Equals(certificateSha1, StringComparison.OrdinalIgnoreCase) ? open.Portrait : null;
     }
@@ -148,16 +149,13 @@ public sealed partial class AppServices
     {
         try
         {
-            if (Phone.Preview is { Document: { } document, Selected: { } card })
+            _phonePortrait = null;
+            if (Phone.Preview.Document is null) DetailsChanged?.Invoke();
+            else await Phone.Preview.DecodePortraitAsync<ImageSource>(CardPortrait.SourceAsync, portrait =>
             {
-                if (_phonePortrait?.Card == card) return;
-                _phonePortrait = (card, null);
-                var portrait = await CardPortrait.SourceAsync(document);
-                if (_phonePortrait?.Card != card || Phone.Preview.Document is null) return;
-                _phonePortrait = (card, portrait);
-            }
-            else _phonePortrait = null;
-            DetailsChanged?.Invoke();
+                _phonePortrait = portrait;
+                DetailsChanged?.Invoke();
+            });
         }
         catch (Exception error) { AppLog.Error(error); }
     }
@@ -202,7 +200,7 @@ public sealed partial class AppServices
     {
         var id = SavedCards.IdOf(certificate);
         var bytes = await Unlock.LoadAsync(certificate, id, Reader(id), silent, cancellation);
-        if (Decode(bytes, certificate) is not { } document) return false;
+        if (SavedCards.DecodeDetails(bytes, certificate) is not { } document) return false;
         await OpenAsync(new OpenDetails(reader, certificate, document, FromSavedCopy: true));
         return true;
     }
@@ -219,7 +217,7 @@ public sealed partial class AppServices
     /// <summary>From Settings, without the card: for one window only, nothing stays open here.</summary>
     public async Task<IdentityDocument?> OpenLocalCopyAsync(SavedCard card, CancellationToken cancellation) =>
         card.CertificateDer is not { } certificate ? null
-            : Decode(await Unlock.LoadLocalCopyAsync(card.Id, Reader(card.Id), cancellation), certificate);
+            : SavedCards.DecodeDetails(await Unlock.LoadLocalCopyAsync(card.Id, Reader(card.Id), cancellation), certificate);
 
     private IdentityUnlockSession.Reader Reader(string id) => async (confirmed, revoked) =>
     {
@@ -237,14 +235,6 @@ public sealed partial class AppServices
             return Task.FromResult(answer == "1");
 #endif
         return WindowsHello.ConfirmAsync(App.Current.MainWindowHandle, Loc.Get("identity_unlock_reason"));
-    }
-
-    private static IdentityDocument? Decode(byte[]? bytes, byte[] certificate)
-    {
-        if (bytes is null) return null;
-        try { return IdentityDocument.FromSavedPreview(bytes, certificate); }
-        catch (IdentityDocumentException) { return null; }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
     /// <summary>Saves the open details of a card as its protected copy.</summary>

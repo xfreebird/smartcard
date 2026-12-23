@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using MoldSign.Core;
 
 namespace MoldSign.Desktop;
 
@@ -62,6 +63,24 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     }
 
     public bool HasDetails(string id) => PathOf(id, DetailsExtension) is { } path && File.Exists(path);
+
+    // A local read checked the exact certificate on the same connection. Older copies may
+    // omit optional DG11. If a personal number is present, it must name the certificate holder.
+    internal static bool MatchesLocalHolder(IdentityDocument document, byte[] certificate) =>
+        document.PersonalNumber is null ? document.IssuingState == "MDA" : document.MatchesSigningCertificate(certificate);
+
+    /// <summary>Opens a confirmed local copy for this card and clears the plaintext buffer, even on failure.</summary>
+    public static IdentityDocument? DecodeDetails(byte[]? bytes, byte[] certificate)
+    {
+        if (bytes is null) return null;
+        try
+        {
+            var document = IdentityDocument.FromSavedPreview(bytes, certificate);
+            return MatchesLocalHolder(document, certificate) ? document : null;
+        }
+        catch (IdentityDocumentException) { return null; }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
 
     /// <summary>Seals and keeps the copy the core made for this certificate; the last one stays if that fails.</summary>
     public bool SaveDetails(byte[] certificateDer, byte[] copy)

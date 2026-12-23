@@ -341,9 +341,19 @@ final class AppController {
     func rereadCard(reader: String) { readers.rereadCard(reader: reader) }
     func retryCard() { readers.retryCard() }
     func selectCard(_ reader: String) { readers.selectCard(reader) }
+
+    /// The panel retains a certificate while reconnecting. Only the link that
+    /// actually announced this card can display or request its details.
+    var identitySession: PhoneSignerComputerSession? {
+        guard let session = phone.liveSession, session.isOpen, phone.pairing == nil,
+              session.phoneKey == phone.phone?.key, let cert = phone.certificate,
+              session.certificate == cert.der else { return nil }
+        return session
+    }
+
     private func cardsChanged() {
         if !isDemo {
-            identityCards.observe(cards: cards, phone: phone.certificate) { [weak self] reader in
+            identityCards.observe(cards: cards, phone: identitySession) { [weak self] reader in
                 self?.selectCard(reader)
             }
         }

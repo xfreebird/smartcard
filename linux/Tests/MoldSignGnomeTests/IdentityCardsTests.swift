@@ -175,7 +175,17 @@ final class IdentityCardsTests: GnomeTestCase {
         XCTAssertThrowsError(try SavedIdentity.open(archive, id: id, matching: Data([1])))
         cards.unlock(id, matching: nil) { if let preview = $0 { cards.reveal(preview) } }
         XCTAssertTrue(GTKTest.pump(until: { cards.hasDetails(for: id) }))
-        XCTAssertEqual(cards.portrait(for: id), document.portrait)
+        let slot = CardSlot(reader: "Reader", generation: 1, certificate: certificate)
+        cards.observe(cards: [slot], phone: nil) { _ in }
+        cards.observe(cards: [], phone: nil) { _ in }
+        XCTAssertEqual(cards.portrait(for: id), document.portrait, "An offline unlock is independent of later insertions")
+        cards.reveal(.init(document: document, certificate: certificate, source: .reader(slot.key)))
+        let replacement = CardSlot(reader: slot.reader, generation: 2, certificate: certificate)
+        cards.observe(cards: [replacement], phone: nil) { _ in }
+        XCTAssertNil(cards.portrait(for: id), "A new insertion cannot inherit the previous insertion's grant")
+        XCTAssertTrue(cards.hasSaved(for: id))
+        cards.unlock(id, matching: nil) { if let preview = $0 { cards.reveal(preview) } }
+        XCTAssertTrue(GTKTest.pump(until: { cards.hasDetails(for: id) }))
         cards.lock()
         XCTAssertNil(cards.portrait(for: id))
         XCTAssertTrue(cards.hasSaved(for: id))

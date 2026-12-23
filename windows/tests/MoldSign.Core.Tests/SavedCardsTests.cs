@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using MoldSign.Desktop;
+using static MoldSign.Core.Tests.IdentityFixtures;
 
 namespace MoldSign.Core.Tests;
 
@@ -112,6 +113,34 @@ public sealed class SavedCardsTests : IDisposable
         Assert.Null(cards.LoadDetails("../" + Ana));
         Assert.True(cards.DeleteDetails("../../" + Ana));
         Assert.Equal(2, cards.List().Count);
+    }
+
+    [Theory]
+    [InlineData("MDA", "0000000000001", true)]
+    [InlineData("MDA", null, true)]
+    [InlineData("MDA", "0000000000002", false)]
+    [InlineData("UTO", "0000000000001", false)]
+    [InlineData("UTO", null, false)]
+    public void Local_copies_check_the_issuer_and_optional_holder_without_changing_the_archive(
+        string issuer, string? holder, bool accepted)
+    {
+        var certificate = Certificate(Attribute(5, "0000000000001"));
+        var document = Parse(Dg1(Number.Replace("UTO", issuer) + Dates.Replace("UTO", "MDA") + Names),
+            details: holder is null ? null : Tlv(0x6B, Tlv(0x5F10, Utf8(holder))));
+        var original = document.SavedPreview(certificate);
+        var cards = Cards();
+        Assert.True(cards.SaveDetails(certificate, original));
+        var stored = Assert.Single(cards.List());
+        var bytes = cards.LoadDetails(stored.Id)!;
+        var restored = SavedCards.DecodeDetails(bytes, stored.CertificateDer!);
+        Assert.All(bytes, b => Assert.Equal(0, b));
+        if (accepted)
+        {
+            Assert.NotNull(restored);
+            Assert.Equal(original, restored.SavedPreview(certificate));
+        }
+        else Assert.Null(restored);
+        Assert.Equal(original, cards.LoadDetails(stored.Id));
     }
 
     private sealed class Vault : IPinVault
