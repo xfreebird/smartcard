@@ -49,6 +49,12 @@ function Find-Id($parent,[string]$id) {
     throw "Missing native UI element: $id"
 }
 function Capture([IntPtr]$window,[string]$name) {
+    # A scheduled desktop session can leave the launching console in front
+    # while WinUI finishes starting. Never capture another window.
+    for($retry=0;$retry -lt 8 -and [CardScrollInput]::GetForegroundWindow() -ne $window;$retry++) {
+        [CardScrollInput]::SetForegroundWindow($window)|Out-Null
+        Start-Sleep -Milliseconds 150
+    }
     if([CardScrollInput]::GetForegroundWindow() -ne $window) {throw 'Capture window is obscured.'}
     $rect=New-Object CardScrollInput+Rect
     [CardScrollInput]::GetWindowRect($window,[ref]$rect)|Out-Null

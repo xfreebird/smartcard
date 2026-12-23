@@ -295,14 +295,44 @@ final class PhoneSignerViewTests: GnomeTestCase {
         h.insert(1, generation: 3)
         cards.reveal(.init(document: document, certificate: cert, source: .phone(session)))
         showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
-        XCTAssertNotNil(dialog)
+        // Disconnect before the dialog's first frame. libadwaita 1.5 reports
+        // the dialog as visible before the underlying sheet has opened.
+        XCTAssertNotNil(GTKTest.visibleDialog(window))
         session.close()
-        XCTAssertTrue(h.settle(until: {
-            !cards.hasDetails(for: cert.sha1Hex) && GTKTest.visibleDialog(self.window) == nil
-        }, timeout: 3))
+        XCTAssertTrue(h.settle(until: { !cards.hasDetails(for: cert.sha1Hex) }, timeout: 3),
+                      "The phone preview must be evicted despite the reader's matching card")
+        XCTAssertTrue(h.settle(until: { GTKTest.visibleDialog(self.window) == nil }, timeout: 3),
+                      "A disconnect during presentation must dismiss the details dialog")
         XCTAssertEqual(h.controller.phone.certificate?.der, cert.der, "The cached certificate remains for reconnect")
         XCTAssertEqual(h.controller.cards.first?.certificate?.der, cert.der)
         XCTAssertNil(h.controller.identitySession)
+    }
+
+    func testPhonePreviewExplainsTheFailureWithoutRequestingAPIN() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        let refusal = Locked<PhoneSignerFailureCode>(.declined)
+        var host = phoneHost()
+        host.sharePreview = { _, _ in throw PhoneSignerFailure(refusal.value) }
+        connect(h, phoneKey: phoneKey, host: host)
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        let sheet = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let cases: [(PhoneSignerFailureCode, L10n.Key)] = [
+            (.declined, .phone_preview_declined), (.busy, .phone_error_busy_recovery),
+            (.cancelled, .phone_preview_cancelled), (.noCard, .linux_cards_phone_error),
+            (.cardChanged, .phone_preview_mismatch), (.unsupported, .phone_error_update),
+            (.connectionLost, .phone_error_connection), (.invalidRequest, .phone_preview_failed)
+        ]
+        for (code, key) in cases {
+            refusal.value = code
+            GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet, labelled: L10n.text(.identity_read)).last))
+            XCTAssertTrue(h.settle(until: {
+                !h.controller.identityCards.busy && GTKTest.contains(sheet, text: L10n.text(key))
+            }, timeout: 3), code.rawValue)
+        }
+        XCTAssertFalse(h.controller.identityCards.unlocked)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
     }
 
     func testLockWithdrawsPendingPhonePreviewWithoutSavingOrSigning() throws {
@@ -323,7 +353,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
         let id = try XCTUnwrap(h.controller.phone.certificate?.sha1Hex)
         showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
         let sheet = try XCTUnwrap(dialog)
-        GTKTest.click(GTKTest.button(sheet.cast(), labelled: L10n.text(.identity_read)))
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet.cast(), labelled: L10n.text(.identity_read)).last))
         XCTAssertTrue(h.settle(until: { started.value && cards.busy }, timeout: 3))
         cards.lock()
         XCTAssertTrue(h.settle(until: {

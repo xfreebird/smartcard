@@ -17,6 +17,7 @@ final class IdentitySheet {
     private var parent: Widget!
     private var task: Task<Void, Never>?
     private var closed = false
+    private var invalidated = false
     private var reading = false
     private var unsaved = false
     private var preview: IdentityCards.Preview?
@@ -33,7 +34,7 @@ final class IdentitySheet {
         generation = directory.lockGeneration
     }
 
-    private var current: Bool { !closed && generation == directory.lockGeneration }
+    private var current: Bool { !closed && !invalidated && generation == directory.lockGeneration }
     private var slot: CardSlot? {
         if let id = requestedID { return controller.cards.first { $0.certificate?.sha1Hex == id } }
         return controller.cards.first { $0.key == slotKey } ?? controller.selectedCard
@@ -105,13 +106,22 @@ final class IdentitySheet {
     }
 
     private func invalidate() {
-        guard !closed else { return }
-        closed = true
+        guard !closed, !invalidated else { return }
+        invalidated = true
         preview = nil
         task?.cancel()
         clearBox(body)
         clearBox(footer)
         adw_dialog_force_close(dialog)
+        // libadwaita 1.5 opens its sheet on the second frame. Before then
+        // force_close is a no-op. Content is already gone, so finish closing
+        // on the first frame the dialog accepts it, even after a slow map.
+        if !closed {
+            onFrame(dialog.widget) { [weak self] in
+                guard let self, !self.closed else { return }
+                adw_dialog_force_close(self.dialog)
+            }
+        }
     }
 
     private func update() {
@@ -216,7 +226,7 @@ final class IdentitySheet {
                     })
                 } else { message(.phone_error_update) }
             } else if connected && controller.phone.certificate != nil {
-                message(.identity_mismatch)
+                message(.phone_preview_mismatch)
             } else {
                 append(body, centered(content.title))
                 if !content.hint.isEmpty { append(body, centered(content.hint)) }
@@ -322,7 +332,7 @@ final class IdentitySheet {
 
     private func read(cert: IdentityCards.Certificate) {
         guard current, reading, !controller.isDemo, !controller.isSigning, !controller.bridgeSigning,
-              cert.der == certificate?.der else { return message(.identity_mismatch) }
+              cert.der == certificate?.der else { return message(phone ? .phone_preview_mismatch : .identity_mismatch) }
         let directory = self.directory
         let activePhone = phone
         let session = controller.identitySession
@@ -331,7 +341,7 @@ final class IdentitySheet {
         let source: IdentityCards.Source
         if activePhone, let session { source = .phone(session) }
         else if !activePhone, let slot { source = .reader(slot.key) }
-        else { return message(.identity_mismatch) }
+        else { return message(activePhone ? .phone_error_connection : .identity_mismatch) }
         let number = form[0].trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let birth = CardDates.mrz(form[1], birth: true) ?? ""
         let expiry = CardDates.mrz(form[2], birth: false) ?? ""
@@ -345,7 +355,7 @@ final class IdentitySheet {
             do {
                 let document: IdentityDocument
                 if activePhone {
-                    guard let session else { throw TravelDocumentReader.Failure.connectionLost }
+                    guard let session else { throw PhoneSignerFailure(.connectionLost) }
                     let bytes = try await session.requestPreview(certificateDER: cert.der)
                     document = try IdentityDocument(savedPreview: bytes, certificateDER: cert.der)
                     guard document.matchesSigningCertificate(cert.der) else { throw TravelDocumentReader.Failure.wrongCard }
@@ -362,7 +372,8 @@ final class IdentitySheet {
                 guard self.certificate?.der == cert.der,
                       source.matches(cert, cards: self.controller.cards, phone: self.controller.identitySession) else {
                     self.start()
-                    return self.message(.identity_mismatch)
+                    if !activePhone { return self.message(.identity_mismatch) }
+                    return self.message(self.controller.identitySession == nil ? .phone_error_connection : .phone_preview_mismatch)
                 }
                 switch result {
                 case .success(let document):
@@ -370,11 +381,7 @@ final class IdentitySheet {
                     self.show(.init(document: document, certificate: cert, source: source), saved: false)
                 case .failure(let error):
                     self.start()
-                    switch error {
-                    case TravelDocumentReader.Failure.wrongCard: self.message(.identity_mismatch)
-                    case TravelDocumentReader.Failure.authenticationFailed: self.message(.identity_auth_failed)
-                    default: self.message(activePhone ? .linux_cards_phone_error : .identity_failed)
-                    }
+                    self.message(UserFacingError.identityRead(error, phone: activePhone))
                 }
             }
         }

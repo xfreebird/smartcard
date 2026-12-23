@@ -18,6 +18,29 @@ enum UserFacingError {
 
     // MARK: - Errors (docs/09 §3.3)
 
+    /// A photo transfer never signs or asks for a PIN. Only a missing saved
+    /// preview calls for saving the details on the phone.
+    static func identityRead(_ error: Error, phone: Bool) -> L10n.Key {
+        switch error {
+        case TravelDocumentReader.Failure.wrongCard, CardError.cardChanged:
+            return phone ? .phone_preview_mismatch : .identity_mismatch
+        case TravelDocumentReader.Failure.authenticationFailed where !phone:
+            return .identity_auth_failed
+        case let failure as PhoneSignerFailure where phone:
+            switch failure.code {
+            case .declined: return .phone_preview_declined
+            case .cancelled: return .phone_preview_cancelled
+            case .busy: return .phone_error_busy_recovery
+            case .noCard: return .linux_cards_phone_error
+            case .cardChanged: return .phone_preview_mismatch
+            case .unsupported: return .phone_error_update
+            case .connectionLost: return .phone_error_connection
+            default: return .phone_preview_failed
+            }
+        default: return phone ? .phone_preview_failed : .identity_failed
+        }
+    }
+
     /// A request answered by a paired phone (PS-12). Card errors keep their usual copy; nothing here suggests
     /// typing a PIN on this computer.
     static func describePhone(_ error: Error) -> (message: String, recovery: String) {

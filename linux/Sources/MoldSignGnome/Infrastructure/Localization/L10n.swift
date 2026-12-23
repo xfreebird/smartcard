@@ -642,6 +642,10 @@ enum L10n {
         case linux_cards_connect
         case linux_cards_phone
         case linux_cards_phone_error
+        case phone_preview_cancelled
+        case phone_preview_declined
+        case phone_preview_mismatch
+        case phone_preview_failed
         case linux_cards_scan
         case linux_cards_date
         case linux_cards_minutes
@@ -3912,6 +3916,26 @@ enum L10n {
     "ro": "Nu s-au primit date. Salvează fotografia și datele pe telefon și încearcă din nou.",
     "en": "No details received. Save the photo and details on your phone and try again.",
     "ru": "Данные не получены. Сохраните фотографию и данные на телефоне и повторите попытку."
+  },
+  "phone_preview_cancelled": {
+    "ro": "Transferul a fost anulat sau a expirat. Încearcă din nou.",
+    "en": "Sharing was cancelled or timed out. Try again.",
+    "ru": "Отправка отменена или время ожидания истекло. Попробуйте ещё раз."
+  },
+  "phone_preview_declined": {
+    "ro": "Transferul a fost anulat pe telefon.",
+    "en": "Sharing was cancelled on the phone.",
+    "ru": "Отправка отменена на телефоне."
+  },
+  "phone_preview_mismatch": {
+    "ro": "Datele nu corespund certificatului selectat. Alege cardul corespunzător pe telefon.",
+    "en": "The details don’t match the selected certificate. Choose the matching card on your phone.",
+    "ru": "Данные не соответствуют выбранному сертификату. Выберите нужную карту на телефоне."
+  },
+  "phone_preview_failed": {
+    "ro": "Datele nu au putut fi primite. Ține eSemnBun deschis pe telefon și încearcă din nou.",
+    "en": "Couldn’t receive the details. Keep eSemnBun open on your phone and try again.",
+    "ru": "Не удалось получить данные. Оставьте eSemnBun открытым на телефоне и повторите попытку."
   },
   "linux_cards_scan": {
     "ro": "Scanează verso-ul cardului",
