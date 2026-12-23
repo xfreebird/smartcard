@@ -16,8 +16,8 @@ final class SavedCardIdentityStoreTests: XCTestCase {
         let der = Data([0x30, 0x03, 1, 2, 3])
         let account = SavedCardIdentityStore.account(for: der)
         let store = SavedCardIdentityStore(defaults: defaults)
-        store.remember(der) // Reader encounter.
-        store.remember(der) // NFC encounter of the same certificate.
+        XCTAssertTrue(store.remember(der)) // Reader encounter.
+        XCTAssertTrue(store.remember(der)) // NFC or phone encounter of the same certificate.
         let restored = SavedCardIdentityStore(defaults: defaults)
         XCTAssertEqual(restored.certificates { $0 == account }, [der])
         XCTAssertTrue(restored.certificates { _ in false }.isEmpty, "Certificate metadata must not revive a deleted PIN account.")
@@ -55,7 +55,7 @@ final class SavedCardIdentityStoreTests: XCTestCase {
         let store = SavedCardIdentityStore(defaults: defaults)
         let found = store.registeredCertificates(hasLegacyItem: protected.contains)
         XCTAssertEqual(Set(found), [first, second])
-        found.forEach(store.remember)
+        found.forEach { XCTAssertTrue(store.remember($0)) }
         let restored = SavedCardIdentityStore(defaults: defaults)
         XCTAssertEqual(restored.registeredCertificates { _ in false }, found)
         XCTAssertEqual(defaults.dictionary(forKey: "savedPINCardCertificates") as? [String: Data], legacy)
@@ -147,8 +147,12 @@ final class SavedCardIdentityStoreTests: XCTestCase {
         XCTAssertEqual(defaults.dictionary(forKey: key) as NSDictionary?, old as NSDictionary)
 
         defaults.set([first], forKey: key)
-        store.remember(next)
+        XCTAssertFalse(store.remember(next))
         XCTAssertEqual(defaults.array(forKey: key) as? [Data], [first])
+        XCTAssertFalse(store.remember(Data()))
+        defaults.set(old, forKey: key)
+        XCTAssertTrue(store.remember(next))
+        XCTAssertTrue(store.registeredCertificates { _ in false }.contains(next))
     }
 
     func testMacUpgradePreservesIndependentKeychainAccountsBeforeAndAfterCardIdentification() {

@@ -18,17 +18,32 @@ Manage language, appearance, saved PINs, startup and updates.
 
 Open **Settings → General** for Demo mode, language and appearance. Turn off Demo mode before reading your own card.
 
+Under **Signing**, choose **Card reader** or **Phone** next to **Cards and readers**. Open **Cards and readers** to use the same switch and check the connection. If you choose **Phone** before pairing a phone, this window opens automatically so you can connect one.
+
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
 <GuideScreenshot src="/img/guide/macos/en/settings.png" alt="Choose the interface language." steps={[{"text": "Choose the interface language.", "x": 87, "y": 61}, {"text": "Choose an appearance.", "x": 88, "y": 69}, {"text": "Enable signed-document discovery for Siri and Spotlight if desired.", "x": 86, "y": 85}]} />
 
-### Read a card and save its photo
+### Add a card or its photo and details
 
-A successful signature adds the card to **Settings → Saved cards**, even if you leave the PIN unsaved. To add a card without signing, connect a compatible reader. Reading a photo doesn’t require a signing PIN.
+After you sign successfully with a reader connected to this Mac, the card appears in **Settings → Saved cards** even if you leave the PIN unsaved. Signing with a phone doesn’t add the card automatically on the Mac.
 
-1. In **Saved cards**, click **Add card** at the top. Insert the card and select its reader if several are connected.
+Click **Add card** to register a card without signing. If the card is already listed and needs a photo, expand it and click **Add details**. Both let you choose **Card reader** or **Phone**. This changes the signing method throughout the app. Neither action requires a signing PIN.
+
+**Card reader**
+
+1. Insert the card, select its reader if several are connected and click **Read card** to open the scanner.
 2. Show the back of the card to the camera, choose a photo of it or enter the document number, birth date and expiry date. Check all three values.
-3. Put the same card back in the reader if you removed it. Click **Read card** and leave it in place. After checking the result, choose **Save photo and details** if you want a protected copy on this Mac.
+3. Put the same card back in the reader if you removed it. Click **Read card** again and leave the card in place until the photo appears.
+
+**Phone**
+
+1. Keep eSemnBun open on the paired phone. Wait for the connection and check the card selected on the phone. The Mac uses the signing certificate sent over that live connection.
+2. To register a new card, click **Add card**. The Mac saves only its signing certificate and closes the window. The photo and PIN stay on the phone.
+3. To see the photo afterwards, expand that card in **Saved cards**. If the Mac already has a copy, choose **Preview** and unlock it. Otherwise, click **Add details** and choose **Phone**.
+4. To request the saved copy from your iPhone, choose **Get details from iPhone**. On your iPhone, check the Mac’s name, approve the transfer and authenticate.
+
+If you read the chip or received a copy from an iPhone, review the result. Choose **Save photo and details** only if you want a protected copy in Keychain on this Mac.
 
 ### Manage a saved card
 
@@ -36,8 +51,7 @@ Expand a card under **On this Mac**. Check the card reference and, if available,
 
 - In **Photo and details**, click **Preview** to open your saved copy without reading the chip. Use Touch ID or your Mac password when prompted. This works without the card, even if the app only shows a card reference.
 - For a fresh read, insert the same card, open its details on the **Card** tab and choose **Read from chip**. The app can reuse the document number, birth date and expiry date from the unlocked copy, so you can skip scanning the back.
-- If you haven’t saved a copy, click **Add details** and insert the matching card.
-- To save a **Signing PIN**, insert the matching card, click **Save PIN** and enter it twice.
+- To save a **Signing PIN** on this Mac, use **Card reader**. Insert the matching card, click **Save PIN** and enter it twice. When signing with **Phone**, the PIN stays on the phone.
 
 Click the **…** next to the card name to open **Card options**. Choose what to remove and confirm.
 

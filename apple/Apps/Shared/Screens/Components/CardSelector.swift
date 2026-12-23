@@ -3,7 +3,7 @@ import MoldSignKit
 #if os(macOS)
 import LocalAuthentication
 
-/// The card face and its action row describe the same next step. Only a saved
+/// The card face shows the next step for its current source. Only a saved
 /// document or saved chip access uses owner authentication. A saved PIN is unrelated.
 enum CardDetailsAction {
     case setup, readWithAccess, unlock, view, importPhone
@@ -67,6 +67,10 @@ struct CardDetailsLabel: View {
     let cardWidth: CGFloat
     @State private var touchID = false
 
+    // Both sources reserve the same space, leaving room for the full
+    // Romanian and Russian signing status on the other side of the card.
+    static func width(for cardWidth: CGFloat) -> CGFloat { max(34, cardWidth * 0.28) }
+
     var body: some View {
         let title = L10n.text(action.title)
         // Align with the signing status. Use a shorter verb before falling back
@@ -75,17 +79,17 @@ struct CardDetailsLabel: View {
         let icon = Image(systemName: action.symbol(touchID: touchID))
             .font(.system(size: 15 * scale, weight: .medium))
         let shape = Capsule(style: .circular)
-        func label(_ text: String) -> some View {
+        func label(_ text: String, short: Bool = false) -> some View {
             HStack(spacing: 5 * scale) {
                 icon
-                Text(text).font(.system(size: 12 * scale, weight: .semibold)).lineLimit(1)
+                Text(text).font(.system(size: (short ? 11.5 : 12) * scale, weight: .semibold)).lineLimit(1)
             }
-            .padding(.horizontal, (cardWidth < 360 ? 6 : 10) * scale)
+            .padding(.horizontal, (short || cardWidth < 360 ? 6 : 8) * scale)
             .fixedSize()
         }
         return ViewThatFits(in: .horizontal) {
             label(title)
-            label(L10n.text(action.shortTitle))
+            label(L10n.text(action.shortTitle), short: true)
             icon.frame(width: 30)
         }
         .frame(height: 28 * scale)
@@ -95,7 +99,7 @@ struct CardDetailsLabel: View {
         .clipShape(shape)
         .frame(minWidth: 34, minHeight: 34)
         .contentShape(Rectangle())
-        .frame(width: max(34, cardWidth * 0.333), alignment: .trailing)
+        .frame(width: Self.width(for: cardWidth), alignment: .trailing)
         .task(id: action.requiresAuthentication) {
             if action.requiresAuthentication { touchID = CardDetailsAction.touchIDAvailable }
         }
@@ -115,6 +119,12 @@ struct CardSelector: View {
             case .phone: return 400
             }
         }
+        #if os(macOS)
+        func faceWidth(available: CGFloat, multiple: Bool = false) -> CGFloat {
+            // Leave room for the shadow or the carousel arrows.
+            max(120, min(maxWidth ?? .infinity, available - (multiple ? 88 : 8)))
+        }
+        #endif
     }
 
     @Environment(AppModel.self) private var model
@@ -143,9 +153,7 @@ struct CardSelector: View {
     #endif
     private var cardWidth: CGFloat {
         #if os(macOS)
-        // Reserve space for hover controls outside the card when several readers exist.
-        let gutters: CGFloat = model.displayedCards.count > 1 ? 88 : 8
-        return max(120, min(size.maxWidth ?? .infinity, width - gutters))
+        return size.faceWidth(available: width, multiple: model.displayedCards.count > 1)
         #else
         return max(120, min(size.maxWidth ?? 400, width - 8))
         #endif
@@ -312,7 +320,7 @@ struct CardSelector: View {
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
         let showAction = !wraps && (document != nil || model.canReadIdentityDocument(for: card))
-        let actionWidth = showAction ? cardWidth * 0.333 : 0
+        let actionWidth = showAction ? CardDetailsLabel.width(for: cardWidth) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else

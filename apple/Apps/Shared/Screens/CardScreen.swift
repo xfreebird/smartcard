@@ -7,6 +7,8 @@ struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
     #if os(macOS)
+    var inSettings = false
+    @State private var panelWidth: CGFloat = 408
     @State private var savingPINFor: CardSlot?
     @State private var detailsFor: CardSlot?
     @State private var removal: Removal?
@@ -18,8 +20,6 @@ struct CardScreen: View {
     #endif
     #if os(iOS)
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var presentedSetting: MobileSettingsDestination?
     @State private var removal: SavedCardRemoval?
     #endif
@@ -44,14 +44,12 @@ struct CardScreen: View {
             }.background(Color(uiColor: .systemGroupedBackground))
             }
             #else
-            // Keep one sheet host when the user takes the card out to show it to the camera.
+            // Keep one sheet host across reader removal and source changes.
             VStack(spacing: 0) {
-                if !model.cardIsOnPhone, let card = model.selectedCard, let cert = card.certificate,
-                   model.signingCertificate?.der == cert.der {
-                    readerCard(card, certificate: cert)
-                } else {
-                    cardForm
+                if inSettings && model.offersSigningSource {
+                    SigningSourcePicker().padding(.top, 12)
                 }
+                macCard
             }
             #endif
         }
@@ -118,48 +116,6 @@ struct CardScreen: View {
     }
     #endif
 
-    private var cardForm: some View {
-        Form {
-            cardSection
-            detailSections
-        }
-        .formStyle(.grouped)
-    }
-
-    private var cardSection: some View {
-        Section {
-            cardChoice
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .listRowBackground(Color.clear)
-        } footer: {
-            cardSelectionHint
-        }
-    }
-
-    @ViewBuilder
-    private var cardChoice: some View {
-        #if os(iOS)
-        SigningCardChoice(size: cardSize)
-        #else
-        if model.cardIsOnPhone {
-            PhoneSignerPanel(cardWidth: 288).frame(maxWidth: .infinity)
-        } else {
-            CardSelector(size: cardSize, presentDocument: { detailsFor = $0 })
-        }
-        #endif
-    }
-
-    @ViewBuilder
-    private var cardSelectionHint: some View {
-        if model.cards.count > 1 && showsReaderCard {
-            #if os(macOS)
-            Text(L10n.text(.ui_swipe_horizontally_or_use_the_arrows_to_choose_a_card_right_click_to_read_it_again))
-            #else
-            Text(L10n.text(.ui_swipe_horizontally_or_use_the_arrows_to_choose_a_card_touch_and_hold_to_read_it_again))
-            #endif
-        }
-    }
-
     private var showsReaderCard: Bool {
         #if os(iOS)
         model.signingMethod == .reader
@@ -168,31 +124,9 @@ struct CardScreen: View {
         #endif
     }
 
-    @ViewBuilder
-    private var detailSections: some View {
-        #if os(iOS)
-        Section {
-            if model.signingCertificate != nil {
-                Button { presentedSetting = .details } label: {
-                    Label(L10n.text(.card_details_title), systemImage: "person.text.rectangle")
-                }.accessibilityIdentifier("card.details")
-            }
-            savedPINsLink
-        }
-        Section {
-            DisclosureGroup(L10n.text(.card_help_title)) {
-                Text(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked))
-                Text(L10n.text(.ui_the_pin_can_be_unblocked_at_cev))
-            }
-        }
-        #else
-        expandedDetails
-        #endif
-    }
-
+    #if os(iOS)
     @ViewBuilder
     private var expandedDetails: some View {
-        #if os(iOS)
         if !model.demoMode {
             Section {
                 Button { presentedSetting = .identity } label: {
@@ -207,48 +141,18 @@ struct CardScreen: View {
                 .disabled(!model.canChangeSigningMethod)
             }
         }
-        #endif
         if let cert = model.signingCertificate {
-            if model.cardIsOnPhone {
-                Section(L10n.text(.ui_pin)) {
-                    Label(L10n.text(.phone_pin_on_phone), systemImage: "iphone").accessibilityIdentifier("card.pin.phone")
-                }
-            } else {
-                #if os(iOS)
-                pinSection(for: cert)
-                #endif
-            }
-            #if os(macOS)
-            Section {
-                SettingsDisclosure(title: .ui_signing_certificate) { certificateDetails(cert) }
-                    .accessibilityIdentifier("card.certificate.details")
-            }
-            #else
+            pinSection(for: cert)
             Section(L10n.text(.ui_signing_certificate)) {
                 certificateDetails(cert)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            #endif
-        }
-
-        #if os(iOS)
-        if model.signingCertificate == nil {
+        } else {
             Section { savedPINsLink }
         }
         Section(L10n.text(.ui_card_problems)) { cardProblems }.font(.callout)
-        #else
-        Section {
-            SettingsDisclosure(title: .ui_card_problems) {
-                VStack(alignment: .leading, spacing: 12) { cardProblems }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 16)
-                    .padding(.vertical, 8)
-            }
-                .accessibilityIdentifier("card.troubleshooting")
-        }.font(.callout)
-        #endif
     }
+    #endif
 
     @ViewBuilder
     private func certificateDetails(_ cert: SigningService.CertificateSummary) -> some View {
@@ -275,77 +179,50 @@ struct CardScreen: View {
     }
 
     #if os(macOS)
-    private func readerCard(_ card: CardSlot, certificate: SigningService.CertificateSummary) -> some View {
-        let saved = model.hasStoredPIN(certID: certificate.sha1Hex)
-        let access = model.hasStoredIdentityAccess(certID: certificate.sha1Hex)
-        let preview = model.hasStoredIdentityPreview(certID: certificate.sha1Hex)
-        let canForget = saved || access || preview || model.knownSigningCertificates.contains { $0.sha1Hex == certificate.sha1Hex }
-        let hasDocument = model.identityDocument(for: card) != nil
-        let documentStatus: L10n.Key
-        if hasDocument {
-            documentStatus = model.identityFromSavedPreview ? .identity_preview_viewing :
-                             (preview ? .identity_preview_ready : .identity_chip)
-        } else {
-            documentStatus = preview ? .identity_preview_ready : (access ? .card_document_saved : .card_document_start)
-        }
-        let documentAction = CardDetailsAction(visible: hasDocument, savedCopy: preview, savedAccess: access)
+    private var macCard: some View {
+        let faceWidth = CardSelector.Size.large.faceWidth(available: panelWidth)
         return ScrollView {
-            VStack(spacing: 20) {
-                VStack(spacing: 8) {
-                    cardChoice
-                    cardSelectionHint.font(.callout).foregroundStyle(.secondary)
+            VStack(spacing: 16) {
+                if model.cardIsOnPhone {
+                    PhoneSignerPanel(cardWidth: faceWidth,
+                                     placement: inSettings ? .settings : .main)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    // A populated reader carousel already includes four points for the shadow.
+                    CardSelector(size: .large, presentDocument: { detailsFor = $0 })
+                        .padding(.vertical, model.displayedCards.isEmpty ? 4 : 0)
+                    if model.cards.count > 1 {
+                        Text(L10n.text(.ui_swipe_horizontally_or_use_the_arrows_to_choose_a_card_right_click_to_read_it_again))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 VStack(spacing: 0) {
-                    if !model.demoMode {
-                        actionRow(symbol: "person.text.rectangle", title: .identity_title, status: documentStatus) {
-                            Button { detailsFor = card } label: {
-                                Text(L10n.text(documentAction.title))
-                                    .frame(minWidth: 106)
-                            }
-                            .nativeButtonStyle(.prominent).tint(Theme.brand)
-                            .disabled(hasDocument ? model.currentStep != nil : !model.canReadIdentityDocument(for: card))
-                            .accessibilityHint(L10n.text(documentAction.hint))
-                            .help(L10n.text(documentAction.hint))
-                            .accessibilityIdentifier("card.document.open")
+                    if let cert = model.signingCertificate {
+                        if model.cardIsOnPhone {
+                            pinRow(symbol: "iphone", status: .phone_pin_on_phone) {
+                                EmptyView()
+                            }.accessibilityIdentifier("card.pin.phone")
+                        } else if let card = model.selectedCard, card.certificate?.der == cert.der {
+                            readerPIN(card, certificate: cert)
                         }
                         Divider().padding(.leading, 54)
-                    }
-                    actionRow(symbol: saved ? "key.fill" : "key", title: .card_signing_pin,
-                              status: saved ? .card_signing_pin_saved : .card_signing_pin_empty) {
-                        if !model.demoMode {
-                            if saved {
-                                Button { removal = Removal(card: card, pinOnly: true) } label: {
-                                    Text(L10n.text(.card_pin_remove)).frame(minWidth: 106)
-                                }
-                                .disabled(!model.canChangeSigningMethod)
-                                .accessibilityIdentifier("card.pin.remove")
-                            } else {
-                                Button { savingPINFor = card } label: {
-                                    Text(L10n.text(.card_pin_save)).frame(minWidth: 106)
-                                }
-                                .disabled(!model.canSaveSigningPIN(for: card))
-                                .accessibilityIdentifier("card.pin.save")
-                            }
+                        cardDisclosure(.ui_signing_certificate, symbol: "checkmark.seal") {
+                            certificateDetails(cert).labeledContentStyle(CertificateRow())
                         }
+                        .accessibilityIdentifier("card.certificate.details")
+                        Divider().padding(.leading, 54)
                     }
-                }
-                .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-
-                VStack(spacing: 0) {
-                    cardDisclosure(.ui_signing_certificate, symbol: "checkmark.seal") {
-                        certificateDetails(certificate)
-                            .labeledContentStyle(CertificateRow())
-                    }
-                    .accessibilityIdentifier("card.certificate.details")
-                    Divider().padding(.leading, 54)
                     cardDisclosure(.ui_card_problems, symbol: "questionmark.circle") {
                         cardProblems.font(.callout)
                     }
                     .accessibilityIdentifier("card.troubleshooting")
                 }
-                .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-
-                if canForget {
+                .frame(maxWidth: model.signingCertificate == nil ? faceWidth : .infinity)
+                .background(.primary.opacity(model.signingCertificate == nil ? 0 : 0.04),
+                            in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+                if !model.cardIsOnPhone, let card = model.selectedCard, let certificate = card.certificate,
+                   canForget(certificate) {
                     Button(role: .destructive) { removal = Removal(card: card, pinOnly: false) } label: {
                         Label(L10n.text(.card_forget), systemImage: "trash").foregroundStyle(Theme.danger)
                     }
@@ -357,20 +234,50 @@ struct CardScreen: View {
                 }
             }
             .frame(maxWidth: 620)
-            .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 32)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panelWidth = $0 }
+            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
     }
 
-    private func actionRow(symbol: String, title: L10n.Key, status: L10n.Key,
-                           @ViewBuilder action: () -> some View) -> some View {
+    private func canForget(_ certificate: SigningService.CertificateSummary) -> Bool {
+        let id = certificate.sha1Hex
+        return model.knownSigningCertificates.contains { $0.der == certificate.der } ||
+            model.hasStoredPIN(certID: id) || model.hasStoredIdentityAccess(certID: id) ||
+            model.hasStoredIdentityPreview(certID: id)
+    }
+
+    private func readerPIN(_ card: CardSlot, certificate: SigningService.CertificateSummary) -> some View {
+        let saved = model.hasStoredPIN(certID: certificate.sha1Hex)
+        return pinRow(symbol: saved ? "key.fill" : "key",
+                      status: saved ? .card_signing_pin_saved : .card_signing_pin_empty) {
+            if !model.demoMode {
+                if saved {
+                    Button { removal = Removal(card: card, pinOnly: true) } label: {
+                        Text(L10n.text(.card_pin_remove)).frame(minWidth: 106)
+                    }
+                    .disabled(!model.canChangeSigningMethod)
+                    .accessibilityIdentifier("card.pin.remove")
+                } else {
+                    Button { savingPINFor = card } label: {
+                        Text(L10n.text(.card_pin_save)).frame(minWidth: 106)
+                    }
+                    .disabled(!model.canSaveSigningPIN(for: card))
+                    .accessibilityIdentifier("card.pin.save")
+                }
+            }
+        }
+    }
+
+    private func pinRow(symbol: String, status: L10n.Key,
+                        @ViewBuilder action: () -> some View) -> some View {
         HStack(spacing: 14) {
             cardSymbol(symbol)
             VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.text(title)).fontWeight(.semibold)
+                Text(L10n.text(.card_signing_pin)).fontWeight(.semibold)
                 Text(L10n.text(status)).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(title == .card_signing_pin ? "card.pin.status" : "card.document.status")
+                    .accessibilityIdentifier("card.pin.status")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             action().controlSize(.large).fixedSize()
@@ -406,7 +313,7 @@ struct CardScreen: View {
         } content: {
             VStack(alignment: .leading, spacing: 12) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 50).padding(.bottom, 16).padding(.trailing, 12)
+                .padding(.leading, 54).padding(.bottom, 16).padding(.trailing, 16)
         }
     }
     #else
@@ -456,14 +363,7 @@ struct CardScreen: View {
     }
     #endif
 
-    private var cardSize: CardSelector.Size {
-        #if os(macOS)
-        // The complete reader face exposes the same photo and details action as Sign.
-        return .large
-        #else
-        return verticalSizeClass == .compact ? .compact : .phone
-        #endif
-    }
+
 }
 
 #if os(iOS)

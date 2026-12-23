@@ -77,6 +77,17 @@ enum L10n {
         case card_saved_empty
         case card_on_mac
         case card_add
+        case card_sources_hint
+        case card_phone_title
+        case card_phone_intro
+        case card_phone_add_hint
+        case card_phone_registered
+        case card_phone_match
+        case card_phone_no_import
+        case card_phone_failed
+        case card_reader_pin
+        case card_switch_reader
+        case card_reader_wait_insert
         case card_preview
         case card_add_details
         case card_actions

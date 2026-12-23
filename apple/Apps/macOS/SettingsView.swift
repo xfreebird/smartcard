@@ -22,6 +22,7 @@ struct SettingsView: View {
 }
 
 private struct GeneralSettings: View {
+    @Environment(AppModel.self) private var model
     @State private var showsCards = false
     @State private var showsDeviceReport = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -43,9 +44,17 @@ private struct GeneralSettings: View {
         Form {
             DemoModeSettings()
             Section(L10n.text(.settings_signing)) {
-                Button { showsCards = true } label: {
-                    Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
-                }.accessibilityIdentifier("settings.card")
+                HStack {
+                    Button { showsCards = true } label: {
+                        Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
+                    }.accessibilityIdentifier("settings.card")
+                    Spacer()
+                    if model.offersSigningSource {
+                        SigningSourcePicker { source in
+                            if source == .phone && model.phoneSigner.phone == nil { showsCards = true }
+                        }
+                    }
+                }
                 PhoneSignerSettingsRow()
             }
             SignatureReasonSettings()
@@ -97,7 +106,7 @@ private struct GeneralSettings: View {
         .deviceReportSheet(isPresented: $showsDeviceReport)
         .sheet(isPresented: $showsCards) {
             NavigationStack {
-                CardScreen()
+                CardScreen(inSettings: true)
                     .navigationTitle(L10n.text(.settings_card_reader))
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.text(.ui_done)) { showsCards = false }

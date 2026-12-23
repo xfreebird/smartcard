@@ -18,17 +18,32 @@ Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.
 
 În **Setări → General** poți schimba limba și aspectul. Dezactivează modul demonstrativ înainte de a citi propriul card.
 
+În secțiunea **Semnare**, alege **Cititor de carduri** sau **Telefon** lângă **Carduri și cititoare**. Deschide **Carduri și cititoare** pentru a folosi același selector și a verifica starea conexiunii. Dacă alegi **Telefon** fără să ai încă un telefon asociat, fereastra se deschide automat pentru a putea conecta unul.
+
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
 <GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Alege limba interfeței." steps={[{"text": "Alege limba interfeței.", "x": 87, "y": 61}, {"text": "Alege aspectul aplicației.", "x": 88, "y": 69}, {"text": "Poți activa descoperirea documentelor semnate în Siri și Spotlight.", "x": 86, "y": 85}]} />
 
-### Citește un card și salvează fotografia
+### Adaugă un card sau fotografia și datele sale
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi, conectează un cititor compatibil. Nu ai nevoie de PIN-ul de semnare pentru a citi fotografia.
+După ce semnezi cu succes folosind un cititor conectat la acest Mac, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Semnarea prin telefon nu adaugă automat cardul pe Mac.
 
-1. În **Carduri salvate**, apasă **Adaugă un card** în partea de sus. Introdu cardul și alege cititorul dacă sunt conectate mai multe.
+Pentru a înregistra un card fără să semnezi, apasă **Adaugă un card**. Dacă apare deja în listă și nu are fotografie, extinde-l și apasă **Adaugă date**. În ambele cazuri poți alege **Cititor de carduri** sau **Telefon**. Alegerea schimbă metoda de semnare în toată aplicația. Nu ai nevoie de PIN-ul de semnare.
+
+**Cititor de carduri**
+
+1. Introdu cardul, alege cititorul dacă sunt conectate mai multe și apasă **Citește cardul** pentru a deschide scanerul.
 2. Arată camerei spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării. Verifică cele trei valori.
-3. Dacă ai scos cardul, introdu același card în cititor. Apasă **Citește cardul** și lasă-l în cititor. Verifică rezultatul și alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest Mac.
+3. Dacă ai scos cardul, introdu același card în cititor. Apasă din nou **Citește cardul** și lasă cardul în cititor până apare fotografia.
+
+**Telefon**
+
+1. Ține eSemnBun deschis pe telefonul asociat. Așteaptă stabilirea conexiunii și verifică ce card este selectat pe telefon. Mac-ul folosește certificatul de semnare transmis de telefon prin conexiunea activă.
+2. Pentru a înregistra un card nou, apasă **Adaugă un card**. Mac-ul salvează doar certificatul de semnare și închide fereastra. Fotografia și PIN-ul rămân pe telefon.
+3. Pentru a vedea apoi fotografia, extinde acel card în **Carduri salvate**. Dacă ai deja o copie pe Mac, alege **Previzualizare** și deblocheaz-o. În caz contrar, apasă **Adaugă date** și alege **Telefon**.
+4. Pentru a solicita copia salvată pe iPhone, alege **Preia datele de pe iPhone**. Pe iPhone, verifică numele Mac-ului, aprobă transferul și autentifică-te.
+
+Dacă ai citit cipul sau ai primit o copie de pe iPhone, verifică rezultatul. Alege **Salvează fotografia și datele** doar dacă vrei o copie protejată în Portchei pe acest Mac.
 
 ### Gestionează un card salvat
 
@@ -36,8 +51,7 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 
 - La **Fotografie și date**, apasă **Previzualizare** pentru a deschide copia salvată fără a citi cipul. Folosește Touch ID sau parola Mac-ului când ți se cere. Poți deschide copia fără cardul fizic, chiar dacă aplicația afișează doar identificatorul cardului.
 - Pentru o nouă citire, introdu același card, deschide detaliile din fila **Card** și alege **Citește de pe cip**. Aplicația poate folosi numărul documentului, data nașterii și data expirării din copia deblocată, fără să mai scanezi spatele cardului.
-- Dacă nu ai salvat încă o copie, apasă **Adaugă date** și introdu cardul corespunzător în cititor.
-- La **PIN pentru semnare**, introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori.
+- Pentru a salva un **PIN pentru semnare** pe acest Mac, alege **Cititor de carduri**. Introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori. Când semnezi prin **Telefon**, PIN-ul rămâne pe telefon.
 
 Apasă **…** lângă numele cardului pentru a deschide **Opțiuni pentru card**. Alege ce vrei să ștergi și confirmă.
 

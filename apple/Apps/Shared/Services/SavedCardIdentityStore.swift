@@ -77,14 +77,16 @@ struct SavedCardIdentityStore {
         return valid
     }
 
-    func remember(_ certificate: Data) {
-        guard !certificate.isEmpty, var next = records(for: key) else { return }
+    /// Publish a registration only after the exact certificate is readable.
+    @discardableResult func remember(_ certificate: Data) -> Bool {
+        guard !certificate.isEmpty, var next = records(for: key) else { return false }
         let account = Self.account(for: certificate)
         // A verified reread can repair a broken value at this same key. Never
         // overwrite another correctly keyed identity.
-        if let old = next[account] as? Data, Self.account(for: old) == account { return }
+        if let old = next[account] as? Data, Self.account(for: old) == account { return old == certificate }
         next[account] = certificate
         defaults.set(next, forKey: key)
+        return (records(for: key)?[account] as? Data) == certificate
     }
 
     @discardableResult func remove(account: String) -> Bool {

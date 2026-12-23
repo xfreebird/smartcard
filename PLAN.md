@@ -2522,3 +2522,11 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Centered the instruction below the reader illustration and the empty Saved cards guidance. The sheet title and Cancel button keep their original positions.
 - Checked all six native layouts for new and existing cards in English, Romanian and Russian, including the wrapped Russian prompt. The simulated reader triggered no chip read or authorization. Rebuilt, signed and reopened the Desktop review app in Settings → Saved cards.
+
+### 2026-12-23 — Mac card sources and layout (PR #33)
+
+- General, Cards and readers, Add card and Add details now share the Card reader / Phone choice with the main window. Choosing an unpaired phone in General opens setup. Pairing stays in the initiating window and temporarily locks source and demo changes.
+- Add card waits for an explicit choice even with a card already inserted. A live paired phone can register the selected public certificate alone. A local unlock or an approved transfer from iPhone is a separate action. Saving a PIN on Mac still requires the matching card in a reader. A failed registry write leaves Add card available.
+- Account → Card uses one responsive layout. Empty, inserted and phone views share the same card area. One details action lives on the card. PIN, certificate and help share one group, with a plain help row when empty. Compact action labels leave room for translated signing status.
+- Updated the English, Romanian and Russian Mac guides. Apple package tests passed (231), as did the signed Mac build, iOS Simulator build, localization checks, guide validation and MDX compilation. Offscreen SwiftUI checks used synthetic cards and in-memory peers. Live Bluetooth pairing and photo transfer remain unverified in this revision.
+- All 159 native view checks passed in English, Romanian and Russian. In a 760 pt pane the empty, unpaired, inserted and connected cards align at 400 × 247 pt. Verified both source options in General, Cards and readers and Add card in the signed Mac review app. The existing paired phone reconnected. No live transfer or PIN was requested.

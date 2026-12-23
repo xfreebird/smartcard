@@ -13,7 +13,7 @@ Pentru eSemnBun 0.2.12 pe macOS 15 sau mai nou. Urmează câte un obiectiv; nume
 
 Deschide [Descărcări](/downloads/). Instalează ediția Mac App Store sau deschide DMG-ul pentru desktop și trage eSemnBun în Aplicații. Ejectează DMG-ul și pornește copia instalată. Arhiva TAR.GZ și Homebrew oferă instrumentele CLI/MCP; vezi [ghidul pentru terminal](./macos-cli.md).
 
-Ai nevoie de macOS 15 sau mai nou, un cititor USB compatibil, un act electronic acceptat și activ și PIN-ul său de semnare. Folosește un adaptor USB-C adecvat, dacă este necesar. Semnarea prin NFC nu este disponibilă.
+Pentru a semna, ai nevoie de macOS 15 sau mai nou, de un act de identitate electronic acceptat și de PIN-ul său de semnare. Pentru **Cititor de carduri**, conectează la Mac un cititor USB compatibil, cu un adaptor USB-C dacă este necesar. Pentru **Telefon**, asociază un telefon care poate folosi cardul prin NFC sau printr-un cititor compatibil.
 
 Atât ediția Mac App Store, cât și ediția independentă detectează cititoarele USB compatibile și cardurile introduse cât timp eSemnBun este pornit. Ediția Mac App Store permite și folosirea site-urilor compatibile într-un browser extern; Browser-ul integrat este opțional.
 
@@ -149,17 +149,32 @@ Navighează la autentificarea/semnarea cu act electronic a serviciului. Citește
 
 În **Setări → General** poți schimba limba și aspectul. Dezactivează modul demonstrativ înainte de a citi propriul card.
 
+În secțiunea **Semnare**, alege **Cititor de carduri** sau **Telefon** lângă **Carduri și cititoare**. Deschide **Carduri și cititoare** pentru a folosi același selector și a verifica starea conexiunii. Dacă alegi **Telefon** fără să ai încă un telefon asociat, fereastra se deschide automat pentru a putea conecta unul.
+
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
 <GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Alege limba interfeței." steps={[{"text": "Alege limba interfeței.", "x": 87, "y": 61}, {"text": "Alege aspectul aplicației.", "x": 88, "y": 69}, {"text": "Poți activa descoperirea documentelor semnate în Siri și Spotlight.", "x": 86, "y": 85}]} />
 
-### Citește un card și salvează fotografia
+### Adaugă un card sau fotografia și datele sale
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi, conectează un cititor compatibil. Nu ai nevoie de PIN-ul de semnare pentru a citi fotografia.
+După ce semnezi cu succes folosind un cititor conectat la acest Mac, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Semnarea prin telefon nu adaugă automat cardul pe Mac.
 
-1. În **Carduri salvate**, apasă **Adaugă un card** în partea de sus. Introdu cardul și alege cititorul dacă sunt conectate mai multe.
+Pentru a înregistra un card fără să semnezi, apasă **Adaugă un card**. Dacă apare deja în listă și nu are fotografie, extinde-l și apasă **Adaugă date**. În ambele cazuri poți alege **Cititor de carduri** sau **Telefon**. Alegerea schimbă metoda de semnare în toată aplicația. Nu ai nevoie de PIN-ul de semnare.
+
+**Cititor de carduri**
+
+1. Introdu cardul, alege cititorul dacă sunt conectate mai multe și apasă **Citește cardul** pentru a deschide scanerul.
 2. Arată camerei spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării. Verifică cele trei valori.
-3. Dacă ai scos cardul, introdu același card în cititor. Apasă **Citește cardul** și lasă-l în cititor. Verifică rezultatul și alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest Mac.
+3. Dacă ai scos cardul, introdu același card în cititor. Apasă din nou **Citește cardul** și lasă cardul în cititor până apare fotografia.
+
+**Telefon**
+
+1. Ține eSemnBun deschis pe telefonul asociat. Așteaptă stabilirea conexiunii și verifică ce card este selectat pe telefon. Mac-ul folosește certificatul de semnare transmis de telefon prin conexiunea activă.
+2. Pentru a înregistra un card nou, apasă **Adaugă un card**. Mac-ul salvează doar certificatul de semnare și închide fereastra. Fotografia și PIN-ul rămân pe telefon.
+3. Pentru a vedea apoi fotografia, extinde acel card în **Carduri salvate**. Dacă ai deja o copie pe Mac, alege **Previzualizare** și deblocheaz-o. În caz contrar, apasă **Adaugă date** și alege **Telefon**.
+4. Pentru a solicita copia salvată pe iPhone, alege **Preia datele de pe iPhone**. Pe iPhone, verifică numele Mac-ului, aprobă transferul și autentifică-te.
+
+Dacă ai citit cipul sau ai primit o copie de pe iPhone, verifică rezultatul. Alege **Salvează fotografia și datele** doar dacă vrei o copie protejată în Portchei pe acest Mac.
 
 ### Gestionează un card salvat
 
@@ -167,8 +182,7 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 
 - La **Fotografie și date**, apasă **Previzualizare** pentru a deschide copia salvată fără a citi cipul. Folosește Touch ID sau parola Mac-ului când ți se cere. Poți deschide copia fără cardul fizic, chiar dacă aplicația afișează doar identificatorul cardului.
 - Pentru o nouă citire, introdu același card, deschide detaliile din fila **Card** și alege **Citește de pe cip**. Aplicația poate folosi numărul documentului, data nașterii și data expirării din copia deblocată, fără să mai scanezi spatele cardului.
-- Dacă nu ai salvat încă o copie, apasă **Adaugă date** și introdu cardul corespunzător în cititor.
-- La **PIN pentru semnare**, introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori.
+- Pentru a salva un **PIN pentru semnare** pe acest Mac, alege **Cititor de carduri**. Introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori. Când semnezi prin **Telefon**, PIN-ul rămâne pe telefon.
 
 Apasă **…** lângă numele cardului pentru a deschide **Opțiuni pentru card**. Alege ce vrei să ștergi și confirmă.
 
@@ -309,11 +323,11 @@ Doar pe desktop. Operațiunea elimină definitiv un fișier local obișnuit acce
 
 ## Semnează cu cardul de la telefon
 
-Folosește această metodă când computerul nu are cititor de carduri. Un telefon conectat de tine ține cardul și trimite semnătura prin Bluetooth. Documentele rămân pe computer. PIN-ul se tastează doar pe telefon: computerul nu îl cere, nu îl afișează și nu îl păstrează. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează alegerea **Cititor de carduri / Telefon** în ecranul Semnează.
+Telefonul asociat folosește cardul tău și transmite semnătura prin Bluetooth. Documentele rămân pe Mac. Introduci PIN-ul de semnare doar pe telefon.
 
-Ai nevoie de Bluetooth pe ambele dispozitive și de eSemnBun pe un telefon care poate semna cu cardul tău: un iPhone sau un telefon Android cu NFC ori cu cititor USB.
+Activează Bluetooth pe ambele dispozitive. Pe iPhone sau pe telefonul Android ai nevoie de eSemnBun și de NFC sau de un cititor compatibil.
 
-1. Deschide **Semnează** și alege **Telefon** în alegerea **Cititor de carduri / Telefon** din mijlocul barei de instrumente. Prima dată, alege **Conectează un telefon…**. Pornește Bluetooth; dacă sistemul întreabă, permite aplicației eSemnBun să îl folosească.
+1. Alege **Telefon** în bara de instrumente din **Semnează** sau în **Setări → General → Semnare**. Același selector apare și în **Carduri și cititoare**. Dacă nu ai un telefon asociat, alegerea din **General** deschide automat **Carduri și cititoare**. Apasă **Conectează un telefon…** și permite accesul la Bluetooth dacă ți se cere.
 2. Computerul afișează un cod de conectare. Pe iPhone, deschide Camera, îndreapt-o spre cod și deschide legătura eSemnBun. Pe Android, deschide eSemnBun, apoi **Setări → Semnează pe un computer → Conectează un computer** și scanează codul acolo. Codul este valabil cinci minute și poate fi folosit o singură dată.
 3. Confirmă pe telefon, apoi tastează pe telefon cele șase cifre pe care computerul le afișează acum. Conectează doar un telefon pe care îl ții în mână.
 4. Ține eSemnBun deschis pe telefon cât semnezi. Linia de stare de sub card trece de la **Deschide eSemnBun pe ‹telefon›** la **‹telefon› este conectat**. Cardul afișat este cel ales pe telefon.
@@ -323,4 +337,4 @@ Telefonul răspunde doar cât eSemnBun este deschis pe ecranul lui. Dacă este b
 
 Cât timp este ales **Telefon**, site-urile care semnează prin eSemnBun primesc cardul de pe telefon, și numai pe acesta: în **Browser** și în alt browser de pe acest computer. Cererea apare pe telefon cu site-ul lângă numele computerului. Aprob-o și tastează PIN-ul acolo; pe computer nu se cere nimic. Pentru mai multe documente de pe același site telefonul întreabă o singură dată, apoi cere cardul o dată pentru fiecare document. O cerere locală de automatizare (MCP) urmează aceeași alegere: verifică și aprobă PDF-ul pe computer, apoi confirmă pe telefon și tastează PIN-ul acolo. Decriptarea fișierelor are nevoie în continuare de un cititor de carduri la acest computer.
 
-Pentru a elimina un telefon, folosește **Opțiuni pentru telefon** de lângă alegere sau **Configurări → Telefon pentru semnare**, apoi **Uită ‹telefon›**. Pe telefon, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul acestui computer. Când uiți ultimul telefon, se șterge și cheia de conectare a acestui computer.
+Pentru a elimina un telefon, deschide **Opțiuni pentru telefon** și alege **Uită ‹telefon›**. Pe telefon, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul acestui computer. Când uiți ultimul telefon, se șterge și cheia de conectare a acestui computer.

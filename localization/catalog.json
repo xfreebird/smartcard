@@ -4067,6 +4067,105 @@
     },
     {
       "platform": "apple",
+      "key": "card_sources_hint",
+      "translations": {
+        "ro": "Folosește un cititor de carduri sau telefonul.",
+        "en": "Use a card reader or your phone.",
+        "ru": "Используйте считыватель или телефон."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_title",
+      "translations": {
+        "ro": "Adaugă un card de pe telefon",
+        "en": "Add a card from your phone",
+        "ru": "Добавьте карту с телефона"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_intro",
+      "translations": {
+        "ro": "Conectează telefonul și alege cardul în eSemnBun. Nu ai nevoie de PIN.",
+        "en": "Connect your phone and select the card in eSemnBun. No PIN is needed.",
+        "ru": "Подключите телефон и выберите карту в eSemnBun. ПИН-код не нужен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_add_hint",
+      "translations": {
+        "ro": "Pe Mac se salvează doar certificatul de semnare. Fotografia și PIN-ul rămân pe telefon.",
+        "en": "Only the signing certificate is saved on this Mac. Your photo and PIN stay on your phone.",
+        "ru": "На Mac сохранится только сертификат подписи. Фото и ПИН-код останутся на телефоне."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_registered",
+      "translations": {
+        "ro": "Cardul este deja salvat pe acest Mac.",
+        "en": "This card is already saved on this Mac.",
+        "ru": "Эта карта уже сохранена на этом Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_match",
+      "translations": {
+        "ro": "Alege același card în eSemnBun pe telefon.",
+        "en": "Select this same card in eSemnBun on your phone.",
+        "ru": "Выберите эту же карту в eSemnBun на телефоне."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_no_import",
+      "translations": {
+        "ro": "Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri.",
+        "en": "This phone can’t share card details. Use a card reader instead.",
+        "ru": "Этот телефон не может отправить данные карты. Используйте считыватель."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_phone_failed",
+      "translations": {
+        "ro": "Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou.",
+        "en": "Couldn’t add the card. Check your phone connection and try again.",
+        "ru": "Не удалось добавить карту. Проверьте подключение телефона и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_reader_pin",
+      "translations": {
+        "ro": "Pentru a salva PIN-ul pe Mac, folosește un cititor de carduri conectat la acest Mac.",
+        "en": "To save a PIN on this Mac, use a card reader connected to this Mac.",
+        "ru": "Чтобы сохранить ПИН-код на Mac, используйте подключённый к нему считыватель."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_switch_reader",
+      "translations": {
+        "ro": "Folosește cititorul",
+        "en": "Use card reader",
+        "ru": "Использовать считыватель"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_reader_wait_insert",
+      "translations": {
+        "ro": "Lasă cardul în cititor până când apare pe ecran.",
+        "en": "Leave the card in the reader until it appears here.",
+        "ru": "Оставьте карту в считывателе, пока она не появится на экране."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "card_preview",
       "translations": {
         "ro": "Previzualizare",

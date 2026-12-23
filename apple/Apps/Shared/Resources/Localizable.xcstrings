@@ -1629,6 +1629,248 @@
         }
       }
     },
+    "card_sources_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește un cititor de carduri sau telefonul."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a card reader or your phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте считыватель или телефон."
+          }
+        }
+      }
+    },
+    "card_phone_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaugă un card de pe telefon"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a card from your phone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте карту с телефона"
+          }
+        }
+      }
+    },
+    "card_phone_intro": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectează telefonul și alege cardul în eSemnBun. Nu ai nevoie de PIN."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your phone and select the card in eSemnBun. No PIN is needed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите телефон и выберите карту в eSemnBun. ПИН-код не нужен."
+          }
+        }
+      }
+    },
+    "card_phone_add_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe Mac se salvează doar certificatul de semnare. Fotografia și PIN-ul rămân pe telefon."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the signing certificate is saved on this Mac. Your photo and PIN stay on your phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На Mac сохранится только сертификат подписи. Фото и ПИН-код останутся на телефоне."
+          }
+        }
+      }
+    },
+    "card_phone_registered": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardul este deja salvat pe acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card is already saved on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта карта уже сохранена на этом Mac."
+          }
+        }
+      }
+    },
+    "card_phone_match": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege același card în eSemnBun pe telefon."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select this same card in eSemnBun on your phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите эту же карту в eSemnBun на телефоне."
+          }
+        }
+      }
+    },
+    "card_phone_no_import": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This phone can’t share card details. Use a card reader instead."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот телефон не может отправить данные карты. Используйте считыватель."
+          }
+        }
+      }
+    },
+    "card_phone_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t add the card. Check your phone connection and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось добавить карту. Проверьте подключение телефона и повторите попытку."
+          }
+        }
+      }
+    },
+    "card_reader_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pentru a salva PIN-ul pe Mac, folosește un cititor de carduri conectat la acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To save a PIN on this Mac, use a card reader connected to this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы сохранить ПИН-код на Mac, используйте подключённый к нему считыватель."
+          }
+        }
+      }
+    },
+    "card_switch_reader": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește cititorul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use card reader"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать считыватель"
+          }
+        }
+      }
+    },
+    "card_reader_wait_insert": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lasă cardul în cititor până când apare pe ecran."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave the card in the reader until it appears here."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставьте карту в считывателе, пока она не появится на экране."
+          }
+        }
+      }
+    },
     "card_preview": {
       "localizations": {
         "ro": {

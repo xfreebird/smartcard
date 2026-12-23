@@ -79,14 +79,14 @@ final class AppModel {
         #endif
     }
 
-    private func rememberCard(_ certificate: SigningService.CertificateSummary) {
+    @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary) -> Bool {
         let id = certificate.sha1Hex
-        if let existing = knownCertificates[id], existing.der != certificate.der { return }
+        if let existing = knownCertificates[id], existing.der != certificate.der { return false }
         if !demoMode && !fixtureMode {
-            guard Self.validCardCertificate(certificate.der) else { return }
-            savedCardIdentities.remember(certificate.der)
+            guard Self.validCardCertificate(certificate.der), savedCardIdentities.remember(certificate.der) else { return false }
         }
         if knownCertificates[id] == nil { knownCertificates[id] = certificate }
+        return true
     }
 
     private static func validCardCertificate(_ der: Data) -> Bool {
@@ -624,6 +624,13 @@ final class AppModel {
             pinRequest == nil && !stampDecision.isPending && !batchRunner.isRunning
     }
 
+    /// Register only the public certificate announced on this live connection.
+    /// A cached name during reconnect cannot create a registration or request a photo.
+    func registerPhoneCard(_ card: PhoneIdentityPreview.Card) -> Bool {
+        guard canOpenPhoneDetails(card), !phoneSigner.preview.busy else { return false }
+        return rememberCard(card.certificate)
+    }
+
     func openPhoneDetails(_ card: PhoneIdentityPreview.Card, from source: PhoneIdentityPreview.Source) async throws {
         guard canOpenPhoneDetails(card), let session = phoneSigner.session(for: card) else { throw CancellationError() }
         let revision = vaultRevision
@@ -913,7 +920,7 @@ final class AppModel {
         #if os(iOS)
         if readingCardDetails || browserNFC.busy || computerSignRequest != nil || computerSigner.sharingPreview { return false }
         #elseif os(macOS)
-        if readingIdentityDocument { return false }
+        if readingIdentityDocument || phoneSigner.pairing != nil { return false }
         #endif
         return !signing && !obtainingPIN && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil
     }
@@ -1072,7 +1079,7 @@ final class AppModel {
         #if os(iOS)
         if computerSigner.sharingPreview { return false }
         #else
-        if phoneSigner.preview.busy { return false }
+        if phoneSigner.preview.busy || phoneSigner.pairing != nil { return false }
         #endif
         return !signing && !obtainingPIN && !verifying && readingCount == 0 &&
         pinRequest == nil && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil && !fixtureMode

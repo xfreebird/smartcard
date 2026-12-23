@@ -25,6 +25,9 @@ final class PhoneSignerComputer {
     /// Where the phone is with the request in flight.
     private(set) var stage: PhoneSignerStage?
     private(set) var pairing: Pairing?
+    // Settings and the workspace can both be visible. Only the requesting
+    // window should present the pairing code or dismiss it.
+    private(set) var pairingInSettings = false
 
     var phone: PhoneSignerPeer? { phones.first }
     var canSign: Bool { connection == .connected && certificate != nil }
@@ -67,7 +70,9 @@ final class PhoneSignerComputer {
     /// The owner chose "Phone" on the Sign screen (or left it). Bluetooth is used only while that holds.
     func setWanted(_ wanted: Bool) { controller.setWanted(wanted) }
     func report(_ stage: PhoneSignerStage?) { controller.report(stage) }
-    func beginPairing() {
+    func beginPairing(inSettings: Bool = false) {
+        guard pairing == nil || pairingInSettings == inSettings else { return }
+        pairingInSettings = inSettings
         screenshotPairing = nil
         controller.beginPairing()
     }

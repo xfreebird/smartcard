@@ -31,7 +31,7 @@ struct MacSavedCardsView: View {
                         VStack(spacing: 10) {
                             Image(systemName: "person.text.rectangle").font(.largeTitle).foregroundStyle(Theme.brand)
                             Text(L10n.text(.card_saved_empty)).font(.headline)
-                            Text(L10n.text(.guided_reader_wait)).foregroundStyle(.secondary)
+                            Text(L10n.text(.card_sources_hint)).foregroundStyle(.secondary)
                         }
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 32).cardPanel()
@@ -267,21 +267,30 @@ private struct ReaderRequest: Identifiable {
     var savePIN = false
 }
 
-/// Wait for the right card before opening the existing read or PIN flow. Once it
-/// opens the original slot stays fixed, including when the card goes to the camera.
+/// Selecting a source is explicit even if a local card was already inserted.
+/// Once a read starts, keep its original slot through camera removal and reinsertion.
 private struct ReaderRequestSheet: View {
     let request: ReaderRequest
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var slot: CardSlot?
+    @State private var phoneDetails: (card: PhoneIdentityPreview.Card, action: CardDetailsAction)?
+    @State private var registrationFailed = false
+
+    private func matches(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard let record = request.record else { return true }
+        return certificate.sha1Hex == record.id && (record.certificateDER.map { $0 == certificate.der } ?? true)
+    }
 
     private var ready: CardSlot? {
-        guard let card = model.selectedCard, let cert = card.certificate, model.canReadIdentityDocument(for: card)
-        else { return nil }
-        if let record = request.record {
-            guard cert.sha1Hex == record.id, record.certificateDER.map({ $0 == cert.der }) ?? true else { return nil }
-        }
+        guard !model.cardIsOnPhone, let card = model.selectedCard, let cert = card.certificate,
+              matches(cert), model.canReadIdentityDocument(for: card) else { return nil }
         return card
+    }
+
+    private var title: L10n.Key {
+        if request.savePIN { return .card_pin_save }
+        return request.record == nil ? .card_add : .card_add_details
     }
 
     var body: some View {
@@ -289,35 +298,108 @@ private struct ReaderRequestSheet: View {
             if let slot {
                 if request.savePIN { SaveSigningPINSheet(card: slot) }
                 else { IdentityDocumentSheet(card: slot) }
+            } else if let phoneDetails {
+                let card = CardSlot(reader: model.phoneSigner.phone?.name ?? "", generation: 0,
+                                    certificate: phoneDetails.card.certificate)
+                IdentityDocumentSheet(card: card, phoneCard: phoneDetails.card, phoneAction: phoneDetails.action)
             } else {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(L10n.text(request.savePIN ? .card_pin_save : .identity_read)).font(.title2.bold())
-                    if model.cardIsOnPhone {
-                        SigningSourcePicker()
-                    } else {
-                        CardSelector(size: .compact).frame(maxWidth: .infinity)
-                    }
-                    Text(L10n.text(request.record == nil ? .guided_reader_wait : .card_insert_same))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .center)
                     HStack {
+                        Text(L10n.text(title)).font(.title2.bold())
                         Spacer()
-                        Button(L10n.text(.ui_cancel)) { dismiss() }.keyboardShortcut(.cancelAction)
-                        if let ready {
-                            Button(L10n.text(request.savePIN ? .card_pin_save : .identity_read)) { slot = ready }
-                                .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                        if !request.savePIN && model.offersSigningSource { SigningSourcePicker() }
+                    }
+                    if model.cardIsOnPhone && request.savePIN {
+                        hint(.card_reader_pin)
+                        HStack {
+                            cancel
+                            Button(L10n.text(.card_switch_reader)) { model.selectSigningSource(.reader) }
+                                .disabled(!model.canChangeSigningMethod)
                         }
+                    } else if model.cardIsOnPhone {
+                        phoneChoice
+                    } else {
+                        readerChoice
                     }
                 }
                 .frame(width: 400).padding(24)
                 .onChange(of: ready, initial: true) { _, card in
-                    if model.cards.count == 1 { slot = card }
+                    if request.savePIN && model.cards.count == 1 { slot = card }
                 }
+                .onChange(of: model.livePhoneCard?.id) { _, _ in registrationFailed = false }
             }
         }
         .onChange(of: model.demoMode) { _, _ in dismiss() }
+    }
+
+    private var cancel: some View {
+        Group {
+            Spacer()
+            Button(L10n.text(.ui_cancel)) { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+    }
+
+    private func hint(_ key: L10n.Key) -> some View {
+        Text(L10n.text(key))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var readerChoice: some View {
+        CardSelector(size: .compact).frame(maxWidth: .infinity)
+        if ready == nil {
+            if request.record != nil { hint(.card_insert_same) }
+            else { hint(model.readers.isEmpty ? .guided_reader_wait : .card_reader_wait_insert) }
+        }
+        HStack {
+            cancel
+            if let ready {
+                Button(L10n.text(request.savePIN ? .card_pin_save : .identity_read)) {
+                    guard self.ready == ready else { return }
+                    slot = ready
+                }
+                .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("savedCard.readReader")
+            }
+        }
+    }
+
+    @ViewBuilder private var phoneChoice: some View {
+        PhoneSignerPanel(cardWidth: CardSelector.Size.compact.faceWidth(available: 288), placement: .addCard).frame(maxWidth: .infinity)
+        if let card = model.livePhoneCard, matches(card.certificate) {
+            let canRegister = request.record == nil && !model.knownSigningCertificates.contains { $0.der == card.certificate.der }
+            let action = model.phoneDetailsAction(for: card)
+            if registrationFailed { hint(.card_phone_failed) }
+            else if canRegister { hint(.card_phone_add_hint) }
+            else if request.record == nil { hint(.card_phone_registered) }
+            else if action == nil { hint(.card_phone_no_import) }
+            else if action == .importPhone { hint(.phone_preview_hint) }
+            HStack {
+                if let action {
+                    Button(L10n.text(action.title)) {
+                        guard model.canOpenPhoneDetails(card), model.phoneDetailsAction(for: card) == action else { return }
+                        phoneDetails = (card, action)
+                    }
+                    .disabled(!model.canOpenPhoneDetails(card) || model.phoneSigner.preview.busy)
+                    .accessibilityIdentifier("savedCard.phoneDetails")
+                }
+                cancel
+                if canRegister {
+                    Button(L10n.text(.card_add)) {
+                        if model.registerPhoneCard(card) { dismiss() }
+                        else { registrationFailed = true }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canOpenPhoneDetails(card) || model.phoneSigner.preview.busy)
+                    .accessibilityIdentifier("savedCard.addPhone")
+                }
+            }
+        } else {
+            if model.livePhoneCard != nil { hint(.card_phone_match) }
+            HStack { cancel }
+        }
     }
 }
 

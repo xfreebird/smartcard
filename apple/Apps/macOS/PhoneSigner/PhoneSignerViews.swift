@@ -7,14 +7,27 @@ extension AppModel.SigningSource {
     var symbol: String { self == .phone ? "iphone" : "creditcard" }
 }
 
+extension AppModel {
+    func phoneDetailsAction(for card: PhoneIdentityPreview.Card) -> CardDetailsAction? {
+        guard livePhoneCard == card else { return nil }
+        if phoneSigner.preview.document != nil { return .view }
+        if hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
+        return card.supportsImport ? .importPhone : nil
+    }
+}
+
 /// "Card reader / Phone" in the toolbar of the screens that show the card (Sign, Card) and in the popover's
 /// header: where the card is, chosen like a view mode. The content below it is then only the card.
 struct SigningSourcePicker: View {
     @Environment(AppModel.self) private var model
+    var onSelect: ((AppModel.SigningSource) -> Void)?
 
     var body: some View {
-        Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource },
-                                                                   set: { model.selectSigningSource($0) })) {
+        Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource }, set: { source in
+            guard model.signingSource != source else { return }
+            model.selectSigningSource(source)
+            if model.signingSource == source { onSelect?(source) }
+        })) {
             ForEach(AppModel.SigningSource.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
@@ -73,6 +86,7 @@ struct SidebarCardStatus: View {
 /// The card area of the Sign screen when the card is with a phone: the card it signs with and one line
 /// that always says what to do next. No PIN field: the PIN is typed on the phone.
 struct PhoneSignerPanel: View {
+    enum Placement { case main, settings, addCard }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmsForget = false
@@ -85,6 +99,7 @@ struct PhoneSignerPanel: View {
     @Environment(\.controlActiveState) private var controlState
     private var phone: PhoneSignerComputer { model.phoneSigner }
     var cardWidth: CGFloat = 392
+    var placement: Placement = .main
     /// Set where a connection code has no room (the menu-bar popover): "Connect a phone…" goes there instead,
     /// and the panel only shows the card and its status.
     var connectElsewhere: (() -> Void)?
@@ -102,8 +117,8 @@ struct PhoneSignerPanel: View {
         .frame(maxWidth: cardWidth)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.connection)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.stage)
-        .sheet(isPresented: Binding(get: { connectElsewhere == nil && phone.pairing != nil },
-                                    set: { if !$0 { phone.endPairing() } })) {
+        .sheet(isPresented: Binding(get: { ownsPairing && phone.pairing != nil },
+                                    set: { if !$0 && ownsPairing && phone.pairing != nil { phone.endPairing() } })) {
             PhonePairingSheet().environment(model).appPreferences()
         }
         .sheet(item: $detailsFor) { request in
@@ -125,23 +140,31 @@ struct PhoneSignerPanel: View {
 
     // MARK: Not connected yet
 
+    private var ownsPairing: Bool {
+        connectElsewhere == nil && phone.pairingInSettings == (placement != .main)
+    }
+
     private var introduction: some View {
+        let compact = placement == .addCard
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return VStack(spacing: Theme.Space.m) {
+        return VStack(spacing: compact ? Theme.Space.s : Theme.Space.m) {
             Image(systemName: "iphone.radiowaves.left.and.right")
-                .font(.system(size: 34)).foregroundStyle(Theme.brand).accessibilityHidden(true)
-            Text(L10n.text(.phone_intro_title)).font(.headline).multilineTextAlignment(.center)
-            Text(L10n.text(.phone_intro_body)).font(.callout).foregroundStyle(.secondary)
+                .font(.system(size: compact ? 26 : 32)).foregroundStyle(Theme.brand).accessibilityHidden(true)
+            Text(L10n.text(compact ? .card_phone_title : .phone_intro_title))
+                .font(.headline).multilineTextAlignment(.center)
+            Text(L10n.text(compact ? .card_phone_intro : .phone_intro_body))
+                .font(compact ? .caption : .callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button(L10n.text(.phone_connect_action)) {
-                if let connectElsewhere { connectElsewhere() } else { phone.beginPairing() }
+                if let connectElsewhere { connectElsewhere() } else { phone.beginPairing(inSettings: placement != .main) }
             }
                 .nativeButtonStyle(.prominent)
-                .controlSize(.large)
+                .disabled(!model.canChangeSigningMethod)
+                .controlSize(compact ? .regular : .large)
                 .padding(.top, Theme.Space.xs)
                 .accessibilityIdentifier("phone.connect")
         }
-        .padding(Theme.Space.xl)
+        .padding(compact ? Theme.Space.m : Theme.Space.xl)
         .frame(maxWidth: .infinity, minHeight: cardHeight)
         .background(Theme.brandSoft.opacity(0.55), in: shape)
         .overlay(shape.strokeBorder(Theme.brand.opacity(0.18)))
@@ -150,7 +173,7 @@ struct PhoneSignerPanel: View {
     // MARK: Connected phone
 
     private var automaticUnlock: PhoneIdentityPreview.Card? {
-        guard connectElsewhere == nil, controlState == .key, detailsFor == nil,
+        guard placement == .main, connectElsewhere == nil, controlState == .key, detailsFor == nil,
               model.signItems.isEmpty, phone.preview.shouldAutoUnlock,
               let selected = model.livePhoneCard, model.canOpenPhoneDetails(selected),
               model.hasStoredIdentityPreview(certID: selected.certificate.sha1Hex) else { return nil }
@@ -158,10 +181,8 @@ struct PhoneSignerPanel: View {
     }
 
     private func disclosure(_ card: PhoneIdentityPreview.Card?) -> CardDetailsAction? {
-        guard connectElsewhere == nil, let card else { return nil }
-        if phone.preview.document != nil { return .view }
-        if model.hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
-        return card.supportsImport ? .importPhone : nil
+        guard placement != .addCard, connectElsewhere == nil, let card else { return nil }
+        return model.phoneDetailsAction(for: card)
     }
 
     @ViewBuilder private func card(_ device: PhoneSignerPeer) -> some View {
@@ -172,11 +193,11 @@ struct PhoneSignerPanel: View {
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
             let selected = model.livePhoneCard
-            let document = selected == nil ? nil : phone.preview.document
+            let document = selected == nil || placement == .addCard ? nil : phone.preview.document
             let action = disclosure(selected)
             let content = IdentityCardContent(card: slot, documentExpiry: document?.expiryDate)
             IDCardFace(card: content, busy: phone.stage == .signing,
-                       disclosureWidth: action == nil ? 0 : cardWidth * 0.333,
+                       disclosureWidth: action == nil ? 0 : CardDetailsLabel.width(for: cardWidth),
                        portrait: IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil)
                 .frame(width: cardWidth, height: cardHeight)
                 .opacity(phone.connection == .connected ? 1 : 0.5)
@@ -243,7 +264,7 @@ struct PhoneSignerPanel: View {
             Spacer(minLength: Theme.Space.s)
             if connectElsewhere == nil {
                 Menu {
-                    Button(L10n.text(.phone_menu_another)) { phone.beginPairing() }
+                    Button(L10n.text(.phone_menu_another)) { phone.beginPairing(inSettings: placement != .main) }
                     Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { confirmsForget = true }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -386,7 +407,7 @@ struct PhonePairingSheet: View {
             Button(L10n.text(.ui_cancel), role: .cancel) { phone.endPairing() }
                 .keyboardShortcut(.cancelAction)
             Spacer()
-            Button(L10n.text(.phone_pair_new_code)) { phone.beginPairing() }
+            Button(L10n.text(.phone_pair_new_code)) { phone.beginPairing(inSettings: phone.pairingInSettings) }
                 .nativeButtonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
         }
