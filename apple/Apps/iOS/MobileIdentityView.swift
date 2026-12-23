@@ -392,19 +392,6 @@ private struct IdentitySession: View {
 
     private func resultActions(_ result: MobileIdentityVault.Copy) -> some View {
         let saved = accounts.contains(result.account)
-        let close = Button { dismiss() } label: {
-            Text(L10n.text(.mobile_identity_close))
-                .frame(maxWidth: saved ? .infinity : nil, minHeight: 24)
-        }
-        .nativeButtonStyle(saved ? .prominent : .standard)
-        .accessibilityIdentifier("settings.sheet.done")
-        let saveCard = Button { save(result) } label: {
-            Text(L10n.text(.mobile_save_card)).font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 24)
-        }
-        .nativeButtonStyle(.prominent)
-        .accessibilityIdentifier("identity.save")
-
         return VStack(spacing: 0) {
             Divider()
             VStack(spacing: 10) {
@@ -412,18 +399,22 @@ private struct IdentitySession: View {
                     Label(L10n.text(.identity_preview_ready), systemImage: "checkmark.circle.fill")
                         .font(.footnote.weight(.medium)).foregroundStyle(Theme.success)
                         .accessibilityIdentifier("identity.savedStatus")
-                    close
                 } else {
                     Text(L10n.text(.mobile_identity_keychain))
                         .font(.footnote).foregroundStyle(.secondary)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) {
-                            close.fixedSize(horizontal: true, vertical: false)
-                            saveCard.lineLimit(1)
-                        }
-                        VStack(spacing: 8) { saveCard; close }
+                    Button { save(result) } label: {
+                        Text(L10n.text(.mobile_save_card)).font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 24)
                     }
+                    .nativeButtonStyle(.prominent)
+                    .accessibilityIdentifier("identity.save")
                 }
+                Button { dismiss() } label: {
+                    Text(L10n.text(.mobile_identity_close))
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                }
+                .nativeButtonStyle(saved ? .prominent : .standard)
+                .accessibilityIdentifier("settings.sheet.done")
             }
             .controlSize(.large)
             .multilineTextAlignment(.center)

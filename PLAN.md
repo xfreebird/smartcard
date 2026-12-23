@@ -2554,3 +2554,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The first registered signing certificate becomes the NFC default. Store its account ID, verify the exact registered certificate on restore and keep the default across subsequent registrations. Restore older registrations as a set before choosing a sole card. Do not choose a default by sort order for a pre-existing collection.
 - Distinguish an empty picker from **Use another card**. An explicit choice survives method switches. Suppress a previous portrait during that choice. Forgetting the last registration allows the next first card to become the default. A saved photo alone cannot select a signing credential.
 - All 242 Apple package tests passed, including first registration, relaunch, multiple cards, explicit selection, replacement and removal. Verified the Romanian labels in the signed build. Checked Apple localization, 30 guides and six updated website pages. Installed in place and launched on iPhone 11 Pro. No live PIN or card deletion test was performed. The updated layout still needs visual review on the phone.
+
+### 2026-12-23 — Stack the iPhone card actions (PR #33)
+
+- Show full-width Save card above Close at every sheet width. Both stay pinned while scrolling. Saved copies retain the confirmation and a single Close action.
+- Added UI checks for vertical order, matching edges and fixed positions after scrolling. The signed device build and UI test build passed. Installed the update in place and opened it on iPhone 11 Pro. The UI test was compiled only.

@@ -88,11 +88,16 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertEqual(close.label, "Închide")
         XCTAssertFalse(app.navigationBars.buttons["Gata"].exists)
         XCTAssertTrue(close.isHittable && save.isHittable)
-        let bottom = save.frame.midY
-        XCTAssertGreaterThan(bottom, app.frame.height * 0.7)
+        let saveFrame = save.frame
+        let closeFrame = close.frame
+        XCTAssertLessThan(saveFrame.maxY, closeFrame.minY)
+        XCTAssertEqual(saveFrame.minX, closeFrame.minX, accuracy: 2)
+        XCTAssertEqual(saveFrame.maxX, closeFrame.maxX, accuracy: 2)
+        XCTAssertGreaterThan(closeFrame.midY, app.frame.height * 0.7)
         capture(app, "identity-save-ro")
         app.scrollViews.firstMatch.swipeUp()
-        XCTAssertEqual(save.frame.midY, bottom, accuracy: 2)
+        XCTAssertEqual(save.frame.midY, saveFrame.midY, accuracy: 2)
+        XCTAssertEqual(close.frame.midY, closeFrame.midY, accuracy: 2)
         XCTAssertTrue(close.isHittable && save.isHittable)
         XCUIDevice.shared.press(.home)
         app.activate()
