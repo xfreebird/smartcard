@@ -126,9 +126,10 @@ cd website
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 ```
 
-The production build checks Docusaurus links across locales. The SEO verifier checks rendered metadata and discovery/Markdown consistency. Inspect the architecture/sequence diagrams at desktop and phone widths, both appearances, and open the full-size images. Technical prose still needs source review: a passing build cannot tell whether an APDU description is true.
+The production build checks Docusaurus links across locales. The SEO verifier checks rendered metadata and discovery/Markdown consistency. The download verifier checks that every file on the built Downloads pages is a link to its release file on GitHub and that the output holds no installer copy. Inspect the architecture/sequence diagrams at desktop and phone widths, both appearances, and open the full-size images. Technical prose still needs source review: a passing build cannot tell whether an APDU description is true.
 
 ## Real-card validation
 

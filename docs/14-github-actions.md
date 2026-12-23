@@ -174,7 +174,26 @@ References: [GitHub concurrency](https://docs.github.com/en/actions/how-tos/writ
 
 ### Website downloads
 
-The Website workflow reads the selected stable release files with its read-only GitHub token and verifies their listed SHA-256 digests. The public download page links to `/release-downloads/` on the website. The build also stages the signed package feeds and installers once at the site root for English, Romanian and Russian. When a release omits a platform, its existing standalone installer keeps its own version and comes from the matching stable release.
+The Downloads page links every file to the release file on GitHub, `https://github.com/xfreebird/smartcard/releases/download/v<version>/<name>`, in English, Romanian and Russian. GitHub redirects that address to the file: no token, no address that expires and no script are involved. The website carries no copy of an installer, and the Website workflow downloads none. With its read-only token it reads release descriptions only (`website/scripts/generate-downloads.py`) and writes name, address, size and SHA-256 into `website/src/data/release.json`.
+
+What the generator refuses: a release that is a draft, a pre-release, not tagged `vX.Y.Z` or of another repository; a file whose listed address is not exactly the one built from repository, tag and name; a name that carries another version than its tag; a size that is missing or impossible; a missing SHA-256 digest. When a release omits a platform, that platform's file is kept from the checked-in `release.json` with its own version, and only after the release it names (`gh api …/releases/tags/<tag>`) still lists that file with the same size and digest. If the build stops with "Checked-in size or SHA-256 differs", a file of an earlier release was replaced after the snapshot: refresh the snapshot as in the developer handbook, do not edit the numbers by hand.
+
+**Do not remove the files of a release that the page still offers.** A link to a deleted release file is a dead link at once, where the copy on the site used to live until the next deployment. Before pruning release assets, read `website/src/data/release.json`: every address in it must stay. The next website build stops when one is gone.
+
+What stays on the website under `/packages/`, staged once for the three languages by `scripts/packages/fetch-site-repositories.py` after the signature checks:
+
+| Path | Why it is on the site |
+| --- | --- |
+| `apt/`, `rpm/`, `signing-key.asc`, `signing-key.gpg`, `esemnbun.repo` | The signed APT and RPM repositories that installed systems read. The RPM in the repository is signed and so differs from the release file. |
+| `version.json`, `downloads/<tag>/esemnbun-package-definitions.zip` | The Homebrew and Scoop updater (`xfreebird/homebrew-utils`) reads the version and the digest, then this archive of text definitions. The Scoop manifest's `checkver` reads `version.json` too. |
+| `downloads/<tag>/` with the three CLI archives and `LICENSE`, for the current packaged release and the two before it | The published Homebrew formula, Scoop manifest and Arch `PKGBUILD` download from these addresses (`scripts/packages/generate.py` writes them). They go when the definitions name GitHub instead: PLAN.md X-19. |
+| `PKGBUILD`, `mcp.md`, `index.html` | Text the Downloads page and the documentation link to. |
+
+The Chocolatey `.nupkg` is not among them: the page links to the release file, and the site keeps no copy. `website/static/downloads/esemnbun-agent-integrations.zip` is not a release file (agent configurations and skills from this repository) and stays a site file; Docusaurus writes it under `/ro/` and `/ru/` as well.
+
+Addresses that stop answering: `/release-downloads/<tag>/<file>` and `/packages/downloads/<tag>/esemnbun-cli.<version>.nupkg`. GitHub Pages serves files only and cannot redirect an address to another host; a page with a redirect in place of a binary would hand HTML to whatever asked for an installer, so none is published and these addresses answer 404. They were never stable: every deployment rebuilt `/release-downloads/` with only the files offered at that moment. The installed apps are not affected: `/updates/{macos,windows,linux}.json` still name the page `https://esemnbun.md/downloads/`, not a file.
+
+After the build, `npm run verify:downloads` (`website/scripts/verify-downloads.mjs`) reads the built pages in the three languages: every offered file must be a link to its release file on GitHub, no link may point at a copy on the site, and no installer may be in the output outside the table above.
 
 ### Temporary website runner recovery
 

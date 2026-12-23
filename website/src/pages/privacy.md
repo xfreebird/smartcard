@@ -108,4 +108,4 @@ version.
 
 ## This website
 
-This static website is hosted by GitHub Pages. GitHub processes connection information, such as IP addresses, to operate its hosting service under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). We do not add analytics or advertising cookies. External downloads and store links take you to services with their own privacy policies.
+This static website is hosted by GitHub Pages. GitHub processes connection information, such as IP addresses, to operate its hosting service under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). We do not add analytics or advertising cookies. The installers on the downloads page are the release files on GitHub: your browser downloads them from GitHub, not from this website. The signed APT and RPM package repositories are served by this website. External downloads and store links take you to services with their own privacy policies.

@@ -7,7 +7,6 @@ const fingerprint='F807 5499 A4B3 11BA 30E5 3156 E562 2B86 C828 0D0B';
 export default function PackageDownloads({platform}){
  const {i18n:{currentLocale}}=useDocusaurusContext();
  const text=(en,ro,ru)=>({en,ro,ru}[currentLocale]||en);
- const base=`/packages/downloads/v${packages.version}/`;
  if (!['macos','windows','linux'].includes(platform)) return null;
  return <div className="package-download-options">
    {platform === 'macos' && <details><summary>Homebrew <small>{text('CLI & MCP tools','Instrumente CLI și MCP','Инструменты CLI и MCP')}</small></summary>
@@ -18,7 +17,7 @@ export default function PackageDownloads({platform}){
     <h3>Scoop</h3>
     <CodeBlock language="powershell">{'scoop bucket add esemnbun https://github.com/xfreebird/homebrew-utils\nscoop install esemnbun/esemnbun-cli'}</CodeBlock>
     <h3>Chocolatey</h3>
-    <p><a href={`${base}esemnbun-cli.${packages.version}.nupkg`}>{text('Download Chocolatey package','Descarcă pachetul Chocolatey','Скачать пакет Chocolatey')} · {packages.version}</a></p>
+    <p><a href={packages.chocolatey.url} title={packages.chocolatey.name}>{text('Download Chocolatey package','Descarcă pachetul Chocolatey','Скачать пакет Chocolatey')} · {packages.version}</a></p>
     <p>{text('Save the package in an empty folder, then run this command from that folder. This package is distributed by the project and is not listed in the Chocolatey community catalog.','Salvează pachetul într-un dosar gol, apoi execută comanda din acel dosar. Pachetul este distribuit de proiect și nu este listat în catalogul comunității Chocolatey.','Сохраните пакет в пустую папку и выполните команду из этой папки. Пакет распространяется проектом и не размещён в каталоге сообщества Chocolatey.')}</p>
     <CodeBlock language="powershell">choco install esemnbun-cli --source . --yes</CodeBlock>
    </details>}

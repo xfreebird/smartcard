@@ -18,7 +18,7 @@ Each lane passes through several outcomes. Report them separately; a green workf
 | Outcome | Evidence |
 | --- | --- |
 | Built | The workflow job succeeded and its artifact has a recorded SHA-256 |
-| Published download | The file is on the GitHub Release, listed in `SHA256SUMS.txt` and served by the website |
+| Published download | The file is on the GitHub Release, listed in `SHA256SUMS.txt` and linked from the website's Downloads page |
 | Uploaded to a store | TestFlight build `VALID`, Play bundle uploaded, Huawei draft attached |
 | Submitted for review | App Store `WAITING_FOR_REVIEW`, Play track submitted, Huawei state Reviewing, Microsoft certification |
 | Available to users | The store approved and released the version |
@@ -85,7 +85,7 @@ The Release workflow runs these jobs:
 When Release succeeds, two workflows start on their own:
 
 - **CLI package repositories** (`cli-packages.yml`) waits until the latest stable release has every CLI file. It then builds the signed APT and RPM repositories, the Scoop and Homebrew definitions and a tested Chocolatey package, uploads them to the release and refreshes `SHA256SUMS.txt`. It also runs weekly and on demand.
-- **Website** (`website.yml`) regenerates the download metadata and the macOS, Windows and Linux update feeds from the latest release. It verifies the listed digests and deploys GitHub Pages. It runs again after the package feeds succeed.
+- **Website** (`website.yml`) regenerates the download links and the macOS, Windows and Linux update feeds from the latest release. The Downloads page links to the release files on GitHub; the workflow checks each file's listed address, size and digest, copies no installer, verifies and stages the signed package feeds, and deploys GitHub Pages. It runs again after the package feeds succeed.
 
 ## 4. Attach the Android APK
 

@@ -139,7 +139,7 @@ the `ENABLE_PAGES_DEPLOYMENT` repository variable.
 
 The localized `/downloads/` page groups release installers and store listings by platform, with setup guides and command-line documentation. The shared landing-page button opens this page; its adjacent control exposes the platform menu (hover, keyboard or touch). On phones the menu becomes a scrollable sheet with an explicit close action.
 
-`src/data/release.json` is a checked-in snapshot of the latest published GitHub release. Website CI regenerates it alongside the desktop update manifests, so installer names, URLs, versions and file sizes come from real release assets. To refresh it locally:
+`src/data/release.json` is a checked-in snapshot of the latest published GitHub release. Website CI regenerates it alongside the desktop update manifests, so installer names, URLs, versions, file sizes and SHA-256 digests come from real release assets. Every URL is the release file on GitHub (`https://github.com/xfreebird/smartcard/releases/download/v<version>/<name>`): the site carries no copy of an installer, and `npm run verify:downloads` checks that on the built pages. To refresh the snapshot locally:
 
 ```sh
 GH_HOST=github.com gh api repos/xfreebird/smartcard/releases/latest > /tmp/esemnbun-release.json
@@ -179,9 +179,10 @@ The owner runs the verification batch from `website/` after dependencies are ins
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 ```
 
-The existing Website CI also runs these commands. The SEO checker covers 18 localized entry pages: unique titles/descriptions, one main heading, exact canonical/hreflang targets, social images, app/site identity, homepage links and sitemap entries. It also checks the 24 localized product and 12 English developer Markdown exports and their text/JSON discovery links against the generated HTML.
+The existing Website CI also runs these commands. The download check reads the built Downloads pages in the three languages: every offered file must be a link to its release file on GitHub, and no installer may be in the output. The SEO checker covers 18 localized entry pages: unique titles/descriptions, one main heading, exact canonical/hreflang targets, social images, app/site identity, homepage links and sitemap entries. It also checks the 24 localized product and 12 English developer Markdown exports and their text/JSON discovery links against the generated HTML.
 
 After deployment, verify the live pages and discovery files return 200 over HTTPS. In the owner's verified Google Search Console and Bing Webmaster Tools properties, submit `https://esemnbun.md/sitemap.xml`, `https://esemnbun.md/ro/sitemap.xml`, and `https://esemnbun.md/ru/sitemap.xml`. Inspect the priority URLs and track query impressions, clicks and indexing for the intents above. Account verification, sitemap submission and measured rankings are separate from publishing source changes; do not report them as completed without evidence. Search engines and recommendation systems decide inclusion and ordering, so first position cannot be guaranteed.
 
@@ -189,9 +190,9 @@ References: [Google Search Essentials](https://developers.google.com/search/docs
 
 ## Download catalog
 
-`src/data/release.json` is the download page's single manifest. `platforms` defines card order, IDs/anchors, icons, localized names and short requirements, guide routes, optional store URL/badge paths and optional explanatory translation key. `assets` defines installer URLs, exact versions, formats, architectures, sizes and the owning platform ID. Assets without a platform (checksums/certificates) are not shown as installers. Adding or rearranging cards does not require editing the page component.
+`src/data/release.json` is the download page's single manifest. `platforms` defines card order, IDs/anchors, icons, localized names and short requirements, guide routes, optional store URL/badge paths and optional explanatory translation key. `assets` defines installer URLs on GitHub, exact versions, formats, architectures, sizes, SHA-256 digests and the owning platform ID. Assets without a platform (checksums/certificates) are not shown as installers. Adding or rearranging cards does not require editing the page component.
 
-`python3 scripts/generate-downloads.py <github-release-response.json>` refreshes release assets while retaining the platform configuration. Missing package/architecture combinations retain the previous working download and its actual version. Website CI already invokes this generator before building. Store URLs also feed the landing-page store widgets. Store versions are not assumed to match the standalone release; availability depends on review and region.
+`python3 scripts/generate-downloads.py <github-release-response.json>` refreshes release assets while retaining the platform configuration. Missing package/architecture combinations retain the previous working download and its actual version, once the release that holds it has confirmed the file. `src/data/package-release.json` (written by `scripts/packages/fetch-site-repositories.py`) holds the packaged CLI version and the Chocolatey package's release file. Website CI already invokes this generator before building. Store URLs also feed the landing-page store widgets. Store versions are not assumed to match the standalone release; availability depends on review and region.
 
 The download page uses official App Store, Google Play and Microsoft Store badges. Microsoft artwork source: https://get.microsoft.com/images/en-us%20dark.svg (usage: https://github.com/microsoft/app-store-badge). Tux is displayed in grayscale in both themes, preserving the artwork and attribution.
 

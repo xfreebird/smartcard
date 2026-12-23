@@ -139,7 +139,10 @@ test('package instructions are localized per platform', async () => {
   assert.equal(mac.find('pre').children[0], 'brew install xfreebird/utils/esemnbun-cli');
   resetSite({locale: 'ru'});
   const windows = render(jsx(PackageDownloads, {platform: 'windows'}));
-  assert.equal(windows.byText('Скачать пакет Chocolatey', 'a').props.href, `/packages/downloads/v${packages.version}/esemnbun-cli.${packages.version}.nupkg`);
+  // The Chocolatey package is the release file on GitHub, not a copy on the website.
+  assert.equal(windows.byText('Скачать пакет Chocolatey', 'a').props.href,
+    `https://github.com/xfreebird/smartcard/releases/download/v${packages.version}/esemnbun-cli.${packages.version}.nupkg`);
+  assert.equal(packages.chocolatey.url, windows.byText('Скачать пакет Chocolatey', 'a').props.href);
   resetSite({locale: 'xx'});
   const linux = render(jsx(PackageDownloads, {platform: 'linux'}));
   assert.equal(linux.findAll('details').length, 3);
