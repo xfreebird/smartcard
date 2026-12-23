@@ -382,6 +382,8 @@ public sealed class PhoneSignerComputerTests : IDisposable
         await Eventually(() => computer.Preview.Selected is not null, "a live card");
         var selected = (await _ui.Run(() => computer.Preview.Selected))!;
         Assert.True(selected.SupportsImport);
+        var session = await _ui.Run(() => computer.SessionFor(selected));
+        Assert.NotNull(session);
         Assert.Equal(0, asked);
         await await _ui.Run(() => computer.ImportPreviewAsync(selected));
         Assert.Equal(1, asked);
@@ -393,6 +395,7 @@ public sealed class PhoneSignerComputerTests : IDisposable
         await served.SendAsync(new PhoneSignerMessage.Identity(card.Certificate, "Renamed", true));
         await Eventually(() => computer.Phone!.Name == "Renamed", "renamed");
         Assert.NotNull(await _ui.Run(() => computer.Preview.Document));
+        Assert.Same(session, await _ui.Run(() => computer.SessionFor(selected)));
         await served.SendAsync(new PhoneSignerMessage.Identity(_card.Certificate, "Renamed", true));
         await Eventually(() => computer.Certificate?.CommonName == "POPESCU ION", "another card");
         Assert.Null(await _ui.Run(() => computer.Preview.Document));
@@ -403,6 +406,21 @@ public sealed class PhoneSignerComputerTests : IDisposable
         served.Drop();
         await Eventually(() => computer.Connection == PhoneConnection.Searching, "disconnected");
         Assert.Null(await _ui.Run(() => computer.Preview.Selected));
+        Assert.Null(await _ui.Run(() => computer.SessionFor(selected)));
+    }
+
+    [Fact]
+    public async Task Forgetting_a_card_does_not_match_a_damaged_peer_by_a_certificate_prefix()
+    {
+        await PairedEarlierAsync();
+        byte[] damaged = [.. _card.Certificate, 0];
+        _store.Peers = [.. _store.Peers, new PhoneSignerPeer(new PhoneSignerIdentityKey().PublicKey,
+            "B", DateTimeOffset.UnixEpoch, damaged)];
+        var computer = await CreateAsync();
+        var id = CertificateSummary.FromDer(_card.Certificate).Sha1;
+        Assert.True(await _ui.Run(() => computer.ForgetCard(id)));
+        Assert.Null(_store.Peers[0].Certificate);
+        Assert.Equal(damaged, _store.Peers[1].Certificate);
     }
 
     [Fact]

@@ -395,19 +395,26 @@ internal static class CliApp
         return ExitCodes.Success;
     }
 
+    // Capture the signing certificate in the same session, so a card change cannot mix two identities.
+    private sealed class CmsAuthorization(CliHost host, CliOptions options)
+    {
+        private byte[]? _certificate;
+        public byte[] Certificate => _certificate ?? throw new CryptographicException("No signing certificate was returned.");
+
+        public ConsentResult Authorize(ConsentRequest request)
+        {
+            _certificate = request.Certificate.Der;
+            return PinSource.Obtain(host, options, request);
+        }
+    }
+
     private static int CmsForHash(CliHost host, CliOptions options)
     {
         var hash = options.Arguments[0];
         if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new UsageException("Expected a SHA-256 digest in hex.");
-        // Capture the signing certificate in the same session, so a card change cannot mix two identities.
-        byte[]? certificate = null;
-        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), request =>
-        {
-            certificate = request.Certificate.Der;
-            return PinSource.Obtain(host, options, request);
-        });
-        if (certificate is null) throw new CryptographicException("No signing certificate was returned.");
-        host.Out.WriteLine($"CMS_CERT:{Hex.Encode(certificate)}");
+        var authorization = new CmsAuthorization(host, options);
+        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize);
+        host.Out.WriteLine($"CMS_CERT:{Hex.Encode(authorization.Certificate)}");
         host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
         return ExitCodes.Success;
     }

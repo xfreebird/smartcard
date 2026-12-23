@@ -252,7 +252,9 @@ public sealed class AppMcpStampTests
         Assert.Null(Parse($$"""{"pages":"1,3","placements":[{{place}}]}""")!.Placement(3));
         Assert.Null(Parse($$"""{"placements":[{{place}},{{place}}]}"""));
         Assert.Null(Parse("""{"placements":[{"page":2,"x":0,"width":1}]}"""));
-        foreach (var page in new[] { "0", "-1", "1.5", "true", "\"2\"", "null", "1e999" })
+        foreach (var page in new[] { "2.0", "2e0", "20e-1" })
+            Assert.Equal(last, Parse($$"""{"pages":"last","placements":[{"page":{{page}},"x":0,"y":0,"width":1}]}"""));
+        foreach (var page in new[] { "0", "-1", "1.5", "1.9999999999999998", "true", "\"2\"", "null", "1e999" })
             Assert.Null(Parse($$"""{"placements":[{"page":{{page}},"x":0,"y":0,"width":1}]}"""));
     }
 

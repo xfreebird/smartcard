@@ -169,6 +169,6 @@ internal static class AppMcpJson
     {
         if (value.ValueKind != JsonValueKind.Number) return null;
         if (value.TryGetInt64(out var whole)) return whole;
-        return Number(value) is { } number && Math.Abs(number) <= 9007199254740992 && number == Math.Floor(number) ? (long)number : null;
+        return Number(value) is { } number && Math.Abs(number) <= 9007199254740992 && double.IsInteger(number) ? (long)number : null;
     }
 }

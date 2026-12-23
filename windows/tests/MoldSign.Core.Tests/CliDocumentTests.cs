@@ -13,7 +13,7 @@ public sealed class CliDocumentTests : IDisposable
 
     public void Dispose() => files.Dispose();
 
-    private sealed class Reader(SigningCoreTests.TestIdentity identity) : ICardAccess
+    private sealed class Reader(SigningCoreTests.TestIdentity identity, ushort verifyStatus = 0x9000) : ICardAccess
     {
         public List<CosmoXCardTests.SimulatedSmCard> Connections { get; } = [];
         public IReadOnlyList<SmartCardReaderInfo> ListReaders() => throw new InvalidOperationException();
@@ -21,6 +21,7 @@ public sealed class CliDocumentTests : IDisposable
         {
             Assert.Equal("Simulated", readerName);
             var sim = IdentityGuardTests.Simulator(identity.Certificate, CosmoXCardTests.SessionAfterAuthentication());
+            sim.VerifyStatus = verifyStatus;
             sim.InternalAuthenticate = identity.Sign;
             Connections.Add(sim);
             return new IdentityGuardTests.AuthenticatingTransport(sim, readerName!);
@@ -100,6 +101,17 @@ public sealed class CliDocumentTests : IDisposable
             File.CreateSymbolicLink(input, other);
             Verify(output, 2, "incomplete", files.DirectoryPath);
         }
+    }
+
+    [Fact]
+    public void Cms_does_not_print_a_certificate_or_signature_after_a_rejected_PIN()
+    {
+        using var id = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(id);
+        var reader = new Reader(id, verifyStatus: 0x63C2);
+        var (_, text) = Run(["cms-for-hash", new string('1', 64), "--reader", "Simulated"], 3, reader, pki.Trust, "0000");
+        Assert.Empty(text);
+        Assert.Single(Assert.Single(reader.Connections).Commands, command => command[1] == 0x20);
     }
 
     [Fact]

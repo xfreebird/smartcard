@@ -14,10 +14,13 @@ public sealed class AppMcpListener
 
     private readonly Socket _socket;
     private readonly Handler _handler;
-    private readonly CancellationTokenSource _stopping = new();
-    private int _connections;
+    private readonly Lock _stopGate = new();
+    private readonly CancellationTokenSource _stopping;
+    private Task? _cancellation;
 
     public int Port { get; }
+    /// <summary>Completes once the listener, all handlers and their cancellation callbacks have stopped.</summary>
+    public Task Completion { get; }
 
     /// <summary>
     /// Binds and starts to accept. Port 0 takes a free one (tests). Throws <see cref="SocketException"/> when another
@@ -36,22 +39,31 @@ public sealed class AppMcpListener
         }
         catch { _socket.Dispose(); throw; }
         Port = ((IPEndPoint)_socket.LocalEndPoint!).Port;
-        _ = Task.Run(AcceptAsync);
+        _stopping = new();
+        // Even an immediate Stop must run the cleanup in AcceptAsync.
+        Completion = Task.Run(AcceptAsync, CancellationToken.None);
     }
 
     /// <summary>Raised on a thread-pool thread if the listener fails later on. Not raised by <see cref="Stop"/>.</summary>
     public event Action? Failed;
 
     /// <summary>Releases the port and ends every connection. Handlers see their token cancelled.</summary>
-    public void Stop()
+    public void Stop() => BeginStop();
+
+    private bool BeginStop()
     {
-        if (_stopping.IsCancellationRequested) return;
-        _socket.Dispose();
-        _ = _stopping.CancelAsync();
+        lock (_stopGate)
+        {
+            if (_cancellation is not null) return false;
+            _cancellation = _stopping.CancelAsync();
+            _socket.Dispose();
+            return true;
+        }
     }
 
     private async Task AcceptAsync()
     {
+        var connections = new List<Task>(MaxConnections);
         try
         {
             while (true)
@@ -61,20 +73,27 @@ public sealed class AppMcpListener
                 // The caller hung up before it was accepted.
                 catch (SocketException error) when (error.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted) { continue; }
                 if (!IsLoopback(client)) { client.Dispose(); continue; }
-                if (Interlocked.Increment(ref _connections) > MaxConnections)
+                connections.RemoveAll(task => task.IsCompleted);
+                if (connections.Count >= MaxConnections)
                 {
-                    Interlocked.Decrement(ref _connections);
                     client.Dispose();
                     continue;
                 }
-                _ = Task.Run(() => ServeAsync(client));
+                // ServeAsync owns the accepted socket even if Stop races with scheduling.
+                connections.Add(Task.Run(() => ServeAsync(client), CancellationToken.None));
             }
         }
         catch (Exception error) when (error is SocketException or ObjectDisposedException or OperationCanceledException)
         {
-            if (_stopping.IsCancellationRequested) return;
+            if (BeginStop()) Failed?.Invoke();
+        }
+        finally
+        {
             Stop();
-            Failed?.Invoke();
+            connections.Add(_cancellation!);
+            // Handler and callback failures must not escape shutdown or disclose request details.
+            await Task.WhenAll(connections).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            _stopping.Dispose();
         }
     }
 
@@ -118,7 +137,6 @@ public sealed class AppMcpListener
             // A connection ended by Stop is reset, so that the port can be taken again at once.
             if (_stopping.IsCancellationRequested) try { client.LingerState = new LingerOption(true, 0); } catch (Exception error) when (error is SocketException or ObjectDisposedException) { }
             client.Dispose();
-            Interlocked.Decrement(ref _connections);
         }
     }
 

@@ -23,6 +23,7 @@ public sealed class AppMcpJobTests : IDisposable
     private readonly TaskCompletionSource _withdrawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private AppMcpJobs? _jobs;
     private AppMcpJob? _job;
+    private CancellationToken _reviewToken;
     private byte[]? _bytes;
     private int _reviews;
 
@@ -36,6 +37,7 @@ public sealed class AppMcpJobTests : IDisposable
         {
             Interlocked.Increment(ref _reviews);
             (_job, _bytes) = (job, bytes);
+            _reviewToken = withdrawn;
             withdrawn.Register(() => _withdrawn.TrySetResult());
             _presented.TrySetResult();
             return _answer.Task;
@@ -162,6 +164,39 @@ public sealed class AppMcpJobTests : IDisposable
         Same(await Call("prepare_signing", File1), ("error", "BUSY"));
         Assert.Equal(1, _reviews);
         Assert.Equal([At("review.pdf")], Directory.GetFileSystemEntries(_folder));
+    }
+
+    [Fact]
+    public async Task Withdrawal_keeps_the_token_alive_until_the_signer_and_callbacks_finish()
+    {
+        Open();
+        var id = await Prepare();
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = _reviewToken.Register(() =>
+        {
+            entered.TrySetResult();
+            release.Wait(Patience);
+        });
+        try
+        {
+            Same(await Call("cancel_job", Job(id)), State(id, "pending"));
+            await entered.Task.WaitAsync(Patience);
+            Assert.True(_reviewToken.WaitHandle.WaitOne(0));
+            _answer.SetCanceled();
+            Same(await Final(id), State(id, "cancelled"));
+            Assert.True(_reviewToken.WaitHandle.WaitOne(0));
+        }
+        finally { release.Set(); }
+
+        using var limit = new CancellationTokenSource(Patience);
+        while (true)
+        {
+            try { _ = _reviewToken.WaitHandle; }
+            catch (ObjectDisposedException) { break; }
+            await Task.Delay(10, limit.Token);
+        }
+        Same(await Call("cancel_job", Job(id)), State(id, "cancelled"));
     }
 
     [Fact]
@@ -381,11 +416,17 @@ public sealed class AppMcpListenerTests
     {
         var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var listener = new AppMcpListener(0, async (_, _, _, cancellation) =>
         {
             began.TrySetResult();
             try { await Task.Delay(Patience, cancellation); }
-            catch (OperationCanceledException) { cancelled.TrySetResult(); throw; }
+            catch (OperationCanceledException)
+            {
+                cancelled.TrySetResult();
+                await release.Task.WaitAsync(Patience);
+                throw;
+            }
             return new AppMcpReply(202);
         });
         AppMcpListener.Handler unused = (_, _, _, _) => throw new InvalidOperationException();
@@ -395,11 +436,22 @@ public sealed class AppMcpListenerTests
         await began.Task.WaitAsync(Patience);
         listener.Stop();
         await cancelled.Task.WaitAsync(Patience);
+        listener.Stop();
+        Assert.False(listener.Completion.IsCompleted);
+        release.SetResult();
+        await listener.Completion.WaitAsync(Patience);
+        listener.Stop();
         await Assert.ThrowsAnyAsync<Exception>(() => pending);
         // A settings change stops the listener and takes the same port again.
         for (var attempt = 0; ; attempt++)
         {
-            try { new AppMcpListener(listener.Port, unused).Stop(); break; }
+            try
+            {
+                var replacement = new AppMcpListener(listener.Port, unused);
+                replacement.Stop();
+                await replacement.Completion.WaitAsync(Patience);
+                break;
+            }
             catch (SocketException) when (attempt < 20) { await Task.Delay(100); }
         }
     }

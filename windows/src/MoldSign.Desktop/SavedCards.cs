@@ -1,4 +1,6 @@
+using System.Formats.Asn1;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using MoldSign.Core;
 
 namespace MoldSign.Desktop;
@@ -29,7 +31,22 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     /// <summary>The largest copy the core writes is a little over 256 KB; sealing adds a header.</summary>
     public const int MaximumDetails = 512 * 1024;
 
-    public static string IdOf(ReadOnlySpan<byte> certificateDer) => Convert.ToHexString(SHA1.HashData(certificateDer));
+    /// <summary>The existing SHA-1 X.509 thumbprint is a public account name, never proof of identity.</summary>
+    public static string IdOf(ReadOnlySpan<byte> certificateDer) =>
+        CertificateId(certificateDer) ?? throw new CryptographicException("Expected a single DER certificate.");
+
+    internal static string? CertificateId(ReadOnlySpan<byte> certificateDer)
+    {
+        // Some platform loaders accept PEM or ignore trailing bytes. Require exactly one DER sequence.
+        if (!AsnDecoder.TryReadEncodedValue(certificateDer, AsnEncodingRules.DER, out var tag, out _, out _, out var length)
+            || tag != Asn1Tag.Sequence || length != certificateDer.Length) return null;
+        try
+        {
+            using var certificate = X509CertificateLoader.LoadCertificate(certificateDer);
+            return certificate.RawDataMemory.Span.SequenceEqual(certificateDer) ? certificate.Thumbprint : null;
+        }
+        catch (CryptographicException) { return null; }
+    }
 
     /// <summary>Every known card, those with a certificate first. Reads no PIN and opens no sealed copy.</summary>
     public IReadOnlyList<SavedCard> List()
@@ -51,15 +68,18 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
 
     /// <summary>The saved certificate of a card, only when it is the one its name says.</summary>
     public byte[]? Certificate(string id) =>
-        Read(id, CertificateExtension, MaximumCertificate) is { } der && string.Equals(IdOf(der), id, StringComparison.OrdinalIgnoreCase) ? der : null;
+        Read(id, CertificateExtension, MaximumCertificate) is { } der
+            && string.Equals(CertificateId(der), id, StringComparison.OrdinalIgnoreCase) ? der : null;
 
     /// <summary>Keeps the public certificate of a card that signed, or whose PIN or details were saved.</summary>
-    public bool Remember(byte[] certificateDer)
+    public bool Remember(byte[] certificateDer) => RememberedId(certificateDer) is not null;
+
+    private string? RememberedId(byte[] certificateDer)
     {
         ArgumentNullException.ThrowIfNull(certificateDer);
-        if (certificateDer.Length is 0 or > MaximumCertificate) return false;
-        var id = IdOf(certificateDer);
-        return Certificate(id) is not null || Write(id, CertificateExtension, certificateDer);
+        if (certificateDer.Length > MaximumCertificate || CertificateId(certificateDer) is not { } id) return null;
+        if (Certificate(id) is { } previous) return previous.AsSpan().SequenceEqual(certificateDer) ? id : null;
+        return Write(id, CertificateExtension, certificateDer) ? id : null;
     }
 
     public bool HasDetails(string id) => PathOf(id, DetailsExtension) is { } path && File.Exists(path);
@@ -86,8 +106,8 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     public bool SaveDetails(byte[] certificateDer, byte[] copy)
     {
         ArgumentNullException.ThrowIfNull(copy);
-        if (copy.Length is 0 or > MaximumDetails || !Remember(certificateDer)) return false;
-        try { return Write(IdOf(certificateDer), DetailsExtension, protect(copy)); }
+        if (copy.Length is 0 or > MaximumDetails || RememberedId(certificateDer) is not { } id) return false;
+        try { return Write(id, DetailsExtension, protect(copy)); }
         catch (Exception error) when (IsSealing(error)) { return false; }
     }
 

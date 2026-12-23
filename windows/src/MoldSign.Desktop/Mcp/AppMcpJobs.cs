@@ -18,6 +18,7 @@ public sealed class AppMcpJob
 
     private readonly Lock _lock = new();
     private readonly CancellationTokenSource _withdrawn = new();
+    private Task _withdrawal = Task.CompletedTask;
     private readonly long _deadline;
     private State _state;
     private State _afterCancelling;
@@ -100,9 +101,20 @@ public sealed class AppMcpJob
             // No final outcome before the signer has acknowledged: the phone may already have started the card operation.
             _afterCancelling = Environment.TickCount64 >= _deadline ? State.Expired : State.Cancelled;
             _state = State.Cancelling;
+            // Publish the task with the state change. CancelAsync schedules the window callbacks on another thread.
+            _withdrawal = _withdrawn.CancelAsync();
         }
-        // Outside the lock and on another thread: the callbacks close windows.
-        _ = _withdrawn.CancelAsync();
+    }
+
+    // Only the runner releases the source, after the signer returns and the job reaches a terminal state.
+    // Late cancellations then do nothing, even while the job remains in history.
+    internal async Task ReleaseAsync()
+    {
+        Task callbacks;
+        lock (_lock) callbacks = _withdrawal;
+        // A failing UI callback must not change a recorded result or prevent the next request.
+        await callbacks.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _withdrawn.Dispose();
     }
 
     internal void Finish(string output, string hash) => End(State.Completed, ("output_filename", output), ("output_sha256", hash));
@@ -262,10 +274,11 @@ public sealed class AppMcpJobs
             if (PdfStampDocument.PageSizes(pdf) is not { } sizes || suggestion.Placement(sizes.Count) is not { } placement) return Error("INVALID_STAMP");
             stamp = placement with { DocumentSHA256 = hash };
         }
-        var job = new AppMcpJob(client, call.FileName, hash, _timeout, stamp);
+        AppMcpJob job;
         lock (_lock)
         {
             if (cancellation.IsCancellationRequested || !Owns(client)) return Error("CANCELLED");
+            job = new AppMcpJob(client, call.FileName, hash, _timeout, stamp);
             _nextPrompt = Environment.TickCount64 + (long)BetweenPrompts.TotalMilliseconds;
             _active = job;
             if (_history.Count >= MaxHistory) _history.RemoveAt(0);
@@ -277,9 +290,9 @@ public sealed class AppMcpJobs
 
     private async Task RunAsync(AppMcpJob job, byte[] pdf)
     {
-        using var expiry = new Timer(_ => job.Cancel(), null, Math.Max(0, job.Deadline - Environment.TickCount64), Timeout.Infinite);
         try
         {
+            using var expiry = new Timer(_ => job.Cancel(), null, Math.Max(0, job.Deadline - Environment.TickCount64), Timeout.Infinite);
             if (!job.Authorized) { job.Fail(cancelled: true); return; }
             var signed = await _sign(job, pdf, job.Withdrawn).ConfigureAwait(false);
             // A result nobody reported as started was not approved in time: it is not saved.
@@ -294,6 +307,7 @@ public sealed class AppMcpJobs
         catch (Exception error) { job.Fail(error is OperationCanceledException); }
         finally
         {
+            await job.ReleaseAsync().ConfigureAwait(false);
             lock (_lock) _active = null;
             ReleaseWhenIdle();
         }

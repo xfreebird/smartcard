@@ -75,7 +75,7 @@ public sealed class PhoneSignerComputer
     private readonly TimeSpan _pairingLifetime;
     private List<PhoneSignerPeer> _phones;
     private IPhoneSignerCentral? _central;
-    private PhoneSignerComputerSession? _session, _previewSession;
+    private PhoneSignerComputerSession? _session, _boundPreviewSession;
     private PhoneSignerComputerPairing? _handshake;
     private IPhoneSignerLink? _pairingLink;
     private CancellationTokenSource? _expiry;
@@ -126,25 +126,26 @@ public sealed class PhoneSignerComputer
 
     /// <summary>The live session behind <paramref name="card"/>, or null when that selection is over.</summary>
     public PhoneSignerComputerSession? SessionFor(PhoneIdentityPreview.Card card) =>
-        ReferenceEquals(Preview.Selected, card) && PreviewSession is { } session && ReferenceEquals(session, _previewSession)
+        ReferenceEquals(Preview.Selected, card) && EligiblePreviewSession is { } session && ReferenceEquals(session, _boundPreviewSession)
         && session.Certificate.AsSpan().SequenceEqual(card.Certificate.Der) ? session : null;
 
-    private PhoneSignerComputerSession? PreviewSession =>
+    // Eligibility is checked against the live link, separately from the session bound to the displayed preview.
+    private PhoneSignerComputerSession? EligiblePreviewSession =>
         LiveSession is { IsOpen: true } session && Pairing is null && Phone?.Is(session.PhoneKey) == true ? session : null;
 
     /// <summary>A preview belongs to one connection and one card: anything else ends it before the change is announced.</summary>
     private void BindPreview()
     {
-        var session = PreviewSession;
+        var session = EligiblePreviewSession;
         if (session is null || Certificate is not { } certificate || !session.Certificate.AsSpan().SequenceEqual(certificate.Der))
         {
-            _previewSession = null;
+            _boundPreviewSession = null;
             Preview.Connect(null);
             return;
         }
-        if (ReferenceEquals(session, _previewSession) && Preview.Selected is { } current && current.SupportsImport == session.SupportsPreview
+        if (ReferenceEquals(session, _boundPreviewSession) && Preview.Selected is { } current && current.SupportsImport == session.SupportsPreview
             && current.Certificate.Der.AsSpan().SequenceEqual(certificate.Der)) return;
-        _previewSession = session;
+        _boundPreviewSession = session;
         Preview.Connect(new PhoneIdentityPreview.Card(certificate, session.SupportsPreview));
     }
 
@@ -267,8 +268,8 @@ public sealed class PhoneSignerComputer
     /// <param name="certificateSha1">Hex, either case (<see cref="CertificateSummary.Sha1"/>).</param>
     public bool ForgetCard(string certificateSha1)
     {
-        bool Matches(PhoneSignerPeer peer) => peer.Certificate is { } der
-            && string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(der)), certificateSha1, StringComparison.OrdinalIgnoreCase);
+        bool Matches(PhoneSignerPeer peer) => peer.Certificate is { } der && SavedCards.CertificateId(der) is { } id
+            && string.Equals(id, certificateSha1, StringComparison.OrdinalIgnoreCase);
         PhoneSignerPeer Scrubbed(PhoneSignerPeer peer) => Matches(peer) ? peer with { Certificate = null } : peer;
 
         // Scrub the display even if persistence fails. Check storage independently, so a retry still finds a
