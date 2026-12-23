@@ -51,6 +51,26 @@ struct MobileIdentityVault: Sendable {
             guard account == document.documentReference || account == reference else { return nil }
             return reference
         }
+
+        /// The first format was keyed by certificate. Unlocking it can also
+        /// identify the same document saved later under its document key.
+        var registrationAccounts: [String] {
+            guard certificateReference != nil else { return [] }
+            let documentKey = document.documentReference
+            return documentKey == account ? [account] : [account, documentKey]
+        }
+
+        /// A sensitive reader session can reset the slot before it returns.
+        /// Accept the monitor's new public certificate only when it is identical
+        /// to the one selected before reading this document on that reader.
+        static func readerResult(_ document: IdentityDocument, selected: Data,
+                                 chip: Data?, current: Data?) throws -> Copy {
+            guard chip == nil || chip == selected, current == nil || current == selected,
+                  document.matchesSigningCertificate(selected) else {
+                throw TravelDocumentReader.Failure.wrongCard
+            }
+            return Copy(document, certificateDER: chip ?? current)
+        }
     }
     enum Failure: Error { case invalidCopy, unavailable, alreadySaved, mismatch }
 
@@ -127,6 +147,13 @@ struct MobileIdentityVault: Sendable {
         return index
     }
 
+    /// V1 used the certificate digest as the key. A V2 marker can hold
+    /// the same digest explicitly, independently of PIN storage.
+    static func hasRegistration(for der: Data, in index: [String: String]) -> Bool {
+        let reference = account(for: der)
+        return index[reference] == "" || index.values.contains(reference)
+    }
+
     #if os(iOS)
     private static let service = "md.moldsign.ios.document-copy"
     private static let mutations = NSLock()
@@ -164,7 +191,14 @@ struct MobileIdentityVault: Sendable {
     @discardableResult
     func link(_ copy: Copy) -> Bool {
         guard let reference = copy.certificateReference else { return false }
-        return Self.mutations.withLock { attach(reference, to: copy.account) }
+        let accounts = copy.registrationAccounts
+        return Self.mutations.withLock {
+            guard attach(reference, to: copy.account) else { return false }
+            for account in accounts where account != copy.account {
+                _ = attach(reference, to: account)
+            }
+            return true
+        }
     }
 
     /// Caller holds mutations. Only fill a missing attribute on an existing marker.

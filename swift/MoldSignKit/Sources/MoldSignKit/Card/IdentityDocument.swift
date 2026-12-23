@@ -362,11 +362,49 @@ extension IdentityDocument {
         guard documentReference == reference else { throw Invalid.document }
     }
 
+    /// Separate framing and corruption checks from the caller's identity check.
+    private struct PreviewRecord {
+        let binding: Data
+        let fields: Reader
+
+        init(_ data: Data) throws {
+            guard (68...IdentityDocument.previewLimit).contains(data.count) else { throw Invalid.document }
+            var reader = Reader(data.dropLast(32))
+            guard try reader.take(4) == IdentityDocument.previewHeader,
+                  data.suffix(32) == data.dropLast(32).sha256() else { throw Invalid.document }
+            binding = try reader.take(32)
+            fields = reader
+        }
+    }
+
+    #if os(macOS)
+    /// For the Mac Settings viewer after authenticating to the selected Keychain item.
+    /// Some earlier copies predate the public certificate index. The archived
+    /// fingerprint is retained, but the copy proves no current card identity.
+    public struct LocalPreview: Sendable {
+        public let document: IdentityDocument
+        private let binding: Data
+
+        public init(authenticatedCopy data: Data) throws {
+            let record = try PreviewRecord(data)
+            document = try IdentityDocument(previewFields: record.fields)
+            binding = record.binding
+        }
+
+        public func matches(certificateDER: Data) -> Bool {
+            (1...4096).contains(certificateDER.count) && certificateDER.sha256() == binding
+        }
+    }
+    #endif
+
     private init(savedPreview: Data, binding: Data) throws {
-        guard (68...Self.previewLimit).contains(savedPreview.count) else { throw Invalid.document }
-        var reader = Reader(savedPreview.dropLast(32))
-        guard try reader.take(4) == Self.previewHeader, try reader.take(32) == binding,
-              savedPreview.suffix(32) == savedPreview.dropLast(32).sha256() else { throw Invalid.document }
+        let record = try PreviewRecord(savedPreview)
+        guard record.binding == binding else { throw Invalid.document }
+        try self.init(previewFields: record.fields)
+    }
+
+    private init(previewFields: Reader) throws {
+        var reader = previewFields
 
         func text(_ limit: Int) throws -> String {
             let count = try reader.int(1)

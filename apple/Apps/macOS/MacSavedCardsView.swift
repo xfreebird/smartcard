@@ -15,12 +15,12 @@ struct MacSavedCardsView: View {
         let pins = cards.filter(\.hasPIN).map(\.id)
         VStack(spacing: 14) {
             HStack {
-                Text(L10n.text(.card_on_mac)).font(.title2.bold())
+                Text(L10n.text(.card_on_mac)).font(.title3.weight(.semibold))
                 Spacer()
                 Button { readerRequest = ReaderRequest() } label: {
-                    Label(L10n.text(.identity_read), systemImage: "plus").fontWeight(.medium)
+                    Label(L10n.text(.card_add), systemImage: "plus")
                 }
-                .buttonStyle(.plain).foregroundStyle(Theme.brand)
+                .buttonStyle(.bordered).controlSize(.regular)
                 .disabled(!model.canChangeSigningMethod || model.demoMode)
                 .accessibilityIdentifier("savedCard.read")
             }
@@ -43,9 +43,11 @@ struct MacSavedCardsView: View {
                         Button(L10n.text(.ui_delete_all_pins), role: .destructive) { removal = .allPINs(pins) }
                             .disabled(!model.canChangeSigningMethod)
                     }
+                    IdentityUnlockSettings()
+                        .padding(.top, 6)
                 }
+                .padding(.bottom, 4)
             }
-            IdentityUnlockSettings()
         }
         .padding(18)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -68,6 +70,7 @@ private extension View {
 }
 
 private struct MacCardRow: View {
+    private static let actionLabelWidth: CGFloat = 124
     let record: CardRecord
     @Binding var expanded: String?
     @Binding var removal: SavedCardRemoval?
@@ -86,60 +89,72 @@ private struct MacCardRow: View {
     var body: some View {
         let cert = certificate
         VStack(spacing: 0) {
-            Button {
-                showCertificate = false
-                expanded = isExpanded ? nil : record.id
-            } label: {
-                HStack(spacing: 16) {
-                    Image(systemName: "person.text.rectangle")
-                        .font(.system(size: 24)).foregroundStyle(Theme.brand)
-                        .frame(width: 36).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(cert?.holder ?? L10n.text(.ui_identity_card)).font(.system(size: 16, weight: .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(isExpanded || cert == nil ? record.reference : L10n.text(record.summary))
-                            .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Button {
+                    showCertificate = false
+                    expanded = isExpanded ? nil : record.id
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.text.rectangle")
+                            .font(.system(size: 21, weight: .medium)).foregroundStyle(Theme.brand)
+                            .frame(width: 40, height: 40)
+                            .background(Theme.brand.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(cert?.holder ?? L10n.text(.ui_identity_card))
+                                .font(.system(size: 15, weight: .semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(isExpanded || cert == nil ? record.reference : L10n.text(record.summary))
+                                .foregroundStyle(.secondary).font(.callout)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .foregroundStyle(.secondary).fontWeight(.medium)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .frame(minHeight: 44).padding(.horizontal, 9).padding(.vertical, 10)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityValue(L10n.text(isExpanded ? .disclosure_expanded : .disclosure_collapsed))
+                .accessibilityIdentifier("savedCard.identity.\(record.id)")
+                options
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(L10n.text(isExpanded ? .disclosure_expanded : .disclosure_collapsed))
-            .accessibilityIdentifier("savedCard.identity.\(record.id)")
+            .padding(.vertical, 12)
             if isExpanded {
                 Divider()
                 VStack(spacing: 0) {
-                    photoRow(cert)
-                    if record.hasAccess {
-                        separator
-                        row("lock", .identity_access_heading) {
-                            Button(L10n.text(.identity_access_forget), role: .destructive) { removal = .access(record.id) }
-                                .accessibilityIdentifier("savedAccess.delete.\(record.id)")
+                    row(record.hasPreview ? (touchID ? "touchid" : "lock") : "photo",
+                        .card_photo_details, hint: record.hasAccess ? .card_scan_remembered : nil) {
+                        Button {
+                            if record.hasPreview { preview = record }
+                            else { readerRequest = ReaderRequest(record: record) }
+                        } label: {
+                            Text(L10n.text(record.hasPreview ? .card_preview : .card_add_details))
+                                .frame(minWidth: Self.actionLabelWidth)
                         }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.demoMode)
+                        .accessibilityIdentifier("savedPreview.open.\(record.id)")
                     }
                     separator
                     row("key", .card_signing_pin) {
-                        Text(L10n.text(record.hasPIN ? .card_pin_saved : .card_pin_not_saved))
-                            .foregroundStyle(.secondary)
                         if record.hasPIN {
-                            Button(L10n.text(.card_pin_remove), role: .destructive) { removal = .pin(record.id) }
-                                .accessibilityIdentifier("savedPIN.delete.\(record.id)")
+                            Label(L10n.text(.card_pin_saved), systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(Theme.success)
                         } else if !model.demoMode {
                             Button { readerRequest = ReaderRequest(record: record, savePIN: true) } label: {
-                                Text(L10n.text(.card_pin_save)).fixedSize().frame(minWidth: 75)
+                                Text(L10n.text(.card_pin_save)).frame(minWidth: Self.actionLabelWidth)
                             }
-                            .fixedSize()
+                            .buttonStyle(.bordered)
                             .accessibilityIdentifier("savedCard.savePIN.\(record.id)")
+                        } else {
+                            Text(L10n.text(.card_pin_not_saved)).foregroundStyle(.secondary)
                         }
                     }
                     if let cert {
                         separator
                         Button { showCertificate.toggle() } label: {
-                            row("rosette", .ui_signing_certificate) {
+                            row("checkmark.seal", .ui_signing_certificate) {
                                 Image(systemName: showCertificate ? "chevron.down" : "chevron.right")
                                     .foregroundStyle(.secondary).fontWeight(.medium)
                             }
@@ -148,80 +163,68 @@ private struct MacCardRow: View {
                         .accessibilityValue(L10n.text(showCertificate ? .disclosure_expanded : .disclosure_collapsed))
                         .accessibilityIdentifier("savedCard.certificate.\(record.id)")
                         if showCertificate {
-                            VStack(spacing: 9) {
-                                MacCertificateFields(cert: cert)
-                            }
-                            .labeledContentStyle(CardScreen.CertificateRow())
-                            .padding(.leading, 44).padding(.bottom, 14)
-                            .multilineTextAlignment(.trailing)
+                            VStack(spacing: 9) { MacCertificateFields(cert: cert) }
+                                .labeledContentStyle(CardScreen.CertificateRow())
+                                .padding(.leading, 44).padding(.bottom, 14)
+                                .multilineTextAlignment(.trailing)
                         }
-                    } else {
-                        Text(L10n.text(.card_insert_same)).font(.callout).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading, 44).padding(.bottom, 12)
                     }
-                    Divider()
-                    Button(role: .destructive) { removal = .card(record.id) } label: {
-                        HStack(alignment: .top, spacing: 16) {
-                            symbol("trash")
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(L10n.text(.card_forget) + "…")
-                                Text(L10n.text(.card_signed_stay)).font(.callout).foregroundStyle(Color.secondary)
-                            }
-                            Spacer()
-                        }
-                        .foregroundStyle(Theme.danger).padding(.vertical, 10).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("savedCard.forget.\(record.id)")
                 }
-                .padding(.horizontal, 6)
+                .controlSize(.regular)
                 .disabled(!model.canChangeSigningMethod)
                 .onAppear { touchID = CardDetailsAction.touchIDAvailable }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 16)
         .cardPanel()
     }
 
-    @ViewBuilder private func photoRow(_ cert: SigningService.CertificateSummary?) -> some View {
-        let canUnlock = record.hasPreview && cert != nil
-        let action = CardDetailsAction(visible: false, savedCopy: canUnlock, savedAccess: record.hasAccess)
-        row(action.symbol(touchID: touchID), .card_photo_details, tint: Theme.brand) {
-            if record.hasPreview && !canUnlock {
-                Button(L10n.text(.identity_preview_delete), role: .destructive) { removal = .preview(record.id) }
+    private var options: some View {
+        Menu {
+            if record.hasPIN {
+                Button(L10n.text(.card_pin_remove) + "…", role: .destructive) { removal = .pin(record.id) }
+                    .accessibilityIdentifier("savedPIN.delete.\(record.id)")
+            }
+            if record.hasAccess {
+                Button(L10n.text(.card_forget_scan) + "…", role: .destructive) { removal = .access(record.id) }
+                    .accessibilityIdentifier("savedAccess.delete.\(record.id)")
+            }
+            if record.hasPreview {
+                Button(L10n.text(.identity_preview_delete) + "…", role: .destructive) { removal = .preview(record.id) }
                     .accessibilityIdentifier("savedPreview.delete.\(record.id)")
             }
-            Button(L10n.text(canUnlock ? .card_short_unlock : .identity_read)) {
-                if canUnlock { preview = record }
-                else { readerRequest = ReaderRequest(record: record) }
-            }
-            .buttonStyle(.plain).foregroundStyle(Theme.brand).fontWeight(.medium)
-            .disabled(model.demoMode)
-            .accessibilityIdentifier("savedPreview.open.\(record.id)")
+            if record.hasPIN || record.hasAccess || record.hasPreview { Divider() }
+            Button(L10n.text(.card_forget) + "…", role: .destructive) { removal = .card(record.id) }
+                .accessibilityIdentifier("savedCard.forget.\(record.id)")
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.system(size: 17))
+                .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .contextMenu {
-            if record.hasPreview {
-                Button(L10n.text(.identity_preview_delete), role: .destructive) { removal = .preview(record.id) }
-            }
-        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .disabled(!model.canChangeSigningMethod)
+        .help(L10n.text(.card_actions))
+        .accessibilityLabel(L10n.text(.card_actions))
+        .accessibilityIdentifier("savedCard.options.\(record.id)")
     }
 
     private var separator: some View { Divider().padding(.leading, 44) }
 
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 17)).frame(width: 28).accessibilityHidden(true)
-    }
-
-    private func row<Actions: View>(_ name: String, _ title: L10n.Key, tint: Color = .primary,
+    private func row<Actions: View>(_ image: String, _ title: L10n.Key, hint: L10n.Key? = nil,
                                     @ViewBuilder actions: () -> Actions) -> some View {
-        HStack(spacing: 16) {
-            symbol(name).foregroundStyle(tint)
-            Text(L10n.text(title))
+        HStack(spacing: 12) {
+            Image(systemName: image).font(.system(size: 16))
+                .foregroundStyle(.secondary).frame(width: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L10n.text(title)).fixedSize(horizontal: false, vertical: true)
+                if let hint {
+                    Text(L10n.text(hint)).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer(minLength: 0)
-            actions()
+            actions().fixedSize()
         }
-        .frame(minHeight: 42).contentShape(Rectangle())
+        .frame(minHeight: 30).padding(.vertical, 9).contentShape(Rectangle())
     }
 }
 
@@ -321,7 +324,6 @@ private struct RegisteredCopySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var message: L10n.Key?
-    @State private var removal: SavedCardRemoval?
     @State private var loading = true
 
     var body: some View {
@@ -347,10 +349,6 @@ private struct RegisteredCopySheet: View {
             }
             Divider()
             HStack {
-                if !loading {
-                    Button(L10n.text(.identity_preview_delete), role: .destructive) { removal = .preview(record.id) }
-                        .accessibilityIdentifier("savedPreview.delete.\(record.id)")
-                }
                 Spacer()
                 if open {
                     Button(L10n.text(.ui_done)) { dismiss() }.keyboardShortcut(.defaultAction)
@@ -361,7 +359,6 @@ private struct RegisteredCopySheet: View {
         }
         .padding(24).frame(width: 632).fixedSize(horizontal: false, vertical: true)
         .privacySensitive()
-        .modifier(SavedCardRemovalAlert(removal: $removal))
         .task {
             do {
                 _ = try await model.loadRegisteredPreview(certID: record.id)

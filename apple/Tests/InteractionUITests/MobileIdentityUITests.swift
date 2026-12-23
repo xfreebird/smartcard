@@ -68,6 +68,27 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.exists)
     }
 
+    func testChipReadShowsOnlyOneProgressIndicator() {
+        let app = launch("reader-recheck", language: "ro")
+        XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))
+        fillManualEntry(in: app)
+        let read = app.buttons["identity.entry.read"]
+        for _ in 0..<3 where !read.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        read.tapWhenReady()
+        let progress = app.descendants(matching: .any).matching(identifier: "identity.progress").firstMatch
+        XCTAssertTrue(progress.waitForPresence(timeout: 5))
+        capture(app, "identity-reader-progress-ro")
+        // On iOS a SwiftUI ProgressView can expose its own activity indicator
+        // and one nested UIKit spinner. Reject any indicator outside that view.
+        let nested = progress.descendants(matching: .activityIndicator).count
+        XCTAssertLessThanOrEqual(nested, 1)
+        XCTAssertEqual(app.activityIndicators.count + app.progressIndicators.count, 1 + nested)
+        XCTAssertFalse(app.staticTexts["identity.reader.checking"].exists)
+        XCTAssertFalse(app.staticTexts["Se verifică documentul din cititor…"].exists)
+        let instruction = "Se citește cipul. Lasă cardul în cititor."
+        XCTAssertTrue(progress.label == instruction || app.staticTexts[instruction].exists)
+    }
+
     func testCameraReviewKeepsCheckedFieldsWhileSwitchingReaders() {
         let app = launch("camera")
         let camera = app.buttons["identity.entry.camera"]
@@ -258,7 +279,7 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-export-cancelled")
     }
 
-    private func launch(_ sample: String) -> XCUIApplication {
+    private func launch(_ sample: String, language: String = "en") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         let homeButton: String?
@@ -277,7 +298,7 @@ final class MobileIdentityUITests: XCTestCase {
             "MSIGN_DEMO_TAB": homeButton == nil ? "card" : "sign",
             "MSIGN_QA_IDENTITY": sample
         ]
-        app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)",
+        app.launchArguments = ["-appLanguage", language, "-AppleLanguages", "(\(language))",
                                "-appTheme", "light", "-bridgeEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons[homeButton ?? "settings.sheet.done"].waitForPresence(timeout: 20))
@@ -379,8 +400,8 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.isEnabled)
         enter("15032035", in: "identity_expiry", app: app)
         // Dismiss only the keyboard's Done, never the sheet's confirmation action.
-        let done = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@",
-                                                    "Done", "settings.sheet.done")).firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
+                                                    ["Done", "Gata"], "settings.sheet.done")).firstMatch
         if done.exists, done.isHittable { done.tapWhenReady() }
     }
 
@@ -390,8 +411,8 @@ final class MobileIdentityUITests: XCTestCase {
         // Let the form advance its own focus. A full swipe here can send the next
         // field past the top edge when the software keyboard shrinks the viewport.
         if key != "identity_number",
-           let next = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
-                                                       "identity.entry.next", "Next"))
+           let next = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
+                                                       "identity.entry.next", ["Next", "Înainte"]))
                .allElementsBoundByIndex.first(where: { $0.isHittable }) {
             next.tapWhenReady()
         } else {

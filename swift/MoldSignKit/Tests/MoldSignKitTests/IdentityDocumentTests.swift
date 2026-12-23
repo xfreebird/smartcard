@@ -331,6 +331,29 @@ final class IdentityDocumentTests: XCTestCase {
         XCTAssertEqual(restored.portrait, original.portrait)
     }
 
+    #if os(macOS)
+    func testAuthenticatedLocalPreviewRetainsFingerprintWithoutClaimingLiveIdentity() throws {
+        let original = try parse()
+        let saved = try original.savedPreview(certificateDER: testCertificate)
+        let local = try IdentityDocument.LocalPreview(authenticatedCopy: (Data([0]) + saved).dropFirst())
+        XCTAssertEqual(local.document.documentNumber, original.documentNumber)
+        XCTAssertEqual(local.document.portrait, original.portrait)
+        XCTAssertTrue(local.matches(certificateDER: testCertificate))
+        let other = Data([0x30, 3, 2, 1, 2])
+        XCTAssertFalse(local.matches(certificateDER: other))
+        XCTAssertFalse(local.matches(certificateDER: Data()))
+        XCTAssertThrowsError(try IdentityDocument(savedPreview: saved, certificateDER: other))
+        for offset in saved.indices {
+            var corrupted = saved
+            corrupted[offset] ^= 1
+            XCTAssertThrowsError(try IdentityDocument.LocalPreview(authenticatedCopy: corrupted))
+        }
+        for bad in [Data(), saved.dropLast(), Data(repeating: 0, count: 257 * 1024 + 1)] {
+            XCTAssertThrowsError(try IdentityDocument.LocalPreview(authenticatedCopy: bad))
+        }
+    }
+    #endif
+
     func testPreviewRejectsWrongCertificateCorruptionTruncationAndOversize() throws {
         let original = try parse()
         let saved = try original.savedPreview(certificateDER: testCertificate)
@@ -371,6 +394,9 @@ final class IdentityDocumentTests: XCTestCase {
             let malformed = bytes + bytes.sha256()
             XCTAssertThrowsError(try IdentityDocument(savedPreview: malformed, certificateDER: testCertificate),
                                  "offset \(offset)")
+            #if os(macOS)
+            XCTAssertThrowsError(try IdentityDocument.LocalPreview(authenticatedCopy: malformed))
+            #endif
         }
     }
 }

@@ -33,9 +33,10 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   saves a copy automatically or stores the three access fields separately. On the app’s main screen,
   the saved card preview stays hidden until you authenticate on your iPhone, for example with Face ID.
   A separate button opens the details. You don’t need the physical card to view a saved copy.
-- On iPhone, the app can link a saved copy to the corresponding card using a certificate fingerprint
-  in this device’s Keychain. Reading the same card again can link an older copy. A name alone cannot
-  establish a match. You can open or delete unlinked copies separately in Saved cards.
+- On iPhone and iPad, saved photos and details appear in Saved cards even without a signing certificate.
+  The app uses a certificate fingerprint stored in this device’s Keychain to keep confirmed links
+  across updates. It can link a certificate to a copy when it recognizes the same document. A name
+  alone cannot establish a match. The app can display the name from a protected copy while it’s unlocked.
 - In the details view, you can copy an individual value to the local iPhone clipboard, where other apps
   may read it. You can also export the full-resolution portrait as a PNG to Files or Photos. The app asks
   for permission to add a photo only if you choose Photos. You control the exported copy.
@@ -56,7 +57,9 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   of birth, expiry date and address where available. The iPhone sends no signing PIN, scan of the back of
   the card or separate record of chip access details. The developer receives none of this data.
 - After a chip read or transfer, you can choose “Save photo and details” to keep a copy in Keychain on this
-  Mac. The app never saves it automatically. With the same card in a reader, choose “Unlock details”.
+  Mac. The app never saves it automatically. In Settings → Saved cards, choose “Preview” to open a copy
+  without the card, even if the app no longer has its certificate. With the same card in a reader,
+  you can also choose “Unlock details”.
   When a paired phone connects and reports the same signing certificate, your Mac can also prompt you
   to unlock its copy. Use Touch ID or your Mac password. Opening a local copy requires no chip read or transfer.
 - By default, you can reopen the same card’s saved photo and details for 15 minutes after you unlock them.
@@ -165,11 +168,11 @@ your Mac, switch users or quit the app, or if your Mac sleeps. Deleting a saved 
 the other device’s copy intact.
 
 - “Delete saved copy” removes only the saved portrait and document fields.
-- “Forget access details” removes only the separate record used to read the chip again. The same three
-  values remain in any saved copy of the document.
+- In Saved cards on Mac, “Forget scanned details” removes the separate record used to read the chip
+  again. The same three values remain in any saved copy of the document.
 - On iOS and macOS, “Delete saved PIN” leaves the card in Saved cards and preserves its other records.
-- For a registered card, “Forget card” removes its entry, PIN and linked copies from this device. On
-  Mac it also removes the card’s saved chip access details. You can forget unlinked iPhone copies separately.
+- “Forget card” removes the selected card, its saved PIN and linked copies from this device. On Mac
+  it also removes the card’s saved chip access details. Your signed documents stay where you saved them.
 
 These actions leave the physical card, selected image files, exported PNG files and clipboard unchanged.
 

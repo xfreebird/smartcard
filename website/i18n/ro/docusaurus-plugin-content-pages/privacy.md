@@ -17,7 +17,7 @@ Pe un iPhone compatibil, deschide Setări → Carduri salvate → Citește cardu
 
 Poți alege să salvezi fotografia și datele fiecărui card în Portchei, doar pe acest iPhone. Aplicația nu salvează automat o copie și nu păstrează separat cele trei date de acces. Pentru a previzualiza un card salvat pe ecranul principal al aplicației, autentifică-te pe iPhone, de exemplu prin Face ID. Fotografia și datele salvate rămân ascunse până la autentificare. Un buton separat deschide detaliile. Nu ai nevoie de cardul fizic.
 
-Pe iPhone, aplicația poate asocia copia salvată cu cardul corespunzător folosind amprenta certificatului, păstrată în Portchei doar pe acest dispozitiv. O nouă citire a aceluiași card poate asocia o copie mai veche. Simplul fapt că numele coincid nu este suficient. Poți deschide sau șterge separat copiile neasociate în „Carduri salvate”.
+Pe iPhone și iPad, cardurile pentru care ai salvat fotografia și datele apar în „Carduri salvate” chiar și fără un certificat de semnătură. Pentru a păstra asocierile confirmate după actualizare, aplicația folosește amprenta certificatului, stocată în Portchei doar pe acest dispozitiv. Poate asocia certificatul cu o copie când recunoaște același document. Simpla potrivire a numelui nu este suficientă. Dacă numele provine din copia protejată, aplicația îl poate afișa cât timp copia este deblocată.
 
 Pe ecranul cu detalii, poți copia câte o valoare în clipboardul local al iPhone-ului, de unde o pot citi și alte aplicații. Poți exporta fotografia la rezoluție completă ca fișier PNG în Fișiere sau în Poze. Aplicația cere permisiunea de a adăuga o fotografie doar dacă alegi Poze. Tu controlezi copia exportată.
 
@@ -29,7 +29,7 @@ De pe Mac poți cere unui iPhone asociat fotografia și datele salvate pentru ca
 
 Mac-ul primește fotografia integrală și câmpurile documentului, printre care numele, IDNP-ul, numărul documentului, data nașterii, data expirării și adresa, dacă este disponibilă. iPhone-ul nu trimite PIN-ul de semnare, imaginea scanată a spatelui cardului sau o înregistrare separată a datelor de acces la cip. Dezvoltatorul nu primește niciuna dintre aceste date.
 
-După citirea cipului sau după transfer, poți alege „Salvează fotografia și datele” pentru a păstra o copie în Portchei pe acest Mac. Aplicația nu salvează copia automat. Dacă ai introdus același card în cititor, alege „Deblochează datele”. Aplicația îți poate cere să deblochezi copia de pe Mac și când telefonul conectat transmite același certificat de semnare. În ambele cazuri, autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația deschide copia locală fără să citească cipul sau să ceară un transfer.
+După citirea cipului sau după transfer, poți alege „Salvează fotografia și datele” pentru a păstra o copie în Portchei pe acest Mac. Aplicația nu salvează copia automat. În Setări → Carduri salvate, alege „Previzualizare” pentru a deschide copia fără card, chiar dacă aplicația nu mai are certificatul acestuia. Dacă ai introdus același card în cititor, poți alege și „Deblochează datele”. Aplicația îți poate cere să deblochezi copia de pe Mac și când telefonul conectat transmite același certificat de semnare. Când ți se cere, autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația deschide copia locală fără să citească cipul sau să ceară un transfer.
 
 În mod implicit, poți redeschide fotografia și datele salvate ale aceluiași card timp de 15 minute de la deblocare. În Setări → Carduri salvate → Păstrează datele deblocate, alege „Cere de fiecare dată”, 1, 5, 15, 30 sau 60 de minute ori „Până la blocarea Mac-ului”. Autorizezi fiecare card separat. Redeschiderea copiei nu prelungește intervalul. Setarea nu afectează PIN-ul de semnare, accesul la cip, transferurile sau autentificarea pe iPhone.
 
@@ -68,9 +68,9 @@ Când scoți cardul sau deconectezi telefonul, aplicația șterge previzualizare
 La expirarea intervalului, previzualizarea copiei salvate se închide. „Închide previzualizarea” și „Uită cardul” anulează autorizarea pentru acel card. Autorizarea de a vedea copiile tuturor cardurilor încetează când alegi „Blochează acum”, modifici intervalul, blochezi Mac-ul, schimbi utilizatorul, închizi aplicația sau când Mac-ul intră în repaus. Ștergerea unei copii de pe un dispozitiv nu afectează copia de pe celălalt.
 
 - „Șterge copia salvată” elimină doar copia fotografiei și a câmpurilor documentului.
-- „Uită datele de acces” elimină doar înregistrarea separată folosită la o nouă citire a cipului. Cele trei valori rămân și în copia documentului, dacă ai salvat-o.
+- În „Carduri salvate” pe Mac, „Uită datele scanate” elimină doar înregistrarea separată folosită la o nouă citire a cipului. Cele trei valori rămân și în copia documentului, dacă ai salvat-o.
 - Pe iOS și macOS, „Șterge PIN-ul salvat” păstrează cardul în Carduri salvate și lasă celelalte date intacte.
-- Pentru un card înregistrat, „Uită cardul” șterge de pe dispozitiv înregistrarea, PIN-ul și copiile asociate. Pe Mac șterge și datele de acces la cip salvate pentru acel card. Poți elimina separat copiile neasociate de pe iPhone.
+- „Uită cardul” șterge de pe dispozitiv cardul selectat, PIN-ul salvat și copiile asociate. Pe Mac șterge și datele de acces la cip salvate pentru acel card. Documentele semnate rămân acolo unde le-ai salvat.
 
 Aceste acțiuni nu modifică datele de pe card, fișierele foto selectate, fișierele PNG exportate sau conținutul clipboardului.
 

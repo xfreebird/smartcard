@@ -4058,6 +4058,60 @@
     },
     {
       "platform": "apple",
+      "key": "card_add",
+      "translations": {
+        "ro": "Adaugă un card",
+        "en": "Add card",
+        "ru": "Добавить карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_preview",
+      "translations": {
+        "ro": "Previzualizare",
+        "en": "Preview",
+        "ru": "Просмотр"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_add_details",
+      "translations": {
+        "ro": "Adaugă date",
+        "en": "Add details",
+        "ru": "Добавить данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_actions",
+      "translations": {
+        "ro": "Opțiuni pentru card",
+        "en": "Card options",
+        "ru": "Параметры карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_forget_scan",
+      "translations": {
+        "ro": "Uită datele scanate",
+        "en": "Forget scanned details",
+        "ru": "Удалить данные сканирования"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_scan_remembered",
+      "translations": {
+        "ro": "Numărul documentului, data nașterii și data expirării sunt salvate pentru următoarea citire.",
+        "en": "Document number, birth date and expiry saved for the next read.",
+        "ru": "Номер документа, дата рождения и срок действия сохранены для следующего чтения."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "card_keep_unlocked",
       "translations": {
         "ro": "Păstrează datele deblocate",
@@ -4162,24 +4216,6 @@
         "ro": "Introdu acest card într-un cititor conectat pentru a continua.",
         "en": "Insert this card in a connected reader to continue.",
         "ru": "Чтобы продолжить, вставьте эту карту в подключённый считыватель."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "card_earlier",
-      "translations": {
-        "ro": "Dintr-o versiune anterioară",
-        "en": "From an earlier version",
-        "ru": "Из предыдущей версии"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "card_saved_copy",
-      "translations": {
-        "ro": "Fotografie și date salvate",
-        "en": "Saved photo and details",
-        "ru": "Сохранённые фото и данные"
       }
     },
     {

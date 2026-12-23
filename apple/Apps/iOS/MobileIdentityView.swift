@@ -83,6 +83,13 @@ private struct IdentitySession: View {
         return model.nfcAvailable
     }
     private var reader: CardSlot? {
+        #if DEBUG && targetEnvironment(simulator)
+        // A reader can briefly lose its certificate while the chip session resets the slot.
+        if !useNFC, model.identitySample == "reader-recheck" {
+            return CardSlot(reader: "Test reader", generation: 1,
+                            certificate: progress == nil ? MobileIdentitySample.readerCertificate() : nil)
+        }
+        #endif
         guard !useNFC, model.status != .unavailable else { return nil }
         if let selectedReader { return model.cards.first { $0.reader == selectedReader } }
         return model.cards.first
@@ -94,6 +101,11 @@ private struct IdentitySession: View {
     private var sourceCard: CardSlot? {
         if case .reader(let card) = source { return card }
         return nil
+    }
+    private var unlockedDocument: IdentityDocument? {
+        guard let expected = source.expected, let copy = preview.copy,
+              copy.account == expected, accounts.contains(expected) else { return nil }
+        return copy.document
     }
     private var viewingList: Bool { !accounts.isEmpty && copy == nil && !adding }
 
@@ -120,9 +132,13 @@ private struct IdentitySession: View {
         }
         .id(copy == nil ? (viewingList ? 1 : 0) : 2)
         .scrollDismissesKeyboard(.interactively)
+        // Keep the scanned fields mounted for recovery without showing competing instructions.
+        .opacity(progress == .identity_reading ? 0 : 1)
+        .accessibilityHidden(progress == .identity_reading)
         .overlay {
             if let progress {
                 ProgressView(L10n.text(progress)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("identity.progress")
                     .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
                     .padding(20)
             }
@@ -218,11 +234,13 @@ private struct IdentitySession: View {
                 .accessibilityIdentifier("identity.method")
                 .onChange(of: useNFC) { _, _ in error = nil }
             }
-            Text(L10n.text(useNFC ? .mobile_identity_near : .mobile_identity_usb))
-                .font(.subheadline).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.center)
-            if !useNFC {
+            if unlockedDocument == nil {
+                Text(L10n.text(useNFC ? .mobile_identity_near : .mobile_identity_usb))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+            }
+            if !useNFC && progress == nil {
                 if model.cards.count > 1 {
                     Picker(L10n.text(.mobile_identity_reader), selection: Binding(
                         get: { reader?.id ?? "" }, set: { selectedReader = $0 }
@@ -236,7 +254,11 @@ private struct IdentitySession: View {
                             .font(.footnote).foregroundStyle(Theme.success)
                     } else if reader.problemText != nil {
                         Text(L10n.text(.identity_failed)).font(.callout).foregroundStyle(Theme.danger)
-                    } else { ProgressView(L10n.text(.mobile_identity_wait)) }
+                    } else {
+                        Text(L10n.text(.mobile_identity_wait))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("identity.reader.checking")
+                    }
                 } else {
                     Label(L10n.text(.mobile_identity_no_reader), systemImage: "cable.connector")
                         .font(.footnote).foregroundStyle(Theme.brand)
@@ -251,7 +273,7 @@ private struct IdentitySession: View {
             if let selectedReader, !ids.contains(selectedReader) { self.selectedReader = nil }
         }
         MobileIdentityEntry(expectedHolderID: reader?.certificate?.subjectSerialNumber,
-                            isNFC: useNFC, ready: ready, read: read)
+                            isNFC: useNFC, ready: ready, read: read, savedDocument: unlockedDocument)
     }
 
     @ViewBuilder private var saved: some View {
@@ -378,7 +400,9 @@ private struct IdentitySession: View {
             do {
                 let result: MobileIdentityVault.Copy
                 #if DEBUG && targetEnvironment(simulator)
-                if model.identitySample != nil {
+                if let mode = model.identitySample {
+                    // Hold the simulated read long enough to inspect the simultaneous slot check.
+                    if mode == "reader-recheck" { try await Task.sleep(for: .seconds(15)) }
                     result = try MobileIdentitySample.copy(0)
                 } else {
                     result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
@@ -487,7 +511,7 @@ private struct IdentitySession: View {
 
     #if DEBUG && targetEnvironment(simulator)
     private func loadSample(_ mode: String) {
-        useNFC = mode != "dongle" && mode != "home-reader"
+        useNFC = !["dongle", "home-reader", "reader-recheck"].contains(mode)
         do {
             if ["home", "home-locked", "home-reader-other", "home-reader-saved"].contains(mode) {
                 accounts = [try MobileIdentitySample.copy(0).account]

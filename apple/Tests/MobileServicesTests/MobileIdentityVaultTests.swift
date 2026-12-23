@@ -74,6 +74,7 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertEqual(copy.account, account)
         XCTAssertEqual(copy.certificateDER, certificate)
         XCTAssertNil(copy.certificateReference, "Reading a legacy copy must not invent a matching holder.")
+        XCTAssertTrue(copy.registrationAccounts.isEmpty)
         XCTAssertEqual(copy.document.documentReference, doc.documentReference)
         XCTAssertThrowsError(try MobileIdentityVault.decode(payload, account: doc.documentReference))
         XCTAssertThrowsError(try MobileIdentityVault.decode(MobileIdentityVault.encode(doc), account: account))
@@ -98,6 +99,72 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertEqual(try MobileIdentityVault.encode(readAgain.document), bytes)
         XCTAssertEqual(v1.document.documentReference, v2.account)
         XCTAssertNotEqual(v1.account, v2.account)
+        // An unlocked v1 payload can identify only itself and its exact v2 counterpart.
+        XCTAssertEqual(v1.registrationAccounts, [card, v2.account])
+        XCTAssertTrue(v2.registrationAccounts.isEmpty)
+        XCTAssertEqual(readAgain.registrationAccounts, [v2.account])
+    }
+
+    func testReaderRecoversMatchingCertificateAfterSlotReset() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let reference = MobileIdentityVault.account(for: cardCertificate)
+        let sources: [(chip: Data?, current: Data?)] = [
+            (nil, cardCertificate), (cardCertificate, nil), (cardCertificate, cardCertificate)
+        ]
+        for source in sources {
+            let copy = try MobileIdentityVault.Copy.readerResult(document, selected: cardCertificate,
+                                                                 chip: source.chip, current: source.current)
+            XCTAssertEqual(copy.certificateDER, cardCertificate)
+            XCTAssertEqual(copy.certificateReference, reference)
+            XCTAssertEqual(copy.registrationAccounts, [document.documentReference])
+        }
+    }
+
+    func testReaderWithoutFreshCertificatePreservesDocumentWithoutRegistering() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let copy = try MobileIdentityVault.Copy.readerResult(document, selected: cardCertificate,
+                                                             chip: nil, current: nil)
+        XCTAssertEqual(copy.document.documentReference, document.documentReference)
+        XCTAssertEqual(copy.document.portrait, document.portrait)
+        XCTAssertNil(copy.certificateDER)
+        XCTAssertNil(copy.certificateReference)
+        XCTAssertTrue(copy.registrationAccounts.isEmpty)
+    }
+
+    func testReaderRejectsChangedCertificateOrWrongHolder() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let other = sharingCertificate(serial: 2)
+        XCTAssertTrue(document.matchesSigningCertificate(other))
+        let sources: [(chip: Data?, current: Data?)] = [
+            (nil, other), (other, nil), (cardCertificate, other), (other, cardCertificate), (other, other)
+        ]
+        for source in sources {
+            XCTAssertThrowsError(try MobileIdentityVault.Copy.readerResult(document, selected: cardCertificate,
+                                                                          chip: source.chip, current: source.current)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+            }
+        }
+        let wrongHolder = try example(second: true, idnp: "0000000000001")
+        XCTAssertThrowsError(try MobileIdentityVault.Copy.readerResult(wrongHolder, selected: cardCertificate,
+                                                                      chip: nil, current: cardCertificate)) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+        }
+    }
+
+    func testRegistrationWithoutPINRequiresLegacyKeyOrLinkedDocumentMarker() throws {
+        let reference = MobileIdentityVault.account(for: cardCertificate)
+        let document = try example(second: true, idnp: "0000000000000").documentReference
+        let unrelated = try example().documentReference
+        let v1 = [reference: "", unrelated: ""]
+        let v2 = [document: reference, unrelated: ""]
+        for index in [v1, v2, [reference: reference, document: reference]] {
+            XCTAssertTrue(MobileIdentityVault.hasRegistration(for: cardCertificate, in: index))
+            XCTAssertFalse(MobileIdentityVault.hasRegistration(for: certificate, in: index))
+        }
+        let missing: [[String: String]] = [[:], [document: "", unrelated: account], [reference: account]]
+        for index in missing {
+            XCTAssertFalse(MobileIdentityVault.hasRegistration(for: cardCertificate, in: index))
+        }
     }
 
     func testExplicitLinkRequiresTheChosenCopyAndAConsistentCertificate() throws {

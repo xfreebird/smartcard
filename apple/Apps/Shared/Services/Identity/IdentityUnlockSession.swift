@@ -3,10 +3,17 @@ import Foundation
 import LocalAuthentication
 import Observation
 
-/// Reuse only the owner's authorization. Each presentation still reads the protected
-/// item from Keychain and validates the saved document against the live certificate.
+/// Each presentation still reads the protected item from Keychain. A Settings
+/// grant for an older, disconnected copy can never authorize a live card.
 @MainActor @Observable
 final class IdentityUnlockSession {
+    typealias Reader = @MainActor (LAContext, Bool) async throws -> String?
+
+    private enum Scope: Hashable {
+        case certificate(Data)
+        case localCopy(String)
+    }
+
     private struct Grant {
         let account: String
         let context: LAContext
@@ -14,10 +21,11 @@ final class IdentityUnlockSession {
     }
 
     private(set) var minutes: Int
-    private var grants: [Data: Grant] = [:]
+    private var grants: [Scope: Grant] = [:]
     @ObservationIgnored private var pending: (account: String, context: LAContext)?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored var onExpire: ((Data) -> Void)?
+    @ObservationIgnored var onLocalCopyExpire: ((String) -> Void)?
     private let now: () -> ContinuousClock.Instant
 
     init(minutes: Int = 15, now: @escaping () -> ContinuousClock.Instant = { .now }) {
@@ -36,21 +44,41 @@ final class IdentityUnlockSession {
         self.minutes = duration
     }
 
-    var isUnlocked: Bool { grants.keys.contains(where: { contains($0) }) }
+    var isUnlocked: Bool { grants.keys.contains(where: { active($0) }) }
 
-    func contains(_ der: Data) -> Bool {
-        guard let grant = grants[der] else { return false }
+    func contains(_ der: Data) -> Bool { active(.certificate(der)) }
+
+    private func active(_ scope: Scope) -> Bool {
+        guard let grant = grants[scope] else { return false }
         return grant.deadline.map { $0 > now() } ?? true
+    }
+
+    private func expired(_ scope: Scope) {
+        switch scope {
+        case .certificate(let der): onExpire?(der)
+        case .localCopy(let account): onLocalCopyExpire?(account)
+        }
+    }
+
+    /// Explicit Settings action only. There is no silent or reader-based entry point.
+    func loadLocalCopy(account: String, read: Reader) async throws -> String? {
+        try await load(scope: .localCopy(account), account: account, silent: false, read: read)
     }
 
     /// The caller serializes document operations. A silent read is never allowed to
     /// turn into an interactive prompt if its authorization has just expired.
     func load(certificateDER der: Data, account: String, silent: Bool = false,
-              read: @MainActor (LAContext, Bool) async throws -> String?) async throws -> String? {
+              read: Reader) async throws -> String? {
+        guard !der.isEmpty else { throw CancellationError() }
+        return try await load(scope: .certificate(der), account: account, silent: silent, read: read)
+    }
+
+    private func load(scope: Scope, account: String, silent: Bool,
+                      read: Reader) async throws -> String? {
         try Task.checkCancellation()
         expireDue()
-        guard !der.isEmpty, !account.isEmpty, pending == nil else { throw CancellationError() }
-        let prior = grants[der]
+        guard !account.isEmpty, pending == nil else { throw CancellationError() }
+        let prior = grants[scope]
         guard prior == nil || prior?.account == account, !silent || prior != nil else { throw CancellationError() }
         let context = prior?.context ?? LAContext()
         pending = (account, context)
@@ -59,10 +87,10 @@ final class IdentityUnlockSession {
             if pending?.context === context { pending = nil }
             if !keep {
                 context.invalidate()
-                if grants[der]?.context === context {
-                    grants[der] = nil
+                if grants[scope]?.context === context {
+                    grants[scope] = nil
                     scheduleExpiration()
-                    onExpire?(der)
+                    expired(scope)
                 }
             }
         }
@@ -72,11 +100,11 @@ final class IdentityUnlockSession {
         guard pending?.context === context else { throw CancellationError() }
         guard let value else { return nil }
         if prior != nil {
-            guard grants[der]?.context === context, contains(der) else { throw CancellationError() }
+            guard grants[scope]?.context === context, active(scope) else { throw CancellationError() }
         } else if minutes != 0 {
             // A reconnect or a background refresh must never extend the original deadline.
             let deadline = minutes > 0 ? now().advanced(by: .seconds(minutes * 60)) : nil
-            grants[der] = Grant(account: account, context: context, deadline: deadline)
+            grants[scope] = Grant(account: account, context: context, deadline: deadline)
             scheduleExpiration()
         }
         keep = minutes != 0
@@ -97,21 +125,21 @@ final class IdentityUnlockSession {
             pending?.context.invalidate()
             pending = nil
         }
-        for (der, grant) in grants where grant.account == account {
+        for (scope, grant) in grants where grant.account == account {
             grant.context.invalidate()
-            grants[der] = nil
+            grants[scope] = nil
         }
         scheduleExpiration()
     }
 
     func expireDue() {
         let instant = now()
-        for (der, grant) in grants {
+        for (scope, grant) in grants {
             guard let deadline = grant.deadline, deadline <= instant else { continue }
             grant.context.invalidate()
             if pending?.context === grant.context { pending = nil }
-            grants[der] = nil
-            onExpire?(der)
+            grants[scope] = nil
+            expired(scope)
         }
         scheduleExpiration()
     }

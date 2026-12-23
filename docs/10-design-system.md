@@ -175,9 +175,13 @@ certificate. A card change, removal, screen lock or sleep clears the open result
 the Keychain copy intact. **Delete saved copy** removes just that copy and closes any view restored from it.
 **Settings → Saved cards** lists registered cards even without a saved PIN or a connected reader.
 Keep this tab inside Settings. The main sidebar retains its existing **Card** destination.
-Expand one card at a time to show its reference, photo and details, PIN, certificate and **Forget card**.
-A registered card can unlock a saved copy without being inserted or changing the active signer.
-Show a short reference when no certificate name is available.
+Place **Add card** above the list. Expand one card at a time to show its reference, photo and details,
+signing PIN and available certificate. **Preview** opens a saved copy without a reader or a change
+of signer. Show a short reference when no certificate name is available. If the app has no certificate
+metadata, authenticate the local copy for Settings only. Offer **Add details** when there is no copy,
+and **Save PIN** when there is no saved PIN. The **…** menu next to the name contains the applicable
+actions to delete the PIN, forget scanned details, delete the copy or forget the entire card. Scanned
+details are the document number, birth date and expiry date saved to skip the next scan of the card back.
 
 On the Mac Card tab, the reader card sits above two action rows. The document row and card button share a sheet
 that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
@@ -510,7 +514,7 @@ keep the same native style while disabled. Scrolling and window resizing must pr
 
 ### 16 November 2026 — Settings and the document workspace
 
-Mobile navigation is Sign, Verify, Documents, Browser, Settings. Settings starts with Demo mode. On iOS, **Saved cards** opens a list in the Settings navigation stack. Show a per-card summary, a separate section for earlier copies that need linking, and a **Read card** action. Keep reader setup and help in the Signing group. Android retains Saved PINs. Method selection appears in card management and Sign, not twice on the Settings root. iOS uses native grouped Forms. Focused card, PIN, help and About tasks open in dismissible native modal surfaces. Multi-option Settings categories may use native Back navigation where appropriate.
+Mobile navigation is Sign, Verify, Documents, Browser, Settings. Settings starts with Demo mode. On iOS, **Saved cards** opens a list in the Settings navigation stack. Show every card in one list, including cards with a saved photo and no signing certificate. Give each card a summary and put **Read card** below the list. Offer **Link to card** in the details of a card whose certificate is missing. Keep reader setup and help in the Signing group. Android retains Saved PINs. Method selection appears in card management and Sign, not twice on the Settings root. iOS uses native grouped Forms. Focused card, PIN, help and About tasks open in dismissible native modal surfaces. Multi-option Settings categories may use native Back navigation where appropriate.
 
 On phones and tablets, empty Sign reserves the same hero area for NFC artwork and the reader's live connect/insert/card state. The method selector and document action stay in place when switching methods. Reader cards remain pageable. Card details open through the top-right info button or Settings. On iOS, **Delete saved PIN** preserves the card, while **Forget card** removes the card and its linked items. NFC saved-card selection is available during document review and in card management. PIN entry and stored identities remain shared across transports.
 
@@ -526,7 +530,7 @@ macOS card management uses compact 288-point artwork, with PIN actions before ex
 
 Settings keeps the photo viewer in a separate row above Signing. Its segmented control belongs to this view alone. A diagram highlights the three rows on the back for scanning. Manual entry shows numbered positions on the front, with the matching hint when a field receives focus. A scan returns to review and only an explicit tap starts a chip read.
 
-The result uses the same card face as the desktop viewer. The source line distinguishes a chip read from a saved copy. The displayed expiry is the document expiry. Save is optional and the saved list uses short card references until unlock. A connected reader may show the portrait only for a matching holder. Keep the signing selection, PIN and signing flow independent of the preview.
+The result uses the same card face as the desktop viewer. The source line distinguishes a chip read from a saved copy. The displayed expiry is the document expiry. Save is optional. A card without a certificate can show the name from its protected copy while unlocked. Show one progress indicator for the active chip read, even if the reader is also checking the certificate. A connected reader may show the portrait only for a matching holder. Keep the signing selection, PIN and signing flow independent of the preview.
 
 On the empty Sign screen, keep the action in the lower right of the card, next to the status as on Mac. Wait for the saved-copy index before offering setup. A registered signing certificate or a saved PIN alone still shows **Read card**. On the tilted blue illustration, put the title below the contactless circle. The circle and title form one button. In reader mode, keep the empty card focused on connection or insertion guidance. Hide the card action and the toolbar information button until the reader identifies the selected eID. An empty reader never triggers authentication for a saved copy. A matching unlocked document offers **View details**. An eID without a saved match offers **Read card** for that reader and the option to save after reading. A single saved copy can unlock automatically. Cancelling leaves **Unlock details** with the device’s biometric symbol or a lock. With multiple saved copies, NFC offers **Choose a card**. Reader mode checks the selected holder before displaying a saved document. Once open, the same spot shows **View details** with the information symbol. Shorten the label where needed and retain the full VoiceOver label and a 44-point touch target.
 

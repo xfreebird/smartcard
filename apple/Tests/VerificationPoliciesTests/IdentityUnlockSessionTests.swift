@@ -105,6 +105,55 @@ final class IdentityUnlockSessionTests: XCTestCase {
         XCTAssertFalse(session.contains(second))
     }
 
+    func testLocalCopyCannotUnlockLiveCardAndExpiresIndependently() async throws {
+        let time = Time()
+        let session = IdentityUnlockSession(minutes: 1, now: { time.now })
+        var local: LAContext?
+        var expired = [String]()
+        session.onLocalCopyExpire = { expired.append($0) }
+        _ = try await session.loadLocalCopy(account: "first") { context, reused in
+            XCTAssertFalse(reused)
+            local = context
+            return "local"
+        }
+        do {
+            _ = try await session.load(certificateDER: first, account: "first", silent: true) { _, _ in
+                XCTFail("Local authorization used for a reader")
+                return nil
+            }
+            XCTFail("An offline copy authorized a reader")
+        } catch is CancellationError {}
+        time.advance(30)
+        let live = try await read(session, first)
+        XCTAssertFalse(live === local)
+        _ = try await session.loadLocalCopy(account: "first") { context, reused in
+            XCTAssertTrue(reused && local === context)
+            return "local"
+        }
+        time.advance(30)
+        session.expireDue()
+        XCTAssertEqual(expired, ["first"])
+        try await read(session, first, reusing: live)
+        session.forget(account: "first")
+        XCTAssertFalse(session.isUnlocked)
+    }
+
+    func testLocalGrantRevokedByForgetAndLockRejectsLateReply() async throws {
+        let session = IdentityUnlockSession()
+        _ = try await session.loadLocalCopy(account: "first") { _, _ in "local" }
+        session.forget(account: "first")
+        XCTAssertFalse(session.isUnlocked)
+        do {
+            _ = try await session.loadLocalCopy(account: "first") { _, reused in
+                XCTAssertFalse(reused)
+                session.lock()
+                return "late"
+            }
+            XCTFail("A local copy appeared after lock")
+        } catch is CancellationError {}
+        XCTAssertFalse(session.isUnlocked)
+    }
+
     func testExpiryAndForgettingRespectOtherCards() async throws {
         let time = Time()
         let session = IdentityUnlockSession(minutes: 1, now: { time.now })

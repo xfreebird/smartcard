@@ -1,8 +1,6 @@
 import SwiftUI
 
 extension CardRecord {
-    var isStandaloneCopy: Bool { documentAccounts == [id] }
-
     var summary: L10n.Key {
         if hasPreview { return hasPIN ? .card_pin_and_photo : .card_photo_no_pin }
         return hasPIN ? .card_saved_no_photo : .card_registered
@@ -20,23 +18,20 @@ private struct CardViewer: Identifiable {
 /// The list never reads protected values or changes the selected signing card.
 struct SavedCardPINsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var textSize
-    @State private var removal: SavedCardRemoval?
+    @Environment(MobileIdentityPreview.self) private var preview
     @State private var viewer: CardViewer?
 
     var body: some View {
-        let records = model.registeredCards
-        let cards = records.filter { !$0.isStandaloneCopy }
-        let copies = records.filter(\.isStandaloneCopy)
+        let cards = model.registeredCards
         let certificates = model.knownSigningCertificates + model.cards.compactMap(\.certificate)
         List {
             if !cards.isEmpty {
                 Section {
                     ForEach(cards) { card in
-                        let holder = certificates.first { $0.sha1Hex == card.id }?.holder
-                        let ambiguous = holder != nil && certificates.contains {
+                        let holder = certificates.first { $0.sha1Hex == card.id }?.holder ?? preview.holder(for: card)
+                        let ambiguous = holder != nil && (card.certificateDER == nil || certificates.contains {
                             $0.holder == holder && $0.sha1Hex != card.id
-                        }
+                        })
                         NavigationLink {
                             RegisteredMobileCardView(id: card.id)
                         } label: {
@@ -53,23 +48,9 @@ struct SavedCardPINsView: View {
                         .accessibilityIdentifier("savedCard.identity.\(card.id)")
                     }
                 }
-            } else if copies.isEmpty {
+            } else {
                 Label(L10n.text(.card_saved_empty), systemImage: "person.text.rectangle")
                     .foregroundStyle(.secondary)
-            }
-            if !copies.isEmpty {
-                Section {
-                    ForEach(copies) { copy in
-                        unlinkedCopy(copy.id)
-                            .swipeActions(allowsFullSwipe: false) {
-                                Button(role: .destructive) { removal = .preview(copy.id) } label: {
-                                    Label(L10n.text(.ui_delete), systemImage: "trash")
-                                }.accessibilityIdentifier("savedPreview.delete.\(copy.id)")
-                            }
-                    }
-                } header: {
-                    Text(L10n.text(.card_earlier)).textCase(nil).font(.subheadline.weight(.semibold))
-                } footer: { Text(L10n.text(.card_unlinked_copy_hint)) }
             }
             if !model.demoMode {
                 Section {
@@ -99,39 +80,19 @@ struct SavedCardPINsView: View {
         }
         .tint(Theme.brand)
         .disabled(!model.canChangeSigningMethod)
-        .modifier(SavedCardRemovalAlert(removal: $removal))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
     }
 
     private func readCard() { viewer = CardViewer(source: .read(expected: nil)) }
+}
 
-    private func unlinkedCopy(_ account: String) -> some View {
-        // A List gives a Label a dedicated icon column. Keep the icon outside
-        // the two actions so the title always receives the remaining width.
-        let layout = textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return HStack(spacing: 12) {
-            Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true)
-            layout {
-                Button { viewer = CardViewer(source: .saved(account)) } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.text(.card_saved_copy)).font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(String(account.suffix(6)).uppercased()).font(.caption).foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).accessibilityIdentifier("savedPreview.open.\(account)")
-                Button { viewer = CardViewer(source: .read(expected: account)) } label: {
-                    Text(L10n.text(.card_link)).font(.subheadline.weight(.medium))
-                        .multilineTextAlignment(.trailing).frame(minHeight: 44)
-                }
-                .buttonStyle(.borderless).accessibilityIdentifier("savedPreview.link.\(account)")
-            }
-        }
+// Use only a previously unlocked copy for the name. Opening Settings must
+// never prompt for authentication or put a document field into preferences.
+private extension MobileIdentityPreview {
+    func holder(for card: CardRecord) -> String? {
+        guard let copy, card.documentAccounts.contains(copy.account) else { return nil }
+        let document = copy.document
+        return document.fullName ?? "\(document.surname) \(document.givenNames)"
     }
 }
 
@@ -144,14 +105,19 @@ private struct RegisteredMobileCardView: View {
     @State private var viewer: CardViewer?
 
     var body: some View {
-        let certificate = (model.knownSigningCertificates + model.cards.compactMap(\.certificate))
-            .first { $0.sha1Hex == id }
+        // Unlocking or linking a document can promote it to a certificate-backed
+        // card while this page is open. Resolve actions against its current ID.
+        let records = model.registeredCards
+        let record = records.first { $0.id == id } ?? records.first { $0.documentAccounts.contains(id) }
         List {
-            if let card = model.registeredCards.first(where: { $0.id == id }) {
+            if let card = record {
+                let id = card.id
+                let certificate = (model.knownSigningCertificates + model.cards.compactMap(\.certificate))
+                    .first { $0.sha1Hex == id }
                 Section {
                     Label {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(certificate?.holder ?? L10n.text(.ui_identity_card)).font(.headline)
+                            Text(certificate?.holder ?? preview.holder(for: card) ?? L10n.text(.ui_identity_card)).font(.headline)
                             Text(card.reference).font(.subheadline).foregroundStyle(.secondary)
                         }.padding(.vertical, 4)
                     } icon: { Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand) }
@@ -187,6 +153,10 @@ private struct RegisteredMobileCardView: View {
                             MobileCertificateFields(cert: certificate)
                         } label: { Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal") }
                         .accessibilityIdentifier("savedCard.certificate.\(id)")
+                    } else if card.documentAccounts == [id], !model.demoMode {
+                        Button { viewer = CardViewer(source: .read(expected: id)) } label: {
+                            action(.ui_signing_certificate, icon: "checkmark.seal", value: .card_link)
+                        }.accessibilityIdentifier("savedPreview.link.\(id)")
                     }
                 }
                 Section {
@@ -224,16 +194,16 @@ private struct RegisteredMobileCardView: View {
 /// Confirm what will be deleted before changing any Keychain items. The account
 /// is captured when the user taps, independent of later reader selection.
 enum SavedCardRemoval {
-    case pin(String), card(String), preview(String)
+    case pin(String), card(String)
     #if os(macOS)
-    case access(String), allPINs([String])
+    case access(String), preview(String), allPINs([String])
     #endif
 
     var prompt: (title: L10n.Key, message: L10n.Key, action: L10n.Key) {
         switch self {
         case .pin: return (.card_remove_pin_question, .card_remove_pin_info, .card_pin_remove)
-        case .preview: return (.identity_preview_delete, .mobile_identity_delete, .ui_delete)
         #if os(macOS)
+        case .preview: return (.identity_preview_delete, .mobile_identity_delete, .ui_delete)
         case .card: return (.card_forget_question, .identity_forget_hint, .card_forget)
         case .access: return (.identity_access_forget, .identity_access_summary, .identity_access_forget)
         case .allPINs: return (.ui_delete_all_pins, .card_remove_all_pins_info, .ui_delete_all_pins)
@@ -255,10 +225,6 @@ enum SavedCardRemoval {
             var success = true
             for id in ids where !model.deleteSavedPIN(certID: id) { success = false }
             return success
-        #else
-        case let .preview(id):
-            guard model.registeredCards.contains(where: { $0.id == id && $0.isStandaloneCopy }) else { return false }
-            return model.forgetCard(certID: id)
         #endif
         }
     }

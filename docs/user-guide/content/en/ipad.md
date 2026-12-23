@@ -126,20 +126,20 @@ Choose Romanian, English, Russian or the system language, and Light, Dark or Sys
 
 ### Read a card and save its photo
 
-A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. To add a card without signing or to see its photo, have the card ready. You won’t need its signing PIN.
+A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
 
 1. In **Saved cards**, tap **Read card** or the plus button. Connect a compatible card reader and insert your card.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
 3. Make sure the same card is in the reader. Tap **Read from reader** and leave the card in place until the scan finishes.
-4. Review the photo and details. Choose **Save photo and details** if you want a protected copy on this device. You can still view the result if the app couldn’t read a matching signing certificate.
+4. Review the photo and details. Choose **Save photo and details** if you want a protected copy on this device. The card appears in **Saved cards** even if the app couldn’t read its signing certificate.
 
 ### Manage a saved card
 
-Tap a name in **Saved cards**. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. Expand **Signing certificate** to check its expiry.
+Open **Saved cards** and tap the card you want. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 
-Under **From an earlier version**, tap a copy to view it or choose **Link to card** and read the same card again. Linking needs no signing PIN. If the card doesn’t match, the copy stays separate. To remove an unlinked copy, swipe left on its row and confirm deletion.
+After an update, your saved cards appear here automatically. You can unlock a photo even without a signing certificate. If you want to add the certificate, open that card, tap **Link to card** and read the same card again. If the copy is already unlocked, the app can fill in the three printed values so you can skip scanning the back. You won’t need the signing PIN.
 
 - **Delete saved PIN** keeps the card and its photo. It does not change the PIN on the card or unblock it.
 - **Delete saved copy** in the photo viewer removes just the photo and document details.

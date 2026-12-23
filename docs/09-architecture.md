@@ -196,10 +196,12 @@ leaves the original entry intact. `CardRecord` combines registrations with the e
 without unlocking or moving PINs, Mac access details, Mac previews or protected iPhone copies. Older
 accounts without a public certificate remain manageable.
 
-On iPhone, the v1 copy account is the SHA-256 digest of the signing certificate. A v2 account identifies
-the document. A verified read of that same document can add the certificate digest to its device-only
-index entry. Either digest can confirm a match on upgrade. Unlinked copies stay accessible separately.
-A name or holder identifier alone cannot establish a link. Deleting a PIN preserves the registration.
+On iPhone and iPad, each protected copy appears in Saved cards even without a certificate. The v1
+copy account is the SHA-256 digest of the signing certificate. A v2 account identifies the document.
+Upgrades preserve both account formats and reuse confirmed links. Unlocking a v1 copy can recover the
+certificate link for a v2 copy of the exact same document. A verified read of that document can also add
+the certificate digest to its device-only index entry. A name or holder identifier alone cannot establish
+a link. Deleting a PIN preserves the registration.
 **Forget card** removes that card's entry from both preference keys and deletes its linked items locally.
 It clears the card's in-memory browser PIN, remote signing batch and stamp choices. A Mac also clears
 the corresponding cached certificate from each paired phone without unpairing it. An inserted or live
@@ -224,8 +226,11 @@ Restoring a copy skips the travel document session and makes no new claim about 
 Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
 
 Only the Mac's saved photo and details can reuse a successful unlock. `IdentityUnlockSession` keeps an
-authenticated `LAContext` per exact signing certificate in memory. Removing the card or disconnecting
-the phone discards the corresponding decrypted preview. Reconnecting with the same certificate can
+authenticated `LAContext` per exact signing certificate in memory. If the Mac still has a protected
+copy but no public certificate, **Settings → Saved cards → Preview** can open that local copy after
+authentication. That authorization applies only to the selected Keychain account in Settings. A
+reader or paired phone cannot reuse it. Removing the card or disconnecting the phone discards the
+corresponding decrypted preview. Reconnecting with the same certificate can
 reopen the protected Keychain item without a prompt. Reuse never extends the original deadline.
 Expiry closes the matching saved preview. Clearing the preview or forgetting the card revokes that
 card's authorization. All authorizations end on **Lock now**, a duration change, screen lock, sleep,

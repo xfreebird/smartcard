@@ -249,17 +249,24 @@ final class AppModel {
             try await worker.value
         } onCancel: { worker.cancel() }
         try Task.checkCancellation()
-        // A sensitive session can reset the slot on close. The signed holder has
-        // already matched the selected certificate. Reject a visible card change too.
-        if let current = cards.first(where: { $0.reader == reader.reader })?.certificate,
-           current.der != cert.der { throw Failure.wrongCard }
-        let copy = MobileIdentityVault.Copy(result.document, certificateDER: result.certificateDER)
-        try acceptMobileIdentity(copy, expected: expected)
-        if result.certificateDER == nil, cards.contains(reader) {
-            // The selected reader still has a valid signing identity, even if its
-            // travel session could not prove the association to this copy.
-            rememberCard(cert)
+        // CryptoTokenKit may still be refreshing this slot. The monitor already
+        // reads its public certificate. Never start another chip or PIN operation.
+        func currentSlot() -> CardSlot? {
+            guard status != .unavailable else { return nil }
+            return cards.first { $0.reader == reader.reader }
         }
+        if result.certificateDER == nil {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while ContinuousClock.now < deadline, status != .unavailable, readers.contains(reader.reader),
+                  currentSlot()?.certificate == nil, currentSlot()?.problemText == nil {
+                try await Task.sleep(for: .milliseconds(75))
+            }
+        }
+        try Task.checkCancellation()
+        let copy = try MobileIdentityVault.Copy.readerResult(result.document, selected: cert.der,
+                                                            chip: result.certificateDER,
+                                                            current: currentSlot()?.certificate?.der)
+        try acceptMobileIdentity(copy, expected: expected)
         return copy
     }
 
@@ -446,6 +453,7 @@ final class AppModel {
     private static let unlockPreference = "identityUnlockMinutes"
     private let identitySession = IdentityUnlockSession(
         minutes: AppPreferencesStore.defaults.object(forKey: AppModel.unlockPreference) as? Int ?? 15)
+    private var localSettingsCopy: IdentityDocument.LocalPreview?
 
     var identityUnlockMinutes: Int {
         get { identitySession.minutes }
@@ -470,7 +478,9 @@ final class AppModel {
     }
 
     private func expireIdentityPreview(_ der: Data) {
-        if let id = registeredResult?.id, knownCertificates[id]?.der == der { clearRegisteredPreview() }
+        if localSettingsCopy == nil, let id = registeredResult?.id, knownCertificates[id]?.der == der {
+            clearRegisteredPreview()
+        }
         if documentCard?.certificateDER == der, identityResult?.fromSavedPreview == true {
             clearIdentityDocument()
         }
@@ -484,27 +494,38 @@ final class AppModel {
     func clearCardDetails(_ card: CardSlot, onPhone: Bool) {
         if let cert = card.certificate {
             identitySession.forget(account: cert.sha1Hex)
+            if registeredResult?.id == cert.sha1Hex { clearRegisteredPreview() }
             expireIdentityPreview(cert.der)
         }
         if onPhone { phoneSigner.preview.clear() }
         else { clearIdentityDocument() }
     }
 
-    private func loadSavedPreview(_ cert: SigningService.CertificateSummary, silent: Bool = false) async throws -> String? {
+    private func previewReader(account: String) -> IdentityUnlockSession.Reader {
         let reason = L10n.text(.identity_preview_unlock)
         let store = previewVault
-        return try await identitySession.load(certificateDER: cert.der, account: cert.sha1Hex, silent: silent) { context, reused in
+        return { context, reused in
             if let protectedStore = store as? PinVault {
-                return try await protectedStore.loadDocumentPreview(certID: cert.sha1Hex, reason: reason,
+                return try await protectedStore.loadDocumentPreview(certID: account, reason: reason,
                                                                     context: context, authenticated: reused)
             }
-            return try await store.load(certID: cert.sha1Hex, reason: reason)
+            return try await store.load(certID: account, reason: reason)
         }
     }
 
+    private func loadSavedPreview(_ cert: SigningService.CertificateSummary, silent: Bool = false) async throws -> String? {
+        try await identitySession.load(certificateDER: cert.der, account: cert.sha1Hex, silent: silent,
+                                       read: previewReader(account: cert.sha1Hex))
+    }
+
+    private static func storedPreviewBytes(_ text: String) -> Data? {
+        guard (4...previewTextLimit).contains(text.utf8.count),
+              let data = Data(base64Encoded: text), data.base64EncodedString() == text else { return nil }
+        return data
+    }
+
     private func decodeRegisteredPreview(_ text: String, certificate: SigningService.CertificateSummary) throws -> IdentityDocument {
-        guard (4...Self.previewTextLimit).contains(text.utf8.count),
-              let data = Data(base64Encoded: text), data.base64EncodedString() == text,
+        guard let data = Self.storedPreviewBytes(text),
               let document = try? IdentityDocument(savedPreview: data, certificateDER: certificate.der)
         else {
             identitySession.forget(account: certificate.sha1Hex)
@@ -514,19 +535,51 @@ final class AppModel {
     }
 
     func registeredPreview(for certID: String) -> IdentityDocument? {
-        registeredResult?.id == certID ? registeredResult?.document : nil
+        guard let registeredResult, registeredResult.id == certID else { return nil }
+        if let localSettingsCopy, let cert = knownCertificates[certID],
+           !localSettingsCopy.matches(certificateDER: cert.der) { return nil }
+        return registeredResult.document
     }
 
-    func clearRegisteredPreview() { registeredResult = nil }
+    func clearRegisteredPreview() {
+        registeredResult = nil
+        localSettingsCopy = nil
+    }
+
+    /// A protected item may have been unavailable during launch. Look up the old
+    /// public index again before treating this as an independent Settings copy.
+    private func previewCertificate(for account: String) throws -> SigningService.CertificateSummary? {
+        var candidates = cards.compactMap(\.certificate)
+        if let phone = livePhoneCard { candidates.append(phone.certificate) }
+        if let known = knownCertificates[account] {
+            candidates.append(known)
+        } else {
+            let restored = savedCardIdentities.registeredCertificates(hasLegacyItem: { $0 == account })
+            if let der = restored.first(where: { SavedCardIdentityStore.account(for: $0) == account }) {
+                candidates.append(SigningService.CertificateSummary(der: der))
+            }
+        }
+        let matching = candidates.filter { $0.sha1Hex == account }
+        guard let cert = matching.first else { return nil }
+        guard Self.validCardCertificate(cert.der), matching.allSatisfy({ $0.der == cert.der }),
+              SavedCardIdentityStore.account(for: cert.der) == account else { throw CardStorageError.invalidAccess }
+        return cert
+    }
 
     /// Settings can display an offline copy without changing the active signer.
     @discardableResult
     func loadRegisteredPreview(certID: String) async throws -> IdentityDocument {
         try Task.checkCancellation()
-        guard !demoMode, canChangeSigningMethod, let cert = knownCertificates[certID],
+        guard !demoMode, canChangeSigningMethod, certID.utf8.count == 40,
+              certID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
               hasStoredIdentityPreview(certID: certID) else { throw CardStorageError.unavailable }
+        let cert = try previewCertificate(for: certID)
         let revision = vaultRevision
-        let unlock = Task { try await loadSavedPreview(cert) }
+        let unlock = Task {
+            if let cert { return try await loadSavedPreview(cert) }
+            // Never lend a standalone copy's authorization to a reader or paired phone.
+            return try await identitySession.loadLocalCopy(account: certID, read: previewReader(account: certID))
+        }
         identityUnlock = unlock
         let result = await withTaskCancellationHandler {
             await unlock.result
@@ -534,9 +587,23 @@ final class AppModel {
         identityUnlock = nil
         try Task.checkCancellation()
         guard !unlock.isCancelled, canChangeSigningMethod, !demoMode, revision == vaultRevision,
-              knownCertificates[certID]?.der == cert.der, let text = try result.get()
+              hasStoredIdentityPreview(certID: certID), try previewCertificate(for: certID)?.der == cert?.der,
+              let text = try result.get()
         else { throw CancellationError() }
-        let document = try decodeRegisteredPreview(text, certificate: cert)
+        let document: IdentityDocument
+        if let cert {
+            document = try decodeRegisteredPreview(text, certificate: cert)
+            if knownCertificates[certID] == nil { rememberCard(cert) }
+            localSettingsCopy = nil
+        } else {
+            guard let data = Self.storedPreviewBytes(text),
+                  let copy = try? IdentityDocument.LocalPreview(authenticatedCopy: data) else {
+                identitySession.forget(account: certID)
+                throw CardStorageError.invalidAccess
+            }
+            localSettingsCopy = copy
+            document = copy.document
+        }
         registeredResult = (certID, document)
         return document
     }
@@ -797,6 +864,9 @@ final class AppModel {
 
     private func observeIdentitySession() {
         identitySession.onExpire = { [weak self] der in self?.expireIdentityPreview(der) }
+        identitySession.onLocalCopyExpire = { [weak self] account in
+            if self?.localSettingsCopy != nil, self?.registeredResult?.id == account { self?.clearRegisteredPreview() }
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         identitySessionEvents = Publishers.MergeMany([
             workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
@@ -1412,6 +1482,13 @@ final class AppModel {
             cards[index].certificate = summary; cards[index].problemText = nil
             // Rediscovery keeps the physical reader usable without restoring a forgotten NFC identity.
             if hasLegacyItem(summary.sha1Hex) { rememberCard(summary) }
+            #if os(iOS)
+            if !identityOffline, knownCertificates[summary.sha1Hex] == nil,
+               MobileIdentityVault.hasRegistration(for: summary.der, in: MobileIdentityVault().cardIndex()) {
+                rememberCard(summary)
+                mobileCopiesChanged()
+            }
+            #endif
         case .failure(let error): cards[index].problemText = Self.describe(error).messageText
         }
         recomputeStatus()

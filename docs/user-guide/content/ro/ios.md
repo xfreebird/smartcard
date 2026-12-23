@@ -138,20 +138,20 @@ Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunec
 
 ### Citește un card și salvează fotografia
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi sau pentru a vedea fotografia, ai nevoie de card. Nu ai nevoie de PIN-ul de semnare.
+După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Ține cardul la îndemână când îi citești fotografia prima dată. Nu ai nevoie de PIN-ul de semnare.
 
 1. În **Carduri salvate**, apasă **Citește cardul** sau butonul plus. Alege **NFC** sau **Cititor de carduri**.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
 3. Pentru NFC, apasă **Citește prin NFC** și ține cardul lângă partea de sus a iPhone-ului până se încheie citirea. Dacă folosești cititorul, introdu același card și apasă **Citește prin cititor**.
-4. Verifică fotografia și datele. Alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest dispozitiv. Poți vedea rezultatul chiar dacă aplicația nu reușește să citească certificatul corespunzător.
+4. Verifică fotografia și datele. Alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest dispozitiv. Cardul apare în **Carduri salvate** chiar dacă aplicația nu a putut citi certificatul de semnătură.
 
 ### Gestionează un card salvat
 
-În **Carduri salvate**, apasă pe un nume. Dacă numele coincid, verifică identificatorul cardului. La **PIN pentru semnare** vezi dacă PIN-ul este salvat. Extinde **Certificat de semnătură** pentru a verifica data expirării.
+În **Carduri salvate**, apasă pe cardul dorit. Dacă numele coincid, verifică identificatorul cardului. La **PIN pentru semnare** vezi dacă PIN-ul este salvat. Dacă apare **Certificat de semnătură**, extinde această secțiune pentru a verifica data expirării.
 
 La **Fotografie și date**, apasă **Citește cardul** dacă nu ai salvat încă o copie. Dacă ai o copie, apasă **Deblochează** și autentifică-te pe dispozitiv pentru a o deschide fără cardul fizic. Dacă ai deblocat deja copia, apasă **Vezi**.
 
-În **Dintr-o versiune anterioară**, apasă pe o copie pentru a o vedea sau alege **Asociază cu cardul** și citește din nou același card. Nu ai nevoie de PIN-ul de semnare. Dacă folosești alt card, copia rămâne separată. Pentru a șterge o copie neasociată, glisează spre stânga pe rândul ei și confirmă ștergerea.
+După actualizare, cardurile salvate apar automat aici. Poți debloca fotografia chiar și fără certificatul de semnătură. Dacă vrei să adaugi certificatul, deschide cardul, apasă **Asociază cu cardul** și citește din nou același card. Dacă ai deblocat deja copia, aplicația poate completa cele trei câmpuri fără să mai scanezi spatele cardului. Nu ai nevoie de PIN-ul de semnare.
 
 - **Șterge PIN-ul salvat** păstrează cardul și fotografia. PIN-ul de pe card nu se schimbă, iar un card blocat rămâne blocat.
 - **Șterge copia salvată** din ecranul cu fotografia elimină doar fotografia și datele documentului.

@@ -1,5 +1,6 @@
 #if os(iOS)
 import CoreTransferable
+import MoldSignKit
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -11,6 +12,7 @@ struct MobileIdentityEntry: View {
     let isNFC: Bool
     let ready: Bool
     let read: (IdentityDocumentScan.Fields) -> Void
+    let savedDocument: IdentityDocument?
 
     private enum Field: Int { case number = 1, birth, expiry }
     @FocusState private var focus: Field?
@@ -40,6 +42,13 @@ struct MobileIdentityEntry: View {
         }
         .frame(maxWidth: .infinity)
         .privacySensitive()
+        .onChange(of: savedDocument?.documentReference, initial: true) { _, reference in
+            // Linking an already unlocked copy should not require a second scan
+            // of its printed fields. The Read button still starts the chip session.
+            guard reference != nil, let document = savedDocument, let id = document.personalNumber else { return }
+            review(.init(documentNumber: document.documentNumber, birthDate: document.birthDate,
+                         expiryDate: document.expiryDate, holderID: id))
+        }
         .onChange(of: expectedHolderID, initial: true) { _, id in
             // The same card may leave the reader briefly to show its back to the camera.
             guard let id else { return }

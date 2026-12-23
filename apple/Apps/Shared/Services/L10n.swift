@@ -76,6 +76,12 @@ enum L10n {
         case card_saved_identities_title
         case card_saved_empty
         case card_on_mac
+        case card_add
+        case card_preview
+        case card_add_details
+        case card_actions
+        case card_forget_scan
+        case card_scan_remembered
         case card_keep_unlocked
         case card_reference
         case card_saved_no_photo
@@ -88,8 +94,6 @@ enum L10n {
         case card_signed_stay
         case card_signed_stay_mobile
         case card_insert_same
-        case card_earlier
-        case card_saved_copy
         case card_link
         case card_link_failed
         case card_link_done
