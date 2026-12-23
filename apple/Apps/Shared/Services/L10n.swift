@@ -838,6 +838,9 @@ enum L10n {
         case identity_copy_error
         case identity_export
         case identity_export_title
+        case identity_export_files
+        case identity_export_photos
+        case identity_export_photos_denied
         case identity_photo_filename
         case identity_exported
         case identity_export_error

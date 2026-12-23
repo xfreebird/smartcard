@@ -196,6 +196,12 @@ final class IdentityDocumentScanTests: XCTestCase {
         XCTAssertEqual(IdentityCardContent.printedDate("000229", today: nextCentury), "29.02.2000")
     }
 
+    func testCardDisplayUsesSpacedBirthDateWithFourDigitYear() {
+        XCTAssertEqual(IdentityCardContent.documentBirthDate("19900315"), "15 03 1990")
+        XCTAssertEqual(IdentityCardContent.documentBirthDate("19200414"), "14 04 1920")
+        XCTAssertEqual(IdentityCardContent.documentBirthDate("991231"), "31 12 1999")
+    }
+
     func testCardDisplayUsesSpacedExpiryWithFourDigitYear() {
         XCTAssertEqual(IdentityCardContent.documentExpiryDate("350315"), "15 03 2035")
         XCTAssertEqual(IdentityCardContent.documentExpiryDate("20350315"), "15 03 2035")

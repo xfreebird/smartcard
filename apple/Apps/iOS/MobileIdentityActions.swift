@@ -1,4 +1,5 @@
 import CoreTransferable
+import Photos
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -91,31 +92,56 @@ struct MobilePhotoExportButton: View {
     @Binding var error: String?
     @Environment(\.scenePhase) private var phase
     @Environment(\.redactionReasons) private var redaction
-    @State private var exporting = false
+    @State private var choosingDestination = false
+    @State private var exportingToFiles = false
+    @State private var savingToPhotos = false
     @State private var saved = false
 
     var body: some View {
         Button {
             saved = false
-            exporting = true
+            choosingDestination = true
         } label: {
             Label(L10n.text(saved ? .identity_exported : .identity_export),
                   systemImage: saved ? "checkmark" : "square.and.arrow.up")
                 .foregroundStyle(saved ? Theme.success : Theme.brand)
         }
         .nativeButtonStyle()
-        .disabled(exporting || phase != .active || !redaction.isEmpty)
+        .disabled(exportingToFiles || savingToPhotos || phase != .active || !redaction.isEmpty)
         .accessibilityIdentifier("identity.export")
-        .fileExporter(isPresented: $exporting, item: CardPhoto(portrait: portrait),
+        .confirmationDialog(L10n.text(.identity_export_title), isPresented: $choosingDestination,
+                            titleVisibility: .visible) {
+            Button(L10n.text(.identity_export_files)) { exportingToFiles = true }
+            Button(L10n.text(.identity_export_photos)) { savingToPhotos = true }
+            Button(L10n.text(.ui_cancel), role: .cancel) {}
+        }
+        .fileExporter(isPresented: $exportingToFiles, item: CardPhoto(portrait: portrait),
                       contentTypes: [.png], defaultFilename: L10n.text(.identity_photo_filename) + ".png") { result in
             switch result {
             case .success:
-                saved = true
-                AccessibilityNotification.Announcement(L10n.text(.identity_exported)).post()
+                didSave()
             case .failure(let failure):
                 if (failure as? CocoaError)?.code != .userCancelled {
                     error = L10n.text(.identity_export_error)
                 }
+            }
+        }
+        .task(id: savingToPhotos) {
+            guard savingToPhotos else { return }
+            defer { savingToPhotos = false }
+            // The system prompt can briefly make the scene inactive. Closing the viewer
+            // or locking the phone cancels this task before it can submit a new copy.
+            let access = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard !Task.isCancelled else { return }
+            guard access == .authorized || access == .limited else {
+                error = L10n.text(.identity_export_photos_denied)
+                return
+            }
+            do {
+                try await CardPhoto(portrait: portrait).saveToPhotos()
+                if !Task.isCancelled { didSave() }
+            } catch {
+                if !Task.isCancelled { self.error = L10n.text(.identity_export_error) }
             }
         }
         .task(id: saved) {
@@ -124,11 +150,24 @@ struct MobilePhotoExportButton: View {
             saved = false
         }
     }
+
+    private func didSave() {
+        saved = true
+        AccessibilityNotification.Announcement(L10n.text(.identity_exported)).post()
+    }
 }
 
-/// Only the full-resolution, metadata-free PNG is offered to Files. No staging file in the app.
+/// Both destinations receive the full-resolution, metadata-free PNG without a staging file.
 private struct CardPhoto: Transferable {
     let portrait: Data
+
+    func saveToPhotos() async throws {
+        let png = try IdentityPortraitExport.png(from: portrait)
+        try Task.checkCancellation()
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png, options: nil)
+        }
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { photo in

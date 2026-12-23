@@ -13,7 +13,11 @@ struct IdentityCardContent: Equatable {
     let accessibilityLabel: String
     let labels: IdentityCardLabels
 
-    /// The document expiry printed on the card face, independent of the reader.
+    /// Read-only card dates use spaces. Review fields keep their editable format.
+    static func documentBirthDate(_ text: String) -> String {
+        printedDate(text, separator: " ")
+    }
+
     static func documentExpiryDate(_ text: String) -> String {
         printedDate(text, expiry: true, separator: " ")
     }

@@ -18371,6 +18371,72 @@
         }
       }
     },
+    "identity_export_files": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează în Fișiere"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Files"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить в «Файлы»"
+          }
+        }
+      }
+    },
+    "identity_export_photos": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează în Poze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить в «Фото»"
+          }
+        }
+      }
+    },
+    "identity_export_photos_denied": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu poți adăuga fotografii în Poze. Alege „Salvează în Fișiere” sau permite accesul în Configurări."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t add the photo to Photos. Choose Save to Files or allow access in Settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа для добавления фото. Выберите «Сохранить в „Файлы“» или разрешите доступ в настройках."
+          }
+        }
+      }
+    },
     "identity_photo_filename": {
       "localizations": {
         "ro": {

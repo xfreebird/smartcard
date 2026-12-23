@@ -2463,3 +2463,10 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The NFC and reader card faces and iPhone document details show document expiry as DD MM YYYY. Editable scan and manual-entry dates retain their input format. A card with only a signing certificate still labels that date as certificate expiry.
 - Keep the navigation bar height when the info button is absent and reserve equal shadow space for the reader guide and the single card. In iPhone 11 Pro simulator captures the method selector stayed at 1316 px across disconnected, empty and identified states without saved details. The previous difference was 186 px (62 points).
 - Three simulator UI tests, 179 Apple tests, localization checks, iOS simulator, signed iOS and Mac Debug builds passed. The development build was installed in place and launched on the iPhone 11 Pro. The layout comparisons used separate simulator launches with fictional data. Physical reader insertion was not automated.
+
+### 2026-12-23 — iPhone photo destinations and date of birth (PR #33)
+
+- Export photo offers Save to Files and Save to Photos from the same document viewer. Only Photos requests add-only permission. If access is denied, Files remains available. Both paths export the original-resolution PNG without card metadata. Closing the viewer cancels pending preparation.
+- The date of birth and expiry in document details and copied values use DD MM YYYY. Scan review and manual entry still use their editable date format.
+- The iPhone 11 Pro simulator saved the same fictional portrait to Files and Photos. The 220 × 280 PNGs matched byte for byte. Coverage includes Files dismissal, denied Photos access, the destination chooser and both date rows. The Files picker can present a folder with Back and Save only, so the cancellation test also handles dismissal via the sheet grabber.
+- All 180 Apple tests, localization, iOS simulator, signed iOS and Mac Debug builds passed. The updated app launched on the physical iPhone 11 Pro. Permission prompts and exports were exercised on a disposable simulator only.

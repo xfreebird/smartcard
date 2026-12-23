@@ -1,4 +1,5 @@
 "NFCReaderUsageDescription" = "Read your identity card’s photo and details or sign the documents you choose.";
 "NSCameraUsageDescription" = "Scan the back of your identity card on this device to fill in the details needed to read its chip.";
+"NSPhotoLibraryAddUsageDescription" = "Save just the portrait from your identity card to your library.";
 "NSFaceIDUsageDescription" = "Unlock your saved signing PIN or the photo and details saved for your card.";
 "NSBluetoothAlwaysUsageDescription" = "Connects this phone to your computer, so you can sign there with the card you hold here.";

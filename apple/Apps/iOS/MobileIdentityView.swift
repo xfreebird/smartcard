@@ -284,7 +284,7 @@ private struct IdentitySession: View {
                 field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
                 field(.identity_number, document.documentNumber)
                 field(.identity_personal, document.personalNumber)
-                field(.identity_birth, IdentityCardContent.printedDate(document.fullBirthDate ?? document.birthDate))
+                field(.identity_birth, IdentityCardContent.documentBirthDate(document.fullBirthDate ?? document.birthDate))
                 field(.identity_expiry, IdentityCardContent.documentExpiryDate(document.expiryDate))
                 field(.identity_sex, document.sex == "<" ? nil : document.sex)
                 field(.identity_nationality, document.nationality)

@@ -225,6 +225,10 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-sign-home")
         openSavedIdentity(in: app)
 
+        for date in ["15 03 1990", "15 03 2035"] {
+            let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", date)).firstMatch
+            XCTAssertTrue(row.waitForPresence(timeout: 5), "Missing spaced date in document details")
+        }
         checkCopy("identity_name", title: "Full name", in: app)
         checkCopy("identity_address", title: "Address", in: app)
 
@@ -233,14 +237,19 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
     }
 
-    func testIdentityPhotoExportCanBeCancelled() throws {
+    func testIdentityPhotoExportCanBeCancelled() {
         let app = launch("home")
         openSavedIdentity(in: app)
         let export = app.buttons["identity.export"]
         XCTAssertTrue(export.waitForPresence(timeout: 5))
         XCTAssertEqual(export.label, "Export photo…")
         export.tapWhenReady()
-        try cancelPhotoExport(in: app)
+        let files = app.buttons["Save to Files"]
+        XCTAssertTrue(files.waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save to Photos"].isHittable)
+        capture(app, "identity-export-destinations")
+        files.tapWhenReady()
+        cancelPhotoExport(in: app)
 
         wait { export.exists && export.isEnabled && export.isHittable }
         XCTAssertEqual(export.label, "Export photo…")
@@ -323,20 +332,23 @@ final class MobileIdentityUITests: XCTestCase {
         wait { button.label == "Copy \(title)" }
     }
 
-    private func cancelPhotoExport(in app: XCUIApplication) throws {
+    private func cancelPhotoExport(in app: XCUIApplication) {
         // On some iOS versions the export toolbar sits outside the remote Browse subtree.
         let save = app.buttons["Save"].firstMatch
-        let presented = NSPredicate { _, _ in app.filePicker.exists || save.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: presented, object: nil)],
-                                      timeout: 30), .completed, "Files must present the photo export panel")
+        XCTAssertTrue(save.waitForPresence(timeout: 30), "Files must present the photo export panel")
         capture(app, "identity-export-panel")
-        if app.filePicker.exists {
-            try app.cancelFilePicker()
-        } else {
-            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        if cancel.exists && cancel.isHittable {
             cancel.tapWhenReady()
-            wait { !save.exists }
+        } else {
+            // Inside a folder Files can show only Back and Save. Dismiss using the sheet grabber.
+            let picker = app.filePicker
+            XCTAssertTrue(picker.exists)
+            let start = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.01))
+            let end = picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
         }
+        wait { !app.filePicker.exists && !save.exists }
     }
 
     private func switchMethod(to method: XCUIElement, in app: XCUIApplication) {

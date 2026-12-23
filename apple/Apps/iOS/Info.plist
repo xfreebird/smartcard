@@ -63,6 +63,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Scanează pe acest dispozitiv verso-ul cărții de identitate pentru a completa datele necesare citirii cipului.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Salvează fotografia de pe cartea de identitate în aplicația Poze când alegi această opțiune.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Deblochează PIN-ul salvat pentru semnare sau fotografia și datele salvate ale cărții de identitate.</string>
 	<key>NFCReaderUsageDescription</key>

@@ -23435,6 +23435,33 @@
     },
     {
       "platform": "apple",
+      "key": "identity_export_files",
+      "translations": {
+        "ro": "Salvează în Fișiere",
+        "en": "Save to Files",
+        "ru": "Сохранить в «Файлы»"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export_photos",
+      "translations": {
+        "ro": "Salvează în Poze",
+        "en": "Save to Photos",
+        "ru": "Сохранить в «Фото»"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export_photos_denied",
+      "translations": {
+        "ro": "Nu poți adăuga fotografii în Poze. Alege „Salvează în Fișiere” sau permite accesul în Configurări.",
+        "en": "Can’t add the photo to Photos. Choose Save to Files or allow access in Settings.",
+        "ru": "Нет доступа для добавления фото. Выберите «Сохранить в „Файлы“» или разрешите доступ в настройках."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_photo_filename",
       "translations": {
         "ro": "Fotografie",
