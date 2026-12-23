@@ -40,7 +40,7 @@ struct IdentityDocumentSheet: View {
     }
 
     var body: some View {
-        let document = model.identityDocument(for: card)
+        let document = inserted.flatMap { model.identityDocument(for: $0) }
         VStack(alignment: .leading, spacing: 18) {
             Label(L10n.text(document == nil ? .identity_title : .identity_details),
                   systemImage: "person.text.rectangle")
@@ -70,7 +70,7 @@ struct IdentityDocumentSheet: View {
                     .foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("identity.error")
             }
-            if entering && inserted == nil {
+            if entering && inserted == nil && !reading {
                 Label(L10n.text(.identity_reinsert), systemImage: "creditcard")
                     .foregroundStyle(Theme.brand)
             }
@@ -93,9 +93,8 @@ struct IdentityDocumentSheet: View {
         }
         .task(id: scanID) {
             guard let id = scanID else { return }
-            // On a cold Mac Vision may spend over a minute compiling its on-device model.
-            // Manual entry remains available throughout, including during this initial load.
-            do { try await Task.sleep(for: .seconds(180)) } catch { return }
+            // A cold accurate model can spend minutes compiling. Cap the entire scan, including fallback.
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
             guard scanID == id else { return }
             reset()
             message = .identity_scan_failed
@@ -181,6 +180,7 @@ struct IdentityDocumentSheet: View {
                 .accessibilityLabel(L10n.text(item.title)).accessibilityHint(L10n.text(item.hint))
                 .accessibilityIdentifier("identity.field.\(item.rawValue)")
                 .onChange(of: value.wrappedValue) { _, text in
+                    message = nil
                     if text.count > 32 { value.wrappedValue = String(text.prefix(32)) }
                 }
         }
@@ -217,21 +217,32 @@ struct IdentityDocumentSheet: View {
     }
 
     private func details(_ doc: IdentityDocument) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(L10n.text(.identity_chip), systemImage: "cpu").foregroundStyle(.secondary)
-            Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 9) {
-                detail(.identity_name, doc.fullName ?? [doc.surname, doc.givenNames].joined(separator: " "))
-                detail(.identity_number, doc.documentNumber)
-                detail(.identity_personal, doc.personalNumber)
-                detail(.identity_birth, dateText(doc.fullBirthDate ?? doc.birthDate))
-                detail(.identity_expiry, dateText(doc.expiryDate, expiry: true))
-                detail(.identity_sex, doc.sex == "<" ? nil : doc.sex)
-                detail(.identity_nationality, doc.nationality)
-                detail(.identity_state, doc.issuingState)
-                detail(.identity_place, doc.birthPlace)
-                detail(.identity_address, doc.address)
-            }.opacity(activeState == .inactive ? 0 : 1)
-            Text(L10n.text(.identity_certificate)).font(.callout).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 16) {
+            Label(L10n.text(.identity_chip), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Theme.brand)
+            HStack(alignment: .top, spacing: 22) {
+                DocumentPortrait(data: doc.portrait)
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 9) {
+                    detail(.identity_name, doc.fullName ?? [doc.surname, doc.givenNames].joined(separator: " "))
+                    detail(.identity_number, doc.documentNumber)
+                    detail(.identity_personal, doc.personalNumber)
+                    detail(.identity_birth, IdentityCardContent.printedDate(doc.fullBirthDate ?? doc.birthDate))
+                    detail(.identity_expiry, IdentityCardContent.printedDate(doc.expiryDate, expiry: true))
+                    detail(.identity_sex, doc.sex == "<" ? nil : doc.sex)
+                    detail(.identity_nationality, doc.nationality)
+                    detail(.identity_state, doc.issuingState)
+                    detail(.identity_place, doc.birthPlace)
+                    detail(.identity_address, doc.address)
+                }
+            }
+            .opacity(activeState == .inactive ? 0 : 1)
+            .accessibilityIdentifier("identity.document")
+            if let until = card.certificate?.notAfter {
+                Divider()
+                Label(L10n.text(.ui_certificate_valid_until_value, until.formatted(date: .long, time: .omitted)),
+                      systemImage: "signature")
+                    .foregroundStyle(.secondary).accessibilityIdentifier("identity.signingExpiry")
+            }
         }
     }
 
@@ -242,12 +253,6 @@ struct IdentityDocumentSheet: View {
                 Text(verbatim: text).fontWeight(.medium)
             }.accessibilityElement(children: .combine)
         }
-    }
-
-    private func dateText(_ text: String, expiry: Bool = false) -> String {
-        // TD1 carries just two year digits. DG11 can supply the full birth year.
-        let year = text.count == 8 ? String(text.prefix(4)) : (expiry ? "20" : "") + String(text.prefix(2))
-        return [String(text.suffix(2)), String(text.suffix(4).prefix(2)), year].joined(separator: ".")
     }
 
     private func scan(_ operation: @escaping () async throws -> IdentityDocumentScan.Fields) {
@@ -269,8 +274,8 @@ struct IdentityDocumentSheet: View {
                     return
                 }
                 number = String(result.documentNumber.prefix { $0 != "<" })
-                birth = dateText(result.birthDate)
-                expiry = dateText(result.expiryDate, expiry: true)
+                birth = IdentityCardContent.printedDate(result.birthDate)
+                expiry = IdentityCardContent.printedDate(result.expiryDate, expiry: true)
                 scanned = true
                 entering = true
             } catch {
@@ -281,16 +286,19 @@ struct IdentityDocumentSheet: View {
 
     private func read() {
         guard let inserted, job == nil, let fields, canRead else { return }
-        reset()
+        focus = nil
+        message = nil
         reading = true
         job = Task { @MainActor in
             defer { job = nil; reading = false }
             do {
                 try await model.readIdentityDocument(for: inserted, documentNumber: fields.documentNumber,
                                                      birthDate: fields.birthDate, expiryDate: fields.expiryDate)
-                if !Task.isCancelled { dismiss() }
+                guard !Task.isCancelled else { return }
+                // Stay on the verified details until Done. Only the chip result is needed from here.
+                clearFields()
             } catch is CancellationError {
-                dismiss()
+                if !Task.isCancelled { message = .identity_failed }
             } catch {
                 guard !Task.isCancelled else { return }
                 switch error as? TravelDocumentReader.Failure {
@@ -309,18 +317,50 @@ struct IdentityDocumentSheet: View {
         scanID = nil
         job?.cancel()
         job = nil
+        clearFields()
+        message = nil
+    }
+
+    private func clearFields() {
         number = ""
         birth = ""
         expiry = ""
         entering = false
         scanned = false
-        message = nil
         focus = nil
     }
 
     private func close() {
         reset()
         dismiss()
+    }
+}
+
+/// Decode with the same size and type limits as the card face.
+private struct DocumentPortrait: View {
+    let data: Data
+    @State private var thumbnail: CGImage?
+    @Environment(\.redactionReasons) private var redaction
+
+    var body: some View {
+        ZStack {
+            if let thumbnail, redaction.isEmpty {
+                Image(decorative: thumbnail, scale: 1).resizable().scaledToFit()
+            } else {
+                Image(systemName: "person.crop.rectangle").font(.largeTitle).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 102, height: 136)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityHidden(true)
+        .task(id: data) {
+            thumbnail = nil
+            let bytes = data
+            let decoded = await Task.detached(priority: .userInitiated) { IDCardFace.thumbnail(bytes) }.value
+            if !Task.isCancelled { thumbnail = decoded }
+        }
+        .onDisappear { thumbnail = nil }
     }
 }
 

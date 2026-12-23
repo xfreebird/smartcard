@@ -22493,7 +22493,7 @@
       "key": "identity_scanning",
       "translations": {
         "ro": "Se citește fotografia pe acest Mac…",
-        "en": "Reading the image on this Mac… The first scan may take a minute or two.",
+        "en": "Reading the image on this Mac…",
         "ru": "Распознавание фото на этом Mac…"
       }
     },
@@ -22510,9 +22510,9 @@
       "platform": "apple",
       "key": "identity_mismatch",
       "translations": {
-        "ro": "Fotografia nu corespunde cardului selectat. Alege o fotografie a cardului din cititor.",
-        "en": "This photo doesn’t match the selected card. Choose a photo of the card in the reader.",
-        "ru": "Фото не соответствует выбранной карте. Выберите фото карты в считывателе."
+        "ro": "Datele nu corespund cardului selectat. Verifică ce card este în cititor.",
+        "en": "These details don’t match the selected card. Check which card is in the reader.",
+        "ru": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
       }
     },
     {
@@ -22538,7 +22538,7 @@
       "key": "identity_auth_failed",
       "translations": {
         "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
-        "en": "The card didn’t accept those details. Check the number and both dates on the card before starting again.",
+        "en": "Check the number and both dates on the front of your card. Use the printed document expiry.",
         "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
       }
     },
@@ -22645,9 +22645,9 @@
       "platform": "apple",
       "key": "identity_certificate",
       "translations": {
-        "ro": "Data de pe cardul afișat pe ecranul principal se referă la certificatul de semnare.",
-        "en": "The date on the main card is for the signing certificate.",
-        "ru": "На главном экране указана дата окончания срока действия сертификата подписи."
+        "ro": "Expirare certificat",
+        "en": "Certificate expiry",
+        "ru": "Срок сертификата"
       }
     },
     {
@@ -22672,9 +22672,9 @@
       "platform": "apple",
       "key": "identity_expiry_hint",
       "translations": {
-        "ro": "Sub numărul documentului.",
-        "en": "Below the document number.",
-        "ru": "Под номером документа."
+        "ro": "Sub numărul documentului. Folosește data tipărită pe card.",
+        "en": "Below the document number. Use the date printed on the card.",
+        "ru": "Под номером документа. Укажите дату, напечатанную на карте."
       }
     },
     {

@@ -12,7 +12,7 @@ enum IdentityDocumentScan {
         let holderID: String?
     }
 
-    enum Failure: Error { case unreadablePhoto, unreadableRows }
+    enum Failure: Error { case unreadablePhoto, unreadableRows, ambiguousRows }
 
     /// The printed form is day-first. Keep the two-digit year required by the chip.
     static func manual(documentNumber: String, birthDate: String, expiryDate: String) -> Fields? {
@@ -98,19 +98,30 @@ enum IdentityDocumentScan {
     }
 
     private static func readRows(_ image: CGImage) async throws -> Fields {
+        // The accurate model can take minutes to compile on first use. The character
+        // recognizer is sufficient for clean TD1 rows and avoids that startup cost.
+        do {
+            return try await recognizeRows(image, level: .fast)
+        } catch Failure.unreadableRows {
+            try Task.checkCancellation()
+            return try await recognizeRows(image, level: .accurate)
+        }
+    }
+
+    private static func recognizeRows(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> Fields {
         let request = VNRecognizeTextRequest()
-        // Revision 3 can stall on the first model compilation. Use 2 while Vision still offers it.
+        // Use the revision tested with the Moldovan TD1 layout while Vision still offers it.
         if VNRecognizeTextRequest.supportedRevisions.contains(2) { request.revision = 2 }
         request.recognitionLanguages = ["en-US"]
         request.usesLanguageCorrection = false
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = level
         let cancellation = VisionCancellation(request)
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             try VNImageRequestHandler(cgImage: image, orientation: .up, options: [:]).perform([request])
             try Task.checkCancellation()
             guard let rows = request.results, rows.count <= maxRows else { throw Failure.unreadableRows }
-            return try fields(from: rows.map { $0.topCandidates(4).map(\.string) })
+            return try fields(from: rows.map { $0.topCandidates(4).map(\.string) }, fast: level == .fast)
         } onCancel: {
             // The cancellation handler can run inline on the thread dismissing the sheet.
             cancellation.schedule()
@@ -163,8 +174,21 @@ enum IdentityDocumentScan {
         return image
     }
 
-    /// Keep the OCR alternatives separate. Never fill in missing characters or guess between letters and digits.
-    static func fields(from rows: [[String]]) throws -> Fields {
+    /// The fast character recognizer can return a letter for the final, numeric-only
+    /// composite check digit. Normalize that glyph alone. Never repair document data,
+    /// fill a missing character or supply the expected digit from the checksum.
+    private static func compositeDigit(_ glyph: UInt8) -> UInt8 {
+        switch glyph {
+        case 79: 48  // O → 0
+        case 73: 49  // I → 1
+        case 90: 50  // Z → 2
+        case 83: 53  // S → 5
+        case 66: 56  // B → 8
+        default: glyph
+        }
+    }
+
+    static func fields(from rows: [[String]], fast: Bool = false) throws -> Fields {
         guard rows.count <= maxRows else { throw Failure.unreadableRows }
         var upper = [(Int, [UInt8])](), middle = [(Int, [UInt8])]()
         for (index, row) in rows.enumerated() {
@@ -192,7 +216,8 @@ enum IdentityDocumentScan {
                 composite += b[0..<7]
                 composite += b[8..<15]
                 composite += b[18..<29]
-                guard check(composite[...]) == b[29] else { continue }
+                let reported = fast ? compositeDigit(b[29]) : b[29]
+                guard check(composite[...]) == reported else { continue }
                 // Strip right padding only after the checks over the exact printed field.
                 var number = String(decoding: a[5..<14], as: UTF8.self)
                 while number.last == "<" { number.removeLast() }
@@ -203,7 +228,7 @@ enum IdentityDocumentScan {
                 }
                 let result = Fields(documentNumber: number, birthDate: birth, expiryDate: expiry,
                                     holderID: String(decoding: a[15..<28], as: UTF8.self))
-                guard unique == nil || unique == result else { throw Failure.unreadableRows }
+                guard unique == nil || unique == result else { throw Failure.ambiguousRows }
                 unique = result
             }
         }

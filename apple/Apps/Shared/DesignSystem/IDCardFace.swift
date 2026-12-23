@@ -1,7 +1,7 @@
 import ImageIO
 import SwiftUI
 
-/// The card fields come from the signing certificate. An optional portrait replaces the silhouette
+/// The card starts with certificate data. An optional chip portrait replaces the silhouette
 /// for this card only. Every length scales with the card width, from the popover to a phone.
 struct IDCardFace: View {
     static let ratio: CGFloat = (1 + sqrt(5)) / 2
@@ -199,7 +199,7 @@ struct IDCardFace: View {
         .onDisappear { decodedPortrait = nil }
     }
 
-    nonisolated private static func thumbnail(_ bytes: Data) -> CGImage? {
+    nonisolated static func thumbnail(_ bytes: Data) -> CGImage? {
         guard !bytes.isEmpty, bytes.count <= 2 * 1024 * 1024,
               let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let type = CGImageSourceGetType(source) as String?, type == "public.jpeg" || type == "public.jpeg-2000",

@@ -127,13 +127,17 @@ Supersedes the card face in §0.2 and the tray colors in §0.1.
 **Card face (UX-09).** The card is drawn as a stylized illustration of the Moldovan identity card (2025 design):
 light pastel paper with guilloche lines, bilingual headings, a portrait frame and labelled fields. It is an
 illustration with fixed colors, a hairline border and a shadow. The face uses the signing certificate for the name,
-issuer and validity. It omits the state coat of arms, document number, MRZ and IDNP.
+issuer and initial validity. It omits the state coat of arms, document number, MRZ and IDNP.
 
 On macOS, the large card on Sign and Card provides an ⓘ button for a local reader. The optional sheet illustrates
-the three lines at the bottom of the back for photo import or a single camera capture. The user may temporarily remove the card during setup. Reading resumes only after the same certificate returns to that reader. The manual form numbers the document number, birth date
-and expiry date on a schematic of the front. Each marker focuses its matching field. Only the explicit Read card
-action accesses the travel document. A successful read replaces the silhouette with the chip portrait, including
-in the menu bar. The ⓘ button then shows the available details, including the document expiry, and a clear action.
+the three lines on the back for photo import or one camera capture. The user may remove the card to show it
+to the camera. The same certificate must return to the same reader before the read can start. The manual form
+numbers the document number, birth date and expiry date on a schematic of the front. Each marker focuses
+its matching field. Only the explicit Read card action accesses the travel document. A failed read keeps the
+fields available for correction. After a successful read, the sheet shows the portrait and available document
+details until Done. The ⓘ button reopens these details and offers a clear action. The face, including the menu
+bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
+The signing certificate expiry is shown separately in details.
 The document stays in memory for that insertion and certificate. A card change, removal, screen lock or sleep clears it.
 Signing, phone pairing, PIN storage and the browser connection do not consume these details.
 
@@ -148,7 +152,7 @@ Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin 
 | "CARTE DE IDENTITATE" / "IDENTITY CARD" | top, right of the emblem | burgundy `#9E2A3F`; same sizes as the left heading |
 | Contact chip | top-right corner, 0.10 W × 0.075 W | the gold chip from v2 |
 | Portrait frame | x 0.045–0.285 W, y 0.30–0.90 H, radius 0.02 W | vertical gradient `#D9DCE3` → `#BFC4CF`, neutral grey silhouette (head + shoulders, `#8E95A3`) |
-| Fields | x from 0.32 W; rows at y 0.30, 0.47, 0.64 H | label 0.024 W `#5A6070` "Numele/Surname", "Prenumele/Given name(s)", "Valabil până la/Valid until" (+ a second column at x 0.66 W on row 3: "Emitent/Issuer"); value 0.046 W semibold `#1E2230`, UPPERCASE with diacritics kept (MÎNDRU). Surname/given names come from the certificate's SN/GN; fallback: split the holder name at the first space. Date as `dd MM yyyy` (certificate notAfter, not the document expiry) |
+| Fields | x from 0.32 W; rows at y 0.30, 0.47, 0.64 H | label 0.024 W `#5A6070` "Numele/Surname", "Prenumele/Given name(s)", "Valabil până la/Valid until" (+ a second column at x 0.66 W on row 3: "Emitent/Issuer"); value 0.046 W semibold `#1E2230`, UPPERCASE with diacritics kept (MÎNDRU). Surname/given names come from the certificate's SN/GN; fallback: split the holder name at the first space. Date as `dd MM yyyy` (certificate `notAfter` until macOS reads the document expiry from DG1) |
 | Status strip | x from 0.32 W, y 0.80–0.95 H | dot + one line: green "Pregătit pentru semnare", amber "Se citește cardul…" (with placeholder bars instead of field values), red problem text; reader name as a caption on large sizes |
 | Disclosure (only with > 1 card) | right edge, vertically centred: centre (0.935 W, 0.50 H), diameter 0.085 W | round button, 85 % white fill + hairline, chevron pointing right (collapsed) that turns to point down (expanded), see below. Field values stop at 0.88 W so they never run under it |
 

@@ -151,7 +151,7 @@ struct CardSelector: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.currentStep != nil)
-                            .accessibilityLabel(IdentityCardContent(card: card).accessibilityLabel)
+                            .accessibilityLabel(IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
                             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
                         }
                     }
@@ -189,17 +189,19 @@ struct CardSelector: View {
         #if os(macOS)
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
+        let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = activeState == .inactive ? nil : document?.portrait
         #else
         let wraps = false
+        let content = IdentityCardContent(card: card)
         let portrait: Data? = nil
         #endif
-        return IDCardFace(card: .init(card: card), busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
+        return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
                           inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
                           wrappingWidth: wraps ? cardWidth : nil, portrait: portrait)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(IdentityCardContent(card: card).accessibilityLabel)
+            .accessibilityLabel(content.accessibilityLabel)
             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
             .contextMenu {
                 Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }

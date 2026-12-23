@@ -28,6 +28,39 @@ final class IdentityDocumentScanTests: XCTestCase {
                        fields.documentNumber)
     }
 
+    func testFastRecognitionOnlyNormalizesTheFinalNumericCheckGlyph() throws {
+        let first = "IDMDAA1234567<60000000000000<<"
+        let second = "9912315F3501014MDA<<<<<<<<<<<8"
+        let asLetter = String(second.dropLast()) + "B"
+        let expected = try IdentityDocumentScan.fields(from: [[first], [second]])
+        XCTAssertEqual(try IdentityDocumentScan.fields(from: [[first], [asLetter]], fast: true), expected)
+        XCTAssertThrowsError(try IdentityDocumentScan.fields(from: [[first], [asLetter]]))
+        for glyph in ["", "O", "I", "S", "Z", "X", "0", "<", "88"] {
+            let changed = String(second.dropLast()) + glyph
+            XCTAssertThrowsError(try IdentityDocumentScan.fields(from: [[first], [changed]], fast: true))
+        }
+        let changedHolder = first.replacingOccurrences(of: "0000000000000", with: "O000000000000")
+        XCTAssertThrowsError(try IdentityDocumentScan.fields(from: [[changedHolder], [asLetter]], fast: true))
+        XCTAssertThrowsError(try IdentityDocumentScan.fields(from: [[first], [second.replacingOccurrences(of: "350101", with: "35O101")]], fast: true))
+    }
+
+    func testFastRecognitionDoesNotResolveAmbiguousMatches() {
+        let alternative = "IDMDAT0000000140000000000000<<"
+        let other = "9912315F3501014MDA<<<<<<<<<<<Z"
+        XCTAssertThrowsError(try IdentityDocumentScan.fields(from: [[upper, alternative], [middle, other]], fast: true)) {
+            guard case IdentityDocumentScan.Failure.ambiguousRows = $0 else { return XCTFail("ambiguity must stop recognition") }
+        }
+    }
+
+    func testManualAndScannedFieldsRequestTheSameChipData() throws {
+        let scan = try IdentityDocumentScan.fields(from: [[upper], [middle]], fast: true)
+        let manual = try XCTUnwrap(IdentityDocumentScan.manual(documentNumber: "T 00000000",
+                                                              birthDate: "31 12 1999", expiryDate: "01.01.2035"))
+        XCTAssertEqual(manual.documentNumber, scan.documentNumber)
+        XCTAssertEqual(manual.birthDate, scan.birthDate)
+        XCTAssertEqual(manual.expiryDate, scan.expiryDate)
+    }
+
     func testRejectsAllFourIncorrectCheckDigitsIndependently() {
         // The final composite digit is correct for each of the first three altered digits.
         let pairs = [

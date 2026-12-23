@@ -16072,7 +16072,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the image on this Mac… The first scan may take a minute or two."
+            "value": "Reading the image on this Mac…"
           }
         },
         "ru": {
@@ -16110,19 +16110,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotografia nu corespunde cardului selectat. Alege o fotografie a cardului din cititor."
+            "value": "Datele nu corespund cardului selectat. Verifică ce card este în cititor."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This photo doesn’t match the selected card. Choose a photo of the card in the reader."
+            "value": "These details don’t match the selected card. Check which card is in the reader."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фото не соответствует выбранной карте. Выберите фото карты в считывателе."
+            "value": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
           }
         }
       }
@@ -16182,7 +16182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The card didn’t accept those details. Check the number and both dates on the card before starting again."
+            "value": "Check the number and both dates on the front of your card. Use the printed document expiry."
           }
         },
         "ru": {
@@ -16440,19 +16440,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data de pe cardul afișat pe ecranul principal se referă la certificatul de semnare."
+            "value": "Expirare certificat"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The date on the main card is for the signing certificate."
+            "value": "Certificate expiry"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На главном экране указана дата окончания срока действия сертификата подписи."
+            "value": "Срок сертификата"
           }
         }
       }
@@ -16506,19 +16506,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sub numărul documentului."
+            "value": "Sub numărul documentului. Folosește data tipărită pe card."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Below the document number."
+            "value": "Below the document number. Use the date printed on the card."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Под номером документа."
+            "value": "Под номером документа. Укажите дату, напечатанную на карте."
           }
         }
       }
