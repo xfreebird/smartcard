@@ -127,10 +127,17 @@ the catalog), incremental chains, bytes before the header, and files whose cross
 once from start to end, as viewers do). The update is written in the form the file already uses: a classic
 table, or a cross-reference stream for a file that has one. Refused with a sentence that says why: encrypted
 PDFs (a password or restrictions; the vendor suite refuses them too), files whose catalog or page tree cannot
-be read, rotations that are not a multiple of 90, certified PDFs with `/Perms`. `spec/pdf/corpus/` holds 44
-generated files with the expected result of each (`scripts/pdf-corpus.py`); every core signs, counter-signs and
-stamps them in its tests, and `scripts/pdf-corpus-verify.py` checks outputs with qpdf, pypdf, OpenSSL and a
-viewer render.
+be read, rotations that are not a multiple of 90, certified PDFs with `/Perms`.
+
+`spec/pdf/corpus/manifest.json` holds 44 synthetic PDFs. Each entry stores the original bytes in
+`pdfBase64`, their SHA-256 digest in `sha256` and the expected result. All three cores verify the bytes
+before testing signing, counter-signing, stamping or rejection.
+
+Use `python3 scripts/pdf-corpus.py --export DIR` to extract the exact inputs into a fresh directory.
+This works with the Python standard library. Running the generator without arguments can change the
+encrypted samples. Use `--check` with pikepdf to check the stored cases without regenerating them.
+Keep signed outputs in a separate directory using `MSIGN_PDF_CORPUS_OUT`. The independent checker
+`scripts/pdf-corpus-verify.py` reads those outputs with qpdf, pypdf, OpenSSL and an optional viewer.
 
 **What a file is not believed about** (the same in the three cores; `PDFHostileInputTests`, the `limit-*` corpus
 files):

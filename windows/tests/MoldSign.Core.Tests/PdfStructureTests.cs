@@ -562,7 +562,7 @@ public sealed class PdfStructureTests : IClassFixture<PdfStructureTests.Signer>
 }
 
 /// <summary>
-/// Signs every file of spec/pdf/corpus (written by scripts/pdf-corpus.py) and compares with its manifest.
+/// Signs every PDF embedded in spec/pdf/corpus/manifest.json and checks the results recorded alongside it.
 /// The Swift and Kotlin cores run the same corpus.
 ///
 /// <c>MSIGN_PDF_CORPUS_OUT=&lt;folder&gt;</c> keeps the signed files for scripts/pdf-corpus-verify.py, which reads
@@ -570,7 +570,7 @@ public sealed class PdfStructureTests : IClassFixture<PdfStructureTests.Signer>
 /// </summary>
 public sealed class PdfCorpusTests : IClassFixture<PdfCorpusTests.CorpusSigner>
 {
-    private sealed record Expectation(string Result, int Pages, string Field, string XRef, bool Stamp);
+    private sealed record Expectation(string Result, int Pages, string Field, string XRef, bool Stamp, string PdfBase64, string Sha256);
 
     /// <summary>A real key with a self-signed certificate, so the files also verify outside this project.</summary>
     public sealed class CorpusSigner : IDisposable
@@ -609,15 +609,27 @@ public sealed class PdfCorpusTests : IClassFixture<PdfCorpusTests.CorpusSigner>
         }
     }
 
-    private static readonly string s_folder = Path.Combine(VectorFile.RepoRoot, "spec", "pdf", "corpus");
     private static readonly Lazy<Dictionary<string, Expectation>> s_manifest = new(() =>
     {
-        using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(s_folder, "manifest.json")));
+        var path = Path.Combine(VectorFile.RepoRoot, "spec", "pdf", "corpus", "manifest.json");
+        using var json = JsonDocument.Parse(File.ReadAllBytes(path));
         return json.RootElement.GetProperty("files").EnumerateObject().ToDictionary(file => file.Name, file => new Expectation(
             file.Value.GetProperty("result").GetString() ?? "", file.Value.GetProperty("pages").GetInt32(),
             file.Value.GetProperty("field").GetString() ?? "", file.Value.GetProperty("xref").GetString() ?? "",
-            file.Value.GetProperty("stamp").GetBoolean()), StringComparer.Ordinal);
+            file.Value.GetProperty("stamp").GetBoolean(), file.Value.GetProperty("pdfBase64").GetString() ?? "",
+            file.Value.GetProperty("sha256").GetString() ?? ""), StringComparer.Ordinal);
     });
+
+    // Verify the fixture before testing the reader, including PDFs that are deliberately damaged.
+    private static byte[] Corpus(string name)
+    {
+        var entry = s_manifest.Value[name];
+        var pdf = Convert.FromBase64String(entry.PdfBase64);
+        Assert.NotEmpty(pdf);
+        Assert.Equal(entry.PdfBase64, Convert.ToBase64String(pdf));
+        Assert.Equal(entry.Sha256, Convert.ToHexStringLower(SHA256.HashData(pdf)));
+        return pdf;
+    }
 
     private readonly CorpusSigner _signer;
 
@@ -681,8 +693,8 @@ public sealed class PdfCorpusTests : IClassFixture<PdfCorpusTests.CorpusSigner>
     [Fact]
     public void The_corpus_is_complete()
     {
-        Assert.True(s_manifest.Value.Count >= 40);
-        foreach (var name in s_manifest.Value.Keys) Assert.True(File.Exists(Path.Combine(s_folder, name + ".pdf")), name);
+        Assert.Equal(44, s_manifest.Value.Count);
+        foreach (var name in s_manifest.Value.Keys) Corpus(name);
     }
 
     [Theory]
@@ -690,7 +702,7 @@ public sealed class PdfCorpusTests : IClassFixture<PdfCorpusTests.CorpusSigner>
     public void Every_corpus_file_signs_or_fails_as_the_manifest_says(string name)
     {
         var expectation = s_manifest.Value[name];
-        var original = File.ReadAllBytes(Path.Combine(s_folder, name + ".pdf"));
+        var original = Corpus(name);
         switch (expectation.Result)
         {
             case "signed":
@@ -754,7 +766,6 @@ public sealed class PdfCorpusTests : IClassFixture<PdfCorpusTests.CorpusSigner>
         {
             var folder = Path.Combine(Path.GetTempPath(), "pdf-diag-" + Guid.NewGuid().ToString("N"));
             var file = Path.Combine(folder, "log.jsonl");
-            byte[] Corpus(string name) => File.ReadAllBytes(Path.Combine(s_folder, name + ".pdf"));
             var plain = Corpus("classic-minimal");
             var streams = Corpus("xref-stream");
             var shifted = Corpus("junk-before-header");

@@ -1,23 +1,41 @@
 #!/usr/bin/env python3
-"""Writes the PDF corpus in spec/pdf/corpus: small synthetic files, one per structure a signer meets.
+"""Writes the PDF corpus in spec/pdf/corpus/manifest.json: small synthetic files, one per structure a signer meets.
 
-Every core (Swift, Kotlin, C#) signs each file in its tests and compares with manifest.json. The files hold
-no personal data and no third-party content; all text is written here.
+The manifest is the corpus. Each entry of "files" holds the bytes of one PDF as Base64 (pdfBase64, standard
+alphabet, padded, one line), their SHA-256 digest (sha256, lowercase hex) and what a core must make of the file.
+Every core (Swift, Kotlin, C#) checks the bytes against the digest and signs each file in its tests. The files
+hold no personal data and no third-party content; all text is written here.
 
-    python3 scripts/pdf-corpus.py            # rewrite the corpus (needs pikepdf for a few variants)
-    python3 scripts/pdf-corpus.py --check    # read every file back with pikepdf and compare with the manifest
+    python3 scripts/pdf-corpus.py                # rewrite the corpus (needs pikepdf for a few variants)
+    python3 scripts/pdf-corpus.py --check        # read every file back with pikepdf and compare with the manifest
+    python3 scripts/pdf-corpus.py --export DIR   # write the files as DIR/<name>.pdf; standard library only
 
 Most files are written byte by byte so that they keep the exact oddity they are named after; pikepdf (qpdf)
 writes only what cannot be made by hand in a few lines: linearized files, files it compresses into object
-streams, encrypted files. Those few change bytes between runs (encryption keys); commit them once.
+streams, encrypted files. The encrypted ones change bytes between runs (encryption keys); commit them once.
+Without pikepdf those six are taken from the manifest as they are; when one is not there, nothing is written.
+
+A manifest is read only when it holds all 44 cases, no other, and for each the bytes its digest names.
+
+--export writes nothing over a file that exists, and takes no name from the manifest that could leave DIR.
 """
+import argparse
+import base64
+import binascii
+import hashlib
+import io
 import json
+import os
 import pathlib
+import re
+import stat
 import sys
+import tempfile
 import zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "spec" / "pdf" / "corpus"
+MANIFEST = OUT / "manifest.json"
 HEADER = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
 
 
@@ -512,15 +530,19 @@ def hybrid():
 
 def add_pikepdf_variants(corpus):
     try:
-        import io
         import pikepdf
     except ImportError:
-        print("pikepdf is not installed: keeping the linearized, compressed and encrypted files that are on disk",
+        print("pikepdf is not installed: keeping the linearized, compressed and encrypted files that are in the manifest",
               file=sys.stderr)
+        # All six or nothing: without pikepdf a variant that is not in the manifest cannot be made, and a
+        # manifest written without it would be a corpus with a case less.
+        try:
+            kept = stored(only=VARIANTS)
+        except CorpusError as error:
+            raise CorpusError(f"{error}. pikepdf is not installed, so these six cannot be made here: nothing was "
+                              "written. Install pikepdf or put the manifest back") from error
         for name, pages, xref, result, note in PIKEPDF_FILES:
-            path = OUT / f"{name}.pdf"
-            if path.exists():
-                corpus[name] = (path.read_bytes(), expect(result=result, pages=pages, xref=xref, stamp=result == "signed", note=note))
+            corpus[name] = (kept[name][0], expect(result=result, pages=pages, xref=xref, stamp=result == "signed", note=note))
         return
     source = classic(document("Written by qpdf", pages=3))
 
@@ -551,16 +573,121 @@ PIKEPDF_FILES = [
     ("encrypted-aes256", 0, "stream", "encrypted", "AES-256, opens without a password"),
     ("encrypted-user-password", 0, "stream", "encrypted", "AES-256, needs a password to open"),
 ]
+VARIANTS = tuple(name for name, *_ in PIKEPDF_FILES)
+
+# Every case of the corpus by name: the ones build() writes by hand, then the six of pikepdf. A manifest is
+# read only when it holds exactly these, so a corpus that lost a case is refused by --check and --export too.
+# A new case goes into build() and into this list; writing fails when the two differ.
+CASES = (
+    "annots-indirect", "classic-cr", "classic-crlf", "classic-id", "classic-minimal", "classic-no-info",
+    "decoy-text", "extensions-adbe", "form-indirect", "form-inline", "form-sigflags", "free-objects",
+    "generation-reused", "hybrid", "incremental-three", "junk-before-header", "limit-heavy-object-streams",
+    "limit-many-entries", "linearized-layout", "name-escapes", "no-catalog", "no-final-newline", "not-a-pdf",
+    "object-streams", "object-streams-form", "pages-many", "pages-nested-rotated", "pdf-2.0",
+    "signature-fields", "size-too-small", "startxref-wrong", "trailing-bytes", "truncated", "userunit",
+    "xref-from-one", "xref-missing", "xref-stream", "xref-stream-predictor",
+) + VARIANTS
+
+
+# ---------------------------------------------------------------------------------------------------------
+# The manifest: reading it back, checking it, writing the files out.
+
+class CorpusError(Exception):
+    """The manifest, or a place to write to, is not what it must be."""
+
+
+# A name becomes "<name>.pdf" in a folder: letters, digits, dot, hyphen and underscore, starting with a letter
+# or a digit ("pdf-2.0" is one). Nothing that could name another folder, a hidden file, a drive or, on Windows,
+# a device.
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+DEVICES = {"CON", "PRN", "AUX", "NUL"} | {f"{port}{n}" for port in ("COM", "LPT") for n in range(10)}
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def safe_name(name):
+    if (not isinstance(name, str) or not SAFE_NAME.fullmatch(name) or name.endswith(".")
+            or name.split(".")[0].upper() in DEVICES):
+        raise CorpusError(f"{name!r} cannot be a file name")
+    return name
+
+
+def no_name_twice(pairs):
+    """For json.loads: a name written twice in one object is an error, not "the last one counts"."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise CorpusError(f"{key!r} is there twice")
+        out[key] = value
+    return out
+
+
+def embed(data):
+    """The two manifest fields for the bytes of one file."""
+    return {"sha256": hashlib.sha256(data).hexdigest(), "pdfBase64": base64.b64encode(data).decode("ascii")}
+
+
+def stored(path=None, only=None):
+    """Reads the manifest: {name: (bytes, entry)}. Raises CorpusError unless it holds every case, no other, and
+    for each the bytes it names.
+
+    This is checked for every file before anything is done with one, also for the files that are damaged on
+    purpose: a PDF that must not open still has to be the PDF that was written.
+
+    only: read just these cases, each of which must be there, and leave the others unread. For the six files
+    this script cannot make again without pikepdf.
+    """
+    path = MANIFEST if path is None else path
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_name_twice)
+    except (OSError, ValueError, CorpusError) as error:
+        raise CorpusError(f"{path}: {error}") from error
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    if not isinstance(files, dict) or not files:
+        raise CorpusError(f"{path}: no \"files\"")
+    if only is None:
+        folded = {}
+        for name in files:
+            safe_name(name)
+            if name.casefold() in folded:
+                raise CorpusError(f"{name}: differs from {folded[name.casefold()]} only by case")
+            folded[name.casefold()] = name
+        unknown = sorted(set(files) - set(CASES))
+        if unknown:
+            raise CorpusError(f"{path}: {', '.join(unknown)} is not a case of this corpus")
+    wanted = CASES if only is None else only
+    missing = [name for name in wanted if name not in files]
+    if missing:
+        raise CorpusError(f"{path}: {len(missing)} of {len(wanted)} cases missing: {', '.join(missing)}")
+    return {name: (decoded(name, files[name]), files[name]) for name in wanted}
+
+
+def decoded(name, entry):
+    """The bytes of one entry, or CorpusError when the entry does not hold exactly the bytes it names."""
+    if not isinstance(entry, dict):
+        raise CorpusError(f"{name}: not an entry")
+    text, digest = entry.get("pdfBase64"), entry.get("sha256")
+    if not isinstance(text, str) or not text:
+        raise CorpusError(f"{name}: no pdfBase64")
+    if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+        raise CorpusError(f"{name}: sha256 must be 64 lowercase hex digits")
+    try:
+        data = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise CorpusError(f"{name}: pdfBase64 is not Base64: {error}") from error
+    if base64.b64encode(data).decode("ascii") != text:
+        raise CorpusError(f"{name}: pdfBase64 is not the one way to write these bytes")
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise CorpusError(f"{name}: the bytes do not have the digest in sha256")
+    return data
 
 
 def check():
     import pikepdf
-    manifest = json.loads((OUT / "manifest.json").read_text())
+    files = stored()             # the bytes and their digests first: no expected failure below may hide these
     failures = 0
-    for name, entry in manifest["files"].items():
-        path = OUT / f"{name}.pdf"
+    for name, (data, entry) in files.items():
         try:
-            with pikepdf.open(path, password="user" if "user-password" in name else "") as pdf:
+            with pikepdf.open(io.BytesIO(data), password="user" if "user-password" in name else "") as pdf:
                 pages = len(pdf.pages)
                 state = "encrypted" if pdf.is_encrypted else "signed"
         except Exception as error:   # noqa: BLE001
@@ -577,26 +704,97 @@ def check():
         if state != entry["result"] or pages != want_pages:
             failures += 1
             print(f"{name}: manifest says {entry['result']} with {entry['pages']} pages, pikepdf says {state} with {pages}")
-    print(f"{len(manifest['files'])} files checked, {failures} differ")
+    print(f"{len(files)} files checked, {failures} differ")
     return 1 if failures else 0
 
 
-def main():
-    if "--check" in sys.argv:
-        sys.exit(check())
-    OUT.mkdir(parents=True, exist_ok=True)
+def export(folder):
+    """Writes every file of the manifest as <folder>/<name>.pdf. Standard library only; nothing is written over."""
+    files = stored()             # all of it is checked before the first byte is written
+    folder = pathlib.Path(folder)
+    if os.path.lexists(folder) and not folder.is_dir():
+        raise CorpusError(f"{folder} is not a folder")
+    targets = {name: folder / f"{name}.pdf" for name in sorted(files)}
+    for target in targets.values():
+        if target.parent != folder:
+            raise CorpusError(f"{target.name} would leave {folder}")
+    there = sorted(target.name for target in targets.values() if os.path.lexists(target))
+    if there:
+        raise CorpusError(f"{folder} already has {', '.join(there[:3])}{' and more' if len(there) > 3 else ''}: "
+                          "nothing was written. Give a folder without these files")
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, target in targets.items():
+            try:
+                with open(target, "xb") as out:      # "x": fails for a file, or a link, that appeared meanwhile
+                    out.write(files[name][0])
+            except FileExistsError as error:
+                raise CorpusError(f"{target} appeared while writing: it was left as it is") from error
+    except OSError as error:
+        raise CorpusError(f"cannot write to {folder}: {error}") from error
+    print(f"{len(targets)} files in {folder}")
+    return 0
+
+
+def write():
     corpus = build()
     manifest = {"about": "Written by scripts/pdf-corpus.py. result: signed | encrypted | damaged. field: the name the new "
                          "signature field gets. xref: the form of the appended cross-reference section. stamp: whether a "
                          "visible stamp can be placed. limit: a sound file the cores refuse for what it unpacks to "
-                         "(PDFStructure.unpackedLimit).", "files": {}}
+                         "(PDFStructure.unpackedLimit). sha256: the SHA-256 digest of the file, lowercase hex. pdfBase64: "
+                         "the file's bytes in Base64, on one line; `scripts/pdf-corpus.py --export DIR` writes them "
+                         "out as <name>.pdf.", "files": {}}
+    if sorted(corpus) != sorted(CASES):
+        apart = sorted(set(corpus) ^ set(CASES))
+        raise CorpusError(f"build() and CASES differ in {', '.join(apart)}: nothing was written")
     for name in sorted(corpus):
         data, expectation = corpus[name]
-        (OUT / f"{name}.pdf").write_bytes(data)
-        manifest["files"][name] = expectation
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
-    print(f"{len(corpus)} files in {OUT.relative_to(ROOT)}")
+        manifest["files"][safe_name(name)] = {**expectation, **embed(data)}
+    text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    OUT.mkdir(parents=True, exist_ok=True)
+    # The manifest is the only copy of the files. The new one is written beside it under a name of its own,
+    # read back and compared, and only then put in its place; when anything fails the old one stays as it is.
+    mode = stat.S_IMODE(MANIFEST.stat().st_mode) if MANIFEST.exists() else 0o644
+    handle, fresh = tempfile.mkstemp(dir=OUT, prefix="manifest.", suffix=".new")
+    fresh = pathlib.Path(fresh)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+        back = stored(fresh)
+        for name, (data, _) in corpus.items():
+            if back[name][0] != data:
+                raise CorpusError(f"{name}: read back with other bytes than were written")
+        os.chmod(fresh, mode)
+        os.replace(fresh, MANIFEST)
+    except BaseException:
+        fresh.unlink(missing_ok=True)
+        raise
+    print(f"{len(corpus)} files in {MANIFEST.relative_to(ROOT)}")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="The PDF corpus in spec/pdf/corpus/manifest.json. "
+                                                 "Without an option: writes the corpus again.")
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--check", action="store_true",
+                     help="read every file back with pikepdf and compare with the manifest")
+    how.add_argument("--export", metavar="DIR",
+                     help="write the files as DIR/<name>.pdf; nothing is written over a file that exists")
+    options = parser.parse_args()
+    try:
+        if options.check:
+            return check()
+        if options.export is not None:
+            return export(options.export)
+        return write()
+    except CorpusError as error:
+        print(f"pdf-corpus: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(f"pdf-corpus: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

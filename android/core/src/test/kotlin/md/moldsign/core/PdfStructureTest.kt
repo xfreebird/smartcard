@@ -2,6 +2,7 @@ package md.moldsign.core
 
 import java.io.File
 import java.nio.charset.StandardCharsets.ISO_8859_1
+import java.util.Base64
 import java.util.zip.Deflater
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -107,16 +108,20 @@ class PdfStructureTest {
 }
 
 /**
- * Signs every file of spec/pdf/corpus (written by scripts/pdf-corpus.py) and compares with its manifest. The Swift
- * and C# cores run the same corpus.
+ * Signs the PDFs embedded in spec/pdf/corpus/manifest.json and checks the expected results.
+ * The Swift and C# cores run the same corpus written by scripts/pdf-corpus.py.
  *
  * `MSIGN_PDF_CORPUS_OUT=<folder>` keeps the signed files for scripts/pdf-corpus-verify.py, which reads them with
  * independent PDF libraries. `MSIGN_PDF_EXTRA=<folder>` signs further local PDFs into that folder too.
  */
 class PdfCorpusTest {
-    private class Expectation(val result: String, val pages: Int, val field: String, val xref: String, val stamp: Boolean)
-
-    private val folder = File(SpecFiles.repoRoot, "spec/pdf/corpus")
+    private class Expectation(entry: Map<*, *>) {
+        val result = entry.str("result")
+        val pages = (entry["pages"] as Long).toInt()
+        val field = entry.str("field")
+        val xref = entry.str("xref")
+        val stamp = entry["stamp"] as Boolean
+    }
 
     /** A real key, so the files also verify outside this module. The holder of the Swift suite's test identity: the stamps of both cores then differ only in the date. */
     private val identity = TestEidCard("TEST SEMNATAR")
@@ -129,15 +134,6 @@ class PdfCorpusTest {
         override fun fetchCrl(url: String): ByteArray = throw UnsupportedOperationException()
         override fun ocsp(certificateDer: ByteArray, issuerDer: ByteArray): ByteArray = throw UnsupportedOperationException()
     })
-
-    private fun manifest(): List<Pair<String, Expectation>> {
-        val files = MiniJson.parse(SpecFiles.read("spec/pdf/corpus/manifest.json")).obj("files")
-        return files.keys.sorted().map { name ->
-            val entry = files[name] as Map<*, *>
-            name to Expectation(entry["result"] as? String ?: "", (entry["pages"] as? Long ?: 0).toInt(), entry["field"] as? String ?: "",
-                entry["xref"] as? String ?: "", entry["stamp"] as? Boolean ?: false)
-        }
-    }
 
     private fun keep(data: ByteArray, name: String) {
         val output = System.getenv("MSIGN_PDF_CORPUS_OUT") ?: return
@@ -188,12 +184,17 @@ class PdfCorpusTest {
 
     @Test
     fun everyCorpusFileSignsOrFailsAsTheManifestSays() {
-        val files = manifest()
-        assertTrue(files.size >= 40)
+        val files = MiniJson.parse(SpecFiles.read("spec/pdf/corpus/manifest.json")).obj("files")
+        assertEquals(44, files.size)
         val failures = ArrayList<String>()
-        for ((name, expectation) in files) {
-            val original = File(folder, "$name.pdf").readBytes()
+        for ((name, entry) in files.toSortedMap()) {
             try {
+                // A damaged fixture must still contain the exact bytes the generator wrote.
+                val encoded = entry.str("pdfBase64")
+                val original = Base64.getDecoder().decode(encoded)
+                assertTrue("Expected canonical Base64", Base64.getEncoder().encodeToString(original) == encoded)
+                assertEquals("SHA-256", entry.str("sha256"), Sha.sha256(original).toHex().lowercase())
+                val expectation = Expectation(entry as Map<*, *>)
                 when (expectation.result) {
                     "signed" -> signed(name, expectation, original)
                     "encrypted", "damaged" -> {

@@ -5,12 +5,32 @@ import MoldSignKit
 /// "The same stamp for all": every document shows, and is signed with, pages it has. Seen on an iPhone: pages
 /// 5–7 chosen on a document of 24 pages were shown on one of 2 pages, whose editor then offered nothing to apply.
 final class DocumentBatchStampTests: XCTestCase {
-    private func corpus(_ name: String) -> URL {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("spec/pdf/corpus/" + name)
+    private struct Manifest: Decodable {
+        struct Fixture: Decodable {
+            let pdfBase64: Data
+            let sha256: String
+        }
+        let files: [String: Fixture]
     }
-    private var long: URL { corpus("pages-many.pdf") }
-    private var short: URL { corpus("annots-indirect.pdf") }
+
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    private var long: URL { directory.appendingPathComponent("pages-many.pdf") }
+    private var short: URL { directory.appendingPathComponent("annots-indirect.pdf") }
+
+    override func setUpWithError() throws {
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: repository.appendingPathComponent("spec/pdf/corpus/manifest.json"))
+        let files = try JSONDecoder().decode(Manifest.self, from: data).files
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        addTeardownBlock { [directory] in try FileManager.default.removeItem(at: directory) }
+        for url in [long, short] {
+            let name = url.deletingPathExtension().lastPathComponent
+            let fixture = try XCTUnwrap(files[name], name)
+            XCTAssertEqual(fixture.pdfBase64.sha256().hexString.lowercased(), fixture.sha256, name)
+            try fixture.pdfBase64.write(to: url)
+        }
+    }
 
     private func stamps(_ stamp: PDFStampPlacement?, missing: Bool = false) -> [PDFStampPlacement?] {
         let other = missing ? URL(fileURLWithPath: "/nonexistent/missing.pdf") : short

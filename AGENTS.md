@@ -32,8 +32,8 @@ spec/                        Cross-platform contracts every port must honour
   cli.md                     `esemnbun` CLI contract (commands, PIN rules, exit codes)
   phone-signer.md            Phone as the card reader of a computer: pairing, encryption, messages, Bluetooth profile
   diagnostics.md             Diagnostic log, device probe and card recovery, with diagnostics/vectors.json
-  pdf/                       visible-signature.md (stamp), stamp-vectors.json, corpus/ (44 generated PDFs + manifest
-                             every core signs in its tests; scripts/pdf-corpus.py writes it)
+  pdf/                       visible-signature.md (stamp), stamp-vectors.json, corpus/manifest.json
+                             (44 generated PDFs, SHA-256 digests and expected outcomes for all three cores)
 swift/MoldSignKit/           SwiftPM package — THE CORE (moved from MoldSignMac/, history kept), used by
                              the Apple apps AND the Linux CLI/GNOME app
   Sources/MoldSignKit/
@@ -228,8 +228,9 @@ The winning recipe (proved on the live portal):
    damaged cross-reference rebuilt by scanning. The update is written in the form the file uses (a table,
    or a cross-reference stream). Encrypted files and unreadable page trees are refused with
    `PDFSigningFailure` sentences the apps localize. The owner's `demo_file.pdf` (cross-reference stream +
-   object streams) failed in the mobile apps before this. Regression set: `spec/pdf/corpus/` + manifest;
-   outside checks: `scripts/pdf-corpus-verify.py` (qpdf, pypdf, OpenSSL, a viewer render). Numbers a file
+   object streams) failed in the mobile apps before this. The regression set lives in `spec/pdf/corpus/manifest.json`.
+   Use `python3 scripts/pdf-corpus.py --export DIR` to extract the original PDFs into a fresh directory.
+   Check the signed outputs separately with `scripts/pdf-corpus-verify.py` (qpdf, pypdf, OpenSSL, a viewer render). Numbers a file
    supplies are bounded before any arithmetic or allocation (object numbers, table entries, unpacked sizes:
    `spec/pdf/visible-signature.md` "What a file is not believed about"); keep that when touching the reader.
    Text copied from a file is Latin-1, one character per byte: write it back with `PDFParser.bytes`, never `.utf8`.

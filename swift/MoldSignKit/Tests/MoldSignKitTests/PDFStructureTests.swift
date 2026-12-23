@@ -1,31 +1,24 @@
 import XCTest
 @testable import MoldSignKit
 
-/// Signs every file of spec/pdf/corpus (written by scripts/pdf-corpus.py) and compares with its manifest.
+/// Signs each PDF embedded in spec/pdf/corpus/manifest.json and checks the expected result.
 /// The Kotlin and C# cores run the same corpus.
 ///
 /// `MSIGN_PDF_CORPUS_OUT=<folder>` keeps the signed files for scripts/pdf-corpus-verify.py, which reads them
 /// with independent PDF libraries. `MSIGN_PDF_EXTRA=<folder>` signs further local PDFs into that folder too.
 final class PDFCorpusTests: XCTestCase {
-    private struct Expectation {
+    private struct Manifest: Decodable {
+        let files: [String: Expectation]
+    }
+
+    private struct Expectation: Decodable {
+        let pdfBase64: String
+        let sha256: String
         let result: String
         let pages: Int
         let field: String
         let xref: String
         let stamp: Bool
-    }
-
-    private static let folder = VectorTests.repoRoot.appendingPathComponent("spec/pdf/corpus")
-
-    private func manifest() throws -> [(name: String, expectation: Expectation)] {
-        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: Self.folder.appendingPathComponent("manifest.json")))
-        let files = try XCTUnwrap((json as? [String: Any])?["files"] as? [String: [String: Any]])
-        return try files.keys.sorted().map { name in
-            let entry = try XCTUnwrap(files[name])
-            return (name, Expectation(result: entry["result"] as? String ?? "", pages: entry["pages"] as? Int ?? 0,
-                                      field: entry["field"] as? String ?? "", xref: entry["xref"] as? String ?? "",
-                                      stamp: entry["stamp"] as? Bool ?? false))
-        }
     }
 
     private var output: URL? {
@@ -97,10 +90,17 @@ final class PDFCorpusTests: XCTestCase {
     }
 
     func testEveryCorpusFileSignsOrFailsAsTheManifestSays() throws {
-        let files = try manifest()
-        XCTAssertGreaterThanOrEqual(files.count, 40)
-        for (name, expectation) in files {
-            let original = try Data(contentsOf: Self.folder.appendingPathComponent("\(name).pdf"))
+        let url = VectorTests.repoRoot.appendingPathComponent("spec/pdf/corpus/manifest.json")
+        let files = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)).files
+        XCTAssertEqual(files.count, 44)
+        for (name, expectation) in files.sorted(by: { $0.key < $1.key }) {
+            // A corrupt fixture must fail even when the PDF is supposed to be damaged.
+            let original = try XCTUnwrap(Data(base64Encoded: expectation.pdfBase64), name)
+            guard original.base64EncodedString() == expectation.pdfBase64,
+                  original.sha256().hexString.lowercased() == expectation.sha256 else {
+                XCTFail("\(name): invalid PDF encoding or checksum")
+                continue
+            }
             switch expectation.result {
             case "signed":
                 let signed: Data

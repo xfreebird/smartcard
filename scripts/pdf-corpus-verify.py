@@ -16,8 +16,23 @@ import subprocess
 import sys
 import tempfile
 
-import pikepdf
-import pypdf
+
+def unpad_cms(contents):
+    """Keep the complete DER sequence, including any zero bytes at the end of its value."""
+    if len(contents) < 2 or contents[0] != 0x30:
+        raise ValueError("expected a CMS sequence")
+    size = contents[1]
+    header = 2
+    if size >= 0x80:
+        width = size & 0x7f
+        header += width
+        if not 1 <= width <= 4 or len(contents) < header:
+            raise ValueError("invalid CMS length")
+        size = int.from_bytes(contents[2:header], "big")
+    end = header + size
+    if end > len(contents) or any(contents[end:]):
+        raise ValueError("truncated CMS or nonzero padding")
+    return contents[:end]
 
 
 def signatures(data):
@@ -28,8 +43,7 @@ def signatures(data):
         if b == 0 or c + d > len(data):
             continue
         hexed = data[a + b + 1:c - 1]
-        cms = bytes.fromhex(hexed.decode("ascii").rstrip("0") if len(hexed.rstrip(b"0")) % 2 == 0
-                            else hexed.decode("ascii").rstrip("0") + "0")
+        cms = unpad_cms(bytes.fromhex(hexed.decode("ascii")))
         found.append(((a, b, c, d), cms, data[a:a + b] + data[c:c + d]))
     return found
 
@@ -43,6 +57,9 @@ def openssl_accepts(cms, content, folder):
 
 
 def main():
+    import pikepdf
+    import pypdf
+
     arguments = [a for a in sys.argv[1:] if not a.startswith("--")]
     render = sys.argv[sys.argv.index("--render") + 1] if "--render" in sys.argv else None
     if render:
@@ -75,7 +92,11 @@ def main():
             except Exception as error:  # noqa: BLE001
                 problems.append(f"pypdf cannot read it: {error}")
                 signed_fields = []
-            found = signatures(data)
+            try:
+                found = signatures(data)
+            except ValueError as error:
+                problems.append(f"invalid signature contents: {error}")
+                found = []
             want = 2 if path.name.endswith(".twice.pdf") else 1
             if len(found) < want or len(signed_fields) < want:
                 problems.append(f"{len(found)} byte ranges and {len(signed_fields)} signed fields, expected at least {want}")
