@@ -24,7 +24,7 @@ enum IdentityCLI {
         return String(parts[2].suffix(2)) + parts[1] + parts[0]
     }
 
-    static func run(arguments: [String], reader: String?, pinFromStdin: Bool) throws {
+    static func run(arguments: [String], reader: String?, pinFromStdin: Bool, mode: CLIOutput) throws {
         var options = arguments
         let fromStdin = options.contains("--mrz-stdin")
         if let index = options.firstIndex(of: "--mrz-stdin") { options.remove(at: index) }
@@ -48,7 +48,7 @@ enum IdentityCLI {
                 }
                 return line.trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            guard isatty(STDIN_FILENO) == 1, let raw = getpass(prompt) else {
+            guard mode != .silent, isatty(STDIN_FILENO) == 1, let raw = getpass(prompt) else {
                 throw Failure("Use --mrz-stdin to provide three lines on standard input.")
             }
             defer { memset(raw, 0, strlen(raw)) }

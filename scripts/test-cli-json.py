@@ -24,9 +24,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='esemnbun-cli-json-') as directory:
         root = Path(directory)
 
-        def check(name, words, exit_code, status=None, error=None):
+        def check(name, words, exit_code, status=None, error=None, diagnostics=None):
             process = subprocess.run([str(cli), *map(str, words)], capture_output=True, text=True, timeout=15)
             assert process.returncode == exit_code, (name, process.returncode, process.stderr)
+            if diagnostics is not None:
+                assert process.stderr.splitlines() == diagnostics, (name, process.stderr)
             result = json.loads(process.stdout)
             assert result['schemaVersion'] == 1, name
             if status:
@@ -76,7 +78,52 @@ def main():
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
         print(f'CLI input checks passed: {len(cases) + 3}')
-        check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
+        unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
+        for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
+            verbose = flag in ('--verbose', '--debug', '-v')
+            assert check('capabilities_' + flag, [flag, 'capabilities', '--json'], 0,
+                         diagnostics=['debug: command=capabilities transport=offline', 'debug: exit=0']
+                         if verbose else []) == capability
+            assert check('verify_' + flag, ['verify', '--json', unsigned, flag], 2, 'no_recognized_signature',
+                         diagnostics=['debug: command=verify transport=offline', 'debug: exit=2']
+                         if verbose else []) == unsigned_result
+        for flags in (['--debug', '--silent'], ['--quiet', '-q'], ['-v', '--verbose']):
+            check('conflict_' + flags[0], ['capabilities', '--json', *flags], 1, error='INVALID_ARGUMENT')
+            check('verify_conflict_' + flags[0], ['verify', '--json', unsigned, *flags], 1, error='INVALID_ARGUMENT')
+
+        def run(words, **kwargs):
+            return subprocess.run([str(cli), *map(str, words)], cwd=root, capture_output=True,
+                                  text=True, timeout=10, env={k: v for k, v in os.environ.items()
+                                                             if k != 'MSIGN_PIN'}, **kwargs)
+
+        for words, lines in [
+            (['sign', 'private-value.pdf'], ''),
+            (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
+        ]:
+            result = run(['--debug', *words], input=lines)
+            assert result.returncode == 1 and 'private-value' not in result.stdout + result.stderr
+            assert f'debug: command={words[0]} transport=card-reader' in result.stderr
+            assert 'debug: exit=1' in result.stderr
+
+        # Run with a terminal attached to stdin so accidental prompt fallbacks fail the test.
+        if hasattr(os, 'openpty'):
+            master, terminal = os.openpty()
+            try:
+                for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
+                              ['encrypt', protected, 'ignored', '--password-stdin'],
+                              ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):
+                    result = run(['--silent', *words], stdin=terminal)
+                    assert result.returncode == 1 and not result.stdout and 'debug:' not in result.stderr
+                    assert not (root / 'ignored').exists()
+            finally:
+                os.close(terminal)
+                os.close(master)
+        encrypted, restored = root / 'encrypted', root / 'restored'
+        for words in (['--silent', 'encrypt', protected, encrypted], ['decrypt', encrypted, restored, '-q']):
+            result = run([*words, '--password-stdin'], input='private-value\n')
+            assert result.returncode == 0 and result.stdout.strip(), result.stderr
+            assert 'private-value' not in result.stdout + result.stderr and 'debug:' not in result.stderr
+        assert restored.read_bytes() == protected.read_bytes()
         check('unreadable', ['verify', '--json', root / 'private-missing.pdf'], 1, error='INPUT_UNREADABLE')
         check('bad_arguments', ['verify', '--json'], 1, error='INVALID_ARGUMENT')
         check('unsupported_sign', ['sign', 'private-value', '--json'], 1, error='UNSUPPORTED')
