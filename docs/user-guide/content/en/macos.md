@@ -225,15 +225,36 @@ Spotlight indexing is opt-in and limited; a file written beside its source by th
 
 ## Approve a local automation request
 
-The standalone macOS edition offers a foreground signing approval broker. The App Store edition does not include this broker.
+### Connect a client to the built-in MCP server
 
-1. In **Settings → General → Local automation**, enable **Allow signing requests from local clients** only for a client you intend to use.
-2. Install/configure the [macOS CLI/MCP tools](./macos-cli.md), choose explicit trusted input roots and configure the private approval directory described there.
-3. Ask the client to prepare a PDF. Read the native PDF preview, filename/hash and selected card in eSemnBun. Approve only the intended document, or cancel.
-4. Complete the normal protected PIN step. The client polls the job and retrieves the completed result. A pending/unknown outcome is not permission to sign again.
-5. Turn Local automation off to reject pending requests when finished.
+**Unreleased.** The standalone and Mac App Store builds include this option. It’s off by default and works only while eSemnBun is running with Demo mode off. You don’t need the CLI.
 
-The setup toggle is visible in the General screenshot above. A physical-card broker signature and unattended credential retrieval are not illustrated by these captures. Unattended MCP is a separate explicit CLI policy, not a way to bypass this approval window.
+1. Open **Settings → General → Local automation → Manage MCP…**. Click **Choose Folder…** and select a dedicated folder. All clients share it. Place PDFs up to 32 MiB each directly in that folder.
+2. Turn on **Enable MCP on this Mac**. Wait for **Running** before connecting a client.
+3. Click **Add Client…**. Under **Format**, select Claude Code, Cursor or Codex. Keep the suggested **Client name** or enter a unique name you’ll recognize on signing requests.
+4. Open the private configuration file shown in the window. Click **Create and Copy** and merge the settings into that file within 60 seconds. The app copies the secret token only once, then clears it from the clipboard. Keep it out of chats and shared files.
+5. For signing, select your card reader or paired phone in eSemnBun and have your card ready. Ask the client to verify a PDF offline or prepare it for signing. Give the exact filename, such as `Contract.pdf`, without a folder path.
+
+Signatures have no visible stamp by default. If you ask for one, the client can suggest only the pages, position and width.
+
+> Prepare `Contract.pdf` for signing. Place a stamp near the bottom left of the last page, 40% of the page width.
+
+### Review an MCP signing request
+
+1. In **Review signing request** on the Mac, check the client name, each PDF page and the selected signer. Click **View details** to inspect the SHA-256 hashes of the PDF and signing certificate. You have five minutes to approve.
+2. If the client suggested a stamp, edit it directly in the preview. Change the pages, drag the stamp to move it or drag a corner to resize it. The preview uses your local picture settings and the standard signing reason unless you choose another. Turn off **Show stamp in PDF** to sign without it.
+3. Click **Reject** for an unexpected request. To sign, click **Approve signing** and follow the prompts in eSemnBun. If you selected **Phone**, confirm and enter your PIN on the phone.
+4. Look for `Contract-semnat-<job_id>.pdf` beside the original. Existing files stay intact. If the outcome is unclear, check the folder before requesting another signature.
+
+Only the requesting client can check the status or ask to cancel. The status stays `pending` until the outcome is final. Cancellation can’t undo signing already in progress.
+
+Only eSemnBun shows your signing method, device status and PIN status. MCP never returns your PIN or the PDF contents. The client may share filenames, hashes and results with its provider.
+
+Disconnect the client when finished. If you lose the token, choose **Revoke…** and add the client again. Changing the folder or choosing **Forget Folder…** turns off MCP and revokes all clients’ access.
+
+### Approve requests from the CLI
+
+Only the standalone edition offers this separate option. Under **Local automation → Command-line requests**, allow signing requests and configure the private approval directory in the [macOS CLI guide](./macos-cli/approval.md). Review the PDF, hash and identity in eSemnBun before approving. Check the result before requesting another signature.
 
 ## Browser settings and cleanup
 

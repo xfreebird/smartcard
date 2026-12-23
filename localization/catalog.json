@@ -13409,6 +13409,456 @@
     },
     {
       "platform": "apple",
+      "key": "automation_cli",
+      "translations": {
+        "ro": "Cereri din linia de comandă",
+        "en": "Command-line requests",
+        "ru": "Запросы из командной строки"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_manage",
+      "translations": {
+        "ro": "Gestionează MCP…",
+        "en": "Manage MCP…",
+        "ru": "Управление MCP…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_title",
+      "translations": {
+        "ro": "Server MCP local",
+        "en": "Local MCP server",
+        "ru": "Локальный сервер MCP"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_demo",
+      "translations": {
+        "ro": "Indisponibil în modul demonstrativ",
+        "en": "Unavailable in demo mode",
+        "ru": "Недоступен в деморежиме"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_running",
+      "translations": {
+        "ro": "Pornit",
+        "en": "Running",
+        "ru": "Работает"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_off",
+      "translations": {
+        "ro": "Oprit",
+        "en": "Off",
+        "ru": "Выкл."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_unavailable",
+      "translations": {
+        "ro": "Indisponibil",
+        "en": "Unavailable",
+        "ru": "Недоступен"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_enable",
+      "translations": {
+        "ro": "Activează MCP pe acest Mac",
+        "en": "Enable MCP on this Mac",
+        "ru": "Включить MCP на этом Mac"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_retry",
+      "translations": {
+        "ro": "Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.",
+        "en": "The server couldn’t start. Turn MCP off and back on to try again.",
+        "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_scope",
+      "translations": {
+        "ro": "Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash.",
+        "en": "You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.",
+        "ru": "Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_folder",
+      "translations": {
+        "ro": "Alege un dosar pentru PDF-uri",
+        "en": "Choose a folder for your PDFs",
+        "ru": "Выберите папку для PDF"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_folder_hint",
+      "translations": {
+        "ro": "Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse.",
+        "en": "Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.",
+        "ru": "Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_forget",
+      "translations": {
+        "ro": "Uită dosarul…",
+        "en": "Forget Folder…",
+        "ru": "Забыть папку…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_folder_error",
+      "translations": {
+        "ro": "Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.",
+        "en": "Can’t use this folder. Choose one where you can read and write files.",
+        "ru": "Не удалось использовать папку. Выберите папку с доступом для чтения и записи."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_forget_question",
+      "translations": {
+        "ro": "Uiți dosarul pentru PDF-uri?",
+        "en": "Forget the PDF folder?",
+        "ru": "Забыть папку для PDF?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_replace_question",
+      "translations": {
+        "ro": "Schimbi dosarul pentru PDF-uri?",
+        "en": "Change the PDF folder?",
+        "ru": "Сменить папку для PDF?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_forget_action",
+      "translations": {
+        "ro": "Uită dosarul",
+        "en": "Forget Folder",
+        "ru": "Забыть папку"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_replace_action",
+      "translations": {
+        "ro": "Schimbă dosarul",
+        "en": "Change Folder",
+        "ru": "Сменить папку"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_folder_warning",
+      "translations": {
+        "ro": "MCP se va opri și toți clienții vor pierde accesul. Fișierele tale rămân în dosar.",
+        "en": "This turns off MCP and revokes access for all clients. Your files stay in the folder.",
+        "ru": "MCP отключится, и все клиенты потеряют доступ. Ваши файлы останутся в папке."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_clients",
+      "translations": {
+        "ro": "Clienți",
+        "en": "Clients",
+        "ru": "Клиенты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_add_hint",
+      "translations": {
+        "ro": "Creează o configurație privată pentru Claude Code, Cursor sau Codex.",
+        "en": "Create a private configuration for Claude Code, Cursor or Codex.",
+        "ru": "Создайте личную конфигурацию для Claude Code, Cursor или Codex."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_add",
+      "translations": {
+        "ro": "Adaugă un client…",
+        "en": "Add Client…",
+        "ru": "Добавить клиент…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_limit",
+      "translations": {
+        "ro": "Ai 16 clienți. Revocă accesul unuia pentru a adăuga altul.",
+        "en": "You have 16 clients. Revoke one to add another.",
+        "ru": "Достигнут лимит в 16 клиентов. Отзовите доступ у одного из них, чтобы добавить ещё один."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_revoke",
+      "translations": {
+        "ro": "Revocă…",
+        "en": "Revoke…",
+        "ru": "Отозвать…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_revoke_client",
+      "translations": {
+        "ro": "Revocă accesul pentru %@",
+        "en": "Revoke access for %@",
+        "ru": "Отозвать доступ у клиента %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_revoke_question",
+      "translations": {
+        "ro": "Revoci accesul pentru „%@”?",
+        "en": "Revoke access for “%@”?",
+        "ru": "Отозвать доступ у клиента «%@»?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_revoke_action",
+      "translations": {
+        "ro": "Revocă",
+        "en": "Revoke",
+        "ru": "Отозвать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_add_title",
+      "translations": {
+        "ro": "Adaugă un client MCP",
+        "en": "Add an MCP client",
+        "ru": "Добавить клиент MCP"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_name",
+      "translations": {
+        "ro": "Numele clientului",
+        "en": "Client name",
+        "ru": "Имя клиента"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_format",
+      "translations": {
+        "ro": "Format",
+        "en": "Format",
+        "ru": "Формат"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_name_hint",
+      "translations": {
+        "ro": "Acest nume apare în cererile de semnare.",
+        "en": "This name appears on signing requests.",
+        "ru": "Это имя появится в запросах на подписание."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_invalid_name",
+      "translations": {
+        "ro": "Alege un nume unic, de cel mult 50 de caractere.",
+        "en": "Use a unique name of up to 50 characters.",
+        "ru": "Укажите уникальное имя до 50 символов."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_destination",
+      "translations": {
+        "ro": "Adaugă configurația %@ în acest fișier și păstrează setările existente.",
+        "en": "Merge the copied %@ into this file. Keep your existing settings.",
+        "ru": "Добавьте конфигурацию %@ в этот файл. Сохраните текущие настройки."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_secret",
+      "translations": {
+        "ro": "Configurația conține un token secret. O poți copia o singură dată. Nu o distribui. Clipboardul se golește după 60 de secunde.",
+        "en": "This copy contains a secret token. You can copy it only once. Keep it private and paste it within 60 seconds.",
+        "ru": "В конфигурации есть секретный токен. Её можно скопировать один раз. Никому её не передавайте и вставьте в течение 60 секунд."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_create_copy",
+      "translations": {
+        "ro": "Creează și copiază",
+        "en": "Create and Copy",
+        "ru": "Создать и скопировать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_copied",
+      "translations": {
+        "ro": "Configurație copiată",
+        "en": "Configuration copied",
+        "ru": "Конфигурация скопирована"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_paste_hint",
+      "translations": {
+        "ro": "Lipește configurația în 60 de secunde, înainte ca eSemnBun să o șteargă din clipboard.",
+        "en": "Paste within 60 seconds, before eSemnBun clears the configuration from your clipboard.",
+        "ru": "Вставьте конфигурацию в течение 60 секунд. Затем eSemnBun удалит её из буфера обмена."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_create_error",
+      "translations": {
+        "ro": "Nu s-a putut crea accesul pentru acest client.",
+        "en": "Couldn’t create a credential for this client.",
+        "ru": "Не удалось создать токен доступа для этого клиента."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_from",
+      "translations": {
+        "ro": "Cerere de la %@",
+        "en": "Request from %@",
+        "ru": "Запрос от %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_review",
+      "translations": {
+        "ro": "Copia semnată se va salva lângă original.",
+        "en": "The signed copy will be saved beside the original.",
+        "ru": "Подписанная копия сохранится рядом с оригиналом."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_sign_as",
+      "translations": {
+        "ro": "Semnezi ca %@",
+        "en": "Sign as %@",
+        "ru": "Подписать от имени %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_hashes",
+      "translations": {
+        "ro": "Detaliile fișierului și ale certificatului",
+        "en": "File and certificate details",
+        "ru": "Сведения о файле и сертификате"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_file_hash",
+      "translations": {
+        "ro": "SHA-256 al documentului",
+        "en": "Document SHA-256",
+        "ru": "SHA-256 документа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_cert_hash",
+      "translations": {
+        "ro": "SHA-256 al certificatului",
+        "en": "Certificate SHA-256",
+        "ru": "SHA-256 сертификата"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_review_title",
+      "translations": {
+        "ro": "Verifică cererea de semnare",
+        "en": "Review signing request",
+        "ru": "Проверьте запрос на подписание"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_pages",
+      "translations": {
+        "ro": "Pagina %lld din %lld",
+        "en": "Page %lld of %lld",
+        "ru": "Страница %lld из %lld"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_zoom_in",
+      "translations": {
+        "ro": "Mărește",
+        "en": "Zoom in",
+        "ru": "Увеличить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_zoom_out",
+      "translations": {
+        "ro": "Micșorează",
+        "en": "Zoom out",
+        "ru": "Уменьшить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_fit",
+      "translations": {
+        "ro": "Încadrează pagina",
+        "en": "Fit page",
+        "ru": "Страница целиком"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "automation_mcp_no_signer",
+      "translations": {
+        "ro": "Alege o metodă de semnare și asigură-te că ai cardul pregătit.",
+        "en": "Choose a signing method and make sure your card is ready.",
+        "ru": "Выберите способ подписания и убедитесь, что карта готова."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "discovery_search",
       "translations": {
         "ro": "Caută documente",

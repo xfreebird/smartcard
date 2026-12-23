@@ -33,3 +33,70 @@ output/native export. Signing credentials are not part of this source tree.
 
 The persistent native setting, disclaimer, hardware interlock, mock output behavior and validation
 are documented in [DEMO.md](DEMO.md).
+
+## Built-in MCP on macOS (unreleased)
+
+Both standalone and Mac App Store builds run [the MCP server](Apps/macOS/Automation/MCP)
+inside the app. It is off by default and inactive in Demo mode. The [Mac setup guide](../website/docs/platforms/macos/automation.md#approve-a-local-automation-request)
+covers folder selection and per-client configuration. The [stdio CLI](../spec/mcp.md) and its
+standalone-only Mac approval directory are independent. The app server has no unattended signing mode.
+
+While eSemnBun is running and MCP is enabled, a local client sends one JSON-RPC message per
+HTTP POST to `http://127.0.0.1:18481/mcp`. Send `Content-Type: application/json`, `Content-Length`
+and `Authorization: Bearer <token>` on each request. The listener rejects browser `Origin` headers.
+The app copies the static token once in a Claude Code, Cursor or Codex configuration and stores
+only its hash with the named client. Revoke individual clients in Settings. Replacing or forgetting
+the folder revokes every token.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `verify_pdf` | `filename` | Offline signature status, count and input SHA-256 |
+| `prepare_signing` | `filename`, optional `stamp` | A `job_id` for review of the captured PDF in eSemnBun |
+| `get_job` | `job_id` | State and hashes, plus `output_filename` on completion |
+| `cancel_job` | `job_id` | Cancels a pending request and returns its state |
+
+All clients share the chosen folder. Use the exact filename of a regular, visible PDF directly
+in that folder, up to 32 MiB. Only the requesting client can query or cancel its jobs. Approval
+expires after five minutes. Until the outcome is final, both polling and cancellation
+return `pending`. Final states are `completed`, `cancelled`, `expired` and `failed`.
+The signing method, device state, PIN status and specific signing errors are local to
+eSemnBun. A failure to confirm signing gives `SIGNING_NOT_CONFIRMED`. If a signature
+was obtained but the file could not be written, the result is `SIGNED_OUTPUT_NOT_SAVED`.
+Neither result is a reason to retry automatically. Signing requires review on the Mac and authorization with the selected
+card or paired phone. Cancellation cannot undo signing already in progress. Check uncertain
+outcomes before retrying.
+
+The app writes `<stem>-semnat-<job_id>.pdf` beside the original without overwriting existing
+files. Long names use `document` as the stem. MCP returns metadata only. PINs and PDF bytes
+stay out of the protocol.
+
+### Suggest a visible stamp
+
+Omit `stamp` from `prepare_signing` for the default request without a visible stamp.
+Use `"stamp": {}` to suggest the default position on the last page. These example
+arguments suggest the same stamp on pages 1, 3, 4 and 5, moved to the right on page 3.
+
+```json
+{
+  "filename": "Contract.pdf",
+  "stamp": {
+    "pages": "1,3-5",
+    "placements": [{"page": 3, "x": 0.54, "y": 0.72, "width": 0.40}]
+  }
+}
+```
+
+- `pages` accepts `"last"` (default), `"all"` or a string of up to 64 comma-separated, one-based
+  page numbers or ranges (1,024 UTF-8 bytes). Select up to 512 pages, including for `"all"`.
+  Pages must exist and cannot repeat or overlap.
+- Measure `x` and `y` from the displayed page’s top left as fractions of its width and height.
+  The defaults are `x = 0.06`, `y = 0.72` and `width = 0.40` of the page width. Use
+  `0.10 ≤ width ≤ 1`, `x ≥ 0`, `x + width ≤ 1` and `0 ≤ y < 1`. The app calculates height
+  for each page and shifts the stamp up if needed.
+- The optional `placements` array accepts up to 64 overrides, one per selected page at most.
+  Each entry requires exactly `page` (a one-based integer), `x`, `y` and `width`.
+
+The client can suggest only pages, position and width. The Mac review window shows an
+editable preview with local artwork preferences and the standard signing reason. The signer
+can choose another reason, change the placement or turn off **Show stamp in PDF** before approving.
+MCP never discloses the signing method.

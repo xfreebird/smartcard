@@ -10,7 +10,7 @@ The public entry point is the website's `/docs/platforms/` route, available in E
 - Use only fictional identities, filenames and sample documents. Debug capture mode must isolate hardware and hide the demo banner; ordinary app demo mode remains labelled.
 - Record provenance, binary identity, locale, device form and capture limitations in each platform evidence manifest. A mock successful screen does not establish physical-card signing, saved-credential access or system-service behavior.
 - Terminal examples are instructional illustrations, labelled in adjacent prose, with copyable commands. Do not imply they show an operation that was not exercised. Never include PIN values in a command, screenshot, guide or log.
-- Document current platform and distribution differences explicitly. In particular, Windows normal CLI coverage differs from Windows MCP; desktop approval UI is available in standalone macOS, Windows and Linux builds; the Mac App Store edition retains its separate CLI fallback; Android currently offers no saved-PIN save control.
+- Document current platform and distribution differences explicitly. Windows CLI coverage differs from Windows MCP. The separate CLI approval directory is available in standalone macOS, Windows and Linux builds. Both standalone and Mac App Store builds include the unreleased, opt-in MCP server with in-app approval. Keep the [Mac app setup](content/en/macos.md#approve-a-local-automation-request) separate from the [CLI guide](content/en/macos-cli.md). Android currently offers no saved-PIN save control.
 
 ## Refresh and validation
 

@@ -225,15 +225,36 @@ Indexarea Spotlight este opțională și limitată; un fișier scris lângă sur
 
 ## Aprobă o cerere locală de automatizare
 
-Ediția macOS independentă oferă un broker de aprobare în prim-plan. Ediția App Store nu include acest broker.
+### Conectează un client la serverul MCP integrat
 
-1. În **Configurări → General → Automatizare locală**, activează **Permite cereri de semnare de la clienți locali** numai pentru un client pe care dorești să-l folosești.
-2. Instalează/configurează [instrumentele CLI/MCP macOS](./macos-cli.md), alege explicit directoarele de intrare de încredere și configurează directorul privat de aprobare descris acolo.
-3. Cere clientului să pregătească un PDF. Verifică previzualizarea nativă, numele/amprenta fișierului și cardul selectat în eSemnBun. Aprobă numai documentul dorit sau anulează.
-4. Completează pasul PIN protejat. Clientul urmărește operațiunea și preia rezultatul final. Un rezultat în așteptare/necunoscut nu autorizează o nouă semnare.
-5. Dezactivează Automatizarea locală la final pentru a respinge cererile în așteptare.
+**Funcție încă nelansată.** Opțiunea există în versiunile de dezvoltare pentru ediția independentă și cea pentru Mac App Store. Este dezactivată implicit și funcționează doar cât timp eSemnBun rulează cu modul demonstrativ oprit. Nu ai nevoie de CLI.
 
-Comutatorul este vizibil în captura General de mai sus. Capturile nu ilustrează o semnătură reală prin broker sau preluarea nesupravegheată a acreditărilor. MCP nesupravegheat este o politică CLI separată și explicită, nu ocolirea ferestrei de aprobare.
+1. Deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Apasă **Alege un dosar…** și selectează un dosar separat. Toți clienții folosesc acest dosar. Pune PDF-urile direct în el, de cel mult 32 MiB fiecare.
+2. Selectează **Activează MCP pe acest Mac**. Așteaptă să apară **Pornit** înainte de a conecta un client.
+3. Apasă **Adaugă un client…**. La **Format**, alege Claude Code, Cursor sau Codex. În câmpul **Numele clientului**, păstrează numele sugerat sau introdu un nume unic pe care îl vei recunoaște în cererile de semnare.
+4. Deschide fișierul privat de configurare indicat în fereastră. Apasă **Creează și copiază** și adaugă setările în acel fișier în cel mult 60 de secunde. Aplicația copiază tokenul secret o singură dată, apoi îl șterge din clipboard. Nu îl trimite în conversații și nu îl salva în fișiere partajate.
+5. Pentru semnare, alege în eSemnBun cititorul de carduri sau telefonul asociat și pregătește cardul. Cere clientului să verifice un PDF offline sau să-l pregătească pentru semnare. Indică numele exact, de exemplu `Contract.pdf`, fără calea către dosar.
+
+Implicit, semnătura nu are ștampilă vizibilă. Dacă ceri una, clientul poate propune doar paginile, poziția și lățimea ștampilei.
+
+> Pregătește `Contract.pdf` pentru semnare. Pune ștampila în stânga jos pe ultima pagină, astfel încât să ocupe 40% din lățimea paginii.
+
+### Verifică o cerere de semnare prin MCP
+
+1. În fereastra **Verifică cererea de semnare** de pe Mac, verifică numele clientului, fiecare pagină a PDF-ului și identitatea semnatarului. Apasă **Vezi detaliile** pentru a consulta amprentele SHA-256 ale PDF-ului și certificatului de semnare. Ai cinci minute pentru aprobare.
+2. Dacă clientul a propus o ștampilă, o poți modifica direct în previzualizare. Schimbă paginile, trage ștampila pentru a o muta sau trage de un colț pentru a o redimensiona. Aplicația folosește imaginea aleasă pe Mac și motivul standard de semnare, dacă nu alegi alt motiv. Dezactivează **Arată ștampila în PDF** pentru a semna fără ea.
+3. Apasă **Respinge** dacă nu aștepți cererea. Pentru a semna, apasă **Aprobă semnarea** și urmează instrucțiunile din eSemnBun. Dacă ai ales **Telefon**, confirmă și introdu PIN-ul pe telefon.
+4. Caută copia `Contract-semnat-<job_id>.pdf` lângă original. Fișierele existente rămân intacte. Dacă rezultatul nu este clar, verifică dosarul înainte de a cere o nouă semnătură.
+
+Doar clientul care a trimis cererea îi poate verifica starea sau poate solicita anularea. Starea rămâne `pending` până la rezultatul final. Anularea nu poate opri o semnare deja începută.
+
+Metoda de semnare, starea dispozitivului și cea a PIN-ului rămân în eSemnBun. MCP nu transmite clientului PIN-ul sau conținutul PDF-ului. Clientul poate transmite furnizorului său numele fișierelor, valorile hash și rezultatele.
+
+Deconectează clientul când termini. Dacă pierzi tokenul, apasă **Revocă…** și adaugă din nou clientul. Dacă schimbi dosarul sau alegi **Uită dosarul…**, MCP se oprește și toți clienții pierd accesul.
+
+### Aprobă cereri din linia de comandă
+
+Doar ediția independentă oferă această opțiune separată. În **Automatizare locală → Cereri din linia de comandă**, permite cererile de semnare și configurează dosarul privat de aprobare conform [ghidului CLI pentru macOS](./macos-cli/approval.md). Înainte de aprobare, verifică PDF-ul, amprenta și identitatea în eSemnBun. Verifică rezultatul înainte de a cere o nouă semnătură.
 
 ## Configurările browserului și curățarea datelor
 

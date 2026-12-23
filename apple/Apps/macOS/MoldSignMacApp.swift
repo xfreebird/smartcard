@@ -92,6 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     #endif
     private let authPanel = AuthPanelController()
 
+    func applicationWillTerminate(_ notification: Notification) {
+        MacMCPService.shared.stop()
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Participate in the launcher's foreground handoff before the onboarding window opens.
         if WindowPresentation.shared.presentsMainWindowAtLaunch {
@@ -104,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         authPanel.attach(model)
         model.presentInsertedCard = { [weak self] in self?.readerWindowRequested = true }
         model.start()
+        MacMCPService.shared.start(model: model)
         ESemnBunShortcuts.updateAppShortcutParameters()
         DocumentDiscovery.refresh()
         #if !APP_STORE

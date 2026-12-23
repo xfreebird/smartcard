@@ -1535,6 +1535,9 @@ final class AppModel {
         lockIdentityDetails()
         #endif
         demoMode = enabled
+        #if os(macOS)
+        MacMCPService.shared.refresh()
+        #endif
         #if os(macOS) && APP_STORE
         ReaderActivationService.publishDemoMode(enabled)
         #endif
@@ -1936,7 +1939,7 @@ final class AppModel {
         await context.signer.endBatch()
     }
 
-    #if os(macOS) && !APP_STORE
+    #if os(macOS)
     enum AgentSigningError: Error {
         case busy, noCard, cancelled
         /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
@@ -1946,8 +1949,9 @@ final class AppModel {
     /// A separate foreground approval is mandatory even when a PIN is saved. The exact
     /// bytes and certificate are frozen before approval; no request can reuse this decision.
     func signAgentPDF(_ pdf: Data, name: String,
-                      approve: (SigningService.CertificateSummary) async -> Bool,
-                      stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
+                      approve: (SigningService.CertificateSummary) async -> MacAgentDecision,
+                      stillAuthorized: () -> Bool, trackPIN: ((() -> Void)?) -> Void,
+                      willSign: () -> Void) async throws -> Data {
         guard !demoMode, !signing, !readingIdentityDocument, !batchRunner.isRunning, !obtainingPIN,
               consentRequest == nil, bridgeStampRequest == nil else { throw AgentSigningError.busy }
         if usesPhone {
@@ -1967,17 +1971,26 @@ final class AppModel {
             if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
             recomputeStatus()
         }
-        guard stillAuthorized(), await approve(cert), stillAuthorized() else { throw AgentSigningError.cancelled }
-        guard let entry = await obtainPIN(certID: cert.sha1Hex, holder: cert.holder,
-                                         allowRemember: false, documentNames: [name]),
-              stillAuthorized() else { throw AgentSigningError.cancelled }
+        guard stillAuthorized(), case .approved(let stamp) = await approve(cert), stillAuthorized() else {
+            throw AgentSigningError.cancelled
+        }
+        // Cancellation belongs to this acquisition only. It dismisses either the
+        // manual decision or Keychain authentication, never another caller's PIN.
+        let acquisition = Task {
+            await self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder,
+                                 allowRemember: false, documentNames: [name])
+        }
+        trackPIN { acquisition.cancel() }
+        let entry = await acquisition.value
+        trackPIN(nil)
+        guard let entry, stillAuthorized() else { throw AgentSigningError.cancelled }
         let service = service
         let digest = cert.der.sha256().hexString
         willSign()
         do {
             let signed = try await Task.detached {
                 try service.signPDF(pdf, pin: entry.pin, reader: card.reader,
-                                    expectedCertificateSHA1: cert.sha1Hex,
+                                    expectedCertificateSHA1: cert.sha1Hex, appearance: stamp,
                                     expectedCertificateSHA256: digest)
             }.value
             rememberCard(cert)
@@ -1993,7 +2006,7 @@ final class AppModel {
     /// here. `willSign` is reported once the phone's owner approved. Until then the request is withdrawn from
     /// the phone as soon as the job stops being authorized; after that its outcome is kept.
     private func signAgentPDFWithPhone(_ pdf: Data, name: String,
-                                       approve: (SigningService.CertificateSummary) async -> Bool,
+                                       approve: (SigningService.CertificateSummary) async -> MacAgentDecision,
                                        stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
         // The card the phone announced, or the one it had when it was last here.
         guard let cert = phoneSigner.certificate else { throw AgentSigningError.noCard }
@@ -2002,9 +2015,12 @@ final class AppModel {
             signing = false
             currentStep = nil
             phoneSigner.report(nil)
+            if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
             recomputeStatus()
         }
-        guard stillAuthorized(), await approve(cert), stillAuthorized() else { throw AgentSigningError.cancelled }
+        guard stillAuthorized(), case .approved(let stamp) = await approve(cert), stillAuthorized() else {
+            throw AgentSigningError.cancelled
+        }
         // The phone may have gone, or announced another card, while the document was reviewed.
         guard let session = phoneSigner.liveSession else { throw AgentSigningError.noCard }
         guard phoneSigner.certificate?.der == cert.der else { throw CardError.cardChanged }
@@ -2013,7 +2029,7 @@ final class AppModel {
         let batch = PhoneSignerBatch(documents: [name])
         let operation = Task.detached { () throws -> Data in
             defer { watch.finish() }
-            return try service.signPDF(pdf, certificateDER: cert.der) { digestInfo in
+            return try service.signPDF(pdf, certificateDER: cert.der, appearance: stamp) { digestInfo in
                 let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
                     watch.reached(stage)
                     Task { @MainActor in phone.report(stage) }

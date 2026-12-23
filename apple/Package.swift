@@ -7,6 +7,9 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v17)],
     dependencies: [.package(path: "../swift/MoldSignKit")],
     targets: [
+        .target(name: "MacMCPKit", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
+                path: "Apps/macOS/Automation/MCP"),
+        .testTarget(name: "MacMCPTests", dependencies: ["MacMCPKit"], path: "Tests/MacMCPTests"),
         // Compiles reusable UI without access to the signing core or application models.
         .target(name: "DesignSystem", path: "Apps/Shared/DesignSystem"),
         .target(name: "VerificationPolicies", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],

@@ -449,6 +449,56 @@ enum L10n {
         case automation_reject
         case automation_approve_details
         case automation_approve_phone
+        case automation_cli
+        case automation_mcp_manage
+        case automation_mcp_title
+        case automation_mcp_demo
+        case automation_mcp_running
+        case automation_mcp_off
+        case automation_mcp_unavailable
+        case automation_mcp_enable
+        case automation_mcp_retry
+        case automation_mcp_scope
+        case automation_mcp_folder
+        case automation_mcp_folder_hint
+        case automation_mcp_forget
+        case automation_mcp_folder_error
+        case automation_mcp_forget_question
+        case automation_mcp_replace_question
+        case automation_mcp_forget_action
+        case automation_mcp_replace_action
+        case automation_mcp_folder_warning
+        case automation_mcp_clients
+        case automation_mcp_add_hint
+        case automation_mcp_add
+        case automation_mcp_limit
+        case automation_mcp_revoke
+        case automation_mcp_revoke_client
+        case automation_mcp_revoke_question
+        case automation_mcp_revoke_action
+        case automation_mcp_add_title
+        case automation_mcp_name
+        case automation_mcp_format
+        case automation_mcp_name_hint
+        case automation_mcp_invalid_name
+        case automation_mcp_destination
+        case automation_mcp_secret
+        case automation_mcp_create_copy
+        case automation_mcp_copied
+        case automation_mcp_paste_hint
+        case automation_mcp_create_error
+        case automation_mcp_from
+        case automation_mcp_review
+        case automation_mcp_sign_as
+        case automation_mcp_hashes
+        case automation_mcp_file_hash
+        case automation_mcp_cert_hash
+        case automation_mcp_review_title
+        case automation_mcp_pages
+        case automation_mcp_zoom_in
+        case automation_mcp_zoom_out
+        case automation_mcp_fit
+        case automation_mcp_no_signer
         case discovery_search
         case about_legal_title
         case about_terms

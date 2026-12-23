@@ -1,7 +1,6 @@
 #if !APP_STORE
 import AppKit
 import SwiftUI
-import PDFKit
 import MoldSignKit
 import Darwin
 
@@ -14,21 +13,19 @@ final class AgentApprovalBroker {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/eSemnBun/AgentBroker", isDirectory: true)
     }
-    private let model: AppModel
     private var timer: Timer?
     private var activeID: UUID?
     private var deadline = Date.distantPast
     private var cancelled = false
     private var signingStarted = false
-    private var approvalWindow: NSWindow?
-    private var approvalAlert: NSAlert?
+    private let review: MacAgentApproval
     private var seen = Set<UUID>()
     private var requestCursor = ""
     private var cleanupCursor = ""
     private var nextCleanup = Date.distantPast
     private let retention: TimeInterval = 24 * 60 * 60
     private let maximumBytes = 32 * 1024 * 1024
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel) { review = MacAgentApproval(model: model) }
 
     func start() {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -180,16 +177,13 @@ final class AgentApprovalBroker {
     private func cancelPendingApproval() {
         cancelled = true
         guard !signingStarted else { return } // A card operation cannot be undone; preserve its actual outcome.
-        if let sheet = approvalAlert?.window, sheet.sheetParent != nil { NSApp.endSheet(sheet, returnCode: NSApplication.ModalResponse.alertSecondButtonReturn.rawValue) }
-        model.cancelPIN()
+        review.cancel()
     }
 
     private func process(_ id: UUID, pdf: Data, name: String, hash: String) async {
-        defer { activeID = nil; approvalWindow?.close(); approvalWindow = nil; approvalAlert = nil }
+        defer { activeID = nil }
         do {
-            let output = try await model.signAgentPDF(pdf, name: name, approve: { certificate in
-                await self.approve(pdf: pdf, name: name, hash: hash, certificate: certificate)
-            }, stillAuthorized: {
+            let output = try await review.sign(pdf: pdf, name: name, hash: hash, authorized: {
                 guard self.enabled, !self.cancelled, Date() < self.deadline else { return false }
                 return true
             }, willSign: {
@@ -198,45 +192,10 @@ final class AgentApprovalBroker {
             })
             respond(id, state: "completed", hash: hash, output: output)
         } catch {
-            let code: String
-            switch error {
-            case AppModel.AgentSigningError.cancelled: code = Date() > deadline ? "EXPIRED" : "USER_CANCELLED"
-            case AppModel.AgentSigningError.busy: code = "BUSY"
-            case AppModel.AgentSigningError.noCard: code = "NO_CARD"
-            case AppModel.AgentSigningError.phone(let answer): code = answer
-            case CardError.cardChanged: code = "CARD_CHANGED"
-            case CardError.wrongPIN: code = "PIN_INCORRECT"
-            case CardError.pinBlocked: code = "PIN_BLOCKED"
-            default: code = signingStarted ? "OUTCOME_UNKNOWN" : "INVALID_ARGUMENT"
-            }
+            let code = Date() >= deadline && !signingStarted ? "EXPIRED" :
+                MacAgentApproval.errorCode(error, started: signingStarted)
             respond(id, state: code == "EXPIRED" ? "expired" : code == "USER_CANCELLED" ? "cancelled" : "failed", hash: hash, error: code)
         }
-    }
-
-    private func approve(pdf: Data, name: String, hash: String, certificate: SigningService.CertificateSummary) async -> Bool {
-        guard !cancelled, enabled, Date() < deadline, let document = PDFDocument(data: pdf) else { return false }
-        let preview = PDFView(frame: NSRect(x: 0, y: 0, width: 560, height: 340))
-        preview.document = document; preview.autoScales = true
-        let window = NSWindow(contentRect: preview.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = name; window.center()
-        window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
-        approvalWindow = window
-        let alert = NSAlert()
-        // Preview belongs inside the sheet so its scrolling remains interactive during review.
-        alert.accessoryView = preview
-        alert.messageText = L10n.text(.automation_approve_title)
-        alert.informativeText = L10n.text(.automation_approve_details, name, certificate.holder, hash, certificate.der.sha256().hexString)
-        // "Phone" is chosen: say where the second confirmation and the PIN are asked.
-        if model.cardIsOnPhone, let phone = model.phoneSigner.phone?.name {
-            alert.informativeText += "\n\n" + L10n.text(.automation_approve_phone, phone)
-        }
-        alert.addButton(withTitle: L10n.text(.automation_approve)); alert.addButton(withTitle: L10n.text(.automation_reject))
-        // Reject is the safe default; pressing Return must not authorize an unsolicited job.
-        alert.buttons[0].keyEquivalent = ""; alert.buttons[1].keyEquivalent = "\r"
-        approvalAlert = alert
-        let result = await alert.beginSheetModal(for: window)
-        window.close(); approvalWindow = nil; approvalAlert = nil
-        return result == .alertFirstButtonReturn && !cancelled && enabled && Date() < deadline
     }
 
     private struct Request: Decodable { let schemaVersion: Int; let operation: String; let jobId: UUID; let name: String; let pdf: String }

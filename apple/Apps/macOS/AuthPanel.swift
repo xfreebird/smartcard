@@ -40,6 +40,8 @@ final class AuthPanelController: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if model?.bridgeStampRequest != nil { model?.answerBridgeStamp(.cancel); hide(); return false }
+        if model?.consentRequest != nil { model?.answerConsent(approved: false, trust: false); hide(); return false }
+        if model?.pinRequest != nil { model?.cancelPIN(); hide(); return false }
         return true
     }
 

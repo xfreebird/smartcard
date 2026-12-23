@@ -4,10 +4,15 @@ import MoldSignKit
 
 /// Reads a private in-memory copy; never writes or flattens the source PDF.
 struct PDFStampEditor: View {
-    let url: URL
+    private enum Source {
+        case file(URL, save: (PDFStampPlacement?) -> Void)
+        #if os(macOS)
+        case review(Data, filename: String, changed: (Bool, PDFStampPlacement?) -> Void)
+        #endif
+    }
+    private let source: Source
     let initial: PDFStampPlacement?
     let holder: String
-    let save: (PDFStampPlacement?) -> Void
     var onCancel: (() -> Void)? = nil
     var requester: String? = nil
     var onBatch: ((PDFStampPlacement?) -> Void)? = nil
@@ -28,6 +33,30 @@ struct PDFStampEditor: View {
     /// The stamp as the signing code draws it; nil until drawn, or when the picture cannot be used.
     @State private var artwork: Image?
     @State private var showsLook = false
+
+    init(url: URL, initial: PDFStampPlacement?, holder: String, save: @escaping (PDFStampPlacement?) -> Void,
+         onCancel: (() -> Void)? = nil, requester: String? = nil, onBatch: ((PDFStampPlacement?) -> Void)? = nil) {
+        source = .file(url, save: save)
+        self.initial = initial
+        self.holder = holder
+        self.onCancel = onCancel
+        self.requester = requester
+        self.onBatch = onBatch
+    }
+
+    #if os(macOS)
+    @State private var reviewImage: Image?
+    @State private var renderedKey: String?
+    @State private var zoom: CGFloat = 1
+
+    init(reviewData: Data, filename: String, initial: PDFStampPlacement, holder: String,
+         onReviewChange: @escaping (Bool, PDFStampPlacement?) -> Void) {
+        source = .review(reviewData, filename: filename, changed: onReviewChange)
+        self.initial = initial
+        self.holder = holder
+        _editing = State(initialValue: StampEditing(initial))
+    }
+    #endif
 
     private var placement: PDFStampPlacement {
         get { editing.placement }
@@ -69,7 +98,13 @@ struct PDFStampEditor: View {
 
     /// The page whose place every page takes when they share one again: the page worked on, or the first
     /// page of the list when that one is not in it.
-    private var pageWorkedOn: Int { editing.pageWorkedOn(listed: listsPages ? chosenPages : nil) }
+    private var pageWorkedOn: Int {
+        #if os(macOS)
+        // Reviewing a page never moves a stamp. An explicit request to share its place does.
+        if case .review = source, let visiblePage, shows(visiblePage) { return visiblePage }
+        #endif
+        return editing.pageWorkedOn(listed: listsPages ? chosenPages : nil)
+    }
 
     private func shows(_ index: Int) -> Bool {
         if placement.allPages { return true }
@@ -97,6 +132,7 @@ struct PDFStampEditor: View {
     private var canSave: Bool { !enabled || (document != nil && (!listsPages || chosenPages != nil)) }
 
     private func finish() {
+        guard case .file(_, let save) = source else { return }
         answered = true
         var value: PDFStampPlacement?
         if enabled {
@@ -126,7 +162,15 @@ struct PDFStampEditor: View {
     var body: some View {
         Group {
         #if os(macOS)
-            desktopEditor
+            switch source {
+            case .file(let url, _): desktopEditor(url: url)
+            case .review(let data, let filename, let changed):
+                reviewEditor(filename: filename)
+                    .onChange(of: reviewState, initial: true) { _, state in
+                        changed(state.ready, state.ready && enabled ? editing.saved(listed: listsPages ? chosenPages : nil) : nil)
+                    }
+                    .task { await loadReview(data) }
+            }
         #else
         NavigationStack {
             VStack(spacing: 0) {
@@ -250,9 +294,13 @@ struct PDFStampEditor: View {
             let bitmap = await Task.detached(priority: .userInitiated) { StampPreview.bitmap(current, holder: name) }.value
             guard !Task.isCancelled else { return }
             artwork = bitmap.map { Image(decorative: $0.image, scale: 4) }
+            #if os(macOS)
+            if case .review = source { renderedKey = StampPreview.key(current, holder: name) }
+            #endif
         }
         .onDisappear { if !answered { onCancel?() } }
         .task {
+            guard case .file(let url, _) = source else { return }
             if let initial {
                 editing = StampEditing(initial)
                 if !initial.allPages, !initial.otherPages.isEmpty {
@@ -264,8 +312,7 @@ struct PDFStampEditor: View {
                 StampPreferences.apply(to: &fresh)
                 placement = fresh
             }
-            let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
-            placement.language = PDFStampLanguage(localeIdentifier: preference == "system" ? (Locale.preferredLanguages.first ?? "ro") : preference)
+            placement.language = editorLanguage
             visiblePage = placement.page
             enabled = true
             let scoped = url.startAccessingSecurityScopedResource()
@@ -283,8 +330,237 @@ struct PDFStampEditor: View {
         }
     }
 
+    private var editorLanguage: PDFStampLanguage {
+        let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
+        return PDFStampLanguage(localeIdentifier: preference == "system" ? (Locale.preferredLanguages.first ?? "ro") : preference)
+    }
+
     #if os(macOS)
-    private var desktopEditor: some View {
+    /// The request owns its bytes and decision. Neither a pending drawing nor an invalid list can
+    /// leave the previous placement approved. An explicit "off" still requires a readable preview.
+    private struct ReviewState: Equatable {
+        let ready: Bool
+        let enabled: Bool
+        let editing: StampEditing
+        let chosen: Bool
+        let pagesText: String
+    }
+
+    private var currentArtwork: Bool { renderedKey == StampPreview.key(placement, holder: holder) }
+
+    private var reviewState: ReviewState {
+        let readable = document != nil && error == nil && reviewImage != nil
+        let ready = readable && (!enabled || (canSave && currentArtwork && artwork != nil))
+        return ReviewState(ready: ready, enabled: enabled, editing: editing, chosen: chosen, pagesText: pagesText)
+    }
+
+    private static func displayedSize(_ page: PDFPage) -> CGSize {
+        let size = page.bounds(for: .cropBox).size
+        return page.rotation % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
+    }
+
+    /// Reject discrepancies rather than moving a proposed signature onto a different page.
+    private func loadReview(_ data: Data) async {
+        guard let initial else { return }
+        let (sizes, bound) = await Task.detached(priority: .userInitiated) {
+            (PDFStampDocument.pageSizes(data), initial.bound(to: data))
+        }.value
+        guard !Task.isCancelled else { return }
+        guard let sizes, !sizes.isEmpty, let pdf = PDFDocument(data: data), !pdf.isLocked,
+              sizes.count == pdf.pageCount, initial.documentSHA256 == nil || initial.documentSHA256 == bound.documentSHA256,
+              sizes.indices.contains(initial.page), initial.otherPages.allSatisfy(sizes.indices.contains),
+              Self.fitsPage(initial.place),
+              initial.pagePlaces.allSatisfy({ sizes.indices.contains($0.key) && Self.fitsPage($0.value) }) else {
+            error = L10n.text(.stamp_unavailable)
+            return
+        }
+        for (index, expected) in sizes.enumerated() {
+            if index.isMultiple(of: 32) { await Task.yield() }
+            guard !Task.isCancelled else { return }
+            guard let page = pdf.page(at: index), page.rotation.isMultiple(of: 90),
+                  Self.matches(Self.displayedSize(page), expected) else {
+                error = L10n.text(.stamp_unavailable)
+                return
+            }
+        }
+        editing = StampEditing(bound)
+        placement.language = editorLanguage
+        placement.preservesArtworkAspectRatio = true
+        chosen = !bound.allPages && !bound.otherPages.isEmpty
+        if chosen { pagesText = PDFStampPages.text(bound.stampedPages(pageCount: sizes.count)) }
+        document = pdf
+        showReviewPage(bound.page)
+    }
+
+    private static func fitsPage(_ box: PDFStampRect) -> Bool {
+        box.x >= 0 && box.y >= 0 && box.width > 0 && box.height > 0 &&
+            box.x + box.width <= 1.000001 && box.y + box.height <= 1.000001
+    }
+
+    private static func matches(_ size: CGSize, _ expected: (width: Double, height: Double)) -> Bool {
+        func matches(_ value: Double, _ target: Double) -> Bool {
+            value.isFinite && target.isFinite && value > 0 && target > 0 &&
+                abs(value - target) <= min(0.01, target * 0.0001)
+        }
+        return matches(size.width, expected.width) && matches(size.height, expected.height)
+            && bitmapSize(size) != nil
+    }
+
+    private static func bitmapSize(_ size: CGSize) -> CGSize? {
+        let scale = 2048 / max(size.width, size.height)
+        let target = CGSize(width: size.width * scale, height: size.height * scale)
+        guard scale.isFinite, target.width >= 1, target.height >= 1 else { return nil }
+        return target
+    }
+
+    /// Keep one bounded page bitmap. Changing position or resizing the window only redraws the overlay.
+    private func showReviewPage(_ index: Int) {
+        guard let page = document?.page(at: index), let target = Self.bitmapSize(Self.displayedSize(page)) else {
+            error = L10n.text(.stamp_unavailable)
+            return
+        }
+        let image = page.thumbnail(of: target, for: .cropBox)
+        guard image.isValid else { error = L10n.text(.stamp_unavailable); return }
+        reviewImage = Image(nsImage: image)
+        visiblePage = index
+    }
+
+    @ViewBuilder private func reviewEditor(filename: String) -> some View {
+        if let error {
+            Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let document, let index = visiblePage, let image = reviewImage, let page = document.page(at: index) {
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    GeometryReader { proxy in
+                        let size = Self.displayedSize(page)
+                        let fit = min(max(1, proxy.size.width - 32) / size.width,
+                                      max(1, proxy.size.height - 32) / size.height)
+                        ScrollView([.horizontal, .vertical]) {
+                            preview(page, pageIndex: index, image: image)
+                                .frame(width: size.width * fit * zoom, height: size.height * fit * zoom)
+                                .background(.white).shadow(color: .black.opacity(0.14), radius: 4, y: 1)
+                                .padding(16)
+                                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+                        }
+                        .defaultScrollAnchor(.center)
+                        .id(index)
+                        .accessibilityLabel(filename)
+                    }.background(.quaternary.opacity(0.55))
+                    Divider()
+                    reviewNavigation(index: index)
+                }
+                Divider()
+                reviewInspector.frame(width: 360)
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func reviewNavigation(index: Int) -> some View {
+        HStack(spacing: 10) {
+            if pageCount > 1 {
+                control(.stamp_previous_page, "chevron.left", "previous") { showReviewPage(index - 1) }
+                    .disabled(index == 0)
+            }
+            Text(L10n.text(.automation_mcp_pages, Int64(index + 1), Int64(pageCount))).monospacedDigit()
+            if pageCount > 1 {
+                control(.stamp_next_page, "chevron.right", "next") { showReviewPage(index + 1) }
+                    .disabled(index + 1 >= pageCount)
+            }
+            if enabled && shows(index) {
+                Image(systemName: "seal").foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(L10n.text(.stamp_title))
+            }
+            Spacer()
+            control(.automation_mcp_zoom_out, "minus.magnifyingglass", "zoomOut") { zoom = max(0.5, zoom / 1.25) }
+                .disabled(zoom <= 0.5)
+            control(.automation_mcp_zoom_in, "plus.magnifyingglass", "zoomIn") { zoom = min(4, zoom * 1.25) }
+                .disabled(zoom >= 4)
+            control(.automation_mcp_fit, "arrow.up.left.and.arrow.down.right", "fit") { zoom = 1 }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 7)
+    }
+
+    private func control(_ key: L10n.Key, _ symbol: String, _ id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 22, height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless).accessibilityLabel(L10n.text(key)).help(L10n.text(key))
+        .accessibilityIdentifier("mcp.review.\(id)")
+    }
+
+    private var reviewInspector: some View {
+        Form {
+            Toggle(L10n.text(.stamp_visible), isOn: $enabled)
+                .toggleStyle(.switch).accessibilityIdentifier("stamp.visible")
+            if enabled {
+                Section {
+                    desktopScope
+                    if !placement.allPages && !chosen && visiblePage != placement.page {
+                        Button { showReviewPage(placement.page) } label: {
+                            Label("\(L10n.text(.stamp_page_label)) \(placement.page + 1)", systemImage: "arrow.uturn.backward")
+                        }
+                    }
+                } footer: {
+                    Text(moveHint)
+                }
+                Section {
+                    SignatureReasonPicker(reason: Binding(get: { placement.reason ?? .standard }, set: { placement.reason = $0 }))
+                    // Only local, in-memory choices. No file picker, saved-image edits or preference writes.
+                    Picker(L10n.text(.stamp_picture), selection: Binding(get: {
+                        switch placement.emblem {
+                        case .coatOfArms: return 0
+                        case .none: return 1
+                        default: return 2
+                        }
+                    }, set: { value in
+                        if value == 0 { placement.emblem = .coatOfArms }
+                        else if value == 1 { placement.emblem = .none }
+                        else if let initial { placement.emblem = initial.emblem }
+                    })) {
+                        Text(L10n.text(.stamp_picture_arms)).tag(0)
+                        Text(L10n.text(.stamp_picture_none)).tag(1)
+                        if let initial, initial.emblem != .coatOfArms && initial.emblem != .none {
+                            Text(L10n.text(.stamp_picture_file)).tag(2)
+                        }
+                    }.accessibilityIdentifier("stamp.picture")
+                    Toggle(L10n.text(.stamp_app_line), isOn: $editing.placement.showsAppName)
+                        .accessibilityIdentifier("stamp.appLine")
+                    if currentArtwork && artwork == nil {
+                        Text(L10n.text(.stamp_unavailable)).foregroundStyle(.red)
+                    }
+                }
+            }
+        }.formStyle(.grouped)
+    }
+
+    @ViewBuilder private var desktopScope: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.text(.stamp_scope))
+            Picker(L10n.text(.stamp_scope), selection: Binding(
+                get: { placement.allPages ? 1 : chosen ? 2 : 0 },
+                set: { mode in
+                    placement.allPages = mode == 1
+                    chosen = mode == 2
+                    if mode == 0 {
+                        if case .review = source, let visiblePage { placement.page = visiblePage }
+                        editing.keepOnePage()
+                    }
+                    if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
+                }
+            )) {
+                Text(L10n.text(.stamp_selected_page)).tag(0)
+                Text(L10n.text(.stamp_all_pages)).tag(1)
+                Text(L10n.text(.stamp_chosen_pages)).tag(2)
+            }.labelsHidden().pickerStyle(.radioGroup).disabled(!enabled).accessibilityIdentifier("stamp.mode")
+            if listsPages { pagesField }
+        }.padding(.vertical, 4)
+        samePlaceSwitch
+    }
+
+    private func desktopEditor(url: URL) -> some View {
         HStack(spacing: 0) {
             ScrollViewReader { scroll in
                 ScrollView {
@@ -331,24 +607,7 @@ struct PDFStampEditor: View {
                         }
                     }
                     Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(L10n.text(.stamp_scope))
-                            Picker(L10n.text(.stamp_scope), selection: Binding(
-                                get: { placement.allPages ? 1 : chosen ? 2 : 0 },
-                                set: { mode in
-                                    placement.allPages = mode == 1
-                                    chosen = mode == 2
-                                    if mode == 0 { editing.keepOnePage() }
-                                    if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
-                                }
-                            )) {
-                                Text(L10n.text(.stamp_selected_page)).tag(0)
-                                Text(L10n.text(.stamp_all_pages)).tag(1)
-                                Text(L10n.text(.stamp_chosen_pages)).tag(2)
-                            }.labelsHidden().pickerStyle(.radioGroup).disabled(!enabled).accessibilityIdentifier("stamp.mode")
-                            if listsPages { pagesField }
-                        }.padding(.vertical, 4)
-                        samePlaceSwitch
+                        desktopScope
                         if onBatch != nil {
                             Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).toggleStyle(.switch)
                         }
@@ -374,11 +633,21 @@ struct PDFStampEditor: View {
     #endif
 
     @ViewBuilder private var stampArtwork: some View {
+        #if os(macOS)
+        if case .review = source {
+            if currentArtwork, let artwork { artwork.resizable().accessibilityHidden(true) }
+        } else if let artwork {
+            artwork.resizable().accessibilityHidden(true)
+        } else {
+            stampText
+        }
+        #else
         if let artwork {
             artwork.resizable().accessibilityHidden(true)
         } else {
             stampText
         }
+        #endif
     }
 
     /// The lines alone, until the stamp is drawn.
@@ -402,7 +671,7 @@ struct PDFStampEditor: View {
         }.accessibilityHidden(true)
     }
 
-    private func preview(_ page: PDFPage, pageIndex: Int? = nil) -> some View {
+    private func preview(_ page: PDFPage, pageIndex: Int? = nil, image: Image? = nil) -> some View {
         let box = page.bounds(for: .cropBox)
         let rotated = page.rotation % 180 != 0
         let size = (width: Double(rotated ? box.height : box.width), height: Double(rotated ? box.width : box.height))
@@ -415,7 +684,7 @@ struct PDFStampEditor: View {
             let height = width / ratio
             ZStack(alignment: .topLeading) {
                 #if os(macOS)
-                Image(nsImage: page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .cropBox)).resizable()
+                (image ?? Image(nsImage: page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .cropBox))).resizable()
                 #else
                 Image(uiImage: page.thumbnail(of: CGSize(width: 1400, height: 1800), for: .cropBox)).resizable()
                 #endif
@@ -435,12 +704,14 @@ struct PDFStampEditor: View {
                         .offset(x: width * place.x, y: height * place.y)
                     ForEach(0..<4, id: \.self) { corner in
                         let right = corner % 2 == 1, bottom = corner >= 2
+                        // A small signature in the fitted review still needs room to drag between handles.
+                        let target: CGFloat = image == nil ? 44 : 20
                         Circle().fill(Color.accentColor)
                             .frame(width: 10, height: 10)
                             .overlay(Circle().stroke(.white, lineWidth: 1.5))
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                            .offset(x: width * (place.x + (right ? place.width : 0)) - 22,
-                                    y: height * (place.y + (bottom ? place.height : 0)) - 22)
+                            .frame(width: target, height: target).contentShape(Rectangle())
+                            .offset(x: width * (place.x + (right ? place.width : 0)) - target / 2,
+                                    y: height * (place.y + (bottom ? place.height : 0)) - target / 2)
                             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                                 .onChanged { event in
                                     if let pageIndex { focus(pageIndex) }

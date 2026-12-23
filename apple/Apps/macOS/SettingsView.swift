@@ -96,12 +96,13 @@ private struct GeneralSettings: View {
                     .accessibilityIdentifier("settings.showMainWindowAtLaunch")
                 Text(L10n.text(.startup_show_main_window_detail)).font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("settings.background")
-            #if !APP_STORE
-            Section {
-                SettingsDisclosure(title: .automation_title) { AgentBrokerSettingsView() }
+            Section(L10n.text(.automation_title)) {
+                MacMCPSettingsRow()
+                #if !APP_STORE
+                SettingsDisclosure(title: .automation_cli) { AgentBrokerSettingsView() }
                     .accessibilityIdentifier("settings.automation")
+                #endif
             }
-            #endif
             DiagnosticsSettings(showsReport: $showsDeviceReport)
         }
         .formStyle(.grouped)
