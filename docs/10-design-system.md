@@ -130,16 +130,23 @@ illustration with fixed colors, a hairline border and a shadow. The face uses th
 issuer and initial validity. It omits the state coat of arms, document number, MRZ and IDNP.
 
 On macOS, the large card on Sign and Card provides an ⓘ button for a local reader. The optional sheet illustrates
-the three lines on the back for photo import or one camera capture. The user may remove the card to show it
-to the camera. The same certificate must return to the same reader before the read can start. The manual form
+the three lines on the back for photo import or camera scanning. The user may remove the card to show it
+to the camera. The preview keeps printed text readable. The camera stops once the rows pass the checks and
+match the original holder, then the sheet shows all three fields for review. Capture remains available.
+The same certificate must return to the same reader before the read can start. The manual form
 numbers the document number, birth date and expiry date on a schematic of the front. Each marker focuses
 its matching field. Only the explicit Read card action accesses the travel document. A failed read keeps the
 fields available for correction. After a successful read, the sheet shows the portrait and available document
 details until Done. The ⓘ button reopens these details and offers a clear action. The face, including the menu
 bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
 The signing certificate expiry is shown separately in details.
-The document stays in memory for that insertion and certificate. A card change, removal, screen lock or sleep clears it.
-Signing, phone pairing, PIN storage and the browser connection do not consume these details.
+The preview stays in memory for that insertion and certificate. A card change, removal, screen lock or sleep clears it.
+The document number, birth date and document expiry can be saved after a successful read. This is opt-in.
+On a later insertion, ⓘ offers Read card with owner authentication. It never reads the portrait on insertion alone.
+The front of the card shows the verified document expiry only while the corresponding preview is available.
+A four-digit birth year from the chip takes precedence. The two-digit year on the back is shown as the most
+recent matching date that is not in the future. Card also offers Save PIN with a second entry for confirmation.
+Delete saved PIN and Forget saved details act independently. Forget card removes both.
 
 Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin top-left):
 

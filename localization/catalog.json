@@ -22346,6 +22346,186 @@
     },
     {
       "platform": "apple",
+      "key": "card_pin_save",
+      "translations": {
+        "ro": "Salvează PIN-ul",
+        "en": "Save PIN",
+        "ru": "Сохранить PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_confirm",
+      "translations": {
+        "ro": "Confirmă PIN-ul",
+        "en": "Confirm PIN",
+        "ru": "Подтвердите PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_save_hint",
+      "translations": {
+        "ro": "PIN-ul se păstrează în Portchei pe acest Mac. Cardul îl verifică doar la semnare. Îl poți șterge din secțiunea Card.",
+        "en": "This Mac saves the PIN in Keychain for this card. The card checks it only when you sign. You can delete it in Card.",
+        "ru": "PIN-код сохраняется в Связке ключей на этом Mac. Карта проверяет его только при подписании. Удалить его можно в разделе «Карта»."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_format",
+      "translations": {
+        "ro": "Introdu între 4 și 8 cifre.",
+        "en": "Enter 4 to 8 digits.",
+        "ru": "Введите от 4 до 8 цифр."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_mismatch",
+      "translations": {
+        "ro": "PIN-urile nu coincid.",
+        "en": "The PINs don’t match.",
+        "ru": "PIN-коды не совпадают."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_save_failed",
+      "translations": {
+        "ro": "Nu s-a putut salva PIN-ul în Portchei.",
+        "en": "Couldn’t save the PIN in Keychain.",
+        "ru": "Не удалось сохранить PIN-код в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_remove",
+      "translations": {
+        "ro": "Șterge PIN-ul salvat",
+        "en": "Delete saved PIN",
+        "ru": "Удалить сохранённый PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_remember",
+      "translations": {
+        "ro": "Salvează aceste trei date în Portchei",
+        "en": "Save these three details in Keychain",
+        "ru": "Сохранить эти три поля в Связке ключей"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_save",
+      "translations": {
+        "ro": "Salvează datele de acces",
+        "en": "Save access details",
+        "ru": "Сохранить данные доступа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_forget",
+      "translations": {
+        "ro": "Uită datele salvate",
+        "en": "Forget saved details",
+        "ru": "Забыть сохранённые данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_saved",
+      "translations": {
+        "ro": "Date de acces salvate",
+        "en": "Access details saved",
+        "ru": "Данные доступа сохранены"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_heading",
+      "translations": {
+        "ro": "Acces la datele cardului",
+        "en": "Saved document access",
+        "ru": "Доступ к данным карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_unlock",
+      "translations": {
+        "ro": "Deblochează datele salvate pentru a citi fotografia și informațiile de pe cip.",
+        "en": "Unlock saved details to read the photo and document from this card.",
+        "ru": "Разблокируйте сохранённые данные для чтения фотографии и данных с карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_intro",
+      "translations": {
+        "ro": "Folosește Touch ID sau parola Mac-ului pentru a citi cardul. Nu mai trebuie să fotografiezi sau să introduci datele.",
+        "en": "Use Touch ID or your Mac password to read this card. You can leave it in the reader.",
+        "ru": "Используйте Touch ID или пароль Mac для чтения карты. Оставьте её в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_explain",
+      "translations": {
+        "ro": "În Portchei se păstrează doar numărul documentului, data nașterii și data expirării.",
+        "en": "Keychain remembers the document number, date of birth and document expiry for this card.",
+        "ru": "В Связке ключей сохраняются номер документа, дата рождения и срок действия карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_error",
+      "translations": {
+        "ro": "Nu s-au putut salva datele în Portchei.",
+        "en": "Couldn’t save access details in Keychain.",
+        "ru": "Не удалось сохранить данные в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_delete_failed",
+      "translations": {
+        "ro": "Datele salvate nu au putut fi șterse.",
+        "en": "Couldn’t remove the saved details.",
+        "ru": "Не удалось удалить сохранённые данные."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_invalid",
+      "translations": {
+        "ro": "Datele salvate nu sunt disponibile. Introdu datele manual sau uită datele salvate.",
+        "en": "Saved details are unavailable. Enter them manually or forget the saved details.",
+        "ru": "Сохранённые данные недоступны. Введите их вручную или удалите сохранённые данные."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_saved_reading",
+      "translations": {
+        "ro": "Deblochează datele și lasă cardul în cititor.",
+        "en": "Unlock the saved details and keep the card in the reader.",
+        "ru": "Разблокируйте сохранённые данные и оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_forget_hint",
+      "translations": {
+        "ro": "Dacă uiți cardul, se șterg și PIN-ul și datele de acces salvate pe acest Mac.",
+        "en": "Forgetting a card removes its saved PIN and document access details from this Mac.",
+        "ru": "Если забыть карту, её PIN-код и сохранённые данные доступа будут удалены с этого Mac."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_title",
       "translations": {
         "ro": "Fotografia și datele de pe card",
@@ -22402,9 +22582,9 @@
       "platform": "apple",
       "key": "identity_private",
       "translations": {
-        "ro": "Totul rămâne pe acest Mac. Scoate cardul din cititor pentru a șterge fotografia și datele.",
-        "en": "The photo and details stay on this Mac. Removing the card clears them after the read.",
-        "ru": "Все данные остаются на этом Mac. Извлеките карту, чтобы очистить фото и данные."
+        "ro": "Fotografia rămâne în memorie pe acest Mac până când scoți cardul sau o ștergi.",
+        "en": "The photo stays in memory on this Mac until you remove the card or clear the photo.",
+        "ru": "Фотография хранится в памяти этого Mac, пока вы не извлечёте карту или не очистите фото."
       }
     },
     {
@@ -22557,7 +22737,7 @@
       "translations": {
         "ro": "Cititorul este ocupat. Închide celelalte aplicații care folosesc cardul, apoi apasă pe „Citește cardul”.",
         "en": "The reader is busy. Quit other apps using the card, then click Read card.",
-        "ru": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Прочитать карту»."
+        "ru": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Считать карту»."
       }
     },
     {
@@ -22717,9 +22897,9 @@
       "platform": "apple",
       "key": "identity_position",
       "translations": {
-        "ro": "Arată partea din spate a cardului. Încadrează cele trei rânduri de jos în zona marcată.",
-        "en": "Show the back of your card. Keep the three lines at the bottom inside the guide.",
-        "ru": "Покажите обратную сторону карты. Расположите три нижние строки внутри рамки."
+        "ro": "Încadrează cele trei rânduri în chenarul galben. Camera se închide automat când le recunoaște.",
+        "en": "Hold the three lines inside the yellow guide. The camera closes automatically when they’re recognized.",
+        "ru": "Совместите три строки с жёлтой рамкой. Камера закроется автоматически, когда распознает их."
       }
     },
     {
@@ -22771,9 +22951,9 @@
       "platform": "apple",
       "key": "identity_camera_intro",
       "translations": {
-        "ro": "Poți scoate cardul pentru a arăta partea din spate, apoi îl poți pune înapoi în cititor.",
-        "en": "You can remove the card from the reader while you take the photo.",
-        "ru": "Можно вынуть карту, показать её обратную сторону, а затем снова вставить в считыватель."
+        "ro": "Scoate cardul din cititor și arată camerei partea din spate.",
+        "en": "Take the card out of the reader and show its back to the camera.",
+        "ru": "Выньте карту из считывателя и покажите камере её обратную сторону."
       }
     }
   ],

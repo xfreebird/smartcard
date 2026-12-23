@@ -1,12 +1,6 @@
 import Foundation
 
 extension IdentityCardContent {
-    // DG1 records the document expiry as YYMMDD. Its calendar day must not move across time zones.
-    static func printedDate(_ text: String, expiry: Bool = false, separator: String = ".") -> String {
-        let year = text.count == 8 ? String(text.prefix(4)) : (expiry ? "20" : "") + String(text.prefix(2))
-        return [String(text.suffix(2)), String(text.suffix(4).prefix(2)), year].joined(separator: separator)
-    }
-
     init(card: CardSlot, documentExpiry: String? = nil) {
         let certificate = card.certificate
         let formatter = DateFormatter()

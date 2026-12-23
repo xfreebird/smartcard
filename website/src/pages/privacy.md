@@ -29,12 +29,18 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   Apple’s Vision framework reads these fields and your personal identification number (IDNP) from the image
   on your Mac. The app compares the IDNP with the one in the card’s certificate. The portrait from the chip
   appears on the card in the app. Select ⓘ to see details such as your name, nationality, IDNP, place of birth
-  and address, where available. The app processes the image and details locally without saving or uploading them.
-  The browser connection has no access to them. The preview stays in memory until you clear it, change cards or
-  quit the app. If you chose an existing image file, it stays in place.
-- Your PIN: sent only to your ID card, over the card's encrypted channel, to unlock the signing key. If you choose
+  and address, where available. The app processes the image and details locally, without uploading them or
+  sharing them through the browser connection. It saves no copy of the image. The portrait and other details
+  read from the chip stay in memory until you clear the preview, remove the card or quit the app.
+- If you choose to save access details, the app stores three values in this Mac’s Keychain after a successful
+  read. It links the document number, date of birth and document expiry date to the card’s certificate.
+  The app uses them only when you ask to read the card again and macOS authenticates you as the device owner.
+  Inserting the card alone does not trigger a read of the portrait or document details.
+- When you sign, the app sends your PIN only to your card over its encrypted channel. If you choose
   "remember PIN", it is kept in your operating system's secure credential store (Apple Keychain, Android Keystore,
   Windows credential storage or GNOME Keyring), using platform-specific protection where supported and tied to that card. Saved-PIN use may ask for device authentication or confirmation; behavior differs across platforms. If you save a PIN, the app also keeps certificate details on your device so it can recognize that card later. The saved PIN belongs to the card and works over NFC or a reader on supported devices. Delete it in Settings under Saved PINs.
+- On macOS you can also save a PIN before signing. On the Card screen, choose “Save PIN” and enter it twice.
+  The app checks that the entries match. The card checks the PIN only when you use it to sign.
 - Documents you sign or verify: processed locally to compute and check signatures. Signed copies are saved next to the
   original where allowed, or in the app's storage for sandboxed/mobile workflows. Save As, export and sharing may place copies in locations you choose.
 - Signing on a computer with the card on your phone (optional): if you connect a phone to a computer, the two devices
@@ -91,10 +97,16 @@ PERMISSIONS
   lines on the back of your ID card. You can choose a photo or enter the details manually without granting access.
   On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
   Camera opens the code. eSemnBun does not request camera access there.
-- Face ID / Touch ID / Windows Hello: only if you choose to remember your PIN, to unlock it.
+- Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. On macOS, owner
+  authentication also protects access to the three saved document details.
 
 
 DATA RETENTION AND DELETION
+
+On macOS, clearing the preview leaves any saved access details in Keychain. “Forget saved details” removes
+the three document details and keeps the saved PIN. Deleting only the PIN leaves the saved document details
+in place. “Forget card” removes both from this Mac. These actions do not change the card or delete an image
+file you selected.
 
 PINs, settings, the activity list and the phones or computers you connected are stored on your device. Forget a connected phone or computer in Settings; forgetting the last one also deletes that device's connection key. Use saved-PIN management to delete a remembered PIN, activity controls to clear the list, and browser controls to clear website data. Operating-system credential stores, backups and uninstall behavior differ; do not assume uninstalling an app removes every saved credential or external file. Signed documents remain wherever you saved or shared them.
 Reports sent with your consent by earlier versions may remain with the former diagnostics provider;

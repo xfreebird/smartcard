@@ -3,18 +3,32 @@ import AVFoundation
 import CoreImage
 import Combine
 
-/// The preview and output share a video-only session. Discard every frame except the one
-/// requested by Capture. Never use a movie output, the photo library, or a temporary file.
+/// Camera defaults can mirror a front-facing preview independently of its video output.
+/// Keep the printed text readable in both the preview and the image used for OCR.
+private func keepTextReadable(_ connection: AVCaptureConnection?) {
+    guard let connection, connection.isVideoMirroringSupported else { return }
+    connection.automaticallyAdjustsVideoMirroring = false
+    connection.isVideoMirrored = false
+}
+
+/// The preview and output share a video-only session. Only the current recognition
+/// attempt or an explicit capture keeps an image, in memory only.
 private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "md.esemnbun.card-camera", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     // All mutable state belongs to queue, including delegate delivery.
+    private lazy var context = CIContext(options: [.cacheIntermediates: false])
     private var waiting: (@MainActor (CGImage?) -> Void)?
     private var onReady: (@MainActor (Bool) -> Void)?
+    private var target: (holderID: String, receive: @MainActor (IdentityDocumentScan.Fields) -> Void)?
+    private var liveScan: Task<Void, Never>?
+    private var nextScan = DispatchTime.now()
     private var stopped = false
 
-    func start(device: AVCaptureDevice, ready: @escaping @MainActor (Bool) -> Void) {
+    func start(device: AVCaptureDevice, expectedHolderID: String?,
+               ready: @escaping @MainActor (Bool) -> Void,
+               recognized: @escaping @MainActor (IdentityDocumentScan.Fields) -> Void) {
         queue.async { [self] in
             guard !stopped, let input = try? AVCaptureDeviceInput(device: device),
                   session.canAddInput(input) else { return DispatchQueue.main.async { ready(false) } }
@@ -25,8 +39,10 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             guard session.canAddOutput(output) else { return DispatchQueue.main.async { ready(false) } }
             session.addOutput(output)
+            keepTextReadable(output.connection(with: .video))
             output.setSampleBufferDelegate(self, queue: queue)
             onReady = ready
+            if let expectedHolderID, !expectedHolderID.isEmpty { target = (expectedHolderID, recognized) }
             session.startRunning()
             if !session.isRunning { fail() }
         }
@@ -35,6 +51,7 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
     func capture(_ receive: @escaping @MainActor (CGImage?) -> Void) {
         queue.async { [self] in
             guard !stopped, session.isRunning, waiting == nil else { return DispatchQueue.main.async { receive(nil) } }
+            cancelLiveScan()
             waiting = receive
         }
     }
@@ -45,15 +62,45 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
             onReady = nil
             DispatchQueue.main.async { ready(true) }
         }
-        guard let receive = waiting else { return }
-        waiting = nil
-        guard let buffer = CMSampleBufferGetImageBuffer(sample),
-              CVPixelBufferGetWidth(buffer) <= 4096, CVPixelBufferGetHeight(buffer) <= 4096 else {
-            return DispatchQueue.main.async { receive(nil) }
+        if let receive = waiting {
+            waiting = nil
+            let frame = image(from: sample, fullFrame: true)
+            DispatchQueue.main.async { receive(frame) }
+            return
         }
+        // Never queue video buffers behind Vision. Once a request finishes, inspect
+        // the next fresh frame at most three times a second.
+        guard target != nil, liveScan == nil, DispatchTime.now() >= nextScan else { return }
+        nextScan = .now() + .milliseconds(350)
+        guard let frame = image(from: sample, fullFrame: false) else { return }
+        liveScan = Task.detached(priority: .userInitiated) { [weak self] in
+            let fields = try? await IdentityDocumentScan.scanLiveFrame(frame)
+            guard !Task.isCancelled, let self else { return }
+            self.queue.async {
+                self.liveScan = nil
+                guard let fields, let target = self.target, fields.holderID == target.holderID else { return }
+                self.target = nil
+                DispatchQueue.main.async { target.receive(fields) }
+            }
+        }
+    }
+
+    private func image(from sample: CMSampleBuffer, fullFrame: Bool) -> CGImage? {
+        guard let buffer = CMSampleBufferGetImageBuffer(sample),
+              (1...4096).contains(CVPixelBufferGetWidth(buffer)),
+              (1...4096).contains(CVPixelBufferGetHeight(buffer)) else { return nil }
         let image = CIImage(cvPixelBuffer: buffer)
-        let frame = CIContext(options: [.cacheIntermediates: false]).createCGImage(image, from: image.extent)
-        DispatchQueue.main.async { receive(frame) }
+        // Core Image uses a bottom-left origin. Keep a generous margin around the
+        // yellow area in the preview while excluding unrelated text above the card.
+        var region = image.extent
+        if !fullFrame { region.size.height = ceil(region.height * 0.55) }
+        return context.createCGImage(image, from: region)
+    }
+
+    private func cancelLiveScan() {
+        target = nil
+        liveScan?.cancel()
+        liveScan = nil
     }
 
     private func fail() {
@@ -66,6 +113,7 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
             stopped = true
             waiting = nil
             onReady = nil
+            cancelLiveScan()
             output.setSampleBufferDelegate(nil, queue: nil)
             if session.isRunning { session.stopRunning() }
         }
@@ -78,20 +126,19 @@ private struct CameraPreview: NSViewRepresentable {
         let view = NSView()
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspect
+        keepTextReadable(layer.connection)
         view.layer = layer
         view.wantsLayer = true
         return view
     }
     func updateNSView(_ view: NSView, context: Context) {
-        // Keep the printed characters readable, including on a front-facing camera.
-        if let connection = (view.layer as? AVCaptureVideoPreviewLayer)?.connection, connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = false
-        }
+        keepTextReadable((view.layer as? AVCaptureVideoPreviewLayer)?.connection)
     }
 }
 
 struct IdentityCamera: View {
+    let expectedHolderID: String?
+    let recognized: (IdentityDocumentScan.Fields) -> Void
     let capture: (CGImage) -> Void
     let failed: (L10n.Key) -> Void
     @State private var devices: [AVCaptureDevice] = []
@@ -107,7 +154,8 @@ struct IdentityCamera: View {
             Text(L10n.text(.identity_camera_intro)).fixedSize(horizontal: false, vertical: true)
             ZStack {
                 Color.black
-                if let stream {
+                // Wait for a connected input before configuring the preview's mirror setting.
+                if ready, let stream {
                     CameraPreview(session: stream.session).id(ObjectIdentifier(stream))
                 }
                 if ready {
@@ -170,9 +218,13 @@ struct IdentityCamera: View {
             }
             let next = CameraStream()
             stream = next
-            next.start(device: device) { [weak next] success in
+            next.start(device: device, expectedHolderID: expectedHolderID) { [weak next] success in
                 guard let next, next === stream else { return }
                 if success { ready = true } else { stop(); failed(.identity_camera_failed) }
+            } recognized: { [weak next] fields in
+                guard let next, next === stream, selection == id, !taking, NSApp.isActive else { return }
+                stop()
+                recognized(fields)
             }
         }
         .task(id: selection.isEmpty ? nil : (ready && !taking ? nil : selection)) {
@@ -181,7 +233,7 @@ struct IdentityCamera: View {
             if stream != nil && (!ready || taking) { stop(); failed(.identity_camera_failed) }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification).receive(on: DispatchQueue.main)) { event in
-            if let device = event.object as? AVCaptureDevice, device.uniqueID == selection {
+            if stream != nil, let device = event.object as? AVCaptureDevice, device.uniqueID == selection {
                 stop()
                 failed(.identity_camera_failed)
             }

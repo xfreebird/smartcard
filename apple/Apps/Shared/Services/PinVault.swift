@@ -6,30 +6,71 @@ import Security
 ///
 /// Every read is gated by the device owner (Touch ID / Face ID / password) through `LAContext`.
 /// Signed builds also get `SecAccessControl(.userPresence)` on a data-protection keychain item.
-/// DEBUG unsigned dev builds lack the keychain entitlement (-34018), so they fall back to a plain item, still gated by LAContext.
+/// Mac builds require a protected Keychain item even during development. iOS DEBUG retains its development fallback.
 /// Release reads only the protected store; legacy records require manual PIN entry and saving again.
 protocol PinStoring {
     func savedAccounts() -> [String]
     func hasPIN(certID: String) -> Bool
     func save(_ pin: String, certID: String) throws
-    func load(certID: String, reason: String) async -> String?
-    func delete(certID: String)
+    func load(certID: String, reason: String) async throws -> String?
+    @discardableResult func delete(certID: String) -> Bool
 }
 
 struct PinVault: PinStoring {
-    private let service = "md.moldsign.pin"
+    private let service: String
+
+    init() { self.init(service: "md.moldsign.pin") }
+
+    private init(service: String) {
+        #if DEBUG && os(macOS)
+        // Review builds must not change credentials belonging to an installed release.
+        self.service = service + ".development"
+        #else
+        self.service = service
+        #endif
+    }
+
+    #if os(macOS)
+    /// A separate item per certificate. Unlocking one purpose never returns the other secret.
+    static let documentAccess = PinVault(service: "md.moldsign.document-access")
+    #endif
+
     // Production must not discover or release legacy records without a Keychain presence ACL.
     private var readableStores: [Bool] {
-        #if DEBUG
+        #if DEBUG && !os(macOS)
         [true, false]
         #else
         [true]
         #endif
     }
 
+    #if os(macOS)
+    // A .userPresence item can reject even an attributes-only list while locked.
+    // Index only the existing certificate identifier. No name, certificate or secret.
+    private func indexQuery(_ certID: String? = nil) -> [String: Any] {
+        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: service + ".accounts",
+                                    kSecUseDataProtectionKeychain as String: true]
+        if let certID { query[kSecAttrAccount as String] = certID }
+        return query
+    }
+    #endif
+
     /// Metadata only, including cards that are currently disconnected.
     func savedAccounts() -> [String] {
         var accounts = Set<String>()
+        #if os(macOS)
+        var query = indexQuery()
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+           let items = result as? [[String: Any]] {
+            for item in items {
+                if let id = item[kSecAttrAccount as String] as? String, hasPIN(certID: id) { accounts.insert(id) }
+            }
+        }
+        #else
         for dataProtection in readableStores {
             var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: service, kSecReturnAttributes as String: true,
@@ -46,6 +87,7 @@ struct PinVault: PinStoring {
                 }
             }
         }
+        #endif
         return accounts.sorted()
     }
 
@@ -61,20 +103,34 @@ struct PinVault: PinStoring {
     }
 
     func save(_ pin: String, certID: String) throws {
+        #if !os(macOS)
         delete(certID: certID)
+        #endif
         if let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) {
             var item = baseQuery(certID, dataProtection: true)
             item[kSecValueData as String] = Data(pin.utf8)
             item[kSecAttrAccessControl as String] = access
             let status = SecItemAdd(item as CFDictionary, nil)
-            if status == errSecSuccess { return }
-            #if DEBUG
+            if status == errSecSuccess {
+                #if os(macOS)
+                var index = indexQuery(certID)
+                index[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                index[kSecValueData as String] = Data([1])
+                let indexed = SecItemAdd(index as CFDictionary, nil)
+                guard indexed == errSecSuccess || indexed == errSecDuplicateItem else {
+                    SecItemDelete(baseQuery(certID, dataProtection: true) as CFDictionary)
+                    throw VaultError.keychain(indexed)
+                }
+                #endif
+                return
+            }
+            #if DEBUG && !os(macOS)
             guard status == errSecMissingEntitlement else { throw VaultError.keychain(status) }
             #else
             throw VaultError.keychain(status)
             #endif
         }
-        #if DEBUG
+        #if DEBUG && !os(macOS)
         var item = baseQuery(certID, dataProtection: false)
         item[kSecValueData as String] = Data(pin.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -85,29 +141,51 @@ struct PinVault: PinStoring {
         #endif
     }
 
-    /// Asks for the device owner first, then reads the PIN. nil when none is stored or the user cancels.
-    func load(certID: String, reason: String) async -> String? {
-        guard hasPIN(certID: certID) else { return nil }
+    /// An explicit cancellation returns nil. Missing or inaccessible data is an error.
+    func load(certID: String, reason: String) async throws -> String? {
+        guard hasPIN(certID: certID) else { throw VaultError.keychain(errSecItemNotFound) }
+        try Task.checkCancellation()
         let context = LAContext()
         context.localizedCancelTitle = L10n.text(.ui_cancel)
-        guard (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true else {
+        defer { context.invalidate() }
+        do {
+            let unlocked = try await withTaskCancellationHandler {
+                try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            } onCancel: { context.invalidate() }
+            guard unlocked else { throw VaultError.keychain(errSecAuthFailed) }
+        } catch let error as LAError where error.code == .userCancel || error.code == .appCancel {
             return nil
         }
+        try Task.checkCancellation()
+        context.interactionNotAllowed = true
+        var status = errSecItemNotFound
         for dataProtection in readableStores {
             var query = baseQuery(certID, dataProtection: dataProtection)
             query[kSecReturnData as String] = true
             query[kSecUseAuthenticationContext as String] = context
             var out: CFTypeRef?
-            if SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data {
-                return String(data: data, encoding: .utf8)
+            status = SecItemCopyMatching(query as CFDictionary, &out)
+            if status == errSecSuccess {
+                guard let data = out as? Data, let value = String(data: data, encoding: .utf8) else {
+                    throw VaultError.keychain(errSecDecode)
+                }
+                try Task.checkCancellation()
+                return value
             }
         }
-        return nil
+        throw VaultError.keychain(status)
     }
 
-    func delete(certID: String) {
-        SecItemDelete(baseQuery(certID, dataProtection: true) as CFDictionary)
-        SecItemDelete(baseQuery(certID, dataProtection: false) as CFDictionary)
+    @discardableResult func delete(certID: String) -> Bool {
+        let status = SecItemDelete(baseQuery(certID, dataProtection: true) as CFDictionary)
+        #if os(macOS)
+        guard status == errSecSuccess || status == errSecItemNotFound else { return false }
+        let index = SecItemDelete(indexQuery(certID) as CFDictionary)
+        return index == errSecSuccess || index == errSecItemNotFound
+        #else
+        let legacy = SecItemDelete(baseQuery(certID, dataProtection: false) as CFDictionary)
+        return [status, legacy].allSatisfy { $0 == errSecSuccess || $0 == errSecItemNotFound }
+        #endif
     }
 
     private func baseQuery(_ certID: String, dataProtection: Bool) -> [String: Any] {

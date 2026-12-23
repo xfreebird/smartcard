@@ -4,7 +4,9 @@ import Foundation
 enum AppPreferencesStore {
     static let defaults: UserDefaults = {
         #if DEBUG
-        if let suite = ProcessInfo.processInfo.environment["MSIGN_DEMO_PREFERENCES_SUITE"],
+        // A locally packaged review build must stay isolated when relaunched from Finder.
+        if let suite = ProcessInfo.processInfo.environment["MSIGN_DEMO_PREFERENCES_SUITE"]
+            ?? (Bundle.main.object(forInfoDictionaryKey: "ReviewPreferencesSuite") as? String),
            suite.hasPrefix("md.esemnbun.qa."), let isolated = UserDefaults(suiteName: suite) {
             return isolated
         }

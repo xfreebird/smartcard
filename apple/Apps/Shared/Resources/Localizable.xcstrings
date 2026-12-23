@@ -15709,6 +15709,446 @@
         }
       }
     },
+    "card_pin_save": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить PIN-код"
+          }
+        }
+      }
+    },
+    "card_pin_confirm": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmă PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите PIN-код"
+          }
+        }
+      }
+    },
+    "card_pin_save_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul se păstrează în Portchei pe acest Mac. Cardul îl verifică doar la semnare. Îl poți șterge din secțiunea Card."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac saves the PIN in Keychain for this card. The card checks it only when you sign. You can delete it in Card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код сохраняется в Связке ключей на этом Mac. Карта проверяет его только при подписании. Удалить его можно в разделе «Карта»."
+          }
+        }
+      }
+    },
+    "card_pin_format": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu între 4 și 8 cifre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter 4 to 8 digits."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите от 4 до 8 цифр."
+          }
+        }
+      }
+    },
+    "card_pin_mismatch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-urile nu coincid."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PINs don’t match."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-коды не совпадают."
+          }
+        }
+      }
+    },
+    "card_pin_save_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-a putut salva PIN-ul în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the PIN in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить PIN-код в Связке ключей."
+          }
+        }
+      }
+    },
+    "card_pin_remove": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Șterge PIN-ul salvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сохранённый PIN-код"
+          }
+        }
+      }
+    },
+    "identity_remember": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează aceste trei date în Portchei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save these three details in Keychain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить эти три поля в Связке ключей"
+          }
+        }
+      }
+    },
+    "identity_access_save": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează datele de acces"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save access details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить данные доступа"
+          }
+        }
+      }
+    },
+    "identity_access_forget": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uită datele salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget saved details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть сохранённые данные"
+          }
+        }
+      }
+    },
+    "identity_access_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date de acces salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access details saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные доступа сохранены"
+          }
+        }
+      }
+    },
+    "identity_access_heading": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acces la datele cardului"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved document access"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ к данным карты"
+          }
+        }
+      }
+    },
+    "identity_access_unlock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează datele salvate pentru a citi fotografia și informațiile de pe cip."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock saved details to read the photo and document from this card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокируйте сохранённые данные для чтения фотографии и данных с карты."
+          }
+        }
+      }
+    },
+    "identity_access_intro": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește Touch ID sau parola Mac-ului pentru a citi cardul. Nu mai trebuie să fotografiezi sau să introduci datele."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Touch ID or your Mac password to read this card. You can leave it in the reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте Touch ID или пароль Mac для чтения карты. Оставьте её в считывателе."
+          }
+        }
+      }
+    },
+    "identity_access_explain": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "În Portchei se păstrează doar numărul documentului, data nașterii și data expirării."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain remembers the document number, date of birth and document expiry for this card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Связке ключей сохраняются номер документа, дата рождения и срок действия карты."
+          }
+        }
+      }
+    },
+    "identity_access_error": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-au putut salva datele în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save access details in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить данные в Связке ключей."
+          }
+        }
+      }
+    },
+    "identity_access_delete_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele salvate nu au putut fi șterse."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t remove the saved details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить сохранённые данные."
+          }
+        }
+      }
+    },
+    "identity_access_invalid": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele salvate nu sunt disponibile. Introdu datele manual sau uită datele salvate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved details are unavailable. Enter them manually or forget the saved details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые данные недоступны. Введите их вручную или удалите сохранённые данные."
+          }
+        }
+      }
+    },
+    "identity_saved_reading": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează datele și lasă cardul în cititor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock the saved details and keep the card in the reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокируйте сохранённые данные и оставьте карту в считывателе."
+          }
+        }
+      }
+    },
+    "identity_forget_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dacă uiți cardul, se șterg și PIN-ul și datele de acces salvate pe acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgetting a card removes its saved PIN and document access details from this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если забыть карту, её PIN-код и сохранённые данные доступа будут удалены с этого Mac."
+          }
+        }
+      }
+    },
     "identity_title": {
       "localizations": {
         "ro": {
@@ -15846,19 +16286,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Totul rămâne pe acest Mac. Scoate cardul din cititor pentru a șterge fotografia și datele."
+            "value": "Fotografia rămâne în memorie pe acest Mac până când scoți cardul sau o ștergi."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The photo and details stay on this Mac. Removing the card clears them after the read."
+            "value": "The photo stays in memory on this Mac until you remove the card or clear the photo."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Все данные остаются на этом Mac. Извлеките карту, чтобы очистить фото и данные."
+            "value": "Фотография хранится в памяти этого Mac, пока вы не извлечёте карту или не очистите фото."
           }
         }
       }
@@ -16232,7 +16672,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Прочитать карту»."
+            "value": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Считать карту»."
           }
         }
       }
@@ -16616,19 +17056,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arată partea din spate a cardului. Încadrează cele trei rânduri de jos în zona marcată."
+            "value": "Încadrează cele trei rânduri în chenarul galben. Camera se închide automat când le recunoaște."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show the back of your card. Keep the three lines at the bottom inside the guide."
+            "value": "Hold the three lines inside the yellow guide. The camera closes automatically when they’re recognized."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Покажите обратную сторону карты. Расположите три нижние строки внутри рамки."
+            "value": "Совместите три строки с жёлтой рамкой. Камера закроется автоматически, когда распознает их."
           }
         }
       }
@@ -16748,19 +17188,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poți scoate cardul pentru a arăta partea din spate, apoi îl poți pune înapoi în cititor."
+            "value": "Scoate cardul din cititor și arată camerei partea din spate."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can remove the card from the reader while you take the photo."
+            "value": "Take the card out of the reader and show its back to the camera."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Можно вынуть карту, показать её обратную сторону, а затем снова вставить в считыватель."
+            "value": "Выньте карту из считывателя и покажите камере её обратную сторону."
           }
         }
       }

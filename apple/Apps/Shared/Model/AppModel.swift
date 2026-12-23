@@ -279,10 +279,12 @@ final class AppModel {
     }
 
     private var documentCard: DocumentCard?
+    @ObservationIgnored private var accessVault: any PinStoring = PinVault.documentAccess
     private var identityResult: IdentityDocument?
+    private var identityUnlock: Task<String?, Error>?
     private var identityRead: Task<IdentityDocument, Error>?
     @ObservationIgnored private var identitySessionEvents: AnyCancellable?
-    var readingIdentityDocument: Bool { identityRead != nil }
+    var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil }
 
     private func isCurrentDocumentCard(_ binding: DocumentCard) -> Bool {
         !demoMode && !usesPhone && DocumentCard(selectedCard) == binding && cards.contains { DocumentCard($0) == binding }
@@ -300,6 +302,81 @@ final class AppModel {
     func canReadIdentityDocument(for card: CardSlot) -> Bool {
         guard let binding = DocumentCard(card), isCurrentDocumentCard(binding), status.canSign else { return false }
         return canChangeSigningMethod && pinRequest == nil && !stampDecision.isPending && readingCount == 0
+    }
+
+    enum CardStorageError: Error { case unavailable, invalidAccess }
+
+    func canSaveSigningPIN(for card: CardSlot) -> Bool {
+        guard canReadIdentityDocument(for: card), let cert = card.certificate else { return false }
+        return !hasStoredPIN(certID: cert.sha1Hex)
+    }
+
+    /// Saving never invokes the card. The normal signing path owns the first PIN attempt.
+    func saveSigningPIN(_ pin: String, for card: CardSlot) throws {
+        guard canSaveSigningPIN(for: card), let cert = card.certificate,
+              (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) })
+        else { throw CardStorageError.unavailable }
+        try vault.save(pin, certID: cert.sha1Hex)
+        AppPreferencesStore.defaults.removeObject(forKey: "pendingPINDeletion." + cert.sha1Hex)
+        rememberCard(cert)
+        vaultRevision += 1
+    }
+
+    func hasStoredIdentityAccess(certID: String) -> Bool {
+        _ = vaultRevision
+        return !demoMode && accessVault.hasPIN(certID: certID)
+    }
+
+    var savedAccessAccounts: [String] {
+        _ = vaultRevision
+        return demoMode ? [] : accessVault.savedAccounts()
+    }
+
+    /// Only use a successfully read and verified document. Never save typed or OCR input directly.
+    func saveIdentityAccess(for card: CardSlot) throws {
+        guard let cert = card.certificate, let doc = identityDocument(for: card),
+              !hasStoredIdentityAccess(certID: cert.sha1Hex),
+              let fields = IdentityAccessFields(documentNumber: doc.documentNumber, birthDate: doc.birthDate,
+                                                expiryDate: doc.expiryDate, certificateDER: cert.der)
+        else { throw CardStorageError.unavailable }
+        try accessVault.save(fields.encoded(), certID: cert.sha1Hex)
+        vaultRevision += 1
+    }
+
+    func readUsingSavedAccess(for card: CardSlot) async throws {
+        guard let cert = card.certificate, canReadIdentityDocument(for: card),
+              hasStoredIdentityAccess(certID: cert.sha1Hex) else { throw CardStorageError.unavailable }
+        try Task.checkCancellation()
+        let revision = vaultRevision
+        let binding = DocumentCard(card)
+        let unlock = Task { [accessVault] in
+            try await accessVault.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
+        }
+        documentCard = binding
+        identityUnlock = unlock
+        let result = await withTaskCancellationHandler {
+            await unlock.result
+        } onCancel: { unlock.cancel() }
+        identityUnlock = nil
+        try Task.checkCancellation()
+        // Keep the reader and signing gated until authentication has ended. Never reuse a stale result.
+        guard !unlock.isCancelled, documentCard == binding, revision == vaultRevision,
+              canReadIdentityDocument(for: card) else { throw CardStorageError.unavailable }
+        guard case .success(let value) = result else { throw CardStorageError.invalidAccess }
+        guard let text = value else { throw CancellationError() }
+        guard let fields = IdentityAccessFields.decode(text, certificateDER: cert.der) else {
+            throw CardStorageError.invalidAccess
+        }
+        try await readIdentityDocument(for: card, documentNumber: fields.documentNumber,
+                                       birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+    }
+
+    @discardableResult
+    func forgetIdentityAccess(certID: String) -> Bool {
+        guard !demoMode, canChangeSigningMethod else { return false }
+        let deleted = accessVault.delete(certID: certID)
+        vaultRevision += 1
+        return deleted
     }
 
     func readIdentityDocument(for card: CardSlot, documentNumber: String, birthDate: String, expiryDate: String) async throws {
@@ -330,6 +407,7 @@ final class AppModel {
 
     func clearIdentityDocument() {
         // Keep other card actions gated until the current transport has actually closed.
+        identityUnlock?.cancel()
         identityRead?.cancel()
         documentCard = nil
         identityResult = nil
@@ -634,6 +712,7 @@ final class AppModel {
 
     init(service: SigningService = .shared, monitor: any ReaderMonitoring = ReaderMonitor(),
          vault: any PinStoring = PinVault(),
+         documentVault: (any PinStoring)? = nil,
          certificateReader: (any CertificateReading)? = nil,
          documentSigner: (any DocumentSigning)? = nil,
          documentVerifier: (any DocumentVerifying)? = nil,
@@ -674,7 +753,15 @@ final class AppModel {
         liveReaders = service.readersWithCards
         #endif
         self.liveActivityStore = activityStore ?? PreferencesActivityStore(defaults: AppPreferencesStore.defaults)
+        #if os(macOS) && DEBUG
+        if offlineQA { accessVault = MemoryPinVault() }
+        self.liveVault = offlineQA ? MemoryPinVault() : vault
+        #else
         self.liveVault = vault
+        #endif
+        #if os(macOS)
+        if let documentVault { accessVault = documentVault }
+        #endif
         #if DEBUG
         self.transportFactory = offlineQA ? { _ in throw CardError.noCard } : transportFactory
         #else
@@ -743,7 +830,10 @@ final class AppModel {
         // The contact reader can refuse the travel application on a shared connection even
         // inside a transaction. Reserve it across both resets, certificate binding and chip read.
         // An injected transport (including offline QA) must still handle both operations.
-        service.identityTransportFactory = gated(transportFactory ?? { try PCSCTransport(readerName: $0, exclusive: true) })
+        service.identityTransportFactory = gated(transportFactory ?? { [monitor] reader in
+            guard let reader, let live = monitor as? ReaderMonitor else { throw CardError.noReader }
+            return try IdentityReaderTransport(reader: reader, monitor: live)
+        })
         #endif
         #if os(macOS)
         observeIdentitySession()
@@ -1370,6 +1460,14 @@ final class AppModel {
         #endif
         if lastPINCertificateID != certID { lastAttemptsLeft = nil }
         lastPINCertificateID = certID
+        #if os(macOS)
+        // A failed deletion must never offer a PIN rejected by the card on a later signing request.
+        if !demoMode, let certID, AppPreferencesStore.defaults.bool(forKey: "pendingPINDeletion." + certID) {
+            return await pinCoordinator.obtain(certID: nil, holder: holder, allowRemember: false,
+                                              documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
+                                              present: { [weak self] in self?.presentAuthUI?() })
+        }
+        #endif
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
                                     documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
                                     present: { [weak self] in self?.presentAuthUI?() })
@@ -1379,23 +1477,46 @@ final class AppModel {
     func cancelPIN() { pinCoordinator.cancelPIN() }
 
     /// Remove all references to this identity while preserving the physical reader's current card.
-    func forgetCard(certID: String) {
-        guard canChangeSigningMethod else { return }
+    @discardableResult func forgetCard(certID: String) -> Bool {
+        guard canChangeSigningMethod else { return false }
         #if os(macOS)
         if certID == certificate?.sha1Hex { clearIdentityDocument() }
-        #endif
+        let accessDeleted = demoMode || forgetIdentityAccess(certID: certID)
+        guard forgetPIN(certID: certID) else { return false }
+        #else
         forgetPIN(certID: certID)
+        #endif
         knownCertificates.removeAll { $0.sha1Hex == certID }
         #if os(iOS)
         if nfcCertificate?.sha1Hex == certID { useAnotherNFCCard() }
         if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
+        return true
+        #else
+        return accessDeleted
         #endif
     }
 
-    private func forgetPIN(certID: String) {
-        vault.delete(certID: certID)
-        if !demoMode { savedCardIdentities.remove(account: certID) }
+    #if os(macOS)
+    @discardableResult func deleteSavedPIN(certID: String) -> Bool {
+        guard canChangeSigningMethod, forgetPIN(certID: certID) else { return false }
+        knownCertificates.removeAll { $0.sha1Hex == certID }
+        return true
+    }
+    #endif
+
+    @discardableResult private func forgetPIN(certID: String) -> Bool {
+        let deleted = vault.delete(certID: certID)
         vaultRevision += 1
+        #if os(macOS)
+        if !demoMode {
+            let key = "pendingPINDeletion." + certID
+            if deleted { AppPreferencesStore.defaults.removeObject(forKey: key) }
+            else { AppPreferencesStore.defaults.set(true, forKey: key) }
+        }
+        guard deleted else { return false }
+        #endif
+        if !demoMode { savedCardIdentities.remove(account: certID) }
+        return deleted
     }
 
     var hasStoredPIN: Bool {

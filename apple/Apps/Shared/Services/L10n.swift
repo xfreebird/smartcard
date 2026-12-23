@@ -717,6 +717,26 @@ enum L10n {
         case diag_probe_share
         case diag_probe_save
         case diag_copy
+        case card_pin_save
+        case card_pin_confirm
+        case card_pin_save_hint
+        case card_pin_format
+        case card_pin_mismatch
+        case card_pin_save_failed
+        case card_pin_remove
+        case identity_remember
+        case identity_access_save
+        case identity_access_forget
+        case identity_access_saved
+        case identity_access_heading
+        case identity_access_unlock
+        case identity_access_intro
+        case identity_access_explain
+        case identity_access_error
+        case identity_access_delete_failed
+        case identity_access_invalid
+        case identity_saved_reading
+        case identity_forget_hint
         case identity_title
         case identity_details
         case identity_introduction

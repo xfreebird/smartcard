@@ -7,6 +7,10 @@ struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
     @State private var copied = false
+    #if os(macOS)
+    @State private var savingPINFor: CardSlot?
+    @State private var removalFailed = false
+    #endif
     #if os(iOS)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -43,6 +47,10 @@ struct CardScreen: View {
         #endif
         #if os(macOS)
         .navigationTitle(L10n.text(.ui_card))
+        .alert(L10n.text(.identity_access_delete_failed), isPresented: $removalFailed) {}
+        .sheet(item: $savingPINFor) { card in
+            SaveSigningPINSheet(card: card)
+        }
         #else
         .navigationTitle(L10n.text(detailsOnly ? .card_details_title : .settings_card_reader))
         .navigationBarTitleDisplayMode(.inline)
@@ -219,14 +227,36 @@ struct CardScreen: View {
     }
 
     private func pinSection(for cert: SigningService.CertificateSummary) -> some View {
-        Section {
-            Label(model.hasStoredPIN(certID: cert.sha1Hex) ? L10n.text(.ui_pin_is_saved) : L10n.text(.ui_pin_is_not_saved),
-                  systemImage: model.hasStoredPIN(certID: cert.sha1Hex) ? "key.fill" : "key")
+        let saved = model.hasStoredPIN(certID: cert.sha1Hex)
+        let known = saved || model.knownSigningCertificates.contains { $0.sha1Hex == cert.sha1Hex }
+        #if os(macOS)
+        let canForget = known || model.hasStoredIdentityAccess(certID: cert.sha1Hex)
+        #else
+        let canForget = known
+        #endif
+        return Section {
+            Label(L10n.text(saved ? .ui_pin_is_saved : .ui_pin_is_not_saved), systemImage: saved ? "key.fill" : "key")
                 .accessibilityIdentifier("card.pin.status")
-            if model.hasStoredPIN(certID: cert.sha1Hex) || model.knownSigningCertificates.contains(where: { $0.sha1Hex == cert.sha1Hex }) {
+            #if os(macOS)
+            if !saved, !model.demoMode, !model.cardIsOnPhone, let card = model.selectedCard,
+               card.certificate?.der == cert.der {
+                Button { savingPINFor = card } label: {
+                    Label(L10n.text(.card_pin_save), systemImage: "key")
+                }
+                .disabled(!model.canSaveSigningPIN(for: card))
+                .accessibilityIdentifier("card.pin.save")
+            } else if saved && !model.demoMode && !model.cardIsOnPhone {
+                Button(L10n.text(.card_pin_remove), role: .destructive) { removalFailed = !model.deleteSavedPIN(certID: cert.sha1Hex) }
+                    .disabled(!model.canChangeSigningMethod)
+                    .accessibilityIdentifier("card.pin.remove")
+            }
+            #endif
+            if canForget {
                 Button(role: .destructive) {
+                    #if os(macOS)
+                    removalFailed = !model.forgetCard(certID: cert.sha1Hex)
+                    #else
                     model.forgetCard(certID: cert.sha1Hex)
-                    #if os(iOS)
                     if detailsOnly && !showsReaderCard { dismiss() }
                     #endif
                 } label: {
@@ -285,3 +315,120 @@ struct CardScreen: View {
         copied = true
     }
 }
+
+#if os(macOS)
+/// Keep the original slot throughout the sheet. A new insertion can reuse the same reader name.
+private struct SaveSigningPINSheet: View {
+    let card: CardSlot
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var pin = ""
+    @State private var confirmation = ""
+    @State private var saveFailed = false
+    @State private var closing = false
+    @FocusState private var focus: Field?
+
+    private enum Field { case pin, confirmation }
+
+    private var available: Bool {
+        model.selectedCard == card && model.canSaveSigningPIN(for: card)
+    }
+
+    private var validPIN: Bool {
+        (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(L10n.text(.card_pin_save), systemImage: "key")
+                    .font(.title2.weight(.semibold))
+                if let holder = card.certificate?.holder {
+                    Text(L10n.text(.ui_for_value, holder)).foregroundStyle(.secondary)
+                }
+            }
+            Text(L10n.text(.card_pin_save_hint)).fixedSize(horizontal: false, vertical: true)
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
+                GridRow {
+                    Text(L10n.text(.ui_pin)).accessibilityHidden(true)
+                    SecureField("", text: $pin)
+                        .focused($focus, equals: .pin)
+                        .accessibilityLabel(L10n.text(.ui_pin))
+                        .accessibilityHint(L10n.text(.card_pin_format))
+                        .accessibilityIdentifier("card.pin.input")
+                        .onSubmit { if validPIN { focus = .confirmation } }
+                        .onChange(of: pin) { _, value in
+                            confirmation = ""
+                            if !value.isEmpty { saveFailed = false }
+                        }
+                }
+                GridRow {
+                    Text(L10n.text(.card_pin_confirm)).accessibilityHidden(true)
+                    SecureField("", text: $confirmation)
+                        .focused($focus, equals: .confirmation)
+                        .accessibilityLabel(L10n.text(.card_pin_confirm))
+                        .accessibilityIdentifier("card.pin.confirm")
+                        .onSubmit { save() }
+                }
+            }
+            .textFieldStyle(.roundedBorder).controlSize(.large)
+            Group {
+                if saveFailed {
+                    Label(L10n.text(.card_pin_save_failed), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Theme.danger)
+                } else if validPIN && !confirmation.isEmpty && confirmation != pin &&
+                            (confirmation.count >= pin.count || focus != .confirmation) {
+                    Label(L10n.text(.card_pin_mismatch), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Theme.danger)
+                } else {
+                    Text(L10n.text(.card_pin_format)).foregroundStyle(.secondary)
+                }
+            }.font(.callout).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack {
+                Spacer()
+                Button(L10n.text(.ui_cancel), role: .cancel) { close() }.keyboardShortcut(.cancelAction)
+                Button(L10n.text(.card_pin_save)) { save() }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    .disabled(!validPIN || pin != confirmation || !available)
+                    .accessibilityIdentifier("card.pin.submit")
+            }
+        }
+        .padding(24).frame(width: 440).fixedSize(horizontal: false, vertical: true)
+        .privacySensitive()
+        .onAppear { focus = .pin }
+        .onChange(of: available, initial: true) { _, ready in if !ready { close() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in close() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in close() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in close() }
+        .onReceive(DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))) { _ in close() }
+        .onDisappear { clear() }
+    }
+
+    private func save() {
+        guard available else { return close() }
+        guard validPIN, pin == confirmation else { return }
+        do {
+            try model.saveSigningPIN(pin, for: card)
+            close()
+        } catch {
+            clear()
+            saveFailed = true
+            focus = .pin
+        }
+    }
+
+    private func clear() {
+        focus = nil
+        pin = ""
+        confirmation = ""
+    }
+
+    private func close() {
+        guard !closing else { return }
+        closing = true
+        clear()
+        dismiss()
+    }
+}
+#endif

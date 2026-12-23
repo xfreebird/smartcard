@@ -1,4 +1,5 @@
 #if os(macOS)
+import CryptoKit
 import Foundation
 import ImageIO
 import MoldSignKit
@@ -57,6 +58,14 @@ enum IdentityDocumentScan {
     /// A single upright camera frame. This path never opens a file or encodes the frame.
     static func scan(_ image: CGImage) async throws -> Fields {
         try await recognize { image }
+    }
+
+    /// A live preview gets another frame shortly. Never start the slower accurate fallback here.
+    static func scanLiveFrame(_ image: CGImage) async throws -> Fields {
+        try Task.checkCancellation()
+        guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
+              image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
+        return try await recognizeRows(image, level: .fast)
     }
 
     /// A single response lets a cancelled caller leave even while Vision is loading its model.
@@ -249,5 +258,67 @@ enum IdentityDocumentScan {
         }
         return UInt8(48 + total % 10)
     }
+}
+
+/// Store only the printed access fields and the SHA-256 of the exact signing certificate.
+/// The encoded string is sensitive and belongs only in the protected Keychain item.
+struct IdentityAccessFields: Codable, Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    let documentNumber, birthDate, expiryDate: String
+    private let certificateDigest: String
+
+    private static let version = 1
+    private static let certificateKey = CodingUserInfoKey(rawValue: "IdentityAccessFields.certificateDER")!
+    private enum Invalid: Error { case payload }
+
+    init?(documentNumber: String, birthDate: String, expiryDate: String, certificateDER: Data) {
+        guard (1...4096).contains(certificateDER.count),
+              (1...9).contains(documentNumber.utf8.count), !documentNumber.contains("<"),
+              TravelDocumentReader.validInput(documentNumber: documentNumber, birthDate: birthDate, expiryDate: expiryDate)
+        else { return nil }
+        self.documentNumber = documentNumber
+        self.birthDate = birthDate
+        self.expiryDate = expiryDate
+        certificateDigest = Data(SHA256.hash(data: certificateDER)).base64EncodedString()
+    }
+
+    func encoded() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return String(decoding: try encoder.encode(self), as: UTF8.self)
+    }
+
+    static func decode(_ text: String, certificateDER: Data) -> Self? {
+        // The version 1 tuple is 71 ASCII bytes plus the unpadded document number.
+        guard (72...80).contains(text.utf8.count) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.userInfo[certificateKey] = certificateDER
+        guard let fields = try? decoder.decode(Self.self, from: Data(text.utf8)),
+              (try? fields.encoded()) == text else { return nil }
+        return fields
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.unkeyedContainer()
+        try values.encode(Self.version)
+        try values.encode(documentNumber)
+        try values.encode(birthDate)
+        try values.encode(expiryDate)
+        try values.encode(certificateDigest)
+    }
+
+    init(from decoder: Decoder) throws {
+        // A decoder without the selected card's certificate cannot restore access fields.
+        guard let certificate = decoder.userInfo[Self.certificateKey] as? Data else { throw Invalid.payload }
+        var values = try decoder.unkeyedContainer()
+        guard try values.decode(Int.self) == Self.version,
+              let fields = try Self(documentNumber: values.decode(String.self), birthDate: values.decode(String.self),
+                                    expiryDate: values.decode(String.self), certificateDER: certificate),
+              try values.decode(String.self) == fields.certificateDigest, values.isAtEnd else { throw Invalid.payload }
+        self = fields
+    }
+
+    var description: String { "IdentityAccessFields(<redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [:]) }
 }
 #endif

@@ -17,7 +17,7 @@ let package = Package(
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
                 path: "Apps/macOS/Services", sources: ["IdentityDocumentScan.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [
-            "VerificationPolicies", .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
+            "VerificationPolicies", "DesignSystem", .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
         ], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
                 exclude: ["SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],

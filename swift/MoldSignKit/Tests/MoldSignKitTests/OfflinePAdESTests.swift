@@ -214,8 +214,7 @@ final class OfflinePAdESTests: XCTestCase {
         let server = try makeServer()
         var requests: [BridgeRequest] = []
         server.authorize = { request in requests.append(request); return .allow(pin: "1234") }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let original = try Fixtures.data("unsigned.pdf")
         let body = try JSONSerialization.data(withJSONObject: ["data": original.base64EncodedString(), "contentType": "Pdf"])
         let created = try bridge(server, "POST", "/sign/data", body: body, headers: ["Origin: https://msign.gov.md"])
@@ -307,8 +306,7 @@ final class OfflinePAdESTests: XCTestCase {
             shown.append(count)
             return .proceed(count >= 3 ? both : shorter)
         }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let origin = ["Origin: https://msign.gov.md"]
         var session: String?
         func sign(_ pdf: Data) throws -> Data {
@@ -370,8 +368,7 @@ final class OfflinePAdESTests: XCTestCase {
             // The first answer is the person's. An editor opened again would answer with a plain stamp.
             return .proceed(shown.count == 1 ? chosen.bound(to: data) : PDFStampPlacement(allPages: true))
         }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let origin = ["Origin: https://msign.gov.md"]
         var session: String?
         func sign(_ pdf: Data) throws -> Data {
@@ -429,8 +426,7 @@ final class OfflinePAdESTests: XCTestCase {
     func testDesktopPDFPathSigningWritesTheRequestedFile() throws {
         let server = try makeServer()
         server.authorize = { _ in .allow(pin: "1234") }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -459,8 +455,7 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testDetachedXAdESVerificationRouteChecksTheReferencedFile() throws {
         let server = try makeServer()
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -484,8 +479,7 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testPreflightUnknownRoutesAndMalformedRequestLines() throws {
         let server = try makeServer()
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let preflight = try bridge(server, "OPTIONS", "/sign/data", headers: ["Origin: https://msign.gov.md"])
         XCTAssertTrue(preflight.hasPrefix("HTTP/1.1 200"), preflight)
         XCTAssertTrue(preflight.contains("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"))
@@ -509,10 +503,26 @@ final class OfflinePAdESTests: XCTestCase {
         return MoldSignServer(tlsP12: nil, httpPort: bridgePort, httpsPort: try LoopbackHTTPServer.freePort())
     }
 
+    // NWListener.start queues the bind. A signing POST must never be the readiness probe or be retried.
+    private func startBridge(_ server: MoldSignServer) throws {
+        try server.start()
+        addTeardownBlock { server.stop() }
+        let deadline = DispatchTime.now() + .seconds(3)
+        while true {
+            do {
+                let hello = try bridge(server, "GET", "/hello", headers: ["Origin: https://msign.gov.md"], timeout: 0.5)
+                guard hello.hasPrefix("HTTP/1.1 200 "), hello.hasSuffix("Hello world") else { throw POSIXError(.EPROTO) }
+                return
+            } catch TrustServices.NetworkError.transport where DispatchTime.now() < deadline {
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+    }
+
     private func bridge(_ server: MoldSignServer, _ method: String, _ path: String, body: Data? = nil,
-                        contentType: String = "application/json", headers: [String]) throws -> String {
+                        contentType: String = "application/json", headers: [String], timeout: TimeInterval = 30) throws -> String {
         String(decoding: try PlainHTTP.sendReturningRaw(method: method, url: "http://127.0.0.1:\(bridgePort)\(path)",
-            body: body, contentType: body == nil ? nil : contentType, extraHeaders: headers, timeout: 30), as: UTF8.self)
+            body: body, contentType: body == nil ? nil : contentType, extraHeaders: headers, timeout: timeout), as: UTF8.self)
     }
 
     private func path(ofLocation response: String) throws -> String {

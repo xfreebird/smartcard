@@ -1,6 +1,7 @@
 #if os(macOS)
 import CoreGraphics
 import XCTest
+@testable import DesignSystem
 @testable import IdentityScan
 
 final class IdentityDocumentScanTests: XCTestCase {
@@ -180,6 +181,32 @@ final class IdentityDocumentScanTests: XCTestCase {
         } catch is CancellationError {}
     }
 
+    func testPrintedBirthDateUsesTheFullChipYearBeforeInferringTheCentury() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 4, day: 14)))
+        XCTAssertEqual(IdentityCardContent.printedDate("19200414", today: today), "14.04.1920")
+        XCTAssertEqual(IdentityCardContent.printedDate("200414", today: today), "14.04.2020")
+        XCTAssertEqual(IdentityCardContent.printedDate("260414", today: today), "14.04.2026")
+        XCTAssertEqual(IdentityCardContent.printedDate("260415", today: today), "15.04.1926")
+        XCTAssertEqual(IdentityCardContent.printedDate("260501", today: today), "01.05.1926")
+        XCTAssertEqual(IdentityCardContent.printedDate("000229", today: today), "29.02.2000")
+        let nextCentury = try XCTUnwrap(calendar.date(from: DateComponents(year: 2101, month: 1, day: 1)))
+        XCTAssertEqual(IdentityCardContent.printedDate("000229", today: nextCentury), "29.02.2000")
+    }
+
+    func testPrintedReviewDatesRoundTripWithoutChangingTheChipFields() throws {
+        let fields = try IdentityDocumentScan.fields(from: [[upper], [middle]])
+        let today = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let birth = IdentityCardContent.printedDate(fields.birthDate, today: today)
+        let expiry = IdentityCardContent.printedDate(fields.expiryDate, expiry: true, today: today)
+        XCTAssertEqual(birth, "31.12.1999")
+        XCTAssertEqual(expiry, "01.01.2035")
+        XCTAssertEqual(IdentityCardContent.printedDate(fields.expiryDate, expiry: true, separator: " "), "01 01 2035")
+        let review = try XCTUnwrap(IdentityDocumentScan.manual(documentNumber: fields.documentNumber, birthDate: birth, expiryDate: expiry))
+        XCTAssertEqual(review.birthDate, fields.birthDate)
+        XCTAssertEqual(review.expiryDate, fields.expiryDate)
+    }
+
     func testManualEntryNormalizesDatesAndDocumentNumber() throws {
         for text in ["29.02.2000", "29/2/2000", "29-02-00", "29 2 2000", "29022000", " 29 / 02 / 00 "] {
             let fields = try XCTUnwrap(IdentityDocumentScan.manual(documentNumber: " t000 00000 ", birthDate: text, expiryDate: "1.1.35"))
@@ -198,6 +225,94 @@ final class IdentityDocumentScanTests: XCTestCase {
                      "11.01/2020", "01.01.0000", "2020-01-01", "1.1.+1", "01.01.200", "010199"] {
             XCTAssertNil(IdentityDocumentScan.manual(documentNumber: "T00000000", birthDate: date, expiryDate: "1.1.35"))
             XCTAssertNil(IdentityDocumentScan.manual(documentNumber: "T00000000", birthDate: "31.12.99", expiryDate: date))
+        }
+    }
+}
+
+final class IdentityAccessFieldsTests: XCTestCase {
+    // Tiny synthetic DER sequences stand in for two distinct, already selected certificates.
+    private let first = Data([0x30, 3, 2, 1, 1])
+    private let second = Data([0x30, 3, 2, 1, 2])
+    private let digest = "G2X2ilIshYcV9d2VHNBALcFmkXeIFL8HWYIreiV0IdA="
+
+    private func fields(number: String = "T00000000", birth: String = "000229", expiry: String = "350101",
+                        certificate: Data? = nil) -> IdentityAccessFields? {
+        IdentityAccessFields(documentNumber: number, birthDate: birth, expiryDate: expiry, certificateDER: certificate ?? first)
+    }
+
+    func testStoresOnlyVersionPrintedFieldsAndExactCertificateDigest() throws {
+        let original = try XCTUnwrap(fields())
+        let text = try original.encoded()
+        XCTAssertEqual(text, #"[1,"T00000000","000229","350101","\#(digest)"]"#)
+        XCTAssertEqual(IdentityAccessFields.decode(text, certificateDER: first), original)
+        XCTAssertNotEqual(fields(certificate: second), original)
+        XCTAssertNil(IdentityAccessFields.decode(text, certificateDER: second))
+        XCTAssertNil(IdentityAccessFields.decode(text, certificateDER: first + Data([0])))
+        XCTAssertNil(IdentityAccessFields.decode(text, certificateDER: Data()))
+        XCTAssertThrowsError(try JSONDecoder().decode(IdentityAccessFields.self, from: Data(text.utf8)))
+    }
+
+    func testAcceptsBothNumberLengthBoundsAndRetainsLeadingZeros() throws {
+        for number in ["0", "A01234567"] {
+            let original = try XCTUnwrap(fields(number: number))
+            let restored = try XCTUnwrap(IdentityAccessFields.decode(try original.encoded(), certificateDER: first))
+            XCTAssertEqual(restored.documentNumber, number)
+            XCTAssertEqual(restored.birthDate, "000229")
+            XCTAssertEqual(restored.expiryDate, "350101")
+        }
+    }
+
+    func testStandardBase64SlashesFitTheStorageLimit() throws {
+        let certificate = Data(repeating: 3, count: 4096)
+        let original = try XCTUnwrap(fields(certificate: certificate))
+        let text = try original.encoded()
+        XCTAssertTrue(text.contains("/"))
+        XCTAssertEqual(text.utf8.count, 80)
+        XCTAssertEqual(IdentityAccessFields.decode(text, certificateDER: certificate), original)
+    }
+
+    func testRejectsInvalidFieldsBothOnCreationAndOnRestore() {
+        for number in ["", "A123456789", "a000", "A 1", "A<", "A.", "Å1111"] {
+            XCTAssertNil(fields(number: number))
+            let text = #"[1,"\#(number)","000229","350101","\#(digest)"]"#
+            XCTAssertNil(IdentityAccessFields.decode(text, certificateDER: first))
+        }
+        for date in ["", "3501", "3501012", "00O229", "010229", "351300", "350431", "350100"] {
+            XCTAssertNil(fields(birth: date))
+            XCTAssertNil(fields(expiry: date))
+            let birth = #"[1,"TEST","\#(date)","350101","\#(digest)"]"#
+            let expiry = #"[1,"TEST","000229","\#(date)","\#(digest)"]"#
+            XCTAssertNil(IdentityAccessFields.decode(birth, certificateDER: first))
+            XCTAssertNil(IdentityAccessFields.decode(expiry, certificateDER: first))
+        }
+        XCTAssertNil(fields(certificate: Data()))
+        XCTAssertNil(fields(certificate: Data(repeating: 0, count: 4097)))
+    }
+
+    func testRejectsUnsupportedOrMalformedPayloads() throws {
+        let text = try XCTUnwrap(fields(number: "T")).encoded()
+        let invalid = [
+            String(repeating: "A", count: 65536), "", "{}", String(text.dropLast()),
+            text.replacingOccurrences(of: "[1,", with: "[2,"),
+            text.replacingOccurrences(of: "[1,", with: "[1.0,"),
+            text.replacingOccurrences(of: "[1,", with: "[true,"),
+            text.replacingOccurrences(of: digest, with: String(repeating: "0", count: 44)),
+            text.replacingOccurrences(of: "]", with: ",0]"),
+            text.replacingOccurrences(of: #""T""#, with: "123"),
+            " " + text, text + "\n"
+        ]
+        for input in invalid { XCTAssertNil(IdentityAccessFields.decode(input, certificateDER: first)) }
+    }
+
+    func testDescriptionsAndDumpDoNotExposeAccessFieldsOrCertificateFingerprint() throws {
+        let original = try XCTUnwrap(fields())
+        var output = ""
+        dump(original, to: &output)
+        XCTAssertTrue(Mirror(reflecting: original).children.isEmpty)
+        for text in [String(describing: original), String(reflecting: original), String(reflecting: [original]), output] {
+            for secret in [original.documentNumber, original.birthDate, original.expiryDate, digest] {
+                XCTAssertFalse(text.contains(secret))
+            }
         }
     }
 }

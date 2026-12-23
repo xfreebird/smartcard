@@ -178,10 +178,18 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 
 | Platform | Storage | Gate |
 |---|---|---|
-| macOS | Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before every read; `SecAccessControl(.userPresence)` when the data-protection keychain is available (signed builds) |
+| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before every secret read and `SecAccessControl(.userPresence)` on the item |
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
+
+On macOS the signing PIN and optional document access fields use separate Keychain services keyed by
+the same certificate account. The latter contains the verified document number, birth and expiry dates
+and a SHA-256 binding to the signing certificate. The portrait stays in memory. A separate device-only
+Keychain index contains just the account identifiers so disconnected cards can be listed without prompting.
+Debug builds use separate development services and need a provisioned app identity for real Keychain tests.
+Saving a PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal blocks
+reuse of that saved PIN until it is deleted or replaced.
 
 ### 3.6 Bridge (MoldSign Server protocol)
 
