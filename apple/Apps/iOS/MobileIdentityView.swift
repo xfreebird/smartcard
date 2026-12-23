@@ -399,10 +399,10 @@ private struct IdentitySession: View {
 
     #if DEBUG && targetEnvironment(simulator)
     private func loadSample(_ mode: String) {
-        useNFC = mode != "dongle"
+        useNFC = mode != "dongle" && mode != "home-reader"
         do {
-            if mode == "home" { accounts = [try MobileIdentitySample.copy(0).account] }
-            if mode == "saved" || mode == "restored" {
+            if mode == "home" || mode == "home-locked" { accounts = [try MobileIdentitySample.copy(0).account] }
+            if mode == "saved" || mode == "restored" || mode == "home-multiple" {
                 accounts = try (0...1).map { try MobileIdentitySample.copy($0).account }
             }
             if mode == "fresh" || mode == "restored" {

@@ -8,12 +8,15 @@ final class MobileIdentityPreview {
     typealias Copy = MobileIdentityVault.Copy
     private(set) var copy: Copy?
     private(set) var accounts: [String] = []
+    // An unchecked index must not briefly offer setup to returning cardholders.
+    private(set) var checkedAccounts = false
     private(set) var unlocking = false
     @ObservationIgnored private var automaticAttempted = false
     @ObservationIgnored private var operation: Task<Void, Never>?
 
     func refresh(_ saved: [String]) {
         accounts = saved
+        checkedAccounts = true
         if let copy, !saved.contains(copy.account) { self.copy = nil }
     }
 
@@ -57,6 +60,7 @@ final class MobileIdentityPreview {
         cancel()
         copy = nil
         accounts = []
+        checkedAccounts = false
         automaticAttempted = false
     }
 }

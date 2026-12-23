@@ -79,7 +79,7 @@ struct CardSelector: View {
     var showsConnectionHelp = true
     #if os(iOS)
     var homeDocument: IdentityDocument?
-    var presentHomeDetails: (() -> Void)?
+    var homeDetails: MobileIdentityDisclosure?
     #endif
     @State private var showGuide = false
     @State private var width: CGFloat = 288
@@ -118,6 +118,12 @@ struct CardSelector: View {
             if model.displayedCards.isEmpty {
                 EmptyCardFace(content: .init(status: model.status), compact: size == .compact,
                               showsAction: showsConnectionHelp) { showGuide = true }
+                    #if os(iOS)
+                    .reserveFooter(homeDetails == nil ? 0 : 44)
+                    .overlay(alignment: .bottomTrailing) {
+                        homeDetails?.padding(.trailing, cardWidth * 0.045).padding(.bottom, 4)
+                    }
+                    #endif
                     .frame(width: cardWidth)
                     // Empty-state text and its action can be taller than an ID card in a narrow pane.
                     .frame(minHeight: cardHeight)
@@ -258,7 +264,7 @@ struct CardSelector: View {
         #else
         let wraps = false
         let document = card == model.selectedCard ? homeDocument : nil
-        let showAction = document != nil && presentHomeDetails != nil
+        let showAction = homeDetails != nil && card == model.selectedCard
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = document?.portrait
         #endif
@@ -273,9 +279,9 @@ struct CardSelector: View {
                 Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
             }
             #if os(iOS)
-            .privacySensitive(showAction)
+            .privacySensitive(document != nil)
             .overlay {
-                if showAction, let presentHomeDetails { MobileIdentityDisclosure(open: presentHomeDetails) }
+                if showAction { homeDetails?.onCard }
             }
             #elseif os(macOS)
             .overlay(alignment: .bottomTrailing) {

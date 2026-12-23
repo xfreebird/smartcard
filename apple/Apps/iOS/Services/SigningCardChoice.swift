@@ -15,7 +15,8 @@ struct SigningCardChoice: View {
     private var nfc: Bool {
         #if DEBUG && targetEnvironment(simulator)
         // Present the phone’s default artwork in the offline preview without enabling NFC.
-        if signing && !compact && model.identitySample == "home" { return true }
+        if signing && !compact, let sample = model.identitySample,
+           ["home", "home-empty", "home-locked", "home-multiple"].contains(sample) { return true }
         #endif
         return model.signingMethod == .nfc
     }

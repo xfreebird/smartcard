@@ -93,6 +93,36 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-saved-reopened")
     }
 
+    func testSignOpensIdentityEntryFromEmptyNFCCard() {
+        checkAddPhoto(sample: "home-empty", method: "NFC")
+    }
+
+    func testSignOpensIdentityEntryFromReaderCardWithoutPhoto() {
+        checkAddPhoto(sample: "home-reader", method: "reader")
+    }
+
+    func testCancelledUnlockLeavesAnActionOnTheCard() {
+        let app = launch("home-locked")
+        let open = app.buttons["identity.home.open"]
+        wait { open.exists && open.isEnabled && open.label == "Unlock details" }
+        XCTAssertFalse(result(in: app).exists)
+        capture(app, "identity-home-locked")
+        open.tapWhenReady()
+        XCTAssertTrue(result(in: app).waitForPresence(timeout: 10))
+        XCTAssertFalse(app.buttons["identity.entry.manual"].exists)
+    }
+
+    func testHomeWithTwoSavedCopiesOffersAChoiceBeforeUnlock() {
+        let app = launch("home-multiple")
+        let open = app.buttons["identity.home.open"]
+        wait { open.exists && open.label == "Choose a card" }
+        capture(app, "identity-home-choose")
+        open.tapWhenReady()
+        XCTAssertTrue(app.buttons["identity.saved.0"].waitForPresence(timeout: 10))
+        XCTAssertTrue(app.buttons["identity.saved.1"].exists)
+        XCTAssertFalse(result(in: app).exists)
+    }
+
     func testSignOpensSavedIdentityAndCopiesFields() {
         let app = launch("home")
         let view = app.buttons["identity.home.view"]
@@ -128,19 +158,43 @@ final class MobileIdentityUITests: XCTestCase {
     private func launch(_ sample: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
+        let homeButton: String?
+        switch sample {
+        case "home": homeButton = "identity.home.view"
+        case "home-empty", "home-reader", "home-locked", "home-multiple": homeButton = "identity.home.open"
+        default: homeButton = nil
+        }
         // MSIGN_DEMO_CARDS would put the app in signing demo mode and hide this Settings row.
         app.launchEnvironment = [
             "MSIGN_QA_NO_HARDWARE": "1",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.identity.\(UUID().uuidString)",
-            "MSIGN_DEMO_TAB": sample == "home" ? "sign" : "card",
+            "MSIGN_DEMO_TAB": homeButton == nil ? "card" : "sign",
             "MSIGN_QA_IDENTITY": sample
         ]
         app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)",
                                "-appTheme", "light", "-bridgeEnabled", "NO"]
         app.launch()
-        let ready = sample == "home" ? "identity.home.view" : "settings.sheet.done"
-        XCTAssertTrue(app.buttons[ready].waitForPresence(timeout: 20))
+        XCTAssertTrue(app.buttons[homeButton ?? "settings.sheet.done"].waitForPresence(timeout: 20))
         return app
+    }
+
+    private func checkAddPhoto(sample: String, method: String) {
+        let app = launch(sample)
+        let addPhoto = app.buttons["identity.home.open"]
+        guard addPhoto.waitUntilReady() else { return }
+        XCTAssertEqual(addPhoto.label, "Add photo and details")
+        XCTAssertGreaterThanOrEqual(addPhoto.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(addPhoto.frame.width, 44)
+        XCTAssertTrue(app.buttons["signing.method"].label.contains(method))
+        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+        XCTAssertFalse(app.buttons["identity.home.view"].exists)
+        capture(app, "identity-\(sample)-before-add")
+
+        addPhoto.tap()
+        XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))
+        XCTAssertTrue(app.buttons["settings.sheet.done"].exists)
+        XCTAssertTrue(app.segmentedControls.buttons[method == "NFC" ? "NFC" : "Card reader"].firstMatch.isSelected)
+        XCTAssertFalse(result(in: app).exists)
     }
 
     private func openSavedIdentity(in app: XCUIApplication) {

@@ -97,7 +97,9 @@ final class MobileIdentityVaultTests: XCTestCase {
         let result = MobileIdentityVault.Copy(try example())
         let second = MobileIdentityVault.Copy(try example(second: true))
         let saved = [result.account]
+        XCTAssertFalse(preview.checkedAccounts)
         preview.check(saved: []) { _ in XCTFail("Unexpected unlock"); return nil }
+        XCTAssertTrue(preview.checkedAccounts)
         preview.check(saved: saved + [second.account]) { _ in XCTFail("Must choose a card first"); return nil }
         XCTAssertNil(preview.copy)
         preview.check(saved: saved) { account in
@@ -117,6 +119,7 @@ final class MobileIdentityVaultTests: XCTestCase {
         preview.clear()
         XCTAssertNil(preview.copy)
         XCTAssertTrue(preview.accounts.isEmpty)
+        XCTAssertFalse(preview.checkedAccounts)
     }
 
     @MainActor

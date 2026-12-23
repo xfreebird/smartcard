@@ -23039,6 +23039,24 @@
     },
     {
       "platform": "apple",
+      "key": "mobile_identity_add",
+      "translations": {
+        "ro": "Adaugă fotografia și datele",
+        "en": "Add photo and details",
+        "ru": "Добавить фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_add_short",
+      "translations": {
+        "ro": "Adaugă date",
+        "en": "Add details",
+        "ru": "Добавить"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "mobile_identity_saved",
       "translations": {
         "ro": "Salvate pe acest dispozitiv",

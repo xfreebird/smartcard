@@ -999,6 +999,14 @@ final class AppModel {
             signItems = (try? demoFiles.inputs().map(SignItem.init)) ?? []
             return
         }
+        #if os(iOS) && DEBUG && targetEnvironment(simulator)
+        if identitySample == "home-reader" {
+            cards = demoServices.cards(count: 1, certificates: nil)
+            self.readers = cards.map(\.reader)
+            selectedReaderName = self.readers.first
+            return
+        }
+        #endif
         startLiveMonitoring()
     }
 
