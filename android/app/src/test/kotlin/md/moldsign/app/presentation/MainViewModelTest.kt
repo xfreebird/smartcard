@@ -127,9 +127,14 @@ class MainViewModelTest {
         val chosen = PdfStampPlacement(x = 0.25, y = 0.5, width = 0.3, height = 0.1).selecting(listOf(0, 2), preferred = 0)
             .placing(topLeft, 0).placing(bottomRight, 2).boundTo(pdf(3))
 
-        vm.setBatchStamp(source, chosen)
-        assertEquals(chosen, vm.signItems.value[0].stamp)
-        assertEquals("at once, with the places, for a signature that starts now", chosen.pagePlaces, vm.signItems.value[1].stamp?.pagePlaces)
+        // No file is read until the rows were looked at: a short PDF can be read, and its stamp fitted, before
+        // setBatchStamp returns.
+        documents.holdingReads {
+            vm.setBatchStamp(source, chosen)
+            assertEquals(chosen, vm.signItems.value[0].stamp)
+            assertEquals("at once, with the places, for a signature that starts now", chosen.pagePlaces, vm.signItems.value[1].stamp?.pagePlaces)
+            assertEquals("and the longer one too", chosen.pagePlaces, vm.signItems.value[2].stamp?.pagePlaces)
+        }
         awaitMain { vm.signItems.value[1].stamp?.pagePlaces?.isEmpty() == true }
         val short = vm.signItems.value[1].stamp!!
         assertEquals(listOf(0), short.stampedPages(2))

@@ -112,7 +112,30 @@ class FakeDocumentAccess : DocumentAccess {
         val (name, bytes) = files[uri] ?: throw java.io.FileNotFoundException(uri.toString())
         return PickedDocument(uri, name, bytes.size.toLong(), if (name.endsWith(".pdf")) "application/pdf" else "text/plain")
     }
-    override fun readBytes(uri: Uri): ByteArray = files[uri]?.second ?: throw java.io.FileNotFoundException(uri.toString())
+    /** Set while [holdingReads] runs: [readBytes] waits on it. */
+    @Volatile private var readGate: java.util.concurrent.CountDownLatch? = null
+
+    /**
+     * Runs [block] with every [readBytes] held back, and lets the reads go when it ends, also when it throws: what
+     * the screen shows before any file was read can be looked at for certain. Without it a short read on another
+     * thread can be over before the caller has even suspended, and its result is then applied at once.
+     * A held read gives up after half a minute, so a mistake fails one test and cannot hang the run.
+     */
+    fun <T> holdingReads(block: () -> T): T {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        readGate = gate
+        try {
+            return block()
+        } finally {
+            readGate = null
+            gate.countDown()
+        }
+    }
+
+    override fun readBytes(uri: Uri): ByteArray {
+        readGate?.let { gate -> check(gate.await(30, java.util.concurrent.TimeUnit.SECONDS)) { "document reads were never let go" } }
+        return files[uri]?.second ?: throw java.io.FileNotFoundException(uri.toString())
+    }
     override fun copyToCache(uri: Uri): Uri? = uri.takeIf { it in files }
     override fun delete(uri: Uri): Boolean = files.remove(uri) != null || deletable.remove(uri)
     override fun copy(source: Uri, target: Uri): Boolean { copies += source to target; return copyResult }
