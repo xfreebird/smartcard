@@ -17,11 +17,13 @@ internal static class IdentityCommand
     public static int Run(CliHost host, CliOptions options)
     {
         if (options.PhotoOut is { } output && Path.Exists(output)) throw new UsageException("Choose a new photo file.");
+        var redirected = host.IsInputRedirected();
+        if (redirected && !options.MrzStdin || !redirected && options.Mode == CliMode.Silent)
+            throw new UsageException("Use --mrz-stdin to pipe three lines on standard input.");
         string Field(string prompt)
         {
-            if (!options.MrzStdin && host.IsInputRedirected())
-                throw new UsageException("Use --mrz-stdin to provide three lines on standard input.");
-            var value = options.MrzStdin ? host.In.ReadLine() : host.PromptHidden(prompt);
+            // Even with --mrz-stdin, never echo document data typed directly in a console.
+            var value = redirected ? host.In.ReadLine() : host.PromptHidden(prompt);
             if (value is not { Length: > 0 and <= 32 })
                 throw new UsageException("Provide document number, birth date and expiry on separate lines.");
             return value.Trim();

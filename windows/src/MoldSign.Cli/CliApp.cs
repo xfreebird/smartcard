@@ -53,7 +53,8 @@ internal static class CliApp
         Sign and verify:
           esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf)
                    [--reason standard|approved|endorsed|<text>]
-                   [--stamp <pages|all|last>] [--stamp-at x,y[,width]] [--stamp-emblem coat-of-arms|none|<file.svg>]
+                   [--stamp <pages|all|last>] [--stamp-at x,y[,width]]
+                   [--stamp-emblem coat-of-arms|none|<image>]    PNG, JPEG or simple SVG
                    [--stamp-at-page page,x,y[,width]]        Repeat for individual pages selected by --stamp
                    [--stamp-language ro|en|ru] [--stamp-no-app-name]
                    Use pages like 1,3,5-7 and fractional coordinates from the top left.
@@ -65,7 +66,9 @@ internal static class CliApp
 
         Options:
           --reader <name>   Reader name or substring (default: first reader with a card)
-          --quiet           No protocol traces on stderr
+          --verbose, --debug, -v   Show command, progress and exit status on stderr without private data
+          --silent, --quiet, -q    No prompts or progress. Keep results and errors.
+                            Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin
           --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
           --diagnostic-log <file> Append what this run did to a file you can send to the developer
@@ -80,24 +83,58 @@ internal static class CliApp
 
     public static int Run(IReadOnlyList<string> args, CliHost host)
     {
-        if (FileProtectionCommand.Handles(args.FirstOrDefault())) return FileProtectionCommand.Run(args, host);
+        CliMode mode;
+        try { (args, mode) = CliOptions.SplitMode(args); }
+        catch (UsageException e)
+        {
+            if (args.Contains("--json")) WriteJsonError(host, "INVALID_ARGUMENT", e.Message);
+            host.Error.WriteLine($"error: {e.Message}");
+            return ExitCodes.UsageOrUnexpected;
+        }
+        var exit = Dispatch(args, mode, host);
+        if (mode == CliMode.Verbose) host.Error.WriteLine($"debug: exit={exit}");
+        return exit;
+    }
+
+    private static int Dispatch(IReadOnlyList<string> args, CliMode mode, CliHost host)
+    {
+        // Only pass recognized command names. Never write argv, reader names, file paths or protocol traces.
+        void DebugCommand(string command)
+        {
+            if (mode != CliMode.Verbose) return;
+            var offline = command is "capabilities" or "verify" or "version" or "help" or "remove-file" ||
+                (command is "encrypt" or "decrypt" && !args.Contains("--card"));
+            host.Error.WriteLine($"debug: command={command} transport={(offline ? "offline" : "card-reader")}");
+        }
 
         // Discover capabilities before the normal dispatcher can touch a card or obtain a PIN.
         // Only offline verification and capability discovery accept --json.
-        var discoveryCommand = args.FirstOrDefault(arg => arg is not "--quiet" and not "--json");
+        var discoveryCommand = args.FirstOrDefault(arg => arg != "--json");
         if (discoveryCommand == "verify" && args.Contains("--json", StringComparer.Ordinal))
         {
-            var words = args.Where(arg => arg is not "--quiet" and not "--json").Skip(1).ToArray();
-            if (args.Count(a => a == "--json") != 1 || args.Count(a => a == "--quiet") > 1) words = [];
+            DebugCommand("verify");
+            var words = args.Where(arg => arg != "--json").Skip(1).ToArray();
+            if (args.Count(a => a == "--json") != 1) words = [];
             return VerificationCommand.Run(host, words, json: true);
         }
         if (discoveryCommand == "capabilities" || args.Contains("--json", StringComparer.Ordinal))
+        {
+            if (discoveryCommand == "capabilities") DebugCommand("capabilities");
             return Capabilities(args, discoveryCommand, host);
+        }
+        if (FileProtectionCommand.Handles(args.FirstOrDefault()))
+        {
+            DebugCommand(args[0]);
+            return FileProtectionCommand.Run(args, host, mode);
+        }
 
         CliOptions options;
         try
         {
-            options = CliOptions.Parse(args);
+            options = CliOptions.Parse(args, mode);
+            DebugCommand(options.Command);
+            if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
+                PinSource.CheckSilentInput(host, mode, options.PinStdin);
         }
         catch (UsageException e)
         {
@@ -183,9 +220,9 @@ internal static class CliApp
     private static int Capabilities(IReadOnlyList<string> args, string? command, CliHost host)
     {
         var json = args.Contains("--json", StringComparer.Ordinal);
-        var words = args.Where(arg => arg is not "--quiet" and not "--json").ToArray();
+        var words = args.Where(arg => arg != "--json").ToArray();
         var valid = words.SequenceEqual(new[] { "capabilities" }) &&
-            args.Count(arg => arg == "--json") <= 1 && args.Count(arg => arg == "--quiet") <= 1;
+            args.Count(arg => arg == "--json") <= 1;
         if (!valid)
         {
             var unsupported = command is not null && command != "capabilities" && !command.StartsWith('-');
@@ -362,9 +399,16 @@ internal static class CliApp
     {
         var hash = options.Arguments[0];
         if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new UsageException("Expected a SHA-256 digest in hex.");
-        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash),
-            request => PinSource.Obtain(host, options, request));
-        host.Out.WriteLine(Hex.Encode(cms));
+        // Capture the signing certificate in the same session, so a card change cannot mix two identities.
+        byte[]? certificate = null;
+        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), request =>
+        {
+            certificate = request.Certificate.Der;
+            return PinSource.Obtain(host, options, request);
+        });
+        if (certificate is null) throw new CryptographicException("No signing certificate was returned.");
+        host.Out.WriteLine($"CMS_CERT:{Hex.Encode(certificate)}");
+        host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
         return ExitCodes.Success;
     }
 
@@ -389,10 +433,12 @@ internal static class CliApp
 
     private static SigningService Service(CliHost host, CliOptions options)
     {
-        Action<string>? trace = options.Quiet ? null : line => host.Error.WriteLine($"  {line}");
-        return new SigningService(() => host.Cards.Connect(options.Reader), host.Trust, trace)
+        var service = new SigningService(() => host.Cards.Connect(options.Reader), host.Trust)
         {
             ExperimentalTokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1",
         };
+        if (options.Mode == CliMode.Verbose)
+            service.Progress += (_, step) => host.Error.WriteLine($"debug: step={step.ToString().ToLowerInvariant()}");
+        return service;
     }
 }

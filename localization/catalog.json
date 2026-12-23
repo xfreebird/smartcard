@@ -2512,9 +2512,9 @@
       "platform": "windows",
       "key": "Wallet_CardName",
       "translations": {
-        "ro": "{0}, card de identitate, valabil până la {1}, {2} din {3}",
-        "en": "{0}, identity card, valid until {1}, {2} of {3}",
-        "ru": "{0}, удостоверение личности, действительно до {1}, {2} из {3}"
+        "ro": "{0}, card de identitate, {1}, {2} din {3}",
+        "en": "{0}, identity card, {1}, {2} of {3}",
+        "ru": "{0}, удостоверение личности, {1}, {2} из {3}"
       }
     },
     {
@@ -10378,18 +10378,18 @@
       "platform": "windows",
       "key": "Stamp_Browser",
       "translations": {
-        "ro": "Ștampilă vizibilă la semnarea de pe site-uri",
-        "en": "Visible stamps for website signing",
-        "ru": "Видимый штамп при подписании с сайтов"
+        "ro": "Arată ștampila la semnarea pe site-uri",
+        "en": "Show stamp when signing on websites",
+        "ru": "Показывать штамп при подписании на сайтах"
       }
     },
     {
       "platform": "windows",
       "key": "Stamp_BatchHint",
       "translations": {
-        "ro": "Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.",
-        "en": "Optional. Choose a position once per batch; reuse it for the remaining PDFs.",
-        "ru": "Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF."
+        "ro": "Alege poziția ștampilei la semnare. O poți folosi pentru toate PDF-urile din lot.",
+        "en": "Choose the stamp position when signing. You can reuse it for every PDF in the batch.",
+        "ru": "Выберите положение штампа при подписании. Его можно применить ко всем PDF в пакете."
       }
     },
     {
@@ -11332,9 +11332,9 @@
       "platform": "android",
       "key": "saved_signed",
       "translations": {
-        "en": "Saved documents",
-        "ro": "Documente salvate",
-        "ru": "Сохранённые документы"
+        "ro": "Documente semnate",
+        "en": "Signed documents",
+        "ru": "Подписанные документы"
       }
     },
     {
@@ -16327,9 +16327,9 @@
       "platform": "windows",
       "key": "saved_files",
       "translations": {
-        "en": "Saved documents",
-        "ro": "Documente salvate",
-        "ru": "Сохранённые документы"
+        "ro": "Documente semnate",
+        "en": "Signed documents",
+        "ru": "Подписанные документы"
       }
     },
     {
@@ -22195,9 +22195,9 @@
       "platform": "android",
       "key": "stamp_picture_file",
       "translations": {
-        "ro": "Fișier SVG",
-        "en": "SVG file",
-        "ru": "Файл SVG"
+        "ro": "Imagine personalizată",
+        "en": "Custom image",
+        "ru": "Своё изображение"
       }
     },
     {
@@ -22213,9 +22213,9 @@
       "platform": "android",
       "key": "stamp_picture_invalid",
       "translations": {
-        "ro": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.",
-        "en": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.",
-        "ru": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+        "ro": "Alege o imagine PNG sau JPEG de cel mult 4 MB și 16 MP sau un SVG simplu de cel mult 512 KB.",
+        "en": "Choose a PNG or JPEG up to 4 MB and 16 MP, or a simple SVG up to 512 KB.",
+        "ru": "Выберите PNG или JPEG до 4 МБ и 16 Мп либо простой SVG до 512 КБ."
       }
     },
     {
@@ -22276,9 +22276,9 @@
       "platform": "android",
       "key": "error_stamp_picture_recovery",
       "translations": {
-        "ro": "Alege alt fișier SVG sau stema.",
-        "en": "Choose another SVG file or the coat of arms.",
-        "ru": "Выберите другой файл SVG или герб."
+        "ro": "Alege altă imagine sau stema.",
+        "en": "Choose another image or the coat of arms.",
+        "ru": "Выберите другое изображение или герб."
       }
     },
     {
@@ -22591,9 +22591,9 @@
       "platform": "windows",
       "key": "Stamp_PictureFile",
       "translations": {
-        "ro": "Fișier SVG",
-        "en": "SVG file",
-        "ru": "Файл SVG"
+        "ro": "Imagine personalizată",
+        "en": "Custom image",
+        "ru": "Своё изображение"
       }
     },
     {
@@ -22609,18 +22609,18 @@
       "platform": "windows",
       "key": "Stamp_PictureInvalid",
       "translations": {
-        "ro": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.",
-        "en": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.",
-        "ru": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+        "ro": "Alege o imagine PNG sau JPEG de cel mult 4 MB și 16 MP sau un SVG simplu de cel mult 512 KB.",
+        "en": "Choose a PNG or JPEG up to 4 MB and 16 MP, or a simple SVG up to 512 KB.",
+        "ru": "Выберите PNG или JPEG до 4 МБ и 16 Мп либо простой SVG до 512 КБ."
       }
     },
     {
       "platform": "windows",
       "key": "Stamp_AppLine",
       "translations": {
-        "ro": "Rândul „Semnat cu eSemnBun”",
-        "en": "The “Signed with eSemnBun” line",
-        "ru": "Строка «Подписано с eSemnBun»"
+        "ro": "Arată „Semnat cu eSemnBun”",
+        "en": "Show “Signed with eSemnBun”",
+        "ru": "Показывать «Подписано с eSemnBun»"
       }
     },
     {
@@ -23977,9 +23977,9 @@
       "platform": "apple",
       "key": "mobile_identity_usb",
       "translations": {
-        "ro": "Scanează verso-ul, apoi introdu cartea în cititorul conectat la iPhone.",
-        "en": "Scan the back, then insert the card into a reader connected to your iPhone.",
-        "ru": "Отсканируйте оборот и вставьте карту в считыватель, подключённый к iPhone."
+        "ro": "Scanează verso-ul, apoi introdu cartea în cititorul conectat.",
+        "en": "Scan the back, then insert the card into the connected reader.",
+        "ru": "Отсканируйте оборот и вставьте карту в подключённый считыватель."
       }
     },
     {
@@ -24817,6 +24817,3813 @@
         "ro": "Scoate cardul din cititor și arată camerei partea din spate.",
         "en": "Take the card out of the reader and show its back to the camera.",
         "ru": "Выньте карту из считывателя и покажите камере её обратную сторону."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "identity_save_prompt",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "identity_unlock_prompt",
+      "translations": {
+        "ro": "Deblochează fotografia și datele",
+        "en": "Unlock photo and details",
+        "ru": "Разблокировать фото и данные"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "signed_view_signatures",
+      "translations": {
+        "ro": "Vezi semnăturile",
+        "en": "View signatures",
+        "ru": "Показать подписи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_saved_identities_title",
+      "translations": {
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_signing_default_method",
+      "translations": {
+        "ro": "Metodă implicită",
+        "en": "Default method",
+        "ru": "Способ по умолчанию"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_signing_shared_hint",
+      "translations": {
+        "ro": "Semnare și Browser folosesc aceeași metodă și același card.",
+        "en": "Sign and Browser share the same method and card.",
+        "ru": "Для подписи и браузера используются одни и те же способ и карта."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_short_read",
+      "translations": {
+        "ro": "Citește",
+        "en": "Read",
+        "ru": "Считать"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_short_unlock",
+      "translations": {
+        "ro": "Deblochează",
+        "en": "Unlock",
+        "ru": "Открыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_short_view",
+      "translations": {
+        "ro": "Vezi",
+        "en": "View",
+        "ru": "Смотреть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_identity_expiry",
+      "translations": {
+        "ro": "Data expirării documentului",
+        "en": "Document expiry",
+        "ru": "Дата окончания срока действия"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_identity_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_identity_certificate",
+      "translations": {
+        "ro": "Expirare certificat",
+        "en": "Certificate expiry",
+        "ru": "Срок сертификата"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_problems",
+      "translations": {
+        "ro": "Probleme cu cardul?",
+        "en": "Card problems?",
+        "ru": "Проблемы с картой?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_card_saved_identities_title",
+      "translations": {
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_card_saved_empty",
+      "translations": {
+        "ro": "Nu există carduri salvate",
+        "en": "No saved cards",
+        "ru": "Нет сохранённых карт"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_default_card",
+      "translations": {
+        "ro": "Card implicit",
+        "en": "Default card",
+        "ru": "Карта по умолчанию"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_default_badge",
+      "translations": {
+        "ro": "Implicit",
+        "en": "Default",
+        "ru": "По умолчанию"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_make_default",
+      "translations": {
+        "ro": "Setează implicit",
+        "en": "Set as default",
+        "ru": "Сделать основной"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_close",
+      "translations": {
+        "ro": "Închide",
+        "en": "Close",
+        "ru": "Закрыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_save_card",
+      "translations": {
+        "ro": "Salvează cardul",
+        "en": "Save card",
+        "ru": "Сохранить карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_signed_card_hint",
+      "translations": {
+        "ro": "Certificatul de semnare a fost salvat. Fotografia și datele sunt opționale.",
+        "en": "Signing certificate saved. Your photo and details are optional.",
+        "ru": "Сертификат подписи сохранён. Фото и данные можно добавить по желанию."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_signed_card_add",
+      "translations": {
+        "ro": "Adaugă datele cardului",
+        "en": "Add card details",
+        "ru": "Добавить данные карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_scan",
+      "translations": {
+        "ro": "Scanează verso-ul cărții",
+        "en": "Scan back of card",
+        "ru": "Сканировать оборот карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_intro",
+      "translations": {
+        "ro": "Include toate cele trei rânduri de jos. Imaginea este procesată pe acest dispozitiv.",
+        "en": "Include all three lines at the bottom. The image is processed on this device.",
+        "ru": "В кадр должны попасть все три нижние строки. Изображение обрабатывается на этом устройстве."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_photo_privacy",
+      "translations": {
+        "ro": "eSemnBun primește doar fotografia aleasă.",
+        "en": "eSemnBun receives only the photo you choose.",
+        "ru": "eSemnBun получит только выбранное фото."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_review",
+      "translations": {
+        "ro": "Verifică datele scanate pe fața cărții de identitate.",
+        "en": "Check the scanned details against the front of your card.",
+        "ru": "Сверьте отсканированные данные с лицевой стороной карты."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_front",
+      "translations": {
+        "ro": "Găsești aceste trei date pe fața cărții de identitate.",
+        "en": "Find these three details on the front of your card.",
+        "ru": "Найдите эти три поля на лицевой стороне карты."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_change",
+      "translations": {
+        "ro": "Alege altă metodă",
+        "en": "Choose another method",
+        "ru": "Выбрать другой способ"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_nfc",
+      "translations": {
+        "ro": "Citește prin NFC",
+        "en": "Read via NFC",
+        "ru": "Прочитать через NFC"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_reader",
+      "translations": {
+        "ro": "Citește prin cititor",
+        "en": "Read from reader",
+        "ru": "Прочитать через считыватель"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_scanning",
+      "translations": {
+        "ro": "Se citește imaginea…",
+        "en": "Reading the image…",
+        "ru": "Обработка изображения…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_camera_denied",
+      "translations": {
+        "ro": "Permite accesul la cameră în Configurări, alege o fotografie sau introdu datele manual.",
+        "en": "Allow camera access in Settings, choose a photo or enter the details manually.",
+        "ru": "Разрешите доступ к камере в настройках, выберите фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_entry_no_pin",
+      "translations": {
+        "ro": "Nu ai nevoie de PIN-ul de semnare.",
+        "en": "You won’t need your signing PIN.",
+        "ru": "PIN-код для подписи не нужен."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_reader",
+      "translations": {
+        "ro": "Cititor de carduri",
+        "en": "Card reader",
+        "ru": "Считыватель"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_no_reader",
+      "translations": {
+        "ro": "Conectează un cititor și introdu cartea pentru a continua.",
+        "en": "Connect a reader and insert your card to continue.",
+        "ru": "Для продолжения подключите считыватель и вставьте карту."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_delete",
+      "translations": {
+        "ro": "Fotografia și datele vor fi șterse de pe acest dispozitiv. PIN-ul de semnare rămâne neschimbat.",
+        "en": "This removes the photo and details from this device. Your signing PIN is unaffected.",
+        "ru": "Фото и данные будут удалены с этого устройства. PIN для подписи не изменится."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_title",
+      "translations": {
+        "ro": "Fotografia și datele de pe card",
+        "en": "Card photo and details",
+        "ru": "Фото и данные с карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_details",
+      "translations": {
+        "ro": "Datele documentului",
+        "en": "Document details",
+        "ru": "Данные документа"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_choose",
+      "translations": {
+        "ro": "Alege fotografia…",
+        "en": "Choose photo…",
+        "ru": "Выбрать фото…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_manual",
+      "translations": {
+        "ro": "Introdu datele manual",
+        "en": "Enter details manually",
+        "ru": "Ввести данные вручную"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_example",
+      "translations": {
+        "ro": "Exemplu · Fața cardului",
+        "en": "Example · Front of card",
+        "ru": "Пример · Лицевая сторона карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_number",
+      "translations": {
+        "ro": "Numărul documentului",
+        "en": "Document number",
+        "ru": "Номер документа"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_birth",
+      "translations": {
+        "ro": "Data nașterii",
+        "en": "Date of birth",
+        "ru": "Дата рождения"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_expiry",
+      "translations": {
+        "ro": "Data expirării documentului",
+        "en": "Document expiry",
+        "ru": "Дата окончания срока действия"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_reading",
+      "translations": {
+        "ro": "Se citește cipul. Lasă cardul în cititor.",
+        "en": "Reading the chip. Keep the card in the reader.",
+        "ru": "Идёт чтение чипа. Оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_scan_failed",
+      "translations": {
+        "ro": "Nu s-au putut citi cele trei rânduri. Alege o fotografie mai clară sau introdu datele manual.",
+        "en": "We couldn’t read all three lines. Try again with better lighting, or enter the details manually.",
+        "ru": "Не удалось прочитать три строки. Выберите более чёткое фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_mismatch",
+      "translations": {
+        "ro": "Datele nu corespund cardului selectat. Verifică ce card este în cititor.",
+        "en": "These details don’t match the selected card. Check which card is in the reader.",
+        "ru": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_invalid",
+      "translations": {
+        "ro": "Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.",
+        "en": "Check the document number and enter each date as day, month and year.",
+        "ru": "Проверьте номер документа и укажите обе даты в порядке «день, месяц, год»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_auth_failed",
+      "translations": {
+        "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
+        "en": "Check the number and both dates on the front of your card. Use the printed document expiry.",
+        "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_integrity",
+      "translations": {
+        "ro": "Nu s-au putut verifica datele de pe cip. Fotografia și datele sunt ascunse.",
+        "en": "The chip data couldn’t be verified. The photo and details are hidden.",
+        "ru": "Не удалось проверить данные чипа. Фото и данные скрыты."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_copy_value",
+      "translations": {
+        "ro": "Copiază câmpul „%1$s”",
+        "en": "Copy %1$s",
+        "ru": "Скопировать поле «%1$s»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_copied",
+      "translations": {
+        "ro": "S-a copiat câmpul „%1$s”",
+        "en": "Copied %1$s",
+        "ru": "Скопировано поле «%1$s»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_export",
+      "translations": {
+        "ro": "Exportă fotografia…",
+        "en": "Export photo…",
+        "ru": "Экспорт фото…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_export_files",
+      "translations": {
+        "ro": "Salvează în Fișiere",
+        "en": "Save to Files",
+        "ru": "Сохранить в «Файлы»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_export_photos",
+      "translations": {
+        "ro": "Salvează în Poze",
+        "en": "Save to Photos",
+        "ru": "Сохранить в «Фото»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_photo_filename",
+      "translations": {
+        "ro": "Fotografie",
+        "en": "Card photo",
+        "ru": "Фотография"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_exported",
+      "translations": {
+        "ro": "Fotografie salvată",
+        "en": "Photo saved",
+        "ru": "Фото сохранено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_export_error",
+      "translations": {
+        "ro": "Fotografia nu a putut fi salvată. Alege altă locație.",
+        "en": "Couldn’t save the photo. Try another location.",
+        "ru": "Не удалось сохранить фото. Выберите другое место."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_photo_unavailable",
+      "translations": {
+        "ro": "Fotografie indisponibilă",
+        "en": "Photo unavailable",
+        "ru": "Фото недоступно"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_name",
+      "translations": {
+        "ro": "Numele complet",
+        "en": "Full name",
+        "ru": "Полное имя"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_personal",
+      "translations": {
+        "ro": "Codul personal (IDNP)",
+        "en": "Personal number (IDNP)",
+        "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_nationality",
+      "translations": {
+        "ro": "Cetățenia",
+        "en": "Nationality",
+        "ru": "Гражданство"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_state",
+      "translations": {
+        "ro": "Țara emitentă",
+        "en": "Issuing country",
+        "ru": "Страна выдачи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_sex",
+      "translations": {
+        "ro": "Sexul",
+        "en": "Sex",
+        "ru": "Пол"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_place",
+      "translations": {
+        "ro": "Locul nașterii",
+        "en": "Place of birth",
+        "ru": "Место рождения"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_address",
+      "translations": {
+        "ro": "Domiciliul",
+        "en": "Address",
+        "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_position",
+      "translations": {
+        "ro": "Încadrează cele trei rânduri în chenarul galben. Camera se închide automat când le recunoaște.",
+        "en": "Hold the three lines inside the yellow guide. The camera closes automatically when they’re recognized.",
+        "ru": "Совместите три строки с жёлтой рамкой. Камера закроется автоматически, когда распознает их."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_camera_failed",
+      "translations": {
+        "ro": "Camera nu este disponibilă. Alege o fotografie sau introdu datele manual.",
+        "en": "The camera is unavailable. Choose a photo or enter the details manually.",
+        "ru": "Камера недоступна. Выберите фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_preview_open",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Открыть данные"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_preview_delete",
+      "translations": {
+        "ro": "Șterge copia salvată",
+        "en": "Delete saved copy",
+        "ru": "Удалить копию"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_nfc_unavailable",
+      "translations": {
+        "ro": "Nu s-a putut deschide documentul de identitate de pe acest cip.",
+        "en": "Couldn’t open the identity document on this chip.",
+        "ru": "Не удалось открыть удостоверение личности на чипе."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_nfc_reading",
+      "translations": {
+        "ro": "Se citesc fotografia și datele. Nu mișca documentul.",
+        "en": "Reading your photo and details. Keep holding the card still.",
+        "ru": "Читаем фото и данные. Не двигайте карту."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_nfc_lost",
+      "translations": {
+        "ro": "Conexiunea NFC s-a întrerupt. Nu mișca documentul până nu apar fotografia și datele.",
+        "en": "The NFC connection ended. Keep the card still until the photo and details appear.",
+        "ru": "Соединение NFC прервано. Не двигайте карту до появления фото и данных."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_failed",
+      "translations": {
+        "ro": "Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.",
+        "en": "The chip couldn’t be read. Check that the card is inserted and the reader is connected.",
+        "ru": "Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_preview_failed",
+      "translations": {
+        "ro": "Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.",
+        "en": "Couldn’t open the saved copy. Try again or read the chip instead.",
+        "ru": "Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_birth_hint",
+      "translations": {
+        "ro": "În dreapta, lângă cetățenie.",
+        "en": "On the right, next to nationality.",
+        "ru": "Справа от поля «Гражданство»."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_number_hint",
+      "translations": {
+        "ro": "Sub cetățenie. Include și litera.",
+        "en": "Below nationality. Include the letter.",
+        "ru": "Под полем «Гражданство». Укажите и букву."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_expiry_hint",
+      "translations": {
+        "ro": "Sub numărul documentului. Folosește data tipărită pe card.",
+        "en": "Below the document number. Use the date printed on the card.",
+        "ru": "Под номером документа. Укажите дату, напечатанную на карте."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_add",
+      "translations": {
+        "ro": "Adaugă un card",
+        "en": "Add card",
+        "ru": "Добавить карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_read_hint",
+      "translations": {
+        "ro": "Scanează verso-ul, apoi ține cardul pe spatele telefonului când ți se cere.",
+        "en": "Scan the back, then hold the card against the back of your phone when prompted.",
+        "ru": "Отсканируйте оборотную сторону, затем по запросу приложите карту к задней панели телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_usb_hint",
+      "translations": {
+        "ro": "Scanează verso-ul, apoi introdu cardul în cititorul conectat la telefon.",
+        "en": "Scan the back, then insert the card in the connected reader.",
+        "ru": "Отсканируйте оборотную сторону, затем вставьте карту в подключённый считыватель."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_hold",
+      "translations": {
+        "ro": "Ține cardul pe spatele telefonului.",
+        "en": "Hold the card against the back of your phone.",
+        "ru": "Приложите карту к задней панели телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_finish",
+      "translations": {
+        "ro": "Apropie din nou același card pentru a citi certificatul de semnare. Nu ai nevoie de PIN.",
+        "en": "Tap the same card again to read its signing certificate. No PIN needed.",
+        "ru": "Приложите ту же карту ещё раз, чтобы прочитать сертификат подписи. ПИН не нужен."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_read_certificate",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Прочитать сертификат"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_date_hint",
+      "translations": {
+        "ro": "ZZ LL AAAA",
+        "en": "DD MM YYYY",
+        "ru": "ДД ММ ГГГГ"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_remove",
+      "translations": {
+        "ro": "Șterge cardul",
+        "en": "Remove card",
+        "ru": "Удалить карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_remove_hint",
+      "translations": {
+        "ro": "Cardul, PIN-ul, fotografia și datele salvate vor fi șterse de pe acest dispozitiv. Documentele semnate rămân.",
+        "en": "This removes the card, PIN, photo and saved details from this device. Signed documents stay on this device.",
+        "ru": "Карта, ПИН, фото и сохранённые данные будут удалены с устройства. Подписанные документы останутся."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_pin_set",
+      "translations": {
+        "ro": "Setează PIN-ul",
+        "en": "Set PIN",
+        "ru": "Задать ПИН"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_pin_hint",
+      "translations": {
+        "ro": "Introdu PIN-ul de semnare existent. Acesta va fi salvat doar pe acest dispozitiv și verificat de card când semnezi.",
+        "en": "Enter the existing signing PIN. It’s saved only on this device and checked by the card when you sign.",
+        "ru": "Введите действующий ПИН подписи. Он сохраняется только на этом устройстве и проверяется картой при подписании."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_pin_remove",
+      "translations": {
+        "ro": "Șterge PIN-ul",
+        "en": "Remove PIN",
+        "ru": "Удалить ПИН"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_pin_remove_hint",
+      "translations": {
+        "ro": "Vei introduce PIN-ul când semnezi. Celelalte date ale cardului rămân salvate.",
+        "en": "You’ll enter the PIN when signing. Other saved card details stay on this device.",
+        "ru": "При подписании понадобится ввести ПИН. Другие данные карты сохранятся."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_pin",
+      "translations": {
+        "ro": "PIN",
+        "en": "PIN",
+        "ru": "ПИН"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_save",
+      "translations": {
+        "ro": "Salvează",
+        "en": "Save",
+        "ru": "Сохранить"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_photo",
+      "translations": {
+        "ro": "Fotografie și date",
+        "en": "Photo and details",
+        "ru": "Фото и данные"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_failed_save",
+      "translations": {
+        "ro": "Datele nu au fost salvate. Deblochează dispozitivul și încearcă din nou.",
+        "en": "Unable to save. Unlock your device and try again.",
+        "ru": "Не удалось сохранить. Разблокируйте устройство и повторите попытку."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_certificate_heading",
+      "translations": {
+        "ro": "Certificat de semnare",
+        "en": "Signing certificate",
+        "ru": "Сертификат подписи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_save_explain",
+      "translations": {
+        "ro": "Salvează cardul pe acest dispozitiv pentru a vedea fotografia și datele fără să îl citești din nou.",
+        "en": "Save the card on this device to view the photo and details without reading it again.",
+        "ru": "Сохраните карту на этом устройстве, чтобы просматривать фото и данные без повторного считывания."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_nfc_one_card",
+      "translations": {
+        "ro": "Apropie o singură carte de identitate de telefon.",
+        "en": "Hold one identity card against your phone.",
+        "ru": "Поднесите к телефону только одно удостоверение личности."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_identity_preview_source",
+      "translations": {
+        "ro": "Copie salvată",
+        "en": "Saved copy",
+        "ru": "Сохранённая копия"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_identity_state",
+      "translations": {
+        "ro": "Țara emitentă",
+        "en": "Issuing country",
+        "ru": "Страна выдачи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_reinsert",
+      "translations": {
+        "ro": "Dacă semnarea eșuează repetat, scoate și reintrodu cardul.",
+        "en": "If signing fails repeatedly, remove and reinsert the card.",
+        "ru": "Если подписание постоянно завершается ошибкой, извлеките и снова вставьте карту."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_pin_unblock",
+      "translations": {
+        "ro": "Deblocarea PIN-ului se face la CEV.",
+        "en": "The PIN can be unblocked at CEV.",
+        "ru": "Разблокировать PIN-код можно в CEV."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_pin_lock",
+      "translations": {
+        "ro": "PIN-ul nu se reîncearcă automat. După 3 încercări greșite cardul se blochează.",
+        "en": "The PIN is not retried automatically. After 3 incorrect attempts, the card is blocked.",
+        "ru": "PIN-код не вводится повторно автоматически. После 3 неверных попыток карта блокируется."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_unlock_duration",
+      "translations": {
+        "ro": "Păstrează datele deblocate",
+        "en": "Keep unlocked",
+        "ru": "Оставлять открытыми"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_lock_now",
+      "translations": {
+        "ro": "Blochează acum",
+        "en": "Lock now",
+        "ru": "Заблокировать"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_preview_open",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Открыть данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_preview_progress",
+      "translations": {
+        "ro": "Se deblochează copia salvată…",
+        "en": "Unlocking the saved copy…",
+        "ru": "Открытие сохранённой копии…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_preview_source",
+      "translations": {
+        "ro": "Copie din Portchei",
+        "en": "Saved copy",
+        "ru": "Сохранённая копия"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_preview_delete",
+      "translations": {
+        "ro": "Șterge copia salvată",
+        "en": "Delete saved copy",
+        "ru": "Удалить копию"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_preview_failed",
+      "translations": {
+        "ro": "Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.",
+        "en": "Couldn’t open the saved copy. Try again or read the chip instead.",
+        "ru": "Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_title",
+      "translations": {
+        "ro": "Fotografia și datele de pe card",
+        "en": "Card photo and details",
+        "ru": "Фото и данные с карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_details",
+      "translations": {
+        "ro": "Datele documentului",
+        "en": "Document details",
+        "ru": "Данные документа"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_front",
+      "translations": {
+        "ro": "Folosește fața cardului. Alege o zonă evidențiată pentru a completa câmpul respectiv.",
+        "en": "Find these three details on the front of your card. Click a number to go to its field.",
+        "ru": "Посмотрите на лицевую сторону карты. Выберите выделенную область, чтобы заполнить это поле."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_review",
+      "translations": {
+        "ro": "Compară datele cu cele de pe fața cardului, apoi lasă cardul în cititor.",
+        "en": "Check these details against the front of your card, then leave the card in the reader.",
+        "ru": "Сверьте данные с теми, что на лицевой стороне карты и оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_example",
+      "translations": {
+        "ro": "Exemplu · Fața cardului",
+        "en": "Example · Front of card",
+        "ru": "Пример · Лицевая сторона карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_number",
+      "translations": {
+        "ro": "Numărul documentului",
+        "en": "Document number",
+        "ru": "Номер документа"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_birth",
+      "translations": {
+        "ro": "Data nașterii",
+        "en": "Date of birth",
+        "ru": "Дата рождения"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_expiry",
+      "translations": {
+        "ro": "Data expirării documentului",
+        "en": "Document expiry",
+        "ru": "Дата окончания срока действия"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_reading",
+      "translations": {
+        "ro": "Se citește cipul. Lasă cardul în cititor.",
+        "en": "Reading the chip. Keep the card in the reader.",
+        "ru": "Идёт чтение чипа. Оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_invalid",
+      "translations": {
+        "ro": "Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.",
+        "en": "Check the document number and enter each date as day, month and year.",
+        "ru": "Проверьте номер документа и укажите обе даты в порядке «день, месяц, год»."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_failed",
+      "translations": {
+        "ro": "Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.",
+        "en": "The chip couldn’t be read. Check that the card is inserted and the reader is connected.",
+        "ru": "Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_auth_failed",
+      "translations": {
+        "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
+        "en": "Check the number and both dates on the front of your card. Use the printed document expiry.",
+        "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_mismatch",
+      "translations": {
+        "ro": "Datele nu corespund cardului selectat. Verifică ce card este în cititor.",
+        "en": "These details don’t match the selected card. Check which card is in the reader.",
+        "ru": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_copy_value",
+      "translations": {
+        "ro": "Copiază câmpul „%1$s”",
+        "en": "Copy %1$s",
+        "ru": "Скопировать поле «%1$s»"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_export",
+      "translations": {
+        "ro": "Exportă fotografia…",
+        "en": "Export photo…",
+        "ru": "Экспорт фото…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_export_title",
+      "translations": {
+        "ro": "Exportă fotografia de pe card",
+        "en": "Export card photo",
+        "ru": "Экспорт фото с карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_photo_filename",
+      "translations": {
+        "ro": "Fotografie",
+        "en": "Card photo",
+        "ru": "Фотография"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_exported",
+      "translations": {
+        "ro": "Fotografie salvată",
+        "en": "Photo saved",
+        "ru": "Фото сохранено"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_export_error",
+      "translations": {
+        "ro": "Fotografia nu a putut fi salvată. Alege altă locație.",
+        "en": "Couldn’t save the photo. Try another location.",
+        "ru": "Не удалось сохранить фото. Выберите другое место."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_photo_unavailable",
+      "translations": {
+        "ro": "Fotografie indisponibilă",
+        "en": "Photo unavailable",
+        "ru": "Фото недоступно"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_chip",
+      "translations": {
+        "ro": "Citite de pe cip",
+        "en": "Chip read successfully",
+        "ru": "Считано с чипа"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_name",
+      "translations": {
+        "ro": "Numele complet",
+        "en": "Full name",
+        "ru": "Полное имя"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_personal",
+      "translations": {
+        "ro": "Codul personal (IDNP)",
+        "en": "Personal number (IDNP)",
+        "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_nationality",
+      "translations": {
+        "ro": "Cetățenia",
+        "en": "Nationality",
+        "ru": "Гражданство"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_state",
+      "translations": {
+        "ro": "Țara emitentă",
+        "en": "Issuing country",
+        "ru": "Страна выдачи"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_sex",
+      "translations": {
+        "ro": "Sexul",
+        "en": "Sex",
+        "ru": "Пол"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_place",
+      "translations": {
+        "ro": "Locul nașterii",
+        "en": "Place of birth",
+        "ru": "Место рождения"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_address",
+      "translations": {
+        "ro": "Domiciliul",
+        "en": "Address",
+        "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_certificate",
+      "translations": {
+        "ro": "Expirare certificat",
+        "en": "Certificate expiry",
+        "ru": "Срок сертификата"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_access_delete_failed",
+      "translations": {
+        "ro": "Datele salvate nu au putut fi șterse.",
+        "en": "Couldn’t remove the saved details.",
+        "ru": "Не удалось удалить сохранённые данные."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_title",
+      "translations": {
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_empty",
+      "translations": {
+        "ro": "Niciun card salvat",
+        "en": "No saved cards",
+        "ru": "Нет сохранённых карт"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_add",
+      "translations": {
+        "ro": "Adaugă un card",
+        "en": "Add card",
+        "ru": "Добавить карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_save",
+      "translations": {
+        "ro": "Salvează cardul",
+        "en": "Save card",
+        "ru": "Сохранить карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_remove",
+      "translations": {
+        "ro": "Elimină cardul",
+        "en": "Remove card",
+        "ru": "Удалить карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_remove_warning",
+      "translations": {
+        "ro": "Se vor șterge fotografia, datele și PIN-ul acestui card de pe acest computer. Documentele semnate se păstrează.",
+        "en": "This removes the photo, details and PIN for this card from this computer. Signed documents are kept.",
+        "ru": "Фотография, данные и ПИН этой карты будут удалены с компьютера. Подписанные документы сохранятся."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_delete_warning",
+      "translations": {
+        "ro": "Se vor șterge fotografia și datele personale salvate. Cardul și PIN-ul rămân disponibile.",
+        "en": "Remove the saved photo and personal details? This keeps the card and its PIN.",
+        "ru": "Удалить сохранённые фотографию и личные данные? Карта и ПИН останутся."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_default",
+      "translations": {
+        "ro": "Implicit",
+        "en": "Default",
+        "ru": "По умолчанию"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_make_default",
+      "translations": {
+        "ro": "Setează ca implicit",
+        "en": "Make default",
+        "ru": "Сделать основной"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_set_pin",
+      "translations": {
+        "ro": "Setează PIN-ul",
+        "en": "Set PIN",
+        "ru": "Сохранить ПИН"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_pin_hint",
+      "translations": {
+        "ro": "PIN-ul este păstrat în portchei și va fi verificat la prima semnare.",
+        "en": "The keyring stores this PIN. The card will check it when you sign.",
+        "ru": "ПИН сохраняется в связке ключей и будет проверен картой при подписании."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_pin",
+      "translations": {
+        "ro": "PIN",
+        "en": "PIN",
+        "ru": "ПИН"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_show",
+      "translations": {
+        "ro": "Vezi detaliile",
+        "en": "View details",
+        "ru": "Посмотреть данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_error",
+      "translations": {
+        "ro": "Nu s-a putut salva cardul. Verifică portcheiul sistemului.",
+        "en": "Couldn’t save the card. Check your system keyring.",
+        "ru": "Не удалось сохранить карту. Проверьте связку ключей системы."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_privacy",
+      "translations": {
+        "ro": "Fotografia și datele sunt păstrate în portcheiul sistemului. Blocarea ascunde previzualizarea în aplicație.",
+        "en": "Photos and details are kept in your system keyring. Locking hides the preview in the app.",
+        "ru": "Фотография и данные хранятся в системной связке ключей. Блокировка скрывает их в приложении."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Card saved",
+        "ru": "Карта сохранена"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_connect",
+      "translations": {
+        "ro": "Conectează cititorul și introdu cardul.",
+        "en": "Connect a reader and insert the card.",
+        "ru": "Подключите считыватель и вставьте карту."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_phone",
+      "translations": {
+        "ro": "Solicită fotografia și datele de pe telefonul conectat.",
+        "en": "Request the photo and details from your connected phone.",
+        "ru": "Запросите фотографию и данные с подключённого телефона."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_phone_error",
+      "translations": {
+        "ro": "Nu s-au primit date. Salvează fotografia și datele pe telefon și încearcă din nou.",
+        "en": "No details received. Save the photo and details on your phone and try again.",
+        "ru": "Данные не получены. Сохраните фотографию и данные на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_scan",
+      "translations": {
+        "ro": "Scanează verso-ul cardului",
+        "en": "Scan the back of the card",
+        "ru": "Сканировать оборот карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_date",
+      "translations": {
+        "ro": "ZZ LL AAAA",
+        "en": "DD MM YYYY",
+        "ru": "ДД ММ ГГГГ"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_minutes",
+      "translations": {
+        "ro": "%1$s min",
+        "en": "%1$s min",
+        "ru": "%1$s мин"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_refresh",
+      "translations": {
+        "ro": "Actualizează datele",
+        "en": "Refresh details",
+        "ru": "Обновить данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_hint",
+      "translations": {
+        "ro": "Scanează verso-ul cardului sau introdu datele de pe față. Nu ai nevoie de PIN.",
+        "en": "Scan the back of your card or enter the details on the front. No PIN needed.",
+        "ru": "Сканируйте оборот карты или введите данные с лицевой стороны. ПИН не нужен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_card",
+      "translations": {
+        "ro": "Carte de identitate",
+        "en": "Identity card",
+        "ru": "Удостоверение личности"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_cards_locked",
+      "translations": {
+        "ro": "Previzualizare blocată",
+        "en": "Preview locked",
+        "ru": "Просмотр заблокирован"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_signed_documents",
+      "translations": {
+        "ro": "Documente semnate",
+        "en": "Signed documents",
+        "ru": "Подписанные документы"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_signatures",
+      "translations": {
+        "ro": "Semnături",
+        "en": "Signatures",
+        "ru": "Подписи"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_stamp",
+      "translations": {
+        "ro": "Ștampilă",
+        "en": "Stamp",
+        "ru": "Штамп"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_saved_cards",
+      "translations": {
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_read_details",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read card",
+        "ru": "Прочитать карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_unlock_details",
+      "translations": {
+        "ro": "Deblochează",
+        "en": "Unlock",
+        "ru": "Разблокировать"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_view_details",
+      "translations": {
+        "ro": "Vezi",
+        "en": "View",
+        "ru": "Открыть"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_certificate_expiry",
+      "translations": {
+        "ro": "Expirare certificat",
+        "en": "Certificate expiry",
+        "ru": "Срок сертификата"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_document_expiry",
+      "translations": {
+        "ro": "Expirare document",
+        "en": "Document expiry",
+        "ru": "Срок документа"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_set_pin",
+      "translations": {
+        "ro": "Setează PIN-ul",
+        "en": "Set PIN",
+        "ru": "Задать PIN-код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_preview_title",
+      "translations": {
+        "ro": "Trimiți fotografia și datele salvate ale cărții?",
+        "en": "Share your saved photo and card details?",
+        "ru": "Передать сохранённые фото и данные карты?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_preview_body",
+      "translations": {
+        "ro": "%1$s va primi fotografia și toate datele documentului, inclusiv IDNP-ul și adresa, și le va putea salva. Nu se semnează niciun document.",
+        "en": "%1$s will receive your photo and all document details, including your IDNP and address, and can save a copy. This won’t sign anything.",
+        "ru": "На %1$s будут отправлены фото и все данные документа, включая IDNP и адрес. Их можно будет сохранить. Документы не подписываются."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_preview_share",
+      "translations": {
+        "ro": "Trimite o singură dată",
+        "en": "Share once",
+        "ru": "Отправить один раз"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_title",
+      "translations": {
+        "ro": "Server MCP local",
+        "en": "Local MCP server",
+        "ru": "Локальный сервер MCP"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_demo",
+      "translations": {
+        "ro": "Indisponibil în modul demonstrativ",
+        "en": "Unavailable in demo mode",
+        "ru": "Недоступен в деморежиме"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_running",
+      "translations": {
+        "ro": "Pornit",
+        "en": "Running",
+        "ru": "Работает"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_off",
+      "translations": {
+        "ro": "Oprit",
+        "en": "Off",
+        "ru": "Выкл."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_unavailable",
+      "translations": {
+        "ro": "Indisponibil",
+        "en": "Unavailable",
+        "ru": "Недоступен"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_enable",
+      "translations": {
+        "ro": "Activează MCP pe acest calculator",
+        "en": "Enable MCP on this computer",
+        "ru": "Включить MCP на этом компьютере"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_retry",
+      "translations": {
+        "ro": "Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.",
+        "en": "The server couldn’t start. Turn MCP off and back on to try again.",
+        "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_scope",
+      "translations": {
+        "ro": "Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash.",
+        "en": "You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.",
+        "ru": "Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_folder",
+      "translations": {
+        "ro": "Alege un dosar pentru PDF-uri",
+        "en": "Choose a folder for your PDFs",
+        "ru": "Выберите папку для PDF"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_folder_hint",
+      "translations": {
+        "ro": "Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse.",
+        "en": "Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.",
+        "ru": "Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_forget",
+      "translations": {
+        "ro": "Uită dosarul…",
+        "en": "Forget Folder…",
+        "ru": "Забыть папку…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_folder_error",
+      "translations": {
+        "ro": "Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.",
+        "en": "Can’t use this folder. Choose one where you can read and write files.",
+        "ru": "Не удалось использовать папку. Выберите папку с доступом для чтения и записи."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_forget_question",
+      "translations": {
+        "ro": "Uiți dosarul pentru PDF-uri?",
+        "en": "Forget the PDF folder?",
+        "ru": "Забыть папку для PDF?"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_replace_question",
+      "translations": {
+        "ro": "Schimbi dosarul pentru PDF-uri?",
+        "en": "Change the PDF folder?",
+        "ru": "Сменить папку для PDF?"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_forget_action",
+      "translations": {
+        "ro": "Uită dosarul",
+        "en": "Forget Folder",
+        "ru": "Забыть папку"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_replace_action",
+      "translations": {
+        "ro": "Schimbă dosarul",
+        "en": "Change Folder",
+        "ru": "Сменить папку"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_folder_warning",
+      "translations": {
+        "ro": "MCP se va opri și toți clienții vor pierde accesul. Fișierele tale rămân în dosar.",
+        "en": "This turns off MCP and revokes access for all clients. Your files stay in the folder.",
+        "ru": "MCP отключится, и все клиенты потеряют доступ. Ваши файлы останутся в папке."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_clients",
+      "translations": {
+        "ro": "Clienți",
+        "en": "Clients",
+        "ru": "Клиенты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_add_hint",
+      "translations": {
+        "ro": "Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând.",
+        "en": "Add each app separately so you can revoke its access at any time.",
+        "ru": "Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_add",
+      "translations": {
+        "ro": "Adaugă un client…",
+        "en": "Add Client…",
+        "ru": "Добавить клиент…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_limit",
+      "translations": {
+        "ro": "Ai 16 clienți. Revocă accesul unuia pentru a adăuga altul.",
+        "en": "You have 16 clients. Revoke one to add another.",
+        "ru": "Достигнут лимит в 16 клиентов. Отзовите доступ у одного из них, чтобы добавить ещё один."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_revoke_client",
+      "translations": {
+        "ro": "Revocă accesul pentru %@",
+        "en": "Revoke access for %@",
+        "ru": "Отозвать доступ у клиента %@"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_revoke_question",
+      "translations": {
+        "ro": "Revoci accesul pentru „%@”?",
+        "en": "Revoke access for “%@”?",
+        "ru": "Отозвать доступ у клиента «%@»?"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_revoke_action",
+      "translations": {
+        "ro": "Revocă",
+        "en": "Revoke",
+        "ru": "Отозвать"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_add_title",
+      "translations": {
+        "ro": "Adaugă un client MCP",
+        "en": "Add an MCP client",
+        "ru": "Добавить клиент MCP"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_name",
+      "translations": {
+        "ro": "Numele clientului",
+        "en": "Client name",
+        "ru": "Имя клиента"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_format",
+      "translations": {
+        "ro": "Aplicație client",
+        "en": "Client app",
+        "ru": "Приложение-клиент"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_other",
+      "translations": {
+        "ro": "Altă aplicație (Streamable HTTP)",
+        "en": "Other (Streamable HTTP)",
+        "ru": "Другое (Streamable HTTP)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_manual_setup",
+      "translations": {
+        "ro": "Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea.",
+        "en": "Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value.",
+        "ru": "Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_header_copied",
+      "translations": {
+        "ro": "Valoarea antetului Authorization a fost copiată",
+        "en": "Authorization value copied",
+        "ru": "Значение заголовка Authorization скопировано"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_manual_paste",
+      "translations": {
+        "ro": "Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer.",
+        "en": "Paste into the Authorization header within 60 seconds. The value already includes Bearer.",
+        "ru": "Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_name_hint",
+      "translations": {
+        "ro": "Acest nume apare în cererile de semnare.",
+        "en": "This name appears on signing requests.",
+        "ru": "Это имя появится в запросах на подписание."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_invalid_name",
+      "translations": {
+        "ro": "Alege un nume unic, de cel mult 50 de caractere.",
+        "en": "Use a unique name of up to 50 characters.",
+        "ru": "Укажите уникальное имя до 50 символов."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_destination",
+      "translations": {
+        "ro": "Adaugă configurația %@ în acest fișier și păstrează setările existente.",
+        "en": "Merge the copied %@ into this file. Keep your existing settings.",
+        "ru": "Добавьте конфигурацию %@ в этот файл. Сохраните текущие настройки."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_secret",
+      "translations": {
+        "ro": "Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde.",
+        "en": "You can copy this secret token only once. Keep it private and paste it within 60 seconds.",
+        "ru": "Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_create_copy",
+      "translations": {
+        "ro": "Creează și copiază",
+        "en": "Create and Copy",
+        "ru": "Создать и скопировать"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_copied",
+      "translations": {
+        "ro": "Configurație copiată",
+        "en": "Configuration copied",
+        "ru": "Конфигурация скопирована"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_paste_hint",
+      "translations": {
+        "ro": "Lipește configurația în 60 de secunde, înainte ca eSemnBun să o șteargă din clipboard.",
+        "en": "Paste within 60 seconds, before eSemnBun clears the configuration from your clipboard.",
+        "ru": "Вставьте конфигурацию в течение 60 секунд. Затем eSemnBun удалит её из буфера обмена."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_create_error",
+      "translations": {
+        "ro": "Nu s-a putut crea accesul pentru acest client.",
+        "en": "Couldn’t create a credential for this client.",
+        "ru": "Не удалось создать токен доступа для этого клиента."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_from",
+      "translations": {
+        "ro": "Cerere de la %@",
+        "en": "Request from %@",
+        "ru": "Запрос от %@"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "automation_mcp_approval",
+      "translations": {
+        "ro": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
+        "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
+        "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_stamp_custom",
+      "translations": {
+        "ro": "Imagine proprie",
+        "en": "Custom image",
+        "ru": "Своё изображение"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_stamp_invalid",
+      "translations": {
+        "ro": "Alege un PNG sau JPEG de cel mult 4 MB sau un SVG simplu de cel mult 512 KB.",
+        "en": "Choose a PNG or JPEG up to 4 MB, or a simple SVG up to 512 KB.",
+        "ru": "Выберите PNG или JPEG до 4 МБ либо простой SVG до 512 КБ."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_secure_setup",
+      "translations": {
+        "ro": "Pentru a salva datele, configurează blocarea ecranului sau autentificarea biometrică în setările telefonului.",
+        "en": "To save details, set up a screen lock or biometric unlock in your phone settings.",
+        "ru": "Чтобы сохранить данные, настройте блокировку экрана или биометрическую защиту в настройках телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "eidui_biometric_setup",
+      "translations": {
+        "ro": "Pentru salvare, configurează autentificarea biometrică în setările telefonului.",
+        "en": "To save, set up biometric unlock in your phone settings.",
+        "ru": "Чтобы сохранить данные, настройте биометрическую защиту в настройках телефона."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "stamp_picture_remove",
+      "translations": {
+        "ro": "Elimină imaginea personalizată",
+        "en": "Remove custom image",
+        "ru": "Удалить своё изображение"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "stamp_picture_photo",
+      "translations": {
+        "ro": "Alege fotografia…",
+        "en": "Choose photo…",
+        "ru": "Выбрать фото…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_scan_file",
+      "translations": {
+        "ro": "Alege fotografia…",
+        "en": "Choose photo…",
+        "ru": "Выбрать фото…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_scan_camera",
+      "translations": {
+        "ro": "Folosește camera",
+        "en": "Use camera",
+        "ru": "Использовать камеру"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_scan_reading",
+      "translations": {
+        "ro": "Se citește verso-ul cardului…",
+        "en": "Reading the back of the card…",
+        "ru": "Чтение оборотной стороны карты…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_scan_failed",
+      "translations": {
+        "ro": "Încadrează toate cele trei rânduri de jos sau introdu datele manual.",
+        "en": "Keep all three lines at the bottom in view, or enter the details manually.",
+        "ru": "Поместите все три нижние строки в кадр или введите данные вручную."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_scan_missing",
+      "translations": {
+        "ro": "Pentru scanare instalează Tesseract 5 și pachetul de limbă engleză. Poți introduce datele manual acum.",
+        "en": "To scan a photo, install Tesseract 5 and its English language data. You can enter the details manually now.",
+        "ru": "Для сканирования установите Tesseract 5 с английским языковым пакетом. Можно ввести данные вручную."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_saved_identities_title",
+      "translations": {
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_saved_empty",
+      "translations": {
+        "ro": "Nu există carduri salvate",
+        "en": "No saved cards",
+        "ru": "Нет сохранённых карт"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_delete_details",
+      "translations": {
+        "ro": "Șterge datele salvate",
+        "en": "Delete saved details",
+        "ru": "Удалить сохранённые данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_reference",
+      "translations": {
+        "ro": "Card • {0}",
+        "en": "Card • {0}",
+        "ru": "Карта • {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_saved_no_photo",
+      "translations": {
+        "ro": "PIN salvat · Fără fotografie",
+        "en": "PIN saved · No photo",
+        "ru": "PIN сохранён · Без фото"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_photo_no_pin",
+      "translations": {
+        "ro": "Fotografie salvată · Fără PIN",
+        "en": "Photo saved · No PIN",
+        "ru": "Фото сохранено · Без PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_and_photo",
+      "translations": {
+        "ro": "PIN și fotografie salvate",
+        "en": "PIN and photo saved",
+        "ru": "PIN и фото сохранены"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_registered",
+      "translations": {
+        "ro": "Card înregistrat",
+        "en": "Registered",
+        "ru": "Карта добавлена"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_photo_details",
+      "translations": {
+        "ro": "Fotografie și date",
+        "en": "Photo and details",
+        "ru": "Фото и данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_saved",
+      "translations": {
+        "ro": "Salvat",
+        "en": "Saved",
+        "ru": "Сохранён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_not_saved",
+      "translations": {
+        "ro": "Nesalvat",
+        "en": "Not saved",
+        "ru": "Не сохранён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_add",
+      "translations": {
+        "ro": "Adaugă un card",
+        "en": "Add card",
+        "ru": "Добавить карту"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_sources_hint",
+      "translations": {
+        "ro": "Folosește un cititor de carduri sau telefonul.",
+        "en": "Use a card reader or your phone.",
+        "ru": "Используйте считыватель или телефон."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_phone_match",
+      "translations": {
+        "ro": "Alege același card în eSemnBun pe telefon.",
+        "en": "Select this same card in eSemnBun on your phone.",
+        "ru": "Выберите эту же карту в eSemnBun на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_phone_no_import",
+      "translations": {
+        "ro": "Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri.",
+        "en": "This phone can’t share card details. Use a card reader instead.",
+        "ru": "Этот телефон не может отправить данные карты. Используйте считыватель."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_phone_failed",
+      "translations": {
+        "ro": "Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou.",
+        "en": "Couldn’t add the card. Check your phone connection and try again.",
+        "ru": "Не удалось добавить карту. Проверьте подключение телефона и повторите попытку."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_switch_reader",
+      "translations": {
+        "ro": "Folosește cititorul",
+        "en": "Use card reader",
+        "ru": "Использовать считыватель"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_reader_wait_insert",
+      "translations": {
+        "ro": "Lasă cardul în cititor până când apare pe ecran.",
+        "en": "Leave the card in the reader until it appears here.",
+        "ru": "Оставьте карту в считывателе, пока она не появится на экране."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_preview",
+      "translations": {
+        "ro": "Previzualizare",
+        "en": "Preview",
+        "ru": "Просмотр"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_add_details",
+      "translations": {
+        "ro": "Adaugă date",
+        "en": "Add details",
+        "ru": "Добавить данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_actions",
+      "translations": {
+        "ro": "Opțiuni pentru card",
+        "en": "Card options",
+        "ru": "Параметры карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_keep_unlocked",
+      "translations": {
+        "ro": "Păstrează datele deblocate",
+        "en": "Keep details unlocked",
+        "ru": "Оставлять данные открытыми"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_insert_same",
+      "translations": {
+        "ro": "Introdu acest card într-un cititor conectat pentru a continua.",
+        "en": "Insert this card in a connected reader to continue.",
+        "ru": "Чтобы продолжить, вставьте эту карту в подключённый считыватель."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_forget",
+      "translations": {
+        "ro": "Uită cardul",
+        "en": "Forget card",
+        "ru": "Забыть карту"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_forget_question",
+      "translations": {
+        "ro": "Uiți acest card?",
+        "en": "Forget this card?",
+        "ru": "Забыть эту карту?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_remove_pin_question",
+      "translations": {
+        "ro": "Ștergi PIN-ul salvat?",
+        "en": "Delete the saved PIN?",
+        "ru": "Удалить сохранённый PIN?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_signing_pin",
+      "translations": {
+        "ro": "PIN pentru semnare",
+        "en": "Signing PIN",
+        "ru": "PIN для подписи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_save",
+      "translations": {
+        "ro": "Salvează PIN-ul",
+        "en": "Save PIN",
+        "ru": "Сохранить PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_confirm",
+      "translations": {
+        "ro": "Confirmă PIN-ul",
+        "en": "Confirm PIN",
+        "ru": "Подтвердите PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_format",
+      "translations": {
+        "ro": "Introdu între 4 și 8 cifre.",
+        "en": "Enter 4 to 8 digits.",
+        "ru": "Введите от 4 до 8 цифр."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_mismatch",
+      "translations": {
+        "ro": "PIN-urile nu coincid.",
+        "en": "The PINs don’t match.",
+        "ru": "PIN-коды не совпадают."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_remove",
+      "translations": {
+        "ro": "Șterge PIN-ul salvat",
+        "en": "Delete saved PIN",
+        "ru": "Удалить сохранённый PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_title",
+      "translations": {
+        "ro": "Fotografia și datele de pe card",
+        "en": "Card photo and details",
+        "ru": "Фото и данные с карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_details",
+      "translations": {
+        "ro": "Datele documentului",
+        "en": "Document details",
+        "ru": "Данные документа"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_manual",
+      "translations": {
+        "ro": "Introdu datele manual",
+        "en": "Enter details manually",
+        "ru": "Ввести данные вручную"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_front",
+      "translations": {
+        "ro": "Folosește fața cardului. Alege o zonă evidențiată pentru a completa câmpul respectiv.",
+        "en": "Find these three details on the front of your card. Click a number to go to its field.",
+        "ru": "Посмотрите на лицевую сторону карты. Выберите выделенную область, чтобы заполнить это поле."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_review",
+      "translations": {
+        "ro": "Compară datele cu cele de pe fața cardului, apoi lasă cardul în cititor.",
+        "en": "Check these details against the front of your card, then leave the card in the reader.",
+        "ru": "Сверьте данные с теми, что на лицевой стороне карты и оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_example",
+      "translations": {
+        "ro": "Exemplu · Fața cardului",
+        "en": "Example · Front of card",
+        "ru": "Пример · Лицевая сторона карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_number",
+      "translations": {
+        "ro": "Numărul documentului",
+        "en": "Document number",
+        "ru": "Номер документа"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_birth",
+      "translations": {
+        "ro": "Data nașterii",
+        "en": "Date of birth",
+        "ru": "Дата рождения"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_expiry",
+      "translations": {
+        "ro": "Data expirării documentului",
+        "en": "Document expiry",
+        "ru": "Дата окончания срока действия"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_date_hint",
+      "translations": {
+        "ro": "ZZ.LL.AAAA",
+        "en": "DD.MM.YYYY",
+        "ru": "ДД.ММ.ГГГГ"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_reading",
+      "translations": {
+        "ro": "Se citește cipul. Lasă cardul în cititor.",
+        "en": "Reading the chip. Keep the card in the reader.",
+        "ru": "Идёт чтение чипа. Оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_mismatch",
+      "translations": {
+        "ro": "Datele nu corespund cardului selectat. Verifică ce card este în cititor.",
+        "en": "These details don’t match the selected card. Check which card is in the reader.",
+        "ru": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_invalid",
+      "translations": {
+        "ro": "Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.",
+        "en": "Check the document number and enter each date as day, month and year.",
+        "ru": "Проверьте номер документа и укажите обе даты в порядке «день, месяц, год»."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_failed",
+      "translations": {
+        "ro": "Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.",
+        "en": "The chip couldn’t be read. Check that the card is inserted and the reader is connected.",
+        "ru": "Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_auth_failed",
+      "translations": {
+        "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
+        "en": "Check the number and both dates on the front of your card. Use the printed document expiry.",
+        "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unavailable",
+      "translations": {
+        "ro": "Nu s-a putut deschide documentul de pe cip. Închide celelalte aplicații care folosesc cititorul, apoi scoate și reintrodu cardul.",
+        "en": "Couldn’t open the document on the chip. Quit other card apps, then remove and reinsert this card.",
+        "ru": "Не удалось открыть документ на чипе. Закройте другие приложения для работы с картой, извлеките и снова вставьте карту."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_reader_busy",
+      "translations": {
+        "ro": "Cititorul este ocupat. Închide celelalte aplicații care folosesc cardul, apoi apasă pe „Citește cardul”.",
+        "en": "The reader is busy. Quit other apps using the card, then click Read card.",
+        "ru": "Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Считать карту»."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_missing_data",
+      "translations": {
+        "ro": "Pe cip nu sunt disponibile toate datele necesare pentru a afișa fotografia.",
+        "en": "The chip didn’t provide all the data needed to display the photo.",
+        "ru": "На чипе недоступны некоторые данные, необходимые для показа фото."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_integrity",
+      "translations": {
+        "ro": "Nu s-au putut verifica datele de pe cip. Fotografia și datele sunt ascunse.",
+        "en": "The chip data couldn’t be verified. The photo and details are hidden.",
+        "ru": "Не удалось проверить данные чипа. Фото и данные скрыты."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_clear",
+      "translations": {
+        "ro": "Șterge fotografia și datele",
+        "en": "Clear photo and details",
+        "ru": "Очистить фото и данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_copy_value",
+      "translations": {
+        "ro": "Copiază câmpul „{0}”",
+        "en": "Copy {0}",
+        "ru": "Скопировать поле «{0}»"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_copied",
+      "translations": {
+        "ro": "S-a copiat câmpul „{0}”",
+        "en": "Copied {0}",
+        "ru": "Скопировано поле «{0}»"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_copy_error",
+      "translations": {
+        "ro": "Valoarea nu a putut fi copiată.",
+        "en": "Couldn’t copy this value.",
+        "ru": "Не удалось скопировать значение."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_export",
+      "translations": {
+        "ro": "Exportă fotografia…",
+        "en": "Export photo…",
+        "ru": "Экспорт фото…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_export_title",
+      "translations": {
+        "ro": "Exportă fotografia de pe card",
+        "en": "Export card photo",
+        "ru": "Экспорт фото с карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_photo_filename",
+      "translations": {
+        "ro": "Fotografie",
+        "en": "Card photo",
+        "ru": "Фотография"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_exported",
+      "translations": {
+        "ro": "Fotografie salvată",
+        "en": "Photo saved",
+        "ru": "Фото сохранено"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_export_error",
+      "translations": {
+        "ro": "Fotografia nu a putut fi salvată. Alege altă locație.",
+        "en": "Couldn’t save the photo. Try another location.",
+        "ru": "Не удалось сохранить фото. Выберите другое место."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_photo_unavailable",
+      "translations": {
+        "ro": "Fotografie indisponibilă",
+        "en": "Photo unavailable",
+        "ru": "Фото недоступно"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_export_privacy",
+      "translations": {
+        "ro": "Fotografia rămâne în memorie dacă nu o salvezi sau exporți.",
+        "en": "The photo stays in memory unless you save or export it.",
+        "ru": "Фото хранится только в памяти, пока вы его не сохраните или не экспортируете."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_chip",
+      "translations": {
+        "ro": "Citite de pe cip",
+        "en": "Chip read successfully",
+        "ru": "Считано с чипа"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_name",
+      "translations": {
+        "ro": "Numele complet",
+        "en": "Full name",
+        "ru": "Полное имя"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_personal",
+      "translations": {
+        "ro": "Codul personal (IDNP)",
+        "en": "Personal number (IDNP)",
+        "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_nationality",
+      "translations": {
+        "ro": "Cetățenia",
+        "en": "Nationality",
+        "ru": "Гражданство"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_state",
+      "translations": {
+        "ro": "Țara emitentă",
+        "en": "Issuing country",
+        "ru": "Страна выдачи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_sex",
+      "translations": {
+        "ro": "Sexul",
+        "en": "Sex",
+        "ru": "Пол"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_place",
+      "translations": {
+        "ro": "Locul nașterii",
+        "en": "Place of birth",
+        "ru": "Место рождения"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_address",
+      "translations": {
+        "ro": "Domiciliul",
+        "en": "Address",
+        "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_certificate",
+      "translations": {
+        "ro": "Expirare certificat",
+        "en": "Certificate expiry",
+        "ru": "Срок сертификата"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_number_hint",
+      "translations": {
+        "ro": "Sub cetățenie. Include și litera.",
+        "en": "Below nationality. Include the letter.",
+        "ru": "Под полем «Гражданство». Укажите и букву."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_birth_hint",
+      "translations": {
+        "ro": "În dreapta, lângă cetățenie.",
+        "en": "On the right, next to nationality.",
+        "ru": "Справа от поля «Гражданство»."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_expiry_hint",
+      "translations": {
+        "ro": "Sub numărul documentului. Folosește data tipărită pe card.",
+        "en": "Below the document number. Use the date printed on the card.",
+        "ru": "Под номером документа. Укажите дату, напечатанную на карте."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_reinsert",
+      "translations": {
+        "ro": "Pune același card înapoi în cititor pentru a continua.",
+        "en": "Put the same card back in the reader to continue.",
+        "ru": "Чтобы продолжить, снова вставьте ту же карту в считыватель."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_every_time",
+      "translations": {
+        "ro": "Cere de fiecare dată",
+        "en": "Ask every time",
+        "ru": "Спрашивать каждый раз"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_minutes",
+      "translations": {
+        "ro": "{0} min",
+        "en": "{0} min",
+        "ru": "{0} мин"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_lock_now",
+      "translations": {
+        "ro": "Blochează acum",
+        "en": "Lock now",
+        "ru": "Заблокировать"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_save",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_open",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Открыть данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_progress",
+      "translations": {
+        "ro": "Se deblochează copia salvată…",
+        "en": "Unlocking the saved copy…",
+        "ru": "Открытие сохранённой копии…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_delete",
+      "translations": {
+        "ro": "Șterge copia salvată",
+        "en": "Delete saved copy",
+        "ru": "Удалить копию"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_failed",
+      "translations": {
+        "ro": "Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.",
+        "en": "Couldn’t open the saved copy. Try again or read the chip instead.",
+        "ru": "Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_access_delete_failed",
+      "translations": {
+        "ro": "Datele salvate nu au putut fi șterse.",
+        "en": "Couldn’t remove the saved details.",
+        "ru": "Не удалось удалить сохранённые данные."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_private",
+      "translations": {
+        "ro": "Poți salva fotografia și datele după ce citești cardul.",
+        "en": "You can save the photo and details after reading the card.",
+        "ru": "Фото и данные можно сохранить после чтения карты."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_short",
+      "translations": {
+        "ro": "Preia",
+        "en": "Import",
+        "ru": "Получить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_signing_certificate",
+      "translations": {
+        "ro": "Certificat de semnătură",
+        "en": "Signing certificate",
+        "ru": "Сертификат подписи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_identity_card",
+      "translations": {
+        "ro": "Card de identitate",
+        "en": "Identity card",
+        "ru": "Удостоверение личности"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_delete",
+      "translations": {
+        "ro": "Șterge",
+        "en": "Delete",
+        "ru": "Удалить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_delete_all_pins",
+      "translations": {
+        "ro": "Șterge toate PIN-urile",
+        "en": "Delete all PINs",
+        "ru": "Удалить все PIN-коды"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ui_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_title",
+      "translations": {
+        "ro": "Automatizare locală",
+        "en": "Local automation",
+        "ru": "Локальная автоматизация"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_approve",
+      "translations": {
+        "ro": "Aprobă semnarea",
+        "en": "Approve signing",
+        "ru": "Одобрить подписание"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_reject",
+      "translations": {
+        "ro": "Respinge",
+        "en": "Reject",
+        "ru": "Отклонить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_manage",
+      "translations": {
+        "ro": "Gestionează MCP…",
+        "en": "Manage MCP…",
+        "ru": "Управление MCP…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_title",
+      "translations": {
+        "ro": "Server MCP local",
+        "en": "Local MCP server",
+        "ru": "Локальный сервер MCP"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_starting",
+      "translations": {
+        "ro": "Se pornește…",
+        "en": "Starting…",
+        "ru": "Запуск…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_running",
+      "translations": {
+        "ro": "Pornit",
+        "en": "Running",
+        "ru": "Работает"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_off",
+      "translations": {
+        "ro": "Oprit",
+        "en": "Off",
+        "ru": "Выкл."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_unavailable",
+      "translations": {
+        "ro": "Indisponibil",
+        "en": "Unavailable",
+        "ru": "Недоступен"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_retry",
+      "translations": {
+        "ro": "Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.",
+        "en": "The server couldn’t start. Turn MCP off and back on to try again.",
+        "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_scope",
+      "translations": {
+        "ro": "Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash.",
+        "en": "You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.",
+        "ru": "Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_folder",
+      "translations": {
+        "ro": "Alege un dosar pentru PDF-uri",
+        "en": "Choose a folder for your PDFs",
+        "ru": "Выберите папку для PDF"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_folder_hint",
+      "translations": {
+        "ro": "Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse.",
+        "en": "Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.",
+        "ru": "Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_forget",
+      "translations": {
+        "ro": "Uită dosarul…",
+        "en": "Forget Folder…",
+        "ru": "Забыть папку…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_folder_error",
+      "translations": {
+        "ro": "Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.",
+        "en": "Can’t use this folder. Choose one where you can read and write files.",
+        "ru": "Не удалось использовать папку. Выберите папку с доступом для чтения и записи."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_forget_question",
+      "translations": {
+        "ro": "Uiți dosarul pentru PDF-uri?",
+        "en": "Forget the PDF folder?",
+        "ru": "Забыть папку для PDF?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_replace_question",
+      "translations": {
+        "ro": "Schimbi dosarul pentru PDF-uri?",
+        "en": "Change the PDF folder?",
+        "ru": "Сменить папку для PDF?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_forget_action",
+      "translations": {
+        "ro": "Uită dosarul",
+        "en": "Forget Folder",
+        "ru": "Забыть папку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_replace_action",
+      "translations": {
+        "ro": "Schimbă dosarul",
+        "en": "Change Folder",
+        "ru": "Сменить папку"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_folder_warning",
+      "translations": {
+        "ro": "MCP se va opri și toți clienții vor pierde accesul. Fișierele tale rămân în dosar.",
+        "en": "This turns off MCP and revokes access for all clients. Your files stay in the folder.",
+        "ru": "MCP отключится, и все клиенты потеряют доступ. Ваши файлы останутся в папке."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_clients",
+      "translations": {
+        "ro": "Clienți",
+        "en": "Clients",
+        "ru": "Клиенты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_add_hint",
+      "translations": {
+        "ro": "Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând.",
+        "en": "Add each app separately so you can revoke its access at any time.",
+        "ru": "Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_add",
+      "translations": {
+        "ro": "Adaugă un client…",
+        "en": "Add Client…",
+        "ru": "Добавить клиент…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_limit",
+      "translations": {
+        "ro": "Ai 16 clienți. Revocă accesul unuia pentru a adăuga altul.",
+        "en": "You have 16 clients. Revoke one to add another.",
+        "ru": "Достигнут лимит в 16 клиентов. Отзовите доступ у одного из них, чтобы добавить ещё один."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_revoke",
+      "translations": {
+        "ro": "Revocă…",
+        "en": "Revoke…",
+        "ru": "Отозвать…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_revoke_client",
+      "translations": {
+        "ro": "Revocă accesul pentru {0}",
+        "en": "Revoke access for {0}",
+        "ru": "Отозвать доступ у клиента {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_revoke_question",
+      "translations": {
+        "ro": "Revoci accesul pentru „{0}”?",
+        "en": "Revoke access for “{0}”?",
+        "ru": "Отозвать доступ у клиента «{0}»?"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_revoke_action",
+      "translations": {
+        "ro": "Revocă",
+        "en": "Revoke",
+        "ru": "Отозвать"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_add_title",
+      "translations": {
+        "ro": "Adaugă un client MCP",
+        "en": "Add an MCP client",
+        "ru": "Добавить клиент MCP"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_name",
+      "translations": {
+        "ro": "Numele clientului",
+        "en": "Client name",
+        "ru": "Имя клиента"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_format",
+      "translations": {
+        "ro": "Aplicație client",
+        "en": "Client app",
+        "ru": "Приложение-клиент"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_other",
+      "translations": {
+        "ro": "Altă aplicație (Streamable HTTP)",
+        "en": "Other (Streamable HTTP)",
+        "ru": "Другое (Streamable HTTP)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_manual_setup",
+      "translations": {
+        "ro": "Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea.",
+        "en": "Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value.",
+        "ru": "Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_header_copied",
+      "translations": {
+        "ro": "Valoarea antetului Authorization a fost copiată",
+        "en": "Authorization value copied",
+        "ru": "Значение заголовка Authorization скопировано"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_manual_paste",
+      "translations": {
+        "ro": "Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer.",
+        "en": "Paste into the Authorization header within 60 seconds. The value already includes Bearer.",
+        "ru": "Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_name_hint",
+      "translations": {
+        "ro": "Acest nume apare în cererile de semnare.",
+        "en": "This name appears on signing requests.",
+        "ru": "Это имя появится в запросах на подписание."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_invalid_name",
+      "translations": {
+        "ro": "Alege un nume unic, de cel mult 50 de caractere.",
+        "en": "Use a unique name of up to 50 characters.",
+        "ru": "Укажите уникальное имя до 50 символов."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_destination",
+      "translations": {
+        "ro": "Adaugă configurația {0} în acest fișier și păstrează setările existente.",
+        "en": "Merge the copied {0} into this file. Keep your existing settings.",
+        "ru": "Добавьте конфигурацию {0} в этот файл. Сохраните текущие настройки."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_secret",
+      "translations": {
+        "ro": "Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde.",
+        "en": "You can copy this secret token only once. Keep it private and paste it within 60 seconds.",
+        "ru": "Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_create_copy",
+      "translations": {
+        "ro": "Creează și copiază",
+        "en": "Create and Copy",
+        "ru": "Создать и скопировать"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_copied",
+      "translations": {
+        "ro": "Configurație copiată",
+        "en": "Configuration copied",
+        "ru": "Конфигурация скопирована"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_paste_hint",
+      "translations": {
+        "ro": "Lipește configurația în 60 de secunde, înainte ca eSemnBun să o șteargă din clipboard.",
+        "en": "Paste within 60 seconds, before eSemnBun clears the configuration from your clipboard.",
+        "ru": "Вставьте конфигурацию в течение 60 секунд. Затем eSemnBun удалит её из буфера обмена."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_create_error",
+      "translations": {
+        "ro": "Nu s-a putut crea accesul pentru acest client.",
+        "en": "Couldn’t create a credential for this client.",
+        "ru": "Не удалось создать токен доступа для этого клиента."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_from",
+      "translations": {
+        "ro": "Cerere de la {0}",
+        "en": "Request from {0}",
+        "ru": "Запрос от {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_review",
+      "translations": {
+        "ro": "Copia semnată se va salva lângă original.",
+        "en": "The signed copy will be saved beside the original.",
+        "ru": "Подписанная копия сохранится рядом с оригиналом."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_sign_as",
+      "translations": {
+        "ro": "Semnezi ca {0}",
+        "en": "Sign as {0}",
+        "ru": "Подписать от имени {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_hashes",
+      "translations": {
+        "ro": "Detaliile fișierului și ale certificatului",
+        "en": "File and certificate details",
+        "ru": "Сведения о файле и сертификате"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_file_hash",
+      "translations": {
+        "ro": "SHA-256 al documentului",
+        "en": "Document SHA-256",
+        "ru": "SHA-256 документа"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_cert_hash",
+      "translations": {
+        "ro": "SHA-256 al certificatului",
+        "en": "Certificate SHA-256",
+        "ru": "SHA-256 сертификата"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_review_title",
+      "translations": {
+        "ro": "Verifică cererea de semnare",
+        "en": "Review signing request",
+        "ru": "Проверьте запрос на подписание"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_pages",
+      "translations": {
+        "ro": "Pagina {0} din {1}",
+        "en": "Page {0} of {1}",
+        "ru": "Страница {0} из {1}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_zoom_in",
+      "translations": {
+        "ro": "Mărește",
+        "en": "Zoom in",
+        "ru": "Увеличить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_zoom_out",
+      "translations": {
+        "ro": "Micșorează",
+        "en": "Zoom out",
+        "ru": "Уменьшить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_fit",
+      "translations": {
+        "ro": "Încadrează pagina",
+        "en": "Fit page",
+        "ru": "Страница целиком"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_no_signer",
+      "translations": {
+        "ro": "Alege o metodă de semnare și asigură-te că ai cardul pregătit.",
+        "en": "Choose a signing method and make sure your card is ready.",
+        "ru": "Выберите способ подписания и убедитесь, что карта готова."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "document_signatures",
+      "translations": {
+        "ro": "Semnături",
+        "en": "Signatures",
+        "ru": "Подписи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "settings_stamp",
+      "translations": {
+        "ro": "Ștampilă",
+        "en": "Stamp",
+        "ru": "Штамп"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "stamp_sample",
+      "translations": {
+        "ro": "Exemplu de ștampilă",
+        "en": "Stamp preview",
+        "ru": "Образец штампа"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "stamp_sample_signer",
+      "translations": {
+        "ro": "Nume Prenume",
+        "en": "Full name",
+        "ru": "Имя и фамилия"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "stamp_picture_remove",
+      "translations": {
+        "ro": "Elimină imaginea personalizată",
+        "en": "Remove custom image",
+        "ru": "Удалить своё изображение"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "stamp_previous_page",
+      "translations": {
+        "ro": "Pagina precedentă",
+        "en": "Previous page",
+        "ru": "Предыдущая страница"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "stamp_next_page",
+      "translations": {
+        "ro": "Pagina următoare",
+        "en": "Next page",
+        "ru": "Следующая страница"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "store_choose_folder",
+      "translations": {
+        "ro": "Alege un dosar…",
+        "en": "Choose Folder…",
+        "ru": "Выбрать папку…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "store_folder_unavailable",
+      "translations": {
+        "ro": "Dosar indisponibil",
+        "en": "Folder unavailable",
+        "ru": "Папка недоступна"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_document_view",
+      "translations": {
+        "ro": "Vezi detaliile",
+        "en": "View details",
+        "ru": "Подробнее"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_on_pc",
+      "translations": {
+        "ro": "Pe acest calculator",
+        "en": "On this computer",
+        "ru": "На этом компьютере"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_phone_add_hint",
+      "translations": {
+        "ro": "Pe calculator se salvează doar certificatul de semnare. Fotografia și PIN-ul rămân pe telefon.",
+        "en": "Only the signing certificate is saved on this computer. Your photo and PIN stay on your phone.",
+        "ru": "На компьютере сохранится только сертификат подписи. Фото и ПИН-код останутся на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_phone_registered",
+      "translations": {
+        "ro": "Cardul este deja salvat pe acest calculator.",
+        "en": "This card is already saved on this computer.",
+        "ru": "Эта карта уже сохранена на этом компьютере."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_reader_pin",
+      "translations": {
+        "ro": "Pentru a salva PIN-ul, folosește un cititor de carduri conectat la acest calculator.",
+        "en": "To save a PIN, use a card reader connected to this computer.",
+        "ru": "Чтобы сохранить ПИН-код, используйте считыватель, подключённый к этому компьютеру."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_remove_all_pins_info",
+      "translations": {
+        "ro": "PIN-urile salvate se șterg de pe acest calculator. Cardurile și celelalte date salvate se păstrează.",
+        "en": "This removes all saved PINs from this computer. Your cards and other saved details stay.",
+        "ru": "С этого компьютера будут удалены все сохранённые PIN-коды. Карты и остальные данные сохранятся."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "automation_mcp_enable",
+      "translations": {
+        "ro": "Activează MCP pe acest calculator",
+        "en": "Enable MCP on this computer",
+        "ru": "Включить MCP на этом компьютере"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_remove_pin_info",
+      "translations": {
+        "ro": "La următoarea semnare vei introduce PIN-ul. Celelalte date salvate se păstrează.",
+        "en": "You’ll enter your PIN next time you sign. Other saved card data stays.",
+        "ru": "При следующем подписании введите PIN. Остальные данные карты сохранятся."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_save_hint",
+      "translations": {
+        "ro": "Windows păstrează PIN-ul acestui card pe calculator și îl eliberează cu Windows Hello. Cardul îl verifică doar la semnare. Îl poți șterge de aici.",
+        "en": "Windows keeps this card’s PIN on this computer and releases it with Windows Hello. The card checks it only when you sign. You can delete it here.",
+        "ru": "Windows хранит ПИН-код этой карты на компьютере и выдаёт его через Windows Hello. Карта проверяет его только при подписании. Удалить его можно здесь."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_pin_save_failed",
+      "translations": {
+        "ro": "Nu s-a putut salva PIN-ul.",
+        "en": "Couldn’t save the PIN.",
+        "ru": "Не удалось сохранить PIN-код."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_explain",
+      "translations": {
+        "ro": "Salvează o copie protejată pe acest calculator, ca să o vezi fără card.",
+        "en": "Save a protected copy on this computer to view it without the card.",
+        "ru": "Сохраните защищённую копию на этом компьютере, чтобы просматривать её без карты."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_until_lock",
+      "translations": {
+        "ro": "Până la blocarea calculatorului",
+        "en": "Until the computer locks",
+        "ru": "До блокировки компьютера"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_hint",
+      "translations": {
+        "ro": "Poți redeschide fotografia și datele aceluiași card fără o nouă confirmare până la expirarea intervalului sau blocarea calculatorului. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Reopen the same card’s photo and details without another prompt until the time runs out or the computer locks. Your signing PIN stays protected separately.",
+        "ru": "Фото и данные той же карты можно открыть повторно без подтверждения, пока не истечёт время или не заблокируется компьютер. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_until_lock_hint",
+      "translations": {
+        "ro": "Poți redeschide fotografia și datele aceluiași card fără o nouă confirmare până când calculatorul se blochează sau intră în repaus. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Reopen the same card’s photo and details without another prompt until the computer locks or sleeps. Your signing PIN stays protected separately.",
+        "ru": "Фото и данные той же карты можно открыть повторно без подтверждения до блокировки компьютера или перехода в спящий режим. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_every_time_hint",
+      "translations": {
+        "ro": "Folosește Windows Hello de fiecare dată când deschizi copia salvată. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Use Windows Hello each time you open a saved copy. Your signing PIN stays protected separately.",
+        "ru": "Каждый раз при открытии сохранённой копии используйте Windows Hello. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_unavailable",
+      "translations": {
+        "ro": "Configurează Windows Hello în Setările Windows pentru a deschide copia salvată.",
+        "en": "Set up Windows Hello in Windows Settings to open the saved copy.",
+        "ru": "Чтобы открыть сохранённую копию, настройте Windows Hello в параметрах Windows."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_unlock_reason",
+      "translations": {
+        "ro": "Deschide fotografia și datele salvate ale acestui card.",
+        "en": "Open this card’s saved photo and details.",
+        "ru": "Открыть сохранённые фото и данные этой карты."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_ready",
+      "translations": {
+        "ro": "Fotografia și datele sunt salvate pe acest calculator",
+        "en": "Photo and details saved on this computer",
+        "ru": "Фото и данные сохранены на этом компьютере"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_source",
+      "translations": {
+        "ro": "Copie salvată",
+        "en": "Saved copy",
+        "ru": "Сохранённая копия"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_preview_error",
+      "translations": {
+        "ro": "Fotografia și datele nu au putut fi salvate.",
+        "en": "Couldn’t save the photo and details.",
+        "ru": "Не удалось сохранить фото и данные."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_introduction",
+      "translations": {
+        "ro": "Pentru a citi fotografia de pe cip sunt necesare trei date tipărite pe card. Nu ai nevoie de PIN-ul de semnare.",
+        "en": "Three details printed on your card are needed to read the portrait from its chip. No signing PIN is needed.",
+        "ru": "Для чтения фото с чипа нужны данные из трёх полей на карте. PIN-код для подписи не нужен."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "identity_forget_hint",
+      "translations": {
+        "ro": "Cardul și toate datele lui, inclusiv PIN-ul, fotografia și datele documentului, se șterg de pe acest calculator. Documentele semnate rămân.",
+        "en": "This removes the card and all its saved data from this computer, including its PIN, photo and document details. Signed documents stay.",
+        "ru": "С этого компьютера будут удалены карта и все её данные, включая PIN, фото и данные документа. Подписанные документы останутся."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "card_delete_details_info",
+      "translations": {
+        "ro": "Datele documentului și fotografia salvată vor fi șterse de pe acest calculator. Cardul și PIN-ul salvat rămân disponibile.",
+        "en": "This removes the document details and saved photo from this computer. The card and its saved PIN stay available.",
+        "ru": "Данные документа и сохранённое фото будут удалены с этого компьютера. Карта и сохранённый ПИН-код останутся доступны."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_get",
+      "translations": {
+        "ro": "Preia datele de pe telefon",
+        "en": "Get details from phone",
+        "ru": "Получить данные с телефона"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_hint",
+      "translations": {
+        "ro": "Solicită fotografia și datele salvate pe telefon. Confirmă pe telefon pentru a le trimite pe acest calculator.",
+        "en": "Request the saved photo and card details. Approve on your phone to send them to this computer.",
+        "ru": "Запросите сохранённые фото и данные карты. Подтвердите на телефоне отправку на этот компьютер."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_wait",
+      "translations": {
+        "ro": "Confirmă pe telefon pentru a primi fotografia și datele cărții…",
+        "en": "Approve on your phone to share the photo and card details…",
+        "ru": "Подтвердите на телефоне отправку фото и данных карты…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_source",
+      "translations": {
+        "ro": "De pe telefon",
+        "en": "From phone",
+        "ru": "С телефона"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_declined",
+      "translations": {
+        "ro": "Transferul a fost anulat pe telefon.",
+        "en": "Sharing was cancelled on the phone.",
+        "ru": "Отправка отменена на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_busy",
+      "translations": {
+        "ro": "Termină operațiunea de pe telefon, apoi încearcă din nou.",
+        "en": "Finish the current step on your phone, then try again.",
+        "ru": "Завершите текущее действие на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_missing",
+      "translations": {
+        "ro": "În eSemnBun pe telefon, deschide Setări și salvează fotografia și datele acestui card.",
+        "en": "On your phone, open eSemnBun Settings and save the photo and details for this card first.",
+        "ru": "Сначала сохраните фото и данные этой карты в настройках eSemnBun на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_mismatch",
+      "translations": {
+        "ro": "Datele nu corespund certificatului selectat. Alege cardul corespunzător pe telefon.",
+        "en": "The details don’t match the selected certificate. Choose the matching card on your phone.",
+        "ru": "Данные не соответствуют выбранному сертификату. Выберите нужную карту на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_preview_failed",
+      "translations": {
+        "ro": "Datele nu au putut fi primite. Ține eSemnBun deschis pe telefon și încearcă din nou.",
+        "en": "Couldn’t receive the details. Keep eSemnBun open on your phone and try again.",
+        "ru": "Не удалось получить данные. Оставьте eSemnBun открытым на телефоне и повторите попытку."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_unlock_every_time",
+      "translations": {
+        "ro": "Cere de fiecare dată",
+        "en": "Ask every time",
+        "ru": "Спрашивать каждый раз"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "identity_unlock_until_lock",
+      "translations": {
+        "ro": "Până la blocarea ecranului",
+        "en": "Until screen locks",
+        "ru": "До блокировки экрана"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "demo_mcp_unavailable",
+      "translations": {
+        "ro": "Indisponibil în modul demonstrativ",
+        "en": "Unavailable in demo mode",
+        "ru": "Недоступен в деморежиме"
       }
     }
   ],

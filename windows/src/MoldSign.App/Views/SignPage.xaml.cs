@@ -35,6 +35,8 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged += OnStateChanged;
             Services.Phone.Changed += UpdateSource;
+            Services.DetailsChanged += UpdateSource;
+            State.WalletChanged += OnWalletChanged;
             // Fictional cards have no phone to sign on (PS-15).
             SourceBar.Visibility = Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
             _settingSource = true;
@@ -42,6 +44,7 @@ public sealed partial class SignPage : Page
             _settingSource = false;
             UpdateDocumentsArea();
             UpdateSource();
+            _ = WindowPreview.ShowAsync(this);
             if (PhonePreview.Pairing is { } pairing && !s_pairingPreviewShown)
             {
                 s_pairingPreviewShown = true;
@@ -52,6 +55,8 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged -= OnStateChanged;
             Services.Phone.Changed -= UpdateSource;
+            Services.DetailsChanged -= UpdateSource;
+            State.WalletChanged -= OnWalletChanged;
         };
     }
 
@@ -74,6 +79,27 @@ public sealed partial class SignPage : Page
     {
         if (_settingSource || _phonePreview is not null) return;
         Services.SetSigningSource(ReferenceEquals(sender.SelectedItem, PhoneSource));
+        UpdateSource();
+    }
+
+    private void OnWalletChanged(object? sender, EventArgs args) => ShowCardDetailsAction();
+
+    /// <summary>The photo and details of the card that signs, apart from signing.</summary>
+    private void ShowCardDetailsAction()
+    {
+        var target = _phonePreview is null ? CardDetailsTarget.Current(Services) : null;
+        CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        CardDetailsButton.IsEnabled = !State.IsBusy;
+        if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(Services, target.Certificate.Sha1);
+    }
+
+    private async void OnCardDetails(object sender, RoutedEventArgs e)
+    {
+        if (_pairingOpen || CardDetailsTarget.Current(Services) is not { } target) return;
+        _pairingOpen = true;
+        try { await CardDetailsDialog.ShowAsync(this, target); }
+        catch (Exception error) { AppLog.Error(error); }
+        finally { _pairingOpen = false; }
         UpdateSource();
     }
 
@@ -125,6 +151,7 @@ public sealed partial class SignPage : Page
             PhoneStatus.DotBrush = WindowHelpers.ThemeBrush(state.CanSign ? "SuccessBrush" : "WarningBrush");
             PhoneStatus.DotVisibility = state.Kind is PhonePanelKind.Intro or PhonePanelKind.Searching ? Visibility.Collapsed : Visibility.Visible;
         }
+        ShowCardDetailsAction();
         UpdateSignButton();
     }
 
@@ -137,7 +164,7 @@ public sealed partial class SignPage : Page
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         // The phone panel is rebuilt only when busy flips, not for every progress step.
-        if (UsePhone && _shownBusy != State.IsBusy) UpdateSource();
+        if (_shownBusy != State.IsBusy) UpdateSource();
         else UpdateSignButton();
     }
 

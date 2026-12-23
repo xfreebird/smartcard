@@ -102,6 +102,11 @@ public partial class DemoPresentationTests
         {
             // Demo sandbox: only sample documents may be chosen, dropped, signed or verified.
             ["Views/SignPage.xaml.cs"] = ["demo_fixture_only"],
+            // Local automation says why it is off; nothing else on that page is shown in a demo.
+            ["Views/McpSettingsPanel.cs"] = ["demo_mcp_unavailable"],
+            // The made-up details of a fictional card are called fictional where they are shown.
+            ["Views/CardDetailsDialog.cs"] = ["demo_banner"],
+            ["Views/SavedCardsPanel.cs"] = ["demo_banner"],
             ["Views/VerifyPage.xaml.cs"] = ["demo_fixture_only"],
             ["Presentation/DocumentSelectionProvider.cs"] = ["demo_fixture_only"],
             ["Services/AppServices.cs"] = ["demo_fixture_only"],

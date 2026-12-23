@@ -34,7 +34,7 @@ public sealed record SmartCardReaderInfo(string Name, bool CardPresent);
 /// Windows only. macOS and Linux use the native Swift CLI/app, not this transport.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WinSCardTransport : ICardTransport
+public sealed class WinSCardTransport : IResettableCardTransport
 {
     private const int ReceiveBufferSize = 65536 + 2;
 
@@ -220,6 +220,9 @@ public sealed class WinSCardTransport : ICardTransport
                 return transport;
             }
 
+            // Never downgrade an exclusive request to shared access; say why it was refused.
+            if (options.Exclusive && lastError == SCARD_E_SHARING_VIOLATION)
+                throw new CardException(CardErrorKind.NoCard, "Another program is using the reader", innerException: new ReaderBusyException());
             throw Map(lastError, candidates.Count == 1 ? $"SCardConnect({candidates[0]})" : "SCardConnect", noCardByDefault: true);
         }
         catch

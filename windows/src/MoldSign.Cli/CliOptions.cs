@@ -3,6 +3,8 @@ namespace MoldSign.Cli;
 /// <summary>Bad command line; exit code 1.</summary>
 internal sealed class UsageException(string message) : Exception(message);
 
+internal enum CliMode { Normal, Silent, Verbose }
+
 /// <summary>Parsed command line (hand-rolled: no reflection, NativeAOT-friendly).</summary>
 internal sealed record CliOptions
 {
@@ -14,7 +16,7 @@ internal sealed record CliOptions
     public string Command { get; init; } = "help";
     public IReadOnlyList<string> Arguments { get; init; } = [];
     public string? Reader { get; init; }
-    public bool Quiet { get; init; }
+    public CliMode Mode { get; init; }
     public bool PinStdin { get; init; }
     public string? Out { get; init; }
     public bool Enveloping { get; init; }
@@ -34,14 +36,43 @@ internal sealed record CliOptions
     /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
     public string? DiagnosticLog { get; init; }
 
+    // Discovery, JSON and file protection have their own argument grammars. Strip the
+    // shared mode once, before dispatch, without treating a filename after -- as a flag.
+    internal static (IReadOnlyList<string> Arguments, CliMode Mode) SplitMode(IReadOnlyList<string> args)
+    {
+        var mode = CliMode.Normal;
+        var words = new List<string>(args.Count);
+        var positional = false;
+        foreach (var arg in args)
+        {
+            if (arg == "--") positional = true;
+            var flag = positional ? CliMode.Normal : arg switch
+            {
+                "--silent" or "--quiet" or "-q" => CliMode.Silent,
+                "--verbose" or "--debug" or "-v" => CliMode.Verbose,
+                _ => CliMode.Normal,
+            };
+            if (flag == CliMode.Normal) words.Add(arg);
+            else if (mode != CliMode.Normal) throw new UsageException("Choose only one output mode: --verbose or --silent.");
+            else mode = flag;
+        }
+        return (words, mode);
+    }
+
     public static CliOptions Parse(IReadOnlyList<string> args)
+    {
+        var (words, mode) = SplitMode(args);
+        return Parse(words, mode);
+    }
+
+    internal static CliOptions Parse(IReadOnlyList<string> args, CliMode mode)
     {
         var positionals = new List<string>();
         var values = new Dictionary<string, string>();
         var overrides = new List<string>();
         bool mrzStdin = false, noAppName = false;
         string? reader = null, output = null, diagnosticLog = null;
-        bool quiet = false, pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
+        bool pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
         for (var i = 0; i < args.Count; i++)
         {
@@ -61,14 +92,11 @@ internal sealed record CliOptions
                 case "--help" or "-h" or "-?":
                     help = true;
                     break;
-                case "--quiet" or "-q":
-                    quiet = true;
-                    break;
                 case "--pin-stdin":
                     pinStdin = true;
                     break;
                 case "--version" when args.Count == 1:
-                    return new CliOptions { Command = "version" };
+                    return new CliOptions { Command = "version", Mode = mode };
                 case "--mrz-stdin" when inlineValue is null && !mrzStdin:
                     mrzStdin = true;
                     break;
@@ -108,7 +136,7 @@ internal sealed record CliOptions
         }
 
         if (help || positionals.Count == 0)
-            return new CliOptions { Command = "help", Quiet = quiet };
+            return new CliOptions { Command = "help", Mode = mode };
 
         string command;
         IReadOnlyList<string> rest;
@@ -132,7 +160,7 @@ internal sealed record CliOptions
             Command = command,
             Arguments = rest,
             Reader = reader,
-            Quiet = quiet,
+            Mode = mode,
             PinStdin = pinStdin,
             Out = output,
             Enveloping = enveloping,

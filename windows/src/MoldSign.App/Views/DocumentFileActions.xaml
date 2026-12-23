@@ -9,6 +9,13 @@
                 <TextBlock x:Name="OpenLabel" />
             </StackPanel>
         </Button>
+        <Button x:Name="ShowSignatures" AutomationProperties.AutomationId="DocumentSignatures"
+                Click="OnSignatures" Padding="8,5" Style="{StaticResource SubtleButtonStyle}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon FontSize="16" Glyph="&#xE8D7;" />
+                <TextBlock x:Name="SignaturesLabel" Visibility="Collapsed" />
+            </StackPanel>
+        </Button>
         <Button x:Name="RevealFile" AutomationProperties.AutomationId="RevealDocumentFile"
                 Click="OnReveal" Padding="8,5" Style="{StaticResource SubtleButtonStyle}">
             <StackPanel Orientation="Horizontal" Spacing="6">

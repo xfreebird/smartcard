@@ -16,7 +16,8 @@ namespace MoldSign.App.Controls;
 /// One wallet slot drawn at width W (docs/10 §0.2b, UX-09): the stylized Moldovan identity card (pastel paper,
 /// guilloche waves and a rosette, bilingual headings, a NEUTRAL shield outline (never the coat of arms), the chip,
 /// a grey portrait frame with a silhouette, the certificate's fields, a status strip), or a dashed empty-state card.
-/// It shows only data from the signing certificate: no photo, no document number, no MRZ, no IDNP.
+/// It shows data from the signing certificate, and the photo while the person has the card's details open: no document
+/// number, no MRZ, no IDNP.
 /// All geometry is relative to W (H = W / 1.61803398875) so the face scales from the flyout to the Card page.
 /// Raw for UI Automation: <see cref="CardWallet"/> is the one accessible element.
 /// </summary>
@@ -61,7 +62,7 @@ internal sealed class IdCardFace : Grid
         Place(canvas, Chip(w), 0.855 * w, 0.50 * h - 0.0375 * w);
         // Portrait frame is 3:5; head/body are drawn independently without stretching to the frame.
         var portraitWidth = 0.20 * w;
-        Place(canvas, Portrait(portraitWidth, portraitWidth * 5 / 3, 0.02 * w), 0.045 * w, 0.30 * h);
+        Place(canvas, Portrait(portraitWidth, portraitWidth * 5 / 3, 0.02 * w, item.Portrait), 0.045 * w, 0.30 * h);
 
         // Fields (certificate data only). Before the read finishes: placeholder bars instead of values.
         // With the disclosure button on the card, values stop at 0.88 W so they never run under it.
@@ -186,8 +187,8 @@ internal sealed class IdCardFace : Grid
         };
     }
 
-    /// <summary>Grey portrait frame with a neutral head-and-shoulders silhouette (never a photo).</summary>
-    private static Border Portrait(double width, double height, double radius)
+    /// <summary>Grey portrait frame with a neutral head-and-shoulders silhouette, or the photo while it is open and the window in use.</summary>
+    private static Border Portrait(double width, double height, double radius, ImageSource? photo)
     {
         var silhouette = new Canvas { Width = width, Height = height, Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, height) } };
         // Natural bust in width units, independent of the taller 3:5 frame.
@@ -212,7 +213,7 @@ internal sealed class IdCardFace : Grid
         var geometry = new PathGeometry(); geometry.Figures.Add(torso);
         Place(silhouette, new Path { Width = width, Height = height, Stretch = Stretch.None, Data = geometry,
             Fill = Solid(CardArt.Silhouette) }, 0, 0);
-        return new Border
+        var frame = new Border
         {
             Width = width,
             Height = height,
@@ -220,6 +221,13 @@ internal sealed class IdCardFace : Grid
             Background = Gradient(new Point(0, 0), new Point(0, 1), CardArt.PortraitTop, CardArt.PortraitBottom),
             Child = silhouette,
         };
+        if (photo is null) return frame;
+        var picture = new Border { Background = new ImageBrush { ImageSource = photo, Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(radius) };
+        void Show() => frame.Child = Services.WindowPrivacy.IsActive ? picture : silhouette;
+        frame.Loaded += (_, _) => { Services.WindowPrivacy.Changed += Show; Show(); };
+        frame.Unloaded += (_, _) => Services.WindowPrivacy.Changed -= Show;
+        Show();
+        return frame;
     }
 
     /// <summary>Bilingual label + UPPERCASE value (diacritics kept); a grey bar while the certificate is being read.</summary>

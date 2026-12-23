@@ -94,29 +94,14 @@ public sealed partial class ActivityPage : Page
                 var content = new StackPanel { Spacing = 16 };
                 content.Children.Add(new TextBlock { Text = item.FileName, TextWrapping = TextWrapping.Wrap });
                 content.Children.Add(new TextBlock { Text = item.ActionLabel, TextWrapping = TextWrapping.Wrap });
-                content.Children.Add(new DocumentFileActions { FilePath = path, ShowFolderLabel = true });
+                content.Children.Add(new DocumentFileActions { FilePath = path, ShowFolderLabel = true, OffersSignatures = false });
                 var saved = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
                     Title = Loc.Get("saved_files"), Content = content, CloseButtonText = Loc.Get("saved_close"),
                     PrimaryButtonText = DocumentFilter.SelectedIndex == 0 ? Loc.Get("saved_delete") : "" };
                 if (await saved.ShowAsync() == ContentDialogResult.Primary) await ConfirmDeleteAsync(new[] { item });
                 return;
             }
-            // Use the same fresh verification and certificate renderer as Verify, without
-            // navigating away, replacing Verify's selected files, or adding another history row.
-            var details = new VerifyPage(detailsMode: true)
-            {
-                MaxHeight = Math.Max(200, XamlRoot.Size.Height - 180),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("saved_details"), Content = details,
-                PrimaryButtonText = DocumentFilter.SelectedIndex == 0 ? Loc.Get("saved_delete") : "",
-                CloseButtonText = Loc.Get("saved_close"), DefaultButton = ContentDialogButton.Close,
-            };
-            dialog.Opened += async (_, _) => await details.VerifyFilesAsync(new[] { path });
-            dialog.Closed += (_, _) => details.CancelInspection();
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            if (await SignatureDetails.ShowAsync(XamlRoot, ActualTheme, path, DocumentFilter.SelectedIndex == 0 ? Loc.Get("saved_delete") : ""))
                 await ConfirmDeleteAsync(new[] { item });
         }
         catch (Exception error)

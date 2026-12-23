@@ -36,7 +36,7 @@ public class CliCardCommandTests
     }
 
     [Fact]
-    public void Cert_traces_protocol_steps_unless_quiet_and_reports_unwritable_output()
+    public void Cert_reports_unwritable_output_without_protocol_traces()
     {
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "leaf.der");
         var (code, output, error) = Run(["cert", "--out", missing], new SimulatedCards());
@@ -44,8 +44,7 @@ public class CliCardCommandTests
         Assert.Equal(1, code);
         Assert.Contains("Holder:  ION POPESCU", output);
         Assert.DoesNotContain("Saved:", output);
-        Assert.Contains("  ", error); // indented protocol traces
-        Assert.Contains("error: ", error);
+        Assert.StartsWith("error: ", error);
         Assert.False(File.Exists(missing));
     }
 
@@ -81,7 +80,7 @@ public class CliCardCommandTests
     {
         string? prompt = null;
         var cards = new SimulatedCards();
-        var (code, output, error) = Run(["sign-hex", DigestInfo, "--quiet"], cards, redirected: false,
+        var (code, output, error) = Run(["sign-hex", DigestInfo], cards, redirected: false,
             prompt: text => { prompt = text; return null; });
 
         Assert.Equal(1, code);
@@ -98,8 +97,39 @@ public class CliCardCommandTests
         var (code, _, error) = Run(["sign-hex", DigestInfo, "--quiet"], cards);
 
         Assert.Equal(1, code);
-        Assert.Contains("use --pin-stdin or set MSIGN_PIN", error);
-        Assert.DoesNotContain(cards.Last!.Commands, command => command[1] == 0x20);
+        Assert.Contains("--pin-stdin", error);
+        Assert.Contains("MSIGN_PIN", error);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("sign-hex", "--quiet", DigestInfo)]
+    [InlineData("--silent", "sign-hex", DigestInfo, "--pin-stdin")]
+    [InlineData("card", "-q")]
+    [InlineData("card", "--mrz-stdin", "--silent")]
+    public void Silent_never_prompts_or_reads_from_a_terminal(params string[] args)
+    {
+        var cards = new SimulatedCards();
+        var result = Run(args, cards, redirected: false, prompt: _ => throw new InvalidOperationException("Unexpected prompt"));
+        Assert.Equal(1, result.Code);
+        Assert.Empty(result.Out);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("--debug")]
+    [InlineData("--verbose")]
+    [InlineData("-v")]
+    public void Verbose_reports_only_fixed_metadata_and_keeps_the_signature_on_stdout(string flag)
+    {
+        var result = Run([flag, "sign-hex", DigestInfo, "--reader", "Private Reader"], new SimulatedCards(), environmentPin: "1234");
+        Assert.Equal(0, result.Code);
+        Assert.Equal(512, Hex.Decode(result.Out.Trim()).Length);
+        var lines = result.Err.TrimEnd().ReplaceLineEndings("\n").Split('\n');
+        Assert.Equal("debug: command=sign-hex transport=card-reader", lines.First());
+        Assert.Contains("debug: step=signing", lines);
+        Assert.All(lines[1..^1], line => Assert.Matches("^debug: step=[a-z]+$", line));
+        Assert.Equal("debug: exit=0", lines.Last());
     }
 
     [Theory]
@@ -267,6 +297,19 @@ public class CliCardCommandTests
         Assert.DoesNotContain(number, valid.Err);
         Assert.DoesNotContain("2000", valid.Err);
         Assert.Equal(0xA4, Assert.Single(device.Commands)[1]); // Only SELECT on this unsupported chip.
+    }
+
+    [Fact]
+    public void Card_uses_hidden_prompts_on_a_console_even_with_mrz_stdin()
+    {
+        var fields = new Queue<string>(["X12345678", "29 02 2000", "12 12 2032"]);
+        var device = new UnknownDevice();
+        var result = Run(["card", "--mrz-stdin"], device, redirected: false, prompt: _ => fields.Dequeue());
+        Assert.Empty(fields);
+        Assert.Single(device.Commands);
+        Assert.Empty(result.Out);
+        Assert.DoesNotContain("X12345678", result.Err);
+        Assert.DoesNotContain("2000", result.Err);
     }
 
     [Fact]

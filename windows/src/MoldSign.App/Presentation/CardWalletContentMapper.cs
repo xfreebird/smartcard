@@ -1,6 +1,6 @@
-using System.Globalization;
 using MoldSign.App.Controls;
 using MoldSign.App.Services;
+using MoldSign.Desktop.Identity;
 
 namespace MoldSign.App.Presentation;
 
@@ -14,6 +14,7 @@ internal static class CardWalletContentMapper
     {
         var certificate = item.Certificate;
         var (surname, given) = certificate?.NameParts() ?? ("", "");
+        var expiry = certificate is null ? null : CardExpiry.Of(certificate, App.Current.Services?.DocumentExpiryFor(item.Reader, certificate));
         var tone = item.Problem is not null ? CardStatusTone.Error
             : busy && item.IsSelected ? CardStatusTone.Busy
             : certificate is null ? CardStatusTone.Reading : CardStatusTone.Ready;
@@ -24,16 +25,17 @@ internal static class CardWalletContentMapper
             IsErrorPlaceholder = item.Kind == WalletItemKind.MuteCard,
             Reader = item.Reader, Surname = certificate is null ? null : surname,
             GivenNames = certificate is null ? null : given,
-            ValidUntil = certificate?.NotAfter.ToLocalTime().ToString("dd MM yyyy", CultureInfo.InvariantCulture),
+            ValidUntil = expiry?.Date,
+            Portrait = App.Current.Services?.PortraitFor(item.Reader, certificate?.Sha1),
             Issuer = certificate?.IssuerName, HueOffset = CardArt.HueOffset(certificate?.Sha1),
             Tone = tone, IsSelected = item.IsSelected, UsedForSigning = used,
             StatusText = item.Problem is { } problem ? AppState.ErrorText(problem)
                 : Loc.Get(tone == CardStatusTone.Busy ? "Light_Busy" : tone == CardStatusTone.Reading ? "Light_Reading"
                     : used ? "Wallet_UsedForSigning" : "Wallet_StatusReady"),
-            AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count)),
+            AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count), expiry),
             PlaceholderGlyph = item.PlaceholderGlyph, PlaceholderTitle = item.PlaceholderTitle,
             PlaceholderMessage = item.PlaceholderMessage,
-            Labels = Labels(),
+            Labels = Labels(expiry),
         };
     }
 
@@ -41,17 +43,19 @@ internal static class CardWalletContentMapper
     internal static IdentityCardContent FromPhone(MoldSign.Core.CertificateSummary certificate, string phone, bool connected)
     {
         var (surname, given) = certificate.NameParts();
+        var expiry = CardExpiry.Of(certificate, App.Current.Services.DocumentExpiryFor(null, certificate));
         return new IdentityCardContent
         {
             IsCard = true, Surname = surname, GivenNames = given,
-            ValidUntil = certificate.NotAfter.ToLocalTime().ToString("dd MM yyyy", CultureInfo.InvariantCulture),
+            ValidUntil = expiry.Date,
+            Portrait = App.Current.Services.PortraitFor(null, certificate.Sha1),
             Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1),
             Tone = connected ? CardStatusTone.Ready : CardStatusTone.Reading, IsSelected = true, StatusText = phone,
-            AccessibilityLabel = $"{certificate.CommonName}, {phone}", Labels = Labels(),
+            AccessibilityLabel = $"{certificate.CommonName}, {phone}", Labels = Labels(expiry),
         };
     }
 
-    private static IdentityCardLabels Labels() => new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
+    private static IdentityCardLabels Labels(CardExpiry? expiry) => new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
         Loc.Get("Card_TypePrimary"), Loc.Get("Card_TypeSecondary"), Loc.Get("Card_LabelSurname"),
-        Loc.Get("Card_LabelGivenNames"), Loc.Get("Card_LabelValidUntil"), Loc.Get("Card_LabelIssuer"));
+        Loc.Get("Card_LabelGivenNames"), Loc.Get(expiry?.LabelKey ?? "identity_certificate"), Loc.Get("Card_LabelIssuer"));
 }

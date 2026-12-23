@@ -27,6 +27,14 @@ public sealed partial class CardPage : Page
     /// </summary>
     public event EventHandler? ConnectPhoneRequested;
 
+    /// <summary>The photo and details of the card shown were asked for; the host closes this dialog and opens that window.</summary>
+    internal event EventHandler<CardDetailsTarget>? DetailsRequested;
+
+    private void OnCardDetails(object sender, RoutedEventArgs e)
+    {
+        if (CardDetailsTarget.Current(App.Current.Services) is { } target) DetailsRequested?.Invoke(this, target);
+    }
+
     public CardPage()
     {
         InitializeComponent();
@@ -78,6 +86,9 @@ public sealed partial class CardPage : Page
         ReaderLabel.Text = onPhone ? Loc.Get("phone_source_phone") : Loc.Get("CardReader/Text");
         if (phone is not null) PhoneCard.Show(phone, _phonePreview is null ? services.Phone.Phones : [], State.IsBusy);
 
+        var target = _phonePreview is null ? CardDetailsTarget.Current(services) : null;
+        CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(services, target.Certificate.Sha1);
         CertificateSummary? certificate = phone is not null ? phone.Certificate : State.Certificate;
         CertificateProperties.Visibility = certificate is null ? Visibility.Collapsed : Visibility.Visible;
         HolderText.Text = certificate?.CommonName ?? "—";

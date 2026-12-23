@@ -6,18 +6,22 @@ namespace MoldSign.Desktop;
 /// <summary>
 /// The last choices for the signature's reason and the stamp's look (spec/pdf/visible-signature.md, "Reason, pages,
 /// picture"): preferences, not secrets. The reason is also the one written into PDF signatures made in the app
-/// without a stamp. The SVG file chosen as the picture is kept as a copy beside the settings, so the choice
-/// outlives the file it came from. The caller saves <see cref="DesktopPreferences"/> after a change.
+/// without a stamp. The picture of the person's own (an SVG drawing, or a PNG or JPEG logo) is kept as a copy beside
+/// the settings, one at a time, so the choice outlives the file it came from and is still there after another style
+/// was used for a while. The caller saves <see cref="DesktopPreferences"/> after a change.
 /// </summary>
 public sealed class StampPreferences(DesktopPreferences preferences, string pictureFile)
 {
     /// <summary>An SVG file larger than this is refused before it is read (the core's limit).</summary>
     public const int MaximumPictureBytes = 512 * 1024;
     public const string PictureFileName = "stamp-picture.svg";
+    /// <summary>A logo's copy stands beside the drawing's, with this extension.</summary>
+    private readonly string _logoFile = Path.ChangeExtension(pictureFile, ".png");
 
     private const string CoatOfArms = "coat-of-arms";
     private const string None = "none";
     private const string Svg = "svg";
+    private const string Raster = "raster";
 
     /// <summary>Written into every PDF signature made in the app, with or without a stamp.</summary>
     public PdfSignatureReason Reason
@@ -33,13 +37,59 @@ public sealed class StampPreferences(DesktopPreferences preferences, string pict
     /// <summary>The SVG file chosen last, when it is still there and can be drawn.</summary>
     public byte[]? PictureFile => ReadPicture(pictureFile);
 
-    /// <summary>The picture a new stamp starts with. A saved file that is gone falls back to the coat of arms.</summary>
-    public PdfStampEmblem Emblem => preferences.StampPicture switch
+    /// <summary>The picture of the person's own, whichever style is used now; null when there is none.</summary>
+    public PdfStampEmblem? CustomPicture =>
+        ReadLogo(_logoFile) is { } png ? PdfStampEmblem.Raster(png)
+        : PictureFile is { } svg ? PdfStampEmblem.Svg(svg) : null;
+
+    /// <summary>
+    /// The picture a new stamp starts with. A saved file that is gone falls back to the coat of arms. A picture that
+    /// cannot be written is not remembered: the last choice stays.
+    /// </summary>
+    public PdfStampEmblem Emblem
     {
-        None => PdfStampEmblem.None,
-        Svg => PictureFile is { } svg ? PdfStampEmblem.Svg(svg) : PdfStampEmblem.CoatOfArms,
-        _ => PdfStampEmblem.CoatOfArms,
-    };
+        get => preferences.StampPicture switch
+        {
+            None => PdfStampEmblem.None,
+            Svg or Raster => CustomPicture ?? PdfStampEmblem.CoatOfArms,
+            _ => PdfStampEmblem.CoatOfArms,
+        };
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            switch (value.Kind)
+            {
+                case PdfStampEmblemKind.None:
+                    preferences.StampPicture = None;
+                    break;
+                // The kind is kept only with its file, and the other kind's file goes only once the new one is there.
+                case PdfStampEmblemKind.Svg:
+                    if (WritePicture(pictureFile, value.SvgData.ToArray()) && Remove(_logoFile)) preferences.StampPicture = Svg;
+                    break;
+                case PdfStampEmblemKind.Raster:
+                    if (WritePicture(_logoFile, value.RasterData.ToArray()))
+                    {
+                        Remove(pictureFile);
+                        preferences.StampPicture = Raster;
+                    }
+                    break;
+                default:
+                    preferences.StampPicture = CoatOfArms;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes the picture of the person's own; a stamp that used it goes back to the coat of arms. False when a file
+    /// could not be deleted: the choice then stays as it was.
+    /// </summary>
+    public bool RemoveCustomPicture()
+    {
+        if (!Remove(_logoFile) || !Remove(pictureFile)) return false;
+        if (preferences.StampPicture is Svg or Raster) preferences.StampPicture = CoatOfArms;
+        return true;
+    }
 
     public bool ShowsAppName
     {
@@ -60,20 +110,7 @@ public sealed class StampPreferences(DesktopPreferences preferences, string pict
         ArgumentNullException.ThrowIfNull(placement);
         if (placement.Reason is { } reason) Reason = reason;
         ShowsAppName = placement.ShowsAppName;
-        var emblem = placement.Emblem ?? PdfStampEmblem.CoatOfArms;
-        switch (emblem.Kind)
-        {
-            case PdfStampEmblemKind.None:
-                preferences.StampPicture = None;
-                break;
-            case PdfStampEmblemKind.Svg:
-                // The kind is kept only with its file: a copy that cannot be written leaves the last choice.
-                if (WritePicture(emblem.SvgData.ToArray())) preferences.StampPicture = Svg;
-                break;
-            default:
-                preferences.StampPicture = CoatOfArms;
-                break;
-        }
+        Emblem = placement.Emblem ?? PdfStampEmblem.CoatOfArms;
     }
 
     /// <summary>
@@ -81,17 +118,30 @@ public sealed class StampPreferences(DesktopPreferences preferences, string pict
     /// <see cref="MaximumPictureBytes"/> (checked before the file is read), unreadable, or not a drawing the stamp
     /// can show (<see cref="PdfStampEmblem.CanUse"/>).
     /// </summary>
-    public static byte[]? ReadPicture(string path)
+    public static byte[]? ReadPicture(string path) =>
+        ReadBounded(path, MaximumPictureBytes) is { } svg && PdfStampEmblem.CanUse(svg) ? svg : null;
+
+    /// <summary>
+    /// The PNG or JPEG file at <paramref name="path"/>, checked before an image decoder sees it, or null: larger than
+    /// <see cref="PdfStampEmblem.MaximumRasterBytes"/>, unreadable, damaged or another kind of file.
+    /// </summary>
+    public static byte[]? ReadImageFile(string path) =>
+        ReadBounded(path, PdfStampEmblem.MaximumRasterBytes) is { } file && PdfStampEmblem.MayDecodeRaster(file) ? file : null;
+
+    private static byte[]? ReadLogo(string path) =>
+        ReadBounded(path, MaximumPictureBytes) is { } png && PdfStampEmblem.CanUseRaster(png) ? png : null;
+
+    private static byte[]? ReadBounded(string path, int limit)
     {
         ArgumentNullException.ThrowIfNull(path);
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length is 0 or > MaximumPictureBytes) return null;
+            if (stream.Length is 0 || stream.Length > limit) return null;
             var bytes = new byte[(int)stream.Length];
             stream.ReadExactly(bytes);
             // A file that grew while it was read is not the file that was measured.
-            return stream.ReadByte() == -1 && PdfStampEmblem.CanUse(bytes) ? bytes : null;
+            return stream.ReadByte() == -1 ? bytes : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -99,21 +149,28 @@ public sealed class StampPreferences(DesktopPreferences preferences, string pict
         }
     }
 
-    private bool WritePicture(byte[] svg)
+    private static bool WritePicture(string path, byte[] picture)
     {
         try
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(pictureFile))!;
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
             Directory.CreateDirectory(directory);
             var temporary = Path.Combine(directory, $".stamp-picture-{Guid.NewGuid():N}.tmp");
             try
             {
-                File.WriteAllBytes(temporary, svg);
-                File.Move(temporary, pictureFile, overwrite: true);
+                File.WriteAllBytes(temporary, picture);
+                File.Move(temporary, path, overwrite: true);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
             return true;
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static bool Remove(string path)
+    {
+        try { File.Delete(path); return true; }
+        catch (DirectoryNotFoundException) { return true; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 }
@@ -242,6 +299,20 @@ public sealed class StampEditorModel
     /// <summary>The pages of the document; 0 until it is read.</summary>
     public int PageCount { get; set; }
 
+    private IReadOnlyList<(double Width, double Height)> _pageSizes = [];
+
+    /// <summary>
+    /// The document was read: its pages, each with the size it is shown with. From here on the stamp is sized by its
+    /// width and keeps its proportions on pages of any shape, on screen and in the signed file alike.
+    /// </summary>
+    public void SetPages(IReadOnlyList<(double Width, double Height)> sizes)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        _pageSizes = sizes;
+        PageCount = sizes.Count;
+        Placement = Placement with { PreservesArtworkAspectRatio = true };
+    }
+
     /// <summary>
     /// "Same place on every page". Off: a move, a resize or a click changes the page being worked on and no other.
     /// </summary>
@@ -265,7 +336,11 @@ public sealed class StampEditorModel
     public bool Shows(int page) => Selection.Shows(page, Placement.Page, PageCount);
 
     /// <summary>Where the stamp is drawn on <paramref name="page"/>: its own place, or the shared one.</summary>
-    public PdfStampRect PlaceOn(int page) => Placement.PlaceOn(page);
+    public PdfStampRect PlaceOn(int page) => Fit(Placement.PlaceOn(page), page);
+
+    // The place as this page shows it; as it is while the pages are not known.
+    private PdfStampRect Fit(PdfStampRect place, int page) =>
+        page >= 0 && page < _pageSizes.Count ? place.WithArtworkProportions(_pageSizes[page]) : place;
 
     /// <summary>
     /// The page whose place every page takes when the switch is turned on, zero-based: the page being worked on, or
@@ -319,7 +394,7 @@ public sealed class StampEditorModel
     public void MoveTo(int page, double x, double y)
     {
         // One page shows the stamp: a click elsewhere takes that stamp along, with the size it has.
-        var held = Selection.Scope == StampScope.SelectedPage ? PlaceOn(Placement.Page) : PlaceOn(page);
+        var held = Fit(Placement.PlaceOn(Selection.Scope == StampScope.SelectedPage ? Placement.Page : page), page);
         Put(held.Moved(x - held.Width / 2, y - held.Height / 2), page);
     }
 
@@ -337,7 +412,7 @@ public sealed class StampEditorModel
     public void ResizeByKey(int page, int corner, bool larger)
     {
         var dx = (larger ? KeyStep : -KeyStep) * (corner % 2 == 1 ? 1 : -1);
-        if (SamePlace) Placement = Placement.Resized(corner, dx, 0);
+        if (SamePlace) Placement = Placement with { Place = PlaceOn(page).Resized(corner, dx, 0) };
         else Put(PlaceOn(page).Resized(corner, dx, 0), page);
     }
 

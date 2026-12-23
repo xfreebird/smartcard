@@ -50,6 +50,13 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         _xades = new XadesSigner(trust) { Progress = Report };
     }
 
+    /// <summary>
+    /// Opens the reader for a portrait and details read. The app reserves the reader here
+    /// (<see cref="WinSCardOptions.Exclusive"/>), independently of signing; null = the ordinary connect callback.
+    /// A failed reservation is final for that request: no second connection is opened.
+    /// </summary>
+    public Func<string?, ICardTransport>? IdentityConnect { get; set; }
+
     /// <summary>"stream&lt;ReaderState&gt;": raised on the thread that published the change.</summary>
     public event EventHandler<ReaderState>? ReaderStateChanged;
 
@@ -123,6 +130,22 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         });
     }
 
+    /// <summary>Builds a detached, timestamped CMS for a SHA-256 content digest in one reader session.</summary>
+    public byte[] SignCmsForHash(byte[] digest, ConsentProvider consent, string requester = "CLI", string? reader = null)
+    {
+        ArgumentNullException.ThrowIfNull(digest);
+        ArgumentNullException.ThrowIfNull(consent);
+        if (digest.Length != 32) throw new ArgumentException("Expected a SHA-256 digest", nameof(digest));
+        var snapshot = (byte[])digest.Clone();
+        return WithCard(reader, card =>
+        {
+            var der = ReadCertificate(card, expectedCertificateSha1: null);
+            var summary = CertificateSummary.FromDer(der);
+            return _pades.BuildCms(snapshot, der, digestInfo =>
+                SignWithConsent(card, summary, digestInfo, consent, requester, [], "CMS"));
+        });
+    }
+
     /// <summary>PAdES-T signature of <paramref name="input"/> into <paramref name="output"/>.</summary>
     /// <param name="reader">Reader holding the card to sign with; null = the connect callback's default.</param>
     /// <param name="expectedCertificateSha1">Identity guard, see <see cref="SignDigestInfo"/>.</param>
@@ -149,7 +172,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>Signs an immutable in-memory PDF while retaining the shared card-operation lock.
     /// The consent callback sees the exact certificate before PIN verification and may reject it.</summary>
     public byte[] SignPdfBytes(byte[] pdf, ConsentProvider consent, string requester = "Local automation",
-                               string? reader = null, PdfSignatureReason? reason = null)
+                               string? reader = null, PdfSignatureReason? reason = null, PdfStampPlacement? placement = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
@@ -160,7 +183,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             var der = ReadCertificate(card, expectedCertificateSha1: null);
             var summary = CertificateSummary.FromDer(der);
             return _pades.Sign(snapshot, der, digestInfo =>
-                SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), reason: reason);
+                SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), placement, reason);
         });
     }
 
@@ -332,6 +355,32 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             using var transport = _connect(reader);
             return "reader " + DiagnosticLog.ReaderCode(transport.ReaderName) + "\n" + DeviceProbe.Run(transport);
+        }
+    }
+
+    /// <summary>
+    /// Reads the portrait and details for the selected certificate, separately from signing and serialized with every
+    /// other card call. One connection, one access attempt, no signing-channel authentication and no PIN; nothing is
+    /// retried. Blocks: call it off the UI thread. The document is personal data and is never logged.
+    /// </summary>
+    /// <param name="reader">Exact name of the reader holding the selected card.</param>
+    /// <param name="expectedCertificateDer">That card's certificate; another card ends the read before any access attempt.</param>
+    /// <param name="documentNumber">Up to nine characters, as printed.</param>
+    /// <param name="birthDate">YYMMDD.</param>
+    /// <param name="expiryDate">YYMMDD.</param>
+    /// <exception cref="TravelDocumentException"/>
+    /// <exception cref="OperationCanceledException"/>
+    public IdentityDocument ReadIdentityDocument(string reader, byte[] expectedCertificateDer, string documentNumber,
+                                                 string birthDate, string expiryDate, CancellationToken cancellation = default)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (string.IsNullOrEmpty(reader) || expectedCertificateDer is not { Length: > 0 }
+            || !TravelDocumentReader.ValidInput(documentNumber, birthDate, expiryDate))
+            throw new TravelDocumentException(TravelDocumentFailure.InvalidInput);
+        lock (s_cardLock)
+        {
+            return IdentityDocumentConnection.Read(IdentityConnect ?? _connect, ExperimentalTokens, reader,
+                expectedCertificateDer, documentNumber, birthDate, expiryDate, cancellation);
         }
     }
 

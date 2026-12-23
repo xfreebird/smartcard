@@ -107,14 +107,21 @@ public enum PdfStampEmblemKind
     None,
     /// <summary>An SVG file chosen by the user (plain shapes and paths).</summary>
     Svg,
+    /// <summary>A PNG or JPEG logo chosen by the user, kept as the PNG of <see cref="PdfStampEmblem.EncodeRaster"/>.</summary>
+    Raster,
 }
 
 /// <summary>The picture on the right side of the stamp.</summary>
 public sealed class PdfStampEmblem : IEquatable<PdfStampEmblem>
 {
-    private readonly byte[]? _svg;
+    /// <summary>A PNG or JPEG file larger than this is refused before it is read.</summary>
+    public const int MaximumRasterBytes = 4 * 1024 * 1024;
+    /// <summary>A logo is kept with at most this many pixels on either side.</summary>
+    public const int MaximumRasterSide = RasterEmblem.MaximumSide;
 
-    private PdfStampEmblem(PdfStampEmblemKind kind, byte[]? svg) => (Kind, _svg) = (kind, svg);
+    private readonly byte[]? _data;
+
+    private PdfStampEmblem(PdfStampEmblemKind kind, byte[]? data) => (Kind, _data) = (kind, data);
 
     public static PdfStampEmblem CoatOfArms { get; } = new(PdfStampEmblemKind.CoatOfArms, null);
     public static PdfStampEmblem None { get; } = new(PdfStampEmblemKind.None, null);
@@ -126,13 +133,45 @@ public sealed class PdfStampEmblem : IEquatable<PdfStampEmblem>
         return new(PdfStampEmblemKind.Svg, (byte[])svg.Clone());
     }
 
+    /// <summary>A logo as the PNG of <see cref="EncodeRaster"/>. Signing fails with <see cref="PdfSigningFailure.Emblem"/> for any other data.</summary>
+    public static PdfStampEmblem Raster(byte[] png)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        return new(PdfStampEmblemKind.Raster, (byte[])png.Clone());
+    }
+
+    /// <summary>
+    /// The metadata-free PNG of a logo, from the straight (not premultiplied) sRGB pixels a decoder gave: red, green,
+    /// blue, opacity, at most <see cref="MaximumRasterSide"/> on either side. Null when they are not that.
+    /// </summary>
+    public static byte[]? EncodeRaster(int width, int height, ReadOnlySpan<byte> rgba) => RasterEmblem.Encode(width, height, rgba);
+
+    /// <summary>True for a PNG that <see cref="EncodeRaster"/> wrote.</summary>
+    public static bool CanUseRaster(byte[] png)
+    {
+        ArgumentNullException.ThrowIfNull(png);
+        return RasterEmblem.Decode(png) is not null;
+    }
+
+    /// <summary>
+    /// Whether a chosen file may be given to the image decoder: a complete still PNG, or a JPEG with its start and
+    /// end, within <see cref="MaximumRasterBytes"/>. The caller still bounds the size in pixels.
+    /// </summary>
+    public static bool MayDecodeRaster(ReadOnlySpan<byte> file) => file.Length <= MaximumRasterBytes &&
+        (RasterEmblem.IsCompletePng(file) ||
+         file.Length > 4 && file.StartsWith((ReadOnlySpan<byte>)[0xff, 0xd8, 0xff]) && file.EndsWith((ReadOnlySpan<byte>)[0xff, 0xd9]));
+
     public PdfStampEmblemKind Kind { get; }
 
     /// <summary>The SVG file; empty for the other kinds.</summary>
-    public ReadOnlyMemory<byte> SvgData => _svg;
+    public ReadOnlyMemory<byte> SvgData => SvgBytes;
+
+    /// <summary>The PNG of a logo; empty for the other kinds.</summary>
+    public ReadOnlyMemory<byte> RasterData => RasterBytes;
 
     internal bool IsNone => Kind == PdfStampEmblemKind.None;
-    internal byte[]? SvgBytes => _svg;
+    internal byte[]? SvgBytes => Kind == PdfStampEmblemKind.Svg ? _data : null;
+    internal byte[]? RasterBytes => Kind == PdfStampEmblemKind.Raster ? _data : null;
 
     /// <summary>True when <paramref name="svg"/> can be drawn on the stamp. Apps check a file with this before they keep it.</summary>
     public static bool CanUse(byte[] svg)
@@ -146,13 +185,13 @@ public sealed class PdfStampEmblem : IEquatable<PdfStampEmblem>
         catch (CardException error) when (error.Kind == CardErrorKind.Format) { return false; }
     }
 
-    public bool Equals(PdfStampEmblem? other) => other is not null && Kind == other.Kind && _svg.AsSpan().SequenceEqual(other._svg);
+    public bool Equals(PdfStampEmblem? other) => other is not null && Kind == other.Kind && _data.AsSpan().SequenceEqual(other._data);
     public override bool Equals(object? obj) => Equals(obj as PdfStampEmblem);
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Kind);
-        hash.AddBytes(_svg);
+        hash.AddBytes(_data);
         return hash.ToHashCode();
     }
 }
@@ -225,6 +264,21 @@ public readonly record struct PdfStampRect(double X, double Y, double Width, dou
         return this with { X = StampPdf.Min(StampPdf.Max(0, x), StampPdf.Max(0, 1 - Width)), Y = StampPdf.Min(StampPdf.Max(0, y), StampPdf.Max(0, 1 - Height)) };
     }
 
+    /// <summary>
+    /// The place whose height follows from its width on a page of this displayed size (rotation applied), so the
+    /// stamp keeps its proportions: a height given as a fraction of one page says nothing about another shape of
+    /// page. The width is kept, also near an edge, where the stamp moves just far enough to fit; only a stamp that
+    /// would be taller than the page is made narrower.
+    /// </summary>
+    public PdfStampRect WithArtworkProportions((double Width, double Height) displayedSize)
+    {
+        if (!FitsThePage || !(displayedSize.Width > 0) || !(displayedSize.Height > 0)) return this;
+        var height = PdfStampDocument.HeightForWidth(Width, displayedSize);
+        if (!double.IsFinite(height) || !(height > 0)) return this;
+        var width = height > 1 ? Width / height : Width;
+        return (this with { Width = width, Height = StampPdf.Min(1, height) }).Moved(X, Y);
+    }
+
     internal bool FitsThePage =>
         double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Width) && double.IsFinite(Height) &&
         X >= 0 && Y >= 0 && Width > 0 && Height > 0 && X + Width <= 1.000001 && Y + Height <= 1.000001;
@@ -256,6 +310,12 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
     /// </summary>
     public PdfStampPlacement? ReusedFor(byte[] document) => StampPdf.Reusable(this, document);
 
+    /// <summary>
+    /// The stamp is sized by its width and keeps its proportions on every page, as the editors place it. Off by
+    /// default: a caller that gives both dimensions gets exactly those.
+    /// </summary>
+    public bool PreservesArtworkAspectRatio { get; init; }
+
     /// <summary>The place shared by every page that has none of its own.</summary>
     public PdfStampRect Place
     {
@@ -265,6 +325,10 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
 
     /// <summary>Where the stamp stands on <paramref name="page"/>.</summary>
     public PdfStampRect PlaceOn(int page) => PagePlaces is { } places && places.TryGetValue(page, out var own) ? own : Place;
+
+    /// <summary>The same on a page shown with this size (<see cref="PdfStampDocument.PageSizes"/>): what is drawn there.</summary>
+    public PdfStampRect PlaceOn(int page, (double Width, double Height) displayedSize) =>
+        PreservesArtworkAspectRatio ? PlaceOn(page).WithArtworkProportions(displayedSize) : PlaceOn(page);
 
     /// <summary>The stamp of <paramref name="page"/> put at <paramref name="rect"/>. Every other page keeps its place.</summary>
     public PdfStampPlacement Placing(PdfStampRect rect, int page)
@@ -389,13 +453,14 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         other is not null && Page == other.Page && AllPages == other.AllPages && Geometry.Equals(other.Geometry) &&
         DocumentSHA256 == other.DocumentSHA256 && Language == other.Language &&
         (OtherPages ?? []).SequenceEqual(other.OtherPages ?? []) && Equals(Reason, other.Reason) &&
-        EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName && HasThePlacesOf(other);
+        EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName &&
+        PreservesArtworkAspectRatio == other.PreservesArtworkAspectRatio && HasThePlacesOf(other);
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Page); hash.Add(AllPages); hash.Add(Geometry);
-        hash.Add(DocumentSHA256); hash.Add(Language); hash.Add(Reason); hash.Add(EffectiveEmblem); hash.Add(ShowsAppName);
+        hash.Add(DocumentSHA256); hash.Add(Language); hash.Add(Reason); hash.Add(EffectiveEmblem); hash.Add(ShowsAppName); hash.Add(PreservesArtworkAspectRatio);
         foreach (var page in OtherPages ?? []) hash.Add(page);
         // The pages' own places in any order: their hashes are joined by a sum, which does not depend on it.
         var places = 0;
@@ -414,11 +479,7 @@ public static class PdfStampDocument
     /// Null when the document cannot receive a stamp.
     /// </summary>
     public static IReadOnlyList<(double Width, double Height)>? PageSizes(byte[] data) =>
-        StampPdf.Read(data, (document, catalog) => StampPdf.Pages(document, catalog).Select(page =>
-        {
-            double width = page.Box[2] - page.Box[0], height = page.Box[3] - page.Box[1];
-            return page.Rotation % 180 == 0 ? (width, height) : (height, width);
-        }).ToArray());
+        StampPdf.Read(data, (document, catalog) => StampPdf.Pages(document, catalog).Select(page => page.DisplayedSize).ToArray());
 
     /// <summary>The stamp is drawn 240 units wide and 96 high: the height, as a fraction of the page, for <paramref name="width"/>.</summary>
     public static double HeightForWidth(double width, (double Width, double Height) page) => width * page.Width / page.Height * 96 / 240;
@@ -431,7 +492,18 @@ public static class PdfStampDocument
 /// </summary>
 internal static class StampPdf
 {
-    internal sealed record Page(long Number, PdfDict Dict, double[] Box, int Rotation);
+    internal sealed record Page(long Number, PdfDict Dict, double[] Box, int Rotation)
+    {
+        /// <summary>Width and height as a viewer shows the page.</summary>
+        internal (double Width, double Height) DisplayedSize
+        {
+            get
+            {
+                double width = Box[2] - Box[0], height = Box[3] - Box[1];
+                return Rotation % 180 == 0 ? (width, height) : (height, width);
+            }
+        }
+    }
 
     internal static CardException Fail() => new(CardErrorKind.Format, "This PDF cannot be stamped safely (unsupported page structure)");
 
@@ -547,10 +619,10 @@ internal static class StampPdf
 
     private static string Num(double n) => n.ToString("F5", CultureInfo.InvariantCulture);
 
-    private static string Stream(byte[] bytes, string extra = "")
+    internal static string Stream(byte[] bytes, string extra = "", string filter = "/ASCIIHexDecode")
     {
         var hex = Convert.ToHexString(bytes) + ">";
-        return string.Create(CultureInfo.InvariantCulture, $"<< /Length {hex.Length} /Filter /ASCIIHexDecode {extra} >>\nstream\n{hex}\nendstream");
+        return string.Create(CultureInfo.InvariantCulture, $"<< /Length {hex.Length} /Filter {filter} {extra} >>\nstream\n{hex}\nendstream");
     }
 
     // Baseline (units from the stamp's bottom edge) of each of the six stamp text lines.
@@ -558,6 +630,16 @@ internal static class StampPdf
 
     /// <summary>The stamp is drawn in a box of 240 x 96 units. With an emblem the text keeps to the left of it.</summary>
     private static readonly (double X, double Y, double Width, double Height) s_emblemArea = (174.0, 12.0, 64.0, 82.0);
+
+    /// <summary>The picture centred in its area. A form has its own units; an image is painted on a unit square.</summary>
+    private static string DrawEmblem(double width, double height, bool unitSquare)
+    {
+        var area = s_emblemArea;
+        var scale = Min(area.Width / width, area.Height / height);
+        double x = area.X + (area.Width - width * scale) / 2, y = area.Y + (area.Height - height * scale) / 2;
+        double across = unitSquare ? width * scale : scale, up = unitSquare ? height * scale : scale;
+        return $"q {Num(across)} 0 0 {Num(up)} {Num(x)} {Num(y)} cm /E Do Q\n";
+    }
 
     /// <summary>
     /// The stamp's drawing (240 x 96): its content stream, the resources it names, and the objects behind
@@ -571,7 +653,7 @@ internal static class StampPdf
         var metrics = s_metrics.Value;
         var lines = (placement.Language ?? PdfStampText.CurrentLanguage).Lines(holder, date, reason, placement.ShowsAppName);
         // Widths in thousandths of a unit at size 1: the room each line has.
-        var room = emblem is null ? (Line: 228000.0, Boxed: 164000.0, Box: 174.0) : (Line: 168000.0, Boxed: 158000.0, Box: 168.0);
+        var room = placement.EffectiveEmblem.IsNone ? (Line: 228000.0, Boxed: 164000.0, Box: 174.0) : (Line: 168000.0, Boxed: 158000.0, Box: 168.0);
         var used = new SortedDictionary<int, (int Scalar, int Advance)>();
         var content = new StringBuilder($"q 0.65 G 0.5 w 0.5 10 {Num(room.Box)} 21 re S 0 g\n");
         for (var index = 0; index < lines.Length; index++)
@@ -596,13 +678,18 @@ internal static class StampPdf
         if (emblem is not null)
         {
             var picture = allocate();
-            var area = s_emblemArea;
-            var scale = Min(area.Width / emblem.Width, area.Height / emblem.Height);
-            double x = area.X + (area.Width - emblem.Width * scale) / 2, y = area.Y + (area.Height - emblem.Height * scale) / 2;
-            content.Append($"q {Num(scale)} 0 0 {Num(scale)} {Num(x)} {Num(y)} cm /E Do Q\n");
+            content.Append(DrawEmblem(emblem.Width, emblem.Height, unitSquare: false));
             resources += string.Create(invariant, $" /XObject << /E {picture} 0 R >>");
             chunks.Add((picture, string.Create(invariant,
                 $"<< /Type /XObject /Subtype /Form /BBox [0 0 {Num(emblem.Width)} {Num(emblem.Height)}] /Length {Encoding.UTF8.GetByteCount(emblem.Content)} >>\nstream\n{emblem.Content}\nendstream")));
+        }
+        else if (placement.EffectiveEmblem.RasterBytes is { } png)
+        {
+            var image = RasterEmblem.Decode(png) ?? throw SvgEmblem.Failure();
+            var picture = allocate();
+            content.Append(DrawEmblem(image.Width, image.Height, unitSquare: true));
+            resources += string.Create(invariant, $" /XObject << /E {picture} 0 R >>");
+            chunks.AddRange(image.Objects(picture, allocate));
         }
         content.Append('Q');
         var mappings = used.Select(entry =>
@@ -682,7 +769,7 @@ internal static class StampPdf
         {
             // Each page's stamp stands at that page's own place, or at the shared one.
             var page = pages[index];
-            var place = placement.PlaceOn(index);
+            var place = placement.PlaceOn(index, page.DisplayedSize);
             long widget = update.Allocate(), ap = update.Allocate();
             var isPrimary = page.Number == primary.Number;
             if (isPrimary) kids.Add(widget);

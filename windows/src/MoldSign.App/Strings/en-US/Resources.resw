@@ -109,7 +109,7 @@
   <data name="Wallet_ConnectTitle" xml:space="preserve"><value>Connect the reader</value></data>
   <data name="Wallet_ConnectMessage" xml:space="preserve"><value>Plug the card reader into a USB port.</value></data>
   <data name="Wallet_MuteTitle" xml:space="preserve"><value>The card does not respond</value></data>
-  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, identity card, valid until {1}, {2} of {3}</value></data>
+  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, identity card, {1}, {2} of {3}</value></data>
   <data name="Wallet_CardReadingName" xml:space="preserve"><value>Card in {0}, reading, {1} of {2}</value></data>
   <data name="Wallet_CardErrorName" xml:space="preserve"><value>Card in {0}: {1}, {2} of {3}</value></data>
   <data name="Error_CardChanged" xml:space="preserve"><value>The card in the reader changed. Check the holder and sign again.</value></data>
@@ -284,8 +284,8 @@ eSemnBun</value></data>
   <data name="Stamp_SamePlace" xml:space="preserve"><value>Same place on every page</value></data>
   <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Move the stamp on each page. The other pages keep their place.</value></data>
   <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Turn this on to use the place the stamp has on page {0}.</value></data>
-  <data name="Stamp_Browser" xml:space="preserve"><value>Visible stamps for website signing</value></data>
-  <data name="Stamp_BatchHint" xml:space="preserve"><value>Optional. Choose a position once per batch; reuse it for the remaining PDFs.</value></data>
+  <data name="Stamp_Browser" xml:space="preserve"><value>Show stamp when signing on websites</value></data>
+  <data name="Stamp_BatchHint" xml:space="preserve"><value>Choose the stamp position when signing. You can reuse it for every PDF in the batch.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Add stamp…</value></data>
   <data name="Stamp_Edit" xml:space="preserve"><value>Edit stamp…</value></data>
   <data name="Stamp_Options" xml:space="preserve"><value>Stamp options</value></data>
@@ -407,7 +407,7 @@ eSemnBun</value></data>
   <data name="saved_delete_all" xml:space="preserve"><value>Delete all saved documents</value></data>
   <data name="saved_delete_warning" xml:space="preserve"><value>The selected saved files will be deleted from storage. This cannot be undone. Other copies are kept.</value></data>
   <data name="saved_delete_failed" xml:space="preserve"><value>Some documents could not be deleted. They remain in the list. Check file access and try again.</value></data>
-  <data name="saved_files" xml:space="preserve"><value>Saved documents</value></data>
+  <data name="saved_files" xml:space="preserve"><value>Signed documents</value></data>
   <data name="protect_encrypted" xml:space="preserve"><value>Encrypted</value></data>
   <data name="protect_decrypted" xml:space="preserve"><value>Decrypted</value></data>
   <data name="protect_saved_library" xml:space="preserve"><value>Saved in Documents</value></data>
@@ -543,10 +543,10 @@ eSemnBun</value></data>
   <data name="Stamp_Picture" xml:space="preserve"><value>Picture</value></data>
   <data name="Stamp_PictureArms" xml:space="preserve"><value>Coat of arms of Moldova</value></data>
   <data name="Stamp_PictureNone" xml:space="preserve"><value>No picture</value></data>
-  <data name="Stamp_PictureFile" xml:space="preserve"><value>SVG file</value></data>
+  <data name="Stamp_PictureFile" xml:space="preserve"><value>Custom image</value></data>
   <data name="Stamp_PictureChoose" xml:space="preserve"><value>Choose file…</value></data>
-  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.</value></data>
-  <data name="Stamp_AppLine" xml:space="preserve"><value>The “Signed with eSemnBun” line</value></data>
+  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Choose a PNG or JPEG up to 4 MB and 16 MP, or a simple SVG up to 512 KB.</value></data>
+  <data name="Stamp_AppLine" xml:space="preserve"><value>Show “Signed with eSemnBun”</value></data>
   <data name="Error_PdfEncrypted" xml:space="preserve"><value>The PDF is protected with a password or restrictions</value></data>
   <data name="Error_PdfEncryptedRecovery" xml:space="preserve"><value>Remove the protection, then sign again.</value></data>
   <data name="Error_PdfDamaged" xml:space="preserve"><value>The PDF is damaged or has an unsupported structure</value></data>
@@ -570,4 +570,193 @@ eSemnBun</value></data>
   <data name="Diag_ProbeSave" xml:space="preserve"><value>Save report…</value></data>
   <data name="Diag_Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="Diag_SaveFailed" xml:space="preserve"><value>The file could not be saved. Choose another folder and try again.</value></data>
+  <data name="card_saved_identities_title" xml:space="preserve"><value>Saved cards</value></data>
+  <data name="card_saved_empty" xml:space="preserve"><value>No saved cards</value></data>
+  <data name="card_delete_details" xml:space="preserve"><value>Delete saved details</value></data>
+  <data name="card_reference" xml:space="preserve"><value>Card • {0}</value></data>
+  <data name="card_saved_no_photo" xml:space="preserve"><value>PIN saved · No photo</value></data>
+  <data name="card_photo_no_pin" xml:space="preserve"><value>Photo saved · No PIN</value></data>
+  <data name="card_pin_and_photo" xml:space="preserve"><value>PIN and photo saved</value></data>
+  <data name="card_registered" xml:space="preserve"><value>Registered</value></data>
+  <data name="card_photo_details" xml:space="preserve"><value>Photo and details</value></data>
+  <data name="card_pin_saved" xml:space="preserve"><value>Saved</value></data>
+  <data name="card_pin_not_saved" xml:space="preserve"><value>Not saved</value></data>
+  <data name="card_add" xml:space="preserve"><value>Add card</value></data>
+  <data name="card_sources_hint" xml:space="preserve"><value>Use a card reader or your phone.</value></data>
+  <data name="card_phone_match" xml:space="preserve"><value>Select this same card in eSemnBun on your phone.</value></data>
+  <data name="card_phone_no_import" xml:space="preserve"><value>This phone can’t share card details. Use a card reader instead.</value></data>
+  <data name="card_phone_failed" xml:space="preserve"><value>Couldn’t add the card. Check your phone connection and try again.</value></data>
+  <data name="card_switch_reader" xml:space="preserve"><value>Use card reader</value></data>
+  <data name="card_reader_wait_insert" xml:space="preserve"><value>Leave the card in the reader until it appears here.</value></data>
+  <data name="card_preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="card_add_details" xml:space="preserve"><value>Add details</value></data>
+  <data name="card_actions" xml:space="preserve"><value>Card options</value></data>
+  <data name="card_keep_unlocked" xml:space="preserve"><value>Keep details unlocked</value></data>
+  <data name="card_insert_same" xml:space="preserve"><value>Insert this card in a connected reader to continue.</value></data>
+  <data name="card_forget" xml:space="preserve"><value>Forget card</value></data>
+  <data name="card_forget_question" xml:space="preserve"><value>Forget this card?</value></data>
+  <data name="card_remove_pin_question" xml:space="preserve"><value>Delete the saved PIN?</value></data>
+  <data name="card_signing_pin" xml:space="preserve"><value>Signing PIN</value></data>
+  <data name="card_pin_save" xml:space="preserve"><value>Save PIN</value></data>
+  <data name="card_pin_confirm" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="card_pin_format" xml:space="preserve"><value>Enter 4 to 8 digits.</value></data>
+  <data name="card_pin_mismatch" xml:space="preserve"><value>The PINs don’t match.</value></data>
+  <data name="card_pin_remove" xml:space="preserve"><value>Delete saved PIN</value></data>
+  <data name="identity_title" xml:space="preserve"><value>Card photo and details</value></data>
+  <data name="identity_details" xml:space="preserve"><value>Document details</value></data>
+  <data name="identity_manual" xml:space="preserve"><value>Enter details manually</value></data>
+  <data name="identity_front" xml:space="preserve"><value>Find these three details on the front of your card. Click a number to go to its field.</value></data>
+  <data name="identity_review" xml:space="preserve"><value>Check these details against the front of your card, then leave the card in the reader.</value></data>
+  <data name="identity_example" xml:space="preserve"><value>Example · Front of card</value></data>
+  <data name="identity_number" xml:space="preserve"><value>Document number</value></data>
+  <data name="identity_birth" xml:space="preserve"><value>Date of birth</value></data>
+  <data name="identity_expiry" xml:space="preserve"><value>Document expiry</value></data>
+  <data name="identity_date_hint" xml:space="preserve"><value>DD.MM.YYYY</value></data>
+  <data name="identity_read" xml:space="preserve"><value>Read card</value></data>
+  <data name="identity_reading" xml:space="preserve"><value>Reading the chip. Keep the card in the reader.</value></data>
+  <data name="identity_mismatch" xml:space="preserve"><value>These details don’t match the selected card. Check which card is in the reader.</value></data>
+  <data name="identity_invalid" xml:space="preserve"><value>Check the document number and enter each date as day, month and year.</value></data>
+  <data name="identity_failed" xml:space="preserve"><value>The chip couldn’t be read. Check that the card is inserted and the reader is connected.</value></data>
+  <data name="identity_auth_failed" xml:space="preserve"><value>Check the number and both dates on the front of your card. Use the printed document expiry.</value></data>
+  <data name="identity_unavailable" xml:space="preserve"><value>Couldn’t open the document on the chip. Quit other card apps, then remove and reinsert this card.</value></data>
+  <data name="identity_reader_busy" xml:space="preserve"><value>The reader is busy. Quit other apps using the card, then click Read card.</value></data>
+  <data name="identity_missing_data" xml:space="preserve"><value>The chip didn’t provide all the data needed to display the photo.</value></data>
+  <data name="identity_integrity" xml:space="preserve"><value>The chip data couldn’t be verified. The photo and details are hidden.</value></data>
+  <data name="identity_clear" xml:space="preserve"><value>Clear photo and details</value></data>
+  <data name="identity_copy_value" xml:space="preserve"><value>Copy {0}</value></data>
+  <data name="identity_copied" xml:space="preserve"><value>Copied {0}</value></data>
+  <data name="identity_copy_error" xml:space="preserve"><value>Couldn’t copy this value.</value></data>
+  <data name="identity_export" xml:space="preserve"><value>Export photo…</value></data>
+  <data name="identity_export_title" xml:space="preserve"><value>Export card photo</value></data>
+  <data name="identity_photo_filename" xml:space="preserve"><value>Card photo</value></data>
+  <data name="identity_exported" xml:space="preserve"><value>Photo saved</value></data>
+  <data name="identity_export_error" xml:space="preserve"><value>Couldn’t save the photo. Try another location.</value></data>
+  <data name="identity_photo_unavailable" xml:space="preserve"><value>Photo unavailable</value></data>
+  <data name="identity_export_privacy" xml:space="preserve"><value>The photo stays in memory unless you save or export it.</value></data>
+  <data name="identity_chip" xml:space="preserve"><value>Chip read successfully</value></data>
+  <data name="identity_name" xml:space="preserve"><value>Full name</value></data>
+  <data name="identity_personal" xml:space="preserve"><value>Personal number (IDNP)</value></data>
+  <data name="identity_nationality" xml:space="preserve"><value>Nationality</value></data>
+  <data name="identity_state" xml:space="preserve"><value>Issuing country</value></data>
+  <data name="identity_sex" xml:space="preserve"><value>Sex</value></data>
+  <data name="identity_place" xml:space="preserve"><value>Place of birth</value></data>
+  <data name="identity_address" xml:space="preserve"><value>Address</value></data>
+  <data name="identity_certificate" xml:space="preserve"><value>Certificate expiry</value></data>
+  <data name="identity_number_hint" xml:space="preserve"><value>Below nationality. Include the letter.</value></data>
+  <data name="identity_birth_hint" xml:space="preserve"><value>On the right, next to nationality.</value></data>
+  <data name="identity_expiry_hint" xml:space="preserve"><value>Below the document number. Use the date printed on the card.</value></data>
+  <data name="identity_reinsert" xml:space="preserve"><value>Put the same card back in the reader to continue.</value></data>
+  <data name="identity_unlock_every_time" xml:space="preserve"><value>Ask every time</value></data>
+  <data name="identity_unlock_minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="identity_lock_now" xml:space="preserve"><value>Lock now</value></data>
+  <data name="identity_preview_save" xml:space="preserve"><value>Save photo and details</value></data>
+  <data name="identity_preview_open" xml:space="preserve"><value>Unlock details</value></data>
+  <data name="identity_preview_progress" xml:space="preserve"><value>Unlocking the saved copy…</value></data>
+  <data name="identity_preview_delete" xml:space="preserve"><value>Delete saved copy</value></data>
+  <data name="identity_preview_failed" xml:space="preserve"><value>Couldn’t open the saved copy. Try again or read the chip instead.</value></data>
+  <data name="identity_access_delete_failed" xml:space="preserve"><value>Couldn’t remove the saved details.</value></data>
+  <data name="identity_private" xml:space="preserve"><value>You can save the photo and details after reading the card.</value></data>
+  <data name="phone_preview_short" xml:space="preserve"><value>Import</value></data>
+  <data name="ui_signing_certificate" xml:space="preserve"><value>Signing certificate</value></data>
+  <data name="ui_identity_card" xml:space="preserve"><value>Identity card</value></data>
+  <data name="ui_delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="ui_delete_all_pins" xml:space="preserve"><value>Delete all PINs</value></data>
+  <data name="ui_done" xml:space="preserve"><value>Done</value></data>
+  <data name="automation_title" xml:space="preserve"><value>Local automation</value></data>
+  <data name="automation_approve" xml:space="preserve"><value>Approve signing</value></data>
+  <data name="automation_reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="automation_mcp_manage" xml:space="preserve"><value>Manage MCP…</value></data>
+  <data name="automation_mcp_title" xml:space="preserve"><value>Local MCP server</value></data>
+  <data name="automation_mcp_starting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="automation_mcp_running" xml:space="preserve"><value>Running</value></data>
+  <data name="automation_mcp_off" xml:space="preserve"><value>Off</value></data>
+  <data name="automation_mcp_unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="automation_mcp_retry" xml:space="preserve"><value>The server couldn’t start. Turn MCP off and back on to try again.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.</value></data>
+  <data name="automation_mcp_folder" xml:space="preserve"><value>Choose a folder for your PDFs</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.</value></data>
+  <data name="automation_mcp_forget" xml:space="preserve"><value>Forget Folder…</value></data>
+  <data name="automation_mcp_folder_error" xml:space="preserve"><value>Can’t use this folder. Choose one where you can read and write files.</value></data>
+  <data name="automation_mcp_forget_question" xml:space="preserve"><value>Forget the PDF folder?</value></data>
+  <data name="automation_mcp_replace_question" xml:space="preserve"><value>Change the PDF folder?</value></data>
+  <data name="automation_mcp_forget_action" xml:space="preserve"><value>Forget Folder</value></data>
+  <data name="automation_mcp_replace_action" xml:space="preserve"><value>Change Folder</value></data>
+  <data name="automation_mcp_folder_warning" xml:space="preserve"><value>This turns off MCP and revokes access for all clients. Your files stay in the folder.</value></data>
+  <data name="automation_mcp_clients" xml:space="preserve"><value>Clients</value></data>
+  <data name="automation_mcp_add_hint" xml:space="preserve"><value>Add each app separately so you can revoke its access at any time.</value></data>
+  <data name="automation_mcp_add" xml:space="preserve"><value>Add Client…</value></data>
+  <data name="automation_mcp_limit" xml:space="preserve"><value>You have 16 clients. Revoke one to add another.</value></data>
+  <data name="automation_mcp_revoke" xml:space="preserve"><value>Revoke…</value></data>
+  <data name="automation_mcp_revoke_client" xml:space="preserve"><value>Revoke access for {0}</value></data>
+  <data name="automation_mcp_revoke_question" xml:space="preserve"><value>Revoke access for “{0}”?</value></data>
+  <data name="automation_mcp_revoke_action" xml:space="preserve"><value>Revoke</value></data>
+  <data name="automation_mcp_add_title" xml:space="preserve"><value>Add an MCP client</value></data>
+  <data name="automation_mcp_name" xml:space="preserve"><value>Client name</value></data>
+  <data name="automation_mcp_format" xml:space="preserve"><value>Client app</value></data>
+  <data name="automation_mcp_other" xml:space="preserve"><value>Other (Streamable HTTP)</value></data>
+  <data name="automation_mcp_manual_setup" xml:space="preserve"><value>Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value.</value></data>
+  <data name="automation_mcp_header_copied" xml:space="preserve"><value>Authorization value copied</value></data>
+  <data name="automation_mcp_manual_paste" xml:space="preserve"><value>Paste into the Authorization header within 60 seconds. The value already includes Bearer.</value></data>
+  <data name="automation_mcp_name_hint" xml:space="preserve"><value>This name appears on signing requests.</value></data>
+  <data name="automation_mcp_invalid_name" xml:space="preserve"><value>Use a unique name of up to 50 characters.</value></data>
+  <data name="automation_mcp_destination" xml:space="preserve"><value>Merge the copied {0} into this file. Keep your existing settings.</value></data>
+  <data name="automation_mcp_secret" xml:space="preserve"><value>You can copy this secret token only once. Keep it private and paste it within 60 seconds.</value></data>
+  <data name="automation_mcp_create_copy" xml:space="preserve"><value>Create and Copy</value></data>
+  <data name="automation_mcp_copied" xml:space="preserve"><value>Configuration copied</value></data>
+  <data name="automation_mcp_paste_hint" xml:space="preserve"><value>Paste within 60 seconds, before eSemnBun clears the configuration from your clipboard.</value></data>
+  <data name="automation_mcp_create_error" xml:space="preserve"><value>Couldn’t create a credential for this client.</value></data>
+  <data name="automation_mcp_from" xml:space="preserve"><value>Request from {0}</value></data>
+  <data name="automation_mcp_review" xml:space="preserve"><value>The signed copy will be saved beside the original.</value></data>
+  <data name="automation_mcp_sign_as" xml:space="preserve"><value>Sign as {0}</value></data>
+  <data name="automation_mcp_hashes" xml:space="preserve"><value>File and certificate details</value></data>
+  <data name="automation_mcp_file_hash" xml:space="preserve"><value>Document SHA-256</value></data>
+  <data name="automation_mcp_cert_hash" xml:space="preserve"><value>Certificate SHA-256</value></data>
+  <data name="automation_mcp_review_title" xml:space="preserve"><value>Review signing request</value></data>
+  <data name="automation_mcp_pages" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="automation_mcp_zoom_in" xml:space="preserve"><value>Zoom in</value></data>
+  <data name="automation_mcp_zoom_out" xml:space="preserve"><value>Zoom out</value></data>
+  <data name="automation_mcp_fit" xml:space="preserve"><value>Fit page</value></data>
+  <data name="automation_mcp_no_signer" xml:space="preserve"><value>Choose a signing method and make sure your card is ready.</value></data>
+  <data name="document_signatures" xml:space="preserve"><value>Signatures</value></data>
+  <data name="settings_stamp" xml:space="preserve"><value>Stamp</value></data>
+  <data name="stamp_sample" xml:space="preserve"><value>Stamp preview</value></data>
+  <data name="stamp_sample_signer" xml:space="preserve"><value>Full name</value></data>
+  <data name="stamp_picture_remove" xml:space="preserve"><value>Remove custom image</value></data>
+  <data name="stamp_previous_page" xml:space="preserve"><value>Previous page</value></data>
+  <data name="stamp_next_page" xml:space="preserve"><value>Next page</value></data>
+  <data name="store_choose_folder" xml:space="preserve"><value>Choose Folder…</value></data>
+  <data name="store_folder_unavailable" xml:space="preserve"><value>Folder unavailable</value></data>
+  <data name="card_document_view" xml:space="preserve"><value>View details</value></data>
+  <data name="card_on_pc" xml:space="preserve"><value>On this computer</value></data>
+  <data name="card_phone_add_hint" xml:space="preserve"><value>Only the signing certificate is saved on this computer. Your photo and PIN stay on your phone.</value></data>
+  <data name="card_phone_registered" xml:space="preserve"><value>This card is already saved on this computer.</value></data>
+  <data name="card_reader_pin" xml:space="preserve"><value>To save a PIN, use a card reader connected to this computer.</value></data>
+  <data name="card_remove_all_pins_info" xml:space="preserve"><value>This removes all saved PINs from this computer. Your cards and other saved details stay.</value></data>
+  <data name="automation_mcp_enable" xml:space="preserve"><value>Enable MCP on this computer</value></data>
+  <data name="card_remove_pin_info" xml:space="preserve"><value>You’ll enter your PIN next time you sign. Other saved card data stays.</value></data>
+  <data name="card_pin_save_hint" xml:space="preserve"><value>Windows keeps this card’s PIN on this computer and releases it with Windows Hello. The card checks it only when you sign. You can delete it here.</value></data>
+  <data name="card_pin_save_failed" xml:space="preserve"><value>Couldn’t save the PIN.</value></data>
+  <data name="identity_preview_explain" xml:space="preserve"><value>Save a protected copy on this computer to view it without the card.</value></data>
+  <data name="identity_unlock_until_lock" xml:space="preserve"><value>Until the computer locks</value></data>
+  <data name="identity_unlock_hint" xml:space="preserve"><value>Reopen the same card’s photo and details without another prompt until the time runs out or the computer locks. Your signing PIN stays protected separately.</value></data>
+  <data name="identity_unlock_until_lock_hint" xml:space="preserve"><value>Reopen the same card’s photo and details without another prompt until the computer locks or sleeps. Your signing PIN stays protected separately.</value></data>
+  <data name="identity_unlock_every_time_hint" xml:space="preserve"><value>Use Windows Hello each time you open a saved copy. Your signing PIN stays protected separately.</value></data>
+  <data name="identity_unlock_unavailable" xml:space="preserve"><value>Set up Windows Hello in Windows Settings to open the saved copy.</value></data>
+  <data name="identity_unlock_reason" xml:space="preserve"><value>Open this card’s saved photo and details.</value></data>
+  <data name="identity_preview_ready" xml:space="preserve"><value>Photo and details saved on this computer</value></data>
+  <data name="identity_preview_source" xml:space="preserve"><value>Saved copy</value></data>
+  <data name="identity_preview_error" xml:space="preserve"><value>Couldn’t save the photo and details.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Three details printed on your card are needed to read the portrait from its chip. No signing PIN is needed.</value></data>
+  <data name="identity_forget_hint" xml:space="preserve"><value>This removes the card and all its saved data from this computer, including its PIN, photo and document details. Signed documents stay.</value></data>
+  <data name="card_delete_details_info" xml:space="preserve"><value>This removes the document details and saved photo from this computer. The card and its saved PIN stay available.</value></data>
+  <data name="phone_preview_get" xml:space="preserve"><value>Get details from phone</value></data>
+  <data name="phone_preview_hint" xml:space="preserve"><value>Request the saved photo and card details. Approve on your phone to send them to this computer.</value></data>
+  <data name="phone_preview_wait" xml:space="preserve"><value>Approve on your phone to share the photo and card details…</value></data>
+  <data name="phone_preview_source" xml:space="preserve"><value>From phone</value></data>
+  <data name="phone_preview_declined" xml:space="preserve"><value>Sharing was cancelled on the phone.</value></data>
+  <data name="phone_preview_busy" xml:space="preserve"><value>Finish the current step on your phone, then try again.</value></data>
+  <data name="phone_preview_missing" xml:space="preserve"><value>On your phone, open eSemnBun Settings and save the photo and details for this card first.</value></data>
+  <data name="phone_preview_mismatch" xml:space="preserve"><value>The details don’t match the selected certificate. Choose the matching card on your phone.</value></data>
+  <data name="phone_preview_failed" xml:space="preserve"><value>Couldn’t receive the details. Keep eSemnBun open on your phone and try again.</value></data>
+  <data name="demo_mcp_unavailable" xml:space="preserve"><value>Unavailable in demo mode</value></data>
 </root>

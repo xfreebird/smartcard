@@ -190,7 +190,7 @@ internal sealed class TestPhoneSession
     public Func<PhoneSignerMessage, TestPhoneSession, Task>? OnMessage { get; set; }
     public Task Finished { get; }
 
-    public TestPhoneSession(MemoryLink link, TestPhone phone, IEnumerable<byte[]> computers, byte[]? certificate)
+    public TestPhoneSession(MemoryLink link, TestPhone phone, IEnumerable<byte[]> computers, byte[]? certificate, bool supportsPreview = false)
     {
         _link = link;
         Phone = phone;
@@ -202,7 +202,7 @@ internal sealed class TestPhoneSession
                 await link.SendAsync(answer);
                 if (channel is null) return;
                 if (channel.Open(await link.ReceiveAsync()) is not PhoneSignerMessage.Hello) throw new InvalidOperationException("no hello");
-                await link.SendAsync(channel.Seal(new PhoneSignerMessage.Identity(certificate, phone.Name)));
+                await link.SendAsync(channel.Seal(new PhoneSignerMessage.Identity(certificate, phone.Name, supportsPreview)));
                 _channel.TrySetResult(channel);
                 while (true)
                 {

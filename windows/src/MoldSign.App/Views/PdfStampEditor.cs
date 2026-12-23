@@ -17,6 +17,14 @@ using Windows.Storage.Streams;
 namespace MoldSign.App.Views;
 
 /// <summary>
+/// A signing request of a local MCP client, shown for one decision: the exact bytes that would be signed, never a
+/// path. <see cref="Stamp"/> is null when the client asked for none; the picture and the app's line come from this
+/// computer's own choices, never from the client.
+/// </summary>
+internal sealed record McpReviewRequest(byte[] Pdf, string FileName, string Client, string Holder, string DocumentHash,
+    string CertificateHash, string? Phone, PdfStampPlacement? Stamp);
+
+/// <summary>
 /// Native PDF preview. Placement is saved on the queued document, never on its source file. The pages that show the
 /// stamp, the reason, the picture and the app's line are chosen here (spec/pdf/visible-signature.md, "Reason, pages,
 /// picture"); the stamp on the page is the one the signing code draws (<see cref="PdfStampPlacement.Preview"/>).
@@ -29,8 +37,11 @@ internal static class PdfStampEditor
     [DllImport("user32.dll")] private static extern bool EnableWindow(nint window, bool enabled);
     [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] private static extern nint SetOwner(nint window, int index, nint owner);
 
-    internal static async Task<bool> ShowAsync(XamlRoot root, FileRow row, Action<PdfStampPlacement?>? onBatch = null, string? requester = null, CancellationToken cancellationToken = default, bool previewOnly = false)
+    internal static async Task<bool> ShowAsync(XamlRoot root, FileRow row, Action<PdfStampPlacement?>? onBatch = null, string? requester = null, CancellationToken cancellationToken = default, McpReviewRequest? review = null)
     {
+        // A client that asked for no stamp gets the document alone: there is nothing to edit.
+        var previewOnly = review is { Stamp: null };
+        if (review is not null) row.Stamp = review.Stamp;
         var appLanguage = Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride;
         if (string.IsNullOrEmpty(appLanguage)) appLanguage = Microsoft.Windows.Globalization.ApplicationLanguages.Languages.FirstOrDefault() ?? "ro";
         var services = App.Current.Services;
@@ -39,8 +50,9 @@ internal static class PdfStampEditor
         // with the standard reason unless the person names another here.
         var model = new StampEditorModel((row.Stamp ?? stamps.NewStamp(website: requester is not null)) with { Language = PdfStampText.FromLocale(appLanguage) });
         var syncing = false; var closed = false;
-        // The SVG file of this stamp, or the one chosen while the editor is open: offered again without the picker.
-        var ownPicture = model.Placement.Emblem is { Kind: PdfStampEmblemKind.Svg } own ? own.SvgData.ToArray() : null;
+        // The picture of this stamp, or the one chosen while the editor is open: offered again without the picker.
+        static bool IsOwn(PdfStampEmblem? emblem) => emblem?.Kind is PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster;
+        var ownPicture = IsOwn(model.Placement.Emblem) ? model.Placement.Emblem : null;
         var enabled = new ToggleSwitch { Header = Loc.Get("Stamp_Visible"), IsOn = !previewOnly, Visibility = previewOnly ? Visibility.Collapsed : Visibility.Visible,
             OnContent = Loc.Get("toggle_on"), OffContent = Loc.Get("toggle_off") };
         var queue = new CheckBox { Content = Loc.Get("Stamp_Queue") };
@@ -78,7 +90,8 @@ internal static class PdfStampEditor
         var previewColumn = new StackPanel { Spacing=16, Padding=new Thickness(16) };
         var pageScroll = new ScrollViewer { Content=previewColumn, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
         var options = new StackPanel { Spacing=16, Padding=new Thickness(20) };
-        options.Children.Add(new TextBlock { Text=Loc.Get("Stamp_Title"), FontSize=20, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
+        if (review is not null) options.Children.Add(McpReviewHeader.Create(review));
+        if (!previewOnly) options.Children.Add(new TextBlock { Text=Loc.Get("Stamp_Title"), FontSize=20, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
         Border Group(params UIElement[] children) {
             var stack=new StackPanel { Spacing=16, Padding=new Thickness(16) };
             foreach (var child in children) stack.Children.Add(child);
@@ -90,7 +103,7 @@ internal static class PdfStampEditor
             border.Child = stack;
             return border;
         }
-        options.Children.Add(Group(enabled,new TextBlock { Text=Path.GetFileName(row.Path), TextWrapping=TextWrapping.Wrap, Opacity=.65 }));
+        if (!previewOnly) options.Children.Add(Group(enabled,new TextBlock { Text=review?.FileName ?? Path.GetFileName(row.Path), TextWrapping=TextWrapping.Wrap, Opacity=.65 }));
         var scope=new StackPanel { Spacing=12 };
         scope.Children.Add(new TextBlock { Text=Loc.Get("Stamp_Scope") });
         scope.Children.Add(selected); scope.Children.Add(all); scope.Children.Add(chosen);
@@ -106,10 +119,10 @@ internal static class PdfStampEditor
         }
         if (requester is not null) options.Children.Add(new TextBlock { Text=requester, TextWrapping=TextWrapping.Wrap });
         options.Children.Add(error);
-        var editor = new Window { Title=Loc.Get("Stamp_Title") };
+        var editor = new Window { Title=Loc.Get(review is null ? "Stamp_Title" : "automation_mcp_review_title") };
         var completion = new TaskCompletionSource<bool>();
-        var apply = new Button { Content=Loc.Get(previewOnly ? "Action_Sign" : "Stamp_Save"), MinWidth=100, IsEnabled=false, Style=(Style)Application.Current.Resources["AccentButtonStyle"] };
-        var cancel = new Button { Content=Loc.Get("Action_Cancel"), MinWidth=100 };
+        var apply = new Button { Content=Loc.Get(review is null ? "Stamp_Save" : "automation_approve"), MinWidth=100, IsEnabled=false, Style=(Style)Application.Current.Resources["AccentButtonStyle"] };
+        var cancel = new Button { Content=Loc.Get(review is null ? "Action_Cancel" : "automation_reject"), MinWidth=100 };
         AutomationProperties.SetAutomationId(cancel, "StampCancel");
         AutomationProperties.SetAutomationId(apply, "StampSave");
         var footer = new StackPanel { Orientation=Orientation.Horizontal, Spacing=12, HorizontalAlignment=HorizontalAlignment.Right, Margin=new Thickness(24,16,24,20) };
@@ -121,7 +134,43 @@ internal static class PdfStampEditor
         chrome.RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
         chrome.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(1,GridUnitType.Star) });
         chrome.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(380) });
-        chrome.Children.Add(pageScroll);
+        // The pages, and under them the page shown, the way to the next one and the zoom.
+        var pageCards=new List<FrameworkElement>(); var zoom=1.0; var shownPage=0;
+        Button Tool(string key,string glyph,string automationId) {
+            var button=new Button { Content=new FontIcon { Glyph=glyph, FontSize=14 }, Style=(Style)Application.Current.Resources["SubtleButtonStyle"] };
+            AutomationProperties.SetName(button,Loc.Get(key)); ToolTipService.SetToolTip(button,Loc.Get(key));
+            AutomationProperties.SetAutomationId(button,automationId);
+            return button;
+        }
+        var previousPage=Tool("stamp_previous_page","\uE70E","StampPreviousPage"); var nextPage=Tool("stamp_next_page","\uE70D","StampNextPage");
+        var zoomOut=Tool("automation_mcp_zoom_out","\uE71F","StampZoomOut"); var zoomIn=Tool("automation_mcp_zoom_in","\uE8A3","StampZoomIn");
+        var fit=Tool("automation_mcp_fit","\uE9A6","StampFit");
+        var pageLabel=new TextBlock { VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(8,0,8,0) };
+        AutomationProperties.SetAutomationId(pageLabel,"StampPageNumber");
+        var tools=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Center, Spacing=4, Margin=new Thickness(0,6,0,6) };
+        foreach (var tool in (UIElement[])[previousPage,pageLabel,nextPage,zoomOut,zoomIn,fit]) tools.Children.Add(tool);
+        var viewer=new Grid();
+        viewer.RowDefinitions.Add(new RowDefinition { Height=new GridLength(1,GridUnitType.Star) });
+        viewer.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        viewer.Children.Add(pageScroll); Grid.SetRow(tools,1); viewer.Children.Add(tools);
+        chrome.Children.Add(viewer);
+        double TopOf(FrameworkElement card) => card.TransformToVisual(previewColumn).TransformPoint(default).Y;
+        void ShowPage() {
+            // The page that holds the middle of the view.
+            var middle=pageScroll.VerticalOffset+pageScroll.ViewportHeight/2; var page=0;
+            for (var index=0;index<pageCards.Count;index++) if (TopOf(pageCards[index])<=middle) page=index;
+            shownPage=page;
+            tools.Visibility=pageCards.Count==0 ? Visibility.Collapsed : Visibility.Visible;
+            pageLabel.Text=Loc.Format("automation_mcp_pages",page+1,pageCards.Count);
+            previousPage.IsEnabled=page>0; nextPage.IsEnabled=page<pageCards.Count-1;
+            zoomOut.IsEnabled=zoom>.5; zoomIn.IsEnabled=zoom<4;
+        }
+        void GoTo(int page) {
+            if (page<0||page>=pageCards.Count) return;
+            pageScroll.ChangeView(null,TopOf(pageCards[page])+previewColumn.Padding.Top-8,null);
+        }
+        pageScroll.ViewChanged += (_,_) => ShowPage();
+        previousPage.Click += (_,_) => GoTo(shownPage-1); nextPage.Click += (_,_) => GoTo(shownPage+1);
         var inspector=new Grid();
         inspector.RowDefinitions.Add(new RowDefinition { Height=new GridLength(1,GridUnitType.Star) });
         inspector.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
@@ -144,6 +193,13 @@ internal static class PdfStampEditor
             editorPresenter.IsAlwaysOnTop=ownerPresenter.IsAlwaysOnTop;
         cancel.Click += (_,_) => editor.Close();
         apply.Click += (_,_) => { completion.TrySetResult(true); editor.Close(); };
+        // A client's request is approved by that one button only: Return and Escape are ways out, except where Return
+        // ends the typing in a text field.
+        if (review is not null) chrome.PreviewKeyDown += (_,e) => {
+            var typing=e.OriginalSource is TextBox && e.Key==Windows.System.VirtualKey.Enter;
+            if (e.Key is not (Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Escape) || typing) return;
+            e.Handled=true; editor.Close();
+        };
         editor.Closed += (_,_) => { closed = true; completion.TrySetResult(false); };
         PdfDocument? document = null; InMemoryRandomAccessStream? source = null; var rendering = false; var resizing = false;
         static async Task<InMemoryRandomAccessStream> StreamOf(byte[] bytes) {
@@ -153,19 +209,12 @@ internal static class PdfStampEditor
             return stream;
         }
         // The stamp as it will be signed: the one-page PDF of the signing code, drawn over every page that shows it.
-        var stampImages=new List<Image>(); BitmapImage? stampBitmap = null; var look = 0;
+        var stampImages=new List<Image>(); BitmapImage? stampBitmap = null; var look = 0; var drawnLook = -1;
         async Task LookAsync() {
-            var version = ++look; var drawn = model.Placement; var holder = AppState.Current.Certificate?.CommonName ?? "";
+            var version = ++look; var drawn = model.Placement; var holder = review?.Holder ?? AppState.Current.Certificate?.CommonName ?? "";
             BitmapImage? bitmap = null;
             try {
-                var pdf = await Task.Run(() => drawn.Preview(holder));
-                using var data = await StreamOf(pdf);
-                var stampDocument = await PdfDocument.LoadFromStreamAsync(data);
-                using var stampPage = stampDocument.GetPage(0);
-                using var rendered = new InMemoryRandomAccessStream();
-                // Four pixels per point, transparent where the stamp is.
-                await stampPage.RenderToStreamAsync(rendered, new PdfPageRenderOptions { DestinationWidth=960, DestinationHeight=384, BackgroundColor=Colors.Transparent });
-                bitmap = new BitmapImage(); await bitmap.SetSourceAsync(rendered);
+                bitmap = await StampPreview.RenderAsync(drawn, holder);
             }
             // A picture or a name the stamp cannot draw: signing says so; the box stays to show the position.
             catch (CardException) { bitmap = null; }
@@ -173,20 +222,33 @@ internal static class PdfStampEditor
             if (version != look || closed) return;
             stampBitmap = bitmap;
             foreach (var image in stampImages) image.Source = stampBitmap;
+            if (bitmap is not null) drawnLook = version;
+            Overlay();
         }
-        void Look() => _ = LookAsync();
+        // What is drawn now is not yet what the choices say: a client's request waits for it.
+        void Look() { _ = LookAsync(); Overlay(); }
         var overlays=new List<Action>();
         var pageLayouts=new List<Action>();
         void LayoutPages() {
             foreach (var layout in pageLayouts) layout();
             Overlay();
         }
-        pageScroll.SizeChanged += (_,_) => LayoutPages();
+        pageScroll.SizeChanged += (_,_) => { LayoutPages(); ShowPage(); };
+        void Zoom(double value) {
+            var page=shownPage;
+            zoom=Math.Clamp(value,.5,4);
+            pageScroll.HorizontalScrollBarVisibility=zoom>1 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            LayoutPages(); previewColumn.UpdateLayout(); GoTo(page); ShowPage();
+        }
+        zoomOut.Click += (_,_) => Zoom(zoom/1.25); zoomIn.Click += (_,_) => Zoom(zoom*1.25); fit.Click += (_,_) => Zoom(1);
         void Overlay() {
             foreach (var refresh in overlays) refresh();
             var listed = model.Selection.Scope == StampScope.ChosenPages;
             var valid = model.IsValid;
-            apply.IsEnabled = !enabled.IsOn || document is not null && !rendering && string.IsNullOrEmpty(error.Text) && valid;
+            var readable = document is not null && !rendering && string.IsNullOrEmpty(error.Text);
+            // A client's document is approved once it was shown, and its stamp once it is drawn as it will be signed.
+            apply.IsEnabled = review is null ? !enabled.IsOn || readable && valid
+                : readable && (previewOnly || !enabled.IsOn || valid && drawnLook == look);
             // The options describe a stamp of this document: they wait for its pages.
             var editable = enabled.IsOn && document is not null;
             all.IsEnabled=selected.IsEnabled=chosen.IsEnabled=pages.IsEnabled=samePlace.IsEnabled=picture.IsEnabled=choose.IsEnabled=appLine.IsEnabled=editable;
@@ -200,7 +262,7 @@ internal static class PdfStampEditor
             if (model.ShowsOwnPlaceHint) ownPlaceHint.Text = Loc.Get("Stamp_OwnPlaceHint") + " " + Loc.Format("Stamp_SamePlaceSource", model.SharedPlaceSource + 1);
             samePlace.Visibility = enabled.IsOn && model.OffersSamePlace ? Visibility.Visible : Visibility.Collapsed;
             ownPlaceHint.Visibility = enabled.IsOn && model.ShowsOwnPlaceHint ? Visibility.Visible : Visibility.Collapsed;
-            choose.Visibility = model.Placement.Emblem?.Kind == PdfStampEmblemKind.Svg ? Visibility.Visible : Visibility.Collapsed;
+            choose.Visibility = IsOwn(model.Placement.Emblem) ? Visibility.Visible : Visibility.Collapsed;
         }
         // The controls follow the selection; their own events are ignored meanwhile.
         void ShowScope() {
@@ -218,20 +280,20 @@ internal static class PdfStampEditor
         void Edited() { ShowScope(); Overlay(); }
         void ShowPicture() {
             syncing = true;
-            picture.SelectedIndex = (model.Placement.Emblem ?? PdfStampEmblem.CoatOfArms).Kind switch { PdfStampEmblemKind.None => 1, PdfStampEmblemKind.Svg => 2, _ => 0 };
+            picture.SelectedIndex = (model.Placement.Emblem ?? PdfStampEmblem.CoatOfArms).Kind switch { PdfStampEmblemKind.None => 1, PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster => 2, _ => 0 };
             syncing = false;
         }
         async Task ChoosePictureAsync() {
             string? file = null;
-            try { file = await WindowHelpers.PickFileAsync(editor.AppWindow.Id, ".svg"); }
+            try { file = await WindowHelpers.PickFileAsync(editor.AppWindow.Id, StampPictureImport.Extensions); }
             catch (Exception e) when (e is COMException or InvalidOperationException) { AppLog.Error(e); }
             if (closed) return;
             if (file is not null) {
-                // Measured before it is read; a drawing the stamp cannot show is refused here, not at signing.
-                var svg = await Task.Run(() => StampPreferences.ReadPicture(file));
+                // Measured before it is read; a picture the stamp cannot show is refused here, not at signing.
+                var own = await StampPictureImport.ReadAsync(file);
                 if (closed) return;
-                pictureInvalid.Visibility = svg is null ? Visibility.Visible : Visibility.Collapsed;
-                if (svg is not null) { ownPicture = svg; model.SetEmblem(PdfStampEmblem.Svg(svg)); Look(); }
+                pictureInvalid.Visibility = own is null ? Visibility.Visible : Visibility.Collapsed;
+                if (own is not null) { ownPicture = own; model.SetEmblem(own); Look(); }
             }
             // Cancelled or refused: the picture stays the one it was.
             ShowPicture(); Overlay();
@@ -255,7 +317,7 @@ internal static class PdfStampEditor
                     // Show approximately 90% of a portrait page vertically, without horizontal clipping.
                     var width=Math.Max(1,pageScroll.ActualWidth-40);
                     var height=Math.Max(1,pageScroll.ActualHeight-32)/.9;
-                    preview.Width=Math.Min(width,height*pageRatio);
+                    preview.Width=Math.Min(width,height*pageRatio)*zoom;
                     preview.Height=preview.Width/pageRatio;
                     image.Width=preview.Width; image.Height=preview.Height;
                 }
@@ -264,7 +326,7 @@ internal static class PdfStampEditor
                 await page.RenderToStreamAsync(stream,new PdfPageRenderOptions { DestinationWidth=1600 });
                 var bitmap=new BitmapImage(); await bitmap.SetSourceAsync(stream); image.Source=bitmap;
                 var badge=new TextBlock { HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,8,0,0) };
-                var card=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center }; card.Children.Add(preview); card.Children.Add(badge); previewColumn.Children.Add(card);
+                var card=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center }; card.Children.Add(preview); card.Children.Add(badge); previewColumn.Children.Add(card); pageCards.Add(card);
                 overlays.Add(() => {
                     var visible=enabled.IsOn && model.Shows(index);
                     // The stamp of this page: at its own place, or at the one every page shares.
@@ -304,7 +366,7 @@ internal static class PdfStampEditor
             handles.Add(handle); preview.Children.Add(handle);
         }
             }
-            rendering=false; Overlay();
+            rendering=false; previewColumn.UpdateLayout(); ShowPage(); Overlay();
         }
         enabled.Toggled += (_,_) => Overlay();
         selected.Checked += (_,_) => Choose(StampScope.SelectedPage);
@@ -321,10 +383,10 @@ internal static class PdfStampEditor
                 case 1: model.SetEmblem(PdfStampEmblem.None); break;
                 case 2:
                     // The file chosen last is offered again; without one the person chooses now.
-                    var saved = ownPicture ?? await Task.Run(() => stamps.PictureFile);
+                    var saved = ownPicture ?? await Task.Run(() => stamps.CustomPicture);
                     if (closed) return;
                     if (saved is null) { await ChoosePictureAsync(); return; }
-                    model.SetEmblem(PdfStampEmblem.Svg(saved));
+                    ownPicture = saved; model.SetEmblem(saved);
                     break;
                 default: model.SetEmblem(PdfStampEmblem.CoatOfArms); break;
             }
@@ -332,14 +394,18 @@ internal static class PdfStampEditor
         };
         choose.Click += async (_,_) => { pictureInvalid.Visibility = Visibility.Collapsed; await ChoosePictureAsync(); };
         appLine.Toggled += (_,_) => { if (model.Placement.ShowsAppName == appLine.IsOn) return; model.SetShowsAppName(appLine.IsOn); Look(); };
-        ShowPicture(); Overlay();
+        ShowPicture(); ShowPage(); Overlay();
         if (!previewOnly) Look();
         try {
-                var bytes = await File.ReadAllBytesAsync(row.Path, cancellationToken);
+                var bytes = review?.Pdf ?? await File.ReadAllBytesAsync(row.Path, cancellationToken);
                 model.BindTo(bytes);
                 // Preview the same private bytes bound to the placement, including provider-backed files.
                 source = await StreamOf(bytes);
                 document = await PdfDocument.LoadFromStreamAsync(source); model.PageCount = (int)document.PageCount;
+                // The sizes the signing code reads: the stamp shown on a page of any shape is the one that is written.
+                var sizes = await Task.Run(() => PdfStampDocument.PageSizes(bytes));
+                if (sizes is not null && sizes.Count == model.PageCount) model.SetPages(sizes);
+                else if (!previewOnly) error.Text = Loc.Get("Stamp_Unavailable");
                 pagesInvalid.Text = Loc.Format("Stamp_PagesInvalid", model.PageCount);
                 await RenderAsync();
             }
@@ -350,6 +416,8 @@ internal static class PdfStampEditor
             using var registration = cancellationToken.Register(() => editor.DispatcherQueue.TryEnqueue(() => editor.Close()));
             EnableWindow(owner,false);
             editor.Activate();
+            // Nothing to approve by accident: the keyboard starts on the refusal.
+            if (review is not null) cancel.Focus(FocusState.Programmatic);
             var applied = await completion.Task;
             cancellationToken.ThrowIfCancellationRequested();
             if (applied)
@@ -357,9 +425,11 @@ internal static class PdfStampEditor
                 // Apply waits for a list that can be used, so a stamp that is on always has its pages.
                 // Every page keeps the place it was given; a stamp on one page has one place.
                 var stamp = enabled.IsOn ? model.Apply() : null;
-                if (enabled.IsOn && stamp is null) return false;
+                if (previewOnly) stamp = null;
+                else if (enabled.IsOn && stamp is null) return false;
                 row.Stamp = stamp;
-                if (stamp is not null)
+                // What a client's request was signed with is not the person's last choice.
+                if (stamp is not null && review is null)
                 {
                     // The reason, the picture and the app's line are offered next time.
                     stamps.Remember(stamp);

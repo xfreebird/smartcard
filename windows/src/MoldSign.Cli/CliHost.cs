@@ -58,6 +58,14 @@ internal static class PinSource
 {
     public const string EnvironmentVariable = "MSIGN_PIN";
 
+    // Fail before connecting when a silent operation could only obtain a PIN interactively.
+    public static void CheckSilentInput(CliHost host, CliMode mode, bool pinStdin)
+    {
+        if (mode == CliMode.Silent && (pinStdin ? !host.IsInputRedirected() :
+            string.IsNullOrEmpty(host.GetEnvironmentVariable(EnvironmentVariable))))
+            throw new UsageException($"no PIN: use --pin-stdin with a pipe or set {EnvironmentVariable}");
+    }
+
     public static ConsentResult Obtain(CliHost host, CliOptions options, ConsentRequest request)
     {
         if (options.PinStdin)
@@ -70,10 +78,10 @@ internal static class PinSource
         var fromEnvironment = host.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrEmpty(fromEnvironment)) return ConsentResult.WithPin(fromEnvironment);
 
-        if (host.IsInputRedirected())
+        if (options.Mode == CliMode.Silent || host.IsInputRedirected())
             throw new UsageException($"no PIN: stdin is not a terminal; use --pin-stdin or set {EnvironmentVariable}");
 
-        var pin = host.PromptHidden($"PIN QSCD for {request.Certificate.CommonName}: ");
+        var pin = host.PromptHidden(options.Mode == CliMode.Verbose ? "PIN QSCD: " : $"PIN QSCD for {request.Certificate.CommonName}: ");
         return pin is null ? ConsentResult.Cancelled : ConsentResult.WithPin(pin);
     }
 }

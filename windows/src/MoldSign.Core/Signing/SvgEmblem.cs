@@ -32,10 +32,10 @@ internal static class SvgEmblem
     private static Form? s_coatOfArms;
     private static readonly UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    /// <summary>The form for <paramref name="emblem"/>; null for no picture.</summary>
+    /// <summary>The form for <paramref name="emblem"/>; null for no picture and for a logo, which is an image (<see cref="RasterEmblem"/>).</summary>
     internal static Form? FormFor(PdfStampEmblem emblem)
     {
-        if (emblem.IsNone) return null;
+        if (emblem.Kind is PdfStampEmblemKind.None or PdfStampEmblemKind.Raster) return null;
         if (emblem.SvgBytes is { } svg) return Convert(svg);
         lock (s_cacheLock) return s_coatOfArms ??= Convert(StampPdf.Resource("coat-of-arms.svg"));
     }

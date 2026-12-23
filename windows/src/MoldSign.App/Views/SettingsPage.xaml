@@ -44,10 +44,10 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="pins" AutomationProperties.AutomationId="SettingsPins" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                    <Button Tag="cards" AutomationProperties.AutomationId="SettingsSavedCards" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE72E;" FontSize="20" />
-                            <TextBlock x:Name="PinsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="CardsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -58,10 +58,10 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="reason" AutomationProperties.AutomationId="SettingsReason" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                    <Button Tag="stamp" AutomationProperties.AutomationId="SettingsStamp" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE70F;" FontSize="20" />
-                            <TextBlock x:Name="ReasonCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Glyph="&#xE7A8;" FontSize="20" />
+                            <TextBlock x:Name="StampCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -79,10 +79,10 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="advanced" AutomationProperties.AutomationId="SettingsAdvanced" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                    <Button Tag="automation" AutomationProperties.AutomationId="SettingsAutomation" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE115;" FontSize="20" />
-                            <TextBlock x:Name="AdvancedCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Glyph="&#xE99A;" FontSize="20" />
+                            <TextBlock x:Name="AutomationCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -145,17 +145,14 @@
                 <ComboBoxItem x:Uid="SettingsThemeDark" Content="Întunecat" Tag="dark" />
             </ComboBox>
               </StackPanel>
-<StackPanel x:Name="PinsSection" Spacing="16" Visibility="Collapsed">
+<!-- Saved cards, the stamp and local automation are filled in code each time they are opened. -->
+<StackPanel x:Name="CardsSection" Spacing="16" Visibility="Collapsed">
+            <StackPanel x:Name="CardsHost" />
             <ToggleSwitch x:Name="RememberPinToggle" x:Uid="SettingsRememberPin" Header="Permite salvarea PIN-urilor"
-                Toggled="OnRememberPinToggled" />
-            <TextBlock x:Name="NoSavedPins" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
-            <StackPanel x:Name="SavedPinsList" Spacing="8" />
-            <Button x:Name="DeleteAllPinsButton" Click="OnDeletePinsClick">
-                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="DeleteAllPinsLabel" /></StackPanel>
-            </Button>
-            <TextBlock x:Name="PinsStatus" Style="{StaticResource MsCaptionTextStyle}" />
-
+                AutomationProperties.AutomationId="RememberPin" Toggled="OnRememberPinToggled" />
               </StackPanel>
+<StackPanel x:Name="StampSection" MaxWidth="560" HorizontalAlignment="Left" Visibility="Collapsed" />
+<StackPanel x:Name="AutomationSection" Visibility="Collapsed" />
 <StackPanel x:Name="BrowserSection" Spacing="16" Visibility="Collapsed">
             <ToggleSwitch
                 x:Name="BridgeToggle"
@@ -189,8 +186,6 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-            <ToggleSwitch x:Name="BrowserStampsToggle" Toggled="OnBrowserStampsToggled" />
-            <TextBlock x:Name="StampBatchHint" TextWrapping="Wrap" />
             <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="16">
             <ToggleSwitch x:Name="LegacyClientToggle" Toggled="OnLegacyClientToggled" />
@@ -211,22 +206,9 @@
             </Expander>
 
               </StackPanel>
-<StackPanel x:Name="AdvancedSection" Spacing="16" Visibility="Collapsed">
-            <ToggleSwitch x:Name="ExperimentalTokensToggle" Toggled="OnExperimentalTokensToggled" />
-            <TextBlock x:Name="ExperimentalTokensDescription" TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="McpApprovalToggle" Toggled="OnMcpApprovalToggled" />
-            <TextBlock x:Name="McpApprovalDescription" TextWrapping="Wrap" />
-            <TextBlock x:Name="McpApprovalDirectory" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-            <TextBlock x:Name="McpApprovalStatus" TextWrapping="Wrap" />
-            <!-- TODO(WIN-04): reset. The diagnostic log and the device report are in DiagnosticsSection. -->
-              </StackPanel>
-<!-- The reason written into PDF signatures made in the app; filled in code (SignatureReasonPicker). -->
-<StackPanel x:Name="ReasonSection" Spacing="16" Width="400" Visibility="Collapsed">
-            <StackPanel x:Name="ReasonHost" Spacing="12" />
-            <TextBlock x:Name="ReasonDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
-              </StackPanel>
 <!-- spec/diagnostics.md: off until the person turns it on; the file stays on this computer until they save a copy. -->
 <StackPanel x:Name="DiagnosticsSection" Spacing="16" Visibility="Collapsed">
+            <TextBlock x:Name="DiagnosticLogHeading" Style="{StaticResource MsSectionHeaderTextStyle}" />
             <ToggleSwitch x:Name="DiagnosticLogToggle" AutomationProperties.AutomationId="SettingsDiagnosticLog" Toggled="OnDiagnosticLogToggled" />
             <TextBlock x:Name="DiagnosticLogDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <StackPanel x:Name="DiagnosticLogActions" Orientation="Horizontal" Spacing="8">
@@ -242,10 +224,13 @@
             </StackPanel>
             <TextBlock x:Name="DiagnosticEmpty" AutomationProperties.AutomationId="SettingsDiagnosticEmpty" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <TextBlock x:Name="DiagnosticStatus" AutomationProperties.AutomationId="SettingsDiagnosticStatus" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
+            <TextBlock x:Name="DiagnosticDeviceHeading" Style="{StaticResource MsSectionHeaderTextStyle}" Margin="0,16,0,0" />
             <!-- Read-only report about a device we do not support yet. Fictional cards have no device to read. -->
-            <Button x:Name="DeviceReportButton" AutomationProperties.AutomationId="SettingsDeviceReport" Margin="0,8,0,0" Click="OnDeviceReportClick">
+            <Button x:Name="DeviceReportButton" AutomationProperties.AutomationId="SettingsDeviceReport" Click="OnDeviceReportClick">
                 <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9F9;" FontSize="16"/><TextBlock x:Name="DeviceReportLabel" /></StackPanel>
             </Button>
+            <ToggleSwitch x:Name="ExperimentalTokensToggle" AutomationProperties.AutomationId="SettingsExperimentalTokens" Toggled="OnExperimentalTokensToggled" />
+            <TextBlock x:Name="ExperimentalTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
               </StackPanel>
 <StackPanel x:Name="AboutContent" MaxWidth="720"
                 HorizontalAlignment="Stretch" Spacing="16" Visibility="Collapsed">

@@ -21,6 +21,8 @@ public sealed record ActivityItem(string FileName, string Action, DateTimeOffset
     public bool CanVerify => Path is not null && ProtectionOperation != "encrypted" && (System.IO.Path.GetExtension(Path).Equals(".pdf", StringComparison.OrdinalIgnoreCase) || System.IO.Path.GetExtension(Path).Equals(".xml", StringComparison.OrdinalIgnoreCase));
     public bool IsProtectionOutput => ProtectionOperation is "encrypted" or "decrypted";
     [JsonIgnore]
+    /// <summary>A protected copy is not opened to look for signatures.</summary>
+    public bool OffersSignatures => !IsProtectionOutput;
     public bool IsSavedDocument => IsSignedDocument || (Success && Path is not null && IsProtectionOutput);
     [JsonIgnore]
     public string FileOptionsLabel => Loc.Get("file_options");
@@ -514,6 +516,9 @@ public sealed class AppState : INotifyPropertyChanged
         field = value;
         Raise(name);
     }
+
+    /// <summary>The photo of an open card came or went; the cards themselves are the same.</summary>
+    internal void RefreshWalletContent() => Raise(nameof(WalletContent));
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

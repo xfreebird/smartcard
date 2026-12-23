@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
         WindowHelpers.ApplyMica(this);
         WindowHelpers.ResizeMain(this);
         AppWindow.Closing += OnClosing;
+        Activated += (_, args) => WindowPrivacy.Set(args.WindowActivationState != WindowActivationState.Deactivated);
         // The phone signer looks for the phone only while this window is on screen (spec/phone-signer.md §4).
         AppWindow.Changed += (sender, args) =>
         {

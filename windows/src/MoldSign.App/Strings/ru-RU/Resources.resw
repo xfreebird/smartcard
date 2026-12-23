@@ -109,7 +109,7 @@
   <data name="Wallet_ConnectTitle" xml:space="preserve"><value>Подключите считыватель</value></data>
   <data name="Wallet_ConnectMessage" xml:space="preserve"><value>Подключите считыватель карт к USB-порту.</value></data>
   <data name="Wallet_MuteTitle" xml:space="preserve"><value>Карта не отвечает</value></data>
-  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, удостоверение личности, действительно до {1}, {2} из {3}</value></data>
+  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, удостоверение личности, {1}, {2} из {3}</value></data>
   <data name="Wallet_CardReadingName" xml:space="preserve"><value>Карта в {0}, чтение, {1} из {2}</value></data>
   <data name="Wallet_CardErrorName" xml:space="preserve"><value>Карта в {0}: {1}, {2} из {3}</value></data>
   <data name="Error_CardChanged" xml:space="preserve"><value>Карта в считывателе заменена. Проверьте владельца и подпишите ещё раз.</value></data>
@@ -284,8 +284,8 @@ eSemnBun</value></data>
   <data name="Stamp_SamePlace" xml:space="preserve"><value>Одно место на всех страницах</value></data>
   <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте.</value></data>
   <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Включите, чтобы использовать место штампа со страницы {0}.</value></data>
-  <data name="Stamp_Browser" xml:space="preserve"><value>Видимый штамп при подписании с сайтов</value></data>
-  <data name="Stamp_BatchHint" xml:space="preserve"><value>Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF.</value></data>
+  <data name="Stamp_Browser" xml:space="preserve"><value>Показывать штамп при подписании на сайтах</value></data>
+  <data name="Stamp_BatchHint" xml:space="preserve"><value>Выберите положение штампа при подписании. Его можно применить ко всем PDF в пакете.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Добавить штамп…</value></data>
   <data name="Stamp_Edit" xml:space="preserve"><value>Изменить штамп…</value></data>
   <data name="Stamp_Options" xml:space="preserve"><value>Параметры штампа</value></data>
@@ -407,7 +407,7 @@ eSemnBun</value></data>
   <data name="saved_delete_all" xml:space="preserve"><value>Удалить все сохранённые документы</value></data>
   <data name="saved_delete_warning" xml:space="preserve"><value>Выбранные сохранённые файлы будут удалены из хранилища. Это действие нельзя отменить. Другие копии сохранятся.</value></data>
   <data name="saved_delete_failed" xml:space="preserve"><value>Некоторые документы не удалось удалить. Они остались в списке. Проверьте доступ к файлам и повторите попытку.</value></data>
-  <data name="saved_files" xml:space="preserve"><value>Сохранённые документы</value></data>
+  <data name="saved_files" xml:space="preserve"><value>Подписанные документы</value></data>
   <data name="protect_encrypted" xml:space="preserve"><value>Зашифрован</value></data>
   <data name="protect_decrypted" xml:space="preserve"><value>Расшифрован</value></data>
   <data name="protect_saved_library" xml:space="preserve"><value>Сохранено в Документах</value></data>
@@ -543,10 +543,10 @@ eSemnBun</value></data>
   <data name="Stamp_Picture" xml:space="preserve"><value>Изображение</value></data>
   <data name="Stamp_PictureArms" xml:space="preserve"><value>Герб Республики Молдова</value></data>
   <data name="Stamp_PictureNone" xml:space="preserve"><value>Без изображения</value></data>
-  <data name="Stamp_PictureFile" xml:space="preserve"><value>Файл SVG</value></data>
+  <data name="Stamp_PictureFile" xml:space="preserve"><value>Своё изображение</value></data>
   <data name="Stamp_PictureChoose" xml:space="preserve"><value>Выбрать файл…</value></data>
-  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ.</value></data>
-  <data name="Stamp_AppLine" xml:space="preserve"><value>Строка «Подписано с eSemnBun»</value></data>
+  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Выберите PNG или JPEG до 4 МБ и 16 Мп либо простой SVG до 512 КБ.</value></data>
+  <data name="Stamp_AppLine" xml:space="preserve"><value>Показывать «Подписано с eSemnBun»</value></data>
   <data name="Error_PdfEncrypted" xml:space="preserve"><value>PDF защищён паролем или ограничениями</value></data>
   <data name="Error_PdfEncryptedRecovery" xml:space="preserve"><value>Снимите защиту и подпишите снова.</value></data>
   <data name="Error_PdfDamaged" xml:space="preserve"><value>PDF повреждён или имеет неподдерживаемую структуру</value></data>
@@ -570,4 +570,193 @@ eSemnBun</value></data>
   <data name="Diag_ProbeSave" xml:space="preserve"><value>Сохранить отчёт…</value></data>
   <data name="Diag_Copy" xml:space="preserve"><value>Копировать</value></data>
   <data name="Diag_SaveFailed" xml:space="preserve"><value>Не удалось сохранить файл. Выберите другую папку и повторите.</value></data>
+  <data name="card_saved_identities_title" xml:space="preserve"><value>Сохранённые карты</value></data>
+  <data name="card_saved_empty" xml:space="preserve"><value>Нет сохранённых карт</value></data>
+  <data name="card_delete_details" xml:space="preserve"><value>Удалить сохранённые данные</value></data>
+  <data name="card_reference" xml:space="preserve"><value>Карта • {0}</value></data>
+  <data name="card_saved_no_photo" xml:space="preserve"><value>PIN сохранён · Без фото</value></data>
+  <data name="card_photo_no_pin" xml:space="preserve"><value>Фото сохранено · Без PIN</value></data>
+  <data name="card_pin_and_photo" xml:space="preserve"><value>PIN и фото сохранены</value></data>
+  <data name="card_registered" xml:space="preserve"><value>Карта добавлена</value></data>
+  <data name="card_photo_details" xml:space="preserve"><value>Фото и данные</value></data>
+  <data name="card_pin_saved" xml:space="preserve"><value>Сохранён</value></data>
+  <data name="card_pin_not_saved" xml:space="preserve"><value>Не сохранён</value></data>
+  <data name="card_add" xml:space="preserve"><value>Добавить карту</value></data>
+  <data name="card_sources_hint" xml:space="preserve"><value>Используйте считыватель или телефон.</value></data>
+  <data name="card_phone_match" xml:space="preserve"><value>Выберите эту же карту в eSemnBun на телефоне.</value></data>
+  <data name="card_phone_no_import" xml:space="preserve"><value>Этот телефон не может отправить данные карты. Используйте считыватель.</value></data>
+  <data name="card_phone_failed" xml:space="preserve"><value>Не удалось добавить карту. Проверьте подключение телефона и повторите попытку.</value></data>
+  <data name="card_switch_reader" xml:space="preserve"><value>Использовать считыватель</value></data>
+  <data name="card_reader_wait_insert" xml:space="preserve"><value>Оставьте карту в считывателе, пока она не появится на экране.</value></data>
+  <data name="card_preview" xml:space="preserve"><value>Просмотр</value></data>
+  <data name="card_add_details" xml:space="preserve"><value>Добавить данные</value></data>
+  <data name="card_actions" xml:space="preserve"><value>Параметры карты</value></data>
+  <data name="card_keep_unlocked" xml:space="preserve"><value>Оставлять данные открытыми</value></data>
+  <data name="card_insert_same" xml:space="preserve"><value>Чтобы продолжить, вставьте эту карту в подключённый считыватель.</value></data>
+  <data name="card_forget" xml:space="preserve"><value>Забыть карту</value></data>
+  <data name="card_forget_question" xml:space="preserve"><value>Забыть эту карту?</value></data>
+  <data name="card_remove_pin_question" xml:space="preserve"><value>Удалить сохранённый PIN?</value></data>
+  <data name="card_signing_pin" xml:space="preserve"><value>PIN для подписи</value></data>
+  <data name="card_pin_save" xml:space="preserve"><value>Сохранить PIN-код</value></data>
+  <data name="card_pin_confirm" xml:space="preserve"><value>Подтвердите PIN-код</value></data>
+  <data name="card_pin_format" xml:space="preserve"><value>Введите от 4 до 8 цифр.</value></data>
+  <data name="card_pin_mismatch" xml:space="preserve"><value>PIN-коды не совпадают.</value></data>
+  <data name="card_pin_remove" xml:space="preserve"><value>Удалить сохранённый PIN-код</value></data>
+  <data name="identity_title" xml:space="preserve"><value>Фото и данные с карты</value></data>
+  <data name="identity_details" xml:space="preserve"><value>Данные документа</value></data>
+  <data name="identity_manual" xml:space="preserve"><value>Ввести данные вручную</value></data>
+  <data name="identity_front" xml:space="preserve"><value>Посмотрите на лицевую сторону карты. Выберите выделенную область, чтобы заполнить это поле.</value></data>
+  <data name="identity_review" xml:space="preserve"><value>Сверьте данные с теми, что на лицевой стороне карты и оставьте карту в считывателе.</value></data>
+  <data name="identity_example" xml:space="preserve"><value>Пример · Лицевая сторона карты</value></data>
+  <data name="identity_number" xml:space="preserve"><value>Номер документа</value></data>
+  <data name="identity_birth" xml:space="preserve"><value>Дата рождения</value></data>
+  <data name="identity_expiry" xml:space="preserve"><value>Дата окончания срока действия</value></data>
+  <data name="identity_date_hint" xml:space="preserve"><value>ДД.ММ.ГГГГ</value></data>
+  <data name="identity_read" xml:space="preserve"><value>Считать карту</value></data>
+  <data name="identity_reading" xml:space="preserve"><value>Идёт чтение чипа. Оставьте карту в считывателе.</value></data>
+  <data name="identity_mismatch" xml:space="preserve"><value>Данные не соответствуют выбранной карте. Проверьте карту в считывателе.</value></data>
+  <data name="identity_invalid" xml:space="preserve"><value>Проверьте номер документа и укажите обе даты в порядке «день, месяц, год».</value></data>
+  <data name="identity_failed" xml:space="preserve"><value>Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён.</value></data>
+  <data name="identity_auth_failed" xml:space="preserve"><value>Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой.</value></data>
+  <data name="identity_unavailable" xml:space="preserve"><value>Не удалось открыть документ на чипе. Закройте другие приложения для работы с картой, извлеките и снова вставьте карту.</value></data>
+  <data name="identity_reader_busy" xml:space="preserve"><value>Считыватель занят. Закройте другие приложения, использующие карту, затем нажмите «Считать карту».</value></data>
+  <data name="identity_missing_data" xml:space="preserve"><value>На чипе недоступны некоторые данные, необходимые для показа фото.</value></data>
+  <data name="identity_integrity" xml:space="preserve"><value>Не удалось проверить данные чипа. Фото и данные скрыты.</value></data>
+  <data name="identity_clear" xml:space="preserve"><value>Очистить фото и данные</value></data>
+  <data name="identity_copy_value" xml:space="preserve"><value>Скопировать поле «{0}»</value></data>
+  <data name="identity_copied" xml:space="preserve"><value>Скопировано поле «{0}»</value></data>
+  <data name="identity_copy_error" xml:space="preserve"><value>Не удалось скопировать значение.</value></data>
+  <data name="identity_export" xml:space="preserve"><value>Экспорт фото…</value></data>
+  <data name="identity_export_title" xml:space="preserve"><value>Экспорт фото с карты</value></data>
+  <data name="identity_photo_filename" xml:space="preserve"><value>Фотография</value></data>
+  <data name="identity_exported" xml:space="preserve"><value>Фото сохранено</value></data>
+  <data name="identity_export_error" xml:space="preserve"><value>Не удалось сохранить фото. Выберите другое место.</value></data>
+  <data name="identity_photo_unavailable" xml:space="preserve"><value>Фото недоступно</value></data>
+  <data name="identity_export_privacy" xml:space="preserve"><value>Фото хранится только в памяти, пока вы его не сохраните или не экспортируете.</value></data>
+  <data name="identity_chip" xml:space="preserve"><value>Считано с чипа</value></data>
+  <data name="identity_name" xml:space="preserve"><value>Полное имя</value></data>
+  <data name="identity_personal" xml:space="preserve"><value>Личный номер (IDNP)</value></data>
+  <data name="identity_nationality" xml:space="preserve"><value>Гражданство</value></data>
+  <data name="identity_state" xml:space="preserve"><value>Страна выдачи</value></data>
+  <data name="identity_sex" xml:space="preserve"><value>Пол</value></data>
+  <data name="identity_place" xml:space="preserve"><value>Место рождения</value></data>
+  <data name="identity_address" xml:space="preserve"><value>Адрес</value></data>
+  <data name="identity_certificate" xml:space="preserve"><value>Срок сертификата</value></data>
+  <data name="identity_number_hint" xml:space="preserve"><value>Под полем «Гражданство». Укажите и букву.</value></data>
+  <data name="identity_birth_hint" xml:space="preserve"><value>Справа от поля «Гражданство».</value></data>
+  <data name="identity_expiry_hint" xml:space="preserve"><value>Под номером документа. Укажите дату, напечатанную на карте.</value></data>
+  <data name="identity_reinsert" xml:space="preserve"><value>Чтобы продолжить, снова вставьте ту же карту в считыватель.</value></data>
+  <data name="identity_unlock_every_time" xml:space="preserve"><value>Спрашивать каждый раз</value></data>
+  <data name="identity_unlock_minutes" xml:space="preserve"><value>{0} мин</value></data>
+  <data name="identity_lock_now" xml:space="preserve"><value>Заблокировать</value></data>
+  <data name="identity_preview_save" xml:space="preserve"><value>Сохранить фото и данные</value></data>
+  <data name="identity_preview_open" xml:space="preserve"><value>Открыть данные</value></data>
+  <data name="identity_preview_progress" xml:space="preserve"><value>Открытие сохранённой копии…</value></data>
+  <data name="identity_preview_delete" xml:space="preserve"><value>Удалить копию</value></data>
+  <data name="identity_preview_failed" xml:space="preserve"><value>Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип.</value></data>
+  <data name="identity_access_delete_failed" xml:space="preserve"><value>Не удалось удалить сохранённые данные.</value></data>
+  <data name="identity_private" xml:space="preserve"><value>Фото и данные можно сохранить после чтения карты.</value></data>
+  <data name="phone_preview_short" xml:space="preserve"><value>Получить</value></data>
+  <data name="ui_signing_certificate" xml:space="preserve"><value>Сертификат подписи</value></data>
+  <data name="ui_identity_card" xml:space="preserve"><value>Удостоверение личности</value></data>
+  <data name="ui_delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="ui_delete_all_pins" xml:space="preserve"><value>Удалить все PIN-коды</value></data>
+  <data name="ui_done" xml:space="preserve"><value>Готово</value></data>
+  <data name="automation_title" xml:space="preserve"><value>Локальная автоматизация</value></data>
+  <data name="automation_approve" xml:space="preserve"><value>Одобрить подписание</value></data>
+  <data name="automation_reject" xml:space="preserve"><value>Отклонить</value></data>
+  <data name="automation_mcp_manage" xml:space="preserve"><value>Управление MCP…</value></data>
+  <data name="automation_mcp_title" xml:space="preserve"><value>Локальный сервер MCP</value></data>
+  <data name="automation_mcp_starting" xml:space="preserve"><value>Запуск…</value></data>
+  <data name="automation_mcp_running" xml:space="preserve"><value>Работает</value></data>
+  <data name="automation_mcp_off" xml:space="preserve"><value>Выкл.</value></data>
+  <data name="automation_mcp_unavailable" xml:space="preserve"><value>Недоступен</value></data>
+  <data name="automation_mcp_retry" xml:space="preserve"><value>Не удалось запустить сервер. Выключите и снова включите MCP.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов.</value></data>
+  <data name="automation_mcp_folder" xml:space="preserve"><value>Выберите папку для PDF</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны.</value></data>
+  <data name="automation_mcp_forget" xml:space="preserve"><value>Забыть папку…</value></data>
+  <data name="automation_mcp_folder_error" xml:space="preserve"><value>Не удалось использовать папку. Выберите папку с доступом для чтения и записи.</value></data>
+  <data name="automation_mcp_forget_question" xml:space="preserve"><value>Забыть папку для PDF?</value></data>
+  <data name="automation_mcp_replace_question" xml:space="preserve"><value>Сменить папку для PDF?</value></data>
+  <data name="automation_mcp_forget_action" xml:space="preserve"><value>Забыть папку</value></data>
+  <data name="automation_mcp_replace_action" xml:space="preserve"><value>Сменить папку</value></data>
+  <data name="automation_mcp_folder_warning" xml:space="preserve"><value>MCP отключится, и все клиенты потеряют доступ. Ваши файлы останутся в папке.</value></data>
+  <data name="automation_mcp_clients" xml:space="preserve"><value>Клиенты</value></data>
+  <data name="automation_mcp_add_hint" xml:space="preserve"><value>Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них.</value></data>
+  <data name="automation_mcp_add" xml:space="preserve"><value>Добавить клиент…</value></data>
+  <data name="automation_mcp_limit" xml:space="preserve"><value>Достигнут лимит в 16 клиентов. Отзовите доступ у одного из них, чтобы добавить ещё один.</value></data>
+  <data name="automation_mcp_revoke" xml:space="preserve"><value>Отозвать…</value></data>
+  <data name="automation_mcp_revoke_client" xml:space="preserve"><value>Отозвать доступ у клиента {0}</value></data>
+  <data name="automation_mcp_revoke_question" xml:space="preserve"><value>Отозвать доступ у клиента «{0}»?</value></data>
+  <data name="automation_mcp_revoke_action" xml:space="preserve"><value>Отозвать</value></data>
+  <data name="automation_mcp_add_title" xml:space="preserve"><value>Добавить клиент MCP</value></data>
+  <data name="automation_mcp_name" xml:space="preserve"><value>Имя клиента</value></data>
+  <data name="automation_mcp_format" xml:space="preserve"><value>Приложение-клиент</value></data>
+  <data name="automation_mcp_other" xml:space="preserve"><value>Другое (Streamable HTTP)</value></data>
+  <data name="automation_mcp_manual_setup" xml:space="preserve"><value>Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение.</value></data>
+  <data name="automation_mcp_header_copied" xml:space="preserve"><value>Значение заголовка Authorization скопировано</value></data>
+  <data name="automation_mcp_manual_paste" xml:space="preserve"><value>Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён.</value></data>
+  <data name="automation_mcp_name_hint" xml:space="preserve"><value>Это имя появится в запросах на подписание.</value></data>
+  <data name="automation_mcp_invalid_name" xml:space="preserve"><value>Укажите уникальное имя до 50 символов.</value></data>
+  <data name="automation_mcp_destination" xml:space="preserve"><value>Добавьте конфигурацию {0} в этот файл. Сохраните текущие настройки.</value></data>
+  <data name="automation_mcp_secret" xml:space="preserve"><value>Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд.</value></data>
+  <data name="automation_mcp_create_copy" xml:space="preserve"><value>Создать и скопировать</value></data>
+  <data name="automation_mcp_copied" xml:space="preserve"><value>Конфигурация скопирована</value></data>
+  <data name="automation_mcp_paste_hint" xml:space="preserve"><value>Вставьте конфигурацию в течение 60 секунд. Затем eSemnBun удалит её из буфера обмена.</value></data>
+  <data name="automation_mcp_create_error" xml:space="preserve"><value>Не удалось создать токен доступа для этого клиента.</value></data>
+  <data name="automation_mcp_from" xml:space="preserve"><value>Запрос от {0}</value></data>
+  <data name="automation_mcp_review" xml:space="preserve"><value>Подписанная копия сохранится рядом с оригиналом.</value></data>
+  <data name="automation_mcp_sign_as" xml:space="preserve"><value>Подписать от имени {0}</value></data>
+  <data name="automation_mcp_hashes" xml:space="preserve"><value>Сведения о файле и сертификате</value></data>
+  <data name="automation_mcp_file_hash" xml:space="preserve"><value>SHA-256 документа</value></data>
+  <data name="automation_mcp_cert_hash" xml:space="preserve"><value>SHA-256 сертификата</value></data>
+  <data name="automation_mcp_review_title" xml:space="preserve"><value>Проверьте запрос на подписание</value></data>
+  <data name="automation_mcp_pages" xml:space="preserve"><value>Страница {0} из {1}</value></data>
+  <data name="automation_mcp_zoom_in" xml:space="preserve"><value>Увеличить</value></data>
+  <data name="automation_mcp_zoom_out" xml:space="preserve"><value>Уменьшить</value></data>
+  <data name="automation_mcp_fit" xml:space="preserve"><value>Страница целиком</value></data>
+  <data name="automation_mcp_no_signer" xml:space="preserve"><value>Выберите способ подписания и убедитесь, что карта готова.</value></data>
+  <data name="document_signatures" xml:space="preserve"><value>Подписи</value></data>
+  <data name="settings_stamp" xml:space="preserve"><value>Штамп</value></data>
+  <data name="stamp_sample" xml:space="preserve"><value>Образец штампа</value></data>
+  <data name="stamp_sample_signer" xml:space="preserve"><value>Имя и фамилия</value></data>
+  <data name="stamp_picture_remove" xml:space="preserve"><value>Удалить своё изображение</value></data>
+  <data name="stamp_previous_page" xml:space="preserve"><value>Предыдущая страница</value></data>
+  <data name="stamp_next_page" xml:space="preserve"><value>Следующая страница</value></data>
+  <data name="store_choose_folder" xml:space="preserve"><value>Выбрать папку…</value></data>
+  <data name="store_folder_unavailable" xml:space="preserve"><value>Папка недоступна</value></data>
+  <data name="card_document_view" xml:space="preserve"><value>Подробнее</value></data>
+  <data name="card_on_pc" xml:space="preserve"><value>На этом компьютере</value></data>
+  <data name="card_phone_add_hint" xml:space="preserve"><value>На компьютере сохранится только сертификат подписи. Фото и ПИН-код останутся на телефоне.</value></data>
+  <data name="card_phone_registered" xml:space="preserve"><value>Эта карта уже сохранена на этом компьютере.</value></data>
+  <data name="card_reader_pin" xml:space="preserve"><value>Чтобы сохранить ПИН-код, используйте считыватель, подключённый к этому компьютеру.</value></data>
+  <data name="card_remove_all_pins_info" xml:space="preserve"><value>С этого компьютера будут удалены все сохранённые PIN-коды. Карты и остальные данные сохранятся.</value></data>
+  <data name="automation_mcp_enable" xml:space="preserve"><value>Включить MCP на этом компьютере</value></data>
+  <data name="card_remove_pin_info" xml:space="preserve"><value>При следующем подписании введите PIN. Остальные данные карты сохранятся.</value></data>
+  <data name="card_pin_save_hint" xml:space="preserve"><value>Windows хранит ПИН-код этой карты на компьютере и выдаёт его через Windows Hello. Карта проверяет его только при подписании. Удалить его можно здесь.</value></data>
+  <data name="card_pin_save_failed" xml:space="preserve"><value>Не удалось сохранить PIN-код.</value></data>
+  <data name="identity_preview_explain" xml:space="preserve"><value>Сохраните защищённую копию на этом компьютере, чтобы просматривать её без карты.</value></data>
+  <data name="identity_unlock_until_lock" xml:space="preserve"><value>До блокировки компьютера</value></data>
+  <data name="identity_unlock_hint" xml:space="preserve"><value>Фото и данные той же карты можно открыть повторно без подтверждения, пока не истечёт время или не заблокируется компьютер. PIN-код для подписи защищён отдельно.</value></data>
+  <data name="identity_unlock_until_lock_hint" xml:space="preserve"><value>Фото и данные той же карты можно открыть повторно без подтверждения до блокировки компьютера или перехода в спящий режим. PIN-код для подписи защищён отдельно.</value></data>
+  <data name="identity_unlock_every_time_hint" xml:space="preserve"><value>Каждый раз при открытии сохранённой копии используйте Windows Hello. PIN-код для подписи защищён отдельно.</value></data>
+  <data name="identity_unlock_unavailable" xml:space="preserve"><value>Чтобы открыть сохранённую копию, настройте Windows Hello в параметрах Windows.</value></data>
+  <data name="identity_unlock_reason" xml:space="preserve"><value>Открыть сохранённые фото и данные этой карты.</value></data>
+  <data name="identity_preview_ready" xml:space="preserve"><value>Фото и данные сохранены на этом компьютере</value></data>
+  <data name="identity_preview_source" xml:space="preserve"><value>Сохранённая копия</value></data>
+  <data name="identity_preview_error" xml:space="preserve"><value>Не удалось сохранить фото и данные.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Для чтения фото с чипа нужны данные из трёх полей на карте. PIN-код для подписи не нужен.</value></data>
+  <data name="identity_forget_hint" xml:space="preserve"><value>С этого компьютера будут удалены карта и все её данные, включая PIN, фото и данные документа. Подписанные документы останутся.</value></data>
+  <data name="card_delete_details_info" xml:space="preserve"><value>Данные документа и сохранённое фото будут удалены с этого компьютера. Карта и сохранённый ПИН-код останутся доступны.</value></data>
+  <data name="phone_preview_get" xml:space="preserve"><value>Получить данные с телефона</value></data>
+  <data name="phone_preview_hint" xml:space="preserve"><value>Запросите сохранённые фото и данные карты. Подтвердите на телефоне отправку на этот компьютер.</value></data>
+  <data name="phone_preview_wait" xml:space="preserve"><value>Подтвердите на телефоне отправку фото и данных карты…</value></data>
+  <data name="phone_preview_source" xml:space="preserve"><value>С телефона</value></data>
+  <data name="phone_preview_declined" xml:space="preserve"><value>Отправка отменена на телефоне.</value></data>
+  <data name="phone_preview_busy" xml:space="preserve"><value>Завершите текущее действие на телефоне и повторите попытку.</value></data>
+  <data name="phone_preview_missing" xml:space="preserve"><value>Сначала сохраните фото и данные этой карты в настройках eSemnBun на телефоне.</value></data>
+  <data name="phone_preview_mismatch" xml:space="preserve"><value>Данные не соответствуют выбранному сертификату. Выберите нужную карту на телефоне.</value></data>
+  <data name="phone_preview_failed" xml:space="preserve"><value>Не удалось получить данные. Оставьте eSemnBun открытым на телефоне и повторите попытку.</value></data>
+  <data name="demo_mcp_unavailable" xml:space="preserve"><value>Недоступен в деморежиме</value></data>
 </root>

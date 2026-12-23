@@ -1,0 +1,162 @@
+using System.Security.Cryptography;
+
+namespace MoldSign.Desktop;
+
+/// <summary>
+/// A card this computer knows. <see cref="Id"/> is the SHA-1 of its signing certificate, the name its PIN has always
+/// been saved under; <see cref="CertificateDer"/> is null for a card known only by a PIN or details that an earlier
+/// version saved, until the card is read again.
+/// </summary>
+public sealed record SavedCard(string Id, byte[]? CertificateDer, bool HasPin, bool HasDetails)
+{
+    /// <summary>The end of the identifier, enough to tell two cards of one holder apart.</summary>
+    public string Reference => Id.Length > 8 ? Id[^8..].ToUpperInvariant() : Id.ToUpperInvariant();
+}
+
+/// <summary>
+/// The cards in Settings: a folder with a public certificate and, if the person asked for it, a sealed copy of the
+/// photo and details for each. One file per card and kind, so a damaged file costs that entry only. PINs stay in the
+/// <see cref="IPinVault"/>; nothing here opens one. A file name is the card's identifier, never a person's name.
+/// </summary>
+/// <param name="protect">Seals a copy for this user of this computer.</param>
+/// <param name="unprotect">Opens it; the caller asks the person to confirm first.</param>
+public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[]> protect, Func<byte[], byte[]> unprotect)
+{
+    private const string CertificateExtension = ".cer";
+    private const string DetailsExtension = ".details";
+    private const int MaximumCertificate = 16 * 1024;
+    /// <summary>The largest copy the core writes is a little over 256 KB; sealing adds a header.</summary>
+    public const int MaximumDetails = 512 * 1024;
+
+    public static string IdOf(ReadOnlySpan<byte> certificateDer) => Convert.ToHexString(SHA1.HashData(certificateDer));
+
+    /// <summary>Every known card, those with a certificate first. Reads no PIN and opens no sealed copy.</summary>
+    public IReadOnlyList<SavedCard> List()
+    {
+        var savedPins = new HashSet<string>(pins.SavedCards(), StringComparer.OrdinalIgnoreCase);
+        var details = new HashSet<string>(Files(DetailsExtension), StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cards = new List<SavedCard>();
+        foreach (var id in Files(CertificateExtension).Concat(savedPins).Concat(details))
+        {
+            if (!ids.Add(id)) continue;
+            var certificate = Certificate(id);
+            // A damaged certificate file alone is not a card.
+            if (certificate is null && !savedPins.Contains(id) && !details.Contains(id)) continue;
+            cards.Add(new SavedCard(id, certificate, savedPins.Contains(id), details.Contains(id)));
+        }
+        return [.. cards.OrderBy(card => card.CertificateDer is null).ThenBy(card => card.Id, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The saved certificate of a card, only when it is the one its name says.</summary>
+    public byte[]? Certificate(string id) =>
+        Read(id, CertificateExtension, MaximumCertificate) is { } der && string.Equals(IdOf(der), id, StringComparison.OrdinalIgnoreCase) ? der : null;
+
+    /// <summary>Keeps the public certificate of a card that signed, or whose PIN or details were saved.</summary>
+    public bool Remember(byte[] certificateDer)
+    {
+        ArgumentNullException.ThrowIfNull(certificateDer);
+        if (certificateDer.Length is 0 or > MaximumCertificate) return false;
+        var id = IdOf(certificateDer);
+        return Certificate(id) is not null || Write(id, CertificateExtension, certificateDer);
+    }
+
+    public bool HasDetails(string id) => PathOf(id, DetailsExtension) is { } path && File.Exists(path);
+
+    /// <summary>Seals and keeps the copy the core made for this certificate; the last one stays if that fails.</summary>
+    public bool SaveDetails(byte[] certificateDer, byte[] copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        if (copy.Length is 0 or > MaximumDetails || !Remember(certificateDer)) return false;
+        try { return Write(IdOf(certificateDer), DetailsExtension, protect(copy)); }
+        catch (Exception error) when (IsSealing(error)) { return false; }
+    }
+
+    /// <summary>The opened copy, or null when there is none or it cannot be opened by this user of this computer.</summary>
+    public byte[]? LoadDetails(string id)
+    {
+        if (Read(id, DetailsExtension, MaximumDetails + 4096) is not { } sealedCopy) return null;
+        try { return unprotect(sealedCopy); }
+        catch (Exception error) when (IsSealing(error)) { return null; }
+    }
+
+    public bool DeleteDetails(string id) => Remove(id, DetailsExtension);
+
+    /// <summary>Deletes one card's PIN and nothing else. False when it is still there.</summary>
+    public bool DeletePin(string id)
+    {
+        // The locker compares names exactly, and reports a failure with whatever Windows returned.
+        try
+        {
+            foreach (var saved in pins.SavedCards().Where(saved => string.Equals(saved, id, StringComparison.OrdinalIgnoreCase)))
+                pins.Delete(saved);
+            return !pins.SavedCards().Contains(id, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>
+    /// Deletes everything kept for one card: PIN, details, then the certificate, which goes last so that a card with
+    /// something left is still in the list. Signed documents are untouched.
+    /// </summary>
+    public bool Forget(string id) => DeletePin(id) & DeleteDetails(id) && Remove(id, CertificateExtension);
+
+    private static bool IsSealing(Exception error) =>
+        error is System.ComponentModel.Win32Exception or CryptographicException or System.Runtime.InteropServices.ExternalException;
+
+    private static bool IsFile(Exception error) => error is IOException or UnauthorizedAccessException;
+
+    // Only a certificate's SHA-1 becomes a file name; a PIN saved under any other name has no files.
+    private string? PathOf(string id, string extension) =>
+        id.Length == 40 && id.All(char.IsAsciiHexDigit) ? Path.Combine(folder, id.ToUpperInvariant() + extension) : null;
+
+    private string[] Files(string extension)
+    {
+        try
+        {
+            return [.. Directory.EnumerateFiles(folder, "*" + extension).Select(path => Path.GetFileNameWithoutExtension(path))
+                .Where(name => PathOf(name, extension) is not null)];
+        }
+        catch (Exception error) when (IsFile(error)) { return []; }
+    }
+
+    private byte[]? Read(string id, string extension, int limit)
+    {
+        if (PathOf(id, extension) is not { } path) return null;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length is 0 || stream.Length > limit) return null;
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+        catch (Exception error) when (IsFile(error)) { return null; }
+    }
+
+    private bool Write(string id, string extension, byte[] bytes)
+    {
+        if (PathOf(id, extension) is not { } path) return false;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var temporary = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
+            try
+            {
+                File.WriteAllBytes(temporary, bytes);
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+            return true;
+        }
+        catch (Exception error) when (IsFile(error)) { return false; }
+    }
+
+    private bool Remove(string id, string extension)
+    {
+        if (PathOf(id, extension) is not { } path) return true;
+        try { File.Delete(path); return true; }
+        catch (DirectoryNotFoundException) { return true; }
+        catch (Exception error) when (IsFile(error)) { return false; }
+    }
+}

@@ -5,9 +5,10 @@ namespace MoldSign.App.Services;
 /// <summary>UI preference adapter; persistence is shared with the independent insertion helper.</summary>
 public sealed class AppSettings : DesktopPreferences
 {
-    public bool McpApprovalEnabled { get; set; }
     public bool BrowserOpenExternal { get; set; }
     public bool BrowserStampsEnabled { get; set; }
+    /// <summary>How long one confirmation keeps a card's saved details open: minutes, 0 = never, -1 = until the computer locks.</summary>
+    public int DetailsUnlockMinutes { get; set; } = 15;
     public bool LegacyDesktopClientEnabled { get; set; }
     /// <summary>The Sign page's "Phone" choice (spec/phone-signer.md): the card is on a paired phone.</summary>
     public bool SignWithPhone { get; set; }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using MoldSign.Core;
 
 namespace MoldSign.App.Services;
@@ -59,15 +58,15 @@ public sealed class WalletCardItem(WalletItemKind kind, string? reader)
         _ => Reader ?? "",
     };
 
-    /// <summary>"{holder}, card de identitate, valabil până la …, {i} din {n}" (docs/10 §0.2b accessibility).</summary>
-    public string AccessibleName(int index, int count)
+    /// <summary>"{holder}, card de identitate, {expirarea documentului sau a certificatului} …, {i} din {n}" (docs/10 §0.2b accessibility).</summary>
+    public string AccessibleName(int index, int count, MoldSign.Desktop.Identity.CardExpiry? expiry)
     {
         if (Kind != WalletItemKind.Card) return $"{PlaceholderTitle}. {PlaceholderMessage}";
         if (Problem is { } problem)
             return Loc.Format("Wallet_CardErrorName", Reader ?? "", AppState.ErrorText(problem), index, count);
-        if (Certificate is not { } cert) return Loc.Format("Wallet_CardReadingName", Reader ?? "", index, count);
+        if (Certificate is not { } cert || expiry is null) return Loc.Format("Wallet_CardReadingName", Reader ?? "", index, count);
         return Loc.Format("Wallet_CardName", cert.CommonName,
-                          cert.NotAfter.ToLocalTime().ToString("dd MM yyyy", CultureInfo.InvariantCulture), index, count);
+                          $"{Loc.Get(expiry.LabelKey)} {expiry.Date}", index, count);
     }
 
     internal void Update(WalletCard? card, bool selected)

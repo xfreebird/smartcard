@@ -280,6 +280,9 @@ public partial class App : Application
         finally { _switchingDemo = false; }
     }
 
+    /// <summary>Owner of system prompts; 0 while there is no main window.</summary>
+    internal nint MainWindowHandle => _main is null ? 0 : WindowHelpers.Handle(_main);
+
     public void ApplyTheme()
     {
         var theme = Services.Settings.Theme switch

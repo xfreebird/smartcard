@@ -72,7 +72,7 @@
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Visibility="{x:Bind FileActionsVisibility}" VerticalAlignment="Center">
-                            <views:DocumentFileActions FilePath="{x:Bind Path}" />
+                            <views:DocumentFileActions FilePath="{x:Bind Path}" OffersSignatures="{x:Bind OffersSignatures}" />
                             <Button Click="OnFileActions" Style="{StaticResource SubtleButtonStyle}" Padding="8,5"
                                     AutomationProperties.Name="{x:Bind FileOptionsLabel}" ToolTipService.ToolTip="{x:Bind FileOptionsLabel}"
                                     AutomationProperties.AutomationId="DocumentActions">

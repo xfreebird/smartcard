@@ -19,8 +19,16 @@ public class CliTests
         var o = CliOptions.Parse(["cert", "--reader", "miniLector", "--quiet", "--out=c.der"]);
         Assert.Equal("cert", o.Command);
         Assert.Equal("miniLector", o.Reader);
-        Assert.True(o.Quiet);
+        Assert.Equal(CliMode.Silent, o.Mode);
         Assert.Equal("c.der", o.Out);
+    }
+
+    [Fact]
+    public void After_end_of_options_a_mode_flag_is_an_ordinary_filename()
+    {
+        var options = CliOptions.Parse(["verify", "--", "--debug"]);
+        Assert.Equal(CliMode.Normal, options.Mode);
+        Assert.Equal("--debug", Assert.Single(options.Arguments));
     }
 
     [Theory]

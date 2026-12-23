@@ -113,9 +113,44 @@ public sealed class CliDocumentTests : IDisposable
         Assert.DoesNotContain(Assert.Single(reader.Connections).Commands, c => c[1] == 0x20);
         Assert.False(File.Exists(SigningService.DefaultOutputPath(input)));
         var (_, cms) = Run(["cms-for-hash", new string('1', 64), "--reader", "Simulated"], 0, reader, pki.Trust, "0000");
-        Assert.Equal(SigningAsn.SignedDataOid, SigningAsn.Read(Convert.FromHexString(cms.Trim())).Children()[0].ObjectIdentifier());
+        var lines = cms.TrimEnd().ReplaceLineEndings("\n").Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Equal($"CMS_CERT:{Hex.Encode(id.Certificate)}", lines[0]);
+        Assert.StartsWith("CMS_HEX:", lines[1]);
+        Assert.Equal(SigningAsn.SignedDataOid, SigningAsn.Read(Convert.FromHexString(lines[1][8..])).Children()[0].ObjectIdentifier());
+        Assert.Equal(2, reader.Connections.Count);
         Assert.Single(reader.Connections[1].Commands, c => c[1] == 0x20);
     }
+
+    private PdfStampPlacement WithEmblem(string filename, byte[] image)
+    {
+        var path = files.Write(filename, image);
+        var options = CliOptions.Parse(["sign", "source.pdf", "--stamp", "all", "--stamp-emblem", path]);
+        return StampCommand.Parse(options, TestPdf.Pages(2));
+    }
+
+    [Fact]
+    public void Raster_stamp_writes_a_PDF_image_and_rejects_truncated_files()
+    {
+        var png = PdfStampEmblem.EncodeRaster(2, 1, [255, 0, 0, 255, 0, 0, 255, 128])!;
+        var placement = WithEmblem("logo.png", png);
+        Assert.Equal(PdfStampEmblemKind.Raster, placement.Emblem!.Kind);
+        Assert.True(PdfStampEmblem.CanUseRaster(placement.Emblem.RasterData.ToArray()));
+        Assert.Contains("/Subtype /Image", Encoding.ASCII.GetString(placement.Preview("Ana")), StringComparison.Ordinal);
+        Assert.Throws<UsageException>(() => WithEmblem("partial.png", png[..^3]));
+        Assert.Throws<UsageException>(() => WithEmblem("partial.jpg", IdentityFixtures.Jpeg[..^3]));
+    }
+
+#if WINDOWS
+    [Fact]
+    public void JPEG_is_normalized_to_a_PNG_before_signing()
+    {
+        var placement = WithEmblem("logo.jpg", IdentityFixtures.Jpeg);
+        Assert.Equal(PdfStampEmblemKind.Raster, placement.Emblem!.Kind);
+        Assert.True(PdfStampEmblem.CanUseRaster(placement.Emblem.RasterData.ToArray()));
+        Assert.Contains("/Width 2 /Height 2", Encoding.ASCII.GetString(placement.Preview("Ana")), StringComparison.Ordinal);
+    }
+#endif
 
     [Theory]
     [InlineData("--stamp-at-page", "2,0,0")]

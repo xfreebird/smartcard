@@ -186,11 +186,18 @@ internal static partial class WindowHelpers
         return string.IsNullOrEmpty(file?.Path) ? null : file.Path;
     }
 
+    /// <summary>A folder the person chooses; null when cancelled.</summary>
+    public static async Task<string?> PickFolderAsync(XamlRoot root)
+    {
+        var folder = await new Microsoft.Windows.Storage.Pickers.FolderPicker(root.ContentIslandEnvironment.AppWindowId).PickSingleFolderAsync();
+        return string.IsNullOrEmpty(folder?.Path) ? null : folder.Path;
+    }
+
     /// <summary>
     /// Writes <paramref name="content"/> to the file the person names in a save picker owned by the window of
-    /// <paramref name="root"/>; false when cancelled.
+    /// <paramref name="root"/>; false when cancelled, or when <paramref name="stillAllowed"/> no longer holds after the choice.
     /// </summary>
-    public static async Task<bool> SaveFileAsync(XamlRoot root, string suggestedName, byte[] content)
+    public static async Task<bool> SaveFileAsync(XamlRoot root, string suggestedName, byte[] content, Func<bool>? stillAllowed = null)
     {
         var windowId = root.ContentIslandEnvironment.AppWindowId;
         if (windowId.Value == 0) windowId = App.Current.EnsureMainWindow(activate: true).AppWindow.Id;
@@ -201,7 +208,7 @@ internal static partial class WindowHelpers
         };
         picker.FileTypeChoices.Add(extension.TrimStart('.').ToUpperInvariant(), new List<string> { extension });
         var file = await picker.PickSaveFileAsync();
-        if (string.IsNullOrEmpty(file?.Path)) return false;
+        if (string.IsNullOrEmpty(file?.Path) || stillAllowed?.Invoke() == false) return false;
         await File.WriteAllBytesAsync(file.Path, content);
         return true;
     }

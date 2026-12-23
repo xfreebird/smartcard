@@ -16,6 +16,10 @@ public static class PhoneSignerContract
     public const int ProtocolVersion = 1;
     /// <summary>Largest plaintext message either side accepts.</summary>
     public const int MaxMessageBytes = 15 * 1024;
+    /// <summary>Largest saved card preview (IDP v1): a 256 KiB portrait plus 1 KiB of fields and framing.</summary>
+    public const int MaxPreviewBytes = 257 * 1024;
+    /// <summary>Decoded bytes per preview message: 12 KiB of base64, with room for the envelope.</summary>
+    public const int PreviewChunkBytes = 9 * 1024;
     /// <summary>Names shown on the phone's approval sheet: bounded so a request cannot grow without limit.</summary>
     public const int MaxDocuments = 50;
     /// <summary>Unicode scalars in one document name on the wire; longer names are shortened in the middle.</summary>
@@ -240,13 +244,43 @@ public abstract record PhoneSignerMessage
         }
     }
     /// <summary>Phone → computer: the public certificate this phone signs with, or null when none is chosen.</summary>
-    public sealed record Identity(byte[]? Certificate, string Name) : PhoneSignerMessage
+    /// <param name="Certificate">The certificate's DER.</param>
+    /// <param name="Name">The phone's name.</param>
+    /// <param name="SupportsPreview">The phone can be asked for the saved preview of its card (§4.1).</param>
+    public sealed record Identity(byte[]? Certificate, string Name, bool SupportsPreview = false) : PhoneSignerMessage
     {
         private protected override void WriteFields(Utf8JsonWriter json)
         {
             if (Certificate is not null) json.WriteString("certificate", Convert.ToBase64String(Certificate));
             WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
+            if (SupportsPreview) json.WriteBoolean("supportsPreview", true);
             json.WriteString("type", "identity");
+        }
+    }
+    /// <summary>
+    /// Computer → phone: ask its owner for the saved preview of the announced card. Separate from signing and
+    /// pairing, which never request one.
+    /// </summary>
+    public sealed record PreviewRequest(string Id, string CertificateSha256) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            json.WriteString("certificateSHA256", CertificateSha256);
+            WriteText(json, "id", Id);
+            json.WriteString("type", "previewRequest");
+        }
+    }
+    /// <summary>Phone → computer: the next bytes of an approved preview.</summary>
+    public sealed record PreviewChunk(string Id, string CertificateSha256, long Offset, long Total, byte[] Bytes) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            json.WriteString("certificateSHA256", CertificateSha256);
+            json.WriteString("chunk", Convert.ToBase64String(Bytes));
+            WriteText(json, "id", Id);
+            json.WriteNumber("offset", Offset);
+            json.WriteNumber("total", Total);
+            json.WriteString("type", "previewChunk");
         }
     }
     /// <summary>Computer → phone, pairing only: the computer now shows the connection code; ask the owner for it.</summary>
@@ -404,6 +438,9 @@ public abstract record PhoneSignerMessage
         int? OptionalInt(string name) => Field(name, JsonValueKind.Number) is { } value
             ? value.TryGetInt32(out var number) ? number : throw new FormatException()
             : null;
+        long? OptionalLong(string name) => Field(name, JsonValueKind.Number) is { } value
+            ? value.TryGetInt64(out var number) ? number : throw new FormatException()
+            : null;
         byte[]? OptionalBytes(string name)
         {
             if (OptionalString(name) is not { } text) return null;
@@ -423,7 +460,14 @@ public abstract record PhoneSignerMessage
         var index = OptionalInt("index");
         var attemptsLeft = OptionalInt("attemptsLeft");
         foreach (var name in (string[])["name", "certificate", "id", "batch", "origin", "certificateSHA256", "digestInfo",
-                                        "stage", "signature", "code", "nonce"]) _ = OptionalString(name);
+                                        "stage", "signature", "code", "nonce", "chunk"]) _ = OptionalString(name);
+        long? offset = OptionalLong("offset"), total = OptionalLong("total");
+        var supportsPreview = wire.TryGetProperty("supportsPreview", out var flag) && flag.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False or JsonValueKind.Null => false,
+            _ => throw new FormatException(),
+        };
         string[]? documents = null;
         if (Field("documents", JsonValueKind.Array) is { } list)
         {
@@ -437,7 +481,14 @@ public abstract record PhoneSignerMessage
             case "hello":
                 return new Hello(Text("name"), version ?? throw new FormatException());
             case "identity":
-                return new Identity(OptionalBytes("certificate"), Text("name"));
+                return new Identity(OptionalBytes("certificate"), Text("name"), supportsPreview);
+            case "previewRequest" or "previewChunk":
+                var id = Text("id");
+                if (Encoding.UTF8.GetByteCount(id) > 64 || OptionalString("certificateSHA256") is not { Length: 64 } card
+                    || !card.All(char.IsAsciiHexDigitLower)) throw new FormatException();
+                return OptionalString("type") == "previewRequest"
+                    ? new PreviewRequest(id, card)
+                    : new PreviewChunk(id, card, offset ?? throw new FormatException(), total ?? throw new FormatException(), Bytes("chunk"));
             case "pair":
                 return new Pair(Text("name"));
             case "pairCode":

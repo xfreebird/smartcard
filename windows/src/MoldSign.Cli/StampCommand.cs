@@ -89,8 +89,18 @@ internal static class StampCommand
 
     private static PdfStampEmblem LoadEmblem(string path)
     {
-        var bytes = VerificationCommand.ReadFile(path, 512 * 1024);
-        if (!PdfStampEmblem.CanUse(bytes)) throw new UsageException("Use a simple SVG, coat-of-arms or none.");
-        return PdfStampEmblem.Svg(bytes);
+        var bytes = VerificationCommand.ReadFile(path, PdfStampEmblem.MaximumRasterBytes);
+        if (PdfStampEmblem.MayDecodeRaster(bytes))
+        {
+#if WINDOWS
+            if (Task.Run(() => MoldSign.Imaging.StampRasterDecoder.DecodeAsync(bytes)).GetAwaiter().GetResult() is { } image)
+                return image;
+#else
+            // Portable test hosts can only read the normalized PNG format used by the PDF writer.
+            if (PdfStampEmblem.CanUseRaster(bytes)) return PdfStampEmblem.Raster(bytes);
+#endif
+        }
+        else if (bytes.Length <= 512 * 1024 && PdfStampEmblem.CanUse(bytes)) return PdfStampEmblem.Svg(bytes);
+        throw new UsageException("Use a PNG, JPEG, simple SVG, coat-of-arms or none.");
     }
 }

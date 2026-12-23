@@ -47,6 +47,10 @@
             <controls:CardWallet x:Name="Wallet" Wallet="{x:Bind State.WalletContent, Mode=OneWay}" CardSelected="OnCardSelected" IsCompact="False" />
             <views:PhonePanel x:Name="PhoneCard" Visibility="Collapsed" />
 
+            <Button x:Name="CardDetailsButton" AutomationProperties.AutomationId="CardPhotoDetails" HorizontalAlignment="Left" Click="OnCardDetails" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE779;" FontSize="16"/><TextBlock x:Name="CardDetailsLabel" /></StackPanel>
+            </Button>
+
             <Border x:Name="CertificateProperties" Visibility="Collapsed" Style="{StaticResource MsCardBorderStyle}">
                 <Grid ColumnSpacing="16" RowSpacing="8">
                     <Grid.ColumnDefinitions>

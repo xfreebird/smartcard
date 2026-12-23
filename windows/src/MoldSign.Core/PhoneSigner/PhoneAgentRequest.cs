@@ -30,8 +30,9 @@ public sealed class PhoneAgentRequest(SigningService service, PhoneSignerCompute
     /// one above, whatever its fifth argument is.
     /// </summary>
     /// <param name="reason">Written to the signature (/Reason); null = the standard one.</param>
+    /// <param name="placement">The visible stamp the person approved on this computer; null = none.</param>
     public byte[] SignPdf(byte[] pdf, string name, Action<PhoneSignerStage?> stage, Action approved,
-                          PdfSignatureReason? reason, CancellationToken withdraw)
+                          PdfSignatureReason? reason, CancellationToken withdraw, PdfStampPlacement? placement = null)
     {
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(approved);
@@ -64,7 +65,7 @@ public sealed class PhoneAgentRequest(SigningService service, PhoneSignerCompute
             {
                 stage(null);
             }
-        }, reason: reason);
+        }, placement, reason);
     }
 }
 

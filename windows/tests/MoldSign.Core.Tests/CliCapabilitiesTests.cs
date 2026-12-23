@@ -55,6 +55,9 @@ public class CliCapabilitiesTests
     [InlineData("--json")]
     [InlineData("verify", "--json", "--reader", "private-reader")]
     [InlineData("verify", "--json", "--json", "a.pdf")]
+    [InlineData("verify", "--json", "--verbose", "--silent", "a.pdf")]
+    [InlineData("--debug", "capabilities", "--json", "--verbose")]
+    [InlineData("capabilities", "--quiet", "--silent", "--json")]
     public void Malformed_discovery_has_sanitized_structured_usage_error(params string[] args)
     {
         var (code, output, error) = Run(args);
@@ -62,6 +65,21 @@ public class CliCapabilitiesTests
         Assert.DoesNotContain("private-reader", output + error);
         using var parsed = JsonDocument.Parse(output);
         Assert.Equal("INVALID_ARGUMENT", parsed.RootElement.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("--verbose", true)]
+    [InlineData("--debug", true)]
+    [InlineData("-v", true)]
+    [InlineData("--silent", false)]
+    [InlineData("--quiet", false)]
+    [InlineData("-q", false)]
+    public void Output_mode_keeps_the_same_json_envelope(string mode, bool verbose)
+    {
+        var result = Run([mode, "capabilities", "--json"]);
+        Assert.Equal(0, result.Code);
+        Assert.Equal(Run(["capabilities", "--json"]).Output, result.Output);
+        Assert.Equal(verbose ? "debug: command=capabilities transport=offline\ndebug: exit=0\n" : "", result.Error.ReplaceLineEndings("\n"));
     }
 
     [Fact]

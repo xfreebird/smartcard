@@ -71,7 +71,10 @@ public sealed partial class SettingsPage : Page
         // connection dialog opens after this one has closed.
         var connect = false;
         card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
+        CardDetailsTarget? details = null;
+        card.DetailsRequested += (_, target) => { details = target; dialog.Hide(); };
         await dialog.ShowAsync();
+        if (details is not null) await CardDetailsDialog.ShowAsync(this, details);
         if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
     }
 
@@ -82,17 +85,16 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         SigningHeading.Text = Loc.Get("settings_signing");
-        DeleteAllPinsLabel.Text = Loc.Get("SettingsDeletePins/Content");
-        NoSavedPins.Text = Loc.Get("ui_no_saved_pins");
         GeneralCategoryLabel.Text = Loc.Get("Settings_General");
         CardDetailsLabel.Text = Loc.Get("settings_card_reader");
-        PinsCategoryLabel.Text = Loc.Get("SettingsPins/Text");
+        CardsCategoryLabel.Text = Loc.Get("card_saved_identities_title");
         PhoneSettingsLabel.Text = Loc.Get("phone_settings_title");
         // Fictional cards have no phone to sign on (PS-15).
         PhoneSettingsButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
-        ReasonCategoryLabel.Text = Loc.Get("Reason_Setting");
-        ReasonDetail.Text = Loc.Get("Reason_SettingDetail");
+        StampCategoryLabel.Text = Loc.Get("settings_stamp");
         DiagnosticsCategoryLabel.Text = Loc.Get("Diag_Title");
+        DiagnosticLogHeading.Text = Loc.Get("Diag_Log");
+        DiagnosticDeviceHeading.Text = Loc.Get("settings_card_reader");
         DiagnosticLogToggle.Header = Loc.Get("Diag_Log");
         DiagnosticLogDetail.Text = Loc.Get("Diag_LogDetail");
         DiagnosticSaveLabel.Text = Loc.Get("Diag_Save");
@@ -107,13 +109,13 @@ public sealed partial class SettingsPage : Page
         // Fictional cards have no device to read.
         DeviceReportButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
         BrowserCategoryLabel.Text = Loc.Get("BridgeLabel/Text");
-        AdvancedCategoryLabel.Text = Loc.Get("SignAdvanced/Header");
-        BrowserAdvanced.Header = AdvancedCategoryLabel.Text;
+        AutomationCategoryLabel.Text = Loc.Get("automation_title");
+        BrowserAdvanced.Header = Loc.Get("SignAdvanced/Header");
         AboutCategoryLabel.Text = Loc.Get("about_app_title");
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
         foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
-            BridgeToggle, BrowserStampsToggle, LegacyClientToggle, McpApprovalToggle, ExperimentalTokensToggle,
+            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle,
             DiagnosticLogToggle })
         {
             toggle.OnContent = Loc.Get("toggle_on");
@@ -127,7 +129,6 @@ public sealed partial class SettingsPage : Page
         DemoModeToggle.IsEnabled = DemoMode.PreviewScenario is null;
         DemoModeDescription.Text = Loc.Get("demo_mode_description");
         RememberPinToggle.IsEnabled = !App.Current.Services.IsDemo;
-        DeleteAllPinsButton.IsEnabled = !App.Current.Services.IsDemo;
         ShowWindowAtLaunchToggle.Header = Loc.Get("Settings_ShowWindowAtLaunch");
         ShowWindowAtLaunchDetail.Text = Loc.Get("Settings_ShowWindowAtLaunchDetail");
         ShowWindowAtLaunchToggle.IsOn = settings.ShowWindowAtLaunch;
@@ -142,14 +143,6 @@ public sealed partial class SettingsPage : Page
         ExperimentalTokensDescription.Text = Loc.Get("Token_ExperimentalDetail");
         ExperimentalTokensToggle.IsOn = settings.ExperimentalTokensEnabled && !App.Current.Services.IsDemo;
         ExperimentalTokensToggle.IsEnabled = !App.Current.Services.IsDemo;
-        McpApprovalToggle.Header = Loc.Get("MCP_Enabled");
-        McpApprovalToggle.IsOn = settings.McpApprovalEnabled && !App.Current.Services.IsDemo;
-        McpApprovalToggle.IsEnabled = !App.Current.Services.IsDemo;
-        McpApprovalDescription.Text = Loc.Get("MCP_Description");
-        McpApprovalDirectory.Text = McpApprovalBroker.DefaultDirectory;
-        BrowserStampsToggle.Header = Loc.Get("Stamp_Browser");
-        StampBatchHint.Text = Loc.Get("Stamp_BatchHint");
-        BrowserStampsToggle.IsOn = settings.BrowserStampsEnabled;
         LegacyClientToggle.Header = Loc.Get("Legacy_ClientTitle");
         LegacyClientDescription.Text = Loc.Get("Legacy_ClientDescription");
         LegacyClientToggle.IsOn = settings.LegacyDesktopClientEnabled && !StartupRegistration.IsPackaged;
@@ -158,7 +151,6 @@ public sealed partial class SettingsPage : Page
         CheckUpdatesButton.Content = Loc.Get("Update_Check");
         CheckUpdatesButton.Visibility = App.Current.Services.Updates.Available ? Visibility.Visible : Visibility.Collapsed;
         _loadingPreferences = false;
-        ShowSavedPins();
         Loaded += async (_, _) => ShowStartup(await StartupRegistration.GetAsync());
         AllowedSitesText.Text = Loc.Format("Settings_AllowedSites", BridgeOriginPolicy.Default.Patterns.Count);
         VersionText.Text = $"{AppInfo.ProductName} {typeof(App).Assembly.GetName().Version} · .NET {Environment.Version}";
@@ -218,32 +210,10 @@ public sealed partial class SettingsPage : Page
         finally { CheckUpdatesButton.IsEnabled = true; }
     }
 
-    private async void OnMcpApprovalToggled(object sender, RoutedEventArgs e)
-    {
-        if (_loadingPreferences) return;
-        McpApprovalToggle.IsEnabled = false;
-        try
-        {
-            var success = await App.Current.Services.SetMcpApprovalEnabledAsync(McpApprovalToggle.IsOn);
-            McpApprovalStatus.Text = success ? "" : Loc.Get("MCP_Unavailable");
-            _loadingPreferences = true;
-            McpApprovalToggle.IsOn = App.Current.Services.Settings.McpApprovalEnabled;
-            _loadingPreferences = false;
-        }
-        finally { McpApprovalToggle.IsEnabled = !App.Current.Services.IsDemo; }
-    }
-
     private void OnExperimentalTokensToggled(object sender, RoutedEventArgs e)
     {
         if (_loadingPreferences) return;
         App.Current.Services.SetExperimentalTokens(ExperimentalTokensToggle.IsOn);
-    }
-
-    private void OnBrowserStampsToggled(object sender, RoutedEventArgs e)
-    {
-        if (_loadingPreferences) return;
-        var settings = App.Current.Services.Settings;
-        settings.BrowserStampsEnabled = BrowserStampsToggle.IsOn; settings.Save();
     }
 
     private void OnLegacyClientToggled(object sender, RoutedEventArgs e)
@@ -253,24 +223,6 @@ public sealed partial class SettingsPage : Page
         services.Settings.LegacyDesktopClientEnabled = LegacyClientToggle.IsOn;
         services.Settings.Save();
         services.Bridge.AllowsLegacyDesktopClient = LegacyClientToggle.IsOn;
-    }
-
-    /// <summary>
-    /// The reason written into PDF signatures made in the app without a stamp, and the one a new stamp starts with
-    /// (spec/pdf/visible-signature.md). Saved as it is chosen; signing on websites keeps the standard reason.
-    /// </summary>
-    private void ShowReason()
-    {
-        var services = App.Current.Services;
-        var picker = new SignatureReasonPicker(services.Stamps.Reason, Loc.Get("Stamp_Reason"), "SettingsReasonKind");
-        picker.Changed += reason =>
-        {
-            services.Stamps.Reason = reason;
-            services.Settings.Save();
-        };
-        ReasonHost.Children.Clear();
-        ReasonHost.Children.Add(picker.Kind);
-        ReasonHost.Children.Add(picker.OwnWords);
     }
 
     /// <summary>Save, copy and delete are offered while there is a log; else the page says that it is empty.</summary>
@@ -347,17 +299,7 @@ public sealed partial class SettingsPage : Page
     private async void OnCategoryClick(object sender, RoutedEventArgs e)
     {
         var category = (sender as Button)?.Tag as string;
-        if (category == "pins")
-        {
-            ShowSavedPins();
-            await ShowDetailsAsync(PinsSection, PinsCategoryLabel.Text, "SettingsPinsDialog");
-        }
-        else if (category == "about") await ShowDetailsAsync(AboutContent, AboutCategoryLabel.Text, "SettingsAboutDialog");
-        else if (category == "reason")
-        {
-            ShowReason();
-            await ShowDetailsAsync(ReasonSection, ReasonCategoryLabel.Text, "SettingsReasonDialog");
-        }
+        if (category == "about") await ShowDetailsAsync(AboutContent, AboutCategoryLabel.Text, "SettingsAboutDialog");
         else ShowCategory(category);
     }
 
@@ -391,21 +333,30 @@ public sealed partial class SettingsPage : Page
     }
     private void OnSettingsBack(object sender, RoutedEventArgs e) => ShowCategory(null);
 
+    /// <summary>A page filled in code is made when it is opened and dropped when it is left.</summary>
+    private static void Fill(FrameworkElement section, Panel host, bool shown, Func<UIElement> create)
+    {
+        host.Children.Clear();
+        if (shown) host.Children.Add(create());
+        section.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void ShowCategory(string? category)
     {
         SettingsRows.Visibility = category is null ? Visibility.Visible : Visibility.Collapsed;
-        DemoCard.Visibility = SettingsRows.Visibility;
+        DemoCard.Visibility = DemoMode.ScreenshotCapture ? Visibility.Collapsed : SettingsRows.Visibility;
         SettingsBack.Visibility = category is null ? Visibility.Collapsed : Visibility.Visible;
         GeneralSection.Visibility = category == "general" ? Visibility.Visible : Visibility.Collapsed;
-        PinsSection.Visibility = category == "pins" ? Visibility.Visible : Visibility.Collapsed;
+        Fill(CardsSection, CardsHost, category == "cards", () => new SavedCardsPanel());
+        Fill(StampSection, StampSection, category == "stamp", () => new StampSettingsPanel());
+        Fill(AutomationSection, AutomationSection, category == "automation", () => new McpSettingsPanel());
         BrowserSection.Visibility = category == "browser" ? Visibility.Visible : Visibility.Collapsed;
-        AdvancedSection.Visibility = category == "advanced" ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsSection.Visibility = category == "diagnostics" ? Visibility.Visible : Visibility.Collapsed;
         if (category == "diagnostics") ShowDiagnostics();
         AboutContent.Visibility = category == "about" ? Visibility.Visible : Visibility.Collapsed;
         CategoryTitle.Text = category switch {
-            "general" => GeneralCategoryLabel.Text, "pins" => PinsCategoryLabel.Text,
-            "browser" => BrowserCategoryLabel.Text, "advanced" => AdvancedCategoryLabel.Text,
+            "general" => GeneralCategoryLabel.Text, "cards" => CardsCategoryLabel.Text, "stamp" => StampCategoryLabel.Text,
+            "browser" => BrowserCategoryLabel.Text, "automation" => Loc.Get("automation_mcp_title"),
             "diagnostics" => DiagnosticsCategoryLabel.Text,
             "about" => AboutCategoryLabel.Text, _ => Loc.Get("SettingsPageTitle/Text")
         };
@@ -580,33 +531,4 @@ public sealed partial class SettingsPage : Page
         App.Current.Services.Settings.RememberPin = RememberPinToggle.IsOn;
         App.Current.Services.Settings.Save();
     }
-
-    private void OnDeletePinsClick(object sender, RoutedEventArgs e)
-    {
-        if (App.Current.Services.IsDemo) return;
-        App.Current.Services.Pins.DeleteAll();
-        PinsStatus.Text = Loc.Get("Settings_PinsDeleted");
-        ShowSavedPins();
-    }
-
-    private void ShowSavedPins()
-    {
-        SavedPinsList.Children.Clear();
-        var keys = App.Current.Services.Pins.SavedCards();
-        NoSavedPins.Visibility = keys.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DeleteAllPinsButton.IsEnabled = !App.Current.Services.IsDemo && keys.Count > 0;
-        foreach (var key in keys)
-        {
-            var holder = State.WalletItems.FirstOrDefault(card => card.Certificate?.Sha1 == key)?.Holder;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-            row.Children.Add(new TextBlock { Text = holder ?? key, VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis });
-            var remove = new Button { Content = new FontIcon { Glyph = "\uE74D", FontSize = 16 } };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, Loc.Get("Action_ForgetPin"));
-            remove.Click += (_, _) => { App.Current.Services.Pins.Delete(key); ShowSavedPins(); };
-            row.Children.Add(remove);
-            SavedPinsList.Children.Add(row);
-        }
-    }
-
 }

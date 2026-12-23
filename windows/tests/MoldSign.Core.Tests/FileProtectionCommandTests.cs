@@ -109,9 +109,10 @@ public sealed class FileProtectionCommandTests : IDisposable
     {
         var cards = new EncryptionCards();
         var input = Write("note.txt", "Notă confidențială"u8.ToArray());
-        var encrypt = Run(cards, ["encrypt", input, PathOf("note.p7m"), "--password-stdin"], stdin: "parola-test\n");
+        var encrypt = Run(cards, ["--debug", "encrypt", input, PathOf("note.p7m"), "--password-stdin"], stdin: "parola-test\n");
         Assert.Equal(0, encrypt.Code);
-        var decrypt = Run(cards, ["decrypt", PathOf("note.p7m"), PathOf("note.out"), "--password-stdin"], stdin: "parola-test\n");
+        Assert.Equal("debug: command=encrypt transport=offline\ndebug: exit=0\n", encrypt.Err.ReplaceLineEndings("\n"));
+        var decrypt = Run(cards, ["decrypt", PathOf("note.p7m"), PathOf("note.out"), "--password-stdin", "--silent"], stdin: "parola-test\n");
         Assert.Equal(0, decrypt.Code);
         Assert.Equal(File.ReadAllBytes(input), File.ReadAllBytes(PathOf("note.out")));
 
@@ -126,6 +127,24 @@ public sealed class FileProtectionCommandTests : IDisposable
         var redirected = Run(cards, ["encrypt", input, PathOf("redirected.p7m")]);
         Assert.Equal(1, redirected.Code);
         Assert.Equal("Use --password-stdin for non-interactive input.", redirected.Err.Trim());
+        Assert.Empty(cards.Connections);
+    }
+
+    [Fact]
+    public void Silent_file_protection_does_not_prompt_for_passwords_or_card_PINs()
+    {
+        var cards = new EncryptionCards();
+        var input = Write("private.txt", "test"u8.ToArray());
+        var output = PathOf("result");
+        string[] encrypt = ["encrypt", input, output, "--silent"];
+        string[] decrypt = ["decrypt", input, output, "--card", s_fingerprint, "--quiet"];
+        foreach (var args in new string[][] { encrypt, [.. encrypt, "--password-stdin"], decrypt, [.. decrypt, "--pin-stdin"] })
+        {
+            var result = Run(cards, args, redirected: false, secret: _ => throw new InvalidOperationException("Unexpected prompt"));
+            Assert.Equal(1, result.Code);
+            Assert.Empty(result.Out);
+            Assert.False(File.Exists(output));
+        }
         Assert.Empty(cards.Connections);
     }
 
