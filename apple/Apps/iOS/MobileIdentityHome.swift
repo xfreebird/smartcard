@@ -40,12 +40,10 @@ struct MobileIdentityHome: View {
                         .accessibilityLabel(L10n.text(.identity_preview_source))
                         .overlay { details?.onCard }
                         .padding(4).frame(maxWidth: 400)
-                } else if model.demoMode {
-                    SigningCardIllustration()
+                } else if let details {
+                    SigningCardIllustration().withBadge { details.nfcBadge }
                 } else {
-                    ContactlessCardArtwork()
-                        .overlay { details?.onCardWithRoom }
-                        .padding(4).frame(maxWidth: 400)
+                    SigningCardIllustration()
                 }
             }
             // Reserve the same space for both methods and keep reader paging stable.
@@ -103,7 +101,7 @@ struct MobileIdentityHome: View {
         if viewing { action = .view }
         else if preview.unlocking { action = .unlocking }
         else if preview.copy != nil || preview.accounts.count > 1 { action = .choose }
-        else { action = preview.accounts.isEmpty ? .add : .unlock }
+        else { action = preview.accounts.isEmpty ? .scan : .unlock }
         return MobileIdentityDisclosure(action: action, enabled: eligible) { showingDetails = true }
     }
 }
@@ -111,11 +109,11 @@ struct MobileIdentityHome: View {
 /// The action belongs to the card, independent of signing and of the saved PIN.
 struct MobileIdentityDisclosure: View {
     enum Action {
-        case add, unlock, unlocking, choose, view
+        case scan, unlock, unlocking, choose, view
 
         var title: L10n.Key {
             switch self {
-            case .add: .mobile_identity_add
+            case .scan: .mobile_identity_scan
             case .unlock: .identity_preview_open
             case .unlocking: .identity_preview_progress
             case .choose: .nfc_choose_card
@@ -125,16 +123,16 @@ struct MobileIdentityDisclosure: View {
 
         var shortTitle: L10n.Key {
             switch self {
-            case .add: .mobile_identity_add_short
+            case .choose: .mobile_identity_cards
             case .unlock: .card_short_unlock
             case .view: .card_short_view
-            case .choose, .unlocking: title
+            case .scan, .unlocking: title
             }
         }
 
         var hint: String {
             switch self {
-            case .add: L10n.text(.card_document_start)
+            case .scan: L10n.text(.card_document_start)
             case .unlock: L10n.text(.mobile_identity_unlock_hint)
             case .choose: L10n.text(.mobile_identity_saved)
             case .view: L10n.text(.card_view_photo_hint)
@@ -144,7 +142,7 @@ struct MobileIdentityDisclosure: View {
 
         var symbol: String {
             switch self {
-            case .add: return "text.viewfinder"
+            case .scan: return "text.viewfinder"
             case .choose: return "rectangle.stack"
             case .view: return "info.circle"
             case .unlock, .unlocking:
@@ -163,20 +161,36 @@ struct MobileIdentityDisclosure: View {
     let enabled: Bool
     let open: () -> Void
 
-    /// Reserve the space beside the status for a short verb. On the blue
-    /// illustration the same control can use the entire width of the lower row.
-    var onCard: some View { positioned(widthFraction: 0.35) }
-    var onCardWithRoom: some View { positioned(widthFraction: 0.85) }
-
-    private func positioned(widthFraction: CGFloat) -> some View {
+    var onCard: some View {
         GeometryReader { geo in
-            self.frame(width: geo.size.width * widthFraction, alignment: .trailing)
-                .position(x: geo.size.width * (0.955 - widthFraction / 2), y: geo.size.height * 0.865)
+            self.frame(width: geo.size.width * 0.35, alignment: .trailing)
+                .position(x: geo.size.width * 0.78, y: geo.size.height * 0.865)
+        }
+    }
+
+    var nfcBadge: some View {
+        button {
+            VStack(spacing: 2) {
+                if action == .unlocking {
+                    ProgressView()
+                } else {
+                    Image(systemName: action == .scan ? "wave.3.right" : action.symbol)
+                        .font(.system(size: 24, weight: .medium))
+                    Text(L10n.text(action.shortTitle))
+                        .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72)
+                        .frame(width: 60)
+                }
+            }
+            .foregroundStyle(Theme.brand)
+            .frame(width: 72, height: 72)
+            .background(Theme.surfaceRaised, in: Circle())
+            .shadow(color: .black.opacity(0.09), radius: 12, y: 5)
+            .contentShape(Circle())
         }
     }
 
     var body: some View {
-        Button(action: open) {
+        button {
             Group {
                 if action == .unlocking {
                     ProgressView().controlSize(.small)
@@ -196,11 +210,15 @@ struct MobileIdentityDisclosure: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled || action == .unlocking)
-        .accessibilityIdentifier(action == .view ? "identity.home.view" : "identity.home.open")
-        .accessibilityLabel(L10n.text(action.title))
-        .accessibilityHint(action.hint)
+    }
+
+    private func button<Content: View>(@ViewBuilder label: () -> Content) -> some View {
+        Button(action: open, label: label)
+            .buttonStyle(.plain)
+            .disabled(!enabled || action == .unlocking)
+            .accessibilityIdentifier(action == .view ? "identity.home.view" : "identity.home.open")
+            .accessibilityLabel(L10n.text(action.title))
+            .accessibilityHint(action.hint)
     }
 
     private func label(_ key: L10n.Key, icon: some View) -> some View {
@@ -209,49 +227,5 @@ struct MobileIdentityDisclosure: View {
             Text(L10n.text(key)).font(.caption.weight(.semibold)).lineLimit(1)
         }
         .padding(.horizontal, 10).padding(.vertical, 5).fixedSize()
-    }
-}
-
-/// No personal fields are visible on the NFC card before the saved copy is unlocked.
-private struct ContactlessCardArtwork: View {
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let shape = RoundedRectangle(cornerRadius: w * IDCardFace.cornerRatio, style: .continuous)
-            ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Color(rgb: 0x325FE5), Color(rgb: 0x193BAE)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Canvas { context, size in
-                    for i in 0..<24 {
-                        let t = CGFloat(i) / 23
-                        var wave = Path()
-                        wave.move(to: CGPoint(x: 0, y: h * (0.72 + t * 0.42)))
-                        wave.addCurve(to: CGPoint(x: w, y: h * (0.12 + t * 0.55)),
-                                      control1: CGPoint(x: w * 0.5, y: h * (1.48 - t * 0.68)),
-                                      control2: CGPoint(x: w * 0.55, y: h * (0.06 + t * 0.86)))
-                        context.stroke(wave, with: .color(.white.opacity(0.16)), lineWidth: 0.7)
-                    }
-                }
-                Image(systemName: "person.fill")
-                    .font(.system(size: w * 0.15))
-                    .frame(width: w * 0.21, height: h * 0.44)
-                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: w * 0.03))
-                    .offset(x: w * 0.065, y: h * 0.16)
-                VStack(alignment: .leading, spacing: h * 0.065) {
-                    Capsule().frame(width: w * 0.32, height: h * 0.046)
-                    Capsule().frame(width: w * 0.23, height: h * 0.04).opacity(0.65)
-                    Capsule().frame(width: w * 0.28, height: h * 0.04).opacity(0.5)
-                }
-                .offset(x: w * 0.34, y: h * 0.25)
-                Image(systemName: "wave.3.right")
-                    .font(.system(size: w * 0.08, weight: .medium))
-                    .offset(x: w * 0.85, y: h * 0.11)
-            }
-            .foregroundStyle(.white.opacity(0.93))
-            .clipShape(shape)
-            .shadow(color: Theme.brand.opacity(0.18), radius: 5, y: 3)
-        }
-        .aspectRatio(IDCardFace.ratio, contentMode: .fit)
-        .accessibilityHidden(true)
     }
 }

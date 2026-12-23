@@ -17403,46 +17403,46 @@
         }
       }
     },
-    "mobile_identity_add": {
+    "mobile_identity_scan": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adaugă fotografia și datele"
+            "value": "Scanează"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add photo and details"
+            "value": "Scan"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добавить фото и данные"
+            "value": "Сканировать"
           }
         }
       }
     },
-    "mobile_identity_add_short": {
+    "mobile_identity_cards": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adaugă date"
+            "value": "Carduri"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add details"
+            "value": "Cards"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добавить"
+            "value": "Карты"
           }
         }
       }

@@ -94,11 +94,11 @@ final class MobileIdentityUITests: XCTestCase {
     }
 
     func testSignOpensIdentityEntryFromEmptyNFCCard() {
-        checkAddPhoto(sample: "home-empty", method: "NFC")
+        checkScan(sample: "home-empty", method: "NFC")
     }
 
     func testSignOpensIdentityEntryFromReaderCardWithoutPhoto() {
-        checkAddPhoto(sample: "home-reader", method: "reader")
+        checkScan(sample: "home-reader", method: "reader")
     }
 
     func testCancelledUnlockLeavesAnActionOnTheCard() {
@@ -178,19 +178,19 @@ final class MobileIdentityUITests: XCTestCase {
         return app
     }
 
-    private func checkAddPhoto(sample: String, method: String) {
+    private func checkScan(sample: String, method: String) {
         let app = launch(sample)
-        let addPhoto = app.buttons["identity.home.open"]
-        guard addPhoto.waitUntilReady() else { return }
-        XCTAssertEqual(addPhoto.label, "Add photo and details")
-        XCTAssertGreaterThanOrEqual(addPhoto.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(addPhoto.frame.width, 44)
+        let scan = app.buttons["identity.home.open"]
+        guard scan.waitUntilReady() else { return }
+        XCTAssertEqual(scan.label, "Scan")
+        XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(scan.frame.width, 44)
         XCTAssertTrue(app.buttons["signing.method"].label.contains(method))
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
         XCTAssertFalse(app.buttons["identity.home.view"].exists)
-        capture(app, "identity-\(sample)-before-add")
+        capture(app, "identity-\(sample)-scan")
 
-        addPhoto.tap()
+        scan.tap()
         XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))
         XCTAssertTrue(app.buttons["settings.sheet.done"].exists)
         XCTAssertTrue(app.segmentedControls.buttons[method == "NFC" ? "NFC" : "Card reader"].firstMatch.isSelected)

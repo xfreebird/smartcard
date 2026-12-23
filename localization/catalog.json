@@ -23039,20 +23039,20 @@
     },
     {
       "platform": "apple",
-      "key": "mobile_identity_add",
+      "key": "mobile_identity_scan",
       "translations": {
-        "ro": "Adaugă fotografia și datele",
-        "en": "Add photo and details",
-        "ru": "Добавить фото и данные"
+        "ro": "Scanează",
+        "en": "Scan",
+        "ru": "Сканировать"
       }
     },
     {
       "platform": "apple",
-      "key": "mobile_identity_add_short",
+      "key": "mobile_identity_cards",
       "translations": {
-        "ro": "Adaugă date",
-        "en": "Add details",
-        "ru": "Добавить"
+        "ro": "Carduri",
+        "en": "Cards",
+        "ru": "Карты"
       }
     },
     {

@@ -794,8 +794,8 @@ enum L10n {
         case mobile_identity_no_reader
         case mobile_identity_wait
         case mobile_identity_busy
-        case mobile_identity_add
-        case mobile_identity_add_short
+        case mobile_identity_scan
+        case mobile_identity_cards
         case mobile_identity_saved
         case mobile_identity_read_new
         case mobile_identity_card
