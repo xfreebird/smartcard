@@ -453,6 +453,7 @@ enum L10n {
         case automation_mcp_manage
         case automation_mcp_title
         case automation_mcp_demo
+        case automation_mcp_starting
         case automation_mcp_running
         case automation_mcp_off
         case automation_mcp_unavailable

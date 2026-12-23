@@ -13445,6 +13445,15 @@
     },
     {
       "platform": "apple",
+      "key": "automation_mcp_starting",
+      "translations": {
+        "ro": "Se pornește…",
+        "en": "Starting…",
+        "ru": "Запуск…"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "automation_mcp_running",
       "translations": {
         "ro": "Pornit",

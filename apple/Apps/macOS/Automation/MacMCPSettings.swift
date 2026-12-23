@@ -24,18 +24,21 @@ struct MacMCPSettingsRow: View {
 
 private struct MacMCPStatus: View {
     var body: some View {
-        let service = MacMCPService.shared
         Group {
-            if service.running {
+            switch MacMCPService.shared.status {
+            case .off:
+                Text(L10n.text(.automation_mcp_off)).foregroundStyle(.secondary)
+            case .starting:
+                Text(L10n.text(.automation_mcp_starting)).foregroundStyle(.secondary)
+            case .running:
                 Label(L10n.text(.automation_mcp_running), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Theme.success)
-            } else if service.enabled {
+            case .unavailable:
                 Label(L10n.text(.automation_mcp_unavailable), systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.warning)
-            } else {
-                Text(L10n.text(.automation_mcp_off)).foregroundStyle(.secondary)
             }
         }
+        .frame(minHeight: 20)
         .accessibilityIdentifier("settings.mcp.status")
     }
 }
@@ -105,19 +108,22 @@ private struct MacMCPSettings: View {
         GroupBox {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if service.folderURL != nil || service.enabled {
+                    let failed = service.status == .unavailable && service.folderURL != nil
                     Toggle(isOn: Binding(get: { service.enabled }, set: { service.setEnabled($0) })) {
                         VStack(alignment: .leading, spacing: Theme.Space.xs) {
                             Text(L10n.text(.automation_mcp_enable)).fontWeight(.medium)
-                            Text(verbatim: MacMCPConfig.endpoint)
-                                .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                            if failed {
+                                Text(L10n.text(.automation_mcp_retry)).font(.caption).foregroundStyle(Theme.warning)
+                            } else {
+                                Text(verbatim: MacMCPConfig.endpoint)
+                                    .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                            }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .toggleStyle(.switch)
                     .accessibilityLabel(L10n.text(.automation_mcp_enable))
+                    .accessibilityHint(failed ? L10n.text(.automation_mcp_retry) : "")
                     .accessibilityIdentifier("settings.mcp.enabled")
-                    if service.enabled && !service.running && service.folderURL != nil {
-                        Text(L10n.text(.automation_mcp_retry)).font(.callout).foregroundStyle(Theme.warning)
-                    }
                     Divider()
                 }
                 HStack(spacing: Theme.Space.m) {

@@ -8,6 +8,7 @@ import MoldSignKit
 final class MacMCPService {
     static let shared = MacMCPService()
     static let maxClients = 16
+    enum Status { case off, starting, running, unavailable }
     private static let key = "macLocalMCP.v1"
     private struct Configuration: Codable {
         var enabled = false
@@ -21,7 +22,8 @@ final class MacMCPService {
     private var jobs: MacMCPJobs?
     private var config: Configuration
     private(set) var folderURL: URL?
-    private(set) var running = false
+    // The saved switch can be on while the listener is still binding its port.
+    private(set) var status: Status = .off
     var hasFolder: Bool { config.bookmark != nil }
     var enabled: Bool { config.enabled }
     var clients: [MacMCPClient] { config.clients }
@@ -44,12 +46,13 @@ final class MacMCPService {
         jobs?.updateClients([])
         jobs = nil
         listener.stop()
-        running = false
+        status = .off
     }
 
     func refresh() {
         stop()
         guard let model, !model.demoMode, enabled, let bookmark = config.bookmark else { return }
+        status = .starting
         do {
             let folder = try MacMCPFolder(bookmark: bookmark)
             folderURL = folder.url
@@ -77,9 +80,10 @@ final class MacMCPService {
                 }
             }
             jobs = session
-            try listener.start(onState: { [weak self] ready in
-                self?.running = ready
-                if !ready { self?.stop() }
+            try listener.start(onState: { [weak self, weak session] ready in
+                guard let self, let session, self.jobs === session else { return }
+                if !ready { self.stop() }
+                self.status = ready ? .running : .unavailable
             }, handler: { [weak session] token, data, version in
                 guard let session else { return (401, nil) }
                 return await session.respond(token: token, body: data, version: version)
@@ -87,6 +91,7 @@ final class MacMCPService {
         } catch {
             if jobs == nil { folderURL = nil }
             stop()
+            status = .unavailable
         }
     }
 

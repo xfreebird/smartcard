@@ -83,6 +83,27 @@ final class ListenerTests: XCTestCase {
     }
 
     @MainActor
+    func testImmediateRestartReportsOnlyTheNewListenerState() async throws {
+        let listener = MacMCPListener(testingPort: .any)
+        defer { listener.stop() }
+        let ready = expectation(description: "Replacement listener reported its state")
+        let reject: MacMCPListener.Handler = { _, _, _ in (401, nil) }
+        var states = [Bool]()
+
+        // Stay on the main actor through both starts so the first callback is still pending.
+        try listener.start(onState: { _ in XCTFail("Stopped listener reported a stale state") }, handler: reject)
+        listener.stop()
+        try listener.start(onState: { running in
+            states.append(running)
+            ready.fulfill()
+        }, handler: reject)
+
+        await fulfillment(of: [ready], timeout: 5)
+        XCTAssertEqual(states, [true])
+        XCTAssertNotNil(listener.boundPort)
+    }
+
+    @MainActor
     func testPortIsExclusiveAndStopCancelsAnInFlightRequest() async throws {
         let listener = MacMCPListener(testingPort: .any)
         defer { listener.stop() }
