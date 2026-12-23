@@ -8,6 +8,13 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __linux__
+#include <zlib.h>
+// rgba must hold side * side * 4 bytes, png must hold *png_length bytes.
+int c_stamp_bitmap(const uint8_t *input, size_t count, int side, uint8_t *rgba,
+                   int *width, int *height, uint8_t *png, size_t *png_length);
+#endif
+
 // ---- PC/SC (macOS PCSC.framework, Linux pcsc-lite; not available on iOS) ----
 // ctx/card are opaque 64-bit slots owned by Swift (pass a pointer to an Int64).
 extern int32_t c_scard_establish(uint32_t scope, void *ctx_out);

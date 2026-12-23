@@ -14,16 +14,14 @@ struct SignScreen: View {
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var dropTargeted = false
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stackExpanded = false
     @State private var batchStamp: SignItem?
     @State private var presentedSetting: MobileSettingsDestination?
-    @State private var signedNFCCertificate: Data?
+    @State private var signedCertificate: Data?
     @State private var addDetailsFor: CardRecord?
-    private var groupedFiles: Bool { sizeClass == .compact && model.signItems.count > 1 }
+    private var groupedFiles: Bool { model.signItems.count > 1 }
     #else
     private var groupedFiles: Bool { false }
     #endif
@@ -319,7 +317,7 @@ struct SignScreen: View {
                         .font(.headline).foregroundStyle(.green)
                     Spacer(minLength: 8)
                     Button {
-                        signedNFCCertificate = nil
+                        signedCertificate = nil
                         model.lastSigned = []
                     } label: {
                         #if os(iOS)
@@ -380,10 +378,10 @@ struct SignScreen: View {
 
     #if os(iOS)
     private var signedCardWithoutDetails: CardRecord? {
-        guard let signedNFCCertificate, !model.demoMode, !model.identityOffline,
-              model.signingMethod == .nfc, model.nfcCertificate?.der == signedNFCCertificate,
+        guard let signedCertificate, !model.demoMode, !model.identityOffline,
+              model.signingCertificate?.der == signedCertificate,
               model.signItems.isEmpty, model.lastError == nil, model.canChangeSigningMethod else { return nil }
-        return model.registeredCards.first { $0.certificateDER == signedNFCCertificate && $0.documentAccounts.isEmpty }
+        return model.registeredCards.first { $0.certificateDER == signedCertificate && $0.documentAccounts.isEmpty }
     }
     #endif
 
@@ -395,15 +393,20 @@ struct SignScreen: View {
         let button = Button {
             Task {
                 #if os(iOS)
-                signedNFCCertificate = nil
-                let nfcCount = canSign && !model.demoMode && model.signingMethod == .nfc ? model.signItems.count : 0
+                signedCertificate = nil
+                let requestedCount = canSign && !model.demoMode ? model.signItems.count : 0
+                let method = model.signingMethod
+                let selectedCertificate = model.signingCertificate?.der
                 #endif
                 await model.signAll()
                 #if os(iOS)
-                // The first NFC signature can identify a previously unknown card.
-                // Capture it only after every requested file has been written.
-                if nfcCount > 0, model.lastSigned.count == nfcCount, model.signItems.isEmpty, model.lastError == nil {
-                    signedNFCCertificate = model.nfcCertificate?.der
+                // NFC may identify a new card while signing. A reader can instead
+                // switch to another card when pending device changes are applied.
+                if requestedCount > 0, model.lastSigned.count == requestedCount,
+                   model.signItems.isEmpty, model.lastError == nil, model.signingMethod == method,
+                   let certificate = model.signingCertificate?.der,
+                   method == .nfc || selectedCertificate == certificate {
+                    signedCertificate = certificate
                 }
                 #endif
             }

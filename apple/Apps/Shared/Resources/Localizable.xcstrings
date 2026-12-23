@@ -19696,19 +19696,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scanează verso-ul, apoi introdu cartea în cititorul conectat la iPhone."
+            "value": "Scanează verso-ul, apoi introdu cartea în cititorul conectat."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan the back, then insert the card into a reader connected to your iPhone."
+            "value": "Scan the back, then insert the card into the connected reader."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отсканируйте оборот и вставьте карту в считыватель, подключённый к iPhone."
+            "value": "Отсканируйте оборот и вставьте карту в подключённый считыватель."
           }
         }
       }

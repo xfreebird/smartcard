@@ -145,10 +145,14 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sign.addFiles"].exists)
         let review = XCTAttachment(screenshot: app.screenshot())
         review.name = "document-review-add-in-menu-\(fixture)"; review.lifetime = .keepAlways; add(review)
-        if app.buttons["sign.batchOptions"].exists {
-            app.buttons["sign.batchOptions"].tap()
-        } else {
+        let batch = app.buttons["sign.batchOptions"]
+        if fixture == "fixture-single" {
+            XCTAssertFalse(batch.exists)
             app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sign.options.")).firstMatch.tap()
+        } else {
+            // Batch actions must remain available in regular-width iPad and unfolded windows.
+            XCTAssertTrue(batch.waitForPresence(timeout: 5))
+            batch.tapWhenReady()
         }
         XCTAssertTrue(app.buttons["sign.addFiles"].waitForPresence(timeout: 5))
         let menu = XCTAttachment(screenshot: app.screenshot())

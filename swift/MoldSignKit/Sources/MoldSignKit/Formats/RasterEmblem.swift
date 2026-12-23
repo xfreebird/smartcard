@@ -1,8 +1,12 @@
-#if canImport(ImageIO) && canImport(CoreGraphics)
+#if os(Linux) || (canImport(ImageIO) && canImport(CoreGraphics))
 import Foundation
+#if os(Linux)
+import CPCSC
+#else
 import CoreGraphics
 import ImageIO
 import zlib
+#endif
 
 extension PDFStampEmblem {
     /// Check this limit before reading a selected file. The decoder checks it again.
@@ -19,20 +23,40 @@ extension PDFStampEmblem {
 struct RasterEmblem {
     private static let maxSide = 300
     private static let signature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
+    #if os(Linux)
+    private let pixels: [UInt8]
+    private let encoded: Data
+    let width: Int
+    let height: Int
+    #else
     private let bitmap: CGContext
     var width: Int { bitmap.width }
     var height: Int { bitmap.height }
+    #endif
 
     init?(_ data: Data) {
         guard data.count <= PDFStampEmblem.maximumRasterBytes else { return nil }
-        let type: String
         if data.starts(with: Self.signature) {
             guard Self.checkedPNG(data, stripping: false) != nil else { return nil }
-            type = "public.png"
         } else {
             guard data.starts(with: [0xff, 0xd8, 0xff]), data.suffix(2).elementsEqual([0xff, 0xd9]) else { return nil }
-            type = "public.jpeg"
         }
+        #if os(Linux)
+        var rgba = [UInt8](repeating: 0, count: Self.maxSide * Self.maxSide * 4)
+        var length = 512 * 1024
+        var png = [UInt8](repeating: 0, count: length)
+        var w: Int32 = 0, h: Int32 = 0
+        let decoded = data.withUnsafeBytes { bytes in
+            c_stamp_bitmap(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, Int32(Self.maxSide),
+                           &rgba, &w, &h, &png, &length)
+        }
+        guard decoded == 1, let stripped = Self.checkedPNG(Data(png.prefix(length)), stripping: true) else { return nil }
+        pixels = rgba
+        width = Int(w)
+        height = Int(h)
+        encoded = stripped
+        #else
+        let type = data.starts(with: Self.signature) ? "public.png" : "public.jpeg"
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
               CGImageSourceGetType(source) as String? == type, CGImageSourceGetCount(source) == 1,
@@ -58,15 +82,20 @@ struct RasterEmblem {
         context.setBlendMode(.copy)
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         bitmap = context
+        #endif
     }
 
     func png() -> Data? {
+        #if os(Linux)
+        return encoded
+        #else
         let output = NSMutableData()
         guard let image = bitmap.makeImage(),
               let writer = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(writer, image, nil)
         guard CGImageDestinationFinalize(writer), output.length <= 512 * 1024 else { return nil }
         return Self.checkedPNG(output as Data, stripping: true)
+        #endif
     }
 
     /// Validate chunk bounds and CRCs before decoding. ImageIO can add ancillary metadata
@@ -107,8 +136,10 @@ struct RasterEmblem {
     /// A PDF image uses straight RGB. Separate opacity into a gray soft mask so transparent
     /// pixels reveal the page and partially transparent edges do not acquire a dark fringe.
     func objects(number: Int, allocate: () throws -> Int) throws -> [(Int, String)] {
+        #if !os(Linux)
         guard let buffer = bitmap.data else { throw CardError.signFailed(PDFSigningFailure.emblem) }
         let pixels = buffer.assumingMemoryBound(to: UInt8.self)
+        #endif
         var rgb = [UInt8](), alpha = [UInt8]()
         rgb.reserveCapacity(width * height * 3)
         alpha.reserveCapacity(width * height)
@@ -117,7 +148,12 @@ struct RasterEmblem {
             alpha.append(UInt8(a))
             for channel in 0..<3 {
                 let value = Int(pixels[offset + channel])
+                #if os(Linux)
+                // GdkPixbuf already supplies straight RGB values.
+                rgb.append(a == 0 ? 0 : UInt8(value))
+                #else
                 rgb.append(a == 0 ? 0 : UInt8(clamping: (value * 255 + a / 2) / a))
+                #endif
             }
         }
 

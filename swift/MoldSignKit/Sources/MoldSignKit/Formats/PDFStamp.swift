@@ -87,7 +87,7 @@ public enum PDFStampEmblem: Sendable, Equatable {
     case none
     /// An SVG file chosen by the user (plain shapes and paths; see `SVGEmblem`).
     case svg(Data)
-    #if canImport(ImageIO) && canImport(CoreGraphics)
+    #if os(Linux) || (canImport(ImageIO) && canImport(CoreGraphics))
     /// A PNG or JPEG logo. Use normalizedRaster(_:) before saving it in preferences.
     case raster(Data)
     #endif
@@ -400,7 +400,9 @@ enum StampPDF {
         for folder in [Bundle.main.bundleURL.appendingPathComponent("PDFStamp"),
                        Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("share/moldsign/PDFStamp"),
                        URL(fileURLWithPath: "/usr/share/moldsign/PDFStamp"),
-                       URL(fileURLWithPath: "/app/share/moldsign/PDFStamp")] {
+                       URL(fileURLWithPath: "/app/share/moldsign/PDFStamp"),
+                       Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("share/moldsign-cli/PDFStamp"),
+                       URL(fileURLWithPath: "/usr/share/moldsign-cli/PDFStamp")] {
             let url = folder.appendingPathComponent(name).appendingPathExtension(ext)
             if FileManager.default.fileExists(atPath: url.path) { return try Data(contentsOf: url) }
         }
@@ -461,7 +463,7 @@ enum StampPDF {
             resources += " /XObject << /E \(object) 0 R >>"
             chunks.append((object, "<< /Type /XObject /Subtype /Form /BBox [0 0 \(num(emblem.width)) \(num(emblem.height))] /Length \(emblem.content.utf8.count) >>\nstream\n\(emblem.content)\nendstream"))
         }
-        #if canImport(ImageIO) && canImport(CoreGraphics)
+        #if os(Linux) || (canImport(ImageIO) && canImport(CoreGraphics))
         if case .raster(let data) = placement.emblem {
             guard let image = RasterEmblem(data) else { throw CardError.signFailed(PDFSigningFailure.emblem) }
             let object = try allocate()

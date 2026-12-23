@@ -28,7 +28,7 @@ enum SVGEmblem {
         switch emblem {
         case .none:
             return nil
-        #if canImport(ImageIO) && canImport(CoreGraphics)
+        #if os(Linux) || (canImport(ImageIO) && canImport(CoreGraphics))
         case .raster:
             return nil // Drawn as an Image XObject by StampPDF.
         #endif
