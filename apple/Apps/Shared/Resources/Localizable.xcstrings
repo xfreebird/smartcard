@@ -15709,6 +15709,226 @@
         }
       }
     },
+    "card_document_start": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Începe cu cele trei rânduri de pe verso."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the back of your card or enter its details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начните с трёх строк на обороте карты."
+          }
+        }
+      }
+    },
+    "card_document_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește datele de acces salvate în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the access details saved in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте данные из Связки ключей."
+          }
+        }
+      }
+    },
+    "card_document_view": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vezi detaliile"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробнее"
+          }
+        }
+      }
+    },
+    "card_document_ready": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cip citit. Datele de acces sunt salvate în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chip read. Access details saved in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чип прочитан. Данные для доступа сохранены в Связке ключей."
+          }
+        }
+      }
+    },
+    "card_signing_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN pentru semnare"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN для подписи"
+          }
+        }
+      }
+    },
+    "card_signing_pin_empty": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nesalvat. Introdu PIN-ul la fiecare semnare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved. Enter your PIN each time you sign."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранён. Вводите PIN при каждом подписании."
+          }
+        }
+      }
+    },
+    "card_signing_pin_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvat în Portchei. Folosește Touch ID sau parola Mac-ului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved. Use Touch ID or your Mac password."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён в Связке ключей. Используйте Touch ID или пароль Mac."
+          }
+        }
+      }
+    },
+    "card_remove_pin_question": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ștergi PIN-ul salvat?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the saved PIN?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сохранённый PIN?"
+          }
+        }
+      }
+    },
+    "card_remove_pin_info": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La următoarea semnare vei introduce PIN-ul. Datele salvate pentru citirea cardului rămân în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll enter your PIN the next time you sign. Any saved document access details will stay in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При следующем подписании введите PIN. Сохранённые данные для доступа к документу останутся в Связке ключей."
+          }
+        }
+      }
+    },
+    "card_forget_question": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uiți acest card?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget this card?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыть эту карту?"
+          }
+        }
+      }
+    },
     "card_pin_save": {
       "localizations": {
         "ro": {

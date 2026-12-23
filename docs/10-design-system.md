@@ -152,6 +152,17 @@ A four-digit birth year from the chip takes precedence. The two-digit year on th
 recent matching date that is not in the future. Card also offers Save PIN with a second entry for confirmation.
 Delete saved PIN and Forget saved details act independently. Forget card removes both.
 
+On the Mac Card tab, the reader card sits above two action rows. Card photo and details shows Read card
+until the portrait is loaded, then View details. This button and the ⓘ button share a sheet that stays
+open while the user shows the card to the camera. The signing PIN row pairs its storage status with Save PIN
+or Delete saved PIN. The certificate and help expand underneath. Forget card sits apart from daily actions.
+Both removal actions require confirmation for the same card. Document copy buttons use the same neutral
+two-sheet symbol as the certificate fingerprint and briefly show a checkmark when copying succeeds.
+
+The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
+hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals
+it only if the reader still holds the same card from the same insertion.
+
 Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin top-left):
 
 | Element | Position | Style |

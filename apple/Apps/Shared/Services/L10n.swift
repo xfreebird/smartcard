@@ -717,6 +717,16 @@ enum L10n {
         case diag_probe_share
         case diag_probe_save
         case diag_copy
+        case card_document_start
+        case card_document_saved
+        case card_document_view
+        case card_document_ready
+        case card_signing_pin
+        case card_signing_pin_empty
+        case card_signing_pin_saved
+        case card_remove_pin_question
+        case card_remove_pin_info
+        case card_forget_question
         case card_pin_save
         case card_pin_confirm
         case card_pin_save_hint

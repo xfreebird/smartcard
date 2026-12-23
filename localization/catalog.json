@@ -22346,6 +22346,96 @@
     },
     {
       "platform": "apple",
+      "key": "card_document_start",
+      "translations": {
+        "ro": "Începe cu cele trei rânduri de pe verso.",
+        "en": "Scan the back of your card or enter its details.",
+        "ru": "Начните с трёх строк на обороте карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_document_saved",
+      "translations": {
+        "ro": "Folosește datele de acces salvate în Portchei.",
+        "en": "Use the access details saved in Keychain.",
+        "ru": "Используйте данные из Связки ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_document_view",
+      "translations": {
+        "ro": "Vezi detaliile",
+        "en": "View details",
+        "ru": "Подробнее"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_document_ready",
+      "translations": {
+        "ro": "Cip citit. Datele de acces sunt salvate în Portchei.",
+        "en": "Chip read. Access details saved in Keychain.",
+        "ru": "Чип прочитан. Данные для доступа сохранены в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_signing_pin",
+      "translations": {
+        "ro": "PIN pentru semnare",
+        "en": "Signing PIN",
+        "ru": "PIN для подписи"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_signing_pin_empty",
+      "translations": {
+        "ro": "Nesalvat. Introdu PIN-ul la fiecare semnare.",
+        "en": "Not saved. Enter your PIN each time you sign.",
+        "ru": "Не сохранён. Вводите PIN при каждом подписании."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_signing_pin_saved",
+      "translations": {
+        "ro": "Salvat în Portchei. Folosește Touch ID sau parola Mac-ului.",
+        "en": "Saved. Use Touch ID or your Mac password.",
+        "ru": "Сохранён в Связке ключей. Используйте Touch ID или пароль Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_remove_pin_question",
+      "translations": {
+        "ro": "Ștergi PIN-ul salvat?",
+        "en": "Delete the saved PIN?",
+        "ru": "Удалить сохранённый PIN?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_remove_pin_info",
+      "translations": {
+        "ro": "La următoarea semnare vei introduce PIN-ul. Datele salvate pentru citirea cardului rămân în Portchei.",
+        "en": "You’ll enter your PIN the next time you sign. Any saved document access details will stay in Keychain.",
+        "ru": "При следующем подписании введите PIN. Сохранённые данные для доступа к документу останутся в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_forget_question",
+      "translations": {
+        "ro": "Uiți acest card?",
+        "en": "Forget this card?",
+        "ru": "Забыть эту карту?"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "card_pin_save",
       "translations": {
         "ro": "Salvează PIN-ul",

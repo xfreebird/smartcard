@@ -26,9 +26,9 @@ struct CardSelector: View {
     @State private var selectionPending = false
     @State private var selectionCommit: Task<Void, Never>?
     #if os(macOS)
+    var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
     @State private var documentCard: CardSlot?
-    @Environment(\.controlActiveState) private var activeState
     #endif
     private var cardWidth: CGFloat {
         #if os(macOS)
@@ -190,7 +190,7 @@ struct CardSelector: View {
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
-        let portrait = activeState == .inactive ? nil : document?.portrait
+        let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
         let content = IdentityCardContent(card: card)
@@ -210,7 +210,10 @@ struct CardSelector: View {
             .overlay(alignment: .bottomTrailing) {
                 if !wraps, model.canReadIdentityDocument(for: card) || document != nil {
                     let title = L10n.text(document == nil ? .identity_title : .identity_details)
-                    Button { documentCard = card } label: {
+                    Button {
+                        if let presentDocument { presentDocument(card) }
+                        else { documentCard = card }
+                    } label: {
                         Image(systemName: "info.circle.fill")
                             .font(.system(size: cardWidth * 0.055, weight: .medium))
                             .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.brand)

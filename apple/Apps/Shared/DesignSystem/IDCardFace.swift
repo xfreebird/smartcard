@@ -1,6 +1,49 @@
 import ImageIO
 import SwiftUI
 
+#if os(macOS)
+import AppKit
+import Combine
+
+/// A sheet or menu can become key while the main window's controls turn inactive.
+/// A nonactivating menu also owns focus while its particular window is visible and key.
+@MainActor @Observable
+final class IdentityDisplayPrivacy {
+    static let shared = IdentityDisplayPrivacy()
+    private(set) var isActive = NSApp?.isActive == true
+    @ObservationIgnored private weak var menuWindow: NSWindow?
+    @ObservationIgnored private var events: AnyCancellable?
+
+    private init() {
+        let changes = [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+                       NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                       NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification]
+        events = Publishers.MergeMany(changes.map { NotificationCenter.default.publisher(for: $0) })
+            .sink { [weak self] note in
+                guard let self else { return }
+                if let window = note.object as? NSWindow, window !== self.menuWindow { return }
+                self.refresh(closing: note.name == NSWindow.willCloseNotification)
+            }
+    }
+
+    func trackMenuWindow(_ window: NSWindow?) {
+        menuWindow = window
+        refresh()
+    }
+
+    private func refresh(closing: Bool = false) {
+        let active = Self.isFocused(appActive: NSApp?.isActive == true,
+                                    menuVisible: !closing && menuWindow?.isVisible == true,
+                                    menuKey: menuWindow?.isKeyWindow == true)
+        if isActive != active { isActive = active }
+    }
+
+    nonisolated static func isFocused(appActive: Bool, menuVisible: Bool, menuKey: Bool) -> Bool {
+        appActive || (menuVisible && menuKey)
+    }
+}
+#endif
+
 /// The card starts with certificate data. An optional chip portrait replaces the silhouette
 /// for this card only. Every length scales with the card width, from the popover to a phone.
 struct IDCardFace: View {

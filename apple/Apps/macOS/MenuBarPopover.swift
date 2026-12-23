@@ -28,7 +28,10 @@ struct MenuBarPopover: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: min(380, (screen?.visibleFrame.width ?? 400) - 16),
                height: min(ceil(contentHeight), (screen?.visibleFrame.height ?? 800) - 24))
-        .background(WindowReader { hostWindow = $0 })
+        .background(WindowReader { window in
+            hostWindow = window
+            IdentityDisplayPrivacy.shared.trackMenuWindow(window)
+        })
     }
 
     @ViewBuilder private var menuContent: some View {

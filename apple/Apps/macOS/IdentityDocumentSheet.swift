@@ -7,7 +7,6 @@ struct IdentityDocumentSheet: View {
     let card: CardSlot
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.controlActiveState) private var activeState
     @State private var closing = false
     @State private var copied: L10n.Key?
     @State private var savePanel: NSSavePanel?
@@ -28,6 +27,10 @@ struct IdentityDocumentSheet: View {
     @State private var usingSavedAccess = false
     @State private var scanID: UUID?
     @FocusState private var focus: PrintedField?
+
+    private var showsPrivateContent: Bool {
+        IdentityDisplayPrivacy.shared.isActive && redaction.isEmpty
+    }
 
     private var fields: IdentityDocumentScan.Fields? {
         IdentityDocumentScan.manual(documentNumber: number, birthDate: birth, expiryDate: expiry)
@@ -208,7 +211,8 @@ struct IdentityDocumentSheet: View {
                     field(.birth, value: $birth)
                     field(.expiry, value: $expiry)
                 }
-                .opacity(activeState == .inactive ? 0 : 1)
+                .opacity(showsPrivateContent ? 1 : 0)
+                .accessibilityHidden(!showsPrivateContent)
             }
             if let focus {
                 Text(L10n.text(focus.hint)).foregroundStyle(.secondary)
@@ -319,8 +323,9 @@ struct IdentityDocumentSheet: View {
             }
             .frame(maxHeight: 344)
         }
-        .opacity(activeState == .inactive ? 0 : 1)
-        .disabled(activeState == .inactive || !redaction.isEmpty)
+        .opacity(showsPrivateContent ? 1 : 0)
+        .accessibilityHidden(!showsPrivateContent)
+        .disabled(!showsPrivateContent)
         .accessibilityIdentifier("identity.document")
     }
 
@@ -360,11 +365,11 @@ struct IdentityDocumentSheet: View {
                 .accessibilityElement(children: .combine)
                 Button { copy(text, key: key) } label: {
                     Image(systemName: feedback ? "checkmark" : "doc.on.doc")
-                        .font(.body.weight(feedback ? .bold : .regular))
-                        .foregroundStyle(feedback ? Theme.success : Theme.brand.opacity(0.8))
-                        .frame(width: 26, height: 26).contentShape(Rectangle())
+                        .foregroundStyle(feedback ? Theme.success : Color.secondary)
+                        .frame(width: 26, height: 26).contentShape(Circle())
                 }
-                .buttonStyle(.borderless)
+                .nativeButtonStyle(.borderless)
+                .buttonBorderShape(.circle)
                 .help(hint).accessibilityLabel(hint)
                 .accessibilityIdentifier("identity.copy.\(key.rawValue)")
             }
@@ -373,7 +378,7 @@ struct IdentityDocumentSheet: View {
     }
 
     private func copy(_ value: String, key: L10n.Key, to pasteboard: NSPasteboard = .general) {
-        guard !closing, redaction.isEmpty, let inserted, model.identityDocument(for: inserted) != nil else { return }
+        guard !closing, showsPrivateContent, let inserted, model.identityDocument(for: inserted) != nil else { return }
         pasteboard.prepareForNewContents(with: .currentHostOnly)
         guard pasteboard.setString(value, forType: .string) else {
             copied = nil
@@ -386,7 +391,7 @@ struct IdentityDocumentSheet: View {
     }
 
     private func exportPhoto() {
-        guard !closing, redaction.isEmpty, savePanel == nil, exportTask == nil,
+        guard !closing, showsPrivateContent, savePanel == nil, exportTask == nil,
               let selected = inserted, model.identityDocument(for: selected) != nil,
               let window = NSApp.keyWindow else { return }
         let panel = NSSavePanel()
