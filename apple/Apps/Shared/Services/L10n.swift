@@ -775,10 +775,6 @@ enum L10n {
         case mobile_save_card
         case mobile_signed_card_hint
         case mobile_signed_card_add
-        case mobile_same_card_title
-        case mobile_same_card_hint
-        case mobile_same_card_yes
-        case mobile_details_only
         case mobile_pin_set
         case mobile_pin_save_hint
         case mobile_certificate_missing
@@ -821,6 +817,7 @@ enum L10n {
         case identity_forget_hint
         case mobile_entry_scan
         case mobile_entry_intro
+        case mobile_entry_photo_privacy
         case mobile_entry_review
         case mobile_entry_front
         case mobile_entry_change

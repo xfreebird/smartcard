@@ -22,7 +22,7 @@ enum NFCIdentityReader {
 
     static func read(documentNumber: String, birthDate: String, expiryDate: String,
                      expectedHolderID: String? = nil) async throws
-        -> (document: IdentityDocument, certificateDER: Data?, requiresConfirmation: Bool) {
+        -> (document: IdentityDocument, certificateDER: Data?, identifierChanged: Bool) {
         try Task.checkCancellation()
         guard UIDevice.current.userInterfaceIdiom == .phone, NFCReaderSession.readingAvailable else {
             throw NFCSigningError.unavailable
@@ -42,7 +42,7 @@ enum NFCIdentityReader {
         #if DEBUG
         lastStep = result.certificateDER == nil ? sheet.step : ""
         #endif
-        return (result.document, result.certificateDER, sheet.requiresConfirmation)
+        return (result.document, result.certificateDER, sheet.identifierChanged)
     }
 
     /// Short review codes distinguish failed steps without retaining card responses or identifiers.
@@ -96,7 +96,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     private var pending: (document: IdentityDocument, discovery: MobileCertificateDiscovery)?
     private var deadline: Task<Void, Never>?
     private(set) var step = "NFC-10"
-    private(set) var requiresConfirmation = false
+    private(set) var identifierChanged = false
     private var reader: NFCTagReaderSession?
     private var tag: NFCISO7816Tag?
     private var transport: NFCISO7816Transport?
@@ -183,7 +183,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
         if let pending {
             switch pending.discovery.selection(identifier: tag.identifier, application: tag.initialSelectedAID) {
             case .sameTag: break
-            case .confirmCard: requiresConfirmation = true
+            case .identifierChanged: identifierChanged = true
             case .wrongApplication:
                 step = "NFC-16"
                 finish(.success((pending.document, nil)))
@@ -225,7 +225,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     }
 
     /// A fresh selection by Core NFC ends the document session without asking the
-    /// user to move the card. Never repeat the document read or accept a different tag.
+    /// user to move the card. Keep the original document for the holder and link checks.
     @available(iOS 26.4, *)
     private func beginCertificate(_ document: IdentityDocument, discovery: MobileCertificateDiscovery) {
         guard let reader, pending == nil else { return }

@@ -5,7 +5,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Kept only by the current setup session, including while a confirmation replaces the form.
+/// Kept only by the current setup session while the user scans or edits the fields.
 @MainActor @Observable
 final class MobileIdentityDraft {
     fileprivate var editing = false
@@ -145,12 +145,17 @@ struct MobileIdentityEntry: View {
             }
             .nativeButtonStyle(.prominent).controlSize(.large)
             .accessibilityIdentifier("identity.entry.camera")
-            PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
-                Label(L10n.text(.identity_choose), systemImage: "photo")
-                    .font(.headline).frame(maxWidth: .infinity)
+            VStack(spacing: 6) {
+                PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
+                    Label(L10n.text(.identity_choose), systemImage: "photo")
+                        .font(.headline).frame(maxWidth: .infinity)
+                }
+                .nativeButtonStyle().controlSize(.large)
+                .accessibilityIdentifier("identity.entry.photo")
+                Text(L10n.text(.mobile_entry_photo_privacy))
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .nativeButtonStyle().controlSize(.large)
-            .accessibilityIdentifier("identity.entry.photo")
             Button {
                 message = nil
                 draft.editing = true

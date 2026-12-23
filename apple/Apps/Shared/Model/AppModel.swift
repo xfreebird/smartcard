@@ -189,18 +189,53 @@ final class AppModel {
         return true
     }
 
-    /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
-    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
-        !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
-        !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending &&
-        knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
-        savedCardIdentities.isRegistered(certificate.der) && !hasStoredPIN(certID: certificate.sha1Hex)
+    /// Save the reviewed document and its matching signing identity together.
+    /// A duplicate Keychain item is only a success if its link is correct.
+    func saveMobileIdentity(_ copy: MobileIdentityVault.Copy) async throws -> MobileIdentityIndex {
+        guard !demoMode, !fixtureMode, !identityOffline else { throw MobileIdentityVault.Failure.unavailable }
+        let store = MobileIdentityVault()
+        if let der = copy.certificateDER {
+            let id = SavedCardIdentityStore.account(for: der)
+            guard knownCertificates[id].map({ $0.der == der }) ?? true else {
+                throw MobileIdentityVault.Failure.mismatch
+            }
+            // The preview may have been open across a background transition.
+            try copy.validateRediscoveredCard(markers: store.checkedCardIndex(), expected: nil, unlocked: nil)
+        }
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try store.save(copy.document, certificateDER: copy.certificateDER)
+            }.value
+        } catch MobileIdentityVault.Failure.alreadySaved { /* Preserve the protected original. */ }
+        mobileCopiesChanged()
+        if let der = copy.certificateDER, !rememberCard(.init(der: der)) {
+            throw MobileIdentityVault.Failure.registrationFailed
+        }
+        let index = mobileIdentityIndex()
+        guard index.confirmsSave(copy) else { throw MobileIdentityVault.Failure.registrationFailed }
+        return index
     }
 
-    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary) throws {
-        guard canSaveMobilePIN(for: certificate), let store = vault as? PinVault,
+    /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
+    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary, enrolling: Bool = false) -> Bool {
+        guard !demoMode, !fixtureMode, !identityOffline, canChangeSigningMethod,
+              !batchRunner.isRunning, pinRequest == nil, !stampDecision.isPending,
+              !hasStoredPIN(certID: certificate.sha1Hex) else { return false }
+        if enrolling, knownCertificates[certificate.sha1Hex] == nil { return Self.validCardCertificate(certificate.der) }
+        return knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
+            savedCardIdentities.isRegistered(certificate.der)
+    }
+
+    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary, enrolling: Bool = false) throws {
+        guard canSaveMobilePIN(for: certificate, enrolling: enrolling), let store = vault as? PinVault,
               (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
             throw MobileIdentityVault.Failure.unavailable
+        }
+        // Opening or cancelling PIN setup must not register a new card.
+        if enrolling {
+            guard rememberCard(certificate), canSaveMobilePIN(for: certificate) else {
+                throw MobileIdentityVault.Failure.registrationFailed
+            }
         }
         let id = certificate.sha1Hex
         try store.saveNewPIN(pin, certID: id)
@@ -249,19 +284,18 @@ final class AppModel {
                 }
             }
         }
-        let registered = registerMobileIdentity(copy)
-        if let expected {
-            guard registered, let der = copy.certificateDER else { throw MobileIdentityVault.Failure.registrationFailed }
-            if MobileIdentityVault.validAccount(expected),
-               !mobileIdentityIndex().confirmsLink(account: expected, certificate: der) {
-                throw MobileIdentityVault.Failure.registrationFailed
-            }
+        guard let der = copy.certificateDER else { return }
+        let index = MobileIdentityIndex(try MobileIdentityVault().checkedCardIndex())
+        guard index.containsDocument(copy) else { return }
+        let saved = copy.usingSavedAccount(in: index.accounts, preferred: expected)
+        guard registerMobileIdentity(saved),
+              mobileIdentityIndex().confirmsLink(account: saved.account, certificate: der) else {
+            throw MobileIdentityVault.Failure.registrationFailed
         }
     }
 
     func readMobileIdentity(_ fields: IdentityDocumentScan.Fields, reader: CardSlot?,
-                            expected: String? = nil, unlocked: MobileIdentityVault.Copy?,
-                            confirm: @MainActor (MobileCertificateConfirmation) async -> Bool) async throws
+                            expected: String? = nil, unlocked: MobileIdentityVault.Copy?) async throws
         -> MobileIdentityVault.Copy {
         typealias Failure = TravelDocumentReader.Failure
         try Task.checkCancellation()
@@ -280,32 +314,13 @@ final class AppModel {
                                                            expectedHolderID: fields.holderID)
             try Task.checkCancellation()
             let copy = MobileIdentityVault.Copy(result.document, certificateDER: result.certificateDER)
-            if result.requiresConfirmation, let der = result.certificateDER {
+            if result.identifierChanged, let der = result.certificateDER {
                 let id = SavedCardIdentityStore.account(for: der)
-                guard knownCertificates[id].map({ $0.der == der }) ?? true,
-                      expected == nil || expected == id || MobileIdentityVault.validAccount(expected ?? "") else {
+                guard knownCertificates[id].map({ $0.der == der }) ?? true else {
                     throw MobileIdentityVault.Failure.mismatch
                 }
-                let store = MobileIdentityVault()
-                let markers = try store.checkedCardIndex()
-                let index = MobileIdentityIndex(markers, certificates: knownCertificates.values.map(\.der))
-                if try copy.needsCardConfirmation(index: index, expected: expected, unlocked: unlocked) {
-                    let prompt = MobileCertificateConfirmation(
-                        holder: SigningService.CertificateSummary(der: der).holder,
-                        documentSuffix: String(copy.document.documentNumber.suffix(4)),
-                        certificateSuffix: String(id.suffix(8)).uppercased())
-                    let approved = await confirm(prompt)
-                    try Task.checkCancellation()
-                    guard approved else {
-                        if expected != nil { throw CancellationError() }
-                        return MobileIdentityVault.Copy(result.document)
-                    }
-                    // No candidate enters a preview, the registry or Keychain until
-                    // the decision is complete and the targeted records still match.
-                    guard !demoMode, !fixtureMode, !identityOffline, try store.checkedCardIndex() == markers else {
-                        throw MobileIdentityVault.Failure.mismatch
-                    }
-                }
+                try copy.validateRediscoveredCard(markers: MobileIdentityVault().checkedCardIndex(),
+                                                  expected: expected, unlocked: unlocked)
             }
             try acceptMobileIdentity(copy, expected: expected)
             return copy

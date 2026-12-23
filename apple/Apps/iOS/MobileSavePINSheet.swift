@@ -3,12 +3,14 @@ import SwiftUI
 
 struct MobilePINRequest: Identifiable {
     let certificate: SigningService.CertificateSummary
+    var enrolling = false
     var id: String { certificate.sha1Hex }
 }
 
 /// Save against the certificate shown here, independent of the current signing selection.
 struct MobileSavePINSheet: View {
     let certificate: SigningService.CertificateSummary
+    var enrolling = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -22,7 +24,7 @@ struct MobileSavePINSheet: View {
 
     private var available: Bool {
         phase == .active && UIApplication.shared.isProtectedDataAvailable &&
-        model.canSaveMobilePIN(for: certificate)
+        model.canSaveMobilePIN(for: certificate, enrolling: enrolling)
     }
 
     private var validPIN: Bool {
@@ -122,7 +124,7 @@ struct MobileSavePINSheet: View {
         guard !closing, available else { return close() }
         guard validPIN, pin == confirmation else { return }
         do {
-            try model.saveMobilePIN(pin, for: certificate)
+            try model.saveMobilePIN(pin, for: certificate, enrolling: enrolling)
             close()
         } catch {
             clear()

@@ -147,9 +147,8 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 1. În **Carduri salvate**, apasă **Citește cardul** sau **+**. Alege **NFC** sau **Cititor de carduri**.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
 3. Pentru NFC, apasă **Citește prin NFC** și ține cardul lângă partea de sus a iPhone-ului până se încheie citirea. Dacă folosești cititorul, introdu același card și apasă **Citește prin cititor**.
-4. După o citire prin NFC, eSemnBun îți poate cere confirmarea înainte de a asocia certificatul de semnare. Confirmă doar dacă ai folosit același card pe tot parcursul citirii. Dacă certificatul este deja asociat cu acest document, aplicația nu mai cere confirmarea.
-5. Verifică fotografia și datele. În timpul aceleiași citiri, eSemnBun verifică certificatul public de semnare al cardului. După confirmare, aplicația înregistrează automat certificatul și îl asociază cu copia salvată a aceluiași document, dacă există.
-6. Butoanele **Închide** și **Salvează cardul** rămân vizibile când derulezi. Apasă **Salvează cardul** pentru a păstra o copie protejată a fotografiei și a datelor pe acest iPhone, chiar dacă aplicația nu a putut confirma certificatul. Apasă **Închide** pentru a ieși fără să salvezi o copie.
+4. Verifică fotografia și datele. În timpul aceleiași citiri, eSemnBun verifică automat dacă certificatul public de semnare corespunde documentului.
+5. Pe ultimul ecran, apasă **Salvează cardul** pentru a păstra fotografia și datele împreună cu cardul de semnare corespunzător pe acest iPhone. Poți salva fotografia și datele chiar dacă aplicația nu a putut confirma potrivirea. Salvarea PIN-ului este opțională. Apasă **Închide** pentru a ieși fără să salvezi o copie. Ambele butoane rămân vizibile când derulezi.
 
 Când treci la altă aplicație, eSemnBun păstrează în memorie valorile introduse sau scanate și fotografia și datele citite de pe cip. Aceste date temporare se șterg când închizi ecranul cardului sau când aplicația pierde accesul la datele protejate de pe iPhone. Pentru a redeschide o copie salvată după ce revii în aplicație, autentifică-te din nou.
 

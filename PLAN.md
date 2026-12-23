@@ -2559,3 +2559,10 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Show full-width Save card above Close at every sheet width. Both stay pinned while scrolling. Saved copies retain the confirmation and a single Close action.
 - Added UI checks for vertical order, matching edges and fixed positions after scrolling. The signed device build and UI test build passed. Installed the update in place and opened it on iPhone 11 Pro. The UI test was compiled only.
+
+### 2026-12-23 — Review and save an iPhone card in one step (PR #33)
+
+- Removed the same-card question. On one uninterrupted NFC sheet, a changed identifier still requires a matching holder, correct application, compatible target and no conflicting saved link. A certificate-keyed legacy copy still requires an exact unlocked document match. This assumes one card stays in place for the entire read.
+- Keep new reads as drafts until **Save card** stores the protected photo and fields, registers the available matching signing certificate and checks the saved association. Repair an existing copy in place. Opening then cancelling optional PIN setup leaves a new card unsaved. Saving a PIN separately registers the certificate without saving the photo.
+- Explained single-photo selection and add-only export in English, Romanian and Russian. The system picker supplies the selected photo. Saving to Files needs no Photos permission.
+- All 243 Apple package tests passed. The signed iOS device build, app and extension profiles, NFC identifiers, localized permission strings, Apple localization, 30 guides and three iOS website pages passed checks. Installed in place and launched on iPhone 11 Pro. The combined NFC flow, PIN setup and Photos permission UI still need physical review.

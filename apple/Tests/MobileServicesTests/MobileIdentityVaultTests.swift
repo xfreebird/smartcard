@@ -174,26 +174,24 @@ final class MobileIdentityVaultTests: XCTestCase {
         let application = "A000000077030C60000000FE00000500"
         XCTAssertEqual(discovery.selection(identifier: first, application: application.lowercased()), .sameTag)
         XCTAssertEqual(discovery.selection(identifier: Data(), application: application), .missingIdentifier)
-        XCTAssertEqual(discovery.selection(identifier: Data([1, 2, 3, 5]), application: application), .confirmCard)
+        XCTAssertEqual(discovery.selection(identifier: Data([1, 2, 3, 5]), application: application), .identifierChanged)
         XCTAssertEqual(discovery.selection(identifier: first, application: "A0000002471001"), .wrongApplication)
         XCTAssertEqual(discovery.selection(identifier: Data([9]), application: ""), .wrongApplication)
     }
 
-    func testChangedTagAsksForNewBindingAndSkipsOnlyAnExactConfirmedLink() throws {
+    func testRotatedTagAcceptsMatchingDocumentWithoutPromptAndRejectsConflictingRecords() throws {
         let document = try example(second: true, idnp: "0000000000000")
         let copy = MobileIdentityVault.Copy(document, certificateDER: cardCertificate)
         let ref = try XCTUnwrap(copy.certificateReference)
         let key = copy.account
-        func review(_ links: [String: String], _ target: String? = nil) throws -> Bool {
-            try copy.needsCardConfirmation(index: MobileIdentityIndex(links, certificates: [cardCertificate]),
-                                           expected: target, unlocked: nil)
+        func review(_ links: [String: String], _ target: String? = nil) throws {
+            try copy.validateRediscoveredCard(markers: links, expected: target, unlocked: nil)
         }
-        XCTAssertTrue(try review([:]))
-        XCTAssertTrue(try review([key: ""]))
-        XCTAssertTrue(try review([key: ""], key))
-        XCTAssertFalse(try review([key: ref]))
-        XCTAssertFalse(try review([key: ref], key))
-        XCTAssertTrue(try copy.needsCardConfirmation(index: MobileIdentityIndex([key: ref]), expected: nil, unlocked: nil))
+        XCTAssertNoThrow(try review([:]))
+        XCTAssertNoThrow(try review([key: ""]))
+        XCTAssertNoThrow(try review([key: ""], key))
+        XCTAssertNoThrow(try review([key: ref]))
+        XCTAssertNoThrow(try review([key: ref], key))
         let other = String(repeating: "b", count: 64)
         XCTAssertThrowsError(try review([:], key))
         XCTAssertThrowsError(try review([other: ""], other))
@@ -202,24 +200,43 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertThrowsError(try review([key: "", other: ref], key))
         let mismatch = MobileIdentityVault.Copy(try example(second: true, idnp: "1111111111111"),
                                                  certificateDER: cardCertificate)
-        XCTAssertThrowsError(try mismatch.needsCardConfirmation(index: .init(), expected: nil, unlocked: nil))
+        XCTAssertThrowsError(try mismatch.validateRediscoveredCard(markers: [:], expected: nil, unlocked: nil))
     }
 
     func testChangedTagRequiresAnExactUnlockedLegacyDocumentBeforeReuse() throws {
         let doc = try example(second: true, idnp: "0000000000000")
         let copy = MobileIdentityVault.Copy(doc, certificateDER: cardCertificate)
         let ref = try XCTUnwrap(copy.certificateReference)
-        let index = MobileIdentityIndex([ref: ""], certificates: [cardCertificate])
-        XCTAssertThrowsError(try copy.needsCardConfirmation(index: index, expected: ref, unlocked: nil))
+        let markers = [ref: ""]
+        XCTAssertThrowsError(try copy.validateRediscoveredCard(markers: markers, expected: ref, unlocked: nil))
         var old = Data([1, UInt8(cardCertificate.count >> 8), UInt8(cardCertificate.count & 255)])
         old.append(cardCertificate)
         old.append(try doc.savedPreview(certificateDER: cardCertificate))
         let unlocked = try MobileIdentityVault.decode(old, account: ref)
-        XCTAssertFalse(try copy.needsCardConfirmation(index: index, expected: ref, unlocked: unlocked))
+        XCTAssertNoThrow(try copy.validateRediscoveredCard(markers: markers, expected: ref, unlocked: unlocked))
         let other = MobileIdentityVault.Copy(try example(second: false, idnp: "0000000000000"),
                                                certificateDER: cardCertificate)
         XCTAssertNotEqual(other.account, copy.account)
-        XCTAssertThrowsError(try other.needsCardConfirmation(index: index, expected: ref, unlocked: unlocked))
+        XCTAssertThrowsError(try other.validateRediscoveredCard(markers: markers, expected: ref, unlocked: unlocked))
+    }
+
+    func testNewDocumentIsADraftUntilSavedAndExistingCopiesAreRecognized() throws {
+        let doc = try example(second: true, idnp: "0000000000000")
+        let read = MobileIdentityVault.Copy(doc, certificateDER: cardCertificate)
+        let reference = try XCTUnwrap(read.certificateReference)
+        let known = [cardCertificate]
+        let fresh = MobileIdentityIndex(certificates: known)
+        XCTAssertFalse(fresh.containsDocument(read))
+        XCTAssertFalse(fresh.confirmsSave(read))
+        XCTAssertTrue(MobileIdentityIndex([reference: ""]).containsDocument(read))
+        let unlinked = MobileIdentityIndex([read.account: ""], certificates: known)
+        XCTAssertTrue(unlinked.containsDocument(read))
+        XCTAssertTrue(unlinked.confirmsSave(.init(doc)))
+        XCTAssertFalse(unlinked.confirmsSave(read))
+        let linked = [read.account: reference]
+        XCTAssertFalse(MobileIdentityIndex(linked).confirmsSave(read))
+        XCTAssertTrue(MobileIdentityIndex(linked, certificates: known).confirmsSave(read))
+        XCTAssertFalse(MobileIdentityIndex([read.account: account], certificates: known).confirmsSave(read))
     }
 
     func testFreshReadConfirmsOnlyARegisteredCertificateAndExactSavedBinding() throws {

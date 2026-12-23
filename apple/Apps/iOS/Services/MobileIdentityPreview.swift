@@ -59,6 +59,17 @@ struct MobileIdentityIndex {
 
     var accounts: [String] { links.keys.sorted() }
 
+    /// A fresh scan remains a draft. Only a copy already present under
+    /// its document key or original certificate key needs immediate repair.
+    func containsDocument(_ copy: MobileIdentityVault.Copy) -> Bool {
+        links[copy.account] != nil || copy.certificateReference.map { links[$0] != nil } == true
+    }
+
+    func confirmsSave(_ copy: MobileIdentityVault.Copy) -> Bool {
+        guard let der = copy.certificateDER else { return links[copy.account] != nil }
+        return copy.certificateReference != nil && confirmsLink(account: copy.account, certificate: der)
+    }
+
     /// A possible legacy match for unlocking is insufficient proof of a saved association.
     func confirmsLink(account: String, certificate: Data) -> Bool {
         let reference = MobileIdentityVault.account(for: certificate)

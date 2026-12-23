@@ -16985,94 +16985,6 @@
         }
       }
     },
-    "mobile_same_card_title": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ai folosit același card pe tot parcursul citirii?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Did you use the same card throughout the scan?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вы использовали одну и ту же карту во время всего считывания?"
-          }
-        }
-      }
-    },
-    "mobile_same_card_hint": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datele titularului coincid. Confirmă doar dacă ai ținut același card lângă iPhone până la final."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The holder matches. Confirm only if you kept the same card against your iPhone until the scan finished."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Данные владельца совпадают. Подтвердите, только если вы держали одну и ту же карту у iPhone до конца считывания."
-          }
-        }
-      }
-    },
-    "mobile_same_card_yes": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Da, confirm cardul"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yes, confirm card"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Да, подтверждаю карту"
-          }
-        }
-      }
-    },
-    "mobile_details_only": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doar fotografia și datele"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use photo and details only"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Только фото и данные"
-          }
-        }
-      }
-    },
     "mobile_pin_set": {
       "localizations": {
         "ro": {
@@ -17993,6 +17905,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "В кадр должны попасть все три нижние строки. Изображение обрабатывается на этом устройстве."
+          }
+        }
+      }
+    },
+    "mobile_entry_photo_privacy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun primește doar fotografia aleasă."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun receives only the photo you choose."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun получит только выбранное фото."
           }
         }
       }
@@ -19872,19 +19806,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nu poți adăuga fotografii în Poze. Alege „Salvează în Fișiere” sau permite accesul în Configurări."
+            "value": "Fotografia nu a putut fi salvată în Poze. Alege „Salvează în Fișiere” sau, în Configurări, permite aplicației eSemnBun să adauge fotografii."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can’t add the photo to Photos. Choose Save to Files or allow access in Settings."
+            "value": "Can’t save to Photos. Choose Save to Files or allow eSemnBun to add photos in Settings."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет доступа для добавления фото. Выберите «Сохранить в „Файлы“» или разрешите доступ в настройках."
+            "value": "Не удалось сохранить снимок в «Фото». Выберите «Сохранить в „Файлы“» или в настройках разрешите eSemnBun добавлять фото."
           }
         }
       }
