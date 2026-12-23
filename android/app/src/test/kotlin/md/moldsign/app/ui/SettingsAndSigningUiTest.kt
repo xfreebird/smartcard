@@ -20,7 +20,14 @@ import org.junit.Test
 class SettingsAndSigningUiTest : AppUiTest() {
     @Test fun settingsPagesOpenAndClose() {
         launch("cards", "settings").use {
-            for ((tag, title) in listOf("settings.card" to R.string.settings_card_reader, "card.savedPins" to R.string.pin_saved_title,
+            clickTag("settings.signingMethod")
+            clickTag("settings.method.reader")
+            it.onActivity { activity -> assertEquals(MainViewModel.SigningMethod.Reader, vm(activity).signingMethod.value) }
+            clickTag("card.savedPins")
+            awaitTag("saved_cards")
+            clickTag("saved_cards_back")
+            awaitTag("settings.screen")
+            for ((tag, title) in listOf(
                 "settings.help" to R.string.nfc_how_it_works, "settings.about" to R.string.about_title)) {
                 clickTag(tag)
                 awaitTag("settings.task")
@@ -34,10 +41,6 @@ class SettingsAndSigningUiTest : AppUiTest() {
 
     @Test fun appearanceAndDocumentPreferences() {
         launchRecreatable("cards", "settings").let { scenario ->
-            // Switches: demo mode, experimental USB tokens, recent documents in the widget, visible browser stamps,
-            // the diagnostic log.
-            val switches = compose.onAllNodes(androidx.compose.ui.test.isToggleable())
-            assertEquals(5, switches.fetchSemanticsNodes().size)
             assertTrue(showsTag("settings.experimentalTokens"))
             assertFalse("USB tokens are off by default", app.container.experimentalTokens)
             scenario.onActivity { activity ->
@@ -47,9 +50,9 @@ class SettingsAndSigningUiTest : AppUiTest() {
                 model.experimentalTokensEnabled = false
                 assertFalse(model.experimentalTokensEnabled)
             }
-            click(switches[2])
+            clickTag("settings.recents")
             assertTrue(md.moldsign.app.widget.DocumentsWidget.showsRecents(app))
-            click(switches[3])
+            clickTag("settings.browserStamps")
             assertTrue(app.container.stampBroker.enabled)
             // Last: a new language recreates the activity in that language.
             clickText(string(R.string.settings_language))
@@ -69,7 +72,8 @@ class SettingsAndSigningUiTest : AppUiTest() {
     @Test fun signatureReasonIsChosenInSettings() {
         launch("cards", "settings").use {
             val preferences = app.container.stampPreferences
-            assertTrue(shows(string(R.string.reason_setting)))
+            assertTrue(shows(string(R.string.stamp_title)))
+            assertTrue(shows(string(R.string.stamp_reason)))
             assertTrue(shows(string(R.string.reason_standard)))
             clickTag("reason.kind")
             clickMenuItem(string(R.string.reason_approved))
@@ -180,16 +184,14 @@ class SettingsAndSigningUiTest : AppUiTest() {
             clickTag("nfc.help.open")
             awaitTag("nfc.help")
             drawAll()
+            assertTrue(showsTag("signing.help.cardProblems"))
             clickTag("nfc.help.close")
-            clickTag("sign.cardDetails")
-            drawAll()
+            assertFalse(showsTag("sign.cardDetails"))
         }
     }
 
     @Test fun readerCardsSheetAndCardDetails() {
-        launch("cards", "settings").use { scenario ->
-            clickTag("settings.card")
-            awaitTag("settings.task")
+        launch("cards", "sign").use { scenario ->
             clickTag("sign.method")
             clickTag("sign.reader")
             drawAll()
@@ -198,14 +200,23 @@ class SettingsAndSigningUiTest : AppUiTest() {
             compose.waitForIdle()
             assertEquals("demo-2", app.container.wallet.value.selectedCard?.readerId)
             drawAll()
-            if (showsTag("card.details")) { clickTag("card.details"); drawAll() }
+            clickTag("nfc.help.open")
+            awaitTag("help.cardDetails")
+            clickTag("help.cardDetails")
+            awaitText(string(R.string.card_fingerprint))
+            drawAll()
         }
         launch("documents", "sign").use { scenario ->
             scenario.onActivity { vm(it).selectSigningMethod(MainViewModel.SigningMethod.Reader) }
             compose.waitForIdle()
             drawAll()
-            if (showsTag("signing.reader.cards")) { clickTag("signing.reader.cards"); drawAll() }
-            clickTag("sign.cardDetails")
+            if (showsTag("signing.reader.cards")) {
+                clickTag("signing.reader.cards")
+                drawAll()
+                clickText(string(R.string.action_close))
+            }
+            clickTag("nfc.help.open")
+            clickTag("help.cardDetails")
             drawAll()
             assertTrue(compose.onAllNodesWithText(app.container.wallet.value.selectedCard!!.certificate!!.commonName, substring = true).fetchSemanticsNodes().isNotEmpty())
         }

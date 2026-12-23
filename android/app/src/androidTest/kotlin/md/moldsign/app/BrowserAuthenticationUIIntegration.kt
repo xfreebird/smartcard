@@ -24,20 +24,17 @@ internal class BrowserAuthenticationUIIntegration(private val runner: Instrument
             .putExtra("demo", "one").putExtra("demo_page", "browser").putExtra("store_capture", true)) as MainActivity
         try {
             lateinit var card: CertificateSummary
+            lateinit var vm: MainViewModel
             runner.runOnMainSync {
                 val container = app.container
                 check(container.isDemo && !container.userDemoMode)
                 card = checkNotNull(container.wallet.value.selectedCard?.certificate)
-                val vm = ViewModelProvider(activity)[MainViewModel::class.java]
+                vm = ViewModelProvider(activity)[MainViewModel::class.java]
+                // The isolated demo model starts with NFC selected and no stored user records.
                 // Duplicate metadata plus the active certificate must still render as one identity.
-                val known = MainViewModel::class.java.getDeclaredField("_learnedCards").apply { isAccessible = true }
-                @Suppress("UNCHECKED_CAST")
-                (known.get(vm) as MutableStateFlow<List<CertificateSummary>>).value = listOf(card, card)
+                check(vm.signingMethod.value == MainViewModel.SigningMethod.NFC)
+                (vm.knownCards as MutableStateFlow<List<CertificateSummary>>).value = listOf(card, card)
                 vm.browserNfc.seed(card)
-                // UI fixture only: an emulator has no NFC adapter. Signing remains blocked by isDemo.
-                val method = vm.browserNfc.javaClass.getDeclaredField("method").apply { isAccessible = true }
-                @Suppress("UNCHECKED_CAST")
-                (method.get(vm.browserNfc) as MutableStateFlow<Boolean>).value = true
             }
             val authentication = "browser.authentication"
             val disclosure = activity.getString(R.string.government_independence_title)
@@ -53,6 +50,7 @@ internal class BrowserAuthenticationUIIntegration(private val runner: Instrument
             check(ui.text("${activity.getString(R.string.card_serial)}: ${card.serialHex}") != null)
             ui.clickTextAndAwait(activity.getString(R.string.browser_nfc_reader), "reader method") { ui.text(activity.getString(R.string.browser_nfc_saved_cards)) == null }
             ui.clickTextAndAwait(activity.getString(R.string.action_close), "closed authentication sheet") { ui.id(authentication) != null }
+            check(vm.signingMethod.value == MainViewModel.SigningMethod.Reader)
             check(!app.container.browserNfc.enabled.value)
             check(app.container.consentBroker.pending.value == null && app.container.nfc.phase.value == null)
             return "PASS: browser-authentication. One row per certificate, a serial number, method switching and sheet dismissal passed without NFC or PIN entry."

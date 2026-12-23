@@ -81,6 +81,69 @@ class PhoneSignerPhoneTest {
     private suspend fun closed(link: PhoneSignerRecordLink): Boolean = try { link.receive(); false } catch (_: PhoneSignerLinkClosed) { true }
 
     @Test
+    fun previewNeedsFreshConsentForEachRequestAndNeverUsesSigning() = runTest {
+        store.identity()
+        store.save(listOf(computer.peer()))
+        val der = TestEidCard().certificate
+        val phone = phone()
+        phone.certificate = { der }
+        phone.setForeground(true)
+        val (side, identity) = session()
+        assertTrue(identity.supportsPreview)
+        val request = PhoneSignerMessage.PreviewRequest("preview", PhoneSignerDigestPolicy.certificateHash(der))
+        phone.previewAvailable = { false }
+        side.send(request)
+        assertEquals(PhoneSignerFailureCode.NoCard, (side.next() as PhoneSignerMessage.Failure).failure.code)
+        assertNull(phone.preview.value)
+
+        phone.previewAvailable = { it.contentEquals(der) }
+        side.send(PhoneSignerMessage.Hello("Another computer", 1))
+        side.next()
+        side.send(request)
+        runCurrent()
+        val first = requireNotNull(phone.preview.value)
+        assertEquals(name, first.computer)
+        assertArrayEquals(der, first.certificate)
+        phone.answerPreview(first, null)
+        assertEquals(PhoneSignerFailureCode.Declined, (side.next() as PhoneSignerMessage.Failure).failure.code)
+        assertNull(phone.preview.value)
+
+        side.send(request)
+        runCurrent()
+        val second = requireNotNull(phone.preview.value)
+        val payload = byteArrayOf(1, 2, 3)
+        phone.answerPreview(first, byteArrayOf(0)) // stale approval from the previous dialog
+        phone.answerPreview(second, payload)
+        assertArrayEquals(payload, (side.next() as PhoneSignerMessage.PreviewChunk).chunk)
+        assertNull(phone.preview.value)
+    }
+
+    @Test
+    fun previewIsWithdrawnOnBackgroundAndOtherLinksCannotPromptWhilePending() = runTest {
+        store.identity()
+        store.save(listOf(computer.peer()))
+        val der = TestEidCard().certificate
+        val phone = phone()
+        phone.certificate = { der }
+        phone.previewAvailable = { true }
+        phone.setForeground(true)
+        val first = session().first
+        val second = session().first
+        val request = PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(der))
+        first.send(request)
+        runCurrent()
+        val prompt = requireNotNull(phone.preview.value)
+        second.send(request)
+        assertEquals(PhoneSignerFailureCode.Busy, (second.next() as PhoneSignerMessage.Failure).failure.code)
+        assertTrue(prompt === phone.preview.value)
+        phone.setForeground(false)
+        phone.answerPreview(prompt, byteArrayOf(1))
+        runCurrent()
+        assertNull(phone.preview.value)
+        assertTrue(closed(first.link))
+    }
+
+    @Test
     fun scanningConfirmingAndTypingTheCodeConnectsAComputer() = runTest {
         val phone = phone()
         phone.setForeground(true)

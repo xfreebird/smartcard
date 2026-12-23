@@ -69,9 +69,15 @@ class AppContainer(
     val stampPreferences = StampPreferences(app)
     val diagnostics = AppDiagnostics(app)
     val pinVault = PinVault(app)
-    val savedCardIdentities = md.moldsign.app.pin.SavedCardIdentities(app)
+    val identityVault = md.moldsign.app.pin.IdentityVault(app)
+    val savedCardIdentities by lazy { md.moldsign.app.pin.SavedCardIdentities(app) }
     val nfc = nfcFactory(app)
-    val browserNfc = md.moldsign.app.nfc.NfcBrowserCoordinator(nfc, app)
+    val browserNfc = md.moldsign.app.nfc.NfcBrowserCoordinator(nfc, app).also { browser ->
+        // A browser service may start before MainActivity. Seed the same public selection.
+        if (!userDemoMode) browser.seed(savedCardIdentities.cards.value.firstOrNull {
+            it.sha1Hex == savedCardIdentities.defaultCardId.value
+        })
+    }
     val activity = ActivityLog(app, scope, if (userDemoMode) "demo-activity" else "activity")
     val signedFiles = SignedFileStore(app)
 
@@ -120,7 +126,8 @@ class AppContainer(
         signed = { document, computer ->
             activity.browser(document, ok = true, app.appString(R.string.computer_activity_signed, computer))
         },
-        wrongPin = { id -> scope.launch { pinVault.delete(id) } })
+        wrongPin = { id -> scope.launch { pinVault.delete(id) } },
+        rememberCard = { if (!isDemo) savedCardIdentities.save(it) })
 
     /** The activity came to the screen or left it: computers are served only in between. */
     fun setComputerSigningActive(active: Boolean) {
@@ -208,9 +215,15 @@ class AppContainer(
     }
 
     /** The cards a browser may sign with: every ready card whose certificate DER is known (not the demo cards). */
-    fun bridgeCards(): List<BridgeCard> = if (isDemo) emptyList() else if (browserNfc.enabled.value) browserNfc.cards() else _wallet.value.readyCards.mapNotNull { card ->
-        card.certificate?.takeIf { it.der != null }?.let { BridgeCard(card.readerId, it) }
-    }.distinctBy { it.certificate.sha1Hex }
+    fun bridgeCards(): List<BridgeCard> {
+        if (isDemo) return emptyList()
+        if (browserNfc.enabled.value) return browserNfc.cards()
+        val wallet = _wallet.value
+        val selected = wallet.selectedCard?.readerId
+        return wallet.readyCards.sortedByDescending { it.readerId == selected }.mapNotNull { card ->
+            card.certificate?.takeIf { it.der != null }?.let { BridgeCard(card.readerId, it) }
+        }.distinctBy { it.certificate.sha1Hex }
+    }
 
     /**
      * Debug demo mode only (`src/debug/.../DemoMode.kt`; release builds ship a no-op): stops following the USB

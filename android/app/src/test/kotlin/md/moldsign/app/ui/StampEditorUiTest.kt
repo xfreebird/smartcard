@@ -303,31 +303,31 @@ class StampEditorUiTest : AppUiTest() {
             clickTag("stamp.look")
             awaitTag("stamp.picture")
 
-            // Nothing was chosen before: the system's file picker opens, asking for SVG files.
+            // Nothing was chosen before: the system's file picker accepts all three supported image formats.
             clickTag("stamp.picture")
-            clickMenuItem(string(R.string.stamp_picture_file))
+            clickMenuItem(string(R.string.stamp_picture_choose))
             var request: Intent? = null
             until("the file picker") {
                 scenario.onActivity { request = shadowOf(it).peekNextStartedActivityForResult()?.intent }
                 request != null
             }
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, request!!.action)
-            assertArrayEquals(arrayOf("image/svg+xml"), request!!.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+            assertArrayEquals(arrayOf("image/svg+xml", "image/png", "image/jpeg"), request!!.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
             answerPicker(scenario, file("text.svg", "<svg><text>x</text></svg>".toByteArray()))
             until("the refusal") { showsTag("stamp.picture.refused") }
             assertTrue(shows(string(R.string.stamp_picture_invalid)))
-            assertFalse("the picture stays what it was", showsTag("stamp.picture.choose"))
+            assertFalse("the picture stays what it was", shows(string(R.string.stamp_picture_file)))
             drawAll()
 
             clickTag("stamp.picture")
-            clickMenuItem(string(R.string.stamp_picture_file))
+            clickMenuItem(string(R.string.stamp_picture_choose))
             until("the file picker again") {
                 var open = false
                 scenario.onActivity { open = shadowOf(it).peekNextStartedActivityForResult() != null }
                 open
             }
             answerPicker(scenario, file("logo.svg", svg))
-            until("the chosen file") { showsTag("stamp.picture.choose") }
+            until("the chosen file") { shows(string(R.string.stamp_picture_file)) }
             assertFalse(showsTag("stamp.picture.refused"))
             drawAll()
             clickTag("settings.close")

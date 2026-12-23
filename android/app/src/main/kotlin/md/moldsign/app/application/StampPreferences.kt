@@ -15,29 +15,55 @@ import java.io.File
 class StampPreferences(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("pdf-stamps", Context.MODE_PRIVATE)
 
-    /** The SVG file chosen last. App-private storage, not the preferences file: it can be 512 KiB. */
+    /** Preserve the original SVG path on upgrade. Only the latest custom picture is kept. */
     private val picture = File(context.applicationContext.filesDir, "stamp/picture.svg")
+
+    private val raster = File(context.applicationContext.filesDir, "stamp/picture.png")
 
     /** Written into every PDF signature made in the app, with or without a stamp. */
     var reason: PdfSignatureReason
         get() = PdfSignatureReason.fromStored(preferences.getString(REASON, null))
         set(value) = preferences.edit { putString(REASON, value.storedValue) }
 
-    /** The SVG file chosen last, kept so that the choice survives the next stamp. */
-    val pictureFile: ByteArray?
-        get() = runCatching { picture.takeIf { it.isFile && it.length() in 1..StampPicture.MAXIMUM_SIZE }?.readBytes() }.getOrNull()
+    private fun load(file: File): ByteArray? = runCatching {
+        file.takeIf { it.isFile && it.length() in 1..StampPicture.MAXIMUM_SIZE }?.readBytes()
+    }.getOrNull()
+
+    val pictureFile: ByteArray? get() = load(picture)
+    val customPicture: PdfStampEmblem?
+        get() = if (raster.exists()) load(raster)?.let(StampRaster::decode)
+            else pictureFile?.takeIf(PdfStampEmblem::canUse)?.let { PdfStampEmblem.Svg(it) }
+
+    fun removeCustomPicture(): Boolean {
+        if (raster.exists() && !raster.delete() || picture.exists() && !picture.delete()) return false
+        if (preferences.getString(EMBLEM, null) in setOf("svg", "raster")) emblem = PdfStampEmblem.CoatOfArms
+        return true
+    }
 
     var emblem: PdfStampEmblem
         get() = when (preferences.getString(EMBLEM, null)) {
             "none" -> PdfStampEmblem.None
-            "svg" -> pictureFile?.let { PdfStampEmblem.Svg(it) } ?: PdfStampEmblem.CoatOfArms
+            "svg", "raster" -> customPicture ?: PdfStampEmblem.CoatOfArms
             else -> PdfStampEmblem.CoatOfArms
         }
-        set(value) = when (value) {
-            PdfStampEmblem.CoatOfArms -> preferences.edit { putString(EMBLEM, "coat-of-arms") }
-            PdfStampEmblem.None -> preferences.edit { putString(EMBLEM, "none") }
-            // A file that cannot be kept leaves the earlier choice in place.
-            is PdfStampEmblem.Svg -> if (keep(value.bytes)) preferences.edit { putString(EMBLEM, "svg") } else Unit
+        set(value) {
+            val kind = when (value) {
+                PdfStampEmblem.CoatOfArms -> "coat-of-arms"
+                PdfStampEmblem.None -> "none"
+                is PdfStampEmblem.Svg -> {
+                    val svg = value.bytes
+                    if (!PdfStampEmblem.canUse(svg) || !keep(picture, svg)) return
+                    raster.delete()
+                    "svg"
+                }
+                is PdfStampEmblem.Raster -> {
+                    val normalized = runCatching { StampRaster.encode(value) }.getOrNull() ?: return
+                    if (!keep(raster, normalized)) return
+                    picture.delete()
+                    "raster"
+                }
+            }
+            preferences.edit { putString(EMBLEM, kind) }
         }
 
     /** The line "Signed with eSemnBun" at the bottom of the stamp. */
@@ -65,16 +91,16 @@ class StampPreferences(context: Context) {
         showsAppName = placement.showsAppName
     }
 
-    private fun keep(svg: ByteArray): Boolean = runCatching {
-        if (pictureFile?.contentEquals(svg) == true) return true
-        picture.parentFile?.mkdirs()
-        val fresh = File(picture.parentFile, picture.name + ".tmp")
-        fresh.writeBytes(svg)
-        if (!fresh.renameTo(picture)) {
-            picture.delete()
-            check(fresh.renameTo(picture))
+    private fun keep(file: File, bytes: ByteArray): Boolean = runCatching {
+        if (load(file)?.contentEquals(bytes) == true) return true
+        file.parentFile?.mkdirs()
+        val fresh = File.createTempFile("picture", ".tmp", file.parentFile)
+        try {
+            fresh.writeBytes(bytes)
+            fresh.renameTo(file)
+        } finally {
+            fresh.delete()
         }
-        true
     }.getOrDefault(false)
 
     private companion object {
@@ -84,26 +110,31 @@ class StampPreferences(context: Context) {
     }
 }
 
-/** An SVG file for the stamp's picture: 512 KiB at most, and only one the signing core can draw. */
+/** Bound reads by the actual format. A provider may not supply a size or a correct MIME type. */
 object StampPicture {
     const val MAXIMUM_SIZE = 512 * 1024
-    const val MIME_TYPE = "image/svg+xml"
+    val mimeTypes get() = arrayOf("image/svg+xml", "image/png", "image/jpeg")
 
-    /** The file's bytes, or null when it is too large, unreadable or not a picture the stamp can show. */
-    fun read(resolver: ContentResolver, uri: Uri): ByteArray? = try {
-        // The size is asked for before the file is read; a provider that does not say is read up to the limit.
+    fun read(resolver: ContentResolver, uri: Uri): PdfStampEmblem? = try {
         val declared = size(resolver, uri)
-        if (declared != null && declared > MAXIMUM_SIZE) null
+        if (declared != null && declared > StampRaster.MAX_INPUT) null
         else resolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(65536)
-            while (output.size() <= MAXIMUM_SIZE) {
-                val count = input.read(buffer)
+            var limit = MAXIMUM_SIZE
+            while (true) {
+                val count = input.read(buffer, 0, minOf(buffer.size, limit + 1 - output.size()))
                 if (count < 0) break
+                if (count == 0) return@use null
                 output.write(buffer, 0, count)
+                if (output.size() >= 8 && output.size() - count < 8 && StampRaster.recognizes(output.toByteArray()))
+                    limit = StampRaster.MAX_INPUT
+                if (output.size() > limit || declared != null && declared > limit && output.size() >= 8) return@use null
             }
-            output.toByteArray()
-        }?.takeIf { it.size <= MAXIMUM_SIZE && PdfStampEmblem.canUse(it) }
+            val bytes = output.toByteArray()
+            if (StampRaster.recognizes(bytes)) StampRaster.decode(bytes)
+            else if (PdfStampEmblem.canUse(bytes)) PdfStampEmblem.Svg(bytes) else null
+        }
     } catch (_: Exception) {
         null
     }

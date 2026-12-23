@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -114,7 +117,6 @@ import md.moldsign.app.ui.components.PinSheet
 import md.moldsign.app.ui.screens.ActivityScreen
 import md.moldsign.app.ui.screens.AboutContent
 import md.moldsign.app.ui.screens.BrowserScreen
-import md.moldsign.app.ui.screens.CardScreen
 import md.moldsign.app.ui.screens.SignScreen
 import md.moldsign.app.ui.screens.VerifyScreen
 import md.moldsign.app.ui.theme.Tokens
@@ -148,9 +150,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     md.moldsign.app.ui.features.GovernmentDisclosure(forceVisible = captureDialog == "disclosure")
     var confirmDemoEnable by remember { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf(if (captureDialog == "about") "about" else "settings") }
-    var cardDetails by remember { mutableStateOf(false) }
-    val nfcIdentity by vm.nfcIdentity.collectAsStateWithLifecycle()
-    if (cardDetails) md.moldsign.app.ui.screens.CardDetailsSheet(vm) { cardDetails = false }
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val navigationReady = backStack != null
@@ -161,7 +160,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     val items by vm.signItems.collectAsStateWithLifecycle()
     val verifiedDocuments by vm.verifiedDocuments.collectAsStateWithLifecycle()
     val verifyDocument by vm.verifyDoc.collectAsStateWithLifecycle()
-    val signingMethod by vm.signingMethod.collectAsStateWithLifecycle()
     val savedPinIds by vm.savedPinIds.collectAsStateWithLifecycle()
     val pendingPinSave by vm.pendingPinSave.collectAsStateWithLifecycle()
     val nfcPhase by vm.nfcPhase.collectAsStateWithLifecycle()
@@ -270,14 +268,19 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("app.window")) {
         val expanded = maxWidth >= 600.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
         val shortLandscape = maxHeight < 400.dp && maxWidth > maxHeight
-        val showsNfcChoice = signingMethod == MainViewModel.SigningMethod.NFC && (dest == Dest.Sign || dest == Dest.Settings)
+        val compactRail = maxHeight < 500.dp
         val navigationLabelWidth = maxWidth / Dest.entries.size - 4.dp
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                Column {
-                if (dest != Dest.Browser) TopAppBar(
+                // Saved cards supplies its own title. Reserve the system bar above
+                // the whole destination, including the optional demo banner.
+                val savedCards = dest == Dest.Settings && settingsPage == "pins"
+                // A short Sign window needs room for the card above the fixed document action.
+                val omitTitle = savedCards || (dest == Dest.Sign && shortLandscape)
+                Column(if (omitTitle) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier) {
+                if (dest != Dest.Browser && !omitTitle) TopAppBar(
                     // Home shows the public name (UX-12); the other destinations their own title.
                     title = { Text(stringResource(if (dest == Dest.Sign) R.string.app_name else dest.label),
                         modifier = Modifier.testTag("navigation.title"),
@@ -289,11 +292,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.clear_results),
                                     tint = MaterialTheme.colorScheme.error)
                             }
-                        }
-                        if (dest == Dest.Sign) IconButton(onClick = { cardDetails = true },
-                            enabled = (if (signingMethod == MainViewModel.SigningMethod.NFC) nfcIdentity else status.wallet.selectedCard?.certificate) != null,
-                            modifier = Modifier.testTag("sign.cardDetails")) {
-                            Icon(Icons.Outlined.Info, stringResource(R.string.card_details_title))
                         }
                         if (dest == Dest.Activity) Box {
                             IconButton(onClick = { toolsOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.action_more)) }
@@ -332,17 +330,17 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (expanded && !shortLandscape) {
                     NavigationRail(
-                        modifier = Modifier.fillMaxHeight().width(96.dp)
-                            .verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxHeight().width(if (compactRail) 80.dp else 96.dp)
+                            .verticalScroll(rememberScrollState()).padding(vertical = if (compactRail) 0.dp else 12.dp),
                         windowInsets = WindowInsets(0, 0, 0, 0),
                     ) {
                         Dest.entries.forEach { d ->
                             NavigationRailItem(
-                                modifier = Modifier.testTag("nav.${d.route}"),
+                                modifier = Modifier.testTag("nav.${d.route}").then(if (compactRail) Modifier.height(48.dp) else Modifier),
                                 selected = dest == d,
                                 onClick = { nav.go(d) },
                                 icon = { Icon(d.icon, contentDescription = stringResource(d.label)) },
-                                label = { Text(stringResource(d.label)) },
+                                label = if (compactRail) null else { { Text(stringResource(d.label)) } },
                             )
                         }
                     }
@@ -350,7 +348,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                 // Scaffold insets are consumed once around the rail and destination, never once per pane.
                 NavHost(nav, startDestination = Dest.Sign.route, modifier = Modifier.weight(1f).fillMaxHeight()) {
                     composable(Dest.Sign.route) {
-                        SignScreen(vm, PaddingValues(0.dp), onOpenCard = { nav.go(Dest.Settings) }, onOpenDocuments = { nav.go(Dest.Activity) }, expanded = expanded)
+                        SignScreen(vm, PaddingValues(0.dp), onOpenCard = { settingsPage = "pins"; nav.go(Dest.Settings) }, onOpenDocuments = { nav.go(Dest.Activity) }, expanded = expanded)
                     }
                     composable(Dest.Verify.route) { VerifyScreen(vm, PaddingValues(0.dp)) }
                     composable(Dest.Activity.route) { ActivityScreen(vm, PaddingValues(0.dp), onVerify = { uri -> nav.go(Dest.Verify); vm.pickForVerify(uri) }) }
@@ -400,6 +398,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     }
     // A computer's connection code was scanned, here or with the phone's camera (PS-09).
     md.moldsign.app.ui.screens.ComputerPairingSheet(vm.phoneSigner)
+    md.moldsign.app.ui.screens.ComputerPreviewSheet(vm)
     pendingPinSave?.let { candidate ->
         LaunchedEffect(candidate) {
             (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.savePin(it, candidate) }

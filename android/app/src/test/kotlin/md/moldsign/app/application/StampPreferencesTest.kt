@@ -2,6 +2,7 @@ package md.moldsign.app.application
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import md.moldsign.core.PdfSignatureReason
@@ -17,6 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /** The remembered reason and look of a stamp, and the check of a picture file before it is kept. */
@@ -115,9 +118,9 @@ class StampPreferencesTest {
     @Test fun aWebsiteBatchSignsEachPageAtItsOwnPlaceAndAsksAgainForAShorterDocument() {
         val topLeft = md.moldsign.core.PdfStampRect(0.05, 0.05, 0.3, 0.1)
         val bottomRight = md.moldsign.core.PdfStampRect(0.65, 0.85, 0.3, 0.1)
-        // The two places on a page of 600 × 800 points, as a signed file names them.
-        val topLeftRect = "30.00000 680.00000 210.00000 760.00000"
-        val bottomRightRect = "390.00000 40.00000 570.00000 120.00000"
+        // On a 600 × 800 page the editor preserves the 240:96 artwork ratio, so each stamp is 180 × 72.
+        val topLeftRect = "30.00000 688.00000 210.00000 760.00000"
+        val bottomRightRect = "390.00000 48.00000 570.00000 120.00000"
         val portal = "https://msign.gov.md"
         val eid = md.moldsign.core.TestEidCard("TEST SEMNATAR")
         val identity = md.moldsign.core.CertificateSummary.parse(eid.certificate)
@@ -275,7 +278,7 @@ class StampPreferencesTest {
 
     @Test fun aPictureFileIsCheckedBeforeItIsUsed() {
         val resolver = app.contentResolver
-        assertArrayEquals(svg, StampPicture.read(resolver, file("arms.svg", svg)))
+        assertEquals(PdfStampEmblem.Svg(svg), StampPicture.read(resolver, file("arms.svg", svg)))
         assertNull("text is not drawn", StampPicture.read(resolver, file("text.svg", "<svg><text>x</text></svg>".toByteArray())))
         assertNull("not an SVG file", StampPicture.read(resolver, file("photo.svg", byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47))))
         assertNull("no file", StampPicture.read(resolver, Uri.fromFile(File(app.cacheDir, "missing.svg"))))
@@ -286,7 +289,38 @@ class StampPreferencesTest {
         assertEquals(StampPicture.MAXIMUM_SIZE + 1, large.size)
         assertNull(StampPicture.read(resolver, file("large.svg", large)))
         val atLimit = svg.copyOfRange(0, svg.size - 6) + padding.copyOf(padding.size - 1) + "</svg>".toByteArray()
-        assertEquals(StampPicture.MAXIMUM_SIZE, StampPicture.read(resolver, file("limit.svg", atLimit))?.size)
+        assertEquals(PdfStampEmblem.Svg(atLimit), StampPicture.read(resolver, file("limit.svg", atLimit)))
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun pngAndJpegBecomeBoundedCustomImagesAndCanBeRemoved() {
+        val preferences = StampPreferences(app)
+        preferences.emblem = PdfStampEmblem.Svg(svg)
+        val bitmap = Bitmap.createBitmap(1200, 600, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(0x80FF0000.toInt())
+        for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG)) {
+            val encoded = ByteArrayOutputStream()
+            assertTrue(bitmap.compress(format, 90, encoded))
+            val original = encoded.toByteArray()
+            val image = StampPicture.read(app.contentResolver, file("image", original)) as PdfStampEmblem.Raster
+            assertEquals(300, image.width)
+            assertEquals(150, image.height)
+            if (format == Bitmap.CompressFormat.PNG) assertEquals(0x80FF0000.toInt(), image.pixels.first())
+            preferences.emblem = image
+            assertNull(preferences.pictureFile)
+            assertEquals(image, StampPreferences(app).requestStamp().emblem)
+            val stored = File(app.filesDir, "stamp/picture.png").readBytes()
+            assertArrayEquals("89504E470D0A1A0A".decodeHex(), stored.copyOf(8))
+            assertTrue(stored.size <= StampPicture.MAXIMUM_SIZE)
+            assertNull(StampRaster.decode(original.copyOf(original.size - 1)))
+            assertNull(StampRaster.decode(stored.also { it[17] = (it[17].toInt() xor 1).toByte() }))
+            preferences.emblem = PdfStampEmblem.None
+            assertEquals(image, StampPreferences(app).customPicture)
+        }
+        preferences.emblem = requireNotNull(preferences.customPicture)
+        assertTrue(preferences.removeCustomPicture())
+        assertNull(StampPreferences(app).customPicture)
+        assertEquals(PdfStampEmblem.CoatOfArms, StampPreferences(app).emblem)
     }
 
     @Test fun aProviderThatHidesTheSizeIsReadOnlyUpToTheLimit() {

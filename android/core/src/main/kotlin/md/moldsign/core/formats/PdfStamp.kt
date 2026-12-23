@@ -90,6 +90,21 @@ sealed class PdfStampEmblem {
         override fun toString(): String = "Svg(${data.size} bytes)"
     }
 
+    /** Straight sRGB ARGB pixels after platform decoding, scaling and orientation correction. */
+    class Raster(val width: Int, val height: Int, pixels: IntArray) : PdfStampEmblem() {
+        init {
+            require(width in 1..MAX_SIDE && height in 1..MAX_SIDE && pixels.size == width * height)
+        }
+        private val data = pixels.copyOf()
+        val pixels: IntArray get() = data.copyOf()
+        override fun equals(other: Any?): Boolean = other is Raster && width == other.width &&
+            height == other.height && data.contentEquals(other.data)
+        override fun hashCode(): Int = 31 * (width * 31 + height) + data.contentHashCode()
+        override fun toString() = "Raster(${width}x$height)"
+
+        companion object { const val MAX_SIDE = 300 }
+    }
+
     companion object {
         /** True when [svg] can be drawn on the stamp. Apps check a file with this before they keep it. */
         fun canUse(svg: ByteArray): Boolean = try {
@@ -190,12 +205,27 @@ data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, v
      * Pages whose stamp stands somewhere else than the shared place (zero-based page: its own place). Empty: the
      * same place on every stamped page.
      */
-    val pagePlaces: Map<Int, PdfStampRect> = emptyMap()) {
+    val pagePlaces: Map<Int, PdfStampRect> = emptyMap(),
+    /** Editors keep the artwork proportional on mixed page sizes. Explicit rectangles stay exact by default. */
+    val preservesArtworkAspectRatio: Boolean = false) {
     /** The place shared by every page that has none of its own. */
     val place: PdfStampRect get() = PdfStampRect(x, y, width, height)
 
     /** Where the stamp stands on [page]. */
     fun placeOn(page: Int): PdfStampRect = pagePlaces[page] ?: place
+
+    /** Resolve the height on each displayed page without changing the shared placement. */
+    fun placeOn(page: Int, displayedSize: PdfPageSize): PdfStampRect {
+        val rect = placeOn(page)
+        if (!preservesArtworkAspectRatio || !rect.fitsThePage || displayedSize.width <= 0 || displayedSize.height <= 0) return rect
+        val height = PdfStampDocument.height(rect.width, displayedSize)
+        if (!height.isFinite() || height <= 0) return rect
+        // A round trip through page points can shift a normalized height by one ULP.
+        // Keep an already fitted rectangle stable across repeated drags and reopening.
+        if (kotlin.math.abs(height - rect.height) <= Math.ulp(rect.height)) return rect
+        val width = if (height > 1) rect.width / height else rect.width
+        return rect.copy(width = width, height = minOf(1.0, height)).moved(rect.x, rect.y)
+    }
 
     /** The stamp of [page] put at [rect]. Every other page keeps its place. */
     fun placing(rect: PdfStampRect, page: Int): PdfStampPlacement = copy(pagePlaces = pagePlaces + (page to rect))
@@ -281,11 +311,7 @@ object PdfStampDocument {
     /** The size of each page, or null when the document cannot receive a stamp (see [StampPdf.pages]). */
     fun pageSizes(data: ByteArray): List<PdfPageSize>? = try {
         val document = PdfStructure(data)
-        StampPdf.pages(document, document.catalog()).map { page ->
-            val width = page.box[2] - page.box[0]
-            val height = page.box[3] - page.box[1]
-            if (page.rotation % 180 == 0) PdfPageSize(width, height) else PdfPageSize(height, width)
-        }
+        StampPdf.pages(document, document.catalog()).map { it.displayedSize }
     } catch (error: Exception) {
         null
     } catch (error: OutOfMemoryError) {
@@ -330,7 +356,14 @@ internal object StampText {
  * multiple of 90 degrees and user units fail closed.
  */
 internal object StampPdf {
-    class Page(val number: Long, val dict: PdfDict, val box: List<Double>, val rotation: Int)
+    class Page(val number: Long, val dict: PdfDict, val box: List<Double>, val rotation: Int) {
+        val displayedSize: PdfPageSize
+            get() {
+                val width = box[2] - box[0]
+                val height = box[3] - box[1]
+                return if (rotation % 180 == 0) PdfPageSize(width, height) else PdfPageSize(height, width)
+            }
+    }
 
     fun fail(): CardError = CardError.Format("This PDF cannot be stamped safely (unsupported page structure)")
 
@@ -419,9 +452,9 @@ internal object StampPdf {
         return if ((n < 0 || (n == 0.0 && 1 / n < 0)) && !text.startsWith("-")) "-$text" else text
     }
 
-    fun stream(data: ByteArray, extra: String = ""): String {
+    fun stream(data: ByteArray, extra: String = "", filter: String = "/ASCIIHexDecode"): String {
         val hex = data.toHex() + ">"
-        return "<< /Length ${hex.length} /Filter /ASCIIHexDecode $extra >>\nstream\n$hex\nendstream"
+        return "<< /Length ${hex.length} /Filter $filter $extra >>\nstream\n$hex\nendstream"
     }
 
     /** The stamp is drawn in a box of 240 x 96 units. With an emblem the text keeps to the left of it. */
@@ -439,6 +472,8 @@ internal object StampPdf {
     /** [allocate] hands out object numbers: the signer's update, or the preview's own count. */
     fun artwork(placement: PdfStampPlacement, reason: String, holder: String, date: ZonedDateTime, allocate: () -> Long): Artwork {
         val emblem = SvgEmblem.form(placement.emblem)
+        val raster = placement.emblem as? PdfStampEmblem.Raster
+        val plain = emblem == null && raster == null
         val metrics = HashMap<Int, Pair<Int, Int>>()
         for (row in resource("metrics.txt").toString(Charsets.UTF_8).split('\n')) {
             val values = row.split(' ').mapNotNull { it.toIntOrNull() }
@@ -446,9 +481,9 @@ internal object StampPdf {
         }
         val lines = placement.language.lines(holder, date, reason, placement.showsAppName)
         // Widths in thousandths of a unit at size 1: the room each line has.
-        val roomLine = if (emblem == null) 228000.0 else 168000.0
-        val roomBoxed = if (emblem == null) 164000.0 else 158000.0
-        val roomBox = if (emblem == null) 174.0 else 168.0
+        val roomLine = if (plain) 228000.0 else 168000.0
+        val roomBoxed = if (plain) 164000.0 else 158000.0
+        val roomBox = if (plain) 174.0 else 168.0
         val used = sortedMapOf<Int, Pair<Int, Int>>()
         val content = StringBuilder("q 0.65 G 0.5 w 0.5 10 ${num(roomBox)} 21 re S 0 g\n")
         lines.forEachIndexed { index, line ->
@@ -467,14 +502,23 @@ internal object StampPdf {
         repeat(4) { allocate() }
         var resources = "/Font << /F $base 0 R >>"
         val emblemChunks = ArrayList<Pair<Long, String>>()
-        if (emblem != null) {
+        if (!plain) {
             val picture = allocate()
-            val scale = minOf(EMBLEM_WIDTH / emblem.width, EMBLEM_HEIGHT / emblem.height)
-            val x = EMBLEM_X + (EMBLEM_WIDTH - emblem.width * scale) / 2
-            val y = EMBLEM_Y + (EMBLEM_HEIGHT - emblem.height * scale) / 2
-            content.append("q ${num(scale)} 0 0 ${num(scale)} ${num(x)} ${num(y)} cm /E Do Q\n")
+            val width = emblem?.width ?: requireNotNull(raster).width.toDouble()
+            val height = emblem?.height ?: requireNotNull(raster).height.toDouble()
+            val scale = minOf(EMBLEM_WIDTH / width, EMBLEM_HEIGHT / height)
+            val x = EMBLEM_X + (EMBLEM_WIDTH - width * scale) / 2
+            val y = EMBLEM_Y + (EMBLEM_HEIGHT - height * scale) / 2
+            // Image XObjects occupy the unit square. Form XObjects retain their own coordinates.
+            val sx = if (raster != null) width * scale else scale
+            val sy = if (raster != null) height * scale else scale
+            content.append("q ${num(sx)} 0 0 ${num(sy)} ${num(x)} ${num(y)} cm /E Do Q\n")
             resources += " /XObject << /E $picture 0 R >>"
-            emblemChunks += picture to "<< /Type /XObject /Subtype /Form /BBox [0 0 ${num(emblem.width)} ${num(emblem.height)}] /Length ${emblem.content.length} >>\nstream\n${emblem.content}\nendstream"
+            if (emblem != null) {
+                emblemChunks += picture to "<< /Type /XObject /Subtype /Form /BBox [0 0 ${num(emblem.width)} ${num(emblem.height)}] /Length ${emblem.content.length} >>\nstream\n${emblem.content}\nendstream"
+            } else {
+                emblemChunks += requireNotNull(raster).objects(picture, allocate)
+            }
         }
         content.append("Q")
         val mappings = used.entries.map { (gid, value) -> "<${String.format(Locale.ROOT, "%04X", gid)}> <${String(Character.toChars(value.first)).toByteArray(Charsets.UTF_16BE).toHex()}>" }
@@ -545,7 +589,7 @@ internal object StampPdf {
         var destination = ""
         for (index in chosen) {
             val page = pages[index]
-            val place = placement.placeOn(index)
+            val place = placement.placeOn(index, page.displayedSize)
             val widget = update.allocate()
             val ap = update.allocate()
             val isPrimary = page.number == primary.number

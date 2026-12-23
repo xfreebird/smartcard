@@ -50,6 +50,34 @@ class DemoIsolationTest : AppUiTest() {
         }
     }
 
+    @Test fun builtInDemoCanInspectFictionalCardsWithoutReadingOrSavingCredentials() {
+        assertTrue(app.changeDemoMode(true))
+        launch(capture = false).use { scenario ->
+            val model = viewModel(scenario)
+            md.moldsign.app.testing.awaitReadyCard(app.container)
+            navigate("settings")
+            assertTrue(shows(string(R.string.demo_mode_description)))
+            clickTag("card.savedPins")
+            awaitTag("saved_card_${"1".repeat(40)}")
+            clickTag("saved_card_${"1".repeat(40)}")
+            awaitText("T00000001")
+            assertTrue(shows(string(R.string.demo_banner)))
+            assertFalse(showsTag("saved_card_remove"))
+            assertFalse(showsTag("identity.save"))
+            assertTrue(model.savedDetailIds.value.isEmpty())
+            assertTrue(model.unlockedDetails.value.isEmpty())
+            assertTrue(model.savedPinIds.value.isEmpty())
+            clickTag("demo.identity.close")
+        }
+        assertTrue(app.changeDemoMode(false))
+        launch(capture = false).use {
+            navigate("settings")
+            clickTag("card.savedPins")
+            assertFalse(showsTag("saved_card_${"1".repeat(40)}"))
+            assertNoDemoText("real saved cards")
+        }
+    }
+
     @Test fun demoModeLabelsEveryDestinationAndItsOutputs() {
         assertTrue(app.changeDemoMode(true))
         launch(capture = false).use { scenario ->

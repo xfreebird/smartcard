@@ -280,5 +280,9 @@ class CardSigningService(
 
         /** Process-wide: UI and bridge requests queue behind it (MAC-11 equivalent). */
         private val CARD_LOCK = ReentrantLock()
+
+        /** Share the same reader lock with optional, PIN-free document reads. */
+        fun <T> withReaderSession(transports: TransportProvider, reader: String, block: (ApduTransport) -> T): T =
+            CARD_LOCK.withLock { transports.open(reader).use(block) }
     }
 }

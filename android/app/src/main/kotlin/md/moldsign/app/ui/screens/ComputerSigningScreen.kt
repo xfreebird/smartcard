@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -36,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +62,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
 import md.moldsign.app.R
+import md.moldsign.app.hostActivity
 import md.moldsign.app.phonesigner.PhoneSignerAvailability
 import md.moldsign.app.phonesigner.PhoneSignerBluetoothAccess
 import md.moldsign.app.phonesigner.PhoneSignerPhone
@@ -172,6 +178,49 @@ fun ComputerSigningScreen(vm: MainViewModel) {
             },
             dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.action_cancel)) } })
     }
+}
+
+/** An explicit, single-use decision before a fresh device unlock, independent of signature approval. */
+@Composable
+fun ComputerPreviewSheet(vm: MainViewModel) {
+    val phone = vm.phoneSigner
+    val request = phone.preview.collectAsStateWithLifecycle().value ?: return
+    val activity = LocalContext.current.hostActivity() as? FragmentActivity
+    var unlocking by remember(request) { mutableStateOf(false) }
+    val decline = { phone.answerPreview(request, null) }
+    DisposableEffect(request) { onDispose { decline() } }
+    if (unlocking || activity == null) {
+        LaunchedEffect(request) {
+            if (phone.preview.value !== request || request.decision.isCompleted) return@LaunchedEffect
+            val payload = try {
+                activity?.let { vm.unlockComputerPreview(it, request.certificate) }
+            } catch (cancelled: CancellationException) {
+                decline()
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            phone.answerPreview(request, payload)
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = decline,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        modifier = Modifier.testTag("computer.preview"),
+        icon = { Icon(Icons.Outlined.Computer, null) },
+        title = { Text(stringResource(R.string.computer_preview_title), textAlign = TextAlign.Center) },
+        text = {
+            Text(stringResource(R.string.computer_preview_body, request.computer),
+                modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            Button(onClick = { unlocking = true }, modifier = Modifier.testTag("computer.preview.share")) {
+                Text(stringResource(R.string.computer_preview_share))
+            }
+        },
+        dismissButton = { TextButton(onClick = decline) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

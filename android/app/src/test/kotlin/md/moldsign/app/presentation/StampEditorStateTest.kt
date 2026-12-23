@@ -1,5 +1,6 @@
 package md.moldsign.app.presentation
 
+import md.moldsign.core.PdfPageSize
 import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampEmblem
 import md.moldsign.core.PdfStampLanguage
@@ -20,7 +21,7 @@ class StampEditorStateTest {
     @Test fun aNewStampStartsFromTheRememberedLook() {
         val remembered = PdfStampPlacement(reason = PdfSignatureReason.Approved, emblem = PdfStampEmblem.None, showsAppName = false)
         val state = StampEditorState.start(null, PdfStampLanguage.RU) { remembered }
-        assertEquals(remembered.copy(language = PdfStampLanguage.RU), state.placement)
+        assertEquals(remembered.copy(language = PdfStampLanguage.RU, preservesArtworkAspectRatio = true), state.placement)
         assertEquals(StampEditorState.Mode.OnePage, state.mode)
         assertEquals("", state.pagesText)
     }
@@ -120,7 +121,7 @@ class StampEditorStateTest {
     @Test fun aStampMadeOnThisDocumentOpensAsItIs() {
         val own = PdfStampPlacement(page = 4, otherPages = listOf(5, 6)).copy(documentSHA256 = "aa")
         val state = StampEditorState.start(own, PdfStampLanguage.RO) { error("unused") }.loaded(9, "aa")
-        assertEquals("only the language of the app is put on it", own.copy(language = PdfStampLanguage.RO), state.placement)
+        assertEquals(own.copy(language = PdfStampLanguage.RO, preservesArtworkAspectRatio = true), state.placement)
         assertEquals("5-7", state.pagesText)
         assertEquals(9, state.pageCount)
         // A new stamp: nothing to fit, bound to the document that was read.
@@ -176,6 +177,25 @@ class StampEditorStateTest {
 
     private fun opened(stamp: PdfStampPlacement?, pages: Int, document: String = "aa") =
         StampEditorState.start(stamp, PdfStampLanguage.RO) { middle }.loaded(pages, document)
+
+    @Test fun mixedPagesMoveAndResizeFromTheDisplayedRectangle() {
+        val portrait = PdfPageSize(600.0, 800.0)
+        val landscape = PdfPageSize(800.0, 600.0)
+        var state = opened(null, pages = 2).select(StampEditorState.Mode.AllPages).withSamePlace(false)
+        val first = state.place(0, portrait)
+        assertEquals(.09, first.height, 1e-9)
+        assertEquals(.16, state.place(1, landscape).height, 1e-9)
+        state = state.editPlace(1, landscape) { moved(.2, .95) }
+        assertEquals(.84, state.place(1, landscape).y, 1e-9)
+        state = state.editPlace(1, landscape) { resized(0, -.1, 0.0) }
+        val saved = requireNotNull(state.result())
+        assertTrue(saved.preservesArtworkAspectRatio)
+        assertEquals(first, saved.placeOn(0, portrait))
+        val resized = saved.placeOn(1, landscape)
+        assertEquals(.4, resized.width, 1e-9)
+        assertEquals(128.0, resized.height * 600, 1e-9)
+        assertEquals(1.0, resized.y + resized.height, 1e-9)
+    }
 
     /** "Same place on every page" is asked only while there is more than one page to place. */
     @Test fun theSwitchIsThereWhileTheStampIsOnSeveralPages() {
@@ -355,7 +375,7 @@ class StampEditorStateTest {
         assertEquals("1, 3", state.pagesText)
         assertEquals(topLeft, state.place(0))
         assertEquals(bottomRight, state.place(2))
-        assertEquals(copied.copy(documentSHA256 = "aa"), state.result())
+        assertEquals(copied.copy(documentSHA256 = "aa", preservesArtworkAspectRatio = true), state.result())
 
         // Two pages: page 1 alone, where it stood. One place, nothing to switch.
         state = opened(copied, pages = 2)
@@ -384,7 +404,7 @@ class StampEditorStateTest {
         assertEquals(mapOf(0 to topLeft), state.result()!!.pagePlaces)
 
         // A stamp made on this very document opens as it is.
-        val own = copied.copy(documentSHA256 = "aa")
+        val own = copied.copy(documentSHA256 = "aa", preservesArtworkAspectRatio = true)
         state = opened(own, pages = 3)
         assertEquals(own, state.placement)
         assertFalse(state.samePlace)

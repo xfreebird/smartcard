@@ -1,6 +1,8 @@
 package md.moldsign.app.ui.features
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,8 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import md.moldsign.app.presentation.MainViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,46 +74,70 @@ fun SignatureReasonPicker(reason: PdfSignatureReason, enabled: Boolean = true, o
     )
 }
 
-/** The coat of arms, nothing, or an SVG file of the person's own. */
+/** The same file and single-photo pickers serve Settings and the per-document stamp editor. */
 @Composable
-fun StampPicturePicker(emblem: PdfStampEmblem, preferences: StampPreferences, onChange: (PdfStampEmblem) -> Unit) {
+fun StampPicturePicker(
+    emblem: PdfStampEmblem,
+    preferences: StampPreferences,
+    enabled: Boolean = true,
+    inSettings: Boolean = false,
+    onChange: (PdfStampEmblem) -> Unit,
+) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var refused by rememberSaveable { mutableStateOf(false) }
-    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            // Size first, then the bytes, then the core's own check: off the main thread.
-            val svg = withContext(Dispatchers.IO) { StampPicture.read(resolver, uri) }
-            refused = svg == null
-            if (svg != null) onChange(PdfStampEmblem.Svg(svg))
+    var loading by remember { mutableStateOf(false) }
+    var saved by remember(preferences) { mutableStateOf<PdfStampEmblem?>(null) }
+    LaunchedEffect(preferences, emblem) {
+        saved = withContext(Dispatchers.IO) { preferences.customPicture }
+    }
+    fun importPicture(uri: Uri?) {
+        if (uri == null) return
+        loading = true
+        scope.launch {
+            val selected = withContext(Dispatchers.IO) { StampPicture.read(resolver, uri) }
+            refused = selected == null
+            if (selected != null) onChange(selected)
+            loading = false
         }
     }
-    val choose = { chooser.launch(arrayOf(StampPicture.MIME_TYPE)) }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::importPicture)
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), ::importPicture)
+    val custom = emblem is PdfStampEmblem.Svg || emblem is PdfStampEmblem.Raster
+    val choices = mutableListOf(
+        "arms" to stringResource(R.string.stamp_picture_arms),
+        "none" to stringResource(R.string.stamp_picture_none),
+    )
+    if (custom || saved != null) choices += "custom" to stringResource(R.string.stamp_picture_file)
+    choices += "file" to stringResource(R.string.stamp_picture_choose)
+    choices += "photo" to stringResource(R.string.stamp_picture_photo)
+    if (inSettings && saved != null) choices += "remove" to stringResource(R.string.stamp_picture_remove)
     PreferenceChoice(
         title = stringResource(R.string.stamp_picture),
-        value = when (emblem) {
-            PdfStampEmblem.CoatOfArms -> "arms"
-            PdfStampEmblem.None -> "none"
-            is PdfStampEmblem.Svg -> "svg"
-        },
-        choices = listOf("arms" to stringResource(R.string.stamp_picture_arms), "none" to stringResource(R.string.stamp_picture_none),
-            "svg" to stringResource(R.string.stamp_picture_file)),
-        enabled = true,
+        value = if (custom) "custom" else if (emblem == PdfStampEmblem.None) "none" else "arms",
+        choices = choices,
+        enabled = enabled && !loading,
         modifier = Modifier.testTag("stamp.picture"),
     ) { kind ->
         refused = false
         when (kind) {
             "none" -> onChange(PdfStampEmblem.None)
-            // The file chosen last comes back without asking; the first time, the system's file picker opens.
-            "svg" -> scope.launch {
-                val saved = withContext(Dispatchers.IO) { preferences.pictureFile?.takeIf(PdfStampEmblem::canUse) }
-                if (saved != null) onChange(PdfStampEmblem.Svg(saved)) else choose()
+            "custom" -> saved?.let(onChange)
+            "file" -> files.launch(StampPicture.mimeTypes)
+            "photo" -> photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            "remove" -> {
+                loading = true
+                scope.launch {
+                    refused = !withContext(Dispatchers.IO) { preferences.removeCustomPicture() }
+                    if (!refused) {
+                        saved = null
+                        if (custom) onChange(PdfStampEmblem.CoatOfArms)
+                    }
+                    loading = false
+                }
             }
             else -> onChange(PdfStampEmblem.CoatOfArms)
         }
-    }
-    if (emblem is PdfStampEmblem.Svg) TextButton(onClick = choose, modifier = Modifier.padding(horizontal = 8.dp).testTag("stamp.picture.choose")) {
-        Text(stringResource(R.string.stamp_picture_choose))
     }
     if (refused) Text(stringResource(R.string.stamp_picture_invalid), color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodySmall,
@@ -118,10 +146,43 @@ fun StampPicturePicker(emblem: PdfStampEmblem, preferences: StampPreferences, on
 
 /** The line "Signed with eSemnBun" at the bottom of the stamp. */
 @Composable
-fun StampAppLineSwitch(shown: Boolean, onChange: (Boolean) -> Unit) {
+fun StampAppLineSwitch(shown: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(stringResource(R.string.stamp_app_line)) },
-        trailingContent = { Switch(checked = shown, onCheckedChange = onChange, modifier = Modifier.testTag("stamp.appLine")) },
+        trailingContent = { Switch(enabled = enabled, checked = shown, onCheckedChange = onChange, modifier = Modifier.testTag("stamp.appLine")) },
     )
+}
+
+
+/** Use the same preferences as the editor and website requests. Image validation touches disk. */
+@Composable
+fun StampImageSettings(vm: MainViewModel, enabled: Boolean) {
+    val preferences = vm.stampPreferences
+    val scope = rememberCoroutineScope()
+    var emblem by remember(preferences) { mutableStateOf<PdfStampEmblem?>(null) }
+    var showLine by remember(preferences) { mutableStateOf(preferences.showsAppName) }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(preferences) {
+        emblem = withContext(Dispatchers.IO) { preferences.emblem }
+    }
+    StampPicturePicker(emblem ?: PdfStampEmblem.CoatOfArms, preferences, enabled && !saving && emblem != null, inSettings = true) { selected ->
+        saving = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                preferences.emblem = selected
+                preferences.emblem
+            }
+            emblem = saved
+            failed = saved != selected
+            saving = false
+        }
+    }
+    if (failed) Text(stringResource(R.string.stamp_picture_invalid), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 16.dp))
+    StampAppLineSwitch(showLine, enabled) { checked ->
+        preferences.showsAppName = checked
+        showLine = checked
+    }
 }

@@ -3,6 +3,7 @@ package md.moldsign.app.ui.screens
 import md.moldsign.app.hostActivity
 import md.moldsign.app.ui.components.signatureLabels
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -183,7 +184,7 @@ fun ActivityScreen(vm: MainViewModel, padding: PaddingValues, onVerify: (Uri) ->
     detailsEntry?.let { entry ->
         if (entry.protectionOperation != null) ProtectedDocumentDetails(entry, onDismiss = { detailsEntry = null }, onDecrypt = {
             detailsEntry = null; protectionSource = it; decryptSource = true; protecting = true
-        }) else SavedDocumentDetails(vm, entry, onDismiss = { detailsEntry = null })
+        }) else entry.documentUri?.let { SavedDocumentDetails(vm, entry.title, it) { detailsEntry = null } }
     }
     if (confirm) {
         AlertDialog(
@@ -225,6 +226,7 @@ private fun ActivityRow(e: ActivityEntry, onDetails: (ActivityEntry) -> Unit, on
     val rowModifier = if (e.documentUri != null) Modifier.clickable(onClickLabel = stringResource(R.string.saved_details)) { onDetails(e) } else Modifier
     val actions: @Composable () -> Unit = {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (uri != null && e.signedOutput && e.ok && e.protectionOperation == null) SignaturesButton { onDetails(e) }
         if (onDelete != null && uri != null) DocumentShareButton(uri, e.title)
         if (onDelete != null || uri != null) {
             Box {
@@ -294,14 +296,22 @@ private fun ProtectedDocumentDetails(entry: ActivityEntry, onDismiss: () -> Unit
 
 /** Current verification details, not the historic signing outcome. Does not mutate the Verify tab. */
 @Composable
-private fun SavedDocumentDetails(vm: MainViewModel, entry: ActivityEntry, onDismiss: () -> Unit) {
+internal fun SignaturesButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("documents.signatures")) {
+        Icon(Icons.Outlined.Verified, contentDescription = stringResource(R.string.signed_view_signatures),
+            tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+internal fun SavedDocumentDetails(vm: MainViewModel, title: String, documentUri: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val unavailableMessage by rememberUpdatedState(stringResource(R.string.saved_unavailable))
-    var detached by remember(entry.id) { mutableStateOf<List<Uri>>(emptyList()) }
-    var originalSelection by remember(entry.id) { mutableIntStateOf(0) }
-    var outcome by remember(entry.id) { mutableStateOf<VerifyOutcome?>(null) }
-    var error by remember(entry.id) { mutableStateOf<String?>(null) }
-    var loading by remember(entry.id) { mutableStateOf(true) }
+    var detached by remember(documentUri) { mutableStateOf<List<Uri>>(emptyList()) }
+    var originalSelection by remember(documentUri) { mutableIntStateOf(0) }
+    var outcome by remember(documentUri) { mutableStateOf<VerifyOutcome?>(null) }
+    var error by remember(documentUri) { mutableStateOf<String?>(null) }
+    var loading by remember(documentUri) { mutableStateOf(true) }
     val attach = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val next = (detached.filterNot { it in uris } + uris).distinct()
         if (uris.isNotEmpty()) {
@@ -313,13 +323,13 @@ private fun SavedDocumentDetails(vm: MainViewModel, entry: ActivityEntry, onDism
             originalSelection++
         }
     }
-    LaunchedEffect(entry.id, detached, originalSelection) {
+    LaunchedEffect(documentUri, detached, originalSelection) {
         loading = true
         outcome = null
         error = null
         val companions = detached
         try {
-            val checked = vm.inspectSavedDocument(requireNotNull(entry.documentUri).toUri(), companions)
+            val checked = vm.inspectSavedDocument(documentUri.toUri(), companions)
             if (detached == companions) outcome = checked
         } catch (e: CancellationException) {
             throw e
@@ -350,7 +360,7 @@ private fun SavedDocumentDetails(vm: MainViewModel, entry: ActivityEntry, onDism
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(Tokens.S4),
                     verticalArrangement = Arrangement.spacedBy(Tokens.S3),
                 ) {
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                    Text(title, style = MaterialTheme.typography.titleMedium)
                     if (loading) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.S3)) {
                             CircularProgressIndicator(Modifier.size(24.dp))
@@ -366,11 +376,11 @@ private fun SavedDocumentDetails(vm: MainViewModel, entry: ActivityEntry, onDism
                         result.reports.forEach { SignatureCard(it) }
                     }
                 }
-                val uri = entry.documentUri?.toUri()
-                if (outcome != null && uri?.scheme == "content") {
+                val uri = documentUri.toUri()
+                if (outcome != null && uri.scheme == "content") {
                     HorizontalDivider()
                     Box(Modifier.padding(horizontal = Tokens.S4, vertical = Tokens.S2)) {
-                        DocumentDetailActions(uri, entry.title)
+                        DocumentDetailActions(uri, title)
                     }
                 }
             }

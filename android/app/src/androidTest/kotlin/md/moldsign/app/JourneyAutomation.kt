@@ -68,11 +68,9 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
             )) {
                 val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .putExtra("demo", scenario).putExtra("demo_page", "card").putExtra("store_capture", true))
+                    .putExtra("demo", scenario).putExtra("demo_page", "sign").putExtra("store_capture", true))
                 try {
-                    val method = activity.getString(R.string.guided_method_caption)
-                    ui.clickTextAndAwait(activity.getString(R.string.settings_card_reader), "Cards and readers sheet") { ui.text(method) != null }
-                    ui.clickText(method)
+                    ui.clickIdAndAwait("sign.method", "Signing method menu") { ui.text(activity.getString(R.string.guided_reader)) != null }
                     val readerState = if (scenario == "reading") {
                         val card = app.container.status.value.wallet.cards.single()
                         check(card.isReading)

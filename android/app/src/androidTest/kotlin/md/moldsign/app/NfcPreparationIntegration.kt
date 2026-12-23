@@ -31,9 +31,21 @@ internal class NfcPreparationIntegration(private val runner: Instrumentation) {
                     if (ui.text(activity.getString(R.string.government_notice_continue)) != null)
                         ui.clickText(activity.getString(R.string.government_notice_continue))
                     ui.clickId("sign.method")
-                    ui.clickId("sign.nfc")
                     lateinit var vm: MainViewModel
                     runner.runOnMainSync { vm = ViewModelProvider(activity)[MainViewModel::class.java] }
+                    // DropdownMenu is a separate window and does not inherit the root's test tag IDs.
+                    val nfcLabel = activity.getString(R.string.guided_contactless)
+                    if (!vm.nfcAvailable) {
+                        ui.await("unavailable NFC choice") {
+                            val option = ui.text(nfcLabel)?.parent
+                            option != null && option.isClickable && !option.isEnabled
+                        }
+                        check(vm.signingMethod.value == MainViewModel.SigningMethod.Reader)
+                        check(app.container.nfc.phase.value == null)
+                        results += "$name: NFC unavailable, disabled choice and reader fallback passed; PIN step skipped"
+                        continue
+                    }
+                    ui.clickText(nfcLabel)
                     ui.await("NFC selection") { vm.signingMethod.value == MainViewModel.SigningMethod.NFC }
                     check(ui.id("sign.method")?.isEnabled == true)
                     val fixture = File(activity.cacheDir, "NFC-test-document.pdf")

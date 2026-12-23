@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import md.moldsign.app.R
+import md.moldsign.app.DemoMode
+import md.moldsign.app.hostActivity
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.*
 import md.moldsign.app.ui.features.AppearanceSettings
@@ -24,40 +27,55 @@ import md.moldsign.app.ui.features.BrowserSigningSettings
 import md.moldsign.app.ui.features.ExperimentalTokenSettings
 import md.moldsign.app.ui.features.DocumentSettings
 import md.moldsign.app.ui.features.SignatureReasonSettings
+import md.moldsign.app.ui.features.DefaultMethodSettings
+import md.moldsign.app.ui.features.StampImageSettings
 
 /** Preferences stay together; focused card, PIN and help tasks return to the same place. */
 @Composable
 fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChange: (String) -> Unit, onDemoChange: (Boolean) -> Unit) {
+    val scroll = rememberScrollState()
+    if (page == "pins") {
+        SavedCardsScreen(vm) { onPageChange("settings") }
+        return
+    }
     Column(Modifier.fillMaxSize().testTag("settings.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            SettingsGroup {
+            if (!DemoMode.screenshotCapture(LocalContext.current.hostActivity()?.intent)) SettingsGroup {
                 ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text(stringResource(R.string.demo_mode_title)) },
                     supportingContent = { Text(stringResource(R.string.demo_mode_description)) },
                     trailingContent = { Switch(checked = vm.demoMode, enabled = enabled, onCheckedChange = onDemoChange) })
             }
             SettingsSection(stringResource(R.string.settings_signing)) {
-                ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.settings_card_reader),
-                    onClick = { onPageChange("card") }, modifier = Modifier.testTag("settings.card"))
+                DefaultMethodSettings(vm, enabled)
                 SettingsDivider()
-                ChoiceRow(Icons.Outlined.Key, stringResource(R.string.pin_saved_title),
+                ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.home_card_saved_identities_title),
                     onClick = { onPageChange("pins") }, modifier = Modifier.testTag("card.savedPins"))
+                if (!vm.demoMode) {
+                    SettingsDivider()
+                    ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
+                        onClick = { onPageChange("computer") }, modifier = Modifier.testTag("settings.computer"))
+                }
                 SettingsDivider()
-                ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
-                    onClick = { onPageChange("computer") }, modifier = Modifier.testTag("settings.computer"))
+                ChoiceRow(Icons.Outlined.HelpOutline, stringResource(R.string.nfc_how_it_works),
+                    onClick = { onPageChange("help") }, modifier = Modifier.testTag("settings.help"))
+            }
+            SettingsSection(stringResource(R.string.stamp_title)) {
+                SignatureReasonSettings(vm, enabled)
+                SettingsDivider()
+                StampImageSettings(vm, enabled)
+                SettingsDivider()
+                BrowserSigningSettings(vm, enabled)
+            }
+            SettingsSection(stringResource(R.string.settings_appearance_language)) { AppearanceSettings(enabled) }
+            SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
+            SettingsSection(stringResource(R.string.diag_title)) {
+                DiagnosticsSettings(vm, enabled) { onPageChange("report") }
                 SettingsDivider()
                 ExperimentalTokenSettings(vm, enabled && !vm.demoMode)
             }
-            SettingsSection(stringResource(R.string.reason_setting)) { SignatureReasonSettings(vm, enabled) }
-            SettingsSection(stringResource(R.string.settings_appearance_language)) { AppearanceSettings(enabled) }
-            SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
-            SettingsSection(stringResource(R.string.nav_browser)) { BrowserSigningSettings(vm, enabled) }
-            SettingsSection(stringResource(R.string.diag_title)) { DiagnosticsSettings(vm, enabled) { onPageChange("report") } }
             SettingsGroup {
-                ChoiceRow(Icons.Outlined.HelpOutline, stringResource(R.string.nfc_how_it_works),
-                    onClick = { onPageChange("help") }, modifier = Modifier.testTag("settings.help"))
-                SettingsDivider()
                 ChoiceRow(Icons.Outlined.Info, stringResource(R.string.about_title),
                     onClick = { onPageChange("about") }, modifier = Modifier.testTag("settings.about"))
             }
@@ -65,22 +83,18 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
     }
     if (page != "settings") {
         val title = stringResource(when (page) {
-            "card" -> R.string.settings_card_reader
-            "pins" -> R.string.pin_saved_title
             "computer" -> R.string.computer_title
             "report" -> R.string.diag_probe_title
             "help" -> R.string.nfc_how_it_works
             else -> R.string.about_title
         })
-        FocusedTaskSheet(title, scrollable = page != "card", onDismiss = { onPageChange("settings") }) {
+        FocusedTaskSheet(title, onDismiss = { onPageChange("settings") }) {
             when (page) {
-                "card" -> CardScreen(vm, PaddingValues(0.dp))
-                "pins" -> SavedCardPins(vm)
                 "computer" -> ComputerSigningScreen(vm)
                 "report" -> DeviceReportContent(vm, enabled)
                 "help" -> {
                     val method by vm.signingMethod.collectAsState()
-                    if (method == MainViewModel.SigningMethod.NFC) NfcHelpContent() else ConnectionGuide()
+                    SigningHelpContent(vm, nfc = method == MainViewModel.SigningMethod.NFC)
                 }
                 else -> AboutContent()
             }

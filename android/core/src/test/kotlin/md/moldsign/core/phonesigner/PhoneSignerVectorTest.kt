@@ -282,7 +282,10 @@ class PhoneSignerVectorTest {
             PhoneSignerMessage.Paired(ByteArray(16) { it.toByte() }), PhoneSignerMessage.Paired(null), PhoneSignerMessage.Sign(request),
             PhoneSignerMessage.Progress("7", PhoneSignerStage.Signing), PhoneSignerMessage.Signature("7", byteArrayOf(9), byteArrayOf(8)),
             PhoneSignerMessage.Failure("7", PhoneSignerFailure(PhoneSignerFailureCode.WrongPin, 2)),
-            PhoneSignerMessage.Failure("7", PhoneSignerFailure(PhoneSignerFailureCode.Busy)), PhoneSignerMessage.Cancel("7"))
+            PhoneSignerMessage.Failure("7", PhoneSignerFailure(PhoneSignerFailureCode.Busy)), PhoneSignerMessage.Cancel("7"),
+            PhoneSignerMessage.Identity(null, "Pixel", supportsPreview = true),
+            PhoneSignerMessage.PreviewRequest("7", "ab".repeat(32)),
+            PhoneSignerMessage.PreviewChunk("7", "ab".repeat(32), 0, 3, byteArrayOf(-1, -1, -1)))
         for (message in messages) {
             val encoded = message.encode()
             val text = String(encoded, Charsets.UTF_8)
@@ -303,6 +306,22 @@ class PhoneSignerVectorTest {
         assertEquals(2, (PhoneSignerMessage.decode(messages[10].encode()) as PhoneSignerMessage.Failure).failure.attemptsLeft)
         assertEquals(PhoneSignerFailureCode.entries.size, PhoneSignerFailureCode.entries.mapNotNull { PhoneSignerFailureCode.of(it.wire) }.size)
         assertEquals(PhoneSignerStage.entries, PhoneSignerStage.entries.map { PhoneSignerStage.of(it.wire) })
+    }
+
+    @Test
+    fun previewWireMatchesSwiftAndRejectsBadIdentifiersAndBounds() {
+        val hash = "ab".repeat(32)
+        val part = PhoneSignerMessage.PreviewChunk("p", hash, 0, 3, byteArrayOf(-1, -1, -1))
+        assertEquals("""{"certificateSHA256":"$hash","chunk":"////","id":"p","offset":0,"total":3,"type":"previewChunk"}""",
+            part.encode().decodeToString())
+        for (bad in listOf(
+            PhoneSignerMessage.PreviewRequest("ă".repeat(33), hash),
+            PhoneSignerMessage.PreviewRequest("p", hash.uppercase()),
+            PhoneSignerMessage.PreviewRequest("p", hash.dropLast(1)),
+            PhoneSignerMessage.PreviewChunk("p", hash, Int.MAX_VALUE, 3, byteArrayOf(1)),
+            PhoneSignerMessage.PreviewChunk("p", hash, 0, PhoneSigner.MAX_PREVIEW_BYTES + 1, byteArrayOf(1)),
+            PhoneSignerMessage.PreviewChunk("p", hash, 2, 3, byteArrayOf(1, 2))
+        )) assertThrows(PhoneSignerMessageException::class.java) { PhoneSignerMessage.decode(bad.encode()) }
     }
 
     @Test

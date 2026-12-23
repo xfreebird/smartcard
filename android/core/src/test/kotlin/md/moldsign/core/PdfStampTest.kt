@@ -50,6 +50,41 @@ class PdfStampTest {
 
     private fun drawing(update: String): String? = TestPdf.hexStreams(update).firstOrNull { it.startsWith("q 0.65 G") }
 
+    @Test fun rasterPreviewAndEveryPageShareOneProportionalImageAndAlphaMask() {
+        val pixels = intArrayOf(0xFFFF0000.toInt(), 0x80FF0000.toInt(), 0x0000FF00, 0xFF0000FF.toInt())
+        val raster = PdfStampEmblem.Raster(4, 1, pixels)
+        pixels.fill(0)
+        val placement = PdfStampPlacement(allPages = true, emblem = raster)
+        val images = stamp(placement).chunks.filter { it.second.contains("/Subtype /Image") }
+        assertEquals(2, images.size)
+        val color = images.single { it.second.contains("/DeviceRGB") }
+        val alpha = images.single { it.second.contains("/DeviceGray") }
+        assertTrue(color.second.contains("/SMask ${alpha.first} 0 R"))
+        fun samples(obj: String): String {
+            assertTrue(obj.contains("/Width 4 /Height 1"))
+            assertTrue(obj.contains("/Filter [/ASCIIHexDecode /FlateDecode]"))
+            val encoded = obj.substringAfter("\nstream\n").substringBefore(">").decodeHex()
+            return java.util.zip.InflaterInputStream(encoded.inputStream()).use { it.readBytes() }.toHex()
+        }
+        assertEquals("FF0000FF00000000000000FF", samples(color.second))
+        assertEquals("FF8000FF", samples(alpha.second))
+        val command = "64.00000 0 0 16.00000 174.00000 45.00000 cm /E Do".toByteArray().toHex()
+        val preview = placement.preview("Ion Popescu", date).toString(UTF_8)
+        assertTrue(preview.contains(command))
+        val forms = stamp(placement).chunks.filter { it.second.contains("/Subtype /Form") }
+        assertEquals(2, forms.size)
+        assertTrue(forms.all { it.second.contains(command) && it.second.contains("/E ${color.first} 0 R") })
+    }
+
+    @Test fun opaqueStampsHaveNoMaskAndRejectOversizeImages() {
+        val emblem = PdfStampEmblem.Raster(1, 2, intArrayOf(-1, -1))
+        val preview = PdfStampPlacement(emblem = emblem).preview("Ion Popescu").toString(UTF_8)
+        assertEquals(1, count(preview, "/Subtype /Image"))
+        assertFalse(preview.contains("/SMask"))
+        assertThrows(IllegalArgumentException::class.java) { PdfStampEmblem.Raster(301, 1, IntArray(301)) }
+        assertThrows(IllegalArgumentException::class.java) { PdfStampEmblem.Raster(2, 2, IntArray(3)) }
+    }
+
     @Test
     fun localizedStampUsesSupportedFontAndKeepsLanguageWhenCopied() {
         assertEquals(PdfStampLanguage.RU, PdfStampLanguage.fromLocale(java.util.Locale.forLanguageTag("ru-RU")))
@@ -140,6 +175,53 @@ class PdfStampTest {
         assertTrue(StampPdf.canApply(PdfStampPlacement(page = 1), pdf))
         assertFalse(StampPdf.canApply(PdfStampPlacement(page = 2), pdf))
         assertFalse(StampPdf.canApply(PdfStampPlacement(page = 0, otherPages = listOf(5)), pdf))
+    }
+
+    @Test
+    fun artworkAspectUsesTheDisplayedPageAndFitsAtTheEdges() {
+        val explicit = PdfStampPlacement(allPages = true, x = .1, y = .85, width = .4, height = .113)
+        val size = PdfPageSize(842.0, 595.0)
+        assertEquals(explicit.place, explicit.placeOn(1, size))
+
+        val proportional = explicit.copy(preservesArtworkAspectRatio = true)
+        val portrait = proportional.placeOn(0, PdfPageSize(595.0, 842.0))
+        val landscape = proportional.fitted(2).placeOn(1, size)
+        assertEquals(.4, portrait.width, 1e-9)
+        assertEquals(.4, landscape.width, 1e-9)
+        assertEquals(95.2, portrait.height * 842, 1e-9)
+        assertEquals(134.72, landscape.height * 595, 1e-9)
+        assertEquals(explicit.y, portrait.y, 1e-9)
+        assertEquals(1.0, landscape.y + landscape.height, 1e-9)
+        val banner = proportional.placeOn(2, PdfPageSize(4000.0, 400.0))
+        assertEquals(.25, banner.width, 1e-9)
+        assertEquals(1.0, banner.height, 1e-9)
+        assertEquals(0.0, banner.y, 1e-9)
+        assertEquals(explicit.place, proportional.place)
+    }
+
+    @Test
+    fun mixedPagesUseTheSameArtworkRatioForWidgetStampsAndLinks() {
+        val source = TestPdf.build(listOf(
+            1 to "<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R 13 0 R] /Count 4 /MediaBox [0 0 700 900] >>",
+            10 to "<< /Type /Page /Parent 1 0 R /MediaBox [0 0 600 800] >>",
+            11 to "<< /Type /Page /Parent 1 0 R /MediaBox [0 0 800 600] >>",
+            12 to "<< /Type /Page /Parent 1 0 R /CropBox [10 20 610 820] /Rotate 90 >>",
+            13 to "<< /Type /Page /Parent 1 0 R /CropBox [10 20 610 820] /Rotate 270 >>",
+            20 to "<< /Type /Catalog /Pages 1 0 R >>",
+        ), root = 20)
+        val placement = PdfStampPlacement(allPages = true, x = .1, y = .2, width = .4, height = .113,
+            preservesArtworkAspectRatio = true).placing(PdfStampRect(.5, .8, .25, .1), 3)
+        val update = text(stamp(placement, source = source).chunks)
+        val widget = "60.00000 544.00000 300.00000 640.00000"
+        assertTrue(update.contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [$widget]"))
+        for ((page, rect) in listOf(
+            11 to "80.00000 352.00000 400.00000 480.00000",
+            12 to "130.00000 100.00000 258.00000 420.00000",
+            13 to "50.00000 220.00000 130.00000 420.00000",
+        )) {
+            assertTrue("stamp on object $page", update.contains("/Subtype /Stamp /P $page 0 R /Rect [$rect]"))
+            assertTrue("link on object $page", update.contains("/Subtype /Link /P $page 0 R /Rect [$rect] /Border [0 0 0] /Dest [10 0 R /FitR $widget]"))
+        }
     }
 
     @Test

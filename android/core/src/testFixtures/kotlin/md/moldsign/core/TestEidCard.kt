@@ -9,11 +9,11 @@ import java.security.Signature
  * simulated IAS/ECC card that holds both. Every [transport] is one presentation of the card; the counters
  * below add up over all of them, so a test can prove that a PIN never reached the card.
  */
-class TestEidCard(holder: String = "Test Semnatar") {
+class TestEidCard(holder: String = "Test Semnatar", subjectSerial: String? = null) {
     private val keys: KeyPair = KeyPairGenerator.getInstance("RSA").run { initialize(2048); generateKeyPair() }
 
     /** The public certificate, as EF 0001 serves it. */
-    val certificate: ByteArray = TestCertificates.selfSigned(keys, holder)
+    val certificate: ByteArray = TestCertificates.selfSigned(keys, holder, subjectSerial)
 
     val pin: String get() = SimulatedCard.PIN
 

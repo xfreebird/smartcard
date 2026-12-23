@@ -111,6 +111,11 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core) // Reads the connection code a computer shows (PS-09)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.text.recognition) // Bundled Latin recognition model, no download at scan time.
+    implementation(libs.jp2k) // Local JPEG 2000 portrait decoding in an isolated WebAssembly runtime.
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -33,7 +33,7 @@ internal object SvgEmblem {
     private var coatOfArms: Form? = null
 
     fun form(emblem: PdfStampEmblem): Form? = when (emblem) {
-        PdfStampEmblem.None -> null
+        PdfStampEmblem.None, is PdfStampEmblem.Raster -> null
         is PdfStampEmblem.Svg -> convert(emblem.bytes)
         PdfStampEmblem.CoatOfArms -> coatOfArms ?: synchronized(this) {
             coatOfArms ?: convert(StampPdf.resource("coat-of-arms.svg")).also { coatOfArms = it }

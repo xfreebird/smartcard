@@ -1,6 +1,7 @@
 package md.moldsign.core.phonesigner
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -10,10 +11,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeout
 
 /** What the phone app supplies: its identity, and the approval + PIN + card flow for one request. */
 class PhoneSignerPhoneHost(
@@ -39,6 +42,8 @@ class PhoneSignerPhoneHost(
     val connected: (PhoneSignerPeer?) -> Unit = {},
     /** Emits whenever the phone signs with another card (or none): the connected computer is told at once. */
     val identityChanges: Flow<Unit> = emptyFlow(),
+    /** The owner explicitly approved sharing the saved IDP v1 preview for this certificate and paired peer. */
+    val sharePreview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null,
 )
 
 /**
@@ -49,23 +54,37 @@ object PhoneSignerPhoneSession {
     private class Opened(val channel: PhoneSignerChannel, val computer: PhoneSignerPeer, val check: PhoneSignerPairingCheck?)
 
     /** One request at a time; the computer may cancel the one that is running. */
-    private class Active {
+    private class Active(private val work: CoroutineScope, private val outbox: Outbox) {
         private var id: String? = null
         private var job: Job? = null
+        private var sharing = false
 
-        @Synchronized fun begin(request: String, work: Job): Boolean {
-            if (id != null) return false
+        @Synchronized fun start(request: String, preview: Boolean = false, action: suspend () -> PhoneSignerMessage) {
+            if (id != null) {
+                outbox.send(failure(request, PhoneSignerFailureCode.Busy))
+                return
+            }
             id = request
-            job = work
-            return true
+            sharing = preview
+            val task = work.async(start = CoroutineStart.LAZY) { action() }
+            job = task
+            // Await separately so even cancellation before the task starts releases its slot.
+            work.launch {
+                val answer = try {
+                    task.await()
+                } catch (error: Throwable) {
+                    PhoneSignerMessage.Failure(request, PhoneSignerFailure.of(error))
+                }
+                // A batch's next request can arrive immediately after the previous answer.
+                synchronized(this@Active) { id = null; job = null }
+                outbox.send(answer)
+            }
         }
 
-        @Synchronized fun end(request: String) {
-            if (id == request) { id = null; job = null }
-        }
-
-        fun cancel(request: String?) {
-            synchronized(this) { if (request == null || request == id) job else null }?.cancel()
+        fun cancel(request: String?, previewOnly: Boolean = false) {
+            synchronized(this) {
+                if ((!previewOnly || sharing) && (request == null || request == id)) job else null
+            }?.cancel()
         }
     }
 
@@ -74,11 +93,14 @@ object PhoneSignerPhoneSession {
      * progress update and a result are produced on different coroutines.
      */
     private class Outbox(private val link: PhoneSignerLink, private val channel: PhoneSignerChannel, scope: CoroutineScope) {
-        private val queue = Channel<PhoneSignerMessage>(Channel.UNLIMITED)
+        private class Pending(val message: PhoneSignerMessage, val delivered: CompletableDeferred<Unit>? = null)
+        private val queue = Channel<Pending>(Channel.UNLIMITED)
         private val pump = scope.launch {
-            for (message in queue) {
+            for (pending in queue) {
+                if (pending.delivered?.isCancelled == true) continue
                 try {
-                    link.send(channel.seal(message))
+                    link.send(channel.seal(pending.message))
+                    pending.delivered?.complete(Unit)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -88,7 +110,14 @@ object PhoneSignerPhoneSession {
             }
         }
 
-        fun send(message: PhoneSignerMessage) { queue.trySend(message) }
+        fun send(message: PhoneSignerMessage) { queue.trySend(Pending(message)) }
+
+        /** Keep at most one chunk in flight so a slow Bluetooth link can still be cancelled. */
+        suspend fun sendChunk(message: PhoneSignerMessage.PreviewChunk) {
+            val delivered = CompletableDeferred<Unit>(currentCoroutineContext()[Job])
+            queue.send(Pending(message, delivered))
+            delivered.await()
+        }
 
         /** Lets queued messages go out, then stops. */
         suspend fun finish() {
@@ -147,7 +176,7 @@ object PhoneSignerPhoneSession {
         val channel = opened.channel
         var computer = opened.computer
         val outbox = Outbox(link, channel, work)
-        val active = Active()
+        val active = Active(work, outbox)
         var proven = false
         var announcing = false
         try {
@@ -166,13 +195,27 @@ object PhoneSignerPhoneSession {
                         computer = computer.named(message.name)
                         proven = true
                         host.connected(computer)
-                        outbox.send(PhoneSignerMessage.Identity(host.certificate(), host.phoneName))
+                        val certificate = host.certificate()
+                        outbox.send(PhoneSignerMessage.Identity(certificate, host.phoneName, host.sharePreview != null))
                         if (!announcing) {
                             announcing = true
-                            work.launch {
+                            work.launch(start = CoroutineStart.UNDISPATCHED) {
+                                var previous = certificate
                                 host.identityChanges.collect {
-                                    outbox.send(PhoneSignerMessage.Identity(host.certificate(), host.phoneName))
+                                    val next = host.certificate()
+                                    if (!previous.contentEquals(next)) active.cancel(null, previewOnly = true)
+                                    previous = next
+                                    outbox.send(PhoneSignerMessage.Identity(next, host.phoneName, host.sharePreview != null))
                                 }
+                            }
+                        }
+                    }
+                    is PhoneSignerMessage.PreviewRequest -> {
+                        if (!proven) throw malformedHandshake()
+                        active.start(message.id, preview = true) {
+                            withTimeout(PhoneSigner.PREVIEW_TIMEOUT_MS) {
+                                // The stored name, even when a hello claims to be a different computer.
+                                preview(message, opened.computer, host, outbox)
                             }
                         }
                     }
@@ -184,23 +227,7 @@ object PhoneSignerPhoneSession {
                             continue
                         }
                         val requester = computer
-                        val job = work.launch(start = CoroutineStart.LAZY) {
-                            val answer = try {
-                                sign(request, requester, host, outbox)
-                            } catch (error: Throwable) {
-                                PhoneSignerMessage.Failure(request.id, PhoneSignerFailure.of(error))
-                            }
-                            // Free for the next request before the answer leaves. A computer that signs a batch
-                            // asks again as soon as it has this answer, and was told "busy" when its next request
-                            // arrived before this line had run.
-                            active.end(request.id)
-                            outbox.send(answer)
-                        }
-                        if (active.begin(request.id, job)) job.start()
-                        else {
-                            job.cancel()
-                            outbox.send(failure(request.id, PhoneSignerFailureCode.Busy))
-                        }
+                        active.start(request.id) { sign(request, requester, host, outbox) }
                     }
                     is PhoneSignerMessage.Cancel -> active.cancel(message.id)
                     else -> Unit
@@ -213,6 +240,29 @@ object PhoneSignerPhoneSession {
     }
 
     private fun failure(id: String, code: PhoneSignerFailureCode) = PhoneSignerMessage.Failure(id, PhoneSignerFailure(code))
+
+    private suspend fun preview(request: PhoneSignerMessage.PreviewRequest, computer: PhoneSignerPeer,
+                                host: PhoneSignerPhoneHost, outbox: Outbox): PhoneSignerMessage {
+        val share = host.sharePreview ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)
+        val certificate = host.certificate() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        if (PhoneSignerDigestPolicy.certificateHash(certificate) != request.certificateSHA256) {
+            throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+        }
+        currentCoroutineContext().ensureActive()
+        val bytes = share(certificate, computer)
+        if (bytes.size !in 1..PhoneSigner.MAX_PREVIEW_BYTES) throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
+        var offset = 0
+        while (true) {
+            if (!host.certificate().contentEquals(certificate)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+            currentCoroutineContext().ensureActive()
+            val end = minOf(bytes.size, offset + PhoneSigner.PREVIEW_CHUNK_BYTES)
+            val message = PhoneSignerMessage.PreviewChunk(request.id, request.certificateSHA256, offset, bytes.size,
+                bytes.copyOfRange(offset, end))
+            if (end == bytes.size) return message
+            outbox.sendChunk(message)
+            offset = end
+        }
+    }
 
     private suspend fun sign(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, host: PhoneSignerPhoneHost,
                              outbox: Outbox): PhoneSignerMessage {

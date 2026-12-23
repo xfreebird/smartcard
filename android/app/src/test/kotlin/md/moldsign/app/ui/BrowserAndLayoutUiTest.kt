@@ -3,6 +3,7 @@ package md.moldsign.app.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
@@ -444,6 +445,12 @@ class BrowserAndLayoutUiTest : AppUiTest() {
 
     @Test @Config(qualifiers = "w800dp-h360dp")
     fun shortLandscapePhone() {
+        launch("cards", "sign").use {
+            awaitTag("sign.identity")
+            listOf("sign.identity", "sign.method", "sign.pickFiles", "nav.settings").forEach {
+                compose.onNodeWithTag(it, useUnmergedTree = true).assertIsDisplayed()
+            }
+        }
         launch("documents", "sign").use {
             for (destination in listOf("verify", "activity", "browser", "settings", "sign")) { navigate(destination); drawAll() }
         }

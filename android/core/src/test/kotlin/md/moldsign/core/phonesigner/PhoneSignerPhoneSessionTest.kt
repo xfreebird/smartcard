@@ -48,9 +48,13 @@ class PhoneSignerPhoneSessionTest {
     private class Wire {
         lateinit var phone: PhoneSignerRecordLink
         lateinit var computer: PhoneSignerRecordLink
+        var beforeDelivery: suspend () -> Unit = {}
 
         init {
-            phone = PhoneSignerRecordLink(write = { framed -> framed.asList().chunked(20).forEach { computer.received(it.toByteArray()) } },
+            phone = PhoneSignerRecordLink(write = { framed ->
+                beforeDelivery()
+                framed.asList().chunked(20).forEach { computer.received(it.toByteArray()) }
+            },
                 closing = { computer.close() })
             computer = PhoneSignerRecordLink(write = { framed -> framed.asList().chunked(20).forEach { phone.received(it.toByteArray()) } },
                 closing = { phone.close() })
@@ -65,6 +69,7 @@ class PhoneSignerPhoneSessionTest {
         val computer = PhoneSignerPeer(computerIdentity.publicPoint, "Birou", pairedAt = 1)
 
         var cardCertificate: ByteArray? = certificate
+        var preview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null
         var signer: suspend (PhoneSignerSignRequest, PhoneSignerPeer, (PhoneSignerStage) -> Unit) -> ByteArray =
             { request, _, progress -> progress(PhoneSignerStage.WaitingForCard); cardSignature(request.digestInfo) }
         var codes: suspend (PhoneSignerPeer, Int?) -> String? = { _, _ -> null }
@@ -83,7 +88,7 @@ class PhoneSignerPhoneSessionTest {
                 pairingCode = { peer, left -> asked += peer.name to left; codes(peer, left) },
                 paired = { stored += it },
                 connected = { connections += it?.name },
-                identityChanges = cardChanges)
+                identityChanges = cardChanges, sharePreview = preview)
             // In the background scope: a test may end with the link still open.
             serving = scope.backgroundScope.async {
                 try {
@@ -129,6 +134,112 @@ class PhoneSignerPhoneSessionTest {
     }
 
     private fun scene(block: suspend Scene.(TestScope) -> Unit) = runTest { Scene(this).block(this) }
+
+    @Test
+    fun previewIsAnIndependentApprovedTransferForThePairedComputer() = scene {
+        val payload = ByteArray(2 * PhoneSigner.PREVIEW_CHUNK_BYTES + 3) { -1 }
+        val hash = PhoneSignerDigestPolicy.certificateHash(certificate)
+        var prompts = 0
+        preview = { der, peer ->
+            assertArrayEquals(certificate, der)
+            assertEquals("Birou", peer.name) // the computer's hello says "Birou nou"
+            prompts++
+            payload
+        }
+        serve()
+        assertTrue(connect().supportsPreview)
+        send(PhoneSignerMessage.Sign(request("sign")))
+        var answer = next()
+        while (answer is PhoneSignerMessage.Progress) answer = next()
+        assertTrue(answer is PhoneSignerMessage.Signature)
+        assertEquals(0, prompts)
+        signer = { _, _, _ -> error("Preview must not invoke signing") }
+        send(PhoneSignerMessage.PreviewRequest("preview", hash))
+        var offset = 0
+        while (offset < payload.size) {
+            val part = next() as PhoneSignerMessage.PreviewChunk
+            assertEquals("preview", part.id)
+            assertEquals(hash, part.certificateSHA256)
+            assertEquals(offset, part.offset)
+            assertEquals(payload.size, part.total)
+            assertArrayEquals(payload.copyOfRange(offset, offset + part.chunk.size), part.chunk)
+            offset += part.chunk.size
+        }
+        assertEquals(1, prompts)
+    }
+
+    @Test
+    fun cancellationOnASlowLinkStopsAfterTheOneChunkInFlight() = scene { scope ->
+        preview = { _, _ -> ByteArray(PhoneSigner.MAX_PREVIEW_BYTES) }
+        serve()
+        connect()
+        val sending = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        wire.beforeDelivery = { sending.complete(Unit); release.await() }
+        send(PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(certificate)))
+        sending.await()
+        send(PhoneSignerMessage.Cancel("p"))
+        scope.runCurrent()
+        release.complete(Unit)
+        assertEquals(0, (next() as PhoneSignerMessage.PreviewChunk).offset)
+        assertEquals(PhoneSignerFailureCode.Cancelled, (next() as PhoneSignerMessage.Failure).failure.code)
+        assertTrue(hello().supportsPreview)
+    }
+
+    @Test
+    fun previewRequiresSupportAndCannotBeEnabledByTheComputer() = scene {
+        serve()
+        assertFalse(connect().supportsPreview)
+        send(PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(certificate)))
+        assertEquals(PhoneSignerFailureCode.Unsupported, (next() as PhoneSignerMessage.Failure).failure.code)
+    }
+
+    @Test
+    fun previewRefusesMismatchesBeforeAndAfterApprovalAndRejectsOversizedData() = scene {
+        var prompts = 0
+        preview = { _, _ ->
+            when (++prompts) {
+                1 -> throw PhoneSignerFailure(PhoneSignerFailureCode.Declined)
+                2 -> ByteArray(PhoneSigner.MAX_PREVIEW_BYTES + 1)
+                else -> { cardCertificate = otherCertificate; byteArrayOf(1) }
+            }
+        }
+        serve()
+        connect()
+        suspend fun attempt(der: ByteArray = certificate): PhoneSignerFailureCode {
+            send(PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(der)))
+            return (next() as PhoneSignerMessage.Failure).failure.code
+        }
+        assertEquals(PhoneSignerFailureCode.CardChanged, attempt(otherCertificate))
+        assertEquals(0, prompts)
+        assertEquals(PhoneSignerFailureCode.Declined, attempt())
+        assertEquals(PhoneSignerFailureCode.InvalidRequest, attempt())
+        assertEquals(PhoneSignerFailureCode.CardChanged, attempt())
+    }
+
+    @Test
+    fun previewAndSignatureShareOneSlotAndPreviewIsWithdrawnOnTimeoutOrCardChange() = scene { scope ->
+        var withdrawn = 0
+        preview = { _, _ -> try { awaitCancellation() } finally { withdrawn++ } }
+        serve()
+        connect()
+        val request = PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(certificate))
+        send(request)
+        assertEquals(PhoneSignerFailureCode.Busy, failureOf(request("sign")).code)
+        send(PhoneSignerMessage.Cancel("p"))
+        assertEquals(PhoneSignerFailureCode.Cancelled, (next() as PhoneSignerMessage.Failure).failure.code)
+        send(request)
+        assertEquals(PhoneSignerFailureCode.Cancelled, (next() as PhoneSignerMessage.Failure).failure.code)
+        assertEquals(PhoneSigner.PREVIEW_TIMEOUT_MS, scope.currentTime)
+        send(request)
+        scope.runCurrent()
+        cardCertificate = null
+        cardChanges.emit(Unit)
+        val events = listOf(next(), next())
+        assertNull(events.filterIsInstance<PhoneSignerMessage.Identity>().single().certificate)
+        assertEquals(PhoneSignerFailureCode.Cancelled, events.filterIsInstance<PhoneSignerMessage.Failure>().single().failure.code)
+        assertEquals(3, withdrawn)
+    }
 
     @Test
     fun aPairedComputerGetsTheCardAndASignatureThatVerifies() = scene {

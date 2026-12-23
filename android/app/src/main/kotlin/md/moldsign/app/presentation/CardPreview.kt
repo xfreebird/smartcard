@@ -1,0 +1,56 @@
+package md.moldsign.app.presentation
+
+import md.moldsign.app.application.AppContainer
+import md.moldsign.core.CardError
+import md.moldsign.core.CardSigningService
+import md.moldsign.core.CertificateSummary
+import md.moldsign.core.IdentityDocument
+import md.moldsign.core.TravelDocumentException
+import md.moldsign.core.TravelDocumentFailure
+import md.moldsign.core.TravelDocumentReader
+
+/** Unsaved result. Never put the document into a Bundle, a log, or signing consent. */
+class CardPreview internal constructor(val certificate: CertificateSummary, val document: IdentityDocument)
+
+/** A successful document read whose public signing certificate still needs an explicit tap. */
+class IncompleteCardRead internal constructor(val document: IdentityDocument) : Exception()
+
+/** PIN-free chip reads only. The signing workflows never invoke this reader. */
+internal class CardPreviewReader(private val container: AppContainer) {
+    fun usb(number: String, birth: String, expiry: String, expected: CertificateSummary?,
+        expectedHolderId: String? = null): CardPreview {
+        val selected = container.wallet.value.selectedCard ?: throw CardError.NoCard()
+        val certificate = selected.certificate ?: throw CardError.NoCard()
+        checkCertificate(certificate, expected)
+        return CardSigningService.withReaderSession(container.readerMonitor.transportProvider, selected.readerId) { transport ->
+            // Also check the selected card's exact DER on this connection, even for a new entry.
+            val document = TravelDocumentReader.read(transport, number, birth, expiry, expectedCertificate = certificate,
+                expectedHolderID = expectedHolderId)
+            CardPreview(certificate, document)
+        }
+    }
+
+    fun nfc(expected: CertificateSummary?, readDocument: (md.moldsign.core.ApduTransport) -> IdentityDocument): CardPreview =
+        container.nfc.openDetails().use { session ->
+            try {
+                val document = readDocument(session)
+                val certificate = try {
+                    TravelDocumentReader.readCertificate(session, document)
+                } catch (error: TravelDocumentException) {
+                    if (error.reason == TravelDocumentFailure.APPLICATION_UNAVAILABLE ||
+                        error.reason == TravelDocumentFailure.CONNECTION_LOST) throw IncompleteCardRead(document)
+                    throw error
+                }
+                checkCertificate(certificate, expected)
+                CardPreview(certificate, document)
+            } catch (error: Throwable) {
+                session.failure(error)
+                throw error
+            }
+        }
+
+    private fun checkCertificate(card: CertificateSummary, expected: CertificateSummary?) {
+        if (card.der == null || expected != null && !card.der.contentEquals(expected.der))
+            throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
+    }
+}

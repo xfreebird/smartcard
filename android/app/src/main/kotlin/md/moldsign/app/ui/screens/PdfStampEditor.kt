@@ -58,6 +58,7 @@ import md.moldsign.app.ui.features.drawStampLines
 import md.moldsign.app.ui.features.SignatureReasonPicker
 import md.moldsign.app.ui.features.StampAppLineSwitch
 import md.moldsign.app.ui.features.StampPicturePicker
+import md.moldsign.core.PdfPageSize
 import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampEmblem
 import md.moldsign.core.PdfStampLanguage
@@ -151,6 +152,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                         }
                         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             bitmap?.let { image ->
+                                val displayedSize = PdfPageSize(image.width.toDouble(), image.height.toDouble())
                                 val ratio = image.width.toFloat() / image.height
                                 val width = minOf(maxWidth, maxHeight * ratio)
                                 val height = width / ratio
@@ -158,10 +160,10 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                 val pixelWidth = with(density) { width.toPx() }; val pixelHeight = with(density) { height.toPx() }
                                 val placement = state.placement
                                 // Where the stamp stands on this page: with places of their own, each page shows its own.
-                                val place = state.place(pageIndex)
+                                val place = state.place(pageIndex, displayedSize)
                                 // With a list of pages, a tap on a page outside it adds that page.
                                 val move: (Offset) -> Unit = { point ->
-                                    if (state.enabled) state = state.editPlace(pageIndex) {
+                                    if (state.enabled) state = state.editPlace(pageIndex, displayedSize) {
                                         // "this": the page's width and height on screen have the same names here.
                                         moved(point.x / pixelWidth - this.width / 2, point.y / pixelHeight - this.height / 2)
                                     }
@@ -175,7 +177,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                             detectDragGestures { change, drag ->
                                                 change.consume()
                                                 // From where the stamp stands on this page now.
-                                                state = state.editPlace(pageIndex) { moved(this.x + drag.x / pixelWidth, this.y + drag.y / pixelHeight) }
+                                                state = state.editPlace(pageIndex, displayedSize) { moved(this.x + drag.x / pixelWidth, this.y + drag.y / pixelHeight) }
                                             }
                                         }
                                         .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .65f)), contentAlignment = Alignment.Center) {
@@ -200,11 +202,11 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                             (pixelHeight * (place.y + if (bottom) place.height else 0.0) - targetPixels / 2).roundToInt()) }
                                             .size(48.dp)
                                             .pointerInput(corner, pageIndex, pixelWidth, pixelHeight) {
-                                                var start = state.place(pageIndex); var dx = 0.0; var dy = 0.0
-                                                detectDragGestures(onDragStart = { start = state.place(pageIndex); dx = 0.0; dy = 0.0 }) { change, drag ->
+                                                var start = state.place(pageIndex, displayedSize); var dx = 0.0; var dy = 0.0
+                                                detectDragGestures(onDragStart = { start = state.place(pageIndex, displayedSize); dx = 0.0; dy = 0.0 }) { change, drag ->
                                                     change.consume(); dx += drag.x / pixelWidth; dy += drag.y / pixelHeight
                                                     val resized = start.resized(corner, dx, dy)
-                                                    state = state.editPlace(pageIndex) { resized }
+                                                    state = state.editPlace(pageIndex, displayedSize) { resized }
                                                 }
                                             }, contentAlignment = Alignment.Center) {
                                             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape).border(1.dp, Color.White, CircleShape))

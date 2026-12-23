@@ -34,6 +34,9 @@ class NfcSigningController internal constructor(
     private var active: Session? = null
     private val state = MutableStateFlow<Phase?>(null)
     val phase = state.asStateFlow()
+    // Only the active sheet presents progress. Document reads never show the signing dialog.
+    private val details = MutableStateFlow<Phase?>(null)
+    val detailPhase = details.asStateFlow()
     val progress = MutableStateFlow(SigningStep.Idle)
     /** Documents of the open session that have their card signature, and how many it will sign. */
     data class Batch(val signed: Int, val total: Int)
@@ -66,15 +69,18 @@ class NfcSigningController internal constructor(
     @Synchronized fun cancel() { active?.finish("cancelled") }
 
     /** Worker thread only. The same IsoDep connection is returned to the document signer. */
-    fun open(): Session {
+    fun open(): Session = open(state)
+    fun openDetails(): Session = open(details)
+
+    private fun open(target: MutableStateFlow<Phase?>): Session {
         val session: Session
         synchronized(this) {
             check(active == null) { "NFC session already active" }
             val activity = host.get() ?: throw CardError.Cancelled()
             if (!enabled) throw NfcUnavailable()
-            session = Session(activity)
+            session = Session(activity, target)
             active = session
-            state.value = Phase.Waiting
+            target.value = Phase.Waiting
             progress.value = SigningStep.Connecting
             activity.runOnUiThread {
                 synchronized(this) {
@@ -87,7 +93,7 @@ class NfcSigningController internal constructor(
         catch (error: Throwable) { session.failure(error); throw error }
     }
 
-    inner class Session internal constructor(@Volatile internal var host: Activity) : ApduTransport {
+    inner class Session internal constructor(@Volatile internal var host: Activity, private val phaseState: MutableStateFlow<Phase?>) : ApduTransport {
         internal val closed = AtomicBoolean(false)
         private val tag = CompletableDeferred<NfcTagHandle>()
         private var iso: IsoDepLink? = null
@@ -108,7 +114,7 @@ class NfcSigningController internal constructor(
             if (closed.get()) { connection.close(); throw CardError.Cancelled() }
             connection.timeout = TRANSCEIVE_TIMEOUT_MS
             report.event("connected", value = connection.maxTransceiveLength)
-            state.value = Phase.Reading
+            phaseState.value = Phase.Reading
         }
         override fun transmit(apdu: ByteArray): ByteArray {
             if (closed.get()) throw CardError.Cancelled()
@@ -160,7 +166,7 @@ class NfcSigningController internal constructor(
             tag.completeExceptionally(CardError.Cancelled())
             runCatching { iso?.close() }
             synchronized(this@NfcSigningController) {
-                if (active === this) { active = null; state.value = null; batchState.value = null }
+                if (active === this) { active = null; phaseState.value = null; batchState.value = null }
             }
             // Every outcome (signature, failure, cancel, timeout) goes through the gate: it keeps reader mode
             // while a seen card may still be in the field, and never releases a later scan's reader mode.

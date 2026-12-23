@@ -1,5 +1,6 @@
 package md.moldsign.app.presentation
 
+import md.moldsign.core.PdfPageSize
 import md.moldsign.core.PdfStampLanguage
 import md.moldsign.core.PdfStampPages
 import md.moldsign.core.PdfStampPlacement
@@ -59,7 +60,8 @@ data class StampEditorState(
         }
 
     /** Where the stamp stands on [page]: the place of its own when it has one, else the place every page shares. */
-    fun place(page: Int): PdfStampRect = placement.placeOn(page)
+    fun place(page: Int, displayedSize: PdfPageSize? = null): PdfStampRect =
+        if (displayedSize == null) placement.placeOn(page) else placement.placeOn(page, displayedSize)
 
     fun select(mode: Mode): StampEditorState {
         if (mode == Mode.Off) return copy(enabled = false)
@@ -101,9 +103,9 @@ data class StampEditorState(
      * the stamp has on that page. With the same place on every page the result is every page's; else it is this
      * page's own and the other pages stay where they are.
      */
-    fun editPlace(page: Int, change: PdfStampRect.() -> PdfStampRect): StampEditorState {
+    fun editPlace(page: Int, displayedSize: PdfPageSize? = null, change: PdfStampRect.() -> PdfStampRect): StampEditorState {
         val next = focus(page)
-        val rect = next.place(page).change()
+        val rect = next.place(page, displayedSize).change()
         return next.copy(placement = if (next.samePlace) next.placement.withPlace(rect) else next.placement.placing(rect, page))
     }
 
@@ -144,7 +146,7 @@ data class StampEditorState(
     companion object {
         /** An existing stamp is edited as it is; a new one starts from [fresh] (the remembered look). */
         fun start(initial: PdfStampPlacement?, language: PdfStampLanguage, fresh: () -> PdfStampPlacement): StampEditorState {
-            val opened = (initial ?: fresh()).copy(language = language)
+            val opened = (initial ?: fresh()).copy(language = language, preservesArtworkAspectRatio = true)
             val lists = initial != null && !initial.allPages && initial.otherPages.isNotEmpty()
             // A stamp on one page has one place.
             val placement = if (opened.allPages || lists) opened else opened.sharingPlaceOf(opened.page)

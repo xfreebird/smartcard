@@ -33,7 +33,8 @@ import md.moldsign.app.presentation.MainViewModel
 @Composable
 internal fun BrowserAuthenticationControls(vm: MainViewModel) {
     if (vm.demoMode) return
-    val nfc by vm.browserNfc.enabled.collectAsState()
+    val method by vm.signingMethod.collectAsState()
+    val nfc = method == MainViewModel.SigningMethod.NFC
     val card by vm.browserNfc.certificate.collectAsState()
     val known by vm.knownCards.collectAsState()
     val status by vm.status.collectAsState()
@@ -65,15 +66,17 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
             Text(stringResource(R.string.browser_authentication_method),
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(true, false).forEach { method ->
+                listOf(true, false).forEach { useNfc ->
                     BrowserAuthenticationOption(
-                        title = stringResource(if (method) R.string.browser_nfc_method else R.string.browser_nfc_reader),
-                        icon = if (method) Icons.Outlined.Nfc else Icons.Outlined.CreditCard,
-                        selected = nfc == method, enabled = enabled && (!method || vm.nfcAvailable),
-                        onClick = { vm.browserNfc.setEnabled(method) },
-                        modifier = Modifier.testTag(if (method) "browser.method.nfc" else "browser.method.reader"))
+                        title = stringResource(if (useNfc) R.string.browser_nfc_method else R.string.browser_nfc_reader),
+                        icon = if (useNfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard,
+                        selected = nfc == useNfc, enabled = enabled && (!useNfc || vm.nfcAvailable),
+                        onClick = { vm.selectSigningMethod(if (useNfc) MainViewModel.SigningMethod.NFC else MainViewModel.SigningMethod.Reader) },
+                        modifier = Modifier.testTag(if (useNfc) "browser.method.nfc" else "browser.method.reader"))
                 }
             }
+            Text(stringResource(R.string.home_signing_shared_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (nfc) {
                 // The active certificate can also be remembered. Render one selectable row per identity.
                 val identities = (listOfNotNull(card) + known).distinctBy { it.sha1Hex }
