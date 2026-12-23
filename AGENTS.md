@@ -234,9 +234,13 @@ The winning recipe (proved on the live portal):
    `spec/pdf/visible-signature.md` "What a file is not believed about"); keep that when touching the reader.
    Text copied from a file is Latin-1, one character per byte: write it back with `PDFParser.bytes`, never `.utf8`.
 7. **Reason and stamp** (`spec/pdf/visible-signature.md`): `/Reason` is `MoldSign Signature` by default,
-   or Approved / Endorsed / custom text; the stamp shows the coat of arms (or nothing, or a simple SVG),
+   or Approved / Endorsed / custom text; the stamp shows the coat of arms as a line drawing in one ink, nothing
+   filled (`Resources/PDFStamp/coat-of-arms.svg` + `.txt`; or no picture, or a person's SVG with its own colours),
    on one page, all pages or a list like `1, 3, 5-7`; the "Semnat cu eSemnBun" line is optional.
-   `spec/pdf/stamp-vectors.json` holds the bytes all three cores must write.
+   Within one PDF each page can have a place of its own (`pagePlaces` on the placement; an empty map is one
+   place for every page): still one widget and one signature, every other page a `/Stamp` and a `/Link`.
+   `spec/pdf/stamp-vectors.json` holds the bytes all three cores must write, and under `placements` the
+   rectangles for pages of different sizes and rotations.
 
 8. **Validating** (docs/05, SEC-10): a signature counts only when its `/ByteRange` starts at byte 0, lies inside the
    file, leaves out exactly its own `/Contents` string, and (for the signature that reaches furthest) ends at the
@@ -447,6 +451,7 @@ Read [GitHub Actions and publishing operations](docs/14-github-actions.md) for t
 - Huawei AppGallery gets the AppGallery edition of the Android app (`-PappGallery=true`, artifact `esemnbun-android-appgallery`): no in-app browser, every site opens in the phone's browser (PLAN.md D-20, `android/README.md`). Never upload the standard APK there.
 - Reuse the exact signed Android Actions artifact when its source matches. `android-play-publish.yml` distinguishes upload-only, one selected closed track and a production rollout (`expected_version`), and preserves existing review/other tracks. The legacy `android_testing` lane changes internal plus closed and requires explicit opt-in.
 - Release's iOS TestFlight, Play artifact and Windows Store flags default off, including tag builds. Apple TestFlight uploads are not App Review submission; `apple-app-review.yml` inspects, prepares or submits a processed build. Huawei automation stages a draft only.
+- The website's Downloads page links every installer, CLI archive and the Chocolatey package to its release file on GitHub (`…/releases/download/v<version>/<name>`); the site carries no copy and the Website workflow downloads none (PLAN.md X-18, docs/14 "Website downloads"). Do not bring back `/release-downloads/` or a copy under `website/static`; `npm run verify:downloads` refuses one. Never delete a release file that `website/src/data/release.json` still names. `/packages/` keeps the signed APT/RPM repositories and what published package definitions read there (X-19).
 - Cancel obsolete validation runs, not publishing. Preserve shared version-counter and per-platform Apple Store concurrency. Verify actual store build maxima, review state, signatures and hashes before mutation.
 - Distribution secrets live in repository Actions secrets; the owner's external backup is `~/Desktop/eSemnBun-secrets/` on the main Mac and the MacBook Air. Apple certificates/profiles are encrypted in the separate match repository. Document names/locations only; never copy secret values into git, inputs, artifacts or logs. Runtime card PINs are not distribution secrets.
 
