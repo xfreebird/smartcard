@@ -70,6 +70,7 @@ private struct IdentitySession: View {
     @State private var fromSaved = false
     @State private var adding = false
     @State private var pendingDeletion: String?
+    @State private var pinRequest: MobilePINRequest?
     @State private var error: String?
     @State private var progress: L10n.Key?
     @State private var work: Task<Void, Never>?
@@ -132,6 +133,7 @@ private struct IdentitySession: View {
         }
         .id(copy == nil ? (viewingList ? 1 : 0) : 2)
         .scrollDismissesKeyboard(.interactively)
+        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
         // Keep the scanned fields mounted for recovery without showing competing instructions.
         .opacity(progress == .identity_reading ? 0 : 1)
         .accessibilityHidden(progress == .identity_reading)
@@ -309,15 +311,34 @@ private struct IdentitySession: View {
     @ViewBuilder private func details(_ result: MobileIdentityVault.Copy) -> some View {
         let document = result.document
         let account = result.account
+        let saved = accounts.contains(account)
+        let certificate = model.knownSigningCertificates.first { card in
+            if let der = result.certificateDER {
+                guard card.der == der else { return false }
+            } else if !fromSaved { return false }
+            guard !saved || preview.index.confirmsLink(account: account, certificate: card.der) else { return false }
+            return document.matchesSigningCertificate(card.der)
+        }
+        if !fromSaved && !model.identityOffline && certificate == nil {
+            Label {
+                Text(result.certificateDER != nil ? L10n.text(.mobile_registration_failed) :
+                     (useNFC ? NFCIdentityReader.certificateWarning() : L10n.text(.mobile_certificate_missing)))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            .font(.subheadline)
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.background, in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityIdentifier("identity.certificateWarning")
+        }
         VStack(spacing: 12) {
             IDCardFace(card: face(document), portrait: document.portrait)
                 .frame(maxWidth: 410)
                 .accessibilityLabel(L10n.text(fromSaved ? .identity_preview_source : .identity_chip))
             MobilePhotoExportButton(portrait: document.portrait, error: $error)
         }
-        if accounts.contains(account) {
+        if saved {
             VStack(spacing: 4) {
-                if source.expected == account {
+                if !fromSaved, certificate != nil {
                     Label(L10n.text(.card_link_done), systemImage: "checkmark.circle.fill")
                 } else {
                     Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
@@ -334,6 +355,19 @@ private struct IdentitySession: View {
                 .accessibilityIdentifier("identity.save")
                 Text(L10n.text(.mobile_identity_keychain)).font(.footnote)
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        if let certificate {
+            if model.hasStoredPIN(certID: certificate.sha1Hex) {
+                Label(L10n.text(.ui_pin_is_saved), systemImage: "key.fill")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Button { pinRequest = MobilePINRequest(certificate: certificate) } label: {
+                    Label(L10n.text(.card_pin_save), systemImage: "key").frame(maxWidth: .infinity)
+                }
+                .nativeButtonStyle(.automatic).controlSize(.large)
+                .disabled(!model.canSaveMobilePIN(for: certificate))
+                .accessibilityIdentifier("identity.savePIN")
             }
         }
         VStack(alignment: .leading, spacing: 8) {
@@ -411,17 +445,25 @@ private struct IdentitySession: View {
                 result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
                 #endif
                 try Task.checkCancellation()
+                if !model.identityOffline {
+                    let index = model.mobileIdentityIndex()
+                    accounts = index.accounts
+                    preview.refresh(index)
+                }
                 let display = result.usingSavedAccount(in: accounts, preferred: source.expected)
                 copy = display
                 fromSaved = false
                 if accounts.contains(display.account) {
-                    if !model.identityOffline { preview.refresh(model.mobileIdentityIndex()) }
                     preview.show(display, accounts: accounts)
                 }
             } catch is CancellationError {
                 return
             } catch MobileIdentityVault.Failure.mismatch {
                 self.error = L10n.text(.card_link_failed)
+            } catch MobileIdentityVault.Failure.certificateUnavailable {
+                self.error = contactless ? NFCIdentityReader.certificateWarning() : L10n.text(.mobile_certificate_missing)
+            } catch MobileIdentityVault.Failure.registrationFailed {
+                self.error = L10n.text(.mobile_registration_failed)
             } catch {
                 try Task.checkCancellation()
                 let message = NFCIdentityReader.message(for: error)

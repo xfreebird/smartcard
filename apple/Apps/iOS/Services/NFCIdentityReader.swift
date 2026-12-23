@@ -2,11 +2,23 @@ import UIKit
 @preconcurrency import CoreNFC
 import MoldSignKit
 
-/// One explicit request, one foreground sheet and one connected tag. No retry or fallback.
+/// One foreground sheet. Read each application once, without signing or checking a PIN.
 @MainActor
 enum NFCIdentityReader {
     typealias Output = (document: IdentityDocument, certificateDER: Data?)
     private static var reading = false
+    #if DEBUG
+    private static var lastStep = ""
+    #endif
+
+    /// Only a step label, never a tag identifier, card response or document field.
+    static func certificateWarning() -> String {
+        let text = L10n.text(.mobile_certificate_missing)
+        #if DEBUG
+        if !lastStep.isEmpty { return "\(text) (\(lastStep))" }
+        #endif
+        return text
+    }
 
     static func read(documentNumber: String, birthDate: String, expiryDate: String,
                      expectedHolderID: String? = nil) async throws -> Output {
@@ -21,13 +33,15 @@ enum NFCIdentityReader {
         reading = true
         defer { reading = false }
         let sheet = IdentitySheet { transport, selected in
-            let document = try TravelDocumentReader.readMobile(
+            try TravelDocumentReader.readMobile(
                 transport: transport, documentNumber: documentNumber, birthDate: birthDate, expiryDate: expiryDate,
                 travelApplicationSelected: selected, expectedHolderID: expectedHolderID)
-            // Only after successful chip and holder checks, on the same connection. No PIN.
-            return (document, try ContactlessCertificateReader.readMatching(document, using: transport))
         }
-        return try await sheet.run()
+        let result = try await sheet.run()
+        #if DEBUG
+        lastStep = result.certificateDER == nil ? sheet.step : ""
+        #endif
+        return result
     }
 
     /// Short review codes distinguish failed steps without retaining card responses or identifiers.
@@ -77,7 +91,10 @@ enum NFCIdentityReader {
 private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     typealias Output = NFCIdentityReader.Output
     private static let travelAID = "A0000002471001"
-    private let read: @Sendable (NFCISO7816Transport, Bool) throws -> Output
+    private let read: @Sendable (NFCISO7816Transport, Bool) throws -> IdentityDocument
+    private var pending: (document: IdentityDocument, discovery: MobileCertificateDiscovery)?
+    private var deadline: Task<Void, Never>?
+    private(set) var step = "NFC-10"
     private var reader: NFCTagReaderSession?
     private var tag: NFCISO7816Tag?
     private var transport: NFCISO7816Transport?
@@ -86,7 +103,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     private var outcome: Result<Output, Error>?
     private var cancelled = false
 
-    init(read: @escaping @Sendable (NFCISO7816Transport, Bool) throws -> Output) {
+    init(read: @escaping @Sendable (NFCISO7816Transport, Bool) throws -> IdentityDocument) {
         self.read = read
     }
 
@@ -137,8 +154,21 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
         Task { @MainActor [self] in
             guard self.reader === session, self.outcome == nil, self.tag == nil else { return }
             guard tags.count == 1, case let .iso7816(tag) = tags[0] else {
+                if let pending = self.pending {
+                    self.step = "NFC-12"
+                    self.finish(.success((pending.document, nil)))
+                    return
+                }
                 self.finish(.failure(NFCSigningError.multipleCards))
                 return
+            }
+            if let pending = self.pending {
+                guard pending.discovery.accepts(identifier: tag.identifier, application: tag.initialSelectedAID) else {
+                    self.step = "NFC-13"
+                    self.finish(.success((pending.document, nil)))
+                    return
+                }
+                self.step = "NFC-14"
             }
             self.tag = tag
             session.connect(to: tags[0]) { [weak self] error in
@@ -149,17 +179,64 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
 
     private func connected(error: Error?) {
         guard let reader, let tag, outcome == nil, transport == nil else { return }
-        guard error == nil else { finish(.failure(NFCSigningError.connectionLost)); return }
         guard UIApplication.shared.applicationState != .background else { cancel(); return }
-        reader.alertMessage = L10n.text(.identity_nfc_reading)
+        if error != nil {
+            if let pending { finish(.success((pending.document, nil))) }
+            else { finish(.failure(NFCSigningError.connectionLost)) }
+            return
+        }
+        reader.alertMessage = L10n.text(pending == nil ? .identity_nfc_reading : .identity_nfc_certificate)
         // The worker receives every command failure directly. No diagnostics, even in debug builds.
         let link = NFCISO7816Transport(tag: tag, diagnostics: nil) { _ in }
         transport = link
-        // Older iOS uses the app-wide AID list. The core selects LDS first only if still needed.
+        let document = pending?.document
+        let identifier = tag.identifier
         let selected = tag.initialSelectedAID.uppercased() == Self.travelAID
-        let task = Task.detached(priority: .userInitiated) { [read] in try read(link, selected) }
+        if document != nil { step = "NFC-15" }
+        let task = Task.detached(priority: .userInitiated) { [read] () throws -> Output in
+            if let document {
+                let der = try ContactlessCertificateReader.readMatching(document, using: link, iasSelected: true)
+                return (document, der)
+            }
+            let result = try read(link, selected)
+            if #available(iOS 26.4, *) { return (result, nil) }
+            return (result, try ContactlessCertificateReader.readMatching(result, using: link))
+        }
         worker = task
-        Task { @MainActor in self.finish(await task.result) }
+        Task { @MainActor in
+            let result = await task.result
+            guard self.reader != nil, self.outcome == nil, !self.cancelled else { return }
+            if #available(iOS 26.4, *), document == nil, case .success(let output) = result,
+               let discovery = MobileCertificateDiscovery(identifier: identifier) {
+                self.beginCertificate(output.document, discovery: discovery)
+            } else {
+                self.finish(result)
+            }
+        }
+    }
+
+    /// A fresh selection by Core NFC ends the document session without asking the
+    /// user to move the card. Never repeat the document read or accept a different tag.
+    @available(iOS 26.4, *)
+    private func beginCertificate(_ document: IdentityDocument, discovery: MobileCertificateDiscovery) {
+        guard let reader, pending == nil else { return }
+        guard UIApplication.shared.applicationState != .background else { cancel(); return }
+        pending = (document, discovery)
+        step = "NFC-11"
+        transport?.disconnect()
+        worker = nil
+        transport = nil
+        tag = nil
+        reader.alertMessage = L10n.text(.identity_nfc_certificate)
+        let configuration = NFCTagReaderSession.Configuration(pollingOption: .iso14443,
+                                      iso7816SelectIdentifiers: [MobileCertificateDiscovery.signingAID])
+        reader.restartPolling(configuration: configuration)
+        // A card without a signing application cannot be rediscovered under IAS.
+        deadline = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(7)) } catch { return }
+            guard let self, let pending = self.pending, self.outcome == nil else { return }
+            self.finish(.success((pending.document, nil)))
+        }
     }
 
     private func cancel() {
@@ -170,6 +247,8 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     private func finish(_ result: Result<Output, Error>) {
         guard let reader, outcome == nil else { return }
         outcome = result
+        deadline?.cancel()
+        deadline = nil
         worker?.cancel()
         transport?.disconnect()
         switch result {
@@ -186,6 +265,8 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
             guard self.reader === session else { return }
             NFCSheetTiming.didClose()
             self.reader = nil
+            self.deadline?.cancel()
+            self.deadline = nil
             let result: Result<Output, Error>
             if let outcome = self.outcome {
                 result = outcome
@@ -197,7 +278,9 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
                     // Card removal can race the optional certificate read. Unblock the worker
                     // and let it return a completed document, or fail if the read was incomplete.
                     self.transport?.invalidate(NFCSigningError.connectionLost)
-                    result = await self.worker?.result ?? .failure(NFCSigningError.connectionLost)
+                    if let worker = self.worker { result = await worker.result }
+                    else if let pending = self.pending { result = .success((pending.document, nil)) }
+                    else { result = .failure(NFCSigningError.connectionLost) }
                 }
             }
             self.worker?.cancel()
@@ -205,6 +288,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
             self.tag = nil
             self.transport = nil
             self.worker = nil
+            self.pending = nil
             self.outcome = nil
             self.continuation?.resume(with: self.cancelled ? .failure(CancellationError()) : result)
             self.continuation = nil

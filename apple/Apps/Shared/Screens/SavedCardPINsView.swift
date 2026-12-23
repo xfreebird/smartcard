@@ -104,6 +104,7 @@ private struct RegisteredMobileCardView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var removal: SavedCardRemoval?
     @State private var viewer: CardViewer?
+    @State private var pinRequest: MobilePINRequest?
 
     var body: some View {
         // Unlocking or linking a document can promote it to a certificate-backed
@@ -139,9 +140,18 @@ private struct RegisteredMobileCardView: View {
                             }.accessibilityIdentifier("savedPreview.open.\(account)")
                         }
                     }
-                    LabeledContent {
-                        Text(L10n.text(card.hasPIN ? .card_pin_saved : .card_pin_not_saved))
-                    } label: { Label(L10n.text(.card_signing_pin), systemImage: "key") }
+                    if !card.hasPIN, !model.demoMode, let certificate,
+                       model.knownSigningCertificates.contains(where: { $0.der == certificate.der }) {
+                        Button { pinRequest = MobilePINRequest(certificate: certificate) } label: {
+                            action(.card_signing_pin, icon: "key", value: .card_pin_save)
+                        }
+                        .disabled(!model.canSaveMobilePIN(for: certificate))
+                        .accessibilityIdentifier("savedCard.savePIN.\(id)")
+                    } else {
+                        LabeledContent {
+                            Text(L10n.text(card.hasPIN ? .card_pin_saved : .card_pin_not_saved))
+                        } label: { Label(L10n.text(.card_signing_pin), systemImage: "key") }
+                    }
                     if card.hasPIN {
                         Button(role: .destructive) { removal = .pin(id) } label: {
                             Label(L10n.text(.card_pin_remove), systemImage: "key.slash")
@@ -175,6 +185,7 @@ private struct RegisteredMobileCardView: View {
         .disabled(!model.canChangeSigningMethod)
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: { dismiss() }))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
+        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
     }
 
     private func action(_ title: L10n.Key, icon: String, value: L10n.Key, suffix: String? = nil) -> some View {

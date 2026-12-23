@@ -86,7 +86,11 @@ struct SavedCardIdentityStore {
         if let old = next[account] as? Data, Self.account(for: old) == account { return old == certificate }
         next[account] = certificate
         defaults.set(next, forKey: key)
-        return (records(for: key)?[account] as? Data) == certificate
+        return isRegistered(certificate)
+    }
+
+    func isRegistered(_ certificate: Data) -> Bool {
+        !certificate.isEmpty && (records(for: key)?[Self.account(for: certificate)] as? Data) == certificate
     }
 
     @discardableResult func remove(account: String) -> Bool {

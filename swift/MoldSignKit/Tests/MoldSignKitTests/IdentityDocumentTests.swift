@@ -59,6 +59,13 @@ final class IdentityDocumentTests: XCTestCase {
         return try parse(dg1(zone), nil, details)
     }
 
+    // The details session starts in the travel application, unlike a signing session.
+    private let registrationSelections = [
+        Data(hex: "00A4040010A000000077030C60000000FE0000050000"), // IAS
+        Data(hex: "00A404040EE828BD080FD25047656E6572696300"),     // Generic ADF
+        Data(hex: "00A4020402000100")                                // EF0001
+    ]
+
     func testNFCPublicRegistrationRequiresMatchingDocumentAndUsesNoPIN() throws {
         let document = try registrationDocument()
         for holder in ["0000000000001", "0000000000002", nil] {
@@ -67,7 +74,7 @@ final class IdentityDocumentTests: XCTestCase {
             let tag = ContactlessSimulator(state: state, identity: identity)
             let der = try ContactlessCertificateReader.readMatching(document, using: tag)
             XCTAssertEqual(der, holder == document.personalNumber ? identity.certDER : nil)
-            XCTAssertEqual(tag.commands.filter { $0[1] == 0xA4 }.count, 2)
+            XCTAssertEqual(tag.commands.filter { $0[1] == 0xA4 }, registrationSelections)
             XCTAssertTrue(tag.commands.allSatisfy { $0[0] == 0 && [0xA4, 0xB0].contains($0[1]) })
             XCTAssertEqual(state.verifyAttempts, 0)
             XCTAssertEqual(state.authentications, 0)
@@ -75,13 +82,75 @@ final class IdentityDocumentTests: XCTestCase {
         }
     }
 
+    func testNFCRegistrationAfterIASRediscoveryChecksHolderWithoutReselectingIASOrUsingPIN() throws {
+        let document = try registrationDocument()
+        let matching = try TestIdentity(subjectSerialNumber: document.personalNumber)
+        let other = try TestIdentity(subjectSerialNumber: "0000000000002")
+        let state = SimulatedCardState()
+        let selections = Array(registrationSelections.dropFirst())
+        for identity in [matching, other] {
+            let tag = ContactlessSimulator(state: state, identity: identity)
+            let der = try ContactlessCertificateReader.readMatching(document, using: tag, iasSelected: true)
+            XCTAssertEqual(der, identity.certDER == matching.certDER ? matching.certDER : nil)
+            XCTAssertEqual(Array(tag.commands.prefix(2)), selections)
+            XCTAssertTrue(tag.commands.dropFirst(2).allSatisfy { $0[0] == 0 && $0[1] == 0xB0 })
+            XCTAssertEqual(tag.disconnectCount, 0)
+        }
+        let missing = ContactlessSimulator(state: state, identity: matching)
+        missing.failCommand = 1 // EF0001 unavailable
+        XCTAssertNil(try ContactlessCertificateReader.readMatching(document, using: missing, iasSelected: true))
+        XCTAssertEqual(missing.commands, selections)
+        XCTAssertEqual(missing.disconnectCount, 0)
+        XCTAssertEqual(state.authentications, 0)
+        XCTAssertEqual(state.verifyAttempts, 0)
+    }
+
+    func testRegistrationCompletesIASSelectionBeforeOpeningGenericADF() throws {
+        let document = try registrationDocument()
+        let identity = try TestIdentity(subjectSerialNumber: document.personalNumber)
+        let tag = ContactlessSimulator(state: SimulatedCardState(), identity: identity)
+        let ias = registrationSelections[0]
+        tag.mutate = { command, response in
+            // The simulator splits this SELECT reply at 256 bytes, leaving 8 for GET RESPONSE.
+            command == ias ? Data(count: 264) + response : response
+        }
+        XCTAssertEqual(try ContactlessCertificateReader.readMatching(document, using: tag), identity.certDER)
+        var expected = registrationSelections
+        expected.insert(Data(hex: "00C0000008"), at: 1)
+        XCTAssertEqual(Array(tag.commands.prefix(4)), expected)
+        XCTAssertTrue(tag.commands.dropFirst(4).allSatisfy { $0[1] == 0xB0 })
+        XCTAssertEqual(tag.disconnectCount, 0)
+    }
+
+    func testRegistrationCancellationDuringSelectionStopsBeforeNextCommand() async throws {
+        let document = try registrationDocument()
+        for (iasSelected, response) in [(false, "6108"), (false, "9000"), (true, "6108"), (true, "9000")] {
+            let tag = ContactlessSimulator(state: SimulatedCardState())
+            tag.mutate = { _, _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return Data(hex: response)
+            }
+            let task = Task {
+                try ContactlessCertificateReader.readMatching(document, using: tag, iasSelected: iasSelected)
+            }
+            do {
+                _ = try await task.value
+                XCTFail("Expected cancellation")
+            } catch is CancellationError {}
+            XCTAssertEqual(tag.commands, [registrationSelections[iasSelected ? 1 : 0]])
+            XCTAssertEqual(tag.disconnectCount, 0)
+        }
+    }
+
     func testNFCUnavailableSigningApplicationLeavesDocumentUsableWithoutRetry() throws {
         let document = try registrationDocument()
-        for failedCommand in 0...4 {
+        for failedCommand in 0...5 {
             let tag = ContactlessSimulator(state: SimulatedCardState())
             tag.failCommand = failedCommand
             XCTAssertNil(try ContactlessCertificateReader.readMatching(document, using: tag))
             XCTAssertEqual(tag.commands.count, failedCommand + 1)
+            XCTAssertEqual(tag.commands.prefix(3), registrationSelections.prefix(failedCommand + 1))
+            XCTAssertEqual(tag.disconnectCount, 0)
             XCTAssertEqual(document.portrait, jpeg)
         }
         let cancelled = ContactlessSimulator(state: SimulatedCardState())
@@ -105,6 +174,7 @@ final class IdentityDocumentTests: XCTestCase {
             try ContactlessCertificateReader.readMatching(document, using: tag, expectedCertificateDER: first.certDER)
         }
         XCTAssertEqual(try read(original), first.certDER)
+        XCTAssertEqual(original.commands.filter { $0[1] == 0xA4 }, registrationSelections)
         XCTAssertThrowsError(try read(swapped)) {
             XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
         }

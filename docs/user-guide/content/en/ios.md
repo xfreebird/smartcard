@@ -138,12 +138,19 @@ Choose Romanian, English, Russian or the system language, and Light, Dark or Sys
 
 ### Read a card and save its photo
 
-A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. Have your card ready to read its photo for the first time. You won’t need its signing PIN.
+Signing successfully adds the card to **Settings → Saved cards** even if you leave the PIN unsaved. You can also add the card by reading its photo and details. This read requires no signing PIN.
 
-1. In **Saved cards**, tap **Read card** or the plus button. Choose **NFC** or **Card reader**.
+1. In **Saved cards**, tap **Read card** or **+**. Choose **NFC** or **Card reader**.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
 3. For NFC, tap **Read via NFC** and hold the card against the top of the iPhone until the scan finishes. With a reader, insert the same card and tap **Read from reader**.
-4. Review the photo and details. Choose **Save photo and details** if you want a protected copy on this device. The card appears in **Saved cards** even if the app couldn’t read its signing certificate.
+4. Review the photo and details. During the same read, eSemnBun tries to confirm the card’s public signing certificate. Only a confirmed certificate is registered automatically. The app links an existing saved copy if it can match the exact document.
+5. Tap **Save photo and details** if you want a protected copy on this iPhone. You can view and save the photo and details even if the app couldn’t confirm the certificate.
+
+### Save the signing PIN
+
+Once the certificate is confirmed, you can tap **Save PIN** after the read or later by opening the card in **Settings → Saved cards**. This option appears if you haven’t saved a PIN for that card. Saving the photo is optional.
+
+Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it only on this iPhone for use with both NFC and a card reader. The card checks the PIN only when you sign.
 
 ### Manage a saved card
 
@@ -151,7 +158,7 @@ Open **Saved cards** and tap the card you want. If two names match, check the ca
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 
-After an update, your saved cards appear here automatically. You can unlock a photo even without a signing certificate. If you want to add the certificate, open that card, tap **Link to card** and read the same card again. If the copy is already unlocked, the app can fill in the three printed values so you can skip scanning the back. You won’t need the signing PIN.
+After an update, your saved cards appear here automatically. If a saved copy has no signing certificate, select its entry in **Saved cards** and tap **Link to card**. Read the same card again using NFC or a connected card reader. If the copy is unlocked, eSemnBun can fill in the three printed values so you can skip scanning the back. No signing PIN is needed.
 
 - **Delete saved PIN** keeps the card and its photo. It does not change the PIN on the card or unblock it.
 - **Delete saved copy** in the photo viewer removes just the photo and document details.

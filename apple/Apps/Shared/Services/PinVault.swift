@@ -110,6 +110,17 @@ struct PinVault: PinStoring {
         #if !os(macOS)
         delete(certID: certID)
         #endif
+        try insert(pin, certID: certID, allowDevelopmentFallback: true)
+    }
+
+    #if os(iOS)
+    /// Manual setup must never overwrite a PIN or fall back to an unprotected item.
+    func saveNewPIN(_ pin: String, certID: String) throws {
+        try insert(pin, certID: certID, allowDevelopmentFallback: false)
+    }
+    #endif
+
+    private func insert(_ pin: String, certID: String, allowDevelopmentFallback: Bool) throws {
         if let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) {
             var item = baseQuery(certID, dataProtection: true)
             item[kSecValueData as String] = Data(pin.utf8)
@@ -129,12 +140,13 @@ struct PinVault: PinStoring {
                 return
             }
             #if DEBUG && !os(macOS)
-            guard status == errSecMissingEntitlement else { throw VaultError.keychain(status) }
+            guard allowDevelopmentFallback, status == errSecMissingEntitlement else { throw VaultError.keychain(status) }
             #else
             throw VaultError.keychain(status)
             #endif
         }
         #if DEBUG && !os(macOS)
+        guard allowDevelopmentFallback else { throw VaultError.keychain(errSecParam) }
         var item = baseQuery(certID, dataProtection: false)
         item[kSecValueData as String] = Data(pin.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly

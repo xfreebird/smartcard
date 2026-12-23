@@ -26,12 +26,19 @@ Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunec
 
 ### Citește un card și salvează fotografia
 
-După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Ține cardul la îndemână când îi citești fotografia prima dată. Nu ai nevoie de PIN-ul de semnare.
+După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Poți adăuga cardul și citind fotografia și datele sale. Pentru această citire nu ai nevoie de PIN-ul de semnare.
 
-1. În **Carduri salvate**, apasă **Citește cardul** sau butonul plus. Alege **NFC** sau **Cititor de carduri**.
+1. În **Carduri salvate**, apasă **Citește cardul** sau **+**. Alege **NFC** sau **Cititor de carduri**.
 2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
 3. Pentru NFC, apasă **Citește prin NFC** și ține cardul lângă partea de sus a iPhone-ului până se încheie citirea. Dacă folosești cititorul, introdu același card și apasă **Citește prin cititor**.
-4. Verifică fotografia și datele. Alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest dispozitiv. Cardul apare în **Carduri salvate** chiar dacă aplicația nu a putut citi certificatul de semnătură.
+4. Verifică fotografia și datele. În timpul aceleiași citiri, eSemnBun încearcă să confirme certificatul public de semnare al cardului. Aplicația înregistrează automat certificatul doar dacă îl poate confirma. Dacă recunoaște exact același document într-o copie deja salvată, îi asociază certificatul.
+5. Apasă **Salvează fotografia și datele** dacă vrei o copie protejată pe acest iPhone. Poți vedea și salva fotografia și datele chiar dacă aplicația nu a putut confirma certificatul.
+
+### Salvează PIN-ul de semnare
+
+După confirmarea certificatului, poți apăsa **Salvează PIN-ul** imediat după citire sau mai târziu, deschizând cardul în **Setări → Carduri salvate**. Opțiunea apare dacă nu ai salvat deja PIN-ul acestui card. Salvarea fotografiei este opțională.
+
+Introdu de două ori PIN-ul de semnare existent al cardului (4–8 cifre). PIN-ul se păstrează în Portchei doar pe acest iPhone și îl poți folosi atât prin NFC, cât și cu un cititor de carduri. Cardul verifică PIN-ul doar când semnezi.
 
 ### Gestionează un card salvat
 
@@ -39,7 +46,7 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 
 La **Fotografie și date**, apasă **Citește cardul** dacă nu ai salvat încă o copie. Dacă ai o copie, apasă **Deblochează** și autentifică-te pe dispozitiv pentru a o deschide fără cardul fizic. Dacă ai deblocat deja copia, apasă **Vezi**.
 
-După actualizare, cardurile salvate apar automat aici. Poți debloca fotografia chiar și fără certificatul de semnătură. Dacă vrei să adaugi certificatul, deschide cardul, apasă **Asociază cu cardul** și citește din nou același card. Dacă ai deblocat deja copia, aplicația poate completa cele trei câmpuri fără să mai scanezi spatele cardului. Nu ai nevoie de PIN-ul de semnare.
+După actualizare, cardurile salvate apar automat aici. Dacă o copie salvată nu are certificat de semnătură, selecteaz-o în **Carduri salvate** și apasă **Asociază cu cardul**. Citește din nou același card prin NFC sau cu un cititor conectat. Dacă ai deblocat copia, eSemnBun poate completa cele trei câmpuri fără să mai scanezi spatele cardului. Nu ai nevoie de PIN-ul de semnare.
 
 - **Șterge PIN-ul salvat** păstrează cardul și fotografia. PIN-ul de pe card nu se schimbă, iar un card blocat rămâne blocat.
 - **Șterge copia salvată** din ecranul cu fotografia elimină doar fotografia și datele documentului.

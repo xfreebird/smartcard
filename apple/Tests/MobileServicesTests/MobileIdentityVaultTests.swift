@@ -167,6 +167,42 @@ final class MobileIdentityVaultTests: XCTestCase {
         }
     }
 
+    func testCertificateDiscoveryRequiresTheSameNonemptyTagAndSigningApplication() throws {
+        let first = Data([1, 2, 3, 4])
+        let discovery = try XCTUnwrap(MobileCertificateDiscovery(identifier: first))
+        XCTAssertNil(MobileCertificateDiscovery(identifier: Data()))
+        let application = "A000000077030C60000000FE00000500"
+        XCTAssertTrue(discovery.accepts(identifier: first, application: application.lowercased()))
+        XCTAssertFalse(discovery.accepts(identifier: Data(), application: application))
+        XCTAssertFalse(discovery.accepts(identifier: Data([1, 2, 3, 5]), application: application))
+        XCTAssertFalse(discovery.accepts(identifier: first, application: "A0000002471001"))
+    }
+
+    func testFreshReadConfirmsOnlyARegisteredCertificateAndExactSavedBinding() throws {
+        let doc = try example(second: true, idnp: "0000000000000")
+        let read = MobileIdentityVault.Copy(doc, certificateDER: cardCertificate)
+        let ref = try XCTUnwrap(read.certificateReference)
+        let other = Data("second certificate".utf8)
+        let otherRef = MobileIdentityVault.account(for: other)
+        let known = [cardCertificate, other]
+        let unlinked = MobileIdentityIndex([read.account: ""], certificates: known)
+        XCTAssertEqual(unlinked.candidates(for: cardCertificate), [read.account])
+        XCTAssertFalse(unlinked.confirmsLink(account: read.account, certificate: cardCertificate))
+        let linked = [read.account: ref]
+        XCTAssertFalse(MobileIdentityIndex(linked).confirmsLink(account: read.account, certificate: cardCertificate))
+        let index = MobileIdentityIndex(linked, certificates: known)
+        XCTAssertTrue(index.confirmsLink(account: read.account, certificate: cardCertificate))
+        XCTAssertFalse(index.confirmsLink(account: read.account, certificate: other))
+        XCTAssertFalse(index.confirmsLink(account: ref, certificate: cardCertificate))
+        for marker in ["", ref] {
+            let legacy = MobileIdentityIndex([ref: marker], certificates: known)
+            XCTAssertTrue(legacy.confirmsLink(account: ref, certificate: cardCertificate))
+        }
+        let conflict = MobileIdentityIndex([ref: otherRef], certificates: known)
+        XCTAssertFalse(conflict.confirmsLink(account: ref, certificate: other))
+        XCTAssertFalse(conflict.confirmsLink(account: ref, certificate: cardCertificate))
+    }
+
     func testExplicitLinkRequiresTheChosenCopyAndAConsistentCertificate() throws {
         let doc = try example(second: true, idnp: "0000000000000")
         let read = MobileIdentityVault.Copy(doc, certificateDER: cardCertificate)

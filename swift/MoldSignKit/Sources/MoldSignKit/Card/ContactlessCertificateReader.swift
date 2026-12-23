@@ -7,14 +7,15 @@ import Security
 /// No authentication or PIN command is sent. The caller owns the transport/session lifetime.
 public enum ContactlessCertificateReader {
     #if canImport(Security)
-    /// Optional registration after a successful travel-document read on this same connection.
+    /// Optional registration after a successful travel-document read on the same card.
+    /// Pass iasSelected only if discovery selected IAS on that same tag.
     /// An inaccessible certificate leaves the document usable. A different reader card is an error.
     public static func readMatching(_ document: IdentityDocument, using transport: CardTransport,
-                                    expectedCertificateDER: Data? = nil) throws -> Data? {
+                                    expectedCertificateDER: Data? = nil, iasSelected: Bool = false) throws -> Data? {
         try Task.checkCancellation()
         let certificate: Data
         do {
-            certificate = try read(using: transport)
+            certificate = try read(using: transport, source: iasSelected ? .rediscoveredIAS : .travelApplication)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -33,10 +34,17 @@ public enum ContactlessCertificateReader {
     #endif
 
     public static func read(using transport: CardTransport) throws -> Data {
+        try read(using: transport, source: .signing)
+    }
+
+    private enum Source { case signing, travelApplication, rediscoveredIAS }
+
+    private static func read(using transport: CardTransport, source: Source) throws -> Data {
         func exchange(_ command: Data) throws -> Data {
             var result = Data()
             var request = command
             for _ in 0..<8 {
+                if source != .signing { try Task.checkCancellation() }
                 let response = try transport.transmit(request)
                 guard response.count >= 2 else { throw CardError.cardNotResponding }
                 let status = [UInt8](response.suffix(2))
@@ -47,6 +55,11 @@ public enum ContactlessCertificateReader {
                 return result
             }
             throw CardError.cardNotResponding
+        }
+        // Only a connection still in the travel application needs an explicit IAS selection.
+        if source == .travelApplication {
+            let aid = CosmoXCard.iasAID
+            _ = try exchange(Data([0, 0xA4, 4, 0, UInt8(aid.count)]) + aid + Data([0]))
         }
         _ = try exchange(Data([0, 0xA4, 4, 4, UInt8(CosmoXCard.genericADF.count)]) + CosmoXCard.genericADF + Data([0]))
         _ = try exchange(Data([0, 0xA4, 2, 4, 2, 0, 1, 0]))

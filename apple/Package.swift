@@ -48,10 +48,10 @@ let package = Package(
                           "LaunchScreen.storyboard", "PrivacyInfo.xcprivacy", "eSemnBun.entitlements",
                           "BrowserAuthenticationOptions.swift", "BrowserScreen.swift", "DocumentActions.swift",
                           "HomeScreenQuickActions.swift", "MobileSettingsView.swift", "MoldSigniOSApp.swift",
-                          "MobileIdentityView.swift", "MobileIdentityActions.swift", "MobileIdentityHome.swift", "MobileIdentityCamera.swift", "MobileIdentityEntry.swift", "MobileIdentitySample.swift",
+                          "MobileSavePINSheet.swift", "MobileIdentityView.swift", "MobileIdentityActions.swift", "MobileIdentityHome.swift", "MobileIdentityCamera.swift", "MobileIdentityEntry.swift", "MobileIdentitySample.swift",
                           "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
                           "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner"],
-                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
+                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

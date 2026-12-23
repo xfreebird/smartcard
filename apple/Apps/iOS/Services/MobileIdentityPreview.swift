@@ -24,14 +24,22 @@ struct MobileIdentityIndex {
 
     var accounts: [String] { links.keys.sorted() }
 
+    /// A possible legacy match for unlocking is insufficient proof of a saved association.
+    func confirmsLink(account: String, certificate: Data) -> Bool {
+        let reference = MobileIdentityVault.account(for: certificate)
+        return known.contains(reference) && matches(account, reference: reference)
+    }
+
+    private func matches(_ account: String, reference: String) -> Bool {
+        guard let link = links[account] else { return false }
+        return (account == reference && (link.isEmpty || link == reference))
+            || (link == reference && !known.contains(account))
+    }
+
     func candidates(for certificate: Data?) -> [String] {
         guard let certificate else { return accounts }
         let reference = MobileIdentityVault.account(for: certificate)
-        let exact = accounts.filter { account in
-            let link = links[account] ?? ""
-            return (account == reference && (link.isEmpty || link == reference))
-                || (link == reference && !known.contains(account))
-        }
+        let exact = accounts.filter { matches($0, reference: reference) }
         if !exact.isEmpty { return exact }
         // A legacy document may be explicitly unlocked for a holder check,
         // but a confirmed binding to another card must never be borrowed.

@@ -16897,6 +16897,72 @@
         }
       }
     },
+    "mobile_pin_save_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu PIN-ul de semnare al acestui card. Se salvează în Portchei doar pe acest dispozitiv. Cardul îl verifică doar când semnezi."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this card’s existing signing PIN. Keychain saves it only on this device. The card checks it when you sign."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите действующий PIN-код подписи этой карты. Он сохраняется в Связке ключей только на этом устройстве. Карта проверит его при подписании."
+          }
+        }
+      }
+    },
+    "mobile_certificate_missing": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am putut confirma certificatul de semnare. Pentru a salva PIN-ul, citește din nou același card prin NFC sau cu un cititor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn’t confirm the signing certificate. To save a PIN, read the same card again with NFC or a card reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось подтвердить сертификат подписи. Чтобы сохранить PIN-код, считайте ту же карту ещё раз через NFC или картридер."
+          }
+        }
+      }
+    },
+    "mobile_registration_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am putut salva asocierea cu certificatul de semnare. Citește din nou același card."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn’t save the link to the signing certificate. Read the same card again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить связь с сертификатом подписи. Считайте ту же карту ещё раз."
+          }
+        }
+      }
+    },
     "card_pin_save_hint": {
       "localizations": {
         "ro": {
@@ -17993,6 +18059,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Читаем фото и данные. Не двигайте карту."
+          }
+        }
+      }
+    },
+    "identity_nfc_certificate": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se citește certificatul de semnare. Ține cardul nemișcat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the signing certificate. Keep holding the card still."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читаем сертификат подписи. Не двигайте карту."
           }
         }
       }

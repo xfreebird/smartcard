@@ -23,6 +23,22 @@ final class SavedCardIdentityStoreTests: XCTestCase {
         XCTAssertTrue(restored.certificates { _ in false }.isEmpty, "Certificate metadata must not revive a deleted PIN account.")
     }
 
+    func testManualPINSetupRequiresTheDisplayedRegistrationToStillExist() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertFalse(store.isRegistered(first))
+        XCTAssertTrue(store.remember(first))
+        XCTAssertFalse(store.isRegistered(second))
+        XCTAssertTrue(store.remember(second))
+        XCTAssertTrue(store.isRegistered(first))
+        XCTAssertTrue(store.remove(account: SavedCardIdentityStore.account(for: first)))
+        XCTAssertFalse(store.isRegistered(first))
+        XCTAssertTrue(store.isRegistered(second))
+        defaults.set([SavedCardIdentityStore.account(for: first): second], forKey: "registeredCardCertificates.v2")
+        XCTAssertFalse(store.isRegistered(first))
+        XCTAssertFalse(store.isRegistered(second))
+    }
+
     func testDeletingOneAccountRemovesItsMetadataWithoutAffectingAnotherCard() {
         let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
         let store = SavedCardIdentityStore(defaults: defaults)

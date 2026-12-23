@@ -22832,6 +22832,33 @@
     },
     {
       "platform": "apple",
+      "key": "mobile_pin_save_hint",
+      "translations": {
+        "ro": "Introdu PIN-ul de semnare al acestui card. Se salvează în Portchei doar pe acest dispozitiv. Cardul îl verifică doar când semnezi.",
+        "en": "Enter this card’s existing signing PIN. Keychain saves it only on this device. The card checks it when you sign.",
+        "ru": "Введите действующий PIN-код подписи этой карты. Он сохраняется в Связке ключей только на этом устройстве. Карта проверит его при подписании."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_certificate_missing",
+      "translations": {
+        "ro": "Nu am putut confirma certificatul de semnare. Pentru a salva PIN-ul, citește din nou același card prin NFC sau cu un cititor.",
+        "en": "We couldn’t confirm the signing certificate. To save a PIN, read the same card again with NFC or a card reader.",
+        "ru": "Не удалось подтвердить сертификат подписи. Чтобы сохранить PIN-код, считайте ту же карту ещё раз через NFC или картридер."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_registration_failed",
+      "translations": {
+        "ro": "Nu am putut salva asocierea cu certificatul de semnare. Citește din nou același card.",
+        "en": "We couldn’t save the link to the signing certificate. Read the same card again.",
+        "ru": "Не удалось сохранить связь с сертификатом подписи. Считайте ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "card_pin_save_hint",
       "translations": {
         "ro": "PIN-ul se păstrează în Portchei pe acest Mac. Cardul îl verifică doar la semnare. Îl poți șterge din secțiunea Card.",
@@ -23278,6 +23305,15 @@
         "ro": "Se citesc fotografia și datele. Nu mișca documentul.",
         "en": "Reading your photo and details. Keep holding the card still.",
         "ru": "Читаем фото и данные. Не двигайте карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_certificate",
+      "translations": {
+        "ro": "Se citește certificatul de semnare. Ține cardul nemișcat.",
+        "en": "Reading the signing certificate. Keep holding the card still.",
+        "ru": "Читаем сертификат подписи. Не двигайте карту."
       }
     },
     {

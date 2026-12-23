@@ -157,11 +157,11 @@ final class AppModel {
         return MobileIdentityIndex(MobileIdentityVault().cardIndex(), certificates: knownCertificates.values.map(\.der))
     }
 
-    func registerMobileIdentity(_ copy: MobileIdentityVault.Copy) {
-        guard !demoMode, !identityOffline, let der = copy.certificateDER,
-              Self.validCardCertificate(der), copy.document.matchesSigningCertificate(der) else { return }
+    @discardableResult func registerMobileIdentity(_ copy: MobileIdentityVault.Copy) -> Bool {
+        guard !demoMode, !fixtureMode, !identityOffline, let der = copy.certificateDER,
+              copy.certificateReference != nil else { return false }
         let card = SigningService.CertificateSummary(der: der)
-        rememberCard(card)
+        guard rememberCard(card) else { return false }
         // An existing v2 document can now be linked by its exact reference.
         // No marker is created for a one-off read.
         if MobileIdentityVault().link(copy) { mobileCopiesChanged() }
@@ -169,7 +169,28 @@ final class AppModel {
            !signing, signItems.isEmpty, pinRequest == nil, computerSignRequest == nil {
             nfcCertificate = knownCertificates[card.sha1Hex]
         }
+        return true
     }
+
+    /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
+    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
+        !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
+        !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending &&
+        knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
+        savedCardIdentities.isRegistered(certificate.der) && !hasStoredPIN(certID: certificate.sha1Hex)
+    }
+
+    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary) throws {
+        guard canSaveMobilePIN(for: certificate), let store = vault as? PinVault,
+              (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
+            throw MobileIdentityVault.Failure.unavailable
+        }
+        let id = certificate.sha1Hex
+        try store.saveNewPIN(pin, certID: id)
+        AppPreferencesStore.defaults.removeObject(forKey: "pendingPINDeletion." + id)
+        vaultRevision += 1
+    }
+
     private(set) var readingCardDetails = false
     var canReadCardDetails: Bool {
         !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&
@@ -195,14 +216,12 @@ final class AppModel {
     private func acceptMobileIdentity(_ copy: MobileIdentityVault.Copy, expected: String?) throws {
         if let expected {
             let store = MobileIdentityVault()
-            guard let der = copy.certificateDER, copy.certificateReference != nil else {
-                throw MobileIdentityVault.Failure.mismatch
-            }
+            guard let der = copy.certificateDER else { throw MobileIdentityVault.Failure.certificateUnavailable }
+            guard copy.certificateReference != nil else { throw MobileIdentityVault.Failure.mismatch }
             let id = SavedCardIdentityStore.account(for: der)
             if MobileIdentityVault.validAccount(expected) {
                 guard knownCertificates[id].map({ $0.der == der }) ?? true,
-                      copy.matchesSavedCopy(expected, markers: try store.checkedCardIndex()),
-                      expected != copy.account || store.link(copy)
+                      copy.matchesSavedCopy(expected, markers: try store.checkedCardIndex())
                 else { throw MobileIdentityVault.Failure.mismatch }
             } else {
                 // A PIN-only legacy account may predate certificate metadata.
@@ -213,7 +232,14 @@ final class AppModel {
                 }
             }
         }
-        registerMobileIdentity(copy)
+        let registered = registerMobileIdentity(copy)
+        if let expected {
+            guard registered, let der = copy.certificateDER else { throw MobileIdentityVault.Failure.registrationFailed }
+            if MobileIdentityVault.validAccount(expected),
+               !mobileIdentityIndex().confirmsLink(account: expected, certificate: der) {
+                throw MobileIdentityVault.Failure.registrationFailed
+            }
+        }
     }
 
     func readMobileIdentity(_ fields: IdentityDocumentScan.Fields, reader: CardSlot?,

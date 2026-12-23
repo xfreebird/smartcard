@@ -72,7 +72,7 @@ struct MobileIdentityVault: Sendable {
             return Copy(document, certificateDER: chip ?? current)
         }
     }
-    enum Failure: Error { case invalidCopy, unavailable, alreadySaved, mismatch }
+    enum Failure: Error { case invalidCopy, unavailable, alreadySaved, mismatch, certificateUnavailable, registrationFailed }
 
     static func account(for certificateDER: Data) -> String {
         SHA256.hash(data: certificateDER).map { String(format: "%02x", $0) }.joined()

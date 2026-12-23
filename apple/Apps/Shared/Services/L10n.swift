@@ -771,6 +771,9 @@ enum L10n {
         case card_forget_question
         case card_pin_save
         case card_pin_confirm
+        case mobile_pin_save_hint
+        case mobile_certificate_missing
+        case mobile_registration_failed
         case card_pin_save_hint
         case card_pin_format
         case card_pin_mismatch
@@ -821,6 +824,7 @@ enum L10n {
         case mobile_entry_no_pin
         case identity_nfc_hold
         case identity_nfc_reading
+        case identity_nfc_certificate
         case identity_nfc_done
         case identity_nfc_lost
         case identity_nfc_unavailable
