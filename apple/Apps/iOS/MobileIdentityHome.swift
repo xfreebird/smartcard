@@ -10,19 +10,27 @@ struct MobileIdentityHome: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showingDetails = false
+    @State private var source: MobileIdentitySource = .settings
     @State private var visible = false
     @State private var protected = UIApplication.shared.isProtectedDataAvailable
     let nfc: Bool
     let idle: Bool
 
+    /// A saved NFC copy never makes an empty or still-reading slot available.
+    private var readerCard: CardSlot? {
+        guard !nfc, case .ready = model.status, let card = model.selectedCard,
+              card.certificate != nil, card.problemText == nil, model.cards.contains(card) else { return nil }
+        return card
+    }
+
     private var eligible: Bool {
-        visible && protected && idle && !showingDetails && !model.demoMode &&
+        (nfc || readerCard != nil) && visible && protected && idle && !showingDetails && !model.demoMode &&
         model.signItems.isEmpty && model.lastSigned.isEmpty && model.canChangeSigningMethod &&
         model.pinRequest == nil && model.computerSigner.pairing == nil
     }
     private var unlocked: MobileIdentityVault.Copy? {
-        guard visible, protected, phase == .active, !model.demoMode else { return nil }
-        let certificate = model.signingCertificate
+        guard visible, protected, phase == .active, !model.demoMode, nfc || readerCard != nil else { return nil }
+        let certificate = nfc ? model.signingCertificate : readerCard?.certificate
         return preview.matching(requiresHolder: !nfc || certificate != nil,
                                 holder: certificate?.subjectSerialNumber)
     }
@@ -57,7 +65,7 @@ struct MobileIdentityHome: View {
                 .accessibilityIdentifier("signing.reader.cards")
         }
         .sheet(isPresented: $showingDetails) {
-            MobileSettingsSheet(destination: .identity, showPreview: true)
+            MobileSettingsSheet(destination: .identity, identitySource: source)
         }
         .onAppear { visible = true }
         .onDisappear { visible = false; preview.cancel() }
@@ -76,7 +84,9 @@ struct MobileIdentityHome: View {
             guard eligible, phase == .active, UIApplication.shared.isProtectedDataAvailable else { return }
             if model.identityOffline {
                 #if DEBUG && targetEnvironment(simulator)
-                if model.identitySample == "home", let sample = try? MobileIdentitySample.copy(0) {
+                if let mode = model.identitySample,
+                   ["home", "home-reader-other", "home-reader-saved", "home-no-reader", "home-empty-reader"].contains(mode),
+                   let sample = try? MobileIdentitySample.copy(0) {
                     preview.check(saved: [sample.account]) { _ in sample }
                 } else if model.identitySample == "home-locked", let sample = try? MobileIdentitySample.copy(0) {
                     preview.check(saved: [sample.account]) { _ in nil }
@@ -96,13 +106,22 @@ struct MobileIdentityHome: View {
     }
 
     private func disclosure(viewing: Bool) -> MobileIdentityDisclosure? {
-        guard !model.demoMode, preview.checkedAccounts else { return nil }
+        guard !model.demoMode, preview.checkedAccounts, nfc || readerCard != nil else { return nil }
         let action: MobileIdentityDisclosure.Action
         if viewing { action = .view }
         else if preview.unlocking { action = .unlocking }
-        else if preview.copy != nil || preview.accounts.count > 1 { action = .choose }
+        else if !nfc {
+            // An unlocked copy for another holder cannot stand in for the inserted card.
+            action = preview.accounts.isEmpty || (preview.accounts.count == 1 && preview.copy != nil)
+                ? .scan : .unlock
+        } else if preview.copy != nil || preview.accounts.count > 1 { action = .choose }
         else { action = preview.accounts.isEmpty ? .scan : .unlock }
-        return MobileIdentityDisclosure(action: action, enabled: eligible) { showingDetails = true }
+        return MobileIdentityDisclosure(action: action, enabled: eligible) {
+            if nfc { source = .nfc }
+            else if let card = readerCard { source = .reader(card) }
+            else { return }
+            showingDetails = true
+        }
     }
 }
 

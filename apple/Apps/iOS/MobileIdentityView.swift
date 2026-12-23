@@ -1,10 +1,15 @@
 import SwiftUI
 import MoldSignKit
 
+/// A reader shortcut refers to the selected slot, independently of the NFC viewer.
+enum MobileIdentitySource {
+    case settings, nfc, reader(CardSlot)
+}
+
 /// A separate, foreground-only viewer. A temporary inactive phase can be a system
 /// authentication sheet, so obscure the content then, and discard it on background or lock.
 struct MobileIdentityView: View {
-    var showPreview = false
+    var source: MobileIdentitySource = .settings
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var session = UUID()
@@ -14,7 +19,7 @@ struct MobileIdentityView: View {
         ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if !model.demoMode && protected && phase != .background {
-                IdentitySession(showPreview: showPreview)
+                IdentitySession(source: source)
                     .id(session)
                     .privacySensitive()
                     .opacity(phase == .active ? 1 : 0)
@@ -41,7 +46,7 @@ struct MobileIdentityView: View {
 }
 
 private struct IdentitySession: View {
-    let showPreview: Bool
+    let source: MobileIdentitySource
     @Environment(MobileIdentityPreview.self) private var preview
     @Environment(AppModel.self) private var model
     @State private var useNFC = true
@@ -72,6 +77,10 @@ private struct IdentitySession: View {
     private var ready: Bool {
         guard model.canReadCardDetails else { return false }
         return useNFC ? nfcAvailable : reader?.certificate != nil && reader?.problemText == nil
+    }
+    private var sourceCard: CardSlot? {
+        if case .reader(let card) = source { return card }
+        return nil
     }
     private var viewingList: Bool { !accounts.isEmpty && copy == nil && !adding }
 
@@ -111,7 +120,7 @@ private struct IdentitySession: View {
             Button(L10n.text(.ui_done)) { error = nil }
         } message: { text in Text(verbatim: text) }
         .toolbar {
-            if !viewingList && (copy != nil || !accounts.isEmpty) {
+            if sourceCard == nil && !viewingList && (copy != nil || !accounts.isEmpty) {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
                         copy = nil
@@ -139,12 +148,25 @@ private struct IdentitySession: View {
             if let mode = model.identitySample { loadSample(mode) }
             #endif
             preview.refresh(accounts)
-            let certificate = model.signingCertificate
-            if showPreview, let saved = preview.matching(requiresHolder: certificate != nil,
-                                                         holder: certificate?.subjectSerialNumber) {
-                copy = saved
-                fromSaved = true
-            } else if showPreview, preview.copy == nil, accounts.count == 1, let account = accounts.first {
+            switch source {
+            case .settings: return
+            case .nfc:
+                useNFC = nfcAvailable
+                let certificate = model.signingCertificate
+                copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber)
+            case .reader(let card):
+                useNFC = false
+                selectedReader = card.reader
+                guard model.selectedCard == card, model.cards.contains(card) else { adding = true; return }
+                copy = preview.matching(requiresHolder: true, holder: card.certificate?.subjectSerialNumber)
+                if copy == nil, accounts.isEmpty || (accounts.count == 1 && preview.copy != nil) {
+                    // No saved match. Go directly to the printed fields for this reader.
+                    adding = true
+                    return
+                }
+            }
+            if copy != nil { fromSaved = true }
+            else if preview.copy == nil, accounts.count == 1, let account = accounts.first {
                 unlock(account)
             }
         }
@@ -329,6 +351,9 @@ private struct IdentitySession: View {
                 try Task.checkCancellation()
                 copy = result
                 fromSaved = false
+                if sourceCard != nil, !contactless, accounts.contains(result.account) {
+                    preview.show(result, accounts: accounts)
+                }
             } catch is CancellationError {
                 return
             } catch {
@@ -378,6 +403,15 @@ private struct IdentitySession: View {
             }
             try Task.checkCancellation()
             guard let result else { throw MobileIdentityVault.Failure.invalidCopy }
+            if let card = sourceCard {
+                guard model.selectedCard == card, model.cards.contains(card),
+                      let holder = card.certificate?.subjectSerialNumber, !holder.isEmpty,
+                      result.document.personalNumber == holder else {
+                    adding = true
+                    error = L10n.text(.mobile_entry_mismatch)
+                    return
+                }
+            }
             fromSaved = true
             copy = result
             preview.show(result, accounts: accounts)
@@ -394,14 +428,16 @@ private struct IdentitySession: View {
         accounts.removeAll { $0 == account }
         preview.refresh(accounts)
         copy = nil
-        adding = false
+        adding = sourceCard != nil
     }
 
     #if DEBUG && targetEnvironment(simulator)
     private func loadSample(_ mode: String) {
         useNFC = mode != "dongle" && mode != "home-reader"
         do {
-            if mode == "home" || mode == "home-locked" { accounts = [try MobileIdentitySample.copy(0).account] }
+            if ["home", "home-locked", "home-reader-other", "home-reader-saved"].contains(mode) {
+                accounts = [try MobileIdentitySample.copy(0).account]
+            }
             if mode == "saved" || mode == "restored" || mode == "home-multiple" {
                 accounts = try (0...1).map { try MobileIdentitySample.copy($0).account }
             }

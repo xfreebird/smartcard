@@ -135,6 +135,41 @@ final class MobileIdentityUITests: XCTestCase {
         checkScan(sample: "home-reader", method: "reader")
     }
 
+    func testSwitchFromSavedNFCToDisconnectedReaderHidesDetails() {
+        checkReaderWithoutCard(sample: "home-no-reader", title: "Connect the reader")
+    }
+
+    func testSwitchFromSavedNFCToEmptyReaderHidesDetails() {
+        checkReaderWithoutCard(sample: "home-empty-reader", title: "Insert the card")
+    }
+
+    private func checkReaderWithoutCard(sample: String, title: String) {
+        let app = launch(sample)
+        let view = app.buttons["identity.home.view"]
+        XCTAssertTrue(view.isHittable)
+        app.selectSigningMethod("reader")
+        XCTAssertTrue(app.staticTexts[title].waitForPresence(timeout: 10))
+        XCTAssertFalse(view.exists)
+        XCTAssertFalse(app.buttons["identity.home.open"].exists)
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+        XCTAssertFalse(app.buttons["Choose a card"].exists)
+        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+        capture(app, "identity-\(sample)")
+    }
+
+    func testReaderWithUnrelatedSavedCopyOpensSetup() {
+        checkScan(sample: "home-reader-other", method: "reader")
+    }
+
+    func testReaderWithMatchingSavedCopyOpensDetails() {
+        let app = launch("home-reader-saved")
+        XCTAssertFalse(app.buttons["identity.home.open"].exists)
+        capture(app, "identity-home-reader-saved")
+        openSavedIdentity(in: app)
+        XCTAssertFalse(app.buttons["identity.back"].exists)
+        XCTAssertFalse(app.buttons["identity.entry.camera"].exists)
+    }
+
     func testCancelledUnlockLeavesAnActionOnTheCard() {
         let app = launch("home-locked")
         let open = app.buttons["identity.home.open"]
@@ -194,7 +229,9 @@ final class MobileIdentityUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         let homeButton: String?
         switch sample {
-        case "home": homeButton = "identity.home.view"
+        case "home", "home-no-reader", "home-empty-reader", "home-reader-saved":
+            homeButton = "identity.home.view"
+        case "home-reader-other": homeButton = "identity.home.open"
         case "home-empty", "home-reader", "home-locked", "home-multiple": homeButton = "identity.home.open"
         default: homeButton = nil
         }

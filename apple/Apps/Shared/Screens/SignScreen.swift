@@ -102,17 +102,19 @@ struct SignScreen: View {
         // Keep the workspace height stable on short and landscape displays.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                let photo = model.signingCertificate == nil && !model.demoMode && model.signItems.isEmpty
-                Button { presentedSetting = photo ? .identity : .details } label: {
-                    Image(systemName: "info.circle")
+            if model.signingMethod == .nfc || model.signingCertificate != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    let photo = model.signingCertificate == nil && !model.demoMode && model.signItems.isEmpty
+                    Button { presentedSetting = photo ? .identity : .details } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .accessibilityLabel(L10n.text(photo ? .identity_title : .card_details_title))
+                    .accessibilityIdentifier("sign.cardDetails")
+                    .disabled(!photo && model.signingCertificate == nil)
                 }
-                .accessibilityLabel(L10n.text(photo ? .identity_title : .card_details_title))
-                .accessibilityIdentifier("sign.cardDetails")
-                .disabled(!photo && model.signingCertificate == nil)
             }
         }
-        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, showPreview: true) }
+        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, identitySource: .nfc) }
         #else
         .navigationTitle(L10n.text(.ui_sign))
         #endif

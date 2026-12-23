@@ -118,12 +118,6 @@ struct CardSelector: View {
             if model.displayedCards.isEmpty {
                 EmptyCardFace(content: .init(status: model.status), compact: size == .compact,
                               showsAction: showsConnectionHelp) { showGuide = true }
-                    #if os(iOS)
-                    .reserveFooter(homeDetails == nil ? 0 : 44)
-                    .overlay(alignment: .bottomTrailing) {
-                        homeDetails?.padding(.trailing, cardWidth * 0.045).padding(.bottom, 4)
-                    }
-                    #endif
                     .frame(width: cardWidth)
                     // Empty-state text and its action can be taller than an ID card in a narrow pane.
                     .frame(minHeight: cardHeight)

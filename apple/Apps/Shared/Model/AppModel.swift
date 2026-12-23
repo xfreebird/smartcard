@@ -1000,8 +1000,16 @@ final class AppModel {
             return
         }
         #if os(iOS) && DEBUG && targetEnvironment(simulator)
-        if identitySample == "home-reader" {
-            cards = demoServices.cards(count: 1, certificates: nil)
+        if identitySample == "home-no-reader" || identitySample == "home-empty-reader" {
+            // Start with an unlocked NFC preview, then switch to a reader with no eID.
+            self.readers = identitySample == "home-empty-reader" ? ["Test reader"] : []
+            signingMethod = .nfc
+            recomputeStatus()
+            return
+        }
+        if let mode = identitySample, ["home-reader", "home-reader-other", "home-reader-saved"].contains(mode) {
+            let certificates = mode == "home-reader-saved" ? [MobileIdentitySample.readerCertificate()] : nil
+            cards = demoServices.cards(count: 1, certificates: certificates)
             self.readers = cards.map(\.reader)
             selectedReaderName = self.readers.first
             return

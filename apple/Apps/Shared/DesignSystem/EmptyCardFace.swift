@@ -7,14 +7,6 @@ struct EmptyCardFace: View {
     var showsAction = true
     var onAction: () -> Void = {}
 
-    var footerHeight: CGFloat = 0
-
-    func reserveFooter(_ height: CGFloat) -> Self {
-        var face = self
-        face.footerHeight = height
-        return face
-    }
-
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: Theme.Space.s) {
@@ -33,7 +25,6 @@ struct EmptyCardFace: View {
             }
         }
         .padding()
-        .padding(.bottom, footerHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(content.isError ? Color.red.opacity(0.08) : Color.secondary.opacity(0.06), in: shape)
         .overlay(shape.strokeBorder(content.isError ? Color.red.opacity(0.5) : Color.secondary.opacity(0.40),

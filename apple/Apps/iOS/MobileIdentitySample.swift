@@ -32,6 +32,19 @@ enum MobileIdentitySample {
         return MobileIdentityVault.Copy(document)
     }
 
+    // Minimal fictional subject for the existing certificate holder decoder.
+    // This sample never reaches a reader or signing service.
+    static func readerCertificate() -> SigningService.CertificateSummary {
+        let serial = tlv(0x06, Data([0x55, 0x04, 0x05])) + tlv(0x0C, Data("TEST-01".utf8))
+        let subject = tlv(0x30, tlv(0x31, tlv(0x30, serial)))
+        let empty = tlv(0x30, Data())
+        let key = tlv(0x30, empty + tlv(0x03, Data([0, 1])))
+        let fields = tlv(0x02, Data([1])) + empty + empty + empty + subject + key
+        return .init(der: tlv(0x30, tlv(0x30, fields)), holder: "Exemplu Ana", subjectDN: "CN=Exemplu Ana",
+                     issuer: "CN=Demo", issuerName: "Demo", serialDecimal: "1",
+                     sha1Hex: String(repeating: "1", count: 40), notAfter: nil)
+    }
+
     private static func portrait(_ color: UIColor) throws -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
