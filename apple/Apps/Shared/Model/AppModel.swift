@@ -102,8 +102,8 @@ final class AppModel {
         #endif
         return NFCSigningSession.available
     }
-    // Document details are ephemeral to the Settings sheet. Do not derive a selection from a
-    // signing identity or feed this read back into the signing, browser, PIN or pairing stores.
+    // The viewer and its foreground preview are independent of signing. Never feed a
+    // document read back into the signing, browser, PIN or pairing stores.
     private(set) var readingCardDetails = false
     var canReadCardDetails: Bool {
         !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&

@@ -11,9 +11,11 @@ eSemnBun permite semnarea și verificarea documentelor cu certificatul de pe car
 
 Aplicația citește certificatul (nume, număr, emitent, valabilitate) pentru afișare și semnare. Îl citește prin cititor sau prin NFC pe dispozitivele mobile compatibile și nu îl trimite dezvoltatorului. Semnarea prin NFC nu citește fotografia, amprentele sau datele de călătorie din pașaport. Documentele sunt prelucrate local pentru calcularea și verificarea semnăturilor. Copiile semnate sunt salvate lângă original, unde este permis, sau în spațiul aplicației; exportarea și distribuirea folosesc destinațiile alese de tine.
 
-Pe un iPhone compatibil, deschide „Fotografia și datele de pe card” și alege NFC sau un cititor de carduri conectat la telefon. Scanează spatele cardului sau introdu numărul documentului, data nașterii și data expirării documentului. Aplicația citește fotografia și datele de identitate de pe cip doar la cererea ta. Pentru această citire nu ai nevoie de PIN-ul de semnare. Semnarea nu declanșează citirea acestor date.
+Pe un iPhone compatibil, deschide „Fotografia și datele de pe card” și alege NFC sau un cititor compatibil. Scanează spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării documentului. Aplicația citește fotografia și datele de identitate de pe cip doar la cererea ta. Pentru această citire nu ai nevoie de PIN-ul de semnare. Când semnezi, aplicația nu citește aceste date și nu folosește copia salvată.
 
-Pe iPhone, aplicația nu salvează automat fotografia. Poți păstra în Portchei, doar pe acest iPhone, câte o copie protejată a fotografiei și a datelor pentru mai multe carduri. Cât timp aplicația este deschisă, poți alege o copie și te poți autentifica pe iPhone pentru a o vedea fără card. Această funcție nu salvează separat cele trei date de acces și nu oferă opțiuni de export.
+Poți alege să salvezi fotografia și datele fiecărui card în Portchei, doar pe acest iPhone. Aplicația nu salvează automat o copie și nu păstrează separat cele trei date de acces. Pentru a previzualiza un card salvat pe ecranul principal al aplicației, autentifică-te pe iPhone, de exemplu prin Face ID. Fotografia și datele salvate rămân ascunse până la autentificare. Un buton separat deschide detaliile. Nu ai nevoie de cardul fizic.
+
+Pe ecranul cu detalii, poți copia câte o valoare în clipboardul local al iPhone-ului, de unde o pot citi și alte aplicații. Poți exporta fotografia la rezoluție completă ca fișier PNG în locul ales de tine în aplicația Fișiere. eSemnBun nu mai are control asupra fișierului exportat.
 
 Pe macOS poți folosi un cititor cu contact pentru a vedea fotografia și datele din cartea de identitate. Această opțiune este separată de semnare și nu folosește PIN-ul de semnare. Poți introduce manual numărul documentului, data nașterii și data expirării documentului. Alternativ, poți arăta spatele cardului unei camere conectate la Mac sau să alegi o fotografie a acestuia. Tehnologia Vision de la Apple citește din imagine aceste date și codul personal (IDNP) direct pe Mac. Aplicația compară IDNP-ul cu cel din certificatul de pe card.
 
@@ -47,7 +49,7 @@ Versiunea curentă nu include raportare Sentry, publicitate sau analiză de util
 
 ## Păstrare și control
 
-Pe iPhone, datele afișate se șterg când închizi previzualizarea, treci aplicația în fundal sau blochezi telefonul. Copiile pe care ai ales să le salvezi rămân în Portchei. Poți șterge fiecare copie separat din aplicație.
+Pe iPhone, datele afișate se șterg când închizi previzualizarea, treci aplicația în fundal sau blochezi telefonul. Copiile pe care ai ales să le salvezi rămân în Portchei. Poți șterge fiecare copie separat din aplicație. Ștergerea unei copii salvate nu afectează fișierele PNG exportate. Le poți șterge separat din aplicația Fișiere.
 
 Pe macOS, „Închide previzualizarea” elimină doar datele afișate. La fel se întâmplă când scoți cardul, blochezi Mac-ul sau închizi aplicația. Înregistrările pe care ai ales să le salvezi rămân în Portchei.
 

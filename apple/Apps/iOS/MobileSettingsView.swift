@@ -120,13 +120,14 @@ enum MobileSettingsDestination: String, Identifiable {
 /// A focused task returns to its caller without adding a new Settings navigation level.
 struct MobileSettingsSheet: View {
     let destination: MobileSettingsDestination
+    var showPreview = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Group {
                 switch destination {
-                case .identity: MobileIdentityView()
+                case .identity: MobileIdentityView(showPreview: showPreview)
                 case .cards: CardScreen()
                 case .details: CardScreen(detailsOnly: true)
                 case .pins: SavedCardPINsView()

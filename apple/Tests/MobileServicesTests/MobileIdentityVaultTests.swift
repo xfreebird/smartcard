@@ -90,4 +90,55 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertThrowsError(try MobileIdentityVault.decode(payload + Data([0]), account: account))
         XCTAssertThrowsError(try MobileIdentityVault.decode(Data(repeating: 1, count: 300_000), account: account))
     }
+
+    @MainActor
+    func testAutomaticPreviewOnlyForOneAccountAndOncePerForeground() async throws {
+        let preview = MobileIdentityPreview()
+        let result = MobileIdentityVault.Copy(try example())
+        let second = MobileIdentityVault.Copy(try example(second: true))
+        let saved = [result.account]
+        preview.check(saved: []) { _ in XCTFail("Unexpected unlock"); return nil }
+        preview.check(saved: saved + [second.account]) { _ in XCTFail("Must choose a card first"); return nil }
+        XCTAssertNil(preview.copy)
+        preview.check(saved: saved) { account in
+            XCTAssertEqual(account, result.account)
+            throw CancellationError()
+        }
+        while preview.unlocking { await Task.yield() }
+        XCTAssertNil(preview.copy)
+        preview.check(saved: saved) { _ in XCTFail("Face ID must not loop"); return nil }
+        XCTAssertFalse(preview.unlocking)
+        preview.clear()
+        preview.check(saved: saved) { _ in result }
+        while preview.unlocking { await Task.yield() }
+        XCTAssertEqual(preview.matching(requiresHolder: false, holder: nil)?.account, result.account)
+        XCTAssertNil(preview.matching(requiresHolder: true, holder: nil))
+        XCTAssertNil(preview.matching(requiresHolder: true, holder: "other"))
+        preview.clear()
+        XCTAssertNil(preview.copy)
+        XCTAssertTrue(preview.accounts.isEmpty)
+    }
+
+    @MainActor
+    func testPreviewRejectsStaleAuthenticationAndForgetsDeletedCopy() async throws {
+        let preview = MobileIdentityPreview()
+        let result = MobileIdentityVault.Copy(try example())
+        let second = MobileIdentityVault.Copy(try example(second: true))
+        preview.check(saved: [result.account]) { _ in second }
+        while preview.unlocking { await Task.yield() }
+        XCTAssertNil(preview.copy)
+        preview.clear()
+        preview.check(saved: [result.account]) { _ in result }
+        preview.show(second, accounts: [result.account, second.account])
+        await Task.yield()
+        XCTAssertEqual(preview.copy?.account, second.account)
+        preview.refresh([result.account])
+        XCTAssertNil(preview.copy)
+        preview.clear()
+        preview.check(saved: [result.account]) { _ in result }
+        preview.clear()
+        await Task.yield()
+        XCTAssertNil(preview.copy)
+        XCTAssertFalse(preview.unlocking)
+    }
 }

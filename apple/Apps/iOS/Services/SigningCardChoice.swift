@@ -8,27 +8,24 @@ struct SigningCardChoice: View {
     var compact = false
     var signing = false
     var inlineReaderCards = false
+    var homeIdle = false
     @State private var showsGuide = false
     @State private var showsReaderGuide = false
     @State private var showsReaderCards = false
-    private var nfc: Bool { model.signingMethod == .nfc }
+    private var nfc: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // Present the phone’s default artwork in the offline preview without enabling NFC.
+        if signing && !compact && model.identitySample == "home" { return true }
+        #endif
+        return model.signingMethod == .nfc
+    }
     private var readerHero: Bool { signing && !compact && !nfc }
 
     var body: some View {
         VStack(spacing: compact ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
             if !compact {
                 if signing {
-                    // Both methods occupy the same space, including the reader's carousel dots.
-                    ZStack {
-                        SigningCardIllustration(nfc: nfc)
-                            .opacity(readerHero ? 0 : 1)
-                            CardSelector(size: sizeClass == .compact ? .phone : .large)
-                                .frame(maxWidth: 400)
-                                .opacity(readerHero ? 1 : 0)
-                                .allowsHitTesting(readerHero)
-                                .accessibilityHidden(!readerHero)
-                                .accessibilityIdentifier("signing.reader.cards")
-                    }
+                    MobileIdentityHome(nfc: nfc, idle: homeIdle && !showsGuide && !showsReaderGuide)
                 }
                 VStack(spacing: 10) {
                     Text(L10n.text(signing ? .guided_start : .guided_card_title))

@@ -27,7 +27,7 @@ enum MobileIdentitySample {
         details += tlv(0x5F10, Data("TEST-0\(index + 1)".utf8))
         details += tlv(0x5F2B, Data(birth.utf8))
         details += tlv(0x5F11, Data("Oraș Demo".utf8))
-        details += tlv(0x5F42, Data("Strada Exemplu \(index + 1)<Oraș Demo".utf8))
+        details += tlv(0x5F42, Data("Strada Exemplu \(index + 1)<Cartierul Universității<Oraș Demo<Republica Moldova".utf8))
         let document = try IdentityDocument(dg1: dg1, dg2: portrait(color), dg11: tlv(0x6B, details))
         return MobileIdentityVault.Copy(document)
     }

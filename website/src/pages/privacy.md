@@ -23,14 +23,17 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 
 - The certificate on your ID card (your name, certificate number, issuer, validity): read from the card to show which
   card is selected and to create signatures. The app reads the certificate through a reader or NFC on supported mobile devices. NFC signing does not read a card photograph, fingerprints or passport travel records. The app does not send the certificate to the developer.
-- On a supported iPhone, open “Card photo and details” and choose NFC or a compatible card reader connected to the phone.
-  Scan the back of your card or enter the document number, date of birth and document expiry date. The app
-  reads the portrait and identity details from the chip only when you request it. This requires no signing PIN.
-  Signing does not trigger this read.
-- The iPhone app never saves the portrait automatically. You can save portraits and details for multiple
-  cards. Each copy is protected in Keychain on that iPhone only. While the app is open, select a saved copy
-  and authenticate on your iPhone to view it without the card. This feature does not save the three access
-  fields separately or offer an export option.
+- On a supported iPhone, open “Card photo and details” and choose NFC or a compatible reader. Scan the
+  back of your card, choose a photo of it or enter the document number, date of birth and expiry date.
+  The app reads the portrait and identity details from the chip only at your request. This requires no
+  signing PIN. Signing never triggers this read or uses a saved copy.
+- You can choose to save each card’s portrait and details in Keychain on this iPhone only. The app never
+  saves a copy automatically or stores the three access fields separately. On the app’s main screen,
+  the saved card preview stays hidden until you authenticate on your iPhone, for example with Face ID.
+  A separate button opens the details. You don’t need the physical card to view a saved copy.
+- In the details view, you can copy an individual value to the local iPhone clipboard, where other apps
+  may read it. You can also export the full-resolution portrait as a PNG file to a location you choose
+  in the Files app. eSemnBun has no control over the exported file.
 - On macOS, you can use a contact reader to view your ID card photo and details. This is separate from signing
   and does not use your signing PIN. You can type the document number, your date of birth and the document’s
   expiry date. You can also choose a photo of the back of the card or show it to a camera connected to your Mac.
@@ -116,14 +119,15 @@ PERMISSIONS
   the frames on your iPhone without saving or uploading them. You can enter the details manually.
   On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
   Camera handles this code. Pairing does not require camera access for eSemnBun.
-- Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. On macOS, owner
-  authentication also protects the saved copy and the separate access details.
+- Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. Device owner authentication
+  also protects saved card photos and details on iPhone and Mac, and the separate access details on Mac.
 
 
 DATA RETENTION AND DELETION
 
 On iPhone, closing the preview, putting the app in the background or locking the phone clears the displayed
 data. Copies you chose to save stay in Keychain. You can delete each saved copy separately in the app.
+Deleting a saved copy leaves exported PNG files in place. You can delete those files separately in Files.
 
 On macOS, “Clear preview” removes the displayed data. Removing your card, locking your Mac or quitting
 the app does the same. Any records you chose to save remain in Keychain.

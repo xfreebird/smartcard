@@ -61,6 +61,8 @@ struct RootTabView: View {
     enum TabID: String { case sign, verify, documents, browser; case settings = "card" }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var identityPreview = MobileIdentityPreview()
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var tab: TabID = {
         #if DEBUG
@@ -90,6 +92,14 @@ struct RootTabView: View {
                 .tag(TabID.settings)
         }
         .modifier(AdaptiveTabNavigation())
+        .environment(identityPreview)
+        .onChange(of: phase) { _, next in
+            if next == .background { identityPreview.clear() }
+        }
+        .onChange(of: model.demoMode) { _, _ in identityPreview.clear() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            identityPreview.clear()
+        }
         .onContinueUserActivity(DocumentDiscovery.activityType, perform: DocumentDiscovery.resume)
         .onContinueUserActivity(CSSearchableItemActionType, perform: DocumentDiscovery.resume)
         .userActivity(DocumentDiscovery.activityType, isActive: tab == .documents) { activity in

@@ -4,6 +4,7 @@ import MoldSignKit
 /// A separate, foreground-only viewer. A temporary inactive phase can be a system
 /// authentication sheet, so obscure the content then, and discard it on background or lock.
 struct MobileIdentityView: View {
+    var showPreview = false
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var session = UUID()
@@ -13,7 +14,7 @@ struct MobileIdentityView: View {
         ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             if !model.demoMode && protected && phase != .background {
-                IdentitySession()
+                IdentitySession(showPreview: showPreview)
                     .id(session)
                     .privacySensitive()
                     .opacity(phase == .active ? 1 : 0)
@@ -40,11 +41,14 @@ struct MobileIdentityView: View {
 }
 
 private struct IdentitySession: View {
+    let showPreview: Bool
+    @Environment(MobileIdentityPreview.self) private var preview
     @Environment(AppModel.self) private var model
     @State private var useNFC = true
     @State private var selectedReader: String?
     @State private var accounts = [String]()
     @State private var copy: MobileIdentityVault.Copy?
+    @State private var copied: L10n.Key?
     @State private var fromSaved = false
     @State private var adding = false
     @State private var pendingDeletion: String?
@@ -134,6 +138,15 @@ private struct IdentitySession: View {
             #if DEBUG && targetEnvironment(simulator)
             if let mode = model.identitySample { loadSample(mode) }
             #endif
+            preview.refresh(accounts)
+            let certificate = model.signingCertificate
+            if showPreview, let saved = preview.matching(requiresHolder: certificate != nil,
+                                                         holder: certificate?.subjectSerialNumber) {
+                copy = saved
+                fromSaved = true
+            } else if showPreview, preview.copy == nil, accounts.count == 1, let account = accounts.first {
+                unlock(account)
+            }
         }
         .onDisappear { work?.cancel(); work = nil; progress = nil; copy = nil }
     }
@@ -218,9 +231,12 @@ private struct IdentitySession: View {
     @ViewBuilder private func details(_ result: MobileIdentityVault.Copy) -> some View {
         let document = result.document
         let account = result.account
-        IDCardFace(card: face(document), portrait: document.portrait)
-            .frame(maxWidth: 410)
-            .accessibilityLabel(L10n.text(fromSaved ? .identity_preview_source : .identity_chip))
+        VStack(spacing: 12) {
+            IDCardFace(card: face(document), portrait: document.portrait)
+                .frame(maxWidth: 410)
+                .accessibilityLabel(L10n.text(fromSaved ? .identity_preview_source : .identity_chip))
+            MobilePhotoExportButton(portrait: document.portrait, error: $error)
+        }
         if accounts.contains(account) {
             VStack(spacing: 4) {
                 Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
@@ -238,19 +254,25 @@ private struct IdentitySession: View {
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
         }
-        VStack(spacing: 0) {
-            field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
-            field(.identity_number, document.documentNumber)
-            field(.identity_personal, document.personalNumber)
-            field(.identity_birth, IdentityCardContent.printedDate(document.fullBirthDate ?? document.birthDate))
-            field(.identity_expiry, IdentityCardContent.printedDate(document.expiryDate, expiry: true))
-            field(.identity_sex, document.sex)
-            field(.identity_nationality, document.nationality)
-            field(.identity_state, document.issuingState)
-            field(.identity_place, document.birthPlace)
-            field(.identity_address, document.address)
-        }.padding(.horizontal, 16).panel()
-        Text(L10n.text(.mobile_identity_cleared)).font(.footnote).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.text(.identity_details))
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
+                field(.identity_number, document.documentNumber)
+                field(.identity_personal, document.personalNumber)
+                field(.identity_birth, IdentityCardContent.printedDate(document.fullBirthDate ?? document.birthDate))
+                field(.identity_expiry, IdentityCardContent.printedDate(document.expiryDate, expiry: true))
+                field(.identity_sex, document.sex == "<" ? nil : document.sex)
+                field(.identity_nationality, document.nationality)
+                field(.identity_state, document.issuingState)
+                field(.identity_place, document.birthPlace)
+                field(.identity_address, document.address)
+            }.padding(.horizontal, 16).panel()
+            Text(L10n.text(.mobile_identity_cleared))
+                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
+        }
         if accounts.contains(account) {
             Button(L10n.text(.identity_preview_delete), role: .destructive) { pendingDeletion = account }
                 .frame(minHeight: 44)
@@ -258,31 +280,14 @@ private struct IdentitySession: View {
     }
 
     private func face(_ document: IdentityDocument) -> IdentityCardContent {
-        let source = L10n.text(fromSaved ? .identity_preview_source : .identity_chip)
-        let labels = IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
-                                        validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
-                                        selected: source, reading: source, signing: source, ready: source)
-        return IdentityCardContent(reader: source, surname: document.surname, givenNames: document.givenNames,
-                                   validUntil: IdentityCardContent.printedDate(document.expiryDate, expiry: true),
-                                   issuer: document.issuingState, hasIdentity: true, problem: nil,
-                                   hueShift: 0, accessibilityLabel: source, labels: labels)
+        .mobile(document, saved: fromSaved)
     }
 
     @ViewBuilder private func field(_ key: L10n.Key, _ value: String?, first: Bool = false) -> some View {
         if let value, !value.isEmpty {
             if !first { Divider() }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text(L10n.text(key)).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    Text(verbatim: value).fontWeight(.medium)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.text(key)).foregroundStyle(.secondary)
-                    Text(verbatim: value).fontWeight(.medium)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.subheadline).padding(.vertical, 12).accessibilityElement(children: .combine)
+            MobileDetailRow(key: key, value: value, copied: $copied)
+                .padding(.vertical, 6)
         }
     }
 
@@ -354,6 +359,7 @@ private struct IdentitySession: View {
             }
             try Task.checkCancellation()
             if !accounts.contains(account) { accounts.append(account) }
+            preview.show(result, accounts: accounts)
         }
     }
 
@@ -374,6 +380,7 @@ private struct IdentitySession: View {
             guard let result else { throw MobileIdentityVault.Failure.invalidCopy }
             fromSaved = true
             copy = result
+            preview.show(result, accounts: accounts)
         }
     }
 
@@ -385,6 +392,7 @@ private struct IdentitySession: View {
         }
         error = nil
         accounts.removeAll { $0 == account }
+        preview.refresh(accounts)
         copy = nil
         adding = false
     }
@@ -393,6 +401,7 @@ private struct IdentitySession: View {
     private func loadSample(_ mode: String) {
         useNFC = mode != "dongle"
         do {
+            if mode == "home" { accounts = [try MobileIdentitySample.copy(0).account] }
             if mode == "saved" || mode == "restored" {
                 accounts = try (0...1).map { try MobileIdentitySample.copy($0).account }
             }
@@ -408,5 +417,18 @@ private struct IdentitySession: View {
 private extension View {
     func panel() -> some View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+extension IdentityCardContent {
+    static func mobile(_ document: IdentityDocument, saved: Bool) -> IdentityCardContent {
+        let source = L10n.text(saved ? .identity_preview_source : .identity_chip)
+        let labels = IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
+                                        validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
+                                        selected: source, reading: source, signing: source, ready: source)
+        return IdentityCardContent(reader: source, surname: document.surname, givenNames: document.givenNames,
+                                   validUntil: IdentityCardContent.printedDate(document.expiryDate, expiry: true),
+                                   issuer: document.issuingState, hasIdentity: true, problem: nil,
+                                   hueShift: 0, accessibilityLabel: source, labels: labels)
     }
 }

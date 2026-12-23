@@ -1,0 +1,138 @@
+import CoreTransferable
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Document and signing certificate details share the same layout and copy behavior.
+struct MobileDetailRow: View {
+    let key: L10n.Key
+    let value: String
+    @Binding var copied: L10n.Key?
+    var monospaced = false
+    var identifierPrefix = "identity.copy"
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.redactionReasons) private var redaction
+
+    var body: some View {
+        let label = L10n.text(key)
+        let feedback = copied == key
+        HStack(spacing: 8) {
+            LabeledContent(label) {
+                Text(verbatim: displayValue)
+                    .font(monospaced ? .callout.monospaced() : .body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityLabel(Text(verbatim: value))
+            }
+            .labeledContentStyle(MobileFieldLayout())
+            .accessibilityElement(children: .combine)
+            Button {
+                // Keep the value off Universal Clipboard. Let iOS expire just this item.
+                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: value]], options: [
+                    .localOnly: true, .expirationDate: Date(timeIntervalSinceNow: 60)
+                ])
+                copied = key
+                AccessibilityNotification.Announcement(L10n.text(.identity_copied, label)).post()
+            } label: {
+                Image(systemName: feedback ? "checkmark" : "doc.on.doc")
+                    .foregroundStyle(feedback ? Theme.success : Color.secondary)
+                    .nativeButtonIconFrame()
+            }
+            .nativeButtonStyle(.borderless)
+            .buttonBorderShape(.circle)
+            .frame(minWidth: 44, minHeight: 44)
+            .disabled(phase != .active || !redaction.isEmpty)
+            .accessibilityLabel(L10n.text(feedback ? .identity_copied : .identity_copy_value, label))
+            .accessibilityIdentifier("\(identifierPrefix).\(key.rawValue)")
+        }
+        .task(id: feedback) {
+            guard feedback else { return }
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            if copied == key { copied = nil }
+        }
+        .onDisappear { if copied == key { copied = nil } }
+    }
+
+    // Avoid a trailing line with just one or two digits. Display breaks are never copied.
+    private var displayValue: String {
+        if key == .ui_sha_1 && value.count == 40 {
+            let groups = stride(from: 0, to: 40, by: 4).map { String(value.dropFirst($0).prefix(4)) }
+            return groups.prefix(5).joined(separator: " ") + "\n" + groups.suffix(5).joined(separator: " ")
+        }
+        if key == .ui_serial_number && value.count > 24 {
+            let split = (value.count + 1) / 2
+            return String(value.prefix(split)) + "\n" + String(value.dropFirst(split))
+        }
+        return value
+    }
+}
+
+/// Short rows share a baseline. Longer values get the full width below their label,
+/// with the same trailing edge and a separate copy target at every text size.
+private struct MobileFieldLayout: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                configuration.label.fixedSize()
+                Spacer(minLength: 0)
+                configuration.content.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                configuration.label
+                configuration.content.frame(maxWidth: .infinity, alignment: .trailing)
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+    }
+}
+
+struct MobilePhotoExportButton: View {
+    let portrait: Data
+    @Binding var error: String?
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.redactionReasons) private var redaction
+    @State private var exporting = false
+    @State private var saved = false
+
+    var body: some View {
+        Button {
+            saved = false
+            exporting = true
+        } label: {
+            Label(L10n.text(saved ? .identity_exported : .identity_export),
+                  systemImage: saved ? "checkmark" : "square.and.arrow.up")
+                .foregroundStyle(saved ? Theme.success : Theme.brand)
+        }
+        .nativeButtonStyle()
+        .disabled(exporting || phase != .active || !redaction.isEmpty)
+        .accessibilityIdentifier("identity.export")
+        .fileExporter(isPresented: $exporting, item: CardPhoto(portrait: portrait),
+                      contentTypes: [.png], defaultFilename: L10n.text(.identity_photo_filename) + ".png") { result in
+            switch result {
+            case .success:
+                saved = true
+                AccessibilityNotification.Announcement(L10n.text(.identity_exported)).post()
+            case .failure(let failure):
+                if (failure as? CocoaError)?.code != .userCancelled {
+                    error = L10n.text(.identity_export_error)
+                }
+            }
+        }
+        .task(id: saved) {
+            guard saved else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            saved = false
+        }
+    }
+}
+
+/// Only the full-resolution, metadata-free PNG is offered to Files. No staging file in the app.
+private struct CardPhoto: Transferable {
+    let portrait: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { photo in
+            try IdentityPortraitExport.png(from: photo.portrait)
+        }
+    }
+}

@@ -77,6 +77,10 @@ struct CardSelector: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var size: Size = .large
     var showsConnectionHelp = true
+    #if os(iOS)
+    var homeDocument: IdentityDocument?
+    var presentHomeDetails: (() -> Void)?
+    #endif
     @State private var showGuide = false
     @State private var width: CGFloat = 288
     @State private var visibleReader: String?
@@ -253,9 +257,10 @@ struct CardSelector: View {
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
-        let showAction = false
-        let content = IdentityCardContent(card: card)
-        let portrait: Data? = nil
+        let document = card == model.selectedCard ? homeDocument : nil
+        let showAction = document != nil && presentHomeDetails != nil
+        let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
+        let portrait = document?.portrait
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
                           reservesDisclosure: showAction, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
@@ -267,7 +272,12 @@ struct CardSelector: View {
             .contextMenu {
                 Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
             }
-            #if os(macOS)
+            #if os(iOS)
+            .privacySensitive(showAction)
+            .overlay {
+                if showAction, let presentHomeDetails { MobileIdentityDisclosure(open: presentHomeDetails) }
+            }
+            #elseif os(macOS)
             .overlay(alignment: .bottomTrailing) {
                 if showAction, let id = card.certificate?.sha1Hex {
                     let action = CardDetailsAction(visible: document != nil,

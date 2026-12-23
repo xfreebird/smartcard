@@ -6,6 +6,35 @@ import XCTest
 final class MobileIdentityUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    func testCertificateValuesHaveIndependentCopyButtons() {
+        let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
+        app.launchEnvironment = [
+            "MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
+            "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_TAB": "sign", "MSIGN_DEMO_SCENARIO": "ready",
+            "MSIGN_DEMO_SHARED_PINS": "1", "MSIGN_UI_TEST_SCENARIO": "sign-success",
+            "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.certificate.\(UUID())"
+        ]
+        app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-appTheme", "light", "-bridgeEnabled", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["signing.method"].waitForPresence(timeout: 20))
+        app.selectSigningMethod("reader")
+        app.buttons["sign.cardDetails"].tapWhenReady()
+        let holder = app.buttons["certificate.copy.ui_holder"]
+        XCTAssertTrue(holder.waitForPresence(timeout: 10))
+        for field in ["ui_issuer", "ui_valid_until", "ui_serial_number", "ui_sha_1", "ui_reader"] {
+            let button = app.buttons["certificate.copy.\(field)"]
+            for _ in 0..<3 where !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.exists)
+        }
+        capture(app, "identity-certificate")
+        let fingerprint = app.buttons["certificate.copy.ui_sha_1"]
+        fingerprint.tapWhenReady()
+        let copied = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@",
+                                                     "certificate.copy.ui_sha_1", "Copied ")).firstMatch
+        XCTAssertTrue(copied.waitForPresence(timeout: 3))
+        capture(app, "identity-certificate-copied")
+    }
+
     func testManualEntryAndReaderChoiceDoNotStartARead() {
         let app = launch("intro")
         let nfc = app.segmentedControls.buttons["NFC"].firstMatch
@@ -64,6 +93,38 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-saved-reopened")
     }
 
+    func testSignOpensSavedIdentityAndCopiesFields() {
+        let app = launch("home")
+        let view = app.buttons["identity.home.view"]
+        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+        XCTAssertFalse(result(in: app).exists)
+        capture(app, "identity-sign-home")
+        openSavedIdentity(in: app)
+
+        checkCopy("identity_name", title: "Full name", in: app)
+        checkCopy("identity_address", title: "Address", in: app)
+
+        app.buttons["settings.sheet.done"].tapWhenReady()
+        wait { view.exists && view.isHittable && !self.result(in: app).exists }
+        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+    }
+
+    func testIdentityPhotoExportCanBeCancelled() throws {
+        let app = launch("home")
+        openSavedIdentity(in: app)
+        let export = app.buttons["identity.export"]
+        XCTAssertTrue(export.waitForPresence(timeout: 5))
+        XCTAssertEqual(export.label, "Export photo…")
+        export.tapWhenReady()
+        try cancelPhotoExport(in: app)
+
+        wait { export.exists && export.isEnabled && export.isHittable }
+        XCTAssertEqual(export.label, "Export photo…")
+        XCTAssertTrue(result(in: app).exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        capture(app, "identity-export-cancelled")
+    }
+
     private func launch(_ sample: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
@@ -71,14 +132,55 @@ final class MobileIdentityUITests: XCTestCase {
         app.launchEnvironment = [
             "MSIGN_QA_NO_HARDWARE": "1",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.identity.\(UUID().uuidString)",
-            "MSIGN_DEMO_TAB": "card",
+            "MSIGN_DEMO_TAB": sample == "home" ? "sign" : "card",
             "MSIGN_QA_IDENTITY": sample
         ]
         app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)",
                                "-appTheme", "light", "-bridgeEnabled", "NO"]
         app.launch()
-        XCTAssertTrue(app.buttons["settings.sheet.done"].waitForPresence(timeout: 20))
+        let ready = sample == "home" ? "identity.home.view" : "settings.sheet.done"
+        XCTAssertTrue(app.buttons[ready].waitForPresence(timeout: 20))
         return app
+    }
+
+    private func openSavedIdentity(in app: XCUIApplication) {
+        app.buttons["identity.home.view"].tapWhenReady()
+        XCTAssertTrue(result(in: app).waitForPresence(timeout: 10))
+        XCTAssertFalse(app.buttons["identity.saved.0"].exists)
+        XCTAssertFalse(app.buttons["identity.entry.manual"].exists)
+    }
+
+    private func checkCopy(_ field: String, title: String, in app: XCUIApplication) {
+        let id = "identity.copy.\(field)"
+        let button = app.buttons[id]
+        let details = app.scrollViews.containing(.button, identifier: id).firstMatch
+        for _ in 0..<3 where !button.isHittable { details.swipeUp() }
+        guard button.waitUntilReady() else { return }
+        XCTAssertEqual(button.label, "Copy \(title)")
+        capture(app, "\(id)-before")
+        button.tap()
+        // Look immediately, before XCTest's first polling delay consumes the short checkmark.
+        let copied = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                                      id, "Copied \(title)")).firstMatch
+        XCTAssertTrue(copied.waitForPresence(timeout: 3))
+        capture(app, "\(id)-copied")
+        wait { button.label == "Copy \(title)" }
+    }
+
+    private func cancelPhotoExport(in app: XCUIApplication) throws {
+        // On some iOS versions the export toolbar sits outside the remote Browse subtree.
+        let save = app.buttons["Save"].firstMatch
+        let presented = NSPredicate { _, _ in app.filePicker.exists || save.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: presented, object: nil)],
+                                      timeout: 30), .completed, "Files must present the photo export panel")
+        capture(app, "identity-export-panel")
+        if app.filePicker.exists {
+            try app.cancelFilePicker()
+        } else {
+            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+            cancel.tapWhenReady()
+            wait { !save.exists }
+        }
     }
 
     private func fillManualEntry(in app: XCUIApplication) {

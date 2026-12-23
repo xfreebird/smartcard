@@ -33,7 +33,11 @@ struct SignScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     resultContent
                     if model.signItems.isEmpty {
-                        if model.lastSigned.isEmpty { SigningCardChoice(signing: true).frame(maxWidth: .infinity) }
+                        if model.lastSigned.isEmpty {
+                            SigningCardChoice(signing: true, homeIdle: !importing && presentedSetting == nil &&
+                                               shortcutNavigation.pendingPDFSelection == nil && shortcutNavigation.request == nil)
+                                .frame(maxWidth: .infinity)
+                        }
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(L10n.text(.guided_ready)).font(.largeTitle.bold())
@@ -99,15 +103,16 @@ struct SignScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { presentedSetting = .details } label: {
+                let photo = model.signingCertificate == nil && !model.demoMode && model.signItems.isEmpty
+                Button { presentedSetting = photo ? .identity : .details } label: {
                     Image(systemName: "info.circle")
                 }
-                .accessibilityLabel(L10n.text(.card_details_title))
+                .accessibilityLabel(L10n.text(photo ? .identity_title : .card_details_title))
                 .accessibilityIdentifier("sign.cardDetails")
-                .disabled(model.signingCertificate == nil)
+                .disabled(!photo && model.signingCertificate == nil)
             }
         }
-        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, showPreview: true) }
         #else
         .navigationTitle(L10n.text(.ui_sign))
         #endif

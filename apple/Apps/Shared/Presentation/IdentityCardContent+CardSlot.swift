@@ -8,25 +8,15 @@ extension IdentityCardContent {
         formatter.dateFormat = "dd MM yyyy"
         let validity: String?
         let validityLabel: String
-        #if os(macOS)
         // Until a chip read succeeds, only the signing certificate's own expiry is known.
         validity = documentExpiry.map { Self.printedDate($0, expiry: true, separator: " ") }
             ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
-        #else
-        validity = certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
-        validityLabel = L10n.text(.ui_valid_until_2)
-        #endif
         let accessible: String
         if let problem = card.problem {
             accessible = "\(certificate?.holder ?? card.reader), \(problem)"
         } else if let certificate {
-            #if os(macOS)
             accessible = [certificate.holder, validityLabel, validity ?? "—"].joined(separator: ", ")
-            #else
-            let until = certificate.notAfter.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—"
-            accessible = L10n.text(.ui_value_identity_card_valid_until_value, certificate.holder, until)
-            #endif
         } else {
             accessible = L10n.text(.ui_card_in_value_reading, card.reader)
         }

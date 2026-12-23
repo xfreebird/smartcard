@@ -6,8 +6,8 @@ import MoldSignKit
 struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
-    @State private var copied = false
     #if os(macOS)
+    @State private var copied = false
     @State private var savingPINFor: CardSlot?
     @State private var detailsFor: CardSlot?
     @State private var removal: Removal?
@@ -22,6 +22,7 @@ struct CardScreen: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var presentedSetting: MobileSettingsDestination?
+    @State private var copiedKey: L10n.Key?
     #endif
 
     var body: some View {
@@ -57,7 +58,7 @@ struct CardScreen: View {
         }
         #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
-        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, showPreview: true) }
         #endif
         #if os(macOS)
         .navigationTitle(L10n.text(.ui_card))
@@ -184,6 +185,22 @@ struct CardScreen: View {
 
     @ViewBuilder
     private var expandedDetails: some View {
+        #if os(iOS)
+        if !model.demoMode {
+            Section {
+                Button { presentedSetting = .identity } label: {
+                    HStack {
+                        Label(L10n.text(.identity_title), systemImage: "person.crop.rectangle.stack")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("certificate.identity")
+                .disabled(!model.canChangeSigningMethod)
+            }
+        }
+        #endif
         if let cert = model.signingCertificate {
             if model.cardIsOnPhone {
                 Section(L10n.text(.ui_pin)) {
@@ -200,7 +217,10 @@ struct CardScreen: View {
                     .accessibilityIdentifier("card.certificate.details")
             }
             #else
-            Section(L10n.text(.ui_signing_certificate)) { certificateDetails(cert) }
+            Section(L10n.text(.ui_signing_certificate)) {
+                certificateDetails(cert)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
             #endif
         }
 
@@ -223,8 +243,27 @@ struct CardScreen: View {
         #endif
     }
 
+    #if os(iOS)
+    private func certificateRow(_ key: L10n.Key, _ value: String, monospaced: Bool = false) -> some View {
+        MobileDetailRow(key: key, value: value, copied: $copiedKey, monospaced: monospaced,
+                        identifierPrefix: "certificate.copy")
+    }
+    #endif
+
     @ViewBuilder
     private func certificateDetails(_ cert: SigningService.CertificateSummary) -> some View {
+        #if os(iOS)
+        certificateRow(.ui_holder, cert.holder)
+        certificateRow(.ui_issuer, cert.issuerName)
+        if let until = cert.notAfter {
+            certificateRow(.ui_valid_until, until.formatted(date: .long, time: .omitted))
+        }
+        certificateRow(.ui_serial_number, cert.serialDecimal)
+        certificateRow(.ui_sha_1, cert.sha1Hex, monospaced: true)
+        if showsReaderCard, let reader = model.selectedCard?.reader {
+            certificateRow(.ui_reader, reader)
+        }
+        #else
         LabeledContent(L10n.text(.ui_holder), value: cert.holder)
         LabeledContent(L10n.text(.ui_issuer), value: cert.issuerName)
         if let until = cert.notAfter {
@@ -245,7 +284,6 @@ struct CardScreen: View {
         if showsReaderCard, let reader = model.selectedCard?.reader {
             LabeledContent(L10n.text(.ui_reader), value: reader)
         }
-        #if os(macOS)
         if model.cardIsOnPhone, let phone = model.phoneSigner.phone {
             LabeledContent(L10n.text(.phone_source_phone), value: phone.name)
         }
@@ -414,9 +452,11 @@ struct CardScreen: View {
                     .accessibilityIdentifier("card.pin.delete")
             }
             if showsReaderCard && model.nfcAvailable {
-                Button(L10n.text(.card_use_with_nfc)) {
+                Button {
                     model.useReaderCardWithNFC()
                     if detailsOnly { dismiss() }
+                } label: {
+                    Label(L10n.text(.card_use_with_nfc), systemImage: "wave.3.right")
                 }
                 .accessibilityIdentifier("card.useWithNFC")
                 .disabled(!model.canChangeSigningMethod)
@@ -446,15 +486,13 @@ struct CardScreen: View {
         #endif
     }
 
+    #if os(macOS)
     private func copy(_ text: String) {
-        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        #else
-        UIPasteboard.general.string = text
-        #endif
         copied = true
     }
+    #endif
 }
 
 #if os(macOS)
