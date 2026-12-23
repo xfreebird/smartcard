@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import md.moldsign.app.pin.IdentityHolderMismatch
+import md.moldsign.core.CertificateSummary
+import md.moldsign.core.IdentityDocument
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerFailure
 import md.moldsign.core.phonesigner.PhoneSignerFailureCode
@@ -70,14 +73,36 @@ class PhoneSignerPhone internal constructor(
 
     /** One consent decision per request. Neither the signed document nor a PIN enters this flow. */
     class Preview internal constructor(val computer: String, val certificate: ByteArray) {
-        internal val decision = CompletableDeferred<ByteArray?>()
+        internal val decision = CompletableDeferred<IdentityDocument>()
     }
 
     val preview: StateFlow<Preview?> = _preview.asStateFlow()
     @Volatile var previewAvailable: ((ByteArray) -> Boolean)? = null
 
-    internal fun answerPreview(request: Preview, payload: ByteArray?) {
-        if (_preview.value === request) request.decision.complete(payload)
+    internal fun declinePreview(request: Preview) {
+        if (_preview.value === request) request.decision.completeExceptionally(PhoneSignerFailure(PhoneSignerFailureCode.Declined))
+    }
+
+    internal fun cancelPreview(request: Preview) {
+        if (_preview.compareAndSet(request, null)) request.decision.cancel()
+    }
+
+    /** Only an explicit refusal in the consent dialog means declined. The vault may fail or be locked again. */
+    internal suspend fun unlockComputerPreview(request: Preview, unlock: suspend (ByteArray) -> IdentityDocument?) {
+        if (_preview.value !== request || request.decision.isCompleted) return
+        try {
+            val document = unlock(request.certificate.copyOf())
+            if (!certificate().contentEquals(request.certificate)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+            if (document == null) cancelPreview(request)
+            else request.decision.complete(document)
+        } catch (cancelled: CancellationException) {
+            cancelPreview(request)
+            throw cancelled
+        } catch (_: IdentityHolderMismatch) {
+            request.decision.completeExceptionally(PhoneSignerFailure(PhoneSignerFailureCode.CardChanged))
+        } catch (error: Exception) {
+            request.decision.completeExceptionally(PhoneSignerFailure.of(error))
+        }
     }
 
     /** Public certificate of the card this phone signs with. */
@@ -102,7 +127,7 @@ class PhoneSignerPhone internal constructor(
     /** `esemnbun://pair?…` from a scanned code. True when the link was a pairing link, valid or not. */
     fun receive(url: String): Boolean {
         if (!PhoneSignerPairingOffer.isPairingLink(url)) return false
-        _preview.value?.decision?.cancel()
+        _preview.value?.let(::cancelPreview)
         endPairing()
         _pairing.value = PhoneSignerPairingOffer.parse(url)?.let { Pairing.Confirm(it) } ?: Pairing.Failed
         return true
@@ -155,7 +180,7 @@ class PhoneSignerPhone internal constructor(
 
     fun forget(computer: PhoneSignerPeer) {
         synchronized(lock) {
-            _preview.value?.decision?.cancel()
+            _preview.value?.let(::cancelPreview)
             val remaining = _computers.value.filterNot { it.key.contentEquals(computer.key) }
             _computers.value = remaining
             if (remaining.isEmpty()) store.reset() else store.save(remaining)
@@ -169,7 +194,7 @@ class PhoneSignerPhone internal constructor(
     fun setForeground(active: Boolean) {
         synchronized(lock) {
             foreground = active
-            if (!active) _preview.value?.decision?.cancel()
+            if (!active) _preview.value?.let(::cancelPreview)
         }
         refresh()
     }
@@ -252,7 +277,8 @@ class PhoneSignerPhone internal constructor(
             return _computers.value.firstOrNull { it.key.contentEquals(computer.key) }
                 ?: throw PhoneSignerFailure(PhoneSignerFailureCode.ConnectionLost)
         }
-        fun checkSaved() {
+        suspend fun checkSaved() {
+            if (!certificate().contentEquals(der)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
             val available = previewAvailable ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
             if (!available(der)) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         }
@@ -261,10 +287,17 @@ class PhoneSignerPhone internal constructor(
             Preview(paired().name, der.copyOf()).also { _preview.value = it }
         }
         try {
-            val result = request.decision.await() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Declined)
+            val document = request.decision.await()
             synchronized(lock) { paired() }
             checkSaved()
-            return result
+            if (!document.matchesSigningCertificate(CertificateSummary.parse(der))) {
+                throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+            }
+            // The encrypted phone copy is bound to a document reference. Desktop IDP v1 binds to this exact DER.
+            val payload = document.savedPreview(der)
+            // A screen lock can revoke even a completed unlock while its result awaits dispatch.
+            if (!_preview.compareAndSet(request, null)) throw PhoneSignerFailure(PhoneSignerFailureCode.Cancelled)
+            return payload
         } finally {
             _preview.compareAndSet(request, null)
         }

@@ -72,6 +72,25 @@ class IdentityDocumentTest {
         }
     }
 
+    @Test fun chipAndProtectedPreviewRejectControlAndFormatScalars() {
+        val document = IdentityDocument.parse(dg1(), dg2(), dg11())
+        val preview = document.mobilePreview()
+        val addressStart = preview.toString(Charsets.ISO_8859_1).indexOf("Test, 1")
+        assertTrue(addressStart > 0)
+        // Include supplementary U+E0001, which a UTF-16 Char comparison would miss.
+        for (character in listOf("\u0001", "\u00AD", "\u200B", "\u202E", "\uDB40\uDC01")) {
+            val address = tlv(0x5F42, ("Test" + character + "1").encodeToByteArray())
+            assertThrows(IllegalArgumentException::class.java) {
+                IdentityDocument.parse(dg1(), dg2(), Der.tlv(0x6B, address))
+            }
+            val content = preview.copyOf(preview.size - 32)
+            character.encodeToByteArray().copyInto(content, addressStart)
+            assertThrows(IllegalArgumentException::class.java) {
+                IdentityDocument.fromMobilePreview(content + Sha.sha256(content), document.documentReference)
+            }
+        }
+    }
+
     @Test fun malformedGroupsAreRefused() {
         val badNumber = mrz.replace("D2314", "D2394")
         val badDate = mrz.replace("740812", "740230")
@@ -89,8 +108,20 @@ class IdentityDocumentTest {
 
     @Test fun registrationUsesOnlyPublicCertificateAndMatchesSubjectSerial() {
         val document = IdentityDocument.parse(dg1(), dg2(), dg11())
+        assertNull(TravelDocumentReader.boundHolderID(null, null))
+        assertEquals(id, TravelDocumentReader.boundHolderID(null, id))
         for (serial in listOf(id, "0000000000002", null)) {
             val card = TestEidCard(subjectSerial = serial)
+            val certificate = CertificateSummary.parse(card.certificate)
+            if (serial == id) {
+                assertEquals(id, TravelDocumentReader.boundHolderID(certificate, null))
+                assertEquals(id, TravelDocumentReader.boundHolderID(certificate, id))
+            } else {
+                val failure = assertThrows(TravelDocumentException::class.java) {
+                    TravelDocumentReader.boundHolderID(certificate, id)
+                }
+                assertEquals(TravelDocumentFailure.WRONG_CARD, failure.reason)
+            }
             card.transport().use { transport ->
                 if (serial == id) {
                     val identity = TravelDocumentReader.readCertificate(transport, document)

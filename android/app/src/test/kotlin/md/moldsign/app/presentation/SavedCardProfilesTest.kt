@@ -251,6 +251,23 @@ class SavedCardProfilesTest {
         awaitMain { vm.signedCardForDetails.value == null }
     }
 
+    @Test fun nfcRefusesConflictingHolderBeforeOpeningTheReader() {
+        start()
+        val eid = TestEidCard(subjectSerial = "0000000000001")
+        val known = CertificateSummary.parse(eid.certificate)
+        assertTrue(container.savedCardIdentities.save(known))
+        awaitMain { vm.knownCards.value.any { it.sha1Hex == known.sha1Hex } }
+        val failure = assertThrows(TravelDocumentException::class.java) {
+            runBlocking {
+                vm.readCardDetails(MainViewModel.SigningMethod.NFC, "AA1111111", "990301", "330901",
+                    expectedId = known.sha1Hex, expectedHolderId = "0000000000002")
+            }
+        }
+        assertEquals(TravelDocumentFailure.WRONG_CARD, failure.reason)
+        assertFalse("enable" in radio.calls)
+        assertFalse(container.busy.value)
+    }
+
     @Test fun nfcCertificateStepUsesOnlyTheDetailsProgressAndNeverSendsAPin() {
         start()
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()

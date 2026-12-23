@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CancellationException
 import md.moldsign.app.R
 import md.moldsign.app.hostActivity
 import md.moldsign.app.phonesigner.PhoneSignerAvailability
@@ -187,25 +186,17 @@ fun ComputerPreviewSheet(vm: MainViewModel) {
     val request = phone.preview.collectAsStateWithLifecycle().value ?: return
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var unlocking by remember(request) { mutableStateOf(false) }
-    val decline = { phone.answerPreview(request, null) }
-    DisposableEffect(request) { onDispose { decline() } }
+    val decline = { phone.declinePreview(request) }
+    DisposableEffect(request) { onDispose { phone.cancelPreview(request) } }
     if (unlocking || activity == null) {
         LaunchedEffect(request) {
-            if (phone.preview.value !== request || request.decision.isCompleted) return@LaunchedEffect
-            val payload = try {
-                activity?.let { vm.unlockComputerPreview(it, request.certificate) }
-            } catch (cancelled: CancellationException) {
-                decline()
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-            phone.answerPreview(request, payload)
+            if (activity == null) phone.cancelPreview(request)
+            else phone.unlockComputerPreview(request) { der -> vm.loadComputerDocument(activity, der) }
         }
         return
     }
     AlertDialog(
-        onDismissRequest = decline,
+        onDismissRequest = { phone.cancelPreview(request) },
         properties = DialogProperties(dismissOnClickOutside = false),
         modifier = Modifier.testTag("computer.preview"),
         icon = { Icon(Icons.Outlined.Computer, null) },

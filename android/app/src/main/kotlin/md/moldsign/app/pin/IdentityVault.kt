@@ -71,6 +71,9 @@ class IdentityVault(context: Context) {
 
 private const val IV_BYTES = 12
 
+/** A valid record for a different holder must never be shared with the current certificate. */
+internal class IdentityHolderMismatch : IllegalArgumentException()
+
 /** Even the document reference stays inside the sealed record. The exact public certificate is AAD. */
 internal object IdentityRecord {
     private fun binding(card: CertificateSummary) =
@@ -101,7 +104,7 @@ internal object IdentityRecord {
             val preview = plain.copyOfRange(4 + size, plain.size)
             try {
                 return IdentityDocument.fromMobilePreview(preview, reference).also {
-                    require(it.matchesSigningCertificate(card))
+                    if (!it.matchesSigningCertificate(card)) throw IdentityHolderMismatch()
                 }
             } finally { preview.fill(0) }
         } finally { plain.fill(0) }

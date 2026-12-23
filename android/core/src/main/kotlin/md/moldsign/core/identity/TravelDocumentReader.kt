@@ -65,6 +65,19 @@ object TravelDocumentReader {
         return Sha.sha1(fields.joinToString("") { it + checkDigit(it) }.encodeToByteArray()).copyOf(16)
     }
 
+    /** Bind a scanned holder to the selected certificate before reading the document. NFC
+     * can finish the public certificate check on a second tap, after the DG11 comparison. */
+    fun boundHolderID(expectedCertificate: CertificateSummary?, expectedHolderID: String?): String? {
+        if (expectedHolderID != null && !IdentityDocument.validHolderID(expectedHolderID))
+            throw TravelDocumentException(TravelDocumentFailure.INVALID_INPUT)
+        if (expectedCertificate == null) return expectedHolderID
+        return documentStep(TravelDocumentFailure.WRONG_CARD) {
+            val holder = requireNotNull(IdentityDocument.holderID(requireNotNull(expectedCertificate.der)))
+            require(IdentityDocument.validHolderID(holder) && (expectedHolderID == null || expectedHolderID == holder))
+            holder
+        }
+    }
+
     fun read(
         transport: ApduTransport,
         documentNumber: String,
@@ -73,18 +86,8 @@ object TravelDocumentReader {
         expectedCertificate: CertificateSummary? = null,
         expectedHolderID: String? = null,
     ): IdentityDocument {
-        val seed = documentStep(TravelDocumentFailure.INVALID_INPUT) {
-            require(expectedHolderID == null || IdentityDocument.validHolderID(expectedHolderID))
-            accessSeed(documentNumber, birthDate, expiryDate)
-        }
-        val expectedDER = expectedCertificate?.let {
-            documentStep(TravelDocumentFailure.WRONG_CARD) {
-                val der = requireNotNull(it.der)
-                val holder = requireNotNull(IdentityDocument.holderID(der))
-                require(IdentityDocument.validHolderID(holder) && (expectedHolderID == null || expectedHolderID == holder))
-                der
-            }
-        }
+        val seed = documentStep(TravelDocumentFailure.INVALID_INPUT) { accessSeed(documentNumber, birthDate, expiryDate) }
+        val boundHolder = boundHolderID(expectedCertificate, expectedHolderID)
         val session = documentStep(TravelDocumentFailure.INVALID_RESPONSE) {
             BacSession.open(transport, seed, ByteArray(24).also { SecureRandom().nextBytes(it) })
         }
@@ -101,11 +104,11 @@ object TravelDocumentReader {
             require(result.birthDate == birthDate && result.expiryDate == expiryDate)
             val holder = result.personalNumber ?: throw TravelDocumentException(TravelDocumentFailure.FILE_UNAVAILABLE)
             require(IdentityDocument.validHolderID(holder))
-            if (expectedHolderID != null && holder != expectedHolderID)
+            if (boundHolder != null && holder != boundHolder)
                 throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
             result
         }
-        if (expectedDER != null) readCertificate(transport, document, expectedDER)
+        if (expectedCertificate != null) readCertificate(transport, document, requireNotNull(expectedCertificate.der))
         return document
     }
 

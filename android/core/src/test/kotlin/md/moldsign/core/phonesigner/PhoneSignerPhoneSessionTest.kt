@@ -237,7 +237,7 @@ class PhoneSignerPhoneSessionTest {
         cardChanges.emit(Unit)
         val events = listOf(next(), next())
         assertNull(events.filterIsInstance<PhoneSignerMessage.Identity>().single().certificate)
-        assertEquals(PhoneSignerFailureCode.Cancelled, events.filterIsInstance<PhoneSignerMessage.Failure>().single().failure.code)
+        assertEquals(PhoneSignerFailureCode.CardChanged, events.filterIsInstance<PhoneSignerMessage.Failure>().single().failure.code)
         assertEquals(3, withdrawn)
     }
 

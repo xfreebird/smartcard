@@ -34,6 +34,10 @@ internal class CardPreviewReader(private val container: AppContainer) {
         container.nfc.openDetails().use { session ->
             try {
                 val document = readDocument(session)
+                // A second tap can also supply an existing document. Never surface a partial
+                // result for a different holder if the public certificate step is interrupted.
+                if (expected != null && !document.matchesSigningCertificate(expected))
+                    throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
                 val certificate = try {
                     TravelDocumentReader.readCertificate(session, document)
                 } catch (error: TravelDocumentException) {

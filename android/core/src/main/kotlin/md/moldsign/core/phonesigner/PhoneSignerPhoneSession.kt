@@ -58,6 +58,7 @@ object PhoneSignerPhoneSession {
         private var id: String? = null
         private var job: Job? = null
         private var sharing = false
+        private var previewCardChanged = false
 
         @Synchronized fun start(request: String, preview: Boolean = false, action: suspend () -> PhoneSignerMessage) {
             if (id != null) {
@@ -66,6 +67,7 @@ object PhoneSignerPhoneSession {
             }
             id = request
             sharing = preview
+            previewCardChanged = false
             val task = work.async(start = CoroutineStart.LAZY) { action() }
             job = task
             // Await separately so even cancellation before the task starts releases its slot.
@@ -76,15 +78,25 @@ object PhoneSignerPhoneSession {
                     PhoneSignerMessage.Failure(request, PhoneSignerFailure.of(error))
                 }
                 // A batch's next request can arrive immediately after the previous answer.
-                synchronized(this@Active) { id = null; job = null }
-                outbox.send(answer)
+                val changed = synchronized(this@Active) {
+                    id = null
+                    job = null
+                    previewCardChanged
+                }
+                outbox.send(if (changed) failure(request, PhoneSignerFailureCode.CardChanged) else answer)
             }
         }
 
-        fun cancel(request: String?, previewOnly: Boolean = false) {
+        fun cardChanged() {
             synchronized(this) {
-                if ((!previewOnly || sharing) && (request == null || request == id)) job else null
+                if (!sharing || job == null) return
+                previewCardChanged = true
+                job
             }?.cancel()
+        }
+
+        fun cancel(request: String?) {
+            synchronized(this) { if (request == null || request == id) job else null }?.cancel()
         }
     }
 
@@ -203,7 +215,7 @@ object PhoneSignerPhoneSession {
                                 var previous = certificate
                                 host.identityChanges.collect {
                                     val next = host.certificate()
-                                    if (!previous.contentEquals(next)) active.cancel(null, previewOnly = true)
+                                    if (!previous.contentEquals(next)) active.cardChanged()
                                     previous = next
                                     outbox.send(PhoneSignerMessage.Identity(next, host.phoneName, host.sharePreview != null))
                                 }

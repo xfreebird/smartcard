@@ -36,6 +36,16 @@ class IdentityRecordTest {
         assertEquals(document.personalNumber, result.personalNumber)
         assertEquals(document.fullBirthDate, result.fullBirthDate)
         assertThrows(AEADBadTagException::class.java) { open(replacement) }
+        // Correct encryption and exact certificate binding still cannot authorize another holder.
+        val other = CertificateSummary.parse(TestEidCard(subjectSerial = "0000000000002").certificate)
+        val wrongHolder = IdentityRecord.encrypt(Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, key)
+        }, other, document)
+        assertThrows(IdentityHolderMismatch::class.java) {
+            IdentityRecord.decrypt(Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrongHolder, 0, 12))
+            }, other, wrongHolder)
+        }
         record[record.lastIndex] = (record.last().toInt() xor 1).toByte()
         assertThrows(AEADBadTagException::class.java) { open(first) }
     }

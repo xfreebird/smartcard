@@ -59,6 +59,7 @@ class IdentityDocument(
             birthDate, expiryDate, birthPlace, address, personalNumber, fullName, fullBirthDate)) {
             val value = field.orEmpty().encodeToByteArray()
             require(value.size <= 255)
+            if (field != null) checkDisplayText(field)
             output.write(value.size)
             output.write(value)
         }
@@ -156,7 +157,13 @@ class IdentityDocument(
         }
 
         private fun displayText(bytes: ByteArray) = bytes.decodeToString(throwOnInvalidSequence = true)
-            .also { require(it.none(Char::isISOControl)) }
+            .also(::checkDisplayText)
+
+        private fun checkDisplayText(text: String) {
+            require(text.codePoints().noneMatch { scalar ->
+                Character.isISOControl(scalar) || Character.getType(scalar) == Character.FORMAT.toInt()
+            })
+        }
 
         private fun words(text: String, separator: String = " ") =
             text.split('<').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(separator)

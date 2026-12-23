@@ -179,7 +179,7 @@ class MainViewModel @JvmOverloads constructor(
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     private val unlockSession = CardUnlockSession(app, viewModelScope) {
-        container.phoneSigner.preview.value?.let { container.phoneSigner.answerPreview(it, null) }
+        container.phoneSigner.preview.value?.let(container.phoneSigner::cancelPreview)
         container.computerSigning.forgetBatch()
     }
     val unlockedDetails = unlockSession.documents
@@ -292,8 +292,11 @@ class MainViewModel @JvmOverloads constructor(
             throw TravelDocumentException(TravelDocumentFailure.INVALID_INPUT)
         when (method) {
             SigningMethod.Reader -> previewReader.usb(documentNumber, birthDate, expiryDate, expected, expectedHolderId)
-            SigningMethod.NFC -> previewReader.nfc(expected) { transport ->
-                TravelDocumentReader.read(transport, documentNumber, birthDate, expiryDate, expectedHolderID = expectedHolderId)
+            SigningMethod.NFC -> {
+                val holder = TravelDocumentReader.boundHolderID(expected, expectedHolderId)
+                previewReader.nfc(expected) { transport ->
+                    TravelDocumentReader.read(transport, documentNumber, birthDate, expiryDate, expectedHolderID = holder)
+                }
             }
         }
     }
@@ -351,13 +354,13 @@ class MainViewModel @JvmOverloads constructor(
         }
 
     /** A computer request always needs fresh local approval, even for a visible portrait. */
-    suspend fun unlockComputerPreview(activity: FragmentActivity, der: ByteArray): ByteArray? =
+    internal suspend fun loadComputerDocument(activity: FragmentActivity, der: ByteArray): IdentityDocument? =
         identityChanges.withLock {
             val generation = identityLockGeneration.value
             val card = shareableCard(der) ?: return@withLock null
             val document = container.identityVault.load(activity, card) ?: return@withLock null
             if (generation != identityLockGeneration.value || shareableCard(der) == null) return@withLock null
-            document.savedPreview(der)
+            document
         }
 
     suspend fun setCardPin(activity: FragmentActivity, id: String, pin: CharArray): Boolean {
