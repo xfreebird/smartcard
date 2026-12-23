@@ -215,14 +215,8 @@ final class SignPage {
                     gtk_popover_popdown(popover.cast())
                     presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder,
                                           memory: self.controller.stampMemory, applyQueue: { value in
-                        for queued in self.controller.signItems where queued.format == .padesT {
-                            var template = value
-                            // Another document: not bound to this one's bytes, and only the pages it has.
-                            if queued.id != item.id, let stamp = value {
-                                template = StampPageChoice.fitted(stamp, toDocumentAt: queued.url)
-                            }
-                            self.controller.setStamp(template, for: queued.id)
-                        }
+                        // Another document: not bound to this one's bytes, and only the pages it has.
+                        self.controller.setStampForQueue(value, madeOn: id)
                     }) { value in self.controller.setStamp(value, for: id) }
                 }
                 setSensitive(stamp, !c.isSigning)

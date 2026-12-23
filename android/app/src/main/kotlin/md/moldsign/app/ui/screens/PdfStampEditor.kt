@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -155,26 +157,25 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                 val density = LocalDensity.current
                                 val pixelWidth = with(density) { width.toPx() }; val pixelHeight = with(density) { height.toPx() }
                                 val placement = state.placement
+                                // Where the stamp stands on this page: with places of their own, each page shows its own.
+                                val place = state.place(pageIndex)
                                 // With a list of pages, a tap on a page outside it adds that page.
                                 val move: (Offset) -> Unit = { point ->
-                                    if (state.enabled) state = state.focus(pageIndex).edit {
+                                    if (state.enabled) state = state.editPlace(pageIndex) {
                                         // "this": the page's width and height on screen have the same names here.
-                                        copy(x = (point.x / pixelWidth - this.width / 2).coerceIn(0.0, 1 - this.width),
-                                            y = (point.y / pixelHeight - this.height / 2).coerceIn(0.0, 1 - this.height))
+                                        moved(point.x / pixelWidth - this.width / 2, point.y / pixelHeight - this.height / 2)
                                     }
                                 }
                                 Box(Modifier.size(width, height)
                                     .pointerInput(pageIndex, pixelWidth, pixelHeight) { detectTapGestures(onTap = move) }) {
                                     Image(image.asImageBitmap(), stringResource(R.string.stamp_move_hint), Modifier.fillMaxSize())
-                                    if (state.shows(pageIndex)) Box(Modifier.offset { IntOffset((pixelWidth * placement.x).roundToInt(), (pixelHeight * placement.y).roundToInt()) }
-                                        .size(width * placement.width.toFloat(), height * placement.height.toFloat())
+                                    if (state.shows(pageIndex)) Box(Modifier.offset { IntOffset((pixelWidth * place.x).roundToInt(), (pixelHeight * place.y).roundToInt()) }
+                                        .size(width * place.width.toFloat(), height * place.height.toFloat())
                                         .pointerInput(pageIndex, pixelWidth, pixelHeight) {
                                             detectDragGestures { change, drag ->
                                                 change.consume()
-                                                state = state.focus(pageIndex).edit {
-                                                    copy(x = (this.x + drag.x / pixelWidth).coerceIn(0.0, 1 - this.width),
-                                                        y = (this.y + drag.y / pixelHeight).coerceIn(0.0, 1 - this.height))
-                                                }
+                                                // From where the stamp stands on this page now.
+                                                state = state.editPlace(pageIndex) { moved(this.x + drag.x / pixelWidth, this.y + drag.y / pixelHeight) }
                                             }
                                         }
                                         .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .65f)), contentAlignment = Alignment.Center) {
@@ -195,15 +196,15 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                         val right = corner % 2 == 1; val bottom = corner >= 2
                                         val targetPixels = with(density) { 48.dp.toPx() }
                                         Box(Modifier.offset { IntOffset(
-                                            (pixelWidth * (placement.x + if (right) placement.width else 0.0) - targetPixels / 2).roundToInt(),
-                                            (pixelHeight * (placement.y + if (bottom) placement.height else 0.0) - targetPixels / 2).roundToInt()) }
+                                            (pixelWidth * (place.x + if (right) place.width else 0.0) - targetPixels / 2).roundToInt(),
+                                            (pixelHeight * (place.y + if (bottom) place.height else 0.0) - targetPixels / 2).roundToInt()) }
                                             .size(48.dp)
                                             .pointerInput(corner, pageIndex, pixelWidth, pixelHeight) {
-                                                var start = state.placement; var dx = 0.0; var dy = 0.0
-                                                detectDragGestures(onDragStart = { start = state.placement; dx = 0.0; dy = 0.0 }) { change, drag ->
+                                                var start = state.place(pageIndex); var dx = 0.0; var dy = 0.0
+                                                detectDragGestures(onDragStart = { start = state.place(pageIndex); dx = 0.0; dy = 0.0 }) { change, drag ->
                                                     change.consume(); dx += drag.x / pixelWidth; dy += drag.y / pixelHeight
                                                     val resized = start.resized(corner, dx, dy)
-                                                    state = state.focus(pageIndex).edit { copy(x = resized.x, y = resized.y, width = resized.width, height = resized.height) }
+                                                    state = state.editPlace(pageIndex) { resized }
                                                 }
                                             }, contentAlignment = Alignment.Center) {
                                             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape).border(1.dp, Color.White, CircleShape))
@@ -263,6 +264,18 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("stamp.pages"),
                                 )
+                            }
+                            // One place for every page, or a place of its own for each: asked only while there are several.
+                            if (state.onSeveralPages) {
+                                // The whole row is the switch: read out with its label, and large enough to touch.
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .toggleable(value = state.samePlace, role = Role.Switch, onValueChange = { state = state.withSamePlace(it) })
+                                    .testTag("stamp.samePlace"), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.stamp_same_place), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    Switch(checked = state.samePlace, onCheckedChange = null)
+                                }
+                                if (!state.samePlace) Text(stringResource(R.string.stamp_own_place_hint), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp).testTag("stamp.ownPlace"))
                             }
                             if (state.enabled) TextButton(onClick = { showsLook = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stamp.look")) {
                                 Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp))

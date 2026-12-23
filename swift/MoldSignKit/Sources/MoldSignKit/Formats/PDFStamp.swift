@@ -123,9 +123,46 @@ public enum PDFStampPages {
     }
 }
 
+/// Where a stamp stands on a page: fractions of the displayed CropBox, measured from its top-left.
+public struct PDFStampRect: Sendable, Equatable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x; self.y = y; self.width = width; self.height = height
+    }
+    /// Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions.
+    public func resized(corner: Int, dx: Double, dy: Double) -> Self {
+        guard (0..<4).contains(corner), dx.isFinite, dy.isFinite, width > 0, height > 0 else { return self }
+        let right = corner % 2 == 1, bottom = corner >= 2, ratio = height / width
+        let horizontal = (right ? dx : -dx), vertical = (bottom ? dy : -dy) / ratio
+        let delta = abs(horizontal) >= abs(vertical) ? horizontal : vertical
+        let limit = min(right ? 1-x : x+width, (bottom ? 1-y : y+height) / ratio)
+        let w = min(limit, max(min(0.1, limit), width + delta)), h = w * ratio
+        var copy = self
+        copy.x = right ? x : x+width-w; copy.y = bottom ? y : y+height-h
+        copy.width = w; copy.height = h
+        return copy
+    }
+    /// The same size with its top-left corner at (`x`, `y`), kept inside the page.
+    public func moved(toX x: Double, y: Double) -> Self {
+        guard x.isFinite, y.isFinite else { return self }
+        var copy = self
+        copy.x = min(max(0, x), max(0, 1 - width)); copy.y = min(max(0, y), max(0, 1 - height))
+        return copy
+    }
+    var fitsThePage: Bool {
+        guard [x, y, width, height].allSatisfy(\.isFinite), x >= 0, y >= 0, width > 0, height > 0 else { return false }
+        return x + width <= 1.000001 && y + height <= 1.000001
+    }
+}
+
 /// Coordinates are fractions of the displayed CropBox, measured from its top-left.
 /// The selection belongs to one input document; pages are zero-based. Nil means invisible signing.
 /// `page` carries the signature field. `allPages`, or else `otherPages`, name the pages that show a copy.
+/// The copies stand where the field's stamp stands (`x`, `y`, `width`, `height`), except on the pages that
+/// `pagePlaces` gives a place of their own.
 public struct PDFStampPlacement: Sendable, Equatable {
     public var language: PDFStampLanguage
     public var documentSHA256: String?
@@ -141,26 +178,44 @@ public struct PDFStampPlacement: Sendable, Equatable {
     public var emblem: PDFStampEmblem = .coatOfArms
     /// The line "Signed with eSemnBun" at the bottom of the stamp.
     public var showsAppName = true
+    /// Pages whose stamp stands somewhere else than the shared place (zero-based page: its own place).
+    /// Empty: the same place on every stamped page.
+    public var pagePlaces: [Int: PDFStampRect] = [:]
     public init(page: Int = 0, allPages: Bool = false, x: Double = 0.06, y: Double = 0.72,
                 width: Double = 0.40, height: Double = 0.113, language: PDFStampLanguage = .current,
                 otherPages: [Int] = [], reason: PDFSignatureReason? = nil, emblem: PDFStampEmblem = .coatOfArms,
-                showsAppName: Bool = true) {
+                showsAppName: Bool = true, pagePlaces: [Int: PDFStampRect] = [:]) {
         self.language = language
         self.page = page; self.allPages = allPages; self.x = x; self.y = y
         self.width = width; self.height = height
         self.otherPages = otherPages; self.reason = reason; self.emblem = emblem; self.showsAppName = showsAppName
+        self.pagePlaces = pagePlaces
+    }
+    /// The place shared by every page that has none of its own.
+    public var place: PDFStampRect {
+        get { PDFStampRect(x: x, y: y, width: width, height: height) }
+        set { x = newValue.x; y = newValue.y; width = newValue.width; height = newValue.height }
+    }
+    /// Where the stamp stands on `page`.
+    public func place(on page: Int) -> PDFStampRect { pagePlaces[page] ?? place }
+    /// The stamp of `page` put at `rect`. Every other page keeps its place.
+    public func placing(_ rect: PDFStampRect, on page: Int) -> Self {
+        var copy = self
+        copy.pagePlaces[page] = rect
+        return copy
+    }
+    /// One place for every page again: the one `page` has now.
+    public func sharingPlace(of page: Int) -> Self {
+        var copy = self
+        copy.place = place(on: page)
+        copy.pagePlaces = [:]
+        return copy
     }
     /// Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions.
+    /// Resizes the shared place; `PDFStampRect.resized` does the same for a page's own.
     public func resized(corner: Int, dx: Double, dy: Double) -> Self {
-        guard (0..<4).contains(corner), dx.isFinite, dy.isFinite, width > 0, height > 0 else { return self }
-        let right = corner % 2 == 1, bottom = corner >= 2, ratio = height / width
-        let horizontal = (right ? dx : -dx), vertical = (bottom ? dy : -dy) / ratio
-        let delta = abs(horizontal) >= abs(vertical) ? horizontal : vertical
-        let limit = min(right ? 1-x : x+width, (bottom ? 1-y : y+height) / ratio)
-        let w = min(limit, max(min(0.1, limit), width + delta)), h = w * ratio
         var copy = self
-        copy.x = right ? x : x+width-w; copy.y = bottom ? y : y+height-h
-        copy.width = w; copy.height = h
+        copy.place = place.resized(corner: corner, dx: dx, dy: dy)
         return copy
     }
     /// The pages that show the stamp, `page` first.
@@ -169,6 +224,7 @@ public struct PDFStampPlacement: Sendable, Equatable {
         return [page] + Set(others).subtracting([page]).sorted()
     }
     /// Chooses `pages` (zero-based). The field goes to `preferred` when it is among them, else to the first.
+    /// A page that is not chosen loses its own place, and a stamp on one page has one place: that page's.
     public func selecting(pages: [Int], preferred: Int? = nil) -> Self {
         let chosen = Set(pages.filter { $0 >= 0 }).sorted()
         guard let first = chosen.first else { return self }
@@ -176,21 +232,26 @@ public struct PDFStampPlacement: Sendable, Equatable {
         copy.allPages = false
         copy.page = preferred.flatMap { chosen.contains($0) ? $0 : nil } ?? first
         copy.otherPages = chosen.filter { $0 != copy.page }
-        return copy
+        copy.pagePlaces = pagePlaces.filter { chosen.contains($0.key) }
+        return chosen.count == 1 ? copy.sharingPlace(of: copy.page) : copy
     }
     /// A stamp made on one document, for another one with `pageCount` pages (the same stamp on every queued
     /// file): pages the other document does not have are left out, and a stamp left without a page goes to
     /// its last. The result is not bound to the bytes of the document the stamp was made on.
+    /// Pages keep their own places; the places of pages the other document does not have go with them, and
+    /// a stamp moved to the last page stands where it stood on the page it was made on.
     public func fitted(pageCount: Int) -> Self {
         var copy = self
         copy.documentSHA256 = nil
         guard pageCount > 0 else { return copy }
         if allPages {
             copy.page = min(max(page, 0), pageCount - 1)
+            copy.pagePlaces = pagePlaces.filter { $0.key >= 0 && $0.key < pageCount }
             return copy
         }
         let pages = stampedPages(pageCount: pageCount).filter { $0 >= 0 && $0 < pageCount }
         guard !pages.isEmpty else {
+            copy = copy.sharingPlace(of: page)
             copy.page = pageCount - 1
             copy.otherPages = []
             return copy
@@ -206,8 +267,8 @@ public struct PDFStampPlacement: Sendable, Equatable {
         }
     }
     func validate() throws {
-        guard page >= 0, otherPages.allSatisfy({ $0 >= 0 }), [x, y, width, height].allSatisfy(\.isFinite), x >= 0, y >= 0,
-              width > 0, height > 0, x + width <= 1.000001, y + height <= 1.000001 else {
+        guard page >= 0, otherPages.allSatisfy({ $0 >= 0 }), place.fitsThePage,
+              pagePlaces.allSatisfy({ $0.key >= 0 && $0.value.fitsThePage }) else {
             throw CardError.signFailed("The signature stamp must fit inside the page")
         }
     }
@@ -291,6 +352,19 @@ enum StampPDF {
     static func canApply(_ placement: PDFStampPlacement, to data: Data) -> Bool {
         guard let count = pageCount(data) else { return false }
         return placement.stampedPages(pageCount: count).allSatisfy { (0..<count).contains($0) }
+    }
+
+    /// A placement kept for a batch of documents, for another document of it; nil when the person must be
+    /// asked again. A stamp on all pages fits any document: the copy keeps the field on its page when the
+    /// document has that page, else moves it to the last one, and leaves out the places of pages the
+    /// document does not have. A stamp on chosen pages is reused only for a document that has them all.
+    /// The placement given is not changed, so a longer document after a shorter one has every place again.
+    static func reusable(_ placement: PDFStampPlacement, for data: Data) -> PDFStampPlacement? {
+        guard let count = pageCount(data) else { return nil }
+        var candidate = placement
+        if placement.allPages, placement.page >= 0, count > 0 { candidate = placement.fitted(pageCount: count) }
+        guard candidate.stampedPages(pageCount: count).allSatisfy({ (0..<count).contains($0) }) else { return nil }
+        return candidate
     }
 
     static func fail() -> CardError { .signFailed("This PDF cannot be stamped safely (unsupported page structure)") }
@@ -418,13 +492,13 @@ enum StampPDF {
         let chosen = placement.stampedPages(pageCount: pages.count)
         guard chosen.allSatisfy({ pages.indices.contains($0) }) else { throw fail() }
         let primary = pages[placement.page]
-        let selected = chosen.map { pages[$0] }
 
         let (content, resources, artworkChunks) = try artwork(placement: placement, reason: reason, holder: holder, date: date,
                                                              allocate: { try update.allocate() })
         var chunks = artworkChunks
         var kids: [Int] = []; var destination = ""
-        for page in selected {
+        for index in chosen {
+            let page = pages[index], place = placement.place(on: index)
             let widget = try update.allocate(), ap = try update.allocate()
             let isPrimary = page.number == primary.number
             if isPrimary { kids.append(widget) }
@@ -437,7 +511,7 @@ enum StampPDF {
                 default: return (b[0]+u*w, b[1]+(1-v)*h)
                 }
             }
-            let a = point(placement.x, placement.y), z = point(placement.x+placement.width, placement.y+placement.height)
+            let a = point(place.x, place.y), z = point(place.x+place.width, place.y+place.height)
             let rect = [min(a.0,z.0), min(a.1,z.1), max(a.0,z.0), max(a.1,z.1)].map(num).joined(separator: " ")
             let matrix = [0: "1 0 0 1 0 0", 90: "0 1 -1 0 96 0", 180: "-1 0 0 -1 240 96", 270: "0 -1 1 0 0 240"][page.rotation]!
             let pageRef = "\(page.number) \(document.generation(of: page.number)) R"

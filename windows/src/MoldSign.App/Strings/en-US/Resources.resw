@@ -281,6 +281,9 @@ eSemnBun</value></data>
   <data name="Stamp_Save" xml:space="preserve"><value>Apply</value></data>
   <data name="Stamp_Unavailable" xml:space="preserve"><value>The PDF preview is unavailable.</value></data>
   <data name="Stamp_Queue" xml:space="preserve"><value>Apply to all queued PDFs</value></data>
+  <data name="Stamp_SamePlace" xml:space="preserve"><value>Same place on every page</value></data>
+  <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Move the stamp on each page. The other pages keep their place.</value></data>
+  <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Turn this on to use the place the stamp has on page {0}.</value></data>
   <data name="Stamp_Browser" xml:space="preserve"><value>Visible stamps for website signing</value></data>
   <data name="Stamp_BatchHint" xml:space="preserve"><value>Optional. Choose a position once per batch; reuse it for the remaining PDFs.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Add stamp…</value></data>

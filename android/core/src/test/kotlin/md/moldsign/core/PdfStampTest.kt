@@ -2,11 +2,17 @@ package md.moldsign.core
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.ZonedDateTime
+import java.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class PdfStampTest {
@@ -175,6 +181,111 @@ class PdfStampTest {
         assertTrue("copies link to the page that carries the signature", update.contains("/Dest [13 0 R /FitR"))
     }
 
+    /** A place of its own on each page (spec/pdf/visible-signature.md): moving one page's stamp leaves the others. */
+    @Test
+    fun eachPageKeepsItsOwnPlace() {
+        val topLeft = PdfStampRect(0.05, 0.05, 0.3, 0.1)
+        val bottomRight = PdfStampRect(0.65, 0.85, 0.3, 0.1)
+        val shared = PdfStampPlacement(language = PdfStampLanguage.RO).selecting(listOf(0, 2), preferred = 0)
+        assertEquals("one place for every page unless a page is moved", emptyMap<Int, PdfStampRect>(), shared.pagePlaces)
+        assertEquals(shared.place, shared.placeOn(0))
+        assertEquals(shared.place, shared.placeOn(2))
+        assertEquals(PdfStampRect(shared.x, shared.y, shared.width, shared.height), shared.place)
+
+        val first = shared.placing(topLeft, 0)
+        assertEquals(topLeft, first.placeOn(0))
+        assertEquals("page 3 did not move", shared.place, first.placeOn(2))
+        assertEquals(shared.place, first.place)
+        val both = first.placing(bottomRight, 2)
+        assertEquals("page 1 did not move when page 3 did", topLeft, both.placeOn(0))
+        assertEquals(bottomRight, both.placeOn(2))
+        assertEquals("page 2 shows no stamp", listOf(0, 2), both.stampedPages(3))
+        // Moving page 1 again, and resizing it, still leaves page 3.
+        val moved = both.placing(both.placeOn(0).moved(0.5, 0.4).resized(3, 0.1, 0.0), 0)
+        assertEquals(bottomRight, moved.placeOn(2))
+        assertEquals(0.5, moved.placeOn(0).x, 0.0)
+        assertEquals(0.4, moved.placeOn(0).width, 1e-12)
+        assertNotEquals(both, moved)
+        assertEquals("the order of moving does not matter", both, shared.placing(bottomRight, 2).placing(topLeft, 0))
+        assertEquals(both.hashCode(), shared.placing(bottomRight, 2).placing(topLeft, 0).hashCode())
+        assertNotEquals(first, both)
+        // The numbers are compared as they are: the smallest difference is another place.
+        assertNotEquals(both, both.placing(topLeft.copy(x = Math.nextUp(topLeft.x)), 0))
+
+        // A rectangle is kept inside its page when moved.
+        assertEquals(PdfStampRect(0.7, 0.0, 0.3, 0.1), topLeft.moved(2.0, -1.0))
+        assertEquals(topLeft, topLeft.moved(Double.NaN, 0.0))
+        assertEquals(topLeft, topLeft.moved(0.0, Double.POSITIVE_INFINITY))
+        // The placement's own resize is the shared place's.
+        assertEquals(both.place.resized(3, 0.1, 0.0), both.resized(3, 0.1, 0.0).place)
+        assertEquals(both.pagePlaces, both.resized(3, 0.1, 0.0).pagePlaces)
+        assertEquals(bottomRight, bottomRight.resized(4, 0.1, 0.1))
+        assertEquals(bottomRight, bottomRight.resized(0, Double.NaN, 0.1))
+        assertEquals(PdfStampRect(0.2, 0.2, 0.0, 0.1), PdfStampRect(0.2, 0.2, 0.0, 0.1).resized(3, 0.1, 0.1))
+
+        // One place again: the one the page in view has.
+        val again = both.sharingPlaceOf(2)
+        assertEquals(emptyMap<Int, PdfStampRect>(), again.pagePlaces)
+        assertEquals(bottomRight, again.placeOn(0))
+        assertEquals(bottomRight, again.placeOn(2))
+        assertEquals(listOf(2), again.otherPages)
+        // A page without a place of its own gives the shared one.
+        assertEquals(shared, first.sharingPlaceOf(2))
+
+        // Choosing pages: a page that is no longer chosen loses its place, a new one stands at the shared place.
+        val other = both.selecting(listOf(2, 4), preferred = 2)
+        assertEquals(mapOf(2 to bottomRight), other.pagePlaces)
+        assertEquals(shared.place, other.placeOn(4))
+        // A stamp left on one page has one place.
+        val single = both.selecting(listOf(2))
+        assertEquals(emptyMap<Int, PdfStampRect>(), single.pagePlaces)
+        assertEquals(bottomRight, single.place)
+        assertEquals(2, single.page)
+        assertEquals(emptyList<Int>(), single.otherPages)
+
+        // Another document: the places of the pages it has, and the last page for a stamp left without one.
+        assertEquals(both, both.boundTo(byteArrayOf(1)).fitted(5))
+        val shorter = both.fitted(2)
+        assertEquals(PdfStampPlacement(page = 0, x = 0.05, y = 0.05, width = 0.3, height = 0.1, language = PdfStampLanguage.RO), shorter)
+        val gone = PdfStampPlacement(page = 4, language = PdfStampLanguage.RO).placing(bottomRight, 4).fitted(2)
+        assertEquals(PdfStampPlacement(page = 1, x = 0.65, y = 0.85, width = 0.3, height = 0.1, language = PdfStampLanguage.RO), gone)
+        val every = PdfStampPlacement(page = 1, allPages = true, language = PdfStampLanguage.RO).placing(topLeft, 0).placing(bottomRight, 4)
+        assertEquals(mapOf(0 to topLeft), every.fitted(3).pagePlaces)
+        assertEquals(listOf(1, 0, 2), every.fitted(3).stampedPages(3))
+        // Nothing to count: the places stay with the stamp.
+        assertEquals(both, both.boundTo(byteArrayOf(1)).fitted(0))
+        // Copies of the placement carry the places.
+        assertEquals(both.pagePlaces, both.boundTo(byteArrayOf(1)).copy(reason = PdfSignatureReason.Approved).pagePlaces)
+
+        // What is written: each page's own rectangle, one widget, and links to it.
+        val source = TestPdf.build(listOf(1 to "<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R] /Count 3 /MediaBox [0 0 600 800] >>") +
+            (0 until 3).map { 10 + it to "<< /Type /Page /Parent 1 0 R >>" } + listOf(20 to "<< /Type /Catalog /Pages 1 0 R >>"), root = 20)
+        val chunks = stamp(both, source = source).chunks
+        val update = text(chunks)
+        assertEquals("page 2 is not written again", setOf(10L, 12L), chunks.map { it.first }.filter { it in 10L..12L }.toSet())
+        assertTrue(update, update.contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [30.00000 680.00000 210.00000 760.00000]"))
+        assertTrue(update, update.contains("/Subtype /Stamp /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000]"))
+        assertTrue(update, update.contains("/Subtype /Link /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000] /Border [0 0 0] /Dest [10 0 R /FitR 30.00000 680.00000 210.00000 760.00000]"))
+        assertEquals(1, count(update, "/Subtype /Widget"))
+        assertEquals(1, count(update, "/Subtype /Stamp"))
+        assertTrue(StampPdf.canApply(both, source))
+        assertFalse(StampPdf.canApply(both, TestPdf.build(listOf(1 to "<< /Type /Pages /Kids [10 0 R 11 0 R] /Count 2 /MediaBox [0 0 600 800] >>",
+            10 to "<< /Type /Page /Parent 1 0 R >>", 11 to "<< /Type /Page /Parent 1 0 R >>", 20 to "<< /Type /Catalog /Pages 1 0 R >>"), root = 20)))
+        // Without places of their own the pages are written as they always were.
+        val plain = text(stamp(shared, source = source).chunks)
+        assertEquals(plain, text(stamp(shared.placing(shared.place, 2), source = source).chunks))
+        assertEquals(3, count(plain, "/Rect [36.00000 133.60000 276.00000 224.00000]"))
+
+        // A place that does not fit its page refuses the stamp, also on a page that shows none.
+        for (bad in listOf(PdfStampRect(0.8, 0.85, 0.3, 0.1), PdfStampRect(0.2, 0.2, 0.0, 0.1), PdfStampRect(Double.NaN, 0.2, 0.3, 0.1),
+            PdfStampRect(-0.1, 0.2, 0.3, 0.1), PdfStampRect(0.2, 0.95, 0.3, 0.1), PdfStampRect(0.2, 0.2, 0.3, Double.POSITIVE_INFINITY))) {
+            assertThrows("$bad", CardError.Format::class.java) { stamp(shared.placing(bad, 2), source = source) }
+            assertThrows("$bad", CardError.Format::class.java) { stamp(shared.placing(bad, 1), source = source) }
+            assertThrows("$bad", CardError.Format::class.java) { shared.placing(bad, 7).validate() }
+        }
+        assertThrows(CardError.Format::class.java) { stamp(shared.placing(topLeft, -1), source = source) }
+    }
+
     @Test
     fun emblemAndAppLineAreOptional() {
         val plain = text(stamp(PdfStampPlacement(emblem = PdfStampEmblem.None)).chunks)
@@ -322,6 +433,84 @@ class PdfStampVectorTest {
         }
     }
 
+    private fun placement(json: Any?): PdfStampPlacement {
+        val entry = json as Map<*, *>
+        fun number(source: Map<*, *>, key: String) = (source[key] as Number).toDouble()
+        fun rect(source: Map<*, *>) = PdfStampRect(number(source, "x"), number(source, "y"), number(source, "width"), number(source, "height"))
+        return PdfStampPlacement(page = (entry["page"] as Long).toInt(), allPages = entry["allPages"] as Boolean, language = PdfStampLanguage.RO,
+            otherPages = pages(entry["otherPages"])!!,
+            pagePlaces = (entry["places"] as List<*>).associate { place -> ((place as Map<*, *>)["page"] as Long).toInt() to rect(place) })
+            .withPlace(rect(entry))
+    }
+
+    /**
+     * Places of their own on pages of different sizes and rotations: the rectangles written, and what choosing
+     * pages and fitting to another document make of the placement.
+     */
+    @Test
+    fun placementsWithPlacesOfTheirOwn() {
+        val section = vectors.obj("placements")
+        val pageList = section.list("pages")
+        assertEquals(5, pageList.size)
+        val objects = arrayListOf(1 to "<< /Type /Pages /Kids [${pageList.indices.joinToString(" ") { "${10 + it} 0 R" }}] /Count ${pageList.size} >>",
+            2 to "<< /Type /Catalog /Pages 1 0 R >>")
+        pageList.forEachIndexed { index, page ->
+            val fields = page as Map<*, *>
+            objects += 10 + index to "<< /Type /Page /Parent 1 0 R /MediaBox [${pages(fields["box"])!!.joinToString(" ")}] /Rotate ${fields["rotate"]} >>"
+        }
+        val source = TestPdf.build(objects, root = 2)
+        val pageObjects = 10L until 10L + pageList.size
+        val cases = section.list("cases")
+        assertTrue(cases.size >= 10)
+        var refused = 0
+        for (entry in cases) {
+            val fields = entry as Map<*, *>
+            val name = entry.str("name")
+            val placement = placement(fields["placement"])
+            val document = PdfStructure(source)
+            val update = PdfIncrement(document)
+            val signature = update.allocate()
+            val field = update.allocate()
+            fun write() = StampPdf.appearance(document, document.catalog(), update, field, signature, "Signature1", placement,
+                PdfSignatureReason.STANDARD_TEXT, "Ion Popescu", ZonedDateTime.parse("1970-01-01T00:00:00Z")).chunks
+            if (fields["refused"] == true) {
+                assertThrows(name, CardError.Format::class.java) { write() }
+                assertThrows(name, CardError.Format::class.java) { placement.validate() }
+                refused++
+                continue
+            }
+            assertEquals(name, pages(fields["stamped"]), placement.stampedPages(pageList.size))
+            val chunks = write()
+            val rects = entry.list("rects").map { it as Map<*, *> }
+            assertEquals(name, rects.map { 10 + it["page"] as Long }.toSet(), chunks.map { it.first }.filter { it in pageObjects }.toSet())
+            // Every rectangle the update names belongs to one of the listed pages: the widget, then a stamp and a link for each other page.
+            val written = Regex("""/Subtype /(Widget|Stamp|Link) (?:/Parent $field 0 R )?/P (\d+) 0 R /Rect \[([^\]]*)]""").findAll(chunks.joinToString("\n") { it.second })
+                .map { Triple(it.groupValues[1], it.groupValues[2].toLong() - 10, it.groupValues[3]) }.toList()
+            val expected = rects.flatMapIndexed { index, rect ->
+                val page = rect["page"] as Long
+                if (index == 0) listOf(Triple("Widget", page, rect["rect"])) else listOf(Triple("Stamp", page, rect["rect"]), Triple("Link", page, rect["rect"]))
+            }
+            assertEquals(name, expected, written)
+            rects.forEachIndexed { index, rect ->
+                val kind = if (index == 0) "/Subtype /Widget /Parent $field 0 R" else "/Subtype /Stamp"
+                assertTrue("$name: page ${rect["page"]}", chunks.any { it.second.contains("$kind /P ${10 + rect["page"] as Long} 0 R /Rect [${rect["rect"]}]") })
+            }
+            // Every link leads to the widget's rectangle on the field's page.
+            val destination = "/Dest [${10 + rects[0]["page"] as Long} 0 R /FitR ${rects[0]["rect"]}]"
+            assertEquals(name, rects.size - 1, chunks.count { it.second.contains(destination) })
+            for (choice in entry.list("selecting")) {
+                val chosen = choice as Map<*, *>
+                assertEquals("$name: selecting ${chosen["pages"]}", placement(chosen["placement"]),
+                    placement.selecting(pages(chosen["pages"])!!, preferred = (chosen["preferred"] as Long?)?.toInt()))
+            }
+            for (fit in entry.list("fitted")) {
+                val count = ((fit as Map<*, *>)["pageCount"] as Long).toInt()
+                assertEquals("$name: fitted to $count", placement(fit["placement"]), placement.boundTo(source).fitted(count))
+            }
+        }
+        assertEquals(4, refused)
+    }
+
     @Test
     fun emblemsBecomeTheSameOperatorsInEveryCore() {
         val emblems = vectors.list("emblems")
@@ -359,6 +548,51 @@ class PdfStampVectorTest {
         assertEquals(expected["width"], SvgEmblem.fmt(arms.width, 6))
         assertEquals(expected["height"], SvgEmblem.fmt(arms.height, 6))
         assertNull(SvgEmblem.form(PdfStampEmblem.None))
+    }
+
+    /**
+     * The picture the stamp has by default is a line drawing: strokes of one ink and nothing filled, so the page
+     * shows through it, with clear space inside its own box so no line is cut at the edge.
+     */
+    @Test
+    fun theCoatOfArmsIsLinesOfOneInkWithClearSpaceAround() {
+        val arms = SvgEmblem.form(PdfStampEmblem.CoatOfArms)!!
+        var lineWidth = 0.0
+        var thinnest = Double.MAX_VALUE
+        var strokes = 0
+        var left = Double.MAX_VALUE
+        var top = Double.MAX_VALUE
+        var right = -Double.MAX_VALUE
+        var bottom = -Double.MAX_VALUE
+        for (line in arms.content.split("\n")) {
+            val words = line.split(" ").filter { it.isNotEmpty() }
+            when (words.lastOrNull() ?: continue) {
+                "cm", "q", "Q", "h", "J", "j" -> continue
+                "w" -> {
+                    assertEquals("one ink: $line", listOf("0", "0", "0", "RG"), words.take(4))
+                    lineWidth = words[4].toDouble()
+                    thinnest = minOf(thinnest, lineWidth)
+                }
+                "m", "l", "c" -> {
+                    val numbers = words.dropLast(1).map { it.toDouble() }
+                    assertEquals(line, if (words.last() == "c") 6 else 2, numbers.size)
+                    for (index in numbers.indices step 2) {
+                        left = minOf(left, numbers[index] - lineWidth / 2)
+                        right = maxOf(right, numbers[index] + lineWidth / 2)
+                        top = minOf(top, numbers[index + 1] - lineWidth / 2)
+                        bottom = maxOf(bottom, numbers[index + 1] + lineWidth / 2)
+                    }
+                }
+                "S" -> strokes += 1
+                else -> fail("the coat of arms may only draw lines: $line")
+            }
+        }
+        assertTrue(strokes > 0)
+        // 8 units of the drawing on every side: about a point on the stamp, where the picture is 64 x 82 points.
+        assertTrue("left $left top $top", minOf(left, top) >= 7.9)
+        assertTrue("right $right of ${arms.width}", right <= arms.width - 7.9)
+        assertTrue("bottom $bottom of ${arms.height}", bottom <= arms.height - 7.9)
+        assertTrue("no hairlines at the stamp's own size", thinnest * minOf(64 / arms.width, 82 / arms.height) >= 0.3)
     }
 
     @Test
@@ -427,5 +661,255 @@ class PdfStampVectorTest {
         assertEquals("0.00000", StampPdf.num(0.0))
         assertEquals("-0.00000", StampPdf.num(-0.000001))
         assertEquals("174.00000", StampPdf.num(174.0))
+    }
+}
+
+/**
+ * A place of its own on each page in files signed through the simulated card: by the app itself, and for a website's
+ * batch through the bridge routes. The rectangles are read back from the signed files.
+ */
+class PdfStampPlacesSigningTest {
+    private val topLeft = PdfStampRect(0.05, 0.05, 0.3, 0.1)
+    private val bottomRight = PdfStampRect(0.65, 0.85, 0.3, 0.1)
+
+    /** The two places on a page of 600 × 800 points, as the file must name them. */
+    private val topLeftRect = "30.00000 680.00000 210.00000 760.00000"
+    private val bottomRightRect = "390.00000 40.00000 570.00000 120.00000"
+
+    private val eid = TestEidCard("TEST SEMNATAR")
+    private val summary = CertificateSummary.parse(eid.certificate)
+    private var timestamps = 0
+    private val service = CardSigningService(
+        TransportProvider { eid.transport() },
+        MutableStateFlow(ReaderState.NoReader),
+        // No timestamp server is asked: any token exercises the encoding.
+        pades = PadesCmsSigner(object : TrustServices {
+            override fun timestamp(messageImprint: ByteArray): ByteArray {
+                timestamps++
+                return Der.seq(Der.oid("2A864886F70D010702".decodeHex()), Der.tlv(0xA0, Der.seq(Der.integer(3))))
+            }
+            override fun fetchCrl(url: String): ByteArray = throw UnsupportedOperationException()
+            override fun ocsp(certificateDer: ByteArray, issuerDer: ByteArray): ByteArray = throw UnsupportedOperationException()
+        }),
+        chainDer = ChainCerts.chain,
+    )
+    private val closeables = mutableListOf<AutoCloseable>()
+
+    @After
+    fun tearDown() = closeables.forEach { it.close() }
+
+    /** [count] pages of 600 × 800 points; [mark] makes two documents of the same length different files. */
+    private fun pagesPdf(count: Int, mark: String = ""): ByteArray = TestPdf.build(
+        listOf(1 to "<< /Type /Pages /Kids [${(0 until count).joinToString(" ") { "${10 + it} 0 R" }}] /Count $count /MediaBox [0 0 600 800] >>") +
+            (0 until count).map { 10 + it to "<< /Type /Page /Parent 1 0 R >>" } + listOf(20 to "<< /Type /Catalog /Pages 1 0 R /Mark ($mark) >>"),
+        root = 20,
+    )
+
+    /** What a signed file shows on each page: the kind and the rectangle of every annotation, read back from the file itself. */
+    private fun annotations(signed: ByteArray): List<List<String>> {
+        val document = PdfStructure(signed)
+        return StampPdf.pages(document, document.catalog()).map { page ->
+            (document.resolve(page.dict["/Annots"])?.arrayValue ?: emptyList()).map { item ->
+                val annotation = document.resolve(item)!!.dictValue!!
+                val numbers = document.resolve(annotation["/Rect"])!!.arrayValue!!.map { it.doubleValue!! }
+                "${annotation["/Subtype"]?.nameValue} ${numbers.joinToString(" ", transform = StampPdf::num)}"
+            }
+        }
+    }
+
+    /** One signature that covers the whole file and verifies, over the untouched original. */
+    private fun assertValidSignedPdf(signed: ByteArray, original: ByteArray) {
+        assertArrayEquals("the original bytes stay", original, signed.copyOf(original.size))
+        assertFalse("the signed file has sound cross-references", PdfStructure(signed).rebuilt)
+        val reports = OfflineValidator().verifyPdf(signed)
+        assertEquals("one signature", 1, reports.size)
+        assertTrue(reports.single().details.toString(), reports.single().integrityOk && reports.single().signatureOk)
+        val update = TestPdf.update(signed, original)
+        assertEquals("one signature", 1, update.split("/ByteRange").size - 1)
+        assertEquals("one signature field", 1, update.split("/FT /Sig").size - 1)
+        assertEquals("one widget", 1, update.split("/Subtype /Widget").size - 1)
+    }
+
+    private fun twoPlaces() = PdfStampPlacement(language = PdfStampLanguage.RO).selecting(listOf(0, 2), preferred = 0)
+        .placing(topLeft, 0).placing(bottomRight, 2)
+
+    /** Pages 1 and 3 of one PDF, top left and bottom right, page 2 without a stamp: one signature over the whole file, made by the card. */
+    @Test
+    fun eachPageKeepsItsOwnPlaceInTheSignedFileUnderOneSignature() {
+        val original = pagesPdf(3)
+        val placement = twoPlaces().boundTo(original)
+        var consents = 0
+        val consent = Consent { consents++; ConsentResult.Pin(eid.pin.toCharArray()) }
+        val signed = service.signPdfVisible(Document("document.pdf", original), consent, placement, expectedCertificateSha1 = summary.sha1Hex).output
+        assertValidSignedPdf(signed, original)
+        assertEquals(listOf(listOf("/Widget $topLeftRect"), emptyList(), listOf("/Stamp $bottomRightRect", "/Link $bottomRightRect")), annotations(signed))
+        val update = TestPdf.update(signed, original)
+        // The numbers as the file spells them, on the pages they belong to.
+        val rects = Regex("""/Subtype /(Widget|Stamp|Link) (?:/Parent \d+ 0 R )?/P (\d+) 0 R /Rect \[([^\]]*)]""").findAll(update)
+            .map { "${it.groupValues[1]} ${it.groupValues[2]} ${it.groupValues[3]}" }.toList()
+        assertEquals(listOf("Widget 10 $topLeftRect", "Stamp 12 $bottomRightRect", "Link 12 $bottomRightRect"), rects)
+        assertFalse("page 2 is not written again", update.contains("\n11 0 obj"))
+        assertTrue("the copy leads to the signature's page", update.contains("/Dest [10 0 R /FitR $topLeftRect]"))
+        assertEquals(1, eid.signatures)
+        assertEquals(1, eid.pinAttempts)
+        assertEquals(1, consents)
+        assertEquals(1, timestamps)
+
+        // The same pages at one place, as before: both stamps where the shared place is.
+        val together = service.signPdfVisible(Document("document.pdf", original), consent, placement.sharingPlaceOf(2),
+            expectedCertificateSha1 = summary.sha1Hex).output
+        assertValidSignedPdf(together, original)
+        assertEquals(listOf(listOf("/Widget $bottomRightRect"), emptyList(), listOf("/Stamp $bottomRightRect", "/Link $bottomRightRect")), annotations(together))
+        // The document it was made on, and no other.
+        assertThrows(CardError.Format::class.java) {
+            service.signPdfVisible(Document("document.pdf", pagesPdf(3, mark = "changed")), consent, placement, expectedCertificateSha1 = summary.sha1Hex)
+        }
+        assertEquals("nothing was signed for the changed file", 2, eid.signatures)
+    }
+
+    /**
+     * A website batch: the editor is asked once and its places are used for every document that has the pages, with
+     * one consent. A document without one of the pages opens the editor again.
+     */
+    @Test
+    fun aWebsiteBatchKeepsEachPagesPlaceAndAsksAgainForAShorterDocument() {
+        val portal = "https://msign.gov.md"
+        var consents = 0
+        val both = twoPlaces()
+        // What the person does in the editor: two places on a document with three pages; on a shorter one, page 1
+        // where it was and page 2 at the bottom right.
+        val shorter = PdfStampPlacement(language = PdfStampLanguage.RO).selecting(listOf(0, 1), preferred = 0)
+            .placing(topLeft, 0).placing(bottomRight, 1)
+        val shown = ArrayList<Int>()
+        var editor: (Int) -> PdfStampDecision = { count -> PdfStampDecision.Proceed(if (count >= 3) both else shorter) }
+        val routes = SigningBridgeRoutes(service, { listOf(BridgeCard("reader-1", summary)) },
+            Consent { consents++; ConsentResult.Pin(eid.pin.toCharArray()) }, pollTimeoutMs = 60_000,
+            previewPdf = { document, certificate, origin ->
+                assertEquals(summary.sha1Hex, certificate.sha1Hex)
+                assertEquals(portal, origin)
+                val count = StampPdf.pageCount(document.bytes) ?: 0
+                shown += count
+                editor(count)
+            }).also { closeables += it }
+        fun request(method: String, path: String, query: String?, body: String = "") =
+            BridgeRequest(method, path, query, mapOf("host" to "localhost.cts.md:18443", "origin" to portal), body.toByteArray())
+        var session: String? = null
+        fun post(pdf: ByteArray): String {
+            val body = """{"data":"${Base64.getEncoder().encodeToString(pdf)}","contentType":"Pdf","certificate":{"certificateBase64":"${Base64.getEncoder().encodeToString(eid.certificate)}"}}"""
+            val created = routes.handle(request("POST", "/sign/data", session?.let { "use_pin_session=$it" }, body))
+            assertEquals(201, created.status)
+            val id = created.headers.first { it.first == "sessionId" }.second
+            if (session == null) session = id
+            return id
+        }
+        fun sign(pdf: ByteArray): ByteArray {
+            val result = routes.handle(request("GET", "/sign/data/PKCS11/${post(pdf)}/Any", "keep_pin_session=1"))
+            assertEquals(String(result.body, UTF_8), 200, result.status)
+            val signed = Base64.getDecoder().decode((MiniJson.parse(String(result.body, UTF_8)) as Map<*, *>)["base64File"] as String)
+            assertValidSignedPdf(signed, pdf)
+            return signed
+        }
+        val twoPlaces = listOf(listOf("/Widget $topLeftRect"), emptyList(), listOf("/Stamp $bottomRightRect", "/Link $bottomRightRect"))
+        assertEquals(twoPlaces, annotations(sign(pagesPdf(3, mark = "first"))))
+        assertEquals(listOf(3), shown)
+        // Another document with the pages: the same places, no editor.
+        assertEquals(twoPlaces + listOf(emptyList()), annotations(sign(pagesPdf(4, mark = "second"))))
+        assertEquals(listOf(3), shown)
+        // A document without page 3: the editor opens again, and its answer is what this document gets.
+        assertEquals(listOf(listOf("/Widget $topLeftRect"), listOf("/Stamp $bottomRightRect", "/Link $bottomRightRect")),
+            annotations(sign(pagesPdf(2, mark = "third"))))
+        assertEquals(listOf(3, 2), shown)
+        // That answer is the batch's now, and fits the next document.
+        assertEquals(listOf(listOf("/Widget $topLeftRect"), listOf("/Stamp $bottomRightRect", "/Link $bottomRightRect"), emptyList()),
+            annotations(sign(pagesPdf(3, mark = "fourth"))))
+        assertEquals(listOf(3, 2), shown)
+        assertEquals("one consent and one PIN entry for the batch", 1, consents)
+        assertEquals("one signature for each document", 4, eid.signatures)
+        assertEquals("the PIN reaches the card once for each document's session, never a wrong one", 4, eid.pinAttempts)
+        assertEquals(4, timestamps)
+
+        // Cancelling the editor cancels the request: nothing is signed without the stamp instead.
+        editor = { PdfStampDecision.Cancel }
+        val refused = routes.handle(request("GET", "/sign/data/PKCS11/${post(pagesPdf(1, mark = "fifth"))}/Any", "keep_pin_session=1"))
+        assertEquals(400, refused.status)
+        assertEquals("user denied the signing request", refused.headers.first { it.first == "error" }.second)
+        assertEquals(listOf(3, 2, 1), shown)
+        assertEquals(4, eid.signatures)
+        assertEquals(4, eid.pinAttempts)
+        assertEquals(1, consents)
+    }
+
+    /**
+     * All pages of a five-page PDF, page 1 top left and page 5 bottom right; page 5 was worked on last, so it carries
+     * the signature. The site then sends two pages and six pages. A stamp on all pages fits any document: the editor
+     * is not opened again, the short document shows what its pages have, and the long one after it has both places
+     * again, because what the person chose is kept as it was.
+     */
+    @Test
+    fun aWebsiteBatchOnAllPagesFitsEveryDocumentAndAsksOnce() {
+        val portal = "https://msign.gov.md"
+        var consents = 0
+        val chosen = PdfStampPlacement(page = 4, allPages = true, language = PdfStampLanguage.RO)
+            .withPlace(PdfStampRect(0.35, 0.45, 0.3, 0.1)).placing(topLeft, 0).placing(bottomRight, 4)
+        val shown = ArrayList<Int>()
+        val routes = SigningBridgeRoutes(service, { listOf(BridgeCard("reader-1", summary)) },
+            Consent { consents++; ConsentResult.Pin(eid.pin.toCharArray()) }, pollTimeoutMs = 60_000,
+            previewPdf = { document, _, _ ->
+                shown += StampPdf.pageCount(document.bytes) ?: 0
+                // The first answer is the person's. An editor opened again would answer with a plain stamp.
+                PdfStampDecision.Proceed(if (shown.size == 1) chosen.boundTo(document.bytes) else PdfStampPlacement(allPages = true))
+            }).also { closeables += it }
+        fun request(method: String, path: String, query: String?, body: String = "") =
+            BridgeRequest(method, path, query, mapOf("host" to "localhost.cts.md:18443", "origin" to portal), body.toByteArray())
+        var session: String? = null
+        fun sign(pdf: ByteArray): ByteArray {
+            val body = """{"data":"${Base64.getEncoder().encodeToString(pdf)}","contentType":"Pdf","certificate":{"certificateBase64":"${Base64.getEncoder().encodeToString(eid.certificate)}"}}"""
+            val created = routes.handle(request("POST", "/sign/data", session?.let { "use_pin_session=$it" }, body))
+            assertEquals(201, created.status)
+            val id = created.headers.first { it.first == "sessionId" }.second
+            if (session == null) session = id
+            val result = routes.handle(request("GET", "/sign/data/PKCS11/$id/Any", "keep_pin_session=1"))
+            assertEquals(String(result.body, UTF_8), 200, result.status)
+            val signed = Base64.getDecoder().decode((MiniJson.parse(String(result.body, UTF_8)) as Map<*, *>)["base64File"] as String)
+            assertValidSignedPdf(signed, pdf)
+            return signed
+        }
+        val middleRect = "210.00000 360.00000 390.00000 440.00000"
+        val first = listOf("/Stamp $topLeftRect", "/Link $topLeftRect")
+        val middle = listOf("/Stamp $middleRect", "/Link $middleRect")
+        assertEquals(listOf(first, middle, middle, middle, listOf("/Widget $bottomRightRect")), annotations(sign(pagesPdf(5, mark = "five"))))
+        // Two pages: page 1 where it was put, the signature on the last page at the shared place.
+        assertEquals(listOf(first, listOf("/Widget $middleRect")), annotations(sign(pagesPdf(2, mark = "two"))))
+        // Six pages: page 5 has its place and the signature again, and page 6 stands at the shared place.
+        assertEquals(listOf(first, middle, middle, middle, listOf("/Widget $bottomRightRect"), middle), annotations(sign(pagesPdf(6, mark = "six"))))
+        assertEquals("the editor was opened for the first document only", listOf(5), shown)
+        assertEquals("one consent and one PIN entry for the batch", 1, consents)
+        assertEquals("one signature for each document", 3, eid.signatures)
+        assertEquals(3, eid.pinAttempts)
+        assertEquals(3, timestamps)
+    }
+
+    /** What is reused for another document of a batch, and when the person is asked again. */
+    @Test
+    fun aKeptStampIsFittedToAllPagesAndAsksAgainForAMissingChosenPage() {
+        val everyPage = PdfStampPlacement(page = 4, allPages = true).placing(topLeft, 0).placing(bottomRight, 4).boundTo(pagesPdf(5))
+        val short = StampPdf.reusable(everyPage, pagesPdf(2))!!
+        assertEquals("the signature goes to the last page", listOf(1, 0), short.stampedPages(2))
+        assertEquals(mapOf(0 to topLeft), short.pagePlaces)
+        assertTrue(StampPdf.canApply(short, pagesPdf(2)))
+        val long = StampPdf.reusable(everyPage, pagesPdf(6))!!
+        assertEquals("the page the person worked on, when the document has it", 4, long.page)
+        assertEquals(mapOf(0 to topLeft, 4 to bottomRight), long.pagePlaces)
+        assertEquals(4, everyPage.page)
+        assertEquals("what was kept is not changed", 2, everyPage.pagePlaces.size)
+
+        // Chosen pages: a document without one of them asks again; one that has them takes the stamp as it is.
+        val chosen = PdfStampPlacement().selecting(listOf(0, 2), preferred = 2).placing(topLeft, 0)
+        assertNull(StampPdf.reusable(chosen, pagesPdf(2)))
+        assertEquals(chosen, StampPdf.reusable(chosen, pagesPdf(3)))
+        // One page that the document lacks, a file that is not a PDF, a page before the first: asked again.
+        assertNull(StampPdf.reusable(PdfStampPlacement(page = 3), pagesPdf(2)))
+        assertNull(StampPdf.reusable(everyPage, "not a PDF".toByteArray()))
+        assertNull(StampPdf.reusable(PdfStampPlacement(page = -1, allPages = true), pagesPdf(2)))
     }
 }

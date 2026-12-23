@@ -18,6 +18,7 @@ import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampPlacement
+import md.moldsign.core.PdfStampRect
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
@@ -111,6 +112,38 @@ class MainViewModelTest {
 
         vm.setBatchStamp(long, null)
         assertTrue(vm.signItems.value.all { it.stamp == null })
+    }
+
+    /**
+     * "Apply to all queued PDFs" with a place of its own on pages 1 and 3: the three-page document is signed with
+     * both places, the two-page one with page 1 where it stood, and the signer receives what the rows show.
+     */
+    @Test fun theSameStampForAllKeepsEachPagesPlaceUpToTheSigner() {
+        val topLeft = PdfStampRect(0.05, 0.05, 0.3, 0.1)
+        val bottomRight = PdfStampRect(0.65, 0.85, 0.3, 0.1)
+        vm.addForSigning(listOf(documents.add("three.pdf", pdf(3)), documents.add("two.pdf", pdf(2)), documents.add("four.pdf", pdf(4))))
+        awaitMain { vm.signItems.value.size == 3 }
+        val source = vm.signItems.value.first()
+        val chosen = PdfStampPlacement(x = 0.25, y = 0.5, width = 0.3, height = 0.1).selecting(listOf(0, 2), preferred = 0)
+            .placing(topLeft, 0).placing(bottomRight, 2).boundTo(pdf(3))
+
+        vm.setBatchStamp(source, chosen)
+        assertEquals(chosen, vm.signItems.value[0].stamp)
+        assertEquals("at once, with the places, for a signature that starts now", chosen.pagePlaces, vm.signItems.value[1].stamp?.pagePlaces)
+        awaitMain { vm.signItems.value[1].stamp?.pagePlaces?.isEmpty() == true }
+        val short = vm.signItems.value[1].stamp!!
+        assertEquals(listOf(0), short.stampedPages(2))
+        assertEquals("page 1 where it stood, as the one place", topLeft, short.place)
+        assertNull(short.documentSHA256)
+        val long = vm.signItems.value[2].stamp!!
+        assertEquals(chosen.copy(documentSHA256 = null), long)
+        assertEquals(topLeft, long.placeOn(0))
+        assertEquals(bottomRight, long.placeOn(2))
+
+        vm.sign()
+        awaitMain(30_000) { idle() && vm.signedResults.value.size == 3 }
+        assertEquals(listOf("three.pdf", "two.pdf", "four.pdf"), signing.signed)
+        assertEquals(listOf<PdfStampPlacement?>(chosen, short, long), signing.stamps)
     }
 
     @Test fun documentQueueEditing() {

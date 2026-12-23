@@ -281,6 +281,9 @@ eSemnBun</value></data>
   <data name="Stamp_Save" xml:space="preserve"><value>Применить</value></data>
   <data name="Stamp_Unavailable" xml:space="preserve"><value>Предпросмотр PDF недоступен.</value></data>
   <data name="Stamp_Queue" xml:space="preserve"><value>Применить ко всем PDF в списке</value></data>
+  <data name="Stamp_SamePlace" xml:space="preserve"><value>Одно место на всех страницах</value></data>
+  <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте.</value></data>
+  <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Включите, чтобы использовать место штампа со страницы {0}.</value></data>
   <data name="Stamp_Browser" xml:space="preserve"><value>Видимый штамп при подписании с сайтов</value></data>
   <data name="Stamp_BatchHint" xml:space="preserve"><value>Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Добавить штамп…</value></data>

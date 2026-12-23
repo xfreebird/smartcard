@@ -288,7 +288,8 @@ Sources/MoldSignGnome/
     ActivationPolicy.swift   first presentation before background activation
     LaunchWindowPolicy.swift whether a start shows the window ("Show the window when the app starts")
     StampPreferences.swift   the stamp's remembered look (reason, picture, app line), the SVG picture check,
-                             and which pages a stamp covers (one, all, a list like 1, 3, 5-7)
+                             which pages a stamp covers (one, all, a list like 1, 3, 5-7), and what each
+                             gesture of the editor does to the stamp's place (`StampEditing`)
   Domain/                    card, signing, verification, activity value types
   Infrastructure/            PC/SC, Secret Service, JSON settings/launch state, portal/login adapters
     BridgeHost.swift         HTTPS listener lifetime and worker/main-loop boundary
@@ -436,6 +437,20 @@ the person's own words, 80 characters at most), the picture (the coat of arms, n
 "Semnat cu eSemnBun" line. The stamp on the page previews is the real one: the core's `placement.preview(holder:)`
 PDF, painted once by Poppler (`StampArtwork`) and drawn at the stamp's place on every page that shows it. The
 Sign list's tag names the pages ("Stamp: pages 1, 3, 5-7").
+
+**A place of its own on each page.** While the stamp is on more than one page (all pages of a document with
+more than one, or a list of more than one) the editor shows the switch "Same place on every page", on at first.
+Off: moving, resizing ("+" and "−" on the focused preview too) or clicking changes the stamp of that page alone,
+and a page that was never touched stays at the shared place; the saved placement carries those places
+(`pagePlaces`). On again: every page takes the place of the page worked on last, the one that carries the
+signature field (all previews are in view at once here, so that page stands for "the page in view"). That page
+can be out of sight, so while the switch is off a line under the hint names it before the switch is turned on
+("Turn this on to use the place the stamp has on page 3."). A stamp saved with places opens with the switch off. "Selected page" gives the stamp one place again, the one it has on
+that page; a list keeps its places while it is being typed, and the pages that are not chosen lose theirs when
+the stamp is saved. `StampEditing` (`Application/StampPreferences.swift`) decides all of this without GTK;
+the window measures the pointer in fractions of the page and draws `place(on:)` for each preview. "Apply to
+all queued PDFs" (`AppController.setStampForQueue`) copies the places of the pages each document has. Requests
+from websites and agents open the same editor, and the placement they answer with is passed on unchanged.
 
 A new stamp starts from the last reason, picture and app-line choice (`StampLook` in the settings file; the SVG
 itself in `stamp-picture.svg` beside the app's data). The place and the pages are never remembered: they belong

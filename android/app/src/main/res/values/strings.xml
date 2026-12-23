@@ -259,6 +259,8 @@ eSemnBun</string>
   <string name="stamp_queue">Aplică tuturor PDF-urilor din listă</string>
   <string name="stamp_browser">Ștampilă vizibilă la semnarea de pe site-uri</string>
   <string name="stamp_batch_hint">Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.</string>
+  <string name="stamp_same_place">Același loc pe fiecare pagină</string>
+  <string name="stamp_own_place_hint">Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.</string>
   <string name="stamp_add">Adaugă ștampilă…</string>
   <string name="stamp_edit">Editează ștampila…</string>
   <string name="stamp_options">Opțiuni ștampilă</string>

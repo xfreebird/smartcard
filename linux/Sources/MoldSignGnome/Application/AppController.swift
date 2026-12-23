@@ -365,6 +365,20 @@ final class AppController {
         changed()
     }
 
+    /// "Apply to all queued PDFs": every PDF in the list gets the stamp made on the document `source`. Another
+    /// document gets it fitted to the pages it has, each at its place, and not bound to the source's bytes.
+    func setStampForQueue(_ stamp: PDFStampPlacement?, madeOn source: UUID) {
+        guard !isSigning else { return }
+        for index in signItems.indices where signItems[index].format == .padesT {
+            var template = stamp
+            if signItems[index].id != source, let stamp {
+                template = StampPageChoice.fitted(stamp, toDocumentAt: signItems[index].url)
+            }
+            signItems[index].stamp = template
+        }
+        changed()
+    }
+
     var canSign: Bool {
         guard !signItems.isEmpty, !isSigning, !bridgeSigning else { return false }
         return usesPhone ? phonePanel.canSign : status.canSign

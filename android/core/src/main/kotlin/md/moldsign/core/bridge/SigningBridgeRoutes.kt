@@ -71,9 +71,13 @@ class SigningBridgeRoutes(
         if (!previewPdfEnabled()) { stamps.remove(job.usePinSession ?: id); return null }
         stamps.entries.removeIf { clock() - it.value.created > 300_000 }
         val key = job.usePinSession ?: id
-        val cached = stamps[key]?.takeIf { it.origin == job.origin && it.certificate == certificate.sha1Hex && (it.placement == null || StampPdf.canApply(it.placement, job.data)) }
+        // What the person chose is kept as it was given. Each document gets a copy that fits its pages (all pages),
+        // or the editor again when it lacks a chosen page.
+        val kept = stamps[key]?.takeIf { it.origin == job.origin && it.certificate == certificate.sha1Hex }
+        val reused = kept?.placement?.let { StampPdf.reusable(it, job.data) }
+        val cached = kept?.takeIf { it.placement == null || reused != null }
         if (cached != null) stamps[key] = cached.copy(created = clock())
-        val placement = if (cached != null) cached.placement else when (val decision = preview(Document("document.pdf", job.data), certificate, job.origin)) {
+        val placement = if (cached != null) reused else when (val decision = preview(Document("document.pdf", job.data), certificate, job.origin)) {
             PdfStampDecision.Cancel -> throw CardError.Cancelled()
             is PdfStampDecision.Proceed -> decision.placement.also { stamps[key] = StampSession(job.origin, certificate.sha1Hex, it, clock()) }
         }

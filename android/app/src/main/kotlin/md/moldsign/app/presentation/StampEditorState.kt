@@ -3,10 +3,12 @@ package md.moldsign.app.presentation
 import md.moldsign.core.PdfStampLanguage
 import md.moldsign.core.PdfStampPages
 import md.moldsign.core.PdfStampPlacement
+import md.moldsign.core.PdfStampRect
 
 /**
  * What the stamp editor holds between its controls and "Apply" (Apple `PDFStampEditor`): the placement being
- * edited, whether a stamp is wanted at all, and the pages typed for "Chosen pages". No Android types.
+ * edited, whether a stamp is wanted at all, the pages typed for "Chosen pages", and whether every page shows the
+ * stamp at the same place. No Android types.
  */
 data class StampEditorState(
     val placement: PdfStampPlacement,
@@ -16,6 +18,11 @@ data class StampEditorState(
     val pagesText: String = "",
     /** Zero until the document is read. */
     val pageCount: Int = 0,
+    /**
+     * "Same place on every page". Off: moving the stamp on a page leaves the other pages where they are
+     * (`PdfStampPlacement.pagePlaces`). A placement that has such places opens with it off.
+     */
+    val samePlace: Boolean = placement.pagePlaces.isEmpty(),
 ) {
     enum class Mode { Off, OnePage, AllPages, ChosenPages }
 
@@ -43,11 +50,38 @@ data class StampEditorState(
 
     val canApply: Boolean get() = !enabled || (pageCount > 0 && (!listsPages || chosenPages != null))
 
+    /** The stamp is on more than one page: only then is there a choice between one place and a place for each. */
+    val onSeveralPages: Boolean
+        get() = enabled && when {
+            placement.allPages -> pageCount > 1
+            chosen -> (chosenPages?.size ?: 0) > 1
+            else -> false
+        }
+
+    /** Where the stamp stands on [page]: the place of its own when it has one, else the place every page shares. */
+    fun place(page: Int): PdfStampRect = placement.placeOn(page)
+
     fun select(mode: Mode): StampEditorState {
         if (mode == Mode.Off) return copy(enabled = false)
         val next = copy(enabled = true, chosen = mode == Mode.ChosenPages, placement = placement.copy(allPages = mode == Mode.AllPages))
+        // One page: the stamp follows the page on screen, with the one place it has there.
+        if (mode == Mode.OnePage) return next.copy(placement = next.placement.sharingPlaceOf(placement.page), samePlace = true)
         // A list that cannot be used starts again from the page on screen.
         return if (next.chosen && next.chosenPages == null) next.copy(pagesText = "${placement.page + 1}") else next
+    }
+
+    /**
+     * The switch "Same place on every page". On: every page takes the place of the page on screen, or of the
+     * first listed page when the one on screen shows no stamp. Off: nothing moves; each page can be moved from
+     * where it stands.
+     */
+    fun withSamePlace(on: Boolean): StampEditorState = when {
+        on == samePlace -> this
+        !on -> copy(samePlace = false)
+        else -> {
+            val shown = if (shows(placement.page)) placement.page else chosenPages?.firstOrNull() ?: placement.page
+            copy(samePlace = true, placement = placement.sharingPlaceOf(shown))
+        }
     }
 
     /** The page on screen. */
@@ -63,6 +97,17 @@ data class StampEditorState(
     fun edit(change: PdfStampPlacement.() -> PdfStampPlacement): StampEditorState = copy(placement = placement.change())
 
     /**
+     * The stamp moved or resized on [page], which becomes the page being worked on: [change] starts from the place
+     * the stamp has on that page. With the same place on every page the result is every page's; else it is this
+     * page's own and the other pages stay where they are.
+     */
+    fun editPlace(page: Int, change: PdfStampRect.() -> PdfStampRect): StampEditorState {
+        val next = focus(page)
+        val rect = next.place(page).change()
+        return next.copy(placement = if (next.samePlace) next.placement.withPlace(rect) else next.placement.placing(rect, page))
+    }
+
+    /**
      * The document is read: [pageCount] pages, bytes with the digest [documentSHA256]. A stamp bound to these bytes
      * was made on this document and stays as it is. Any other was made elsewhere ("the same stamp for all", or a
      * file that changed since): it is shown on the pages this document has, as signing would place it, and bound
@@ -74,26 +119,35 @@ data class StampEditorState(
         }
         val fitted = placement.fitted(pageCount)
         val lists = chosen && !fitted.allPages && fitted.otherPages.isNotEmpty()
+        // The pages this document has keep their own places; a stamp left on one page has one place.
         return copy(pageCount = pageCount, placement = fitted.copy(documentSHA256 = documentSHA256), chosen = lists,
-            pagesText = if (lists) PdfStampPages.text(fitted.stampedPages(pageCount)) else "")
+            pagesText = if (lists) PdfStampPages.text(fitted.stampedPages(pageCount)) else "",
+            samePlace = fitted.pagePlaces.isEmpty())
     }
 
     /**
      * What "Apply" hands over: null without a stamp. With a list, the signature field goes to the page on screen
-     * when it is in the list, else to the first listed page.
+     * when it is in the list, else to the first listed page. Pages keep the places of their own: the listed pages
+     * with a list, the pages of the document with all pages. A stamp on one page has one place, that page's.
      */
     fun result(): PdfStampPlacement? {
         if (!enabled) return null
         val stamp = placement.copy(otherPages = emptyList())
         val pages = chosenPages
-        return if (listsPages && pages != null) stamp.selecting(pages, preferred = placement.page) else stamp
+        return when {
+            listsPages && pages != null -> stamp.selecting(pages, preferred = placement.page)
+            stamp.allPages -> if (pageCount > 0) stamp.copy(pagePlaces = stamp.pagePlaces.filterKeys { it in 0 until pageCount }) else stamp
+            else -> stamp.sharingPlaceOf(stamp.page)
+        }
     }
 
     companion object {
         /** An existing stamp is edited as it is; a new one starts from [fresh] (the remembered look). */
         fun start(initial: PdfStampPlacement?, language: PdfStampLanguage, fresh: () -> PdfStampPlacement): StampEditorState {
-            val placement = (initial ?: fresh()).copy(language = language)
+            val opened = (initial ?: fresh()).copy(language = language)
             val lists = initial != null && !initial.allPages && initial.otherPages.isNotEmpty()
+            // A stamp on one page has one place.
+            val placement = if (opened.allPages || lists) opened else opened.sharingPlaceOf(opened.page)
             return StampEditorState(placement, chosen = lists,
                 pagesText = if (lists) PdfStampPages.text(placement.stampedPages(0)) else "")
         }

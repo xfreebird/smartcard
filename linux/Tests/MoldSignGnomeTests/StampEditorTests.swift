@@ -139,6 +139,112 @@ final class StampEditorTests: GnomeTestCase {
         XCTAssertNil(saved[1])
     }
 
+    func testEachChosenPageKeepsThePlaceItWasGivenAndPageTwoGetsNoStamp() throws {
+        let pdf = try Fixtures.pdf(pages: 3, in: folder)
+        var saved: [PDFStampPlacement?] = []
+        presentPDFStampEditor(parent: parent, item: SignItem(url: pdf), holder: "ION") { saved.append($0) }
+        var window = try editor()
+        GTKTest.pump(0.4)
+        // On one page there is nothing to tell apart: no switch. On pages 1 and 3 it is there, on at first.
+        XCTAssertFalse(shown(try row(window, .stamp_same_place)))
+        GTKTest.select(try row(window, .stamp_scope), 2)
+        GTKTest.setText(try row(window, .stamp_pages_field), "1, 3")
+        var same = try row(window, .stamp_same_place)
+        XCTAssertTrue(shown(same))
+        XCTAssertNotEqual(adw_switch_row_get_active(same.opaque), 0)
+        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.stamp_own_place_hint)))
+        XCTAssertFalse(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "1")))
+        GTKTest.setActive(same, false)
+        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.stamp_own_place_hint)))
+        // The editor names the page whose place the switch would give to every page: page 1 so far.
+        XCTAssertTrue(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "1")))
+
+        let areas = GTKTest.widgets(window, ofType: gtk_drawing_area_get_type())
+        XCTAssertEqual(areas.count, 3)
+        let first = try XCTUnwrap(GTKTest.controllers(areas[0], ofType: gtk_gesture_drag_get_type()).first)
+        let third = try XCTUnwrap(GTKTest.controllers(areas[2], ofType: gtk_gesture_drag_get_type()).first)
+        // A press far outside a preview brings the stamp to the nearest corner of its page, whatever size the
+        // preview has on this display: the top left corner of page 1, then the bottom right corner of page 3.
+        GTKTest.emit(first, "drag-begin", [GTKTest.double(-5000), GTKTest.double(-5000)])
+        GTKTest.emit(third, "drag-begin", [GTKTest.double(5000), GTKTest.double(5000)])
+        GTKTest.pump()
+        for page in [1, 3] { XCTAssertTrue(GTKTest.contains(window, text: "✓  \(page) / 3"), "\(page)") }
+        XCTAssertFalse(GTKTest.contains(window, text: "✓  2 / 3"), "page 2 shows no stamp")
+        XCTAssertEqual(GTKTest.text(try row(window, .stamp_pages_field)), "1, 3")
+        // Page 3 was worked on last: it is the page named now, wherever the window is scrolled to.
+        XCTAssertTrue(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "3")))
+        XCTAssertFalse(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "1")))
+        // "+" on a preview makes that page's stamp wider. Page 2 has none.
+        XCTAssertTrue(GTKTest.key(areas[0], 43))
+        XCTAssertFalse(GTKTest.key(areas[1], 43))
+        // Page 1's stamp is taken again and dragged far to the right: it stops at the edge of its page.
+        GTKTest.emit(first, "drag-begin", [GTKTest.double(-5000), GTKTest.double(-5000)])
+        GTKTest.emit(first, "drag-update", [GTKTest.double(5000), GTKTest.double(0)])
+        GTKTest.pump()
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.stamp_save)))
+
+        let placement = try XCTUnwrap(saved.first ?? nil)
+        XCTAssertFalse(placement.allPages)
+        XCTAssertEqual(placement.stampedPages(pageCount: 3).sorted(), [0, 2])
+        XCTAssertEqual(placement.page, 0, "the page worked on last carries the signature")
+        XCTAssertEqual(placement.pagePlaces.keys.sorted(), [0, 2])
+        let onFirst = placement.place(on: 0), onThird = placement.place(on: 2)
+        XCTAssertEqual(onFirst.x, 0.58, accuracy: 1e-9, "the top right corner, 0.42 of the page wide")
+        XCTAssertEqual(onFirst.y, 0, accuracy: 1e-9)
+        XCTAssertEqual(onFirst.width, 0.42, accuracy: 1e-9)
+        XCTAssertEqual(onThird.x, 0.60, accuracy: 1e-9, "moving page 1 left page 3 at the bottom right")
+        XCTAssertEqual(onThird.y, 0.887, accuracy: 1e-9)
+        XCTAssertEqual(onThird.width, 0.40, accuracy: 1e-9)
+        XCTAssertEqual(placement.place, PDFStampPlacement().place, "the shared place is not what was moved")
+        XCTAssertNotNil(placement.documentSHA256)
+
+        // Opened again the stamp is as it was left: the switch off, each page at its place.
+        var item = SignItem(url: pdf)
+        item.stamp = placement
+        presentPDFStampEditor(parent: parent, item: item, holder: "ION") { saved.append($0) }
+        window = try editor()
+        GTKTest.pump(0.4)
+        same = try row(window, .stamp_same_place)
+        XCTAssertTrue(shown(same))
+        XCTAssertEqual(adw_switch_row_get_active(same.opaque), 0)
+        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.stamp_own_place_hint)))
+        XCTAssertTrue(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "1")), "page 1 carries the signature")
+        XCTAssertEqual(GTKTest.selected(try row(window, .stamp_scope)), 2)
+        XCTAssertEqual(GTKTest.text(try row(window, .stamp_pages_field)), "1, 3")
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.stamp_save)))
+        XCTAssertEqual(saved.count, 2)
+        XCTAssertEqual(saved[1], placement, "saved without a change: the same stamp")
+
+        // The switch on again: every page takes the place of the page worked on, page 1.
+        presentPDFStampEditor(parent: parent, item: item, holder: "ION") { saved.append($0) }
+        window = try editor()
+        GTKTest.setActive(try row(window, .stamp_same_place), true)
+        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.stamp_own_place_hint)))
+        XCTAssertFalse(GTKTest.showsLabel(window, localized(.stamp_same_place_source, "1")))
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.stamp_save)))
+        let shared = try XCTUnwrap(saved.last ?? nil)
+        XCTAssertEqual(shared.pagePlaces, [:])
+        XCTAssertEqual(shared.place, onFirst)
+        XCTAssertEqual(shared.stampedPages(pageCount: 3).sorted(), [0, 2])
+
+        // "Selected page": one page has one place, and no switch. Pages chosen again afterwards share it.
+        presentPDFStampEditor(parent: parent, item: item, holder: "ION") { saved.append($0) }
+        window = try editor()
+        same = try row(window, .stamp_same_place)
+        GTKTest.select(try row(window, .stamp_scope), 0)
+        XCTAssertFalse(shown(same))
+        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.stamp_own_place_hint)))
+        GTKTest.select(try row(window, .stamp_scope), 1)
+        XCTAssertTrue(shown(same))
+        XCTAssertNotEqual(adw_switch_row_get_active(same.opaque), 0)
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.stamp_save)))
+        let everywhere = try XCTUnwrap(saved.last ?? nil)
+        XCTAssertTrue(everywhere.allPages)
+        XCTAssertEqual(everywhere.pagePlaces, [:])
+        XCTAssertEqual(everywhere.place, onFirst)
+        XCTAssertEqual(saved.count, 4)
+    }
+
     func testReasonPictureAndAppLineStartFromTheLastChoicesAndAreRemembered() throws {
         let pdf = try Fixtures.pdf(in: folder)
         var remembered: [PDFStampPlacement] = []

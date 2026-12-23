@@ -262,6 +262,8 @@ eSemnBun</string>
   <string name="stamp_queue">Применить ко всем PDF в списке</string>
   <string name="stamp_browser">Видимый штамп при подписании с сайтов</string>
   <string name="stamp_batch_hint">Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF.</string>
+  <string name="stamp_same_place">Одно место на всех страницах</string>
+  <string name="stamp_own_place_hint">Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте.</string>
   <string name="stamp_add">Добавить штамп…</string>
   <string name="stamp_edit">Изменить штамп…</string>
   <string name="stamp_options">Параметры штампа</string>

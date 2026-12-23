@@ -491,4 +491,69 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertTrue(h.pinRequests.isEmpty, "The PIN of the phone's card is typed on the phone only")
         XCTAssertTrue(h.consents.isEmpty)
     }
+
+    /// The stamp an agent's document was given in the editor, with a place of its own on single pages, is the
+    /// one its signature is built with. The core builds the stamped document before it asks for the card's
+    /// signature: with places that fit, the phone is asked; with a place outside its page the request stops
+    /// at the document and the phone never hears of it.
+    func testAnAgentsStampWithItsOwnPlacesIsTheOneTheDocumentIsBuiltWith() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])
+        let staged = try Fixtures.pdf(pages: 3, in: TestEnvironment.directory(), name: "agent.pdf")
+        let pdf = try Data(contentsOf: staged)
+        var results: [Result<Data, Error>] = []
+        var started = 0
+        let asked = Locked(0)
+        var host = phoneHost()
+        host.sign = { _, _, progress in
+            asked.value += 1
+            progress(.waitingForCard)
+            return Data(repeating: 0x5A, count: 512)
+        }
+        connect(h, phoneKey: phoneKey, host: host)
+        /// The request number `number`: the editor answers with `stamp`, and the document is approved.
+        func request(_ stamp: PDFStampPlacement, number: Int) {
+            h.controller.signAgentPDF(pdf, name: "agent.pdf", stagingURL: staged, authorized: { true },
+                                      willSign: { started += 1 }, completion: { results.append($0) })
+            XCTAssertEqual(h.stamps.count, number)
+            guard h.stamps.count == number else { return }
+            XCTAssertEqual(h.stamps[number - 1].item.stamp?.pagePlaces, [:], "The editor starts with one place for every page")
+            h.stamps[number - 1].answer(.proceed(stamp))
+            XCTAssertEqual(h.approvals.count, number)
+            guard h.approvals.count == number else { return }
+            h.approvals[number - 1].answer(true)
+        }
+
+        // Top left on page 1, bottom right on page 3, nothing on page 2.
+        let placed = PDFStampPlacement(page: 2, otherPages: [0], pagePlaces: [
+            0: PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113),
+            2: PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113),
+        ]).bound(to: pdf)
+        request(placed, number: 1)
+        XCTAssertTrue(h.settle(until: { results.count == 1 }, timeout: 10))
+        XCTAssertEqual(asked.value, 1, "The document was built with both places, then the phone was asked")
+        XCTAssertEqual(started, 1)
+        // The fake phone has no card key: what it returns is refused, as for any stamp.
+        if case .failure(AppController.AgentSigningError.phone(let code))? = results.first {
+            XCTAssertEqual(code, "OUTCOME_UNKNOWN")
+        } else {
+            XCTFail("Expected the phone's answer")
+        }
+
+        // The same stamp with page 1's place reaching beyond the page.
+        var beyond = placed
+        beyond.pagePlaces[0] = PDFStampRect(x: 0.90, y: 0, width: 0.40, height: 0.113)
+        request(beyond, number: 2)
+        XCTAssertTrue(h.settle(until: { results.count == 2 }, timeout: 10))
+        XCTAssertEqual(asked.value, 1, "A place that does not fit its page stops the request before the phone")
+        XCTAssertEqual(started, 1)
+        if case .failure(CardError.signFailed(let message))? = results.last {
+            XCTAssertEqual(message, "The signature stamp must fit inside the page")
+        } else {
+            XCTFail("Expected the document to be refused")
+        }
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.controller.phone.canSign, "The link stays")
+        XCTAssertTrue(h.pinRequests.isEmpty)
+    }
 }

@@ -8,7 +8,7 @@ Stamps are optional. Existing signing stays invisible unless explicitly enabled.
 
 - A file row’s options menu contains signing type and Add/Edit stamp. The row summarizes the current format and stamp state (off, page number, or all pages) as compact, colored icon tags left-aligned below the filename, on one line when space permits. Each file row has a subtle border. The stamp menu action opens a native preview. The stamp is enabled when explicitly opened with Add stamp; choose the page, drag to move it, resize with the four corner handles and optionally repeat it on every page.
 - “Apply to all queued PDFs” copies the position to the current queue with one action. Individual documents can still be edited. This deliberately applies a template without previewing every input. The copy is fitted to each document (`fitted(pageCount:)` in every core): pages a document does not have are left out, a stamp left without a page goes to that document's last page, and “all pages” stays all pages. A two-page file in a queue stamped on pages 5-7 is therefore signed and stamped on page 2, not refused.
-- Website signing has a separate, persisted preference, off by default. When enabled, show the placement editor once per origin/card/batch. Reuse its position (including the user's decision to sign invisibly) for later documents. Reopen placement if the chosen page does not exist in a later PDF.
+- Website signing has a separate, persisted preference, off by default. When enabled, show the placement editor once per origin/card/batch. Reuse its position (including the user's decision to sign invisibly) for later documents. Reopen placement if a chosen page does not exist in a later PDF; a stamp on all pages fits every PDF and never reopens it (see "A place of its own on each page", Websites).
 - Cached batch positions are memory-only and expire after five minutes without use. A different site, certificate or batch gets a separate decision. Stopping/restarting the bridge must not reuse a prior batch's position.
 - Cancelling placement cancels the request. It must not fall back to signing invisibly. Placement does not replace the existing site consent or PIN authorization.
 
@@ -34,14 +34,74 @@ Website requests carrying PDF bytes open placement before PIN authorization. Nat
   no text, images, gradients, patterns, filters, scripts or external references; at most 512 KiB in, 2 MiB of
   operators out. A file outside these limits is refused before the card is used. With a picture the text has
   168 points; without one, 228.
+- **The coat of arms is a line drawing in one ink** (`Resources/PDFStamp/coat-of-arms.svg`, the one file
+  every core, preview and signature reads; how it was made is in `coat-of-arms.txt` beside it). Black
+  strokes with round ends and joins and nothing filled, so the page shows through it like the print of a
+  rubber stamp: 4 units wide for the eagle's outline and the shield, 2.8 for the rest, which is 0.52 and
+  0.36 points at the stamp's own size. Its box is 492 × 606 units with 8 units (about a point) clear on every
+  side, so the form's `/BBox` cuts no line. Each core has a test that refuses a fill, a second ink or a line
+  nearer the edge. A person's own SVG keeps its colours and fills, and "none" still leaves the picture out.
 - **App line.** "Semnat cu eSemnBun" can be left out (`showsAppName`).
 - The last reason, picture and app-line choice are remembered as preferences; a new stamp starts from them.
 - CLI: `sign --reason … --stamp … --stamp-at … --stamp-emblem … --stamp-language … --stamp-no-app-name`
   (`spec/cli.md`). Vectors every core reproduces: `spec/pdf/stamp-vectors.json`.
 
+## A place of its own on each page (2026-12)
+
+Within one PDF the stamp can stand somewhere else on each page that shows it: top left on page 1 and bottom
+right on page 3, with page 2 left without a stamp. It is still one signature.
+
+- **Model.** The placement keeps its one rectangle (`x`, `y`, `width`, `height`): the shared place. `pagePlaces`
+  (Swift `[Int: PDFStampRect]`, Kotlin `Map<Int, PdfStampRect>`, C# `IReadOnlyDictionary<int, PdfStampRect>`)
+  gives single pages a rectangle of their own, by zero-based page. A stamped page without an entry stands at
+  the shared place, so an empty map is the placement as it always was, and the same place on every page stays
+  the default. Entries are rectangles of the same kind as the shared one and must fit their page; an entry for
+  a page that shows no stamp is not used, but an entry that does not fit a page refuses the placement.
+- **Operations** (the same names in the three cores, in each language's spelling): `place(on:)` is where the
+  stamp stands on a page; `placing(_:on:)` moves one page's stamp and leaves every other page as it is;
+  `sharingPlace(of:)` gives every page the place one page has now and empties the map. `selecting` drops the
+  places of pages that are no longer chosen, and a stamp left on one page has one place, that page's.
+  `fitted(pageCount:)` keeps the places of the pages a document has; a stamp that goes to the last page,
+  because the document has none of the chosen pages, stands where it stood on the page it was made on.
+  Two placements are equal when their pages have the same places, compared as they are.
+- **In the PDF** nothing new: the field's widget on its page, a `/Stamp` and a `/Link` on every other page.
+  Each annotation's `/Rect` is computed from the place of its own page (the link covers the stamp of its
+  page), and every link's `/Dest` is the widget's rectangle on the field's page. The appearance stream is the
+  same on every page.
+- **Editors.** While the stamp is on more than one page the editor shows the switch "Same place on every
+  page", on at first. Off: moving, resizing or tapping changes the page being worked on and no other; a page
+  that was never moved shows the shared place. On again: every page takes the place of the page worked on
+  (the page in view; in an editor that shows every page at once, the page touched last), or of the first
+  listed page when that one shows no stamp. The desktop editors (Mac, Windows, GNOME) show every page in
+  one scroll, so the page touched last can be out of sight: while the switch is off they name that page
+  under it, before it is turned on ("Turn this on to use the place the stamp has on page 3."), the first
+  listed page included. Scrolling does not change the page worked on. The phones show one page at a time
+  and keep the one short hint. The switch is on when an editor opens a placement without `pagePlaces` and
+  off when it has them. Choosing "one page" is a choice of its own: the stamp has one place, the one it has
+  on that page, with its size, and the switch is on again when all pages or a list are chosen afterwards.
+  A list that names one page while it is being typed is not that choice: a page that leaves the list keeps
+  its place, and Save drops it (`selecting`).
+- **Websites.** The placement kept for a batch carries its places, and is kept as the person gave it. Every
+  later PDF of the batch gets a copy made for its own pages (`reusable` in `StampPDF` / `StampPdf`,
+  `ReusedFor` in C#), bound to its bytes:
+  - **All pages** fits every PDF, and the editor is not opened again. The copy is fitted to the page count
+    (`fitted`): the field stays on the page worked on when the PDF has it and goes to the last page when it
+    does not, and the places of pages a shorter PDF lacks are left out of the copy only. Five pages with
+    places on pages 1 and 5, then two pages, then six: one editor, the two-page file has page 1's place and
+    its field on page 2, and the six-page file has both places and its field on page 5 again.
+  - **Chosen pages or one page**: a later PDF that lacks one of them opens the editor again, and its answer
+    is what the batch keeps from then on.
+  - A file whose pages cannot be read opens the editor, which refuses it as before. Origin, certificate,
+    batch, the five minutes, cancelling and signing without a stamp are as they were.
+- **Queue.** "Apply to all queued PDFs" copies the places too, fitted to each document.
+- **CLI.** One place, as before (`--stamp-at`).
+- **Vectors.** `placements` in `spec/pdf/stamp-vectors.json`: five pages of different sizes and rotations,
+  and for each case the pages stamped, the `/Rect` written on each of them, and the results of `selecting`
+  and `fitted`. The numbers were computed outside the cores.
+
 ## Coordinates and identity
 
-Swift `PDFStampPlacement`, Kotlin/C# `PdfStampPlacement` use zero-based page numbers and a normalized rectangle `(x, y, width, height)`, measured from the top-left of the displayed CropBox, including page rotation. Each target page maps that rectangle independently; mixed page sizes keep the same relative location. Crop offsets and rotations 0/90/180/270 are accounted for in the widget rectangle and appearance matrix.
+Swift `PDFStampPlacement`, Kotlin/C# `PdfStampPlacement` use zero-based page numbers and a normalized rectangle `(x, y, width, height)`, measured from the top-left of the displayed CropBox, including page rotation. Each target page maps its rectangle independently (the shared one, or its own: see above); mixed page sizes keep the same relative location. Crop offsets and rotations 0/90/180/270 are accounted for in the widget rectangle and appearance matrix.
 
 A single-document editor binds placement to SHA-256 of the bytes it previewed. A changed input is rejected. Explicit queue templates omit this binding for the other documents, retaining it for the previewed source. Bridge reuse binds the template to each newly received PDF's bytes.
 

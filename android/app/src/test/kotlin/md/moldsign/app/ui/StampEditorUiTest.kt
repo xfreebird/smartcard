@@ -2,9 +2,14 @@ package md.moldsign.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
 import md.moldsign.app.application.AppContainer
@@ -15,6 +20,7 @@ import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.ShadowPdfRenderer
 import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampEmblem
+import md.moldsign.core.PdfStampRect
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -128,6 +134,139 @@ class StampEditorUiTest : AppUiTest() {
             until("the signature") { signing.signed.size == 1 }
             assertEquals(listOf<md.moldsign.core.PdfStampPlacement?>(stamp), signing.stamps)
             assertEquals(listOf<PdfSignatureReason>(PdfSignatureReason.Approved), signing.reasons)
+        }
+    }
+
+    /** Where the stamp is drawn on the page on screen, or null when that page shows none. */
+    private fun stampBounds(): Rect? {
+        compose.waitForIdle()
+        return compose.onAllNodes(androidx.compose.ui.test.hasTestTag("stamp.preview")).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+    }
+
+    /** Drags the stamp of the page on screen with a finger. A drag past the page's edge leaves it at the edge. */
+    private fun dragStamp(x: Float, y: Float) {
+        tag("stamp.preview").performTouchInput {
+            down(center)
+            moveBy(Offset(x, y))
+            up()
+        }
+        compose.waitForIdle()
+    }
+
+    private fun turnPage(next: Boolean, to: Int) {
+        clickDescription(string(if (next) R.string.stamp_next_page else R.string.stamp_previous_page))
+        until("page $to") { shows("$to / 9") }
+    }
+
+    // The stamp as a new one starts, and where a drag far past the top left or the bottom right corner leaves it.
+    private val startPlace = PdfStampRect(0.06, 0.72, 0.40, 0.113)
+    private val topLeft = PdfStampRect(0.0, 0.0, 0.40, 0.113)
+    private val bottomRight = PdfStampRect(1 - 0.40, 1 - 0.113, 0.40, 0.113)
+
+    /**
+     * Pages 1 and 3 chosen, "Same place on every page" turned off, the stamp dragged to the top left on page 1 and
+     * to the bottom right on page 3. Returns where the two stamps are drawn; page 1 is on screen at the end.
+     */
+    private fun placeOnPagesOneAndThree(): Pair<Rect, Rect> {
+        until("the stamp on the first page") { showsTag("stamp.preview") }
+        assertFalse("a stamp on one page has one place: nothing to switch", showsTag("stamp.samePlace"))
+        clickTag("stamp.mode.ChosenPages")
+        awaitTag("stamp.pages")
+        tag("stamp.pages").performTextReplacement("1, 3")
+        awaitTag("stamp.samePlace")
+        tag("stamp.samePlace").assertIsOn()
+        assertFalse(showsTag("stamp.ownPlace"))
+        clickTag("stamp.samePlace")
+        tag("stamp.samePlace").assertIsOff()
+        awaitTag("stamp.ownPlace")
+        assertTrue(shows(string(R.string.stamp_own_place_hint)))
+        drawAll()
+
+        val start = stampBounds()!!
+        dragStamp(-5000f, -5000f)
+        val first = stampBounds()!!
+        assertTrue("page 1: $start to $first", first.left < start.left && first.top < start.top)
+        turnPage(next = true, to = 2)
+        until("page 2 without a stamp") { stampBounds() == null }
+        turnPage(next = true, to = 3)
+        // Page 3 did not follow page 1: it shows the stamp where it stood.
+        until("the stamp on page 3 where it was") { stampBounds() == start }
+        dragStamp(5000f, 5000f)
+        val third = stampBounds()!!
+        assertTrue("page 3: $start to $third", third.left > start.left && third.top > start.top)
+        drawAll()
+        // Back over page 2 to page 1: its stamp is where it was put, and page 3's when the page comes back.
+        turnPage(next = false, to = 2)
+        turnPage(next = false, to = 1)
+        until("the stamp of page 1 where it was put") { stampBounds() == first }
+        turnPage(next = true, to = 2)
+        turnPage(next = true, to = 3)
+        until("the stamp of page 3 where it was put") { stampBounds() == third }
+        turnPage(next = false, to = 2)
+        turnPage(next = false, to = 1)
+        until("page 1 again") { stampBounds() == first }
+        return first to third
+    }
+
+    @Test fun eachPageKeepsItsOwnPlaceFromTheEditorToTheSigner() {
+        launch(capture = false).use { scenario ->
+            openEditor(scenario)
+            val (first, third) = placeOnPagesOneAndThree()
+
+            clickTag("stamp.apply")
+            awaitText(string(R.string.file_stamp_pages, "1, 3"))
+            val stamp = stampOf(scenario)!!
+            assertEquals("the field is on the page that was on screen", 0, stamp.page)
+            assertEquals(listOf(2), stamp.otherPages)
+            assertEquals(mapOf(0 to topLeft, 2 to bottomRight), stamp.pagePlaces)
+            assertEquals("a page that is not moved keeps the shared place", startPlace, stamp.place)
+            assertEquals(listOf(0, 2), stamp.stampedPages(9))
+
+            // Editing it again: the switch is off and each page shows its own place.
+            openEditor(scenario, R.string.stamp_edit)
+            awaitTag("stamp.samePlace")
+            tag("stamp.samePlace").assertIsOff()
+            assertTrue(showsTag("stamp.ownPlace"))
+            until("the stamp of page 1 where it was put") { stampBounds() == first }
+            turnPage(next = true, to = 2)
+            turnPage(next = true, to = 3)
+            until("the stamp of page 3 where it was put") { stampBounds() == third }
+            clickText(string(R.string.action_cancel))
+            assertEquals(stamp, stampOf(scenario))
+
+            clickTag("sign.submit")
+            until("the signature") { signing.signed.size == 1 }
+            assertEquals(listOf<md.moldsign.core.PdfStampPlacement?>(stamp), signing.stamps)
+        }
+    }
+
+    @Test fun theSamePlaceAgainTakesThePlaceOfThePageOnScreen() {
+        launch(capture = false).use { scenario ->
+            openEditor(scenario)
+            placeOnPagesOneAndThree()
+            // Page 1 is on screen: page 3 comes to the top left too.
+            clickTag("stamp.samePlace")
+            tag("stamp.samePlace").assertIsOn()
+            compose.waitUntil(30_000) { !showsTag("stamp.ownPlace") }
+            val together = stampBounds()!!
+            turnPage(next = true, to = 2)
+            turnPage(next = true, to = 3)
+            until("page 3 at the place of page 1") { stampBounds() == together }
+            drawAll()
+
+            clickTag("stamp.apply")
+            awaitText(string(R.string.file_stamp_pages, "1, 3"))
+            val stamp = stampOf(scenario)!!
+            assertEquals(emptyMap<Int, PdfStampRect>(), stamp.pagePlaces)
+            assertEquals(topLeft, stamp.place)
+            assertEquals(listOf(2, 0), stamp.stampedPages(9))
+
+            // One place again: the editor opens with the switch on.
+            openEditor(scenario, R.string.stamp_edit, page = 3)
+            awaitTag("stamp.samePlace")
+            tag("stamp.samePlace").assertIsOn()
+            assertFalse(showsTag("stamp.ownPlace"))
+            clickText(string(R.string.action_cancel))
         }
     }
 

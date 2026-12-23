@@ -87,6 +87,32 @@ public sealed class DocumentBatchSignerTests
         Assert.Equal([false, true, true], signer.Stamped);
     }
 
+    /// <summary>
+    /// A stamp with a place of its own on each page (spec/pdf/visible-signature.md) is handed to the signer as the
+    /// document carries it: the batch adds its reason and changes nothing else.
+    /// </summary>
+    [Fact]
+    public void Each_documents_stamp_reaches_the_signer_with_the_places_of_its_pages()
+    {
+        var signer = new FakeSigner();
+        var both = new PdfStampPlacement().Selecting([0, 2], preferred: 0)
+            .Placing(SigningCoreTests.TopLeft, 0).Placing(SigningCoreTests.BottomRight, 2).BoundTo([1, 2, 3]);
+        var shorter = both.Fitted(2) with { Reason = PdfSignatureReason.Endorsed };
+        var result = new DocumentBatchSigner(signer).Sign(
+            [new("three.pdf", SignatureFormat.PadesT, both), new("two.pdf", SignatureFormat.PadesT, shorter)],
+            "reader", Certificate.Sha1, XadesPackaging.Detached, _ => ConsentResult.WithPin("0000"), // simulator-only
+            reason: PdfSignatureReason.Approved);
+        Assert.Null(result.Error);
+        Assert.Equal([both with { Reason = PdfSignatureReason.Approved }, shorter], signer.Placements);
+        Assert.Equal(SigningCoreTests.TopLeft, signer.Placements[0].PlaceOn(0));
+        Assert.Equal(SigningCoreTests.BottomRight, signer.Placements[0].PlaceOn(2));
+        Assert.Equal(both.DocumentSHA256, signer.Placements[0].DocumentSHA256);
+        // The shorter document shows the stamp on the page it has, at that page's place.
+        Assert.Equal(new PdfStampPlacement(Reason: PdfSignatureReason.Endorsed) { Place = SigningCoreTests.TopLeft }, signer.Placements[1]);
+        // The document's own stamp is as it was.
+        Assert.Null(both.Reason);
+    }
+
     [Fact]
     public void Without_a_batch_reason_nothing_is_named()
     {
@@ -108,11 +134,13 @@ public sealed class DocumentBatchSignerTests
         public ConsentProvider? LastConsent { get; private set; }
         public List<PdfSignatureReason?> Reasons { get; } = [];
         public List<bool> Stamped { get; } = [];
+        public List<PdfStampPlacement> Placements { get; } = [];
         public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
                                       PdfStampPlacement placement, string requester = "Tu", string? reader = null,
                                       string? expectedCertificateSha1 = null)
         {
             Stamped.Add(true);
+            Placements.Add(placement);
             return Sign(input, format, packaging, consent, requester, reader, expectedCertificateSha1, placement.Reason);
         }
 

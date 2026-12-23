@@ -291,6 +291,9 @@ enum L10n {
         case stamp_queue
         case stamp_browser
         case stamp_batch_hint
+        case stamp_same_place
+        case stamp_own_place_hint
+        case stamp_same_place_source
         case stamp_add
         case stamp_edit
         case stamp_options
@@ -2030,6 +2033,21 @@ enum L10n {
     "ro": "Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.",
     "en": "Optional. Choose a position once per batch; reuse it for the remaining PDFs.",
     "ru": "Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF."
+  },
+  "stamp_same_place": {
+    "ro": "Același loc pe fiecare pagină",
+    "en": "Same place on every page",
+    "ru": "Одно место на всех страницах"
+  },
+  "stamp_own_place_hint": {
+    "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+    "en": "Move the stamp on each page. The other pages keep their place.",
+    "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+  },
+  "stamp_same_place_source": {
+    "ro": "Pornește pentru a folosi locul ștampilei de pe pagina %1$d.",
+    "en": "Turn this on to use the place the stamp has on page %1$d.",
+    "ru": "Включите, чтобы использовать место штампа со страницы %1$d."
   },
   "stamp_add": {
     "ro": "Adaugă ștampilă…",

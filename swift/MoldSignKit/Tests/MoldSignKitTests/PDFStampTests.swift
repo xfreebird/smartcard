@@ -152,6 +152,96 @@ final class PDFStampTests: XCTestCase {
         XCTAssertTrue(update.contains("/Dest [13 0 R /FitR"), "copies link to the page that carries the signature")
     }
 
+    /// A place of its own on each page (spec/pdf/visible-signature.md): moving one page's stamp leaves the others.
+    func testEachPageKeepsItsOwnPlace() throws {
+        let topLeft = PDFStampRect(x: 0.05, y: 0.05, width: 0.3, height: 0.1)
+        let bottomRight = PDFStampRect(x: 0.65, y: 0.85, width: 0.3, height: 0.1)
+        let shared = PDFStampPlacement(language: .ro).selecting(pages: [0, 2], preferred: 0)
+        XCTAssertEqual(shared.pagePlaces, [:], "one place for every page unless a page is moved")
+        XCTAssertEqual(shared.place(on: 0), shared.place)
+        XCTAssertEqual(shared.place(on: 2), shared.place)
+
+        let first = shared.placing(topLeft, on: 0)
+        XCTAssertEqual(first.place(on: 0), topLeft)
+        XCTAssertEqual(first.place(on: 2), shared.place, "page 3 did not move")
+        XCTAssertEqual(first.place, shared.place)
+        let both = first.placing(bottomRight, on: 2)
+        XCTAssertEqual(both.place(on: 0), topLeft, "page 1 did not move when page 3 did")
+        XCTAssertEqual(both.place(on: 2), bottomRight)
+        XCTAssertEqual(both.stampedPages(pageCount: 3), [0, 2], "page 2 shows no stamp")
+        // Moving page 1 again, and resizing it, still leaves page 3.
+        let moved = both.placing(both.place(on: 0).moved(toX: 0.5, y: 0.4).resized(corner: 3, dx: 0.1, dy: 0), on: 0)
+        XCTAssertEqual(moved.place(on: 2), bottomRight)
+        XCTAssertEqual(moved.place(on: 0).x, 0.5)
+        XCTAssertEqual(moved.place(on: 0).width, 0.4, accuracy: 1e-12)
+        XCTAssertNotEqual(moved, both)
+        XCTAssertEqual(both, shared.placing(bottomRight, on: 2).placing(topLeft, on: 0), "the order of moving does not matter")
+        XCTAssertNotEqual(both, first)
+
+        // A rectangle is kept inside its page when moved.
+        XCTAssertEqual(topLeft.moved(toX: 2, y: -1), PDFStampRect(x: 0.7, y: 0, width: 0.3, height: 0.1))
+        XCTAssertEqual(topLeft.moved(toX: .nan, y: 0), topLeft)
+        // The placement's own resize is the shared place's.
+        XCTAssertEqual(both.resized(corner: 3, dx: 0.1, dy: 0).place, both.place.resized(corner: 3, dx: 0.1, dy: 0))
+        XCTAssertEqual(both.resized(corner: 3, dx: 0.1, dy: 0).pagePlaces, both.pagePlaces)
+
+        // One place again: the one the page in view has.
+        let again = both.sharingPlace(of: 2)
+        XCTAssertEqual(again.pagePlaces, [:])
+        XCTAssertEqual(again.place(on: 0), bottomRight)
+        XCTAssertEqual(again.place(on: 2), bottomRight)
+        XCTAssertEqual(again.otherPages, [2])
+
+        // Choosing pages: a page that is no longer chosen loses its place, a new one stands at the shared place.
+        let other = both.selecting(pages: [2, 4], preferred: 2)
+        XCTAssertEqual(other.pagePlaces, [2: bottomRight])
+        XCTAssertEqual(other.place(on: 4), shared.place)
+        // A stamp left on one page has one place.
+        let single = both.selecting(pages: [2])
+        XCTAssertEqual(single.pagePlaces, [:])
+        XCTAssertEqual(single.place, bottomRight)
+        XCTAssertEqual(single.page, 2)
+        XCTAssertEqual(single.otherPages, [])
+
+        // Another document: the places of the pages it has, and the last page for a stamp left without one.
+        XCTAssertEqual(both.bound(to: Data([1])).fitted(pageCount: 5), both)
+        let shorter = both.fitted(pageCount: 2)
+        XCTAssertEqual(shorter, PDFStampPlacement(page: 0, x: 0.05, y: 0.05, width: 0.3, height: 0.1, language: .ro))
+        let gone = PDFStampPlacement(page: 4, language: .ro).placing(bottomRight, on: 4).fitted(pageCount: 2)
+        XCTAssertEqual(gone, PDFStampPlacement(page: 1, x: 0.65, y: 0.85, width: 0.3, height: 0.1, language: .ro))
+        let every = PDFStampPlacement(page: 1, allPages: true, language: .ro).placing(topLeft, on: 0).placing(bottomRight, on: 4)
+        XCTAssertEqual(every.fitted(pageCount: 3).pagePlaces, [0: topLeft])
+        XCTAssertEqual(every.fitted(pageCount: 3).stampedPages(pageCount: 3), [1, 0, 2])
+
+        // What is written: each page's own rectangle, one widget, and links to it.
+        let pages = (0..<3).map { (10 + $0, "<< /Type /Page /Parent 1 0 R >>") }
+        let source = TestPDF.build([(1, "<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R] /Count 3 /MediaBox [0 0 600 800] >>")]
+            + pages + [(20, "<< /Type /Catalog /Pages 1 0 R >>")], root: 20)
+        let chunks = try stamp(both, source: source).chunks
+        let update = text(chunks)
+        XCTAssertEqual(Set(chunks.map(\.0)).intersection(10...12), [10, 12], "page 2 is not written again")
+        XCTAssertTrue(update.contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [30.00000 680.00000 210.00000 760.00000]"), update)
+        XCTAssertTrue(update.contains("/Subtype /Stamp /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000]"), update)
+        XCTAssertTrue(update.contains("/Subtype /Link /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000] /Border [0 0 0] /Dest [10 0 R /FitR 30.00000 680.00000 210.00000 760.00000]"), update)
+        XCTAssertEqual(update.components(separatedBy: "/Subtype /Widget").count - 1, 1)
+        XCTAssertEqual(update.components(separatedBy: "/Subtype /Stamp").count - 1, 1)
+        XCTAssertTrue(StampPDF.canApply(both, to: source))
+        XCTAssertFalse(StampPDF.canApply(both, to: TestPDF.build([(1, "<< /Type /Pages /Kids [10 0 R 11 0 R] /Count 2 /MediaBox [0 0 600 800] >>"),
+            (10, "<< /Type /Page /Parent 1 0 R >>"), (11, "<< /Type /Page /Parent 1 0 R >>"), (20, "<< /Type /Catalog /Pages 1 0 R >>")], root: 20)))
+        // Without places of their own the pages are written as they always were.
+        let plain = text(try stamp(shared, source: source).chunks)
+        XCTAssertEqual(text(try stamp(shared.placing(shared.place, on: 2), source: source).chunks), plain)
+        XCTAssertEqual(plain.components(separatedBy: "/Rect [36.00000 133.60000 276.00000 224.00000]").count - 1, 3)
+
+        // A place that does not fit its page refuses the stamp, also on a page that shows none.
+        for bad in [PDFStampRect(x: 0.8, y: 0.85, width: 0.3, height: 0.1), PDFStampRect(x: 0.2, y: 0.2, width: 0, height: 0.1),
+                    PDFStampRect(x: .nan, y: 0.2, width: 0.3, height: 0.1), PDFStampRect(x: -0.1, y: 0.2, width: 0.3, height: 0.1)] {
+            XCTAssertThrowsError(try stamp(shared.placing(bad, on: 2), source: source))
+            XCTAssertThrowsError(try stamp(shared.placing(bad, on: 1), source: source))
+        }
+        XCTAssertThrowsError(try stamp(shared.placing(topLeft, on: -1), source: source))
+    }
+
     func testEmblemAndAppLineAreOptional() throws {
         let plain = text(try stamp(.init(emblem: .none)).chunks)
         XCTAssertFalse(plain.contains("/XObject << /E"))
@@ -423,6 +513,73 @@ final class PDFStampVectorTests: XCTestCase {
         }
     }
 
+    private func placement(_ json: Any?) throws -> PDFStampPlacement {
+        let entry = try XCTUnwrap(json as? [String: Any])
+        func number(_ source: [String: Any], _ key: String) throws -> Double { try XCTUnwrap((source[key] as? NSNumber)?.doubleValue, key) }
+        func rect(_ source: [String: Any]) throws -> PDFStampRect {
+            PDFStampRect(x: try number(source, "x"), y: try number(source, "y"), width: try number(source, "width"), height: try number(source, "height"))
+        }
+        var result = PDFStampPlacement(page: try XCTUnwrap(entry["page"] as? Int), allPages: try XCTUnwrap(entry["allPages"] as? Bool),
+                                       language: .ro, otherPages: try XCTUnwrap(entry["otherPages"] as? [Int]))
+        result.place = try rect(entry)
+        for place in try XCTUnwrap(entry["places"] as? [[String: Any]]) {
+            result.pagePlaces[try XCTUnwrap(place["page"] as? Int)] = try rect(place)
+        }
+        return result
+    }
+
+    /// Places of their own on pages of different sizes and rotations: the rectangles written, and what
+    /// choosing pages and fitting to another document make of the placement.
+    func testPlacementsWithPlacesOfTheirOwn() throws {
+        let section = try XCTUnwrap(try vectors()["placements"] as? [String: Any])
+        let pages = try XCTUnwrap(section["pages"] as? [[String: Any]])
+        let kids = pages.indices.map { "\(10 + $0) 0 R" }.joined(separator: " ")
+        var objects = [(1, "<< /Type /Pages /Kids [\(kids)] /Count \(pages.count) >>"), (2, "<< /Type /Catalog /Pages 1 0 R >>")]
+        for (index, page) in pages.enumerated() {
+            let box = try XCTUnwrap(page["box"] as? [Int]).map(String.init).joined(separator: " ")
+            objects.append((10 + index, "<< /Type /Page /Parent 1 0 R /MediaBox [\(box)] /Rotate \(try XCTUnwrap(page["rotate"] as? Int)) >>"))
+        }
+        let source = TestPDF.build(objects, root: 2)
+        let cases = try XCTUnwrap(section["cases"] as? [[String: Any]])
+        XCTAssertGreaterThanOrEqual(cases.count, 10)
+        for entry in cases {
+            let name = entry["name"] as? String ?? ""
+            let placement = try placement(entry["placement"])
+            let document = try PDFStructure(source)
+            var update = PDFIncrement(document)
+            let signature = try update.allocate(), field = try update.allocate()
+            func write() throws -> [(Int, String)] {
+                try StampPDF.appearance(document: document, catalog: document.catalog(), update: &update, field: field, signature: signature,
+                    name: "Signature1", placement: placement, reason: PDFSignatureReason.standardText, holder: "Ion Popescu",
+                    date: Date(timeIntervalSince1970: 0)).1
+            }
+            if entry["refused"] as? Bool == true {
+                XCTAssertThrowsError(try write(), name)
+                continue
+            }
+            XCTAssertEqual(placement.stampedPages(pageCount: pages.count), entry["stamped"] as? [Int], name)
+            let chunks = try write()
+            let rects = try XCTUnwrap(entry["rects"] as? [[String: Any]])
+            XCTAssertEqual(Set(chunks.map(\.0)).intersection(10..<(10 + pages.count)), Set(rects.compactMap { ($0["page"] as? Int).map { $0 + 10 } }), name)
+            for (index, expected) in rects.enumerated() {
+                let page = try XCTUnwrap(expected["page"] as? Int), rect = try XCTUnwrap(expected["rect"] as? String)
+                let kind = index == 0 ? "/Subtype /Widget /Parent \(field) 0 R" : "/Subtype /Stamp"
+                XCTAssertTrue(chunks.contains { $0.1.contains("\(kind) /P \(10 + page) 0 R /Rect [\(rect)]") }, "\(name): page \(page + 1)")
+                if index > 0 {
+                    XCTAssertTrue(chunks.contains { $0.1.contains("/Subtype /Link /P \(10 + page) 0 R /Rect [\(rect)]") }, "\(name): link on page \(page + 1)")
+                }
+            }
+            for choice in try XCTUnwrap(entry["selecting"] as? [[String: Any]]) {
+                XCTAssertEqual(placement.selecting(pages: try XCTUnwrap(choice["pages"] as? [Int]), preferred: choice["preferred"] as? Int),
+                               try self.placement(choice["placement"]), "\(name): selecting \(choice["pages"] ?? "")")
+            }
+            for fit in try XCTUnwrap(entry["fitted"] as? [[String: Any]]) {
+                let count = try XCTUnwrap(fit["pageCount"] as? Int)
+                XCTAssertEqual(placement.bound(to: source).fitted(pageCount: count), try self.placement(fit["placement"]), "\(name): fitted to \(count)")
+            }
+        }
+    }
+
     func testEmblemsBecomeTheSameOperatorsInEveryCore() throws {
         var vectors = try vectors()
         var emblems = try XCTUnwrap(vectors["emblems"] as? [[String: Any]])
@@ -466,6 +623,39 @@ final class PDFStampVectorTests: XCTestCase {
             XCTAssertEqual(SVGEmblem.fmt(arms.width, decimals: 6), expected["width"] as? String)
         }
         XCTAssertNil(try SVGEmblem.form(for: .none))
+    }
+
+    /// The picture the stamp has by default is a line drawing: strokes of one ink and nothing filled, so the page
+    /// shows through it, with clear space inside its own box so no line is cut at the edge.
+    func testTheCoatOfArmsIsLinesOfOneInkWithClearSpaceAround() throws {
+        let arms = try XCTUnwrap(SVGEmblem.form(for: .coatOfArms))
+        var lineWidth = 0.0, thinnest = Double.infinity, strokes = 0
+        var left = Double.infinity, top = Double.infinity, right = -Double.infinity, bottom = -Double.infinity
+        for line in arms.content.split(separator: "\n") {
+            let words = line.split(separator: " ").map(String.init)
+            switch words.last ?? "" {
+            case "cm", "q", "Q", "h", "J", "j": continue
+            case "w":
+                XCTAssertEqual(Array(words.prefix(4)), ["0", "0", "0", "RG"], "one ink: \(line)")
+                lineWidth = try XCTUnwrap(Double(words[4]))
+                thinnest = min(thinnest, lineWidth)
+            case "m", "l", "c":
+                let numbers = words.dropLast().compactMap { Double($0) }
+                XCTAssertEqual(numbers.count, words.last == "c" ? 6 : 2, String(line))
+                for index in stride(from: 0, to: numbers.count - 1, by: 2) {
+                    left = min(left, numbers[index] - lineWidth / 2); right = max(right, numbers[index] + lineWidth / 2)
+                    top = min(top, numbers[index + 1] - lineWidth / 2); bottom = max(bottom, numbers[index + 1] + lineWidth / 2)
+                }
+            case "S": strokes += 1
+            default: XCTFail("the coat of arms may only draw lines: \(line)")
+            }
+        }
+        XCTAssertGreaterThan(strokes, 0)
+        // 8 units of the drawing on every side: about a point on the stamp, where the picture is 64 x 82 points.
+        XCTAssertGreaterThanOrEqual(min(left, top), 7.9)
+        XCTAssertLessThanOrEqual(right, arms.width - 7.9)
+        XCTAssertLessThanOrEqual(bottom, arms.height - 7.9)
+        XCTAssertGreaterThanOrEqual(thinnest * min(64 / arms.width, 82 / arms.height), 0.3, "no hairlines at the stamp's own size")
     }
 
     func testHostileInputStopsAtTheLimits() {

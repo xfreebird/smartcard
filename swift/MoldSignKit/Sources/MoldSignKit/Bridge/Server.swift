@@ -75,10 +75,14 @@ public final class MoldSignServer {
         guard previewPDFEnabled?() ?? true else { stampSessions[batch] = nil; return nil }
         let now = Date()
         stampSessions = stampSessions.filter { now.timeIntervalSince($0.value.3) < 300 }
-        if let cached = stampSessions[batch], cached.0 == request.origin, cached.1 == request.certificateSHA1,
-           cached.2 == nil || StampPDF.canApply(cached.2!, to: data) {
-            stampSessions[batch] = (cached.0, cached.1, cached.2, now)
-            return cached.2?.bound(to: data)
+        if let cached = stampSessions[batch], cached.0 == request.origin, cached.1 == request.certificateSHA1 {
+            // What the person chose is kept as it was given. Each document gets a copy that fits its pages
+            // (all pages), or the editor again when it lacks a chosen page.
+            let reused = cached.2.flatMap { StampPDF.reusable($0, for: data) }
+            if cached.2 == nil || reused != nil {
+                stampSessions[batch] = (cached.0, cached.1, cached.2, now)
+                return reused?.bound(to: data)
+            }
         }
         let decision = previewPDF(request, data)
         stampStateLock.lock(); let current = stampEpoch; stampStateLock.unlock()

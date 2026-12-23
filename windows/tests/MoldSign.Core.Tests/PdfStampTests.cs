@@ -213,6 +213,119 @@ public sealed class PdfStampTests
         Assert.Contains("/Dest [13 0 R /FitR", update);   // copies link to the page that carries the signature
     }
 
+    private static readonly PdfStampRect s_topLeft = new(.05, .05, .3, .1);
+    private static readonly PdfStampRect s_bottomRight = new(.65, .85, .3, .1);
+
+    /// <summary>A place of its own on each page (spec/pdf/visible-signature.md): moving one page's stamp leaves the others.</summary>
+    [Fact]
+    public void EachPageKeepsItsOwnPlace()
+    {
+        var shared = new PdfStampPlacement(Language: PdfStampLanguage.Ro).Selecting([0, 2], preferred: 0);
+        Assert.Null(shared.PagePlaces);   // one place for every page unless a page is moved
+        Assert.Equal(shared.Place, shared.PlaceOn(0));
+        Assert.Equal(shared.Place, shared.PlaceOn(2));
+        Assert.Equal(new PdfStampRect(.06, .72, .40, .113), shared.Place);
+
+        var first = shared.Placing(s_topLeft, 0);
+        Assert.Equal(s_topLeft, first.PlaceOn(0));
+        Assert.Equal(shared.Place, first.PlaceOn(2));   // page 3 did not move
+        Assert.Equal(shared.Place, first.Place);
+        var both = first.Placing(s_bottomRight, 2);
+        Assert.Equal(s_topLeft, both.PlaceOn(0));   // page 1 did not move when page 3 did
+        Assert.Equal(s_bottomRight, both.PlaceOn(2));
+        Assert.Equal(shared.Place, both.PlaceOn(1));
+        Assert.Equal([0, 2], both.StampedPages(3));   // page 2 shows no stamp
+        // The placements they were made from are as they were.
+        Assert.Null(shared.PagePlaces);
+        Assert.Equal(KeyValuePair.Create(0, s_topLeft), Assert.Single(first.PagePlaces!));
+        // Moving page 1 again, and resizing it, still leaves page 3.
+        var moved = both.Placing(both.PlaceOn(0).Moved(.5, .4).Resized(3, .1, 0), 0);
+        Assert.Equal(s_bottomRight, moved.PlaceOn(2));
+        Assert.Equal(.5, moved.PlaceOn(0).X, 12);
+        Assert.Equal(.4, moved.PlaceOn(0).Y, 12);
+        Assert.Equal(.4, moved.PlaceOn(0).Width, 12);
+        Assert.NotEqual(both, moved);
+        Assert.Equal(both, shared.Placing(s_bottomRight, 2).Placing(s_topLeft, 0));   // the order of moving does not matter
+        Assert.NotEqual(first, both);
+
+        // A rectangle is kept inside its page when moved, and stays where it is for a point that is none.
+        Assert.Equal(new PdfStampRect(.7, 0, .3, .1), s_topLeft.Moved(2, -1));
+        Assert.Equal(new PdfStampRect(0, .9, .3, .1), s_topLeft.Moved(-3, 7));
+        Assert.Equal(s_topLeft, s_topLeft.Moved(double.NaN, 0));
+        Assert.Equal(s_topLeft, s_topLeft.Moved(0, double.PositiveInfinity));
+        Assert.Equal(new PdfStampRect(0, 0, 1.5, .1), new PdfStampRect(.2, .2, 1.5, .1).Moved(.4, 0));
+        // The placement's own resize is the shared place's, and a rectangle resizes as a placement always did.
+        Assert.Equal(both with { Place = both.Place.Resized(3, .1, 0) }, both.Resized(3, .1, 0));
+        Assert.Equal(new PdfStampPlacement(X: .2, Y: .3, Width: .4, Height: .16).Resized(0, -.05, .01).Place, new PdfStampRect(.2, .3, .4, .16).Resized(0, -.05, .01));
+        foreach (var still in (PdfStampRect[])[new(.2, .2, 0, .1), new(.2, .2, .3, 0), new(.2, .2, double.NaN, .1), new(.2, .2, .3, -.1)])
+            Assert.Equal(still, still.Resized(3, .1, .1));
+        Assert.Equal(s_topLeft, s_topLeft.Resized(4, .1, .1));
+        Assert.Equal(s_topLeft, s_topLeft.Resized(3, double.NaN, .1));
+
+        // One place again: the one the page in view has.
+        var again = both.SharingPlaceOf(2);
+        Assert.Null(again.PagePlaces);
+        Assert.Equal(s_bottomRight, again.PlaceOn(0));
+        Assert.Equal(s_bottomRight, again.PlaceOn(2));
+        Assert.Equal([2], again.OtherPages);
+        Assert.Equal(shared, both.SharingPlaceOf(1));   // a page that was never moved has the shared place
+
+        // Choosing pages: a page that is no longer chosen loses its place, a new one stands at the shared place.
+        var other = both.Selecting([2, 4], preferred: 2);
+        Assert.Equal(KeyValuePair.Create(2, s_bottomRight), Assert.Single(other.PagePlaces!));
+        Assert.Equal(shared.Place, other.PlaceOn(4));
+        // A stamp left on one page has one place.
+        var single = both.Selecting([2]);
+        Assert.Null(single.PagePlaces);
+        Assert.Equal(s_bottomRight, single.Place);
+        Assert.Equal(2, single.Page);
+        Assert.Empty(single.OtherPages!);
+
+        // Another document: the places of the pages it has, and the last page for a stamp left without one.
+        Assert.Equal(both, both.BoundTo([1]).Fitted(5));
+        Assert.Equal(new PdfStampPlacement(Page: 0, X: .05, Y: .05, Width: .3, Height: .1, Language: PdfStampLanguage.Ro), both.Fitted(2));
+        var gone = new PdfStampPlacement(Page: 4, Language: PdfStampLanguage.Ro).Placing(s_bottomRight, 4).Fitted(2);
+        Assert.Equal(new PdfStampPlacement(Page: 1, X: .65, Y: .85, Width: .3, Height: .1, Language: PdfStampLanguage.Ro), gone);
+        var every = new PdfStampPlacement(Page: 1, AllPages: true, Language: PdfStampLanguage.Ro).Placing(s_topLeft, 0).Placing(s_bottomRight, 4);
+        Assert.Equal(KeyValuePair.Create(0, s_topLeft), Assert.Single(every.Fitted(3).PagePlaces!));
+        Assert.Equal([1, 0, 2], every.Fitted(3).StampedPages(3));
+        // Nothing to count: the stamp is kept with its places.
+        Assert.Equal(both, both.BoundTo([1]).Fitted(0));
+
+        // What is written: each page's own rectangle, one widget, and links to it.
+        var source = TestPdf.Pages(3);
+        var chunks = Stamp(both, source: source).Chunks;
+        var update = Text(chunks);
+        Assert.Equal([10L, 12L], chunks.Select(chunk => chunk.Number).Where(number => number is >= 10 and <= 12).Order());   // page 2 is not written again
+        Assert.Contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [30.00000 680.00000 210.00000 760.00000]", update);
+        Assert.Contains("/Subtype /Stamp /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000]", update);
+        Assert.Contains("/Subtype /Link /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000] /Border [0 0 0] /Dest [10 0 R /FitR 30.00000 680.00000 210.00000 760.00000]", update);
+        Assert.Equal(1, TestPdf.Count(update, "/Subtype /Widget"));
+        Assert.Equal(1, TestPdf.Count(update, "/Subtype /Stamp"));
+        Assert.True(both.CanApplyTo(source));
+        Assert.False(both.CanApplyTo(TestPdf.Pages(2)));
+        // Without places of their own the pages are written as they always were.
+        var plain = Text(Stamp(shared, source: source).Chunks);
+        Assert.Equal(plain, Text(Stamp(shared.Placing(shared.Place, 2), source: source).Chunks));
+        Assert.Equal(plain, Text(Stamp(shared with { PagePlaces = new Dictionary<int, PdfStampRect>() }, source: source).Chunks));
+        Assert.Equal(3, TestPdf.Count(plain, "/Rect [36.00000 133.60000 276.00000 224.00000]"));
+        // The field's page at the shared place, the copy at its own: the link still leads to the field's rectangle.
+        var copy = Text(Stamp(shared.Placing(s_bottomRight, 2), source: source).Chunks);
+        Assert.Contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [36.00000 133.60000 276.00000 224.00000]", copy);
+        Assert.Contains("/Subtype /Link /P 12 0 R /Rect [390.00000 40.00000 570.00000 120.00000] /Border [0 0 0] /Dest [10 0 R /FitR 36.00000 133.60000 276.00000 224.00000]", copy);
+
+        // A place that does not fit its page refuses the stamp, also on a page that shows none.
+        foreach (var bad in (PdfStampRect[])[new(.8, .85, .3, .1), new(.2, .2, 0, .1), new(double.NaN, .2, .3, .1), new(-.1, .2, .3, .1),
+                     new(.2, .95, .3, .1), new(.2, .2, .3, double.PositiveInfinity), new(.2, .2, -.3, .1)])
+        {
+            Assert.Equal(CardErrorKind.Format, Assert.Throws<CardException>(() => Stamp(shared.Placing(bad, 2), source: source)).Kind);
+            Assert.Equal(CardErrorKind.Format, Assert.Throws<CardException>(() => Stamp(shared.Placing(bad, 1), source: source)).Kind);
+        }
+        Assert.Equal(CardErrorKind.Format, Assert.Throws<CardException>(() => Stamp(shared.Placing(s_topLeft, -1), source: source)).Kind);
+        // A place for a page past the last one is not used: the pages that show the stamp are what counts.
+        Assert.Equal(plain, Text(Stamp(shared.Placing(shared.Place, 9), source: source).Chunks));
+    }
+
     [Fact]
     public void ObjectsAreNumberedInTheOrderEveryCoreUses()
     {
@@ -223,7 +336,7 @@ public sealed class PdfStampTests
             chunks.Select(chunk => chunk.Number));
         Assert.Contains("/Subtype /Type0", chunks[0].Body);
         Assert.Contains("/Length1 ", chunks[1].Body);
-        Assert.Contains("/Subtype /Form /BBox [0 0 477.00000 600.67859]", chunks[5].Body);
+        Assert.Contains("/Subtype /Form /BBox [0 0 492.00000 606.00000]", chunks[5].Body);
         Assert.Contains("/Subtype /Widget", chunks[6].Body);
         Assert.Contains("/Subtype /Stamp", chunks[9].Body);
         Assert.Contains("/Subtype /Link", chunks[10].Body);
@@ -315,6 +428,103 @@ public sealed class PdfStampTests
         Assert.True(new PdfStampPlacement(X: 0.0, Y: -0.0).Equals(new PdfStampPlacement(X: -0.0, Y: 0.0)));
         Assert.Equal(new PdfStampPlacement(X: 0.0, Y: -0.0).GetHashCode(), new PdfStampPlacement(X: -0.0, Y: 0.0).GetHashCode());
         Assert.False(new PdfStampPlacement(X: double.PositiveInfinity).Equals(new PdfStampPlacement(X: double.NegativeInfinity)));
+    }
+
+    /// <summary>What is reused for another document of a batch, and when the person is asked again.</summary>
+    [Fact]
+    public void AKeptStampIsFittedToAllPagesAndAsksAgainForAMissingChosenPage()
+    {
+        PdfStampRect topLeft = new(.05, .05, .3, .1), bottomRight = new(.65, .85, .3, .1);
+        var everyPage = new PdfStampPlacement(Page: 4, AllPages: true).Placing(topLeft, 0).Placing(bottomRight, 4).BoundTo(TestPdf.Pages(5));
+        var shorter = everyPage.ReusedFor(TestPdf.Pages(2));
+        Assert.NotNull(shorter);
+        Assert.Equal([1, 0], shorter.StampedPages(2));   // the signature goes to the last page
+        Assert.Equal(topLeft, Assert.Single(shorter.PagePlaces!).Value);
+        Assert.Equal(topLeft, shorter.PlaceOn(0));
+        Assert.True(shorter.CanApplyTo(TestPdf.Pages(2)));
+        var longer = everyPage.ReusedFor(TestPdf.Pages(6));
+        Assert.NotNull(longer);
+        Assert.Equal(4, longer.Page);   // the page the person worked on, when the document has it
+        Assert.Equal(topLeft, longer.PlaceOn(0));
+        Assert.Equal(bottomRight, longer.PlaceOn(4));
+        Assert.Equal(4, everyPage.Page);
+        Assert.Equal(2, everyPage.PagePlaces!.Count);   // what was kept is not changed
+
+        // Chosen pages: a document without one of them asks again; one that has them takes the stamp as it is.
+        var chosen = new PdfStampPlacement().Selecting([0, 2], preferred: 2).Placing(topLeft, 0);
+        Assert.Null(chosen.ReusedFor(TestPdf.Pages(2)));
+        Assert.Equal(chosen, chosen.ReusedFor(TestPdf.Pages(3)));
+        // One page that the document lacks, a file that is not a PDF, a page before the first: asked again.
+        Assert.Null(new PdfStampPlacement(Page: 3).ReusedFor(TestPdf.Pages(2)));
+        Assert.Null(everyPage.ReusedFor("not a PDF"u8.ToArray()));
+        Assert.Null(new PdfStampPlacement(Page: -1, AllPages: true).ReusedFor(TestPdf.Pages(2)));
+    }
+
+    /// <summary>
+    /// Two placements are equal when their pages have the same places, compared as they are: in whatever order the
+    /// places were given, in whatever kind of map, and with no places meaning the same as an empty map.
+    /// </summary>
+    [Fact]
+    public void PlacesOfPagesAreComparedByWhatTheyHold()
+    {
+        var placed = new PdfStampPlacement(Page: 0, X: .25, Y: .5, Width: .3, Height: .1, OtherPages: [2]);
+        // No places and an empty map: one placement, one hash.
+        PdfStampPlacement[] none = [placed with { }, placed with { PagePlaces = new Dictionary<int, PdfStampRect>() }, placed with { PagePlaces = null },
+            placed.Placing(s_topLeft, 0).SharingPlaceOf(1), placed.Placing(s_topLeft, 1).Selecting([0, 2], preferred: 0)];
+        foreach (var other in none)
+        {
+            Assert.True(placed.Equals(other) && other.Equals(placed) && placed == other);
+            Assert.Equal(placed.GetHashCode(), other.GetHashCode());
+        }
+        Assert.True(none[1].Equals(none[2]) && none[2].Equals(none[1]));
+
+        // The same pages at the same places, given in another order or held by another kind of map.
+        var both = placed.Placing(s_topLeft, 0).Placing(s_bottomRight, 2);
+        PdfStampPlacement[] same = [both with { }, placed.Placing(s_bottomRight, 2).Placing(s_topLeft, 0),
+            placed with { PagePlaces = new SortedDictionary<int, PdfStampRect> { [2] = s_bottomRight, [0] = s_topLeft } },
+            placed with { PagePlaces = new Dictionary<int, PdfStampRect> { [2] = new(.65, .85, .3, .1), [0] = new(.05, .05, .3, .1) }.AsReadOnly() },
+            both.Placing(s_topLeft, 2).Placing(s_bottomRight, 2)];
+        foreach (var other in same)
+        {
+            Assert.True(both.Equals(other) && other.Equals(both) && both == other);
+            Assert.Equal(both.GetHashCode(), other.GetHashCode());
+        }
+        Assert.True(same[1].Equals(same[2]) && same[2].Equals(same[3]) && same[1].Equals(same[3]));
+
+        // Another place, another page, one place more or fewer, the two places exchanged, the last digit of one number.
+        PdfStampPlacement[] different = [placed, placed.Placing(s_topLeft, 0), placed.Placing(s_bottomRight, 2), both.Placing(s_topLeft, 2),
+            both.Placing(s_topLeft, 1), placed.Placing(s_topLeft, 0).Placing(s_bottomRight, 3), placed.Placing(s_topLeft, 2).Placing(s_bottomRight, 0),
+            both.Placing(s_bottomRight with { X = Math.BitIncrement(.65) }, 2), both.Placing(s_bottomRight with { Height = Math.BitDecrement(.1) }, 2),
+            both.Placing(new(.85, .65, .3, .1), 2), both with { X = .26 }];
+        foreach (var other in different)
+        {
+            Assert.False(both.Equals(other) || other.Equals(both));
+            Assert.True(both != other);
+        }
+        // A place of its own that is the shared one is still a place of its own.
+        Assert.NotEqual(placed, placed.Placing(placed.Place, 2));
+        Assert.Equal(placed.Place, placed.Placing(placed.Place, 2).PlaceOn(2));
+
+        // As a key: a copy in another order is found, another place is another entry.
+        var set = new HashSet<PdfStampPlacement> { both };
+        Assert.All(same, other => Assert.False(set.Add(other)));
+        Assert.True(set.Add(different[1]));
+        Assert.True(set.Add(different[7]));
+        Assert.Equal(3, set.Count);
+        var named = new Dictionary<PdfStampPlacement, string> { [both] = "both", [placed] = "none" };
+        Assert.Equal("both", named[same[2]]);
+        Assert.Equal("none", named[none[1]]);
+
+        // Rectangles are compared as the shared place is: number by number, a number that is none equal to itself,
+        // the two zeros equal, and equal rectangles with one hash.
+        Assert.Equal(s_topLeft, new PdfStampRect(.05, .05, .3, .1));
+        Assert.NotEqual(s_topLeft, new PdfStampRect(.05, .05, .1, .3));
+        Assert.NotEqual(s_topLeft, s_topLeft with { Y = Math.BitIncrement(.05) });
+        var odd = placed.Placing(new(double.NaN, 0.0, .3, .1), 0);
+        var oddAgain = placed.Placing(new(double.NaN, -0.0, .3, .1), 0);
+        Assert.True(odd.Equals(oddAgain) && oddAgain.Equals(odd));
+        Assert.Equal(odd.GetHashCode(), oddAgain.GetHashCode());
+        Assert.False(odd.Equals(placed.Placing(new(0.0, double.NaN, .3, .1), 0)));
     }
 
     /// <summary>
@@ -494,6 +704,108 @@ public sealed class PdfStampVectorTests
             Assert.Equal(entry.GetProperty("text").GetString(), PdfStampPages.Text(Pages(entry) ?? []));
     }
 
+    private static PdfStampRect Rect(JsonElement entry) => new(entry.GetProperty("x").GetDouble(), entry.GetProperty("y").GetDouble(),
+        entry.GetProperty("width").GetDouble(), entry.GetProperty("height").GetDouble());
+
+    private static PdfStampPlacement Placement(JsonElement entry)
+    {
+        var placement = new PdfStampPlacement(Page: entry.GetProperty("page").GetInt32(), AllPages: entry.GetProperty("allPages").GetBoolean(),
+            Language: PdfStampLanguage.Ro, OtherPages: [.. entry.GetProperty("otherPages").EnumerateArray().Select(page => page.GetInt32())]) { Place = Rect(entry) };
+        foreach (var place in entry.GetProperty("places").EnumerateArray())
+            placement = placement.Placing(Rect(place), place.GetProperty("page").GetInt32());
+        return placement;
+    }
+
+    /// <summary>
+    /// Places of their own on pages of different sizes and rotations: the pages stamped, the rectangle written on each
+    /// of them, and what choosing pages and fitting to another document make of the placement. The numbers were
+    /// computed outside the cores.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("ro-RO")]
+    public void Placements_with_places_of_their_own(string culture)
+    {
+        var (previous, previousUi) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            var section = Vectors("placements");
+            var pages = section.GetProperty("pages").EnumerateArray().ToList();
+            Assert.Equal(5, pages.Count);
+            List<(int Number, string Body)> objects =
+            [
+                (1, $"<< /Type /Pages /Kids [{string.Join(" ", pages.Select((_, index) => $"{10 + index} 0 R"))}] /Count {pages.Count} >>"),
+                (2, "<< /Type /Catalog /Pages 1 0 R >>"),
+                .. pages.Select((page, index) => (10 + index,
+                    $"<< /Type /Page /Parent 1 0 R /MediaBox [{string.Join(" ", page.GetProperty("box").EnumerateArray().Select(number => number.GetInt32()))}] /Rotate {page.GetProperty("rotate").GetInt32()} >>")),
+            ];
+            var source = TestPdf.Build(objects, root: 2);
+            var cases = section.GetProperty("cases").EnumerateArray().ToList();
+            Assert.True(cases.Count >= 10);
+            var refusals = 0;
+            foreach (var entry in cases)
+            {
+                var name = entry.GetProperty("name").GetString()!;
+                var placement = Placement(entry.GetProperty("placement"));
+                var document = new PdfStructure(source);
+                var update = new PdfIncrement(document);
+                long signature = update.Allocate(), field = update.Allocate();
+                List<(long Number, string Body)> Write() => StampPdf.Appearance(document, document.Catalog(), update, field, signature, "Signature1",
+                    placement, PdfSignatureReason.StandardText, "Ion Popescu", DateTimeOffset.UnixEpoch).Chunks;
+                if (entry.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.True)
+                {
+                    var error = Assert.Throws<CardException>(() => Write());
+                    Assert.True(error.Kind == CardErrorKind.Format && error.Message == "The signature stamp must fit inside the page", name);
+                    refusals++;
+                    continue;
+                }
+                Assert.True(entry.GetProperty("stamped").EnumerateArray().Select(page => page.GetInt32()).SequenceEqual(placement.StampedPages(pages.Count)),
+                    $"{name}: stamped pages");
+                var chunks = Write();
+                var rects = entry.GetProperty("rects").EnumerateArray()
+                    .Select(rect => (Page: rect.GetProperty("page").GetInt32(), Rect: rect.GetProperty("rect").GetString()!)).ToList();
+                // Only the pages that show the stamp are written again.
+                Assert.True(chunks.Select(chunk => chunk.Number).Where(number => number >= 10 && number < 10 + pages.Count).Order()
+                    .SequenceEqual(rects.Select(rect => 10L + rect.Page).Order()), $"{name}: pages written");
+                // Every rectangle the stamp writes, in the order it writes them: the widget on the field's page, then a
+                // stamp and its link on each other page, the link leading to the widget's rectangle.
+                var widget = $"/Type /Annot /Subtype /Widget /Parent {field} 0 R /P {10 + rects[0].Page} 0 R /Rect [{rects[0].Rect}] ";
+                var destination = $"/Dest [{10 + rects[0].Page} 0 R /FitR {rects[0].Rect}]";
+                List<string> expected = [widget];
+                foreach (var (page, rect) in rects.Skip(1))
+                {
+                    expected.Add($"/Type /Annot /Subtype /Stamp /P {10 + page} 0 R /Rect [{rect}] ");
+                    expected.Add($"/Type /Annot /Subtype /Link /P {10 + page} 0 R /Rect [{rect}] /Border [0 0 0] {destination} ");
+                }
+                var written = chunks.Where(chunk => chunk.Body.StartsWith("<< /Type /Annot ", StringComparison.Ordinal)).Select(chunk => chunk.Body).ToList();
+                Assert.True(written.Count == expected.Count, $"{name}: {written.Count} annotations");
+                for (var index = 0; index < expected.Count; index++)
+                    Assert.True(written[index].StartsWith("<< " + expected[index], StringComparison.Ordinal), $"{name}: annotation {index + 1} is {written[index]}");
+                Assert.True(TestPdf.Count(string.Join("\n", chunks.Select(chunk => chunk.Body)), "/Rect [") == expected.Count, $"{name}: rectangles");
+
+                foreach (var choice in entry.GetProperty("selecting").EnumerateArray())
+                {
+                    int? preferred = choice.GetProperty("preferred").ValueKind == JsonValueKind.Number ? choice.GetProperty("preferred").GetInt32() : null;
+                    var selected = placement.Selecting(Pages(choice)!, preferred);
+                    Assert.True(Placement(choice.GetProperty("placement")).Equals(selected), $"{name}: selecting {string.Join(",", Pages(choice)!)}");
+                    Assert.Equal(Placement(choice.GetProperty("placement")).GetHashCode(), selected.GetHashCode());
+                }
+                foreach (var fit in entry.GetProperty("fitted").EnumerateArray())
+                {
+                    var count = fit.GetProperty("pageCount").GetInt32();
+                    Assert.True(Placement(fit.GetProperty("placement")).Equals(placement.BoundTo(source).Fitted(count)), $"{name}: fitted to {count}");
+                }
+            }
+            Assert.True(refusals >= 4);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+            CultureInfo.CurrentUICulture = previousUi;
+        }
+    }
+
     // The digits must not depend on the user's language: Romanian and Russian write a decimal comma.
     [Theory]
     [InlineData("")]
@@ -543,6 +855,56 @@ public sealed class PdfStampVectorTests
             CultureInfo.CurrentCulture = previous;
             CultureInfo.CurrentUICulture = previousUi;
         }
+    }
+
+    /// <summary>
+    /// The picture the stamp has by default is a line drawing: strokes of one ink and nothing filled, so the page
+    /// shows through it, with clear space inside its own box so no line is cut at the edge.
+    /// </summary>
+    [Fact]
+    public void The_coat_of_arms_is_lines_of_one_ink_with_clear_space_around()
+    {
+        var arms = SvgEmblem.FormFor(PdfStampEmblem.CoatOfArms)!;
+        double lineWidth = 0, thinnest = double.MaxValue;
+        double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+        var strokes = 0;
+        foreach (var line in arms.Content.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            switch (words[^1])
+            {
+                case "cm" or "q" or "Q" or "h" or "J" or "j":
+                    break;
+                case "w":
+                    Assert.Equal(["0", "0", "0", "RG"], words[..4]);
+                    lineWidth = double.Parse(words[4], CultureInfo.InvariantCulture);
+                    thinnest = Math.Min(thinnest, lineWidth);
+                    break;
+                case "m" or "l" or "c":
+                    var numbers = words[..^1].Select(word => double.Parse(word, CultureInfo.InvariantCulture)).ToArray();
+                    Assert.Equal(words[^1] == "c" ? 6 : 2, numbers.Length);
+                    for (var index = 0; index < numbers.Length; index += 2)
+                    {
+                        left = Math.Min(left, numbers[index] - lineWidth / 2);
+                        right = Math.Max(right, numbers[index] + lineWidth / 2);
+                        top = Math.Min(top, numbers[index + 1] - lineWidth / 2);
+                        bottom = Math.Max(bottom, numbers[index + 1] + lineWidth / 2);
+                    }
+                    break;
+                case "S":
+                    strokes++;
+                    break;
+                default:
+                    Assert.Fail($"the coat of arms may only draw lines: {line}");
+                    break;
+            }
+        }
+        Assert.True(strokes > 0);
+        // 8 units of the drawing on every side: about a point on the stamp, where the picture is 64 x 82 points.
+        Assert.True(Math.Min(left, top) >= 7.9, $"left {left} top {top}");
+        Assert.True(right <= arms.Width - 7.9, $"right {right} of {arms.Width}");
+        Assert.True(bottom <= arms.Height - 7.9, $"bottom {bottom} of {arms.Height}");
+        Assert.True(thinnest * Math.Min(64 / arms.Width, 82 / arms.Height) >= 0.3, "no hairlines at the stamp's own size");
     }
 
     private static string Drawn(string svg) => SvgEmblem.Convert(Encoding.UTF8.GetBytes(svg)).Content;

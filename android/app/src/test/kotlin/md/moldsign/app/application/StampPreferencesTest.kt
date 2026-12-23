@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampEmblem
 import md.moldsign.core.PdfStampPlacement
+import md.moldsign.core.decodeHex
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,6 +87,143 @@ class StampPreferencesTest {
         answer.join(30_000)
         assertEquals(PdfStampPlacement(emblem = PdfStampEmblem.None, showsAppName = false), offered)
         assertNull(offered?.reason)
+    }
+
+    /** [count] pages of 600 × 800 points (objects 10, 11, …); [mark] tells two files of one length apart. */
+    private fun pagesPdf(count: Int, mark: String): ByteArray {
+        val objects = listOf(1 to "<< /Type /Pages /Kids [${(0 until count).joinToString(" ") { "${10 + it} 0 R" }}] /Count $count /MediaBox [0 0 600 800] >>") +
+            (0 until count).map { 10 + it to "<< /Type /Page /Parent 1 0 R >>" } + (20 to "<< /Type /Catalog /Pages 1 0 R /Mark ($mark) >>")
+        val out = StringBuilder("%PDF-1.7\n")
+        val offsets = HashMap<Int, Int>()
+        for ((number, body) in objects) {
+            offsets[number] = out.length
+            out.append("$number 0 obj\n$body\nendobj\n")
+        }
+        val table = out.length
+        out.append("xref\n0 21\n0000000000 65535 f \n")
+        for (number in 1..20) out.append(offsets[number]?.let { String.format(java.util.Locale.ROOT, "%010d 00000 n \n", it) } ?: "0000000000 65535 f \n")
+        out.append("trailer\n<< /Size 21 /Root 20 0 R >>\nstartxref\n$table\n%%EOF\n")
+        return out.toString().toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /**
+     * A website's batch through the app's own pieces and the simulated card: the bridge asks the broker, the
+     * editor's answer puts the stamp top left on page 1 and bottom right on page 3, the next document that has the
+     * pages is signed with the same places without the editor, and a shorter one opens the editor again. One
+     * consent and PIN entry cover the batch; cancelling the editor cancels the request.
+     */
+    @Test fun aWebsiteBatchSignsEachPageAtItsOwnPlaceAndAsksAgainForAShorterDocument() {
+        val topLeft = md.moldsign.core.PdfStampRect(0.05, 0.05, 0.3, 0.1)
+        val bottomRight = md.moldsign.core.PdfStampRect(0.65, 0.85, 0.3, 0.1)
+        // The two places on a page of 600 × 800 points, as a signed file names them.
+        val topLeftRect = "30.00000 680.00000 210.00000 760.00000"
+        val bottomRightRect = "390.00000 40.00000 570.00000 120.00000"
+        val portal = "https://msign.gov.md"
+        val eid = md.moldsign.core.TestEidCard("TEST SEMNATAR")
+        val identity = md.moldsign.core.CertificateSummary.parse(eid.certificate)
+        val service = md.moldsign.core.CardSigningService(
+            md.moldsign.core.TransportProvider { eid.transport() },
+            kotlinx.coroutines.flow.MutableStateFlow(md.moldsign.core.ReaderState.NoReader),
+            // No timestamp server is asked: a token of the right shape is enough for the file.
+            pades = md.moldsign.core.PadesCmsSigner(object : md.moldsign.core.TrustServices {
+                override fun timestamp(messageImprint: ByteArray): ByteArray = "301206092A864886F70D010702A0053003020103".decodeHex()
+                override fun fetchCrl(url: String): ByteArray = throw UnsupportedOperationException()
+                override fun ocsp(certificateDer: ByteArray, issuerDer: ByteArray): ByteArray = throw UnsupportedOperationException()
+            }),
+            chainDer = md.moldsign.core.ChainCerts.chain,
+        )
+        val broker = StampBroker(app)
+        broker.enabled = true
+        var consents = 0
+        val routes = md.moldsign.core.SigningBridgeRoutes(service, { listOf(md.moldsign.core.BridgeCard("reader-1", identity)) },
+            md.moldsign.core.Consent { consents++; md.moldsign.core.ConsentResult.Pin(eid.pin.toCharArray()) }, pollTimeoutMs = 60_000,
+            previewPdfEnabled = { broker.enabled },
+            previewPdf = { document, certificate, origin -> broker.obtain(document, certificate, origin) })
+
+        // The person at the editor, as the screen drives its state: chosen pages, places of their own, Apply.
+        val shown = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val cancels = java.util.concurrent.atomic.AtomicBoolean(false)
+        val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        fun apply(pending: StampBroker.Pending): md.moldsign.core.PdfStampDecision {
+            val bytes = File(requireNotNull(pending.item.doc.uri.path)).readBytes()
+            val pages = requireNotNull(md.moldsign.core.PdfStampDocument.pageSizes(bytes)).size
+            shown += pages
+            if (cancels.get()) return md.moldsign.core.PdfStampDecision.Cancel
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            var state = md.moldsign.app.presentation.StampEditorState.start(pending.item.stamp, md.moldsign.core.PdfStampLanguage.RO) { error("a request brings its stamp") }
+                .loaded(pages, digest).select(md.moldsign.app.presentation.StampEditorState.Mode.ChosenPages)
+            // Pages 1 and 3 where there are three; on a shorter document pages 1 and 2.
+            val other = if (pages >= 3) 2 else 1
+            state = state.copy(pagesText = "1, ${other + 1}").withSamePlace(false)
+            state = state.viewing(other).editPlace(other) { bottomRight }.viewing(0).editPlace(0) { topLeft }
+            return md.moldsign.core.PdfStampDecision.Proceed(state.result())
+        }
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val person = Thread {
+            while (!finished.get()) {
+                val pending = broker.pending.value
+                if (pending == null) { Thread.sleep(2); continue }
+                pending.answer(try { apply(pending) } catch (error: Throwable) { failure.set(error); md.moldsign.core.PdfStampDecision.Cancel })
+                while (!finished.get() && broker.pending.value === pending) Thread.sleep(2)
+            }
+        }.apply { isDaemon = true; start() }
+
+        fun request(method: String, path: String, query: String?, body: String = "") =
+            md.moldsign.core.BridgeRequest(method, path, query, mapOf("host" to "localhost.cts.md:18443", "origin" to portal), body.toByteArray())
+        var session: String? = null
+        fun post(pdf: ByteArray): String {
+            val encoder = java.util.Base64.getEncoder()
+            val body = """{"data":"${encoder.encodeToString(pdf)}","contentType":"Pdf","certificate":{"certificateBase64":"${encoder.encodeToString(eid.certificate)}"}}"""
+            val created = routes.handle(request("POST", "/sign/data", session?.let { "use_pin_session=$it" }, body))
+            assertEquals(201, created.status)
+            return created.headers.first { it.first == "sessionId" }.second.also { if (session == null) session = it }
+        }
+        /** The stamps of the signed file: kind, page and rectangle of each annotation the signature added. */
+        fun sign(pdf: ByteArray): List<String> {
+            val result = routes.handle(request("GET", "/sign/data/PKCS11/${post(pdf)}/Any", "keep_pin_session=1"))
+            val text = String(result.body, Charsets.UTF_8)
+            assertEquals(text.take(300), 200, result.status)
+            val signed = java.util.Base64.getDecoder().decode(text.substringAfter("\"base64File\":\"").substringBefore('"'))
+            assertArrayEquals("the document itself is untouched", pdf, signed.copyOf(pdf.size))
+            val reports = md.moldsign.core.OfflineValidator().verifyPdf(signed)
+            assertEquals("one signature", 1, reports.size)
+            assertTrue(reports.single().integrityOk && reports.single().signatureOk)
+            val update = String(signed, pdf.size, signed.size - pdf.size, Charsets.ISO_8859_1)
+            assertEquals("one signature", 1, update.split("/ByteRange").size - 1)
+            return Regex("""/Subtype /(Widget|Stamp|Link) (?:/Parent \d+ 0 R )?/P (\d+) 0 R /Rect \[([^\]]*)]""").findAll(update)
+                .map { "${it.groupValues[1]} on page ${it.groupValues[2].toInt() - 9}: ${it.groupValues[3]}" }.toList()
+        }
+        try {
+            val pagesOneAndThree = listOf("Widget on page 1: $topLeftRect", "Stamp on page 3: $bottomRightRect", "Link on page 3: $bottomRightRect")
+            assertEquals(pagesOneAndThree, sign(pagesPdf(3, "first")))
+            assertEquals(listOf(3), shown.toList())
+            // Another document with the pages: the same places, no editor. Pages 2 and 4 show nothing.
+            assertEquals(pagesOneAndThree, sign(pagesPdf(4, "second")))
+            assertEquals(listOf(3), shown.toList())
+            // A document without page 3: the editor opens again, and its answer is what this document gets.
+            val pagesOneAndTwo = listOf("Widget on page 1: $topLeftRect", "Stamp on page 2: $bottomRightRect", "Link on page 2: $bottomRightRect")
+            assertEquals(pagesOneAndTwo, sign(pagesPdf(2, "third")))
+            assertEquals(listOf(3, 2), shown.toList())
+            // That answer is the batch's now, and fits the next document.
+            assertEquals(pagesOneAndTwo, sign(pagesPdf(3, "fourth")))
+            assertEquals(listOf(3, 2), shown.toList())
+            assertEquals("one consent and one PIN entry for the batch", 1, consents)
+            assertEquals("one signature for each document", 4, eid.signatures)
+
+            // Cancelling the editor cancels the request: nothing is signed without the stamp instead.
+            cancels.set(true)
+            val refused = routes.handle(request("GET", "/sign/data/PKCS11/${post(pagesPdf(1, "fifth"))}/Any", "keep_pin_session=1"))
+            assertEquals(400, refused.status)
+            assertEquals(listOf(3, 2, 1), shown.toList())
+            assertEquals(4, eid.signatures)
+            assertEquals(1, consents)
+            assertNull(failure.get())
+            assertNull("no request is left open", broker.pending.value)
+        } finally {
+            finished.set(true)
+            routes.close()
+            person.join(30_000)
+        }
     }
 
     @Test fun choicesSurviveANewStart() {

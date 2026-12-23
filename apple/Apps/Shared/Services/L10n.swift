@@ -291,6 +291,9 @@ enum L10n {
         case stamp_queue
         case stamp_browser
         case stamp_batch_hint
+        case stamp_same_place
+        case stamp_own_place_hint
+        case stamp_same_place_source
         case stamp_add
         case stamp_edit
         case stamp_options

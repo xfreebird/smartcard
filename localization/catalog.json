@@ -9943,6 +9943,105 @@
       }
     },
     {
+      "platform": "apple",
+      "key": "stamp_same_place",
+      "translations": {
+        "ro": "Același loc pe fiecare pagină",
+        "en": "Same place on every page",
+        "ru": "Одно место на всех страницах"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "stamp_same_place",
+      "translations": {
+        "ro": "Același loc pe fiecare pagină",
+        "en": "Same place on every page",
+        "ru": "Одно место на всех страницах"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "stamp_same_place",
+      "translations": {
+        "ro": "Același loc pe fiecare pagină",
+        "en": "Same place on every page",
+        "ru": "Одно место на всех страницах"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Stamp_SamePlace",
+      "translations": {
+        "ro": "Același loc pe fiecare pagină",
+        "en": "Same place on every page",
+        "ru": "Одно место на всех страницах"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "stamp_own_place_hint",
+      "translations": {
+        "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+        "en": "Move the stamp on each page. The other pages keep their place.",
+        "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "stamp_own_place_hint",
+      "translations": {
+        "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+        "en": "Move the stamp on each page. The other pages keep their place.",
+        "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "stamp_own_place_hint",
+      "translations": {
+        "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+        "en": "Move the stamp on each page. The other pages keep their place.",
+        "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Stamp_OwnPlaceHint",
+      "translations": {
+        "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+        "en": "Move the stamp on each page. The other pages keep their place.",
+        "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "stamp_same_place_source",
+      "translations": {
+        "ro": "Pornește pentru a folosi locul ștampilei de pe pagina %lld.",
+        "en": "Turn this on to use the place the stamp has on page %lld.",
+        "ru": "Включите, чтобы использовать место штампа со страницы %lld."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "stamp_same_place_source",
+      "translations": {
+        "ro": "Pornește pentru a folosi locul ștampilei de pe pagina %1$d.",
+        "en": "Turn this on to use the place the stamp has on page %1$d.",
+        "ru": "Включите, чтобы использовать место штампа со страницы %1$d."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Stamp_SamePlaceSource",
+      "translations": {
+        "ro": "Pornește pentru a folosi locul ștampilei de pe pagina {0}.",
+        "en": "Turn this on to use the place the stamp has on page {0}.",
+        "ru": "Включите, чтобы использовать место штампа со страницы {0}."
+      }
+    },
+    {
       "platform": "windows",
       "key": "Stamp_Browser",
       "translations": {

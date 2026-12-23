@@ -256,6 +256,8 @@ eSemnBun</string>
   <string name="stamp_queue">Apply to all queued PDFs</string>
   <string name="stamp_browser">Visible stamps for website signing</string>
   <string name="stamp_batch_hint">Optional. Choose a position once per batch; reuse it for the remaining PDFs.</string>
+  <string name="stamp_same_place">Same place on every page</string>
+  <string name="stamp_own_place_hint">Move the stamp on each page. The other pages keep their place.</string>
   <string name="stamp_add">Add stamp…</string>
   <string name="stamp_edit">Edit stamp…</string>
   <string name="stamp_options">Stamp options</string>

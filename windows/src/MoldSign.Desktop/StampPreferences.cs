@@ -194,14 +194,187 @@ public sealed record StampPageSelection(StampScope Scope = StampScope.SelectedPa
 
     /// <summary>
     /// The placement to sign with, or null when the list cannot be used. With a list the signature field stays on
-    /// the page being edited when the list names it, else it goes to the first page of the list.
+    /// the page being edited when the list names it, else it goes to the first page of the list. Pages keep the
+    /// places of their own; a page that no longer shows the stamp loses its place, and a stamp on one page has one
+    /// place, that page's.
     /// </summary>
     public PdfStampPlacement? Apply(PdfStampPlacement placement, int pageCount)
     {
         ArgumentNullException.ThrowIfNull(placement);
         var single = placement with { AllPages = Scope == StampScope.AllPages, OtherPages = null };
-        if (Scope != StampScope.ChosenPages) return single;
-        return ChosenPages(pageCount) is { } pages ? single.Selecting(pages, placement.Page) : null;
+        return Scope switch
+        {
+            StampScope.AllPages => single,
+            StampScope.ChosenPages => ChosenPages(pageCount) is { } pages ? single.Selecting(pages, placement.Page) : null,
+            _ => single.SharingPlaceOf(placement.Page),
+        };
+    }
+}
+
+/// <summary>
+/// What the stamp editor does to a placement while a person works on it (spec/pdf/visible-signature.md, "A place of
+/// its own on each page"): which pages show the stamp, where it stands on each of them, and what Apply hands over.
+/// The window draws and reports clicks, drags and keys; the decisions are here, so they are tested without a window.
+/// </summary>
+public sealed class StampEditorModel
+{
+    /// <summary>How far one press of an arrow key on a corner handle resizes the stamp, as a fraction of the page's width.</summary>
+    public const double KeyStep = .02;
+
+    /// <summary>
+    /// Opens <paramref name="placement"/>. "Same place on every page" is on for a stamp whose pages have no places of
+    /// their own, and off for one that has them.
+    /// </summary>
+    public StampEditorModel(PdfStampPlacement placement)
+    {
+        ArgumentNullException.ThrowIfNull(placement);
+        Placement = placement;
+        Selection = StampPageSelection.From(placement);
+        SamePlace = placement.PagePlaces is not { Count: > 0 };
+    }
+
+    /// <summary>The stamp as edited so far. Its <c>Page</c> is the page being worked on.</summary>
+    public PdfStampPlacement Placement { get; private set; }
+
+    /// <summary>The pages that show the stamp, as the scope controls say it.</summary>
+    public StampPageSelection Selection { get; private set; }
+
+    /// <summary>The pages of the document; 0 until it is read.</summary>
+    public int PageCount { get; set; }
+
+    /// <summary>
+    /// "Same place on every page". Off: a move, a resize or a click changes the page being worked on and no other.
+    /// </summary>
+    public bool SamePlace { get; private set; }
+
+    /// <summary>The switch is shown while the stamp is on more than one page: only then it has something to decide.</summary>
+    public bool OffersSamePlace => Selection.Scope switch
+    {
+        StampScope.AllPages => PageCount > 1,
+        StampScope.ChosenPages => Selection.ChosenPages(PageCount) is { Count: > 1 },
+        _ => false,
+    };
+
+    /// <summary>Each page is moved on its own now: the editor says so under the switch.</summary>
+    public bool ShowsOwnPlaceHint => OffersSamePlace && !SamePlace;
+
+    /// <summary>False while "Chosen pages" has a text that cannot be used.</summary>
+    public bool IsValid => Selection.IsValid(PageCount);
+
+    /// <summary>Whether <paramref name="page"/> shows the stamp.</summary>
+    public bool Shows(int page) => Selection.Shows(page, Placement.Page, PageCount);
+
+    /// <summary>Where the stamp is drawn on <paramref name="page"/>: its own place, or the shared one.</summary>
+    public PdfStampRect PlaceOn(int page) => Placement.PlaceOn(page);
+
+    /// <summary>
+    /// The page whose place every page takes when the switch is turned on, zero-based: the page being worked on, or
+    /// the first page of the list when that one shows no stamp. The editor names it under the switch, because the
+    /// page worked on last can be out of sight.
+    /// </summary>
+    public int SharedPlaceSource
+    {
+        get
+        {
+            var page = Placement.Page;
+            if (!Shows(page) && Selection.Scope == StampScope.ChosenPages && Selection.ChosenPages(PageCount) is { Count: > 0 } pages) page = pages[0];
+            return page;
+        }
+    }
+
+    /// <summary>
+    /// Another scope: one page, all pages, or a list. A stamp put on one page has one place, the one it has on that
+    /// page, with its size; pages chosen again afterwards share it until the switch says otherwise. This is a choice
+    /// the person makes, unlike a list that names one page while it is being typed.
+    /// </summary>
+    public void Choose(StampScope scope)
+    {
+        Selection = Selection.Choosing(scope, Placement.Page, PageCount);
+        if (scope != StampScope.SelectedPage) return;
+        Placement = Placement.SharingPlaceOf(Placement.Page);
+        SamePlace = true;
+    }
+
+    /// <summary>The list of pages as typed.</summary>
+    public void TypePages(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Selection = Selection with { PagesText = text };
+    }
+
+    /// <summary>
+    /// <paramref name="page"/> becomes the page being worked on: it carries the signature field, and a list of pages
+    /// that does not name it gains it.
+    /// </summary>
+    public void WorkOn(int page)
+    {
+        Placement = Placement with { Page = page };
+        Selection = Selection.Focusing(page, PageCount);
+    }
+
+    /// <summary>
+    /// A click or a drag on <paramref name="page"/>: the middle of the stamp goes to (<paramref name="x"/>,
+    /// <paramref name="y"/>), fractions of the page from its top-left, and the stamp stays inside the page.
+    /// </summary>
+    public void MoveTo(int page, double x, double y)
+    {
+        // One page shows the stamp: a click elsewhere takes that stamp along, with the size it has.
+        var held = Selection.Scope == StampScope.SelectedPage ? PlaceOn(Placement.Page) : PlaceOn(page);
+        Put(held.Moved(x - held.Width / 2, y - held.Height / 2), page);
+    }
+
+    /// <summary>
+    /// A corner handle of the stamp on <paramref name="page"/> dragged by (<paramref name="dx"/>, <paramref name="dy"/>)
+    /// since the drag began, <paramref name="from"/> being the place the stamp had then.
+    /// </summary>
+    public void Resize(int page, PdfStampRect from, int corner, double dx, double dy) => Put(from.Resized(corner, dx, dy), page);
+
+    /// <summary>
+    /// An arrow key on a corner handle of the stamp on <paramref name="page"/>: one step larger or smaller.
+    /// With one place for every page the field stays on the page it is on, as it always did; with places of their
+    /// own the handle's page is the one worked on, and the only one resized.
+    /// </summary>
+    public void ResizeByKey(int page, int corner, bool larger)
+    {
+        var dx = (larger ? KeyStep : -KeyStep) * (corner % 2 == 1 ? 1 : -1);
+        if (SamePlace) Placement = Placement.Resized(corner, dx, 0);
+        else Put(PlaceOn(page).Resized(corner, dx, 0), page);
+    }
+
+    /// <summary>
+    /// The switch. On: every page takes the place of the page being worked on (the first page that shows the stamp
+    /// when that one does not). Off: the pages stay where they are until one of them is moved.
+    /// </summary>
+    public void SetSamePlace(bool same)
+    {
+        if (same) Placement = Placement.SharingPlaceOf(SharedPlaceSource);
+        SamePlace = same;
+    }
+
+    /// <summary>The reason on the stamp; null leaves it to the signing call.</summary>
+    public void SetReason(PdfSignatureReason? reason) => Placement = Placement with { Reason = reason };
+
+    /// <summary>The picture on the stamp.</summary>
+    public void SetEmblem(PdfStampEmblem emblem)
+    {
+        ArgumentNullException.ThrowIfNull(emblem);
+        Placement = Placement with { Emblem = emblem };
+    }
+
+    /// <summary>The line that names the app.</summary>
+    public void SetShowsAppName(bool shows) => Placement = Placement with { ShowsAppName = shows };
+
+    /// <summary>The stamp is made on these bytes and signs no other document.</summary>
+    public void BindTo(byte[] document) => Placement = Placement.BoundTo(document);
+
+    /// <summary>What Apply hands over: the stamp on its pages, each where it stands; null while the list cannot be used.</summary>
+    public PdfStampPlacement? Apply() => Selection.Apply(Placement, PageCount);
+
+    // The stamp of a page put somewhere: that page alone when pages have places of their own, else every page.
+    private void Put(PdfStampRect place, int page)
+    {
+        WorkOn(page);
+        Placement = SamePlace ? Placement with { Place = place } : Placement.Placing(place, page);
     }
 }
 

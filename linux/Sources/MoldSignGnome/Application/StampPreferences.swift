@@ -130,18 +130,23 @@ struct StampPageChoice: Equatable {
     }
 
     /// The placement to save. `placement.page` stays the field's page when it is among the chosen ones.
+    /// Pages keep the places they were given; a page that is not chosen loses its own, and a stamp on one
+    /// page has one place, the one it has there.
     func applied(to placement: PDFStampPlacement) -> PDFStampPlacement {
         var stamp = placement
         stamp.allPages = scope == .allPages
         stamp.otherPages = []
         if scope == .chosenPages, let pages = chosenPages {
             stamp = stamp.selecting(pages: pages, preferred: placement.page)
+        } else if scope == .onePage {
+            stamp = stamp.sharingPlace(of: stamp.page)
         }
         return stamp
     }
 
     /// A stamp made on one document, for another one with `pageCount` pages ("Apply to all queued PDFs").
-    /// The rule is the core's, shared with the other apps (spec/pdf/visible-signature.md).
+    /// The rule is the core's, shared with the other apps (spec/pdf/visible-signature.md): the pages the other
+    /// document has keep their places.
     static func fitted(_ stamp: PDFStampPlacement, pageCount: Int) -> PDFStampPlacement {
         stamp.fitted(pageCount: pageCount)
     }
@@ -163,5 +168,143 @@ struct StampPageChoice: Equatable {
             return localized(.file_stamp_pages, PDFStampPages.text(stamp.stampedPages(pageCount: 0)))
         }
         return "\(L10n.text(.file_stamp_page)) \(stamp.page + 1)"
+    }
+}
+
+/// The stamp while a person works on it in the editor: the placement, the pages that show it, and whether
+/// those pages share one place. What a press, a drag, a key, the switch and the choice of pages do to the
+/// placement is decided here, in fractions of the page; the editor's window only measures and draws.
+struct StampEditing {
+    var placement: PDFStampPlacement
+    var pages: StampPageChoice
+    /// "Same place on every page". Off: what is moved, resized or clicked is the stamp of that page alone,
+    /// and a page that was never touched stays at the shared place.
+    private(set) var samePlace: Bool
+    /// The stamp the pointer holds: its page, the corner held (nil: the stamp's body) and where it stood then.
+    private var grip: Grip?
+
+    private struct Grip {
+        let page: Int
+        let corner: Int?
+        let start: PDFStampRect
+    }
+
+    /// A stamp opens with one place for every page, unless it was saved with places of single pages.
+    init(placement: PDFStampPlacement, pageCount: Int) {
+        self.placement = placement
+        pages = StampPageChoice(placement: placement, pageCount: pageCount)
+        samePlace = placement.pagePlaces.isEmpty
+        // On one page a stamp has one place, whatever was kept for other pages. A list that cannot be read
+        // (a page this document does not have) is left alone until it is put right.
+        if pages.isValid, !offersOwnPlaces { shareOnePlace() }
+    }
+
+    /// The stamp is on more than one page: only then can its pages stand at different places, and only then
+    /// is the switch shown.
+    var offersOwnPlaces: Bool {
+        switch pages.scope {
+        case .onePage: return false
+        case .allPages: return pages.pageCount > 1
+        case .chosenPages: return (pages.chosenPages?.count ?? 0) > 1
+        }
+    }
+
+    /// The switch is shown and off: the editor says that each page is moved by itself.
+    var showsOwnPlaces: Bool { offersOwnPlaces && !samePlace }
+
+    /// Page `index` shows the stamp.
+    func shows(_ index: Int) -> Bool { pages.shows(index, primary: placement.page) }
+
+    /// Where the stamp stands on page `index`, as that page's preview draws it.
+    func place(on index: Int) -> PDFStampRect { placement.place(on: index) }
+
+    /// The page whose place every page takes when they share one again: the page worked on last, or the
+    /// first page of the list when that one is not in it.
+    var pageWorkedOn: Int {
+        if shows(placement.page) { return placement.page }
+        return pages.chosenPages?.first ?? placement.page
+    }
+
+    /// The switch "Same place on every page". On: every page takes the place of the page worked on.
+    /// Off: nothing moves, and from now on each page is moved by itself.
+    mutating func setSamePlace(_ on: Bool) {
+        guard on != samePlace else { return }
+        if on { shareOnePlace() } else { samePlace = false }
+    }
+
+    /// Another choice in "Pages". A stamp put on one page has one place, the one it has there; pages chosen
+    /// again afterwards share it until the switch says otherwise.
+    mutating func select(_ scope: StampPageChoice.Scope) {
+        pages.select(scope, primary: placement.page)
+        if scope == .onePage { shareOnePlace() }
+    }
+
+    /// The pointer went down on the preview of page `index` at (`u`, `v`), fractions of the page. A corner of
+    /// the stamp within `reachU` and `reachV` is held, else the stamp's body. That page is the one worked on
+    /// from now: it carries the signature and, with a list of pages, joins the list. A press beside the
+    /// stamp brings the stamp there, centred on the pointer.
+    mutating func press(page index: Int, u: Double, v: Double, reachU: Double, reachV: Double) {
+        placement.page = index
+        pages.focus(index)
+        var rect = place(on: index)
+        let held = rect
+        // Corner order: top-left, top-right, bottom-left, bottom-right.
+        let corner = (0..<4).first { candidate in
+            let cornerU = held.x + (candidate % 2 == 1 ? held.width : 0)
+            let cornerV = held.y + (candidate >= 2 ? held.height : 0)
+            return abs(u - cornerU) <= reachU && abs(v - cornerV) <= reachV
+        }
+        if corner == nil {
+            let beside = u < rect.x || u > rect.x + rect.width || v < rect.y || v > rect.y + rect.height
+            if beside { rect = rect.moved(toX: u - rect.width / 2, y: v - rect.height / 2) }
+        }
+        put(rect, on: index)
+        grip = Grip(page: index, corner: corner, start: rect)
+    }
+
+    /// The pointer moved by (`du`, `dv`), fractions of the page, since it went down on page `index`: the
+    /// stamp follows, or the corner that is held does.
+    mutating func drag(page index: Int, du: Double, dv: Double) {
+        guard let grip, grip.page == index else { return }
+        let rect: PDFStampRect
+        if let corner = grip.corner {
+            rect = grip.start.resized(corner: corner, dx: du, dy: dv)
+        } else {
+            rect = grip.start.moved(toX: grip.start.x + du, y: grip.start.y + dv)
+        }
+        put(rect, on: index)
+    }
+
+    /// "+" and "−" on the preview of page `index`: the stamp grows or shrinks from its bottom-right corner
+    /// by `delta` of the page's width. With one place for every page any preview resizes it. With places of
+    /// their own the page must show the stamp: its stamp alone changes, and it is the page worked on.
+    /// False when there was nothing to resize.
+    mutating func resize(page index: Int, by delta: Double) -> Bool {
+        guard !samePlace else {
+            placement = placement.resized(corner: 3, dx: delta, dy: 0)
+            return true
+        }
+        guard shows(index) else { return false }
+        placement.page = index
+        put(place(on: index).resized(corner: 3, dx: delta, dy: 0), on: index)
+        return true
+    }
+
+    /// The placement to save: the chosen pages, each at its place.
+    var saved: PDFStampPlacement { pages.applied(to: placement) }
+
+    /// Puts the stamp of page `index` at `rect`: every page's while they share one place, else that page's
+    /// alone. A stamp that did not move gets no place of its own.
+    private mutating func put(_ rect: PDFStampRect, on index: Int) {
+        if samePlace {
+            placement.place = rect
+        } else if rect != placement.place(on: index) {
+            placement = placement.placing(rect, on: index)
+        }
+    }
+
+    private mutating func shareOnePlace() {
+        placement = placement.sharingPlace(of: pageWorkedOn)
+        samePlace = true
     }
 }

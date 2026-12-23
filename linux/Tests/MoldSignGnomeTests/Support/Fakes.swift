@@ -99,11 +99,14 @@ final class FakeSigner: DocumentSigning {
     private(set) var signed: [(file: String, pin: String, reader: String)] = []
     /// The reason each document was given, in the order they were signed.
     private(set) var reasons: [PDFSignatureReason] = []
+    /// The stamp each document was signed with, by file name.
+    private(set) var placements: [String: PDFStampPlacement] = [:]
     private let lock = NSLock()
 
     func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
-        lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); reasons.append(item.reason); lock.unlock()
+        lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); reasons.append(item.reason)
+        placements[item.url.lastPathComponent] = item.stamp; lock.unlock()
         progress(.signing)
         progress(.timestamping)
         if let failure = failures[item.url.lastPathComponent] { throw failure }

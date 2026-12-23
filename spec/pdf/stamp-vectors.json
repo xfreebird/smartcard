@@ -1,10 +1,10 @@
 {
   "about" : "Shared by the Swift, Kotlin and C# cores. emblems: an SVG and the PDF drawing operators it must become (or error). Record again from Swift with MSIGN_RECORD_VECTORS=1 swift test --filter PDFStampVectorTests.",
   "coatOfArms" : {
-    "height" : "600.678589",
-    "length" : 59504,
-    "sha256" : "c12e46d525887a5ad5296f920e49d9f59471e2a8e23c1e098a56b250b189d41b",
-    "width" : "477"
+    "height" : "606",
+    "length" : 34593,
+    "sha256" : "6ec5928d66eee66ce67b90fac03aff5aeb373a091750fd35dd4672b0922fb1e8",
+    "width" : "492"
   },
   "emblems" : [
     {
@@ -390,6 +390,1118 @@
       "text" : "4"
     }
   ],
+  "placements" : {
+    "about" : "Five pages (box, rotation) and placements with places of their own (spec/pdf/visible-signature.md). stamped: the pages that show the stamp, the field first. rects: the /Rect of the stamp on each. selecting and fitted: the placement each call returns. refused: writing the stamp fails. Computed by a script outside the cores, not recorded from one of them.",
+    "cases" : [
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "the same place on five pages of different sizes and rotations",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            1,
+            2,
+            3,
+            4
+          ],
+          "page" : 0,
+          "places" : [
+
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "150.00000 320.00000 330.00000 400.00000"
+          },
+          {
+            "page" : 1,
+            "rect" : "270.00000 205.00000 320.00000 415.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "180.00000 200.00000 300.00000 240.00000"
+          },
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 4,
+            "rect" : "160.00000 340.00000 340.00000 420.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              3,
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 3,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 3
+          },
+          {
+            "pages" : [
+              2
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 2,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          }
+        ],
+        "stamped" : [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          }
+        ],
+        "name" : "pages 1 and 3, top left and bottom right, page 2 without a stamp",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 0,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "30.00000 680.00000 210.00000 760.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "20.00000 340.00000 140.00000 380.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              0
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              2,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                4
+              ],
+              "page" : 2,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 2
+          },
+          {
+            "pages" : [
+              1,
+              3
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                3
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              2,
+              3
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                0,
+                3
+              ],
+              "page" : 2,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 2
+          }
+        ],
+        "stamped" : [
+          0,
+          2
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 4,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 3,
+              "places" : [
+                {
+                  "height" : 0.25,
+                  "page" : 1,
+                  "width" : 0.5,
+                  "x" : 0.1,
+                  "y" : 0.2
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.25,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "the field on a turned page at the shared place, one other page moved",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            1
+          ],
+          "page" : 3,
+          "places" : [
+            {
+              "height" : 0.25,
+              "page" : 1,
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 1,
+            "rect" : "120.00000 100.00000 245.00000 450.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.25,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            },
+            "preferred" : 3
+          }
+        ],
+        "stamped" : [
+          3,
+          1
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 9,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                },
+                {
+                  "height" : 0.2,
+                  "page" : 7,
+                  "width" : 0.2,
+                  "x" : 0.1,
+                  "y" : 0.1
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "all pages, the first and the last moved, a place for a page the document does not have",
+        "placement" : {
+          "allPages" : true,
+          "height" : 0.1,
+          "otherPages" : [
+
+          ],
+          "page" : 1,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 0,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 4,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            },
+            {
+              "height" : 0.2,
+              "page" : 7,
+              "width" : 0.2,
+              "x" : 0.1,
+              "y" : 0.1
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 1,
+            "rect" : "270.00000 205.00000 320.00000 415.00000"
+          },
+          {
+            "page" : 0,
+            "rect" : "30.00000 680.00000 210.00000 760.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "180.00000 200.00000 300.00000 240.00000"
+          },
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 4,
+            "rect" : "400.00000 60.00000 580.00000 140.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                0
+              ],
+              "page" : 4,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 4
+          }
+        ],
+        "stamped" : [
+          1,
+          0,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 4,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          }
+        ],
+        "name" : "one page that kept a place of its own",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+
+          ],
+          "page" : 4,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 4,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 4,
+            "rect" : "400.00000 60.00000 580.00000 140.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 4,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                4
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          }
+        ],
+        "stamped" : [
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "a place for a page that shows no stamp is not used",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 1,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "150.00000 320.00000 330.00000 400.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "20.00000 340.00000 140.00000 380.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              0,
+              2
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 0
+          }
+        ],
+        "stamped" : [
+          0,
+          2
+        ]
+      },
+      {
+        "name" : "a place that leaves the page",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.8,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place without a size",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.0,
+              "x" : 0.2,
+              "y" : 0.2
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place that does not fit, on a page that shows no stamp",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 1,
+              "width" : 0.3,
+              "x" : 0.2,
+              "y" : 0.95
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place for a page before the first",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : -1,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      }
+    ],
+    "pages" : [
+      {
+        "box" : [
+          0,
+          0,
+          600,
+          800
+        ],
+        "rotate" : 0
+      },
+      {
+        "box" : [
+          20,
+          30,
+          520,
+          730
+        ],
+        "rotate" : 90
+      },
+      {
+        "box" : [
+          0,
+          0,
+          400,
+          400
+        ],
+        "rotate" : 180
+      },
+      {
+        "box" : [
+          0,
+          0,
+          800,
+          600
+        ],
+        "rotate" : 270
+      },
+      {
+        "box" : [
+          10,
+          20,
+          610,
+          820
+        ],
+        "rotate" : 0
+      }
+    ]
+  },
   "reasons" : [
     {
       "language" : "ro",

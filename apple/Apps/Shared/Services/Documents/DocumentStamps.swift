@@ -35,6 +35,62 @@ enum DocumentBatchStamp {
     }
 }
 
+/// What the stamp editor does to a placement while a person works on it: where the stamp stands on each page
+/// and what Save hands over. The view draws and reports gestures; the decisions are here.
+struct StampEditing: Equatable {
+    var placement: PDFStampPlacement
+    /// Each page has a place of its own: a move changes the page worked on and no other.
+    /// Off, the pages have no places of their own.
+    private(set) var ownPlaces: Bool
+
+    init(_ placement: PDFStampPlacement = PDFStampPlacement()) {
+        self.placement = placement
+        ownPlaces = !placement.pagePlaces.isEmpty
+    }
+
+    /// Where the stamp is drawn on `page`.
+    func place(on page: Int) -> PDFStampRect { placement.place(on: page) }
+
+    /// Puts the stamp of `page` at `rect`: that page alone when pages have their own places, else every page.
+    mutating func set(_ rect: PDFStampRect, on page: Int) {
+        if ownPlaces { placement = placement.placing(rect, on: page) } else { placement.place = rect }
+    }
+
+    /// "Same place on every page". Turned on, every page takes the place of the page in view; turned off,
+    /// the pages stay where they are until one is moved.
+    mutating func setSamePlace(_ same: Bool, pageInView: Int) {
+        ownPlaces = !same
+        if same { placement = placement.sharingPlace(of: pageInView) }
+    }
+
+    /// The stamp goes on one page: it has one place, the one it has on that page, and pages chosen again
+    /// afterwards share it until the switch says otherwise.
+    mutating func keepOnePage() { setSamePlace(true, pageInView: placement.page) }
+
+    /// The page whose place every page takes when they share one again: the page worked on, or the first
+    /// page of the list when that one is not in it. `listed`: as for `stampsSeveralPages`. The Mac editor
+    /// names this page under the switch, because the page worked on last can be out of sight.
+    func pageWorkedOn(listed: [Int]?) -> Int {
+        guard !placement.allPages, let listed, !listed.contains(placement.page) else { return placement.page }
+        return listed.first ?? placement.page
+    }
+
+    /// Whether the stamp is on more than one page, so that the switch has something to decide.
+    /// `listed`: the pages of the list, nil when the stamp is on one page or on all of them.
+    func stampsSeveralPages(listed: [Int]?, pageCount: Int) -> Bool {
+        if placement.allPages { return pageCount > 1 }
+        return Set(listed ?? []).count > 1
+    }
+
+    /// What Save hands over: the pages of the list, the one page, or all pages, each where it stands.
+    func saved(listed: [Int]?) -> PDFStampPlacement {
+        var stamp = placement
+        stamp.otherPages = []
+        if stamp.allPages { return stamp }
+        return stamp.selecting(pages: listed ?? [stamp.page], preferred: stamp.page)
+    }
+}
+
 /// The last choices for the signature's reason and the stamp's look, in a preferences store. Preferences, not
 /// secrets. The app reads and writes them through `StampPreferences`, which gives this its own store.
 struct StampLookStore {

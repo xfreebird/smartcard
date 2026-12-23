@@ -50,8 +50,10 @@ enum StampArtwork {
 private final class StampState {
     let document: OpaquePointer
     let pageCount: Int
-    var placement: PDFStampPlacement
-    var pages: StampPageChoice
+    /// The placement, its pages and what every gesture does to them (`StampEditing` has no GTK in it).
+    var editing: StampEditing
+    var placement: PDFStampPlacement { get { editing.placement } set { editing.placement = newValue } }
+    var pages: StampPageChoice { get { editing.pages } set { editing.pages = newValue } }
     var enabled = true
     /// Redraws the editor. Nil once the window is gone.
     var changed: (() -> Void)?
@@ -72,8 +74,7 @@ private final class StampState {
         var start = PDFStampPlacement()
         if let existing = item.stamp { start = existing } else { look.apply(to: &start) }
         start.language = PDFStampLanguage(localeIdentifier: L10n.language ?? Locale.current.identifier)
-        placement = start.bound(to: data)
-        pages = StampPageChoice(placement: start, pageCount: pageCount)
+        editing = StampEditing(placement: start.bound(to: data), pageCount: pageCount)
     }
 
     deinit {
@@ -121,12 +122,9 @@ private final class StampPreview {
     let state: StampState
     let index: Int
     var document: OpaquePointer { state.document }
-    var placement: PDFStampPlacement { get { state.placement } set { state.placement = newValue } }
     var enabled: Bool { state.enabled }
     /// This page shows the stamp.
-    var shown: Bool { state.enabled && state.pages.shows(index, primary: state.placement.page) }
-    var dragStart: PDFStampPlacement?
-    var dragCorner: Int?
+    var shown: Bool { state.enabled && state.editing.shows(index) }
     var origin = (0.0, 0.0)
     var size = (1.0, 1.0)
     init(state: StampState, index: Int) {
@@ -157,7 +155,8 @@ private final class StampPreview {
             cairo_set_source_rgb(context, 1, 1, 1); cairo_rectangle(context, 0, 0, w, h); cairo_fill(context)
             poppler_page_render(page, context)
             if preview.shown {
-                let p = preview.placement
+                // Where the stamp stands on this page: the shared place, or the page's own.
+                let p = preview.state.editing.place(on: preview.index)
                 if let artwork = preview.state.artwork {
                     cairo_save(context)
                     cairo_translate(context, w*p.x, h*p.y)
@@ -182,32 +181,16 @@ private final class StampPreview {
         let drag = gtk_gesture_drag_new()!
         onDragCoordinates(drag, "drag-begin") { [weak self] x, y in
             guard let self, self.enabled else { return }
+            // The pointer in fractions of the page, as the placement counts; a corner is caught within 14 pixels.
             // The page being worked on carries the signature. With a list of pages it joins the list.
-            self.placement.page = self.index
-            self.state.pages.focus(self.index)
-            self.dragCorner = (0..<4).first { corner in
-                let cx = self.origin.0 + self.size.0 * (self.placement.x + (corner % 2 == 1 ? self.placement.width : 0))
-                let cy = self.origin.1 + self.size.1 * (self.placement.y + (corner >= 2 ? self.placement.height : 0))
-                return abs(x-cx) <= 14 && abs(y-cy) <= 14
-            }
-            if self.dragCorner == nil {
-                let u = (x-self.origin.0)/self.size.0, v = (y-self.origin.1)/self.size.1
-                if u < self.placement.x || u > self.placement.x+self.placement.width || v < self.placement.y || v > self.placement.y+self.placement.height {
-                    self.placement.x = min(max(0,u-self.placement.width/2),1-self.placement.width)
-                    self.placement.y = min(max(0,v-self.placement.height/2),1-self.placement.height)
-                }
-            }
-            self.dragStart = self.placement
+            let u = (x - self.origin.0) / self.size.0
+            let v = (y - self.origin.1) / self.size.1
+            self.state.editing.press(page: self.index, u: u, v: v, reachU: 14 / self.size.0, reachV: 14 / self.size.1)
             gtk_widget_grab_focus(self.area); self.state.changed?()
         }
         onDragCoordinates(drag, "drag-update") { [weak self] dx, dy in
-            guard let self, self.enabled, let start = self.dragStart else { return }
-            if let corner = self.dragCorner {
-                self.placement = start.resized(corner: corner, dx: dx/self.size.0, dy: dy/self.size.1)
-            } else {
-                self.placement.x = min(max(0,start.x+dx/self.size.0),1-start.width)
-                self.placement.y = min(max(0,start.y+dy/self.size.1),1-start.height)
-            }
+            guard let self, self.enabled else { return }
+            self.state.editing.drag(page: self.index, du: dx / self.size.0, dv: dy / self.size.1)
             self.state.changed?()
         }
         gtk_widget_add_controller(area, drag)
@@ -216,7 +199,7 @@ private final class StampPreview {
         let keys = gtk_event_controller_key_new()!
         onKeyPressed(keys) { [weak self] key, _ in
             guard let self, self.enabled, key == 43 || key == 45 else { return false }
-            self.placement = self.placement.resized(corner: 3, dx: key == 43 ? 0.02 : -0.02, dy: 0)
+            guard self.state.editing.resize(page: self.index, by: key == 43 ? 0.02 : -0.02) else { return false }
             self.state.changed?(); return true
         }
         gtk_widget_add_controller(area, keys)
@@ -288,9 +271,18 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         adw_preferences_row_set_title(pagesField.cast(), escapeMarkup(L10n.text(.stamp_pages_field)))
         gtk_editable_set_text(pagesField.opaque, state.pages.text)
         gtk_list_box_append(scopeRows.opaque, pagesField)
+        // Shown while the stamp is on more than one page. Off: each page's stamp is moved by itself.
+        let samePlace = switchRow(L10n.text(.stamp_same_place), active: state.editing.samePlace)
+        gtk_list_box_append(scopeRows.opaque, samePlace)
         if applyQueue != nil { gtk_list_box_append(scopeRows.opaque, queue) }
         let pagesNote = label(L10n.text(.stamp_pages_hint), classes: ["caption"], wrap: true)
         append(options, pagesNote)
+        let placeNote = label(L10n.text(.stamp_own_place_hint), classes: ["caption", "dim-label"], wrap: true)
+        append(options, placeNote)
+        // Every page is in the window's scroll, and the page worked on last can be out of sight: the editor says
+        // whose place the switch will give to every page before it is turned on.
+        let sourceNote = label("", classes: ["caption", "dim-label"], wrap: true)
+        append(options, sourceNote)
 
         // The look, the same on every page: reason, picture, the app's line.
         let lookRows = boxedList(); append(options, lookRows)
@@ -328,7 +320,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             answered = true
             var value: PDFStampPlacement?
             if state.enabled {
-                let stamp = state.pages.applied(to: state.placement)
+                let stamp = state.editing.saved
                 memory.remember(stamp)
                 value = stamp
             }
@@ -351,7 +343,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         if case .svg(let own) = state.placement.emblem { lastPicture = own }
         func update() {
             let enabled = state.enabled
-            for row in [scope, pagesField, picture, chooseRow, appLine] { setSensitive(row, enabled) }
+            for row in [scope, pagesField, samePlace, picture, chooseRow, appLine] { setSensitive(row, enabled) }
             reason.setSensitive(enabled)
             let listing = state.pages.scope == .chosenPages
             let unreadable = enabled && listing && !state.pages.isValid
@@ -366,6 +358,16 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
                 gtk_editable_set_text(pagesField.opaque, state.pages.text)
                 syncing = false
             }
+            // The switch says how the pages stand, also after "Selected page" gave the stamp one place again.
+            setVisible(samePlace, state.editing.offersOwnPlaces)
+            if (adw_switch_row_get_active(samePlace.opaque) != 0) != state.editing.samePlace {
+                syncing = true
+                adw_switch_row_set_active(samePlace.opaque, state.editing.samePlace ? 1 : 0)
+                syncing = false
+            }
+            setVisible(placeNote, enabled && state.editing.showsOwnPlaces)
+            setLabel(sourceNote, localized(.stamp_same_place_source, String(state.editing.pageWorkedOn + 1)))
+            setVisible(sourceNote, enabled && state.editing.showsOwnPlaces)
             var ownPicture = false
             if case .svg = state.placement.emblem { ownPicture = true }
             setVisible(chooseRow, ownPicture)
@@ -405,7 +407,12 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         onSignal(scope, "notify::selected") { _ in
             guard !syncing else { return }
             let chosen = StampPageChoice.Scope(rawValue: Int(adw_combo_row_get_selected(scope.cast()))) ?? .onePage
-            state.pages.select(chosen, primary: state.placement.page)
+            state.editing.select(chosen)
+            update()
+        }
+        onSignal(samePlace, "notify::active") { _ in
+            guard !syncing else { return }
+            state.editing.setSamePlace(adw_switch_row_get_active(samePlace.opaque) != 0)
             update()
         }
         onSignal(pagesField, "changed") {

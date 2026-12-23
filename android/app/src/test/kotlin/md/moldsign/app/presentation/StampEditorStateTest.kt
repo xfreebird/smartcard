@@ -4,9 +4,11 @@ import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampEmblem
 import md.moldsign.core.PdfStampLanguage
 import md.moldsign.core.PdfStampPlacement
+import md.moldsign.core.PdfStampRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -165,6 +167,235 @@ class StampEditorStateTest {
         assertEquals(PdfSignatureReason.Endorsed, look.reason)
         assertEquals(PdfStampEmblem.None, look.emblem)
         assertFalse(look.showsAppName)
+    }
+
+    private val topLeft = PdfStampRect(0.05, 0.05, 0.3, 0.1)
+    private val bottomRight = PdfStampRect(0.65, 0.85, 0.3, 0.1)
+    private val middle = PdfStampPlacement(x = 0.25, y = 0.5, width = 0.3, height = 0.1)
+    private val noPlaces = emptyMap<Int, PdfStampRect>()
+
+    private fun opened(stamp: PdfStampPlacement?, pages: Int, document: String = "aa") =
+        StampEditorState.start(stamp, PdfStampLanguage.RO) { middle }.loaded(pages, document)
+
+    /** "Same place on every page" is asked only while there is more than one page to place. */
+    @Test fun theSwitchIsThereWhileTheStampIsOnSeveralPages() {
+        assertFalse("one page", editor().onSeveralPages)
+        assertTrue(editor().samePlace)
+        assertTrue(editor().select(StampEditorState.Mode.AllPages).onSeveralPages)
+        assertFalse("a document of one page", editor(pages = 1).select(StampEditorState.Mode.AllPages).onSeveralPages)
+        assertFalse("not before the document is read", editor(pages = 0).select(StampEditorState.Mode.AllPages).onSeveralPages)
+        val chosen = editor().select(StampEditorState.Mode.ChosenPages)
+        assertFalse("a list of one page", chosen.onSeveralPages)
+        assertTrue(chosen.copy(pagesText = "1, 3").onSeveralPages)
+        assertFalse("a list that cannot be used", chosen.copy(pagesText = "1, 30").onSeveralPages)
+        assertFalse(chosen.copy(pagesText = "1, 3").select(StampEditorState.Mode.Off).onSeveralPages)
+        assertTrue("on at first", chosen.copy(pagesText = "1, 3").samePlace)
+    }
+
+    /** Pages 1 and 3 of three: top left on the first, bottom right on the third, nothing on the second. */
+    @Test fun withPlacesOfTheirOwnMovingOnePageLeavesTheOther() {
+        var state = opened(null, pages = 3).select(StampEditorState.Mode.ChosenPages).copy(pagesText = "1, 3")
+        val between = PdfStampRect(0.3, 0.4, 0.3, 0.1)
+        // The same place: a move on page 1 is page 3's too.
+        state = state.editPlace(0) { moved(0.3, 0.4) }
+        assertEquals(between, state.place(0))
+        assertEquals(between, state.place(2))
+        assertEquals(noPlaces, state.placement.pagePlaces)
+
+        // Places of their own: nothing moves when the switch is turned off.
+        state = state.withSamePlace(false)
+        assertFalse(state.samePlace)
+        assertSame(state, state.withSamePlace(false))
+        assertEquals(between, state.place(0))
+        assertEquals(between, state.place(2))
+        assertEquals("a page that was never moved has no place of its own", noPlaces, state.result()!!.pagePlaces)
+
+        // Page 1 to the top left: page 3 stays.
+        state = state.viewing(0).editPlace(0) { moved(0.05, 0.05) }
+        assertEquals(topLeft, state.place(0))
+        assertEquals(between, state.place(2))
+        // To page 3, past page 2, and to its bottom right: page 1 stays.
+        state = state.viewing(1)
+        assertFalse("page 2 shows no stamp", state.shows(1))
+        state = state.viewing(2).editPlace(2) { moved(0.65, 0.85) }
+        assertEquals(bottomRight, state.place(2))
+        assertEquals(topLeft, state.place(0))
+        // Back on page 1 and on page 3 again: each where it was put.
+        state = state.viewing(0)
+        assertEquals(topLeft, state.place(0))
+        state = state.viewing(2)
+        assertEquals(bottomRight, state.place(2))
+        assertEquals("1, 3", state.pagesText)
+        assertEquals("the shared place is the one a page that was not moved shows", between, state.placement.place)
+
+        // A corner is dragged from where this page's stamp stands, and only this page's stamp changes size.
+        val larger = state.editPlace(2) { resized(0, -0.1, 0.0) }
+        assertEquals(bottomRight.resized(0, -0.1, 0.0), larger.place(2))
+        assertEquals(topLeft, larger.place(0))
+        // A move too goes on from this page's place.
+        assertEquals(PdfStampRect(0.0, 0.85, 0.3, 0.1), state.editPlace(2) { moved(x - 1, y) }.place(2))
+
+        // What Apply hands over: both places, the field on the page on screen.
+        val result = state.result()!!
+        assertEquals(2, result.page)
+        assertEquals(listOf(2, 0), result.stampedPages(3))
+        assertEquals(mapOf(0 to topLeft, 2 to bottomRight), result.pagePlaces)
+        assertEquals(topLeft, result.placeOn(0))
+        assertEquals(bottomRight, result.placeOn(2))
+        assertEquals("aa", result.documentSHA256)
+        val fromFirst = state.viewing(0).result()!!
+        assertEquals(0, fromFirst.page)
+        assertEquals("the places belong to the pages, wherever the field is", result.pagePlaces, fromFirst.pagePlaces)
+        result.validate()
+
+        // Opened again it is as it was left: the switch off, each page at its place.
+        val again = opened(result, pages = 3)
+        assertFalse(again.samePlace)
+        assertTrue(again.onSeveralPages)
+        assertEquals(StampEditorState.Mode.ChosenPages, again.mode)
+        assertEquals("1, 3", again.pagesText)
+        assertEquals(topLeft, again.place(0))
+        assertEquals(bottomRight, again.place(2))
+        assertEquals(result, again.result())
+
+        // On again: every page takes the place of the page on screen.
+        val together = again.viewing(2).withSamePlace(true)
+        assertTrue(together.samePlace)
+        assertEquals(bottomRight, together.place(0))
+        assertEquals(bottomRight, together.place(2))
+        assertEquals(noPlaces, together.placement.pagePlaces)
+        assertEquals(noPlaces, together.result()!!.pagePlaces)
+        assertEquals(bottomRight, together.result()!!.place)
+        assertEquals(listOf(2, 0), together.result()!!.stampedPages(3))
+        assertEquals(topLeft, again.viewing(0).withSamePlace(true).place(2))
+        // The page on screen shows no stamp: the first listed page's place.
+        assertEquals(topLeft, again.viewing(1).withSamePlace(true).place(2))
+        // And a move is every page's again.
+        assertEquals(topLeft, together.editPlace(0) { moved(0.05, 0.05) }.place(2))
+    }
+
+    @Test fun aPageAddedByTouchingItGetsAPlaceOfItsOwn() {
+        var state = opened(null, pages = 5).select(StampEditorState.Mode.ChosenPages).copy(pagesText = "1, 3").withSamePlace(false)
+        state = state.editPlace(0) { moved(0.05, 0.05) }
+        state = state.editPlace(4) { moved(0.65, 0.85) }
+        assertEquals("1, 3, 5", state.pagesText)
+        assertEquals(4, state.placement.page)
+        assertEquals(bottomRight, state.place(4))
+        assertEquals(topLeft, state.place(0))
+        assertEquals("page 3 was not touched", middle.place, state.place(2))
+        val result = state.result()!!
+        assertEquals(mapOf(0 to topLeft, 4 to bottomRight), result.pagePlaces)
+        assertEquals(middle.place, result.placeOn(2))
+        assertEquals(listOf(4, 0, 2), result.stampedPages(5))
+
+        // A page taken out of the list takes its place with it.
+        assertEquals(mapOf(0 to topLeft), state.copy(pagesText = "1, 3").result()!!.pagePlaces)
+        // One listed page is one place: that page's.
+        val one = state.copy(pagesText = "5")
+        assertFalse(one.onSeveralPages)
+        assertEquals(bottomRight, one.place(4))
+        assertEquals(noPlaces, one.result()!!.pagePlaces)
+        assertEquals(bottomRight, one.result()!!.place)
+        assertEquals(listOf(4), one.result()!!.stampedPages(5))
+    }
+
+    @Test fun placesFollowTheChoiceOfPages() {
+        val own = opened(null, pages = 5).select(StampEditorState.Mode.ChosenPages).copy(pagesText = "1, 3").withSamePlace(false)
+            .editPlace(0) { moved(0.05, 0.05) }.editPlace(2) { moved(0.65, 0.85) }
+
+        // All pages: the pages that were moved stay, the others show the shared place.
+        val all = own.select(StampEditorState.Mode.AllPages)
+        assertFalse(all.samePlace)
+        assertTrue(all.onSeveralPages)
+        assertEquals(topLeft, all.place(0))
+        assertEquals(middle.place, all.place(1))
+        assertEquals(bottomRight, all.place(2))
+        val everywhere = all.editPlace(1) { moved(0.1, 0.1) }
+        assertEquals(PdfStampRect(0.1, 0.1, 0.3, 0.1), everywhere.place(1))
+        assertEquals(topLeft, everywhere.place(0))
+        assertEquals(middle.place, everywhere.place(4))
+        val result = everywhere.result()!!
+        assertTrue(result.allPages)
+        assertEquals(mapOf(0 to topLeft, 1 to PdfStampRect(0.1, 0.1, 0.3, 0.1), 2 to bottomRight), result.pagePlaces)
+        assertEquals(middle.place, result.place)
+        // With the same place, all pages move together as before.
+        val shared = everywhere.viewing(2).withSamePlace(true)
+        assertEquals(bottomRight, shared.place(4))
+        assertEquals(noPlaces, shared.result()!!.pagePlaces)
+        assertEquals(PdfStampRect(0.1, 0.2, 0.3, 0.1), shared.editPlace(3) { moved(0.1, 0.2) }.place(0))
+
+        // One page: the stamp follows the page on screen with the place it has there, and has one place.
+        val one = own.viewing(2).select(StampEditorState.Mode.OnePage)
+        assertTrue(one.samePlace)
+        assertFalse(one.onSeveralPages)
+        assertEquals(bottomRight, one.place(2))
+        assertEquals(bottomRight, one.viewing(4).place(4))
+        assertEquals(noPlaces, one.placement.pagePlaces)
+        assertEquals(bottomRight, one.result()!!.place)
+        assertEquals(listOf(2), one.result()!!.stampedPages(5))
+        assertTrue("several pages again start with the same place", one.select(StampEditorState.Mode.AllPages).samePlace)
+
+        // Without a stamp nothing is handed over; the places are there when it is turned on again.
+        val off = own.select(StampEditorState.Mode.Off)
+        assertNull(off.result())
+        assertEquals(own, off.select(StampEditorState.Mode.ChosenPages))
+    }
+
+    /** "The same stamp for all" with places of their own, opened on documents of other lengths. */
+    @Test fun aStampWithPlacesMadeOnAnotherDocumentOpensOnThePagesThisOneHas() {
+        val copied = middle.copy(language = PdfStampLanguage.RO).selecting(listOf(0, 2), preferred = 0).placing(topLeft, 0).placing(bottomRight, 2)
+        assertFalse("a placement with places opens with the switch off",
+            StampEditorState.start(copied, PdfStampLanguage.RO) { error("unused") }.samePlace)
+        assertTrue(StampEditorState.start(copied.sharingPlaceOf(0), PdfStampLanguage.RO) { error("unused") }.samePlace)
+
+        // The pages are there: both places.
+        var state = opened(copied, pages = 5)
+        assertFalse(state.samePlace)
+        assertEquals(StampEditorState.Mode.ChosenPages, state.mode)
+        assertEquals("1, 3", state.pagesText)
+        assertEquals(topLeft, state.place(0))
+        assertEquals(bottomRight, state.place(2))
+        assertEquals(copied.copy(documentSHA256 = "aa"), state.result())
+
+        // Two pages: page 1 alone, where it stood. One place, nothing to switch.
+        state = opened(copied, pages = 2)
+        assertEquals(StampEditorState.Mode.OnePage, state.mode)
+        assertTrue(state.samePlace)
+        assertFalse(state.onSeveralPages)
+        assertEquals(topLeft, state.place(0))
+        assertEquals(noPlaces, state.placement.pagePlaces)
+        assertEquals(topLeft, state.result()!!.place)
+
+        // None of its pages: the last page, where the stamp stood on the page it was made on.
+        val far = middle.selecting(listOf(4, 6), preferred = 6).placing(topLeft, 4).placing(bottomRight, 6)
+        state = opened(far, pages = 2)
+        assertEquals(1, state.placement.page)
+        assertEquals(bottomRight, state.place(1))
+        assertTrue(state.samePlace)
+        assertEquals(listOf(1), state.result()!!.stampedPages(2))
+
+        // All pages: the places of the pages this document has.
+        val every = middle.copy(page = 1, allPages = true).placing(topLeft, 0).placing(bottomRight, 4)
+        state = opened(every, pages = 3)
+        assertEquals(StampEditorState.Mode.AllPages, state.mode)
+        assertFalse(state.samePlace)
+        assertEquals(topLeft, state.place(0))
+        assertEquals(middle.place, state.place(2))
+        assertEquals(mapOf(0 to topLeft), state.result()!!.pagePlaces)
+
+        // A stamp made on this very document opens as it is.
+        val own = copied.copy(documentSHA256 = "aa")
+        state = opened(own, pages = 3)
+        assertEquals(own, state.placement)
+        assertFalse(state.samePlace)
+        assertEquals(own, state.result())
+        // One page with a place of its own is one place.
+        val single = PdfStampPlacement(page = 2, language = PdfStampLanguage.RO).placing(bottomRight, 2).copy(documentSHA256 = "aa")
+        state = opened(single, pages = 3)
+        assertTrue(state.samePlace)
+        assertEquals(bottomRight, state.place(2))
+        assertEquals(bottomRight, state.result()!!.place)
+        assertEquals(noPlaces, state.result()!!.pagePlaces)
     }
 
     @Test fun aCustomReasonIsOneLineOfEightyCharacters() {

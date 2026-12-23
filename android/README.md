@@ -361,6 +361,10 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
 - Stamp options (X-15): chosen pages "1, 3", reason Approved, an SVG picture, the app line off → the signed file
   shows exactly the preview on those pages. The preview is the core's stamp PDF drawn by `PdfRenderer`: check the
   coat of arms and a person's SVG on a real phone.
+- A place of its own on each page: chosen pages "1, 3", "Same place on every page" off, drag the stamp to the top
+  left on page 1 and to the bottom right on page 3 → each page keeps its place while swiping between pages, in the
+  editor opened again and in the signed file (one signature; page 2 shows nothing). Dragging with a finger on a real
+  phone, and the same from a website's request, are not exercised yet: the tests drive the editor on Robolectric.
 - Diagnostics (X-07): Settings → the log switch on, sign once, "Share log…" → a JSON Lines file without a name,
   a PIN, a file name; "Device report" with a card or a token in the reader → the report, shared or copied.
 - Card recovery (X-06) over USB: nothing to do by hand; a card that refuses mutual authentication is powered off

@@ -111,6 +111,59 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(h.controller.canSign)
     }
 
+    /// "Apply to all queued PDFs" with a place of its own on single pages: the document the stamp was made on
+    /// keeps it as it is, a shorter document gets the pages it has, each at its place, and every document is
+    /// signed with its own.
+    func testAQueueWideStampWithItsOwnPlacesIsFittedToShorterDocumentsAndSignedWith() throws {
+        let h = make()
+        let four = try Fixtures.pdf(pages: 4, in: folder, name: "four.pdf")
+        let three = try Fixtures.pdf(pages: 3, in: folder, name: "three.pdf")
+        let one = try Fixtures.pdf(pages: 1, in: folder, name: "one.pdf")
+        let note = try Fixtures.file(in: folder, name: "note.txt")
+        h.controller.addFiles([four.path, three.path, one.path, note.path])
+        XCTAssertEqual(h.controller.signItems.map(\.format), [.padesT, .padesT, .padesT, .xadesT])
+        let source = h.controller.signItems[0].id
+        // A stamp for the whole queue goes to every PDF, and so does "no stamp".
+        h.controller.setStampForQueue(PDFStampPlacement(page: 0), madeOn: source)
+        XCTAssertEqual(h.controller.signItems.map { $0.stamp != nil }, [true, true, true, false])
+        h.controller.setStampForQueue(nil, madeOn: source)
+        XCTAssertEqual(h.controller.signItems.map { $0.stamp != nil }, [false, false, false, false])
+
+        let topLeft = PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113)
+        let bottomRight = PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113)
+        let middle = PDFStampRect(x: 0.30, y: 0.40, width: 0.40, height: 0.113)
+        // Pages 1, 3 and 4 of the four-page document, as its editor saved it.
+        let stamp = PDFStampPlacement(page: 3, otherPages: [0, 2], pagePlaces: [0: topLeft, 2: bottomRight, 3: middle])
+            .bound(to: try Data(contentsOf: four))
+        h.controller.setStamp(stamp, for: source)
+        h.controller.setStampForQueue(stamp, madeOn: source)
+
+        XCTAssertEqual(h.controller.signItems[0].stamp, stamp, "its own document keeps it, bound to its bytes")
+        let shorter = try XCTUnwrap(h.controller.signItems[1].stamp)
+        XCTAssertNil(shorter.documentSHA256, "another document is not bound to the first one's bytes")
+        XCTAssertEqual(shorter.stampedPages(pageCount: 3).sorted(), [0, 2], "page 4 does not exist there")
+        XCTAssertEqual(shorter.pagePlaces, [0: topLeft, 2: bottomRight], "pages 1 and 3 stand where they stood")
+        XCTAssertEqual(shorter.place, stamp.place)
+        let single = try XCTUnwrap(h.controller.signItems[2].stamp)
+        XCTAssertEqual(single.stampedPages(pageCount: 1), [0])
+        XCTAssertEqual(single.pagePlaces, [:], "one page has one place")
+        XCTAssertEqual(single.place, topLeft, "page 1's")
+        XCTAssertNil(h.controller.signItems[3].stamp, "a stamp belongs to a PDF signature")
+
+        h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        // Nothing changes under a batch that is being signed.
+        h.controller.setStampForQueue(nil, madeOn: source)
+        XCTAssertEqual(h.controller.signItems[1].stamp, shorter)
+        h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.map(\.file), ["four.pdf", "three.pdf", "one.pdf", "note.txt"])
+        XCTAssertEqual(h.signer.placements["four.pdf"], stamp)
+        XCTAssertEqual(h.signer.placements["three.pdf"], shorter)
+        XCTAssertEqual(h.signer.placements["one.pdf"], single)
+        XCTAssertNil(h.signer.placements["note.txt"])
+    }
+
     // MARK: - Signing
 
     func testSigningAsksForThePINAndRecordsEachResult() throws {
@@ -473,6 +526,30 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.previewPDF?(request, Data()) { answers.append($0) }
         guard case .cancel? = answers.last else { return XCTFail("Without an editor the request is cancelled") }
         XCTAssertEqual(answers.count, 3)
+    }
+
+    /// A website's request opens the same editor with one place for every page. What the person saves there,
+    /// with a place of its own on single pages, is the answer the bridge signs with: nothing on the way
+    /// changes it.
+    func testAWebsiteStampWithItsOwnPlacesIsAnsweredAsItWasSaved() {
+        let h = make()
+        h.controller.setBridgeEnabled(true)
+        h.controller.setBrowserStampsEnabled(true)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "a.pdf", format: "PAdES", pinIncluded: false)
+        var answers: [PDFStampDecision] = []
+        h.bridge.previewPDF?(request, Data("%PDF-1.4".utf8)) { answers.append($0) }
+        XCTAssertEqual(h.stamps.count, 1)
+        XCTAssertEqual(h.stamps[0].item.stamp?.pagePlaces, [:], "a request starts with one place for every page")
+        let saved = PDFStampPlacement(page: 2, otherPages: [0], pagePlaces: [
+            0: PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113),
+            2: PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113),
+        ]).bound(to: Data("%PDF-1.4".utf8))
+        h.stamps[0].answer(.proceed(saved))
+        guard case .proceed(let answered)? = answers.last else { return XCTFail("Expected the saved stamp") }
+        XCTAssertEqual(answered, saved)
+        XCTAssertEqual(answered?.place(on: 0).x, 0)
+        XCTAssertEqual(answered?.place(on: 2).x, 0.60)
+        XCTAssertEqual(answers.count, 1)
     }
 
     func testStoppingTheBridgeCancelsAPendingConsentAndOpenPreview() {

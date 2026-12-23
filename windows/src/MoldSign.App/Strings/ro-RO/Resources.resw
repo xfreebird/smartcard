@@ -281,6 +281,9 @@ eSemnBun</value></data>
   <data name="Stamp_Save" xml:space="preserve"><value>Aplică</value></data>
   <data name="Stamp_Unavailable" xml:space="preserve"><value>Previzualizarea PDF nu este disponibilă.</value></data>
   <data name="Stamp_Queue" xml:space="preserve"><value>Aplică tuturor PDF-urilor din listă</value></data>
+  <data name="Stamp_SamePlace" xml:space="preserve"><value>Același loc pe fiecare pagină</value></data>
+  <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.</value></data>
+  <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Pornește pentru a folosi locul ștampilei de pe pagina {0}.</value></data>
   <data name="Stamp_Browser" xml:space="preserve"><value>Ștampilă vizibilă la semnarea de pe site-uri</value></data>
   <data name="Stamp_BatchHint" xml:space="preserve"><value>Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Adaugă ștampilă…</value></data>

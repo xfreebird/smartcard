@@ -143,10 +143,40 @@ object PdfStampPages {
     }
 }
 
+/** Where a stamp stands on a page: fractions of the displayed CropBox, measured from its top-left. */
+data class PdfStampRect(val x: Double, val y: Double, val width: Double, val height: Double) {
+    /** Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions. */
+    fun resized(corner: Int, dx: Double, dy: Double): PdfStampRect {
+        if (corner !in 0..3 || !dx.isFinite() || !dy.isFinite() || !(width > 0) || !(height > 0)) return this
+        val right = corner % 2 == 1; val bottom = corner >= 2; val ratio = height / width
+        val horizontal = if (right) dx else -dx; val vertical = (if (bottom) dy else -dy) / ratio
+        val delta = if (kotlin.math.abs(horizontal) >= kotlin.math.abs(vertical)) horizontal else vertical
+        val limit = lower(if (right) 1 - x else x + width, (if (bottom) 1 - y else y + height) / ratio)
+        val w = lower(limit, upper(lower(.1, limit), width + delta)); val h = w * ratio
+        return PdfStampRect(if (right) x else x + width - w, if (bottom) y else y + height - h, w, h)
+    }
+
+    /** The same size with its top-left corner at ([x], [y]), kept inside the page. */
+    fun moved(x: Double, y: Double): PdfStampRect {
+        if (!x.isFinite() || !y.isFinite()) return this
+        return copy(x = lower(upper(0.0, x), upper(0.0, 1 - width)), y = lower(upper(0.0, y), upper(0.0, 1 - height)))
+    }
+
+    internal val fitsThePage: Boolean
+        get() = listOf(x, y, width, height).all { it.isFinite() } && x >= 0 && y >= 0 && width > 0 && height > 0 &&
+            x + width <= 1.000001 && y + height <= 1.000001
+}
+
+// The smaller and the larger of two numbers as Swift's `min` and `max` choose them: the first of two equal
+// ones (a positive or a negative zero), and the same answer for a value that is not a number.
+private fun lower(x: Double, y: Double) = if (y < x) y else x
+private fun upper(x: Double, y: Double) = if (y >= x) y else x
+
 /**
  * Fractions of the displayed CropBox from top-left; pages are zero-based. Null means invisible. The selection
  * belongs to one input document. [page] carries the signature field; [allPages], or else [otherPages], name the
- * pages that show a copy.
+ * pages that show a copy. The copies stand where the field's stamp stands ([x], [y], [width], [height]), except on
+ * the pages that [pagePlaces] gives a place of their own.
  */
 data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, val x: Double = .06,
     val y: Double = .72, val width: Double = .40, val height: Double = .113, val documentSHA256: String? = null, val language: PdfStampLanguage = PdfStampLanguage.fromLocale(Locale.getDefault()),
@@ -155,16 +185,32 @@ data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, v
     val reason: PdfSignatureReason? = null,
     val emblem: PdfStampEmblem = PdfStampEmblem.CoatOfArms,
     /** The line "Signed with eSemnBun" at the bottom of the stamp. */
-    val showsAppName: Boolean = true) {
-    fun resized(corner: Int, dx: Double, dy: Double): PdfStampPlacement {
-        if (corner !in 0..3 || !dx.isFinite() || !dy.isFinite() || width <= 0 || height <= 0) return this
-        val right = corner % 2 == 1; val bottom = corner >= 2; val ratio = height / width
-        val horizontal = if (right) dx else -dx; val vertical = (if (bottom) dy else -dy) / ratio
-        val delta = if (kotlin.math.abs(horizontal) >= kotlin.math.abs(vertical)) horizontal else vertical
-        val limit = minOf(if (right) 1-x else x+width, (if (bottom) 1-y else y+height) / ratio)
-        val w = minOf(limit, maxOf(minOf(.1,limit),width+delta)); val h = w*ratio
-        return copy(x=if(right) x else x+width-w,y=if(bottom) y else y+height-h,width=w,height=h)
-    }
+    val showsAppName: Boolean = true,
+    /**
+     * Pages whose stamp stands somewhere else than the shared place (zero-based page: its own place). Empty: the
+     * same place on every stamped page.
+     */
+    val pagePlaces: Map<Int, PdfStampRect> = emptyMap()) {
+    /** The place shared by every page that has none of its own. */
+    val place: PdfStampRect get() = PdfStampRect(x, y, width, height)
+
+    /** Where the stamp stands on [page]. */
+    fun placeOn(page: Int): PdfStampRect = pagePlaces[page] ?: place
+
+    /** The stamp of [page] put at [rect]. Every other page keeps its place. */
+    fun placing(rect: PdfStampRect, page: Int): PdfStampPlacement = copy(pagePlaces = pagePlaces + (page to rect))
+
+    /** One place for every page again: the one [page] has now. */
+    fun sharingPlaceOf(page: Int): PdfStampPlacement = withPlace(placeOn(page)).copy(pagePlaces = emptyMap())
+
+    /** The shared place put at [rect]. Pages with a place of their own keep it. */
+    fun withPlace(rect: PdfStampRect): PdfStampPlacement = copy(x = rect.x, y = rect.y, width = rect.width, height = rect.height)
+
+    /**
+     * Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions. Resizes the shared
+     * place; [PdfStampRect.resized] does the same for a page's own.
+     */
+    fun resized(corner: Int, dx: Double, dy: Double): PdfStampPlacement = withPlace(place.resized(corner, dx, dy))
 
     /** The pages that show the stamp, [page] first. */
     fun stampedPages(pageCount: Int): List<Int> {
@@ -172,25 +218,32 @@ data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, v
         return listOf(page) + others.toSortedSet().filter { it != page }
     }
 
-    /** Chooses [pages] (zero-based). The field goes to [preferred] when it is among them, else to the first. */
+    /**
+     * Chooses [pages] (zero-based). The field goes to [preferred] when it is among them, else to the first. A page
+     * that is not chosen loses its own place, and a stamp on one page has one place: that page's.
+     */
     fun selecting(pages: List<Int>, preferred: Int? = null): PdfStampPlacement {
         val chosen = pages.filter { it >= 0 }.toSortedSet().toList()
         val first = chosen.firstOrNull() ?: return this
         val field = preferred?.takeIf { it in chosen } ?: first
-        return copy(allPages = false, page = field, otherPages = chosen.filter { it != field })
+        val selected = copy(allPages = false, page = field, otherPages = chosen.filter { it != field },
+            pagePlaces = pagePlaces.filterKeys { it in chosen })
+        return if (chosen.size == 1) selected.sharingPlaceOf(field) else selected
     }
 
     /**
      * A stamp made on one document, for another one with [pageCount] pages (the same stamp on every queued file):
      * pages the other document does not have are left out, and a stamp left without a page goes to its last. The
-     * result is not bound to the bytes of the document the stamp was made on.
+     * result is not bound to the bytes of the document the stamp was made on. Pages keep their own places; the
+     * places of pages the other document does not have go with them, and a stamp moved to the last page stands
+     * where it stood on the page it was made on.
      */
     fun fitted(pageCount: Int): PdfStampPlacement {
         val free = copy(documentSHA256 = null)
         if (pageCount <= 0) return free
-        if (allPages) return free.copy(page = page.coerceIn(0, pageCount - 1))
+        if (allPages) return free.copy(page = page.coerceIn(0, pageCount - 1), pagePlaces = pagePlaces.filterKeys { it in 0 until pageCount })
         val pages = stampedPages(pageCount).filter { it in 0 until pageCount }
-        if (pages.isEmpty()) return free.copy(page = pageCount - 1, otherPages = emptyList())
+        if (pages.isEmpty()) return free.sharingPlaceOf(page).copy(page = pageCount - 1, otherPages = emptyList())
         return free.selecting(pages, preferred = page)
     }
 
@@ -208,9 +261,10 @@ data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, v
             throw CardError.Format("The PDF changed after stamp placement. Open the preview again")
     }
 
+    /** An own place that does not fit its page refuses the stamp, also on a page that shows none. */
     fun validate() {
-        if (page < 0 || otherPages.any { it < 0 } || listOf(x,y,width,height).any { !it.isFinite() } || x < 0 || y < 0 || width <= 0 || height <= 0 ||
-            x + width > 1.000001 || y + height > 1.000001) throw CardError.Format("The signature stamp must fit inside the page")
+        if (page < 0 || otherPages.any { it < 0 } || !place.fitsThePage || pagePlaces.any { it.key < 0 || !it.value.fitsThePage })
+            throw CardError.Format("The signature stamp must fit inside the page")
     }
 }
 
@@ -280,10 +334,6 @@ internal object StampPdf {
 
     fun fail(): CardError = CardError.Format("This PDF cannot be stamped safely (unsupported page structure)")
 
-    // The smaller and the larger of two numbers with Swift's choice between a positive and a negative zero.
-    private fun lower(x: Double, y: Double) = if (y < x) y else x
-    private fun upper(x: Double, y: Double) = if (y >= x) y else x
-
     fun pages(document: PdfStructure, catalog: PdfDict): List<Page> {
         val root = catalog["/Pages"] as? PdfValue.Ref
         if (document.isEncrypted || root == null) throw fail()
@@ -343,6 +393,19 @@ internal object StampPdf {
     fun canApply(placement: PdfStampPlacement, data: ByteArray): Boolean {
         val count = pageCount(data) ?: return false
         return placement.stampedPages(count).all { it in 0 until count }
+    }
+
+    /**
+     * A placement kept for a batch of documents, for another document of it; null when the person must be asked
+     * again. A stamp on all pages fits any document: the copy keeps the field on its page when the document has that
+     * page, else moves it to the last one, and leaves out the places of pages the document does not have. A stamp on
+     * chosen pages is reused only for a document that has them all. The placement given is not changed, so a longer
+     * document after a shorter one has every place again.
+     */
+    fun reusable(placement: PdfStampPlacement, data: ByteArray): PdfStampPlacement? {
+        val count = pageCount(data) ?: return null
+        val candidate = if (placement.allPages && placement.page >= 0 && count > 0) placement.fitted(count) else placement
+        return candidate.takeIf { it.stampedPages(count).all { page -> page in 0 until count } }
     }
 
     fun resource(file: String): ByteArray = StampPdf::class.java.getResourceAsStream("/md/moldsign/core/pdfstamp/$file")?.use { it.readBytes() }
@@ -473,7 +536,6 @@ internal object StampPdf {
         val chosen = placement.stampedPages(pages.size)
         if (chosen.any { it !in pages.indices }) throw fail()
         val primary = pages[placement.page]
-        val selected = chosen.map { pages[it] }
 
         val art = artwork(placement, reason, holder, date) { update.allocate() }
         val content = art.content
@@ -481,7 +543,9 @@ internal object StampPdf {
         val chunks = ArrayList(art.chunks)
         val kids = ArrayList<Long>()
         var destination = ""
-        for (page in selected) {
+        for (index in chosen) {
+            val page = pages[index]
+            val place = placement.placeOn(index)
             val widget = update.allocate()
             val ap = update.allocate()
             val isPrimary = page.number == primary.number
@@ -495,8 +559,8 @@ internal object StampPdf {
                 270 -> b[0] + (1 - v) * w to b[1] + (1 - u) * h
                 else -> b[0] + u * w to b[1] + (1 - v) * h
             }
-            val a = point(placement.x, placement.y)
-            val z = point(placement.x + placement.width, placement.y + placement.height)
+            val a = point(place.x, place.y)
+            val z = point(place.x + place.width, place.y + place.height)
             val rect = listOf(lower(a.first, z.first), lower(a.second, z.second), upper(a.first, z.first), upper(a.second, z.second)).joinToString(" ", transform = ::num)
             val matrix = when (page.rotation) { 90 -> "0 1 -1 0 96 0"; 180 -> "-1 0 0 -1 240 96"; 270 -> "0 -1 1 0 0 240"; else -> "1 0 0 1 0 0" }
             val pageRef = "${page.number} ${document.generation(page.number)} R"

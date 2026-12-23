@@ -28,6 +28,7 @@ internal fun SigningService.signItem(input: Document, item: SignItem, reason: Pd
 /**
  * The row's stamp for this document. A stamp that is not bound to a document was made on another file of the queue
  * ("apply to all"): pages this document does not have are left out, so a shorter file is still signed and stamped.
+ * Pages that were given a place of their own keep it; the places of pages this document lacks go with those pages.
  */
 internal fun stampFor(input: Document, item: SignItem): PdfStampPlacement? {
     val stamp = item.stamp ?: return null

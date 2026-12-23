@@ -28,6 +28,34 @@ internal static class TestPdf
         return Encoding.Latin1.GetBytes(text.ToString());
     }
 
+    /// <summary>
+    /// <paramref name="count"/> pages (at most nine) of 600 x 800 points: page n, counted from 1, is object 9 + n.
+    /// <paramref name="mark"/> makes two documents of the same length different files.
+    /// </summary>
+    internal static byte[] Pages(int count, string mark = "") => Build(
+    [
+        (1, $"<< /Type /Pages /Kids [{string.Join(" ", Enumerable.Range(10, count).Select(number => $"{number} 0 R"))}] /Count {count} /MediaBox [0 0 600 800] >>"),
+        .. Enumerable.Range(10, count).Select(number => (number, "<< /Type /Page /Parent 1 0 R >>")),
+        (20, $"<< /Type /Catalog /Pages 1 0 R /Mark ({mark}) >>"),
+    ], root: 20);
+
+    /// <summary>
+    /// What a file shows on each of its pages, read back from the file itself: the kind and the rectangle of every
+    /// annotation, as "/Widget 30.00000 680.00000 210.00000 760.00000", several on a page joined by "; ".
+    /// </summary>
+    internal static string[] Annotations(byte[] pdf)
+    {
+        var document = new PdfStructure(pdf);
+        return [.. StampPdf.Pages(document, document.Catalog()).Select(page => string.Join("; ",
+            (document.Resolve(page.Dict["/Annots"])?.ArrayValue ?? []).Select(item =>
+            {
+                var annotation = document.Resolve(item)?.DictValue ?? throw new InvalidDataException("An annotation is not a dictionary");
+                var rectangle = document.Resolve(annotation["/Rect"])?.ArrayValue ?? throw new InvalidDataException("An annotation has no rectangle");
+                return $"{annotation["/Subtype"]?.NameValue} " + string.Join(" ", rectangle.Select(number =>
+                    (number.DoubleValue ?? double.NaN).ToString("F5", CultureInfo.InvariantCulture)));
+            })))];
+    }
+
     /// <summary>The update a signing call appended, as Latin-1 text.</summary>
     internal static string Update(byte[] signed, byte[] original) => Encoding.Latin1.GetString(signed.AsSpan(original.Length));
 

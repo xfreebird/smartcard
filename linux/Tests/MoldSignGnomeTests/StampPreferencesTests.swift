@@ -278,6 +278,271 @@ final class StampPreferencesTests: GnomeTestCase {
         XCTAssertEqual(localized(.stamp_pages_invalid, "7"), "Write the pages like 1, 3, 5-7. The document has 7 pages.")
     }
 
+    // MARK: - A place of its own on each page
+
+    /// Where a new stamp stands, and the two places the tests move it to.
+    private let start = PDFStampPlacement().place
+    private let topLeft = PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113)
+    private let bottomRight = PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113)
+
+    private func assertPlace(_ place: PDFStampRect, _ expected: PDFStampRect, _ message: String = "",
+                             file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(place.x, expected.x, accuracy: 1e-9, "x " + message, file: file, line: line)
+        XCTAssertEqual(place.y, expected.y, accuracy: 1e-9, "y " + message, file: file, line: line)
+        XCTAssertEqual(place.width, expected.width, accuracy: 1e-9, "width " + message, file: file, line: line)
+        XCTAssertEqual(place.height, expected.height, accuracy: 1e-9, "height " + message, file: file, line: line)
+    }
+
+    /// The editor on a three-page document with pages 1 and 3 chosen, the switch off, the stamp put at the
+    /// top left of page 1 and then at the bottom right of page 3.
+    private func twoPlaces() -> StampEditing {
+        var editing = StampEditing(placement: PDFStampPlacement(), pageCount: 3)
+        editing.select(.chosenPages)
+        editing.pages.text = "1, 3"
+        editing.setSamePlace(false)
+        editing.press(page: 0, u: 0.01, v: 0.01, reachU: 0.03, reachV: 0.03)
+        editing.press(page: 2, u: 0.99, v: 0.99, reachU: 0.03, reachV: 0.03)
+        return editing
+    }
+
+    func testOnePlaceForEveryPageIsTheStartAndEveryGestureMovesAllPages() {
+        var editing = StampEditing(placement: PDFStampPlacement(), pageCount: 3)
+        XCTAssertTrue(editing.samePlace)
+        XCTAssertFalse(editing.offersOwnPlaces, "one page: nothing to tell apart")
+        editing.select(.allPages)
+        XCTAssertTrue(editing.offersOwnPlaces)
+        XCTAssertTrue(editing.samePlace, "on at first")
+        XCTAssertFalse(editing.showsOwnPlaces)
+
+        // A press beside the stamp brings it there; a drag moves it; "+" makes it wider. On every page.
+        editing.press(page: 1, u: 0.5, v: 0.5, reachU: 0.03, reachV: 0.03)
+        assertPlace(editing.place(on: 1), PDFStampRect(x: 0.3, y: 0.4435, width: 0.40, height: 0.113))
+        editing.drag(page: 1, du: 0.1, dv: -0.1)
+        XCTAssertTrue(editing.resize(page: 2, by: 0.02), "any preview resizes the one stamp")
+        let moved = PDFStampRect(x: 0.4, y: 0.3435, width: 0.42, height: 0.113 * 0.42 / 0.40)
+        for page in 0..<3 { assertPlace(editing.place(on: page), moved, "page \(page + 1)") }
+        XCTAssertEqual(editing.placement.pagePlaces, [:])
+        XCTAssertEqual(editing.placement.page, 1, "the page that was pressed carries the signature")
+
+        let saved = editing.saved
+        XCTAssertTrue(saved.allPages)
+        XCTAssertEqual(saved.pagePlaces, [:])
+        assertPlace(saved.place, moved)
+        // One page on a one-page document, or all pages of it: no switch.
+        var single = StampEditing(placement: PDFStampPlacement(), pageCount: 1)
+        single.select(.allPages)
+        XCTAssertFalse(single.offersOwnPlaces)
+    }
+
+    func testWithTheSwitchOffMovingOnePageLeavesTheOtherAndPageTwoHasNoStamp() {
+        var editing = StampEditing(placement: PDFStampPlacement(), pageCount: 3)
+        editing.select(.chosenPages)
+        editing.pages.text = "1, 3"
+        XCTAssertTrue(editing.offersOwnPlaces)
+        editing.setSamePlace(false)
+        XCTAssertTrue(editing.showsOwnPlaces)
+        XCTAssertEqual(editing.placement.pagePlaces, [:], "switching off moves nothing")
+
+        // Top left on page 1: page 3 stays where a new stamp stands.
+        editing.press(page: 0, u: 0.01, v: 0.01, reachU: 0.03, reachV: 0.03)
+        assertPlace(editing.place(on: 0), topLeft)
+        assertPlace(editing.place(on: 2), start, "page 3 was never moved")
+        // Bottom right on page 3: page 1 stays at the top left.
+        editing.press(page: 2, u: 0.99, v: 0.99, reachU: 0.03, reachV: 0.03)
+        assertPlace(editing.place(on: 2), bottomRight)
+        assertPlace(editing.place(on: 0), topLeft, "moving page 3 leaves page 1")
+        editing.drag(page: 2, du: -0.1, dv: -0.1)
+        let dragged = PDFStampRect(x: 0.50, y: 0.787, width: 0.40, height: 0.113)
+        assertPlace(editing.place(on: 2), dragged)
+        assertPlace(editing.place(on: 0), topLeft)
+        assertPlace(editing.placement.place, start, "the shared place is not what was moved")
+        XCTAssertFalse(editing.shows(1), "page 2 shows no stamp")
+        XCTAssertFalse(editing.resize(page: 1, by: 0.02), "and has none to resize")
+
+        // Back to page 1 and to page 3 again: a press on a stamp's body moves nothing, both keep their place.
+        editing.press(page: 0, u: 0.2, v: 0.05, reachU: 0.03, reachV: 0.03)
+        XCTAssertEqual(editing.placement.page, 0)
+        editing.press(page: 2, u: 0.7, v: 0.84, reachU: 0.03, reachV: 0.03)
+        assertPlace(editing.place(on: 0), topLeft)
+        assertPlace(editing.place(on: 2), dragged)
+        // A drag belongs to the page it began on.
+        editing.drag(page: 0, du: 0.3, dv: 0.3)
+        assertPlace(editing.place(on: 0), topLeft)
+
+        // A corner of page 3's stamp, pulled inwards: that stamp alone gets smaller, its far corner stays.
+        editing.press(page: 2, u: 0.51, v: 0.79, reachU: 0.03, reachV: 0.03)
+        editing.drag(page: 2, du: 0.05, dv: 0)
+        let smaller = editing.place(on: 2)
+        XCTAssertEqual(smaller.width, 0.35, accuracy: 1e-9)
+        XCTAssertEqual(smaller.x + smaller.width, 0.90, accuracy: 1e-9)
+        XCTAssertEqual(smaller.y + smaller.height, 0.90, accuracy: 1e-9)
+        assertPlace(editing.place(on: 0), topLeft)
+        // "+" on page 1's preview: page 1 alone, and page 1 is the page worked on.
+        XCTAssertTrue(editing.resize(page: 0, by: 0.02))
+        XCTAssertEqual(editing.place(on: 0).width, 0.42, accuracy: 1e-9)
+        XCTAssertEqual(editing.place(on: 2).width, 0.35, accuracy: 1e-9)
+        XCTAssertEqual(editing.placement.page, 0)
+
+        let saved = editing.saved
+        XCTAssertFalse(saved.allPages)
+        XCTAssertEqual(saved.stampedPages(pageCount: 3).sorted(), [0, 2])
+        XCTAssertEqual(saved.pagePlaces.keys.sorted(), [0, 2])
+        XCTAssertEqual(saved.place(on: 0), editing.place(on: 0))
+        XCTAssertEqual(saved.place(on: 2), smaller)
+        assertPlace(saved.place, start)
+    }
+
+    func testTheSwitchOnAgainGivesEveryPageThePlaceOfThePageWorkedOn() {
+        var editing = twoPlaces()
+        XCTAssertEqual(editing.pageWorkedOn, 2)
+        editing.setSamePlace(true)
+        XCTAssertTrue(editing.samePlace)
+        XCTAssertEqual(editing.placement.pagePlaces, [:])
+        assertPlace(editing.place(on: 0), bottomRight, "page 1 takes page 3's place")
+        assertPlace(editing.place(on: 2), bottomRight)
+        editing.setSamePlace(true)
+        assertPlace(editing.placement.place, bottomRight, "said twice changes nothing")
+        // Off again: nothing moves until a page is worked on.
+        editing.setSamePlace(false)
+        XCTAssertEqual(editing.placement.pagePlaces, [:])
+        assertPlace(editing.place(on: 0), bottomRight)
+
+        // The page worked on left the list: the first page of the list gives its place.
+        editing = twoPlaces()
+        editing.press(page: 0, u: 0.2, v: 0.05, reachU: 0.03, reachV: 0.03)
+        editing.pages.text = "2, 3"
+        XCTAssertEqual(editing.placement.page, 0)
+        XCTAssertEqual(editing.pageWorkedOn, 1)
+        // What the editor says under the switch before it is turned on: the page that gives its place.
+        XCTAssertEqual(localized(.stamp_same_place_source, String(editing.pageWorkedOn + 1)),
+                       "Turn this on to use the place the stamp has on page 2.")
+        editing.setSamePlace(true)
+        assertPlace(editing.placement.place, start, "page 2 was never moved")
+        XCTAssertEqual(editing.placement.pagePlaces, [:])
+    }
+
+    func testASavedStampWithPlacesOpensWithTheSwitchOffAndKeepsThem() {
+        let saved = twoPlaces().saved
+        XCTAssertEqual(saved.pagePlaces.keys.sorted(), [0, 2])
+        var again = StampEditing(placement: saved, pageCount: 3)
+        XCTAssertFalse(again.samePlace)
+        XCTAssertTrue(again.showsOwnPlaces)
+        XCTAssertEqual(again.pages.text, "1, 3")
+        assertPlace(again.place(on: 0), topLeft)
+        assertPlace(again.place(on: 2), bottomRight)
+        XCTAssertEqual(again.saved, saved, "saved again without a change: the same stamp")
+        again.press(page: 0, u: 0.2, v: 0.05, reachU: 0.03, reachV: 0.03)
+        again.drag(page: 0, du: 0.1, dv: 0.1)
+        assertPlace(again.place(on: 0), PDFStampRect(x: 0.1, y: 0.1, width: 0.40, height: 0.113))
+        assertPlace(again.place(on: 2), bottomRight)
+
+        // Without places: the switch is on. Places kept for a stamp on one page: one place, that page's.
+        XCTAssertTrue(StampEditing(placement: PDFStampPlacement(page: 1, allPages: true), pageCount: 3).samePlace)
+        let odd = PDFStampPlacement(page: 1, pagePlaces: [1: topLeft, 2: bottomRight])
+        let one = StampEditing(placement: odd, pageCount: 3)
+        XCTAssertTrue(one.samePlace)
+        XCTAssertEqual(one.placement.pagePlaces, [:])
+        assertPlace(one.placement.place, topLeft)
+
+        // A list naming a page the document does not have cannot be saved. Its places wait until it is put right.
+        var stale = StampEditing(placement: PDFStampPlacement(page: 0, otherPages: [2, 8], pagePlaces: [0: topLeft, 2: bottomRight]),
+                                 pageCount: 3)
+        XCTAssertFalse(stale.pages.isValid)
+        XCTAssertFalse(stale.offersOwnPlaces)
+        XCTAssertFalse(stale.samePlace)
+        stale.pages.text = "1, 3"
+        XCTAssertTrue(stale.showsOwnPlaces)
+        assertPlace(stale.place(on: 0), topLeft)
+        assertPlace(stale.place(on: 2), bottomRight)
+        XCTAssertEqual(stale.saved.pagePlaces.keys.sorted(), [0, 2])
+    }
+
+    func testAListKeepsThePlacesWhileItIsTypedAndOnePageHasOnePlace() {
+        var editing = twoPlaces()
+        // The list is being changed: one page for a moment, then two again. Nothing is lost meanwhile.
+        editing.pages.text = "3"
+        XCTAssertFalse(editing.offersOwnPlaces)
+        XCTAssertFalse(editing.showsOwnPlaces)
+        assertPlace(editing.place(on: 2), bottomRight)
+        var saved = editing.saved
+        XCTAssertEqual(saved.stampedPages(pageCount: 3), [2])
+        XCTAssertEqual(saved.pagePlaces, [:], "a stamp on one page has one place")
+        assertPlace(saved.place, bottomRight)
+        editing.pages.text = "1, 3"
+        XCTAssertTrue(editing.showsOwnPlaces)
+        assertPlace(editing.place(on: 0), topLeft)
+
+        // A page that is not chosen loses its place when the stamp is saved.
+        editing.pages.text = "2, 3"
+        saved = editing.saved
+        XCTAssertEqual(saved.pagePlaces.keys.sorted(), [2])
+        assertPlace(saved.place(on: 1), start)
+
+        // "Selected page" says it outright: one place, the one of the page worked on. Pages chosen again
+        // afterwards share it, with the switch on.
+        editing = twoPlaces()
+        editing.select(.onePage)
+        XCTAssertTrue(editing.samePlace)
+        XCTAssertEqual(editing.placement.pagePlaces, [:])
+        assertPlace(editing.placement.place, bottomRight)
+        XCTAssertEqual(editing.saved.stampedPages(pageCount: 3), [2])
+        editing.select(.allPages)
+        XCTAssertTrue(editing.samePlace)
+        XCTAssertTrue(editing.offersOwnPlaces)
+        for page in 0..<3 { assertPlace(editing.place(on: page), bottomRight) }
+    }
+
+    func testAllPagesKeepThePlacesOfThePagesThatWereMoved() {
+        var editing = StampEditing(placement: PDFStampPlacement(), pageCount: 3)
+        editing.select(.allPages)
+        editing.setSamePlace(false)
+        editing.press(page: 1, u: 0.01, v: 0.01, reachU: 0.03, reachV: 0.03)
+        let saved = editing.saved
+        XCTAssertTrue(saved.allPages)
+        XCTAssertEqual(saved.pagePlaces, [1: topLeft])
+        assertPlace(saved.place(on: 0), start)
+        assertPlace(saved.place(on: 2), start)
+        XCTAssertEqual(saved.page, 1)
+    }
+
+    func testAStampCopiedToAShorterDocumentKeepsThePlacesOfThePagesItHas() throws {
+        let middle = PDFStampRect(x: 0.3, y: 0.4, width: 0.40, height: 0.113)
+        var stamp = PDFStampPlacement(page: 2, otherPages: [0, 4], pagePlaces: [0: topLeft, 2: bottomRight, 4: middle])
+        stamp.documentSHA256 = "0011"
+        // Three pages: page 5 and its place are left out, pages 1 and 3 stand where they stood.
+        var fitted = StampPageChoice.fitted(stamp, pageCount: 3)
+        XCTAssertEqual(fitted.stampedPages(pageCount: 3), [2, 0])
+        XCTAssertEqual(fitted.pagePlaces, [0: topLeft, 2: bottomRight])
+        XCTAssertEqual(fitted.place, stamp.place)
+        XCTAssertNil(fitted.documentSHA256)
+        // Two pages: page 1 alone is left, with one place, its own.
+        fitted = StampPageChoice.fitted(stamp, pageCount: 2)
+        XCTAssertEqual(fitted.stampedPages(pageCount: 2), [0])
+        XCTAssertEqual(fitted.pagePlaces, [:])
+        XCTAssertEqual(fitted.place, topLeft)
+        // None of the pages exists: the last page, where the stamp stood on the page it was made on.
+        let late = PDFStampPlacement(page: 2, otherPages: [4], pagePlaces: [2: bottomRight, 4: middle])
+        fitted = StampPageChoice.fitted(late, pageCount: 1)
+        XCTAssertEqual(fitted.stampedPages(pageCount: 1), [0])
+        XCTAssertEqual(fitted.pagePlaces, [:])
+        XCTAssertEqual(fitted.place, bottomRight)
+        // All pages: the places of the pages the shorter document does not have are not used.
+        var everywhere = stamp
+        everywhere.allPages = true
+        everywhere.otherPages = []
+        fitted = StampPageChoice.fitted(everywhere, pageCount: 3)
+        XCTAssertTrue(fitted.allPages)
+        XCTAssertEqual(fitted.pagePlaces, [0: topLeft, 2: bottomRight])
+        // The same through the file, as "Apply to all queued PDFs" does it.
+        let three = try Fixtures.pdf(pages: 3, in: folder, name: "three.pdf")
+        fitted = StampPageChoice.fitted(stamp, toDocumentAt: three)
+        XCTAssertNil(fitted.documentSHA256)
+        XCTAssertEqual(fitted.stampedPages(pageCount: 3), [2, 0])
+        XCTAssertEqual(fitted.pagePlaces, [0: topLeft, 2: bottomRight])
+        let seven = try Fixtures.pdf(pages: 7, in: folder, name: "seven.pdf")
+        XCTAssertEqual(StampPageChoice.fitted(stamp, toDocumentAt: seven).pagePlaces, stamp.pagePlaces)
+    }
+
     // MARK: - A PDF that cannot be signed
 
     func testPDFFailuresAreSaidInTheAppsLanguageWithWhatToDo() {

@@ -173,8 +173,13 @@ python3 scripts/make-strings.py
   in `settings.json`; the SVG as the app's own copy `stamp-picture.svg` beside it). "Apply to all queued PDFs" gives
   every other document the stamp fitted to its own pages (`QueuedStamp`, on `PdfStampPlacement.Fitted`): pages it
   does not have are left out and a stamp left without a page goes to its last page, so a shorter file is still
-  signed and stamped. The rules are `StampPreferences`, `StampPageSelection`, `QueuedStamp` and
-  `SignatureReasonChoice` in `MoldSign.Desktop` (unit-tested).
+  signed and stamped. While the stamp is on more than one page the switch "Same place on every page" is shown: off,
+  a click, a drag or a handle changes the page worked on and no other, and each page is drawn where its own stamp
+  stands (`PdfStampPlacement.PagePlaces`), and the hint under the switch names the page whose place every page
+  takes when it is turned on (the page worked on last, which can be out of sight). "Selected page only" gives the
+  stamp one place again, with the switch on for pages chosen afterwards. The rules are `StampPreferences`, `StampPageSelection`,
+  `StampEditorModel`, `QueuedStamp` and `SignatureReasonChoice` in `MoldSign.Desktop` (unit-tested); the window
+  draws and reports to them.
 * **Signature reason** (Settings): written into every PDF signature the person makes in the app, with or without a
   stamp, with a reader or with the phone as the card; a stamp that names its own reason keeps it. Signing on
   websites and requests from local agents (MCP) keep the standard reason, as on macOS and GNOME; on a website the

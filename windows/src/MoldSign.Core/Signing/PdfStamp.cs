@@ -203,30 +203,85 @@ public static class PdfStampPages
     }
 }
 
-/// <summary>
-/// Fractions of the displayed CropBox from top-left; pages are zero-based. Null means invisible signing.
-/// <c>Page</c> carries the signature field. <c>AllPages</c>, or else <c>OtherPages</c>, name the pages that show a copy.
-/// <c>Reason</c> null: the reason the signing call was given. <c>Emblem</c> null: the coat of arms.
-/// <c>ShowsAppName</c>: the line "Signed with eSemnBun" at the bottom of the stamp.
-/// </summary>
-public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, double X = .06, double Y = .72,
-                                       double Width = .40, double Height = .113, string? DocumentSHA256 = null, PdfStampLanguage? Language = null,
-                                       IReadOnlyList<int>? OtherPages = null, PdfSignatureReason? Reason = null,
-                                       PdfStampEmblem? Emblem = null, bool ShowsAppName = true)
+/// <summary>Where a stamp stands on a page: fractions of the displayed CropBox, measured from its top-left.</summary>
+public readonly record struct PdfStampRect(double X, double Y, double Width, double Height)
 {
-    public bool CanApplyTo(byte[] document) => StampPdf.CanApply(this, document);
-
     /// <summary>Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions.</summary>
-    public PdfStampPlacement Resized(int corner, double dx, double dy)
+    public PdfStampRect Resized(int corner, double dx, double dy)
     {
-        if (corner is < 0 or > 3 || !double.IsFinite(dx) || !double.IsFinite(dy) || Width <= 0 || Height <= 0) return this;
+        if (corner is < 0 or > 3 || !double.IsFinite(dx) || !double.IsFinite(dy) || !(Width > 0) || !(Height > 0)) return this;
         var right = corner % 2 == 1; var bottom = corner >= 2; var ratio = Height / Width;
         var horizontal = right ? dx : -dx; var vertical = (bottom ? dy : -dy) / ratio;
         var delta = Math.Abs(horizontal) >= Math.Abs(vertical) ? horizontal : vertical;
         var limit = Math.Min(right ? 1-X : X+Width, (bottom ? 1-Y : Y+Height) / ratio);
         var w = Math.Min(limit, Math.Max(Math.Min(.1,limit),Width+delta)); var h = w*ratio;
-        return this with { X=right ? X : X+Width-w, Y=bottom ? Y : Y+Height-h, Width=w, Height=h };
+        return new(right ? X : X+Width-w, bottom ? Y : Y+Height-h, w, h);
     }
+
+    /// <summary>The same size with its top-left corner at (<paramref name="x"/>, <paramref name="y"/>), kept inside the page.</summary>
+    public PdfStampRect Moved(double x, double y)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y)) return this;
+        return this with { X = StampPdf.Min(StampPdf.Max(0, x), StampPdf.Max(0, 1 - Width)), Y = StampPdf.Min(StampPdf.Max(0, y), StampPdf.Max(0, 1 - Height)) };
+    }
+
+    internal bool FitsThePage =>
+        double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Width) && double.IsFinite(Height) &&
+        X >= 0 && Y >= 0 && Width > 0 && Height > 0 && X + Width <= 1.000001 && Y + Height <= 1.000001;
+}
+
+/// <summary>
+/// Fractions of the displayed CropBox from top-left; pages are zero-based. Null means invisible signing.
+/// <c>Page</c> carries the signature field. <c>AllPages</c>, or else <c>OtherPages</c>, name the pages that show a copy.
+/// <c>Reason</c> null: the reason the signing call was given. <c>Emblem</c> null: the coat of arms.
+/// <c>ShowsAppName</c>: the line "Signed with eSemnBun" at the bottom of the stamp.
+/// The copies stand where the field's stamp stands (<c>X</c>, <c>Y</c>, <c>Width</c>, <c>Height</c>), except on the
+/// pages that <c>PagePlaces</c> gives a place of their own (zero-based page: its place). Null and empty are the
+/// same: one place for every stamped page.
+/// </summary>
+public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, double X = .06, double Y = .72,
+                                       double Width = .40, double Height = .113, string? DocumentSHA256 = null, PdfStampLanguage? Language = null,
+                                       IReadOnlyList<int>? OtherPages = null, PdfSignatureReason? Reason = null,
+                                       PdfStampEmblem? Emblem = null, bool ShowsAppName = true,
+                                       IReadOnlyDictionary<int, PdfStampRect>? PagePlaces = null)
+{
+    public bool CanApplyTo(byte[] document) => StampPdf.CanApply(this, document);
+
+    /// <summary>
+    /// This placement, kept for a batch of documents, for another document of it; null when the person must be asked
+    /// again. A stamp on all pages fits any document: the copy keeps the field on its page when the document has that
+    /// page, else moves it to the last one, and leaves out the places of pages the document does not have. A stamp on
+    /// chosen pages is reused only for a document that has them all. This placement is not changed, so a longer
+    /// document after a shorter one has every place again.
+    /// </summary>
+    public PdfStampPlacement? ReusedFor(byte[] document) => StampPdf.Reusable(this, document);
+
+    /// <summary>The place shared by every page that has none of its own.</summary>
+    public PdfStampRect Place
+    {
+        get => new(X, Y, Width, Height);
+        init => (X, Y, Width, Height) = (value.X, value.Y, value.Width, value.Height);
+    }
+
+    /// <summary>Where the stamp stands on <paramref name="page"/>.</summary>
+    public PdfStampRect PlaceOn(int page) => PagePlaces is { } places && places.TryGetValue(page, out var own) ? own : Place;
+
+    /// <summary>The stamp of <paramref name="page"/> put at <paramref name="rect"/>. Every other page keeps its place.</summary>
+    public PdfStampPlacement Placing(PdfStampRect rect, int page)
+    {
+        var places = PagePlaces is null ? new Dictionary<int, PdfStampRect>() : new Dictionary<int, PdfStampRect>(PagePlaces);
+        places[page] = rect;
+        return this with { PagePlaces = places };
+    }
+
+    /// <summary>One place for every page again: the one <paramref name="page"/> has now.</summary>
+    public PdfStampPlacement SharingPlaceOf(int page) => this with { Place = PlaceOn(page), PagePlaces = null };
+
+    /// <summary>
+    /// Corner order: top-left, top-right, bottom-left, bottom-right. Deltas use page fractions.
+    /// Resizes the shared place; <see cref="PdfStampRect.Resized"/> does the same for a page's own.
+    /// </summary>
+    public PdfStampPlacement Resized(int corner, double dx, double dy) => this with { Place = Place.Resized(corner, dx, dy) };
 
     /// <summary>The pages that show the stamp, <c>Page</c> first.</summary>
     public IReadOnlyList<int> StampedPages(int pageCount)
@@ -236,30 +291,46 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         return [Page, .. others];
     }
 
-    /// <summary>Chooses <paramref name="pages"/> (zero-based). The field goes to <paramref name="preferred"/> when it is among them, else to the first.</summary>
+    /// <summary>
+    /// Chooses <paramref name="pages"/> (zero-based). The field goes to <paramref name="preferred"/> when it is among them, else to the first.
+    /// A page that is not chosen loses its own place, and a stamp on one page has one place: that page's.
+    /// </summary>
     public PdfStampPlacement Selecting(IEnumerable<int> pages, int? preferred = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
         var chosen = new SortedSet<int>(pages.Where(page => page >= 0));
         if (chosen.Count == 0) return this;
         var page = preferred is { } wanted && chosen.Contains(wanted) ? wanted : chosen.Min;
+        var places = PlacesOf(chosen.Contains);
+        var single = chosen.Count == 1;
         chosen.Remove(page);
-        return this with { AllPages = false, Page = page, OtherPages = [.. chosen] };
+        var selected = this with { AllPages = false, Page = page, OtherPages = [.. chosen], PagePlaces = places };
+        return single ? selected.SharingPlaceOf(page) : selected;
     }
 
     /// <summary>
     /// A stamp made on one document, for another one with <paramref name="pageCount"/> pages (the same stamp on
     /// every queued file): pages the other document does not have are left out, and a stamp left without a page
     /// goes to its last. The result is not bound to the bytes of the document the stamp was made on.
+    /// Pages keep their own places; the places of pages the other document does not have go with them, and
+    /// a stamp moved to the last page stands where it stood on the page it was made on.
     /// </summary>
     public PdfStampPlacement Fitted(int pageCount)
     {
         var free = this with { DocumentSHA256 = null };
         if (pageCount <= 0) return free;
-        if (AllPages) return free with { Page = Math.Clamp(Page, 0, pageCount - 1) };
+        if (AllPages) return free with { Page = Math.Clamp(Page, 0, pageCount - 1), PagePlaces = PlacesOf(page => page >= 0 && page < pageCount) };
         var pages = StampedPages(pageCount).Where(page => page >= 0 && page < pageCount).ToList();
-        if (pages.Count == 0) return free with { Page = pageCount - 1, OtherPages = [] };
+        if (pages.Count == 0) return free.SharingPlaceOf(Page) with { Page = pageCount - 1, OtherPages = [] };
         return free.Selecting(pages, Page);
+    }
+
+    /// <summary>The places of the pages that <paramref name="kept"/> names; null when none is left.</summary>
+    private Dictionary<int, PdfStampRect>? PlacesOf(Func<int, bool> kept)
+    {
+        if (PagePlaces is null) return null;
+        var places = PagePlaces.Where(entry => kept(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value);
+        return places.Count == 0 ? null : places;
     }
 
     /// <summary>
@@ -288,10 +359,14 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
             throw new CardException(CardErrorKind.Format, "The PDF changed after stamp placement. Open the preview again");
     }
 
+    /// <summary>
+    /// The shared place and every page's own must fit a page. A place of a page that shows no stamp is not used,
+    /// yet one that does not fit, or names a page before the first, refuses the placement.
+    /// </summary>
     internal void Validate()
     {
-        if (Page < 0 || (OtherPages ?? []).Any(page => page < 0) || new[] { X, Y, Width, Height }.Any(n => !double.IsFinite(n)) || X < 0 || Y < 0 ||
-            Width <= 0 || Height <= 0 || X + Width > 1.000001 || Y + Height > 1.000001)
+        if (Page < 0 || (OtherPages ?? []).Any(page => page < 0) || !Place.FitsThePage ||
+            (PagePlaces is { } places && places.Any(entry => entry.Key < 0 || !entry.Value.FitsThePage)))
             throw new CardException(CardErrorKind.Format, "The signature stamp must fit inside the page");
     }
 
@@ -300,12 +375,21 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
     // "equal" depend on the order of comparison, and the hash could not follow it.
     private (double X, double Y, double Width, double Height) Geometry => (X, Y, Width, Height);
 
+    // The pages' own places count by what they hold, compared as the shared place is: the same pages with the same
+    // places, whatever the order they were given in. No places and an empty map are the same.
+    private bool HasThePlacesOf(PdfStampPlacement other)
+    {
+        var (own, theirs) = (PagePlaces, other.PagePlaces);
+        if ((own?.Count ?? 0) != (theirs?.Count ?? 0)) return false;
+        return own is null || theirs is null || own.All(entry => theirs.TryGetValue(entry.Key, out var place) && entry.Value.Equals(place));
+    }
+
     // Two placements that stamp the same way are equal: a list of pages by its numbers, no emblem named as the coat of arms.
     public bool Equals(PdfStampPlacement? other) =>
         other is not null && Page == other.Page && AllPages == other.AllPages && Geometry.Equals(other.Geometry) &&
         DocumentSHA256 == other.DocumentSHA256 && Language == other.Language &&
         (OtherPages ?? []).SequenceEqual(other.OtherPages ?? []) && Equals(Reason, other.Reason) &&
-        EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName;
+        EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName && HasThePlacesOf(other);
 
     public override int GetHashCode()
     {
@@ -313,6 +397,11 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         hash.Add(Page); hash.Add(AllPages); hash.Add(Geometry);
         hash.Add(DocumentSHA256); hash.Add(Language); hash.Add(Reason); hash.Add(EffectiveEmblem); hash.Add(ShowsAppName);
         foreach (var page in OtherPages ?? []) hash.Add(page);
+        // The pages' own places in any order: their hashes are joined by a sum, which does not depend on it.
+        var places = 0;
+        if (PagePlaces is { } own)
+            foreach (var entry in own) places = unchecked(places + HashCode.Combine(entry.Key, entry.Value));
+        hash.Add(places);
         return hash.ToHashCode();
     }
 }
@@ -347,8 +436,8 @@ internal static class StampPdf
     internal static CardException Fail() => new(CardErrorKind.Format, "This PDF cannot be stamped safely (unsupported page structure)");
 
     // Swift's `min` and `max`, which keep the first of two zeros of different sign.
-    private static double Max(double first, double second) => second >= first ? second : first;
-    private static double Min(double first, double second) => second < first ? second : first;
+    internal static double Max(double first, double second) => second >= first ? second : first;
+    internal static double Min(double first, double second) => second < first ? second : first;
 
     internal static List<Page> Pages(PdfStructure document, PdfDict catalog)
     {
@@ -424,6 +513,13 @@ internal static class StampPdf
 
     internal static bool CanApply(PdfStampPlacement placement, byte[] data) =>
         PageCount(data) is { } count && placement.StampedPages(count).All(page => page >= 0 && page < count);
+
+    internal static PdfStampPlacement? Reusable(PdfStampPlacement placement, byte[] data)
+    {
+        if (PageCount(data) is not { } count) return null;
+        var candidate = placement.AllPages && placement.Page >= 0 && count > 0 ? placement.Fitted(count) : placement;
+        return candidate.StampedPages(count).All(page => page >= 0 && page < count) ? candidate : null;
+    }
 
     internal static byte[] Resource(string file)
     {
@@ -577,14 +673,16 @@ internal static class StampPdf
         var chosen = placement.StampedPages(pages.Count);
         if (!chosen.All(page => page >= 0 && page < pages.Count)) throw Fail();
         var primary = pages[placement.Page];
-        var selected = chosen.Select(page => pages[page]).ToList();
 
         var (content, resources, chunks) = Artwork(placement, reason, holder, date, update.Allocate);
         var kids = new List<long>();
         var destination = "";
         var appearance = Encoding.UTF8.GetBytes(content);
-        foreach (var page in selected)
+        foreach (var index in chosen)
         {
+            // Each page's stamp stands at that page's own place, or at the shared one.
+            var page = pages[index];
+            var place = placement.PlaceOn(index);
             long widget = update.Allocate(), ap = update.Allocate();
             var isPrimary = page.Number == primary.Number;
             if (isPrimary) kids.Add(widget);
@@ -597,8 +695,8 @@ internal static class StampPdf
                 270 => (box[0] + (1 - v) * w, box[1] + (1 - u) * h),
                 _ => (box[0] + u * w, box[1] + (1 - v) * h),
             };
-            var a = Point(placement.X, placement.Y);
-            var z = Point(placement.X + placement.Width, placement.Y + placement.Height);
+            var a = Point(place.X, place.Y);
+            var z = Point(place.X + place.Width, place.Y + place.Height);
             var rect = string.Join(" ", new[] { Min(a.X, z.X), Min(a.Y, z.Y), Max(a.X, z.X), Max(a.Y, z.Y) }.Select(Num));
             var matrix = page.Rotation switch { 90 => "0 1 -1 0 96 0", 180 => "-1 0 0 -1 240 96", 270 => "0 -1 1 0 0 240", _ => "1 0 0 1 0 0" };
             var pageRef = string.Create(invariant, $"{page.Number} {document.Generation(page.Number)} R");

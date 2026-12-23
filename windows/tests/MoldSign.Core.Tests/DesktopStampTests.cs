@@ -247,6 +247,276 @@ public sealed class StampPreferencesTests : IDisposable
         Assert.Equal([3, 0, 1, 2, 4], all.StampedPages(5));
     }
 
+    private static readonly PdfStampRect TopLeft = SigningCoreTests.TopLeft, BottomRight = SigningCoreTests.BottomRight;
+
+    private static StampEditorModel Editor(PdfStampPlacement placement, int pages) => new(placement) { PageCount = pages };
+
+    // A place the editor computed from a click or a drag, against the one meant: the same to the last digits a file keeps.
+    private static void Near(PdfStampRect expected, PdfStampRect actual)
+    {
+        Assert.Equal(expected.X, actual.X, 9);
+        Assert.Equal(expected.Y, actual.Y, 9);
+        Assert.Equal(expected.Width, actual.Width, 9);
+        Assert.Equal(expected.Height, actual.Height, 9);
+    }
+
+    /// <summary>
+    /// The editor with "Same place on every page" turned off (spec/pdf/visible-signature.md, "A place of its own on
+    /// each page"): a click, a drag or a key changes the page it is made on and no other, and both places are still
+    /// there after other pages were worked on.
+    /// </summary>
+    [Fact]
+    public void With_the_switch_off_a_page_is_moved_alone_and_every_page_keeps_its_place()
+    {
+        var model = Editor(new PdfStampPlacement(Language: PdfStampLanguage.Ro) { Place = TopLeft }, pages: 3);
+        // One page shows the stamp: there is nothing to decide, so no switch and no hint.
+        Assert.True(model.SamePlace);
+        Assert.False(model.OffersSamePlace || model.ShowsOwnPlaceHint);
+        model.Choose(StampScope.ChosenPages);
+        Assert.Equal("1", model.Selection.PagesText);
+        Assert.False(model.OffersSamePlace);
+        model.TypePages("1, 3");
+        Assert.True(model.OffersSamePlace);
+        Assert.False(model.ShowsOwnPlaceHint);
+        Assert.Equal([true, false, true], Enumerable.Range(0, 3).Select(model.Shows));
+
+        // Turning the switch off moves nothing.
+        model.SetSamePlace(false);
+        Assert.False(model.SamePlace);
+        Assert.True(model.OffersSamePlace && model.ShowsOwnPlaceHint);
+        Assert.Equal([TopLeft, TopLeft, TopLeft], Enumerable.Range(0, 3).Select(model.PlaceOn));
+        Assert.Null(model.Placement.PagePlaces);
+
+        // A click on page 3 puts the middle of that page's stamp there. Page 1 stays, page 2 shows nothing.
+        model.MoveTo(2, .8, .9);
+        Assert.Equal(TopLeft, model.PlaceOn(0));
+        Near(BottomRight, model.PlaceOn(2));
+        Assert.Equal(2, model.Placement.Page);
+        Assert.Equal("1, 3", model.Selection.PagesText);
+        Assert.Equal([true, false, true], Enumerable.Range(0, 3).Select(model.Shows));
+        var third = model.PlaceOn(2);
+
+        // Back on page 1: a drag there, then a corner handle and an arrow key, all on page 1. Page 3 is where it was.
+        model.MoveTo(0, .5, .5);
+        Near(new(.35, .45, .3, .1), model.PlaceOn(0));
+        Assert.Equal(third, model.PlaceOn(2));
+        Assert.Equal(0, model.Placement.Page);
+        model.Resize(0, model.PlaceOn(0), corner: 3, dx: .1, dy: 0);
+        Near(new(.35, .45, .4, .4 / 3), model.PlaceOn(0));
+        Assert.Equal(third, model.PlaceOn(2));
+        model.ResizeByKey(0, corner: 3, larger: false);
+        Near(new(.35, .45, .38, .38 / 3), model.PlaceOn(0));
+        Assert.Equal(third, model.PlaceOn(2));
+        var first = model.PlaceOn(0);
+
+        // A key on a handle of page 3 resizes page 3 from its own place, and that page is the one worked on.
+        model.ResizeByKey(2, corner: 0, larger: true);
+        Assert.Equal(first, model.PlaceOn(0));
+        Near(new(.63, .95 - .32 / 3, .32, .32 / 3), model.PlaceOn(2));
+        Assert.Equal(2, model.Placement.Page);
+        // A handle drag on page 3 starts from the place that page has, wherever the work was before.
+        model.WorkOn(0);
+        Assert.Equal((first, 0), (model.PlaceOn(0), model.Placement.Page));
+        var held = model.PlaceOn(2);
+        model.Resize(2, held, corner: 3, dx: -.02, dy: 0);
+        Near(new(.63, held.Y, .3, .1), model.PlaceOn(2));
+        Assert.Equal(first, model.PlaceOn(0));
+        Assert.Equal(2, model.Placement.Page);
+        third = model.PlaceOn(2);
+
+        // The look is the stamp's, not a page's: it changes and the places stay.
+        model.SetReason(PdfSignatureReason.Approved);
+        model.SetEmblem(PdfStampEmblem.None);
+        model.SetShowsAppName(false);
+        model.BindTo([1, 2, 3]);
+        Assert.Equal((first, third), (model.PlaceOn(0), model.PlaceOn(2)));
+
+        // Apply hands over both places, with the field on the page worked on last.
+        var applied = model.Apply()!;
+        Assert.Equal([2, 0], applied.StampedPages(3));
+        Assert.Equal((first, third), (applied.PlaceOn(0), applied.PlaceOn(2)));
+        Assert.Equal([0, 2], applied.PagePlaces!.Keys.Order());
+        Assert.Equal((PdfSignatureReason.Approved, PdfStampEmblem.None, false), (applied.Reason, applied.Emblem, applied.ShowsAppName));
+        Assert.Equal(new PdfStampPlacement().BoundTo([1, 2, 3]).DocumentSHA256, applied.DocumentSHA256);
+        Assert.Equal(TopLeft, applied.Place);   // the shared place, for a page added later
+
+        // Opening what was saved shows the same places, with the switch off.
+        var reopened = Editor(applied, pages: 3);
+        Assert.False(reopened.SamePlace);
+        Assert.True(reopened.OffersSamePlace && reopened.ShowsOwnPlaceHint);
+        Assert.Equal(new StampPageSelection(StampScope.ChosenPages, "1, 3"), reopened.Selection);
+        Assert.Equal((first, third), (reopened.PlaceOn(0), reopened.PlaceOn(2)));
+        Assert.Equal(applied, reopened.Apply());
+    }
+
+    [Fact]
+    public void Turning_the_switch_on_gives_every_page_the_place_of_the_page_worked_on()
+    {
+        var saved = new PdfStampPlacement(Page: 0, AllPages: true, Language: PdfStampLanguage.Ro).Placing(TopLeft, 0).Placing(BottomRight, 2);
+        var model = Editor(saved, pages: 4);
+        Assert.False(model.SamePlace);   // a stamp whose pages have places of their own opens with the switch off
+        Assert.True(model.OffersSamePlace && model.ShowsOwnPlaceHint);
+        Assert.Equal([TopLeft, saved.Place, BottomRight, saved.Place], Enumerable.Range(0, 4).Select(model.PlaceOn));
+        Assert.Equal(saved, model.Apply());   // opened and applied untouched, the stamp is what it was
+
+        // Page 3 is the page worked on: the editor names it under the switch, and its place becomes every page's.
+        Assert.Equal(0, model.SharedPlaceSource);
+        model.WorkOn(2);
+        Assert.Equal(2, model.SharedPlaceSource);
+        model.SetSamePlace(true);
+        Assert.True(model.SamePlace);
+        Assert.False(model.ShowsOwnPlaceHint);
+        Assert.Null(model.Placement.PagePlaces);
+        Assert.All(Enumerable.Range(0, 4), page => Assert.Equal(BottomRight, model.PlaceOn(page)));
+        // From here a move is every page's again.
+        model.MoveTo(1, .5, .5);
+        Assert.Null(model.Placement.PagePlaces);
+        Assert.All(Enumerable.Range(0, 4), page => Near(new(.35, .45, .3, .1), model.PlaceOn(page)));
+        var applied = model.Apply()!;
+        Assert.Null(applied.PagePlaces);
+        Assert.Equal((true, 1), (applied.AllPages, applied.Page));
+
+        // Off, one page moved, on while that page is worked on: the others follow it.
+        model.SetSamePlace(false);
+        model.MoveTo(3, .2, .1);
+        Near(TopLeft, model.PlaceOn(3));
+        Near(new(.35, .45, .3, .1), model.PlaceOn(0));
+        model.SetSamePlace(true);
+        Assert.All(Enumerable.Range(0, 4), page => Near(TopLeft, model.PlaceOn(page)));
+
+        // A list that no longer names the page worked on: the first page it names gives the place.
+        var listed = Editor(new PdfStampPlacement(Page: 1, Language: PdfStampLanguage.Ro).Selecting([0, 1, 2], preferred: 1)
+            .Placing(TopLeft, 0).Placing(BottomRight, 1), pages: 4);
+        listed.TypePages("1, 3");
+        Assert.False(listed.Shows(1));
+        Assert.Equal(0, listed.SharedPlaceSource);
+        listed.SetSamePlace(true);
+        Assert.Equal((TopLeft, TopLeft), (listed.PlaceOn(0), listed.PlaceOn(2)));
+        Assert.Null(listed.Placement.PagePlaces);
+    }
+
+    /// <summary>With one place for every page, which is how the editor opens, nothing changed: the same placements as before.</summary>
+    [Fact]
+    public void With_the_switch_on_the_editor_moves_and_resizes_one_shared_place()
+    {
+        var opened = new PdfStampPlacement(Page: 1, AllPages: true, Reason: PdfSignatureReason.Approved);
+        var model = Editor(opened, pages: 4);
+        Assert.True(model.SamePlace && model.OffersSamePlace);
+        Assert.False(model.ShowsOwnPlaceHint);
+
+        // A click: the page clicked carries the field, and the stamp's middle goes to the point on every page.
+        model.MoveTo(3, .5, .25);
+        var moved = opened with { Page = 3, X = Math.Clamp(.5 - opened.Width / 2, 0, 1 - opened.Width), Y = Math.Clamp(.25 - opened.Height / 2, 0, 1 - opened.Height) };
+        Assert.Equal(moved, model.Placement);
+        Assert.All(Enumerable.Range(0, 4), page => Assert.Equal(moved.Place, model.PlaceOn(page)));
+        // Near an edge the stamp stays inside the page.
+        model.MoveTo(0, .99, .01);
+        Assert.Equal(moved with { Page = 0, X = 1 - opened.Width, Y = 0 }, model.Placement);
+
+        // A corner handle: the shared place resized from where the drag began.
+        var start = model.Placement;
+        model.Resize(2, start.Place, corner: 0, dx: .1, dy: 0);
+        Assert.Equal((start with { Page = 2 }).Resized(0, .1, 0), model.Placement);
+        // An arrow key on a handle resizes the stamp and leaves the field on its page.
+        var before = model.Placement;
+        model.ResizeByKey(0, corner: 1, larger: true);
+        Assert.Equal(before.Resized(1, StampEditorModel.KeyStep, 0), model.Placement);
+        model.ResizeByKey(3, corner: 2, larger: false);
+        Assert.Equal(before.Resized(1, StampEditorModel.KeyStep, 0).Resized(2, StampEditorModel.KeyStep, 0), model.Placement);
+        Assert.Equal(2, model.Placement.Page);
+        Assert.Null(model.Placement.PagePlaces);
+        Assert.Equal(model.Placement, model.Apply());
+
+        // One page only: a click on another page takes the one stamp there, as it is.
+        var single = Editor(new PdfStampPlacement(Page: 0) { Place = BottomRight }, pages: 3);
+        single.MoveTo(2, .2, .1);
+        Assert.Equal([false, false, true], Enumerable.Range(0, 3).Select(single.Shows));
+        Near(TopLeft, single.PlaceOn(2));
+        Assert.Equal((2, false), (single.Apply()!.Page, single.Apply()!.AllPages));
+        Assert.Null(single.Apply()!.PagePlaces);
+    }
+
+    [Fact]
+    public void Pages_that_stop_showing_the_stamp_lose_their_places_when_it_is_applied()
+    {
+        var saved = new PdfStampPlacement(Page: 0, Language: PdfStampLanguage.Ro).Selecting([0, 2, 3], preferred: 0)
+            .Placing(TopLeft, 0).Placing(BottomRight, 2);
+        var model = Editor(saved, pages: 4);
+        Assert.Equal("1, 3-4", model.Selection.PagesText);
+
+        // The list shortened to pages 3 and 4: page 1's place is not handed over, page 4 stands at the shared place.
+        model.TypePages("3-4");
+        var two = model.Apply()!;
+        Assert.Equal([2, 3], two.StampedPages(4));
+        Assert.Equal(KeyValuePair.Create(2, BottomRight), Assert.Single(two.PagePlaces!));
+        Assert.Equal(saved.Place, two.PlaceOn(3));
+
+        // A list that cannot be used hides the switch and applies nothing.
+        model.TypePages("3-1");
+        Assert.False(model.IsValid || model.OffersSamePlace || model.ShowsOwnPlaceHint);
+        Assert.Null(model.Apply());
+
+        // One page left: one place, that page's, and nothing to switch.
+        model.TypePages("3");
+        Assert.False(model.OffersSamePlace);
+        var one = model.Apply()!;
+        Assert.Equal(new PdfStampPlacement(Page: 2, Language: PdfStampLanguage.Ro) { Place = BottomRight }, one);
+
+        // "Selected page only" hands over the page worked on at its own place.
+        model.TypePages("1, 3");
+        model.WorkOn(2);
+        model.Choose(StampScope.SelectedPage);
+        Assert.False(model.OffersSamePlace);
+        Assert.Equal(new PdfStampPlacement(Page: 2, Language: PdfStampLanguage.Ro) { Place = BottomRight }, model.Apply());
+        // The stamp was put on one page: it has one place there, with its size, and the switch is on again. More
+        // pages chosen afterwards, all of them or a list, share that place and show no hint.
+        Assert.True(model.SamePlace);
+        model.Choose(StampScope.AllPages);
+        Assert.True(model.OffersSamePlace && model.SamePlace);
+        Assert.False(model.ShowsOwnPlaceHint);
+        var all = model.Apply()!;
+        Assert.True(all.AllPages);
+        Assert.Null(all.PagePlaces);
+        Assert.Equal((BottomRight, BottomRight, BottomRight), (all.PlaceOn(0), all.PlaceOn(1), all.PlaceOn(2)));
+        model.Choose(StampScope.ChosenPages);
+        model.TypePages("1, 3");
+        Assert.True(model.OffersSamePlace && model.SamePlace);
+        Assert.False(model.ShowsOwnPlaceHint);
+        Assert.Equal(new PdfStampPlacement(Page: 2, Language: PdfStampLanguage.Ro, OtherPages: [0]) { Place = BottomRight }, model.Apply());
+
+        // From all pages with places of their own to one page and back: the same, with the size that page had.
+        var wide = new PdfStampRect(.1, .2, .5, .25);
+        var every = Editor(new PdfStampPlacement(AllPages: true, Language: PdfStampLanguage.Ro).Placing(TopLeft, 0).Placing(wide, 2), pages: 4);
+        Assert.True(every.ShowsOwnPlaceHint);
+        every.WorkOn(2);
+        every.Choose(StampScope.SelectedPage);
+        every.Choose(StampScope.AllPages);
+        Assert.True(every.SamePlace && every.OffersSamePlace);
+        Assert.False(every.ShowsOwnPlaceHint);
+        Assert.Equal(new PdfStampPlacement(Page: 2, AllPages: true, Language: PdfStampLanguage.Ro) { Place = wide }, every.Apply());
+        // Typing a list down to one page is not that choice: the places stay until Apply.
+        var typed = Editor(saved, pages: 4);
+        typed.TypePages("3");
+        typed.TypePages("1, 3");
+        Assert.True(typed.ShowsOwnPlaceHint);
+        Assert.Equal((TopLeft, BottomRight), (typed.PlaceOn(0), typed.PlaceOn(2)));
+        // A document with one page has nothing to switch, whatever the scope.
+        Assert.False(Editor(new PdfStampPlacement(AllPages: true), pages: 1).OffersSamePlace);
+        Assert.False(Editor(saved, pages: 0).OffersSamePlace);   // the document is not read yet
+    }
+
+    [Fact]
+    public void The_switch_and_its_hint_exist_in_every_language_of_the_app()
+    {
+        foreach (var language in (string[])["ro-RO", "en-US", "ru-RU"])
+        {
+            var resources = File.ReadAllText(Path.Combine(VectorFile.RepoRoot, "windows", "src", "MoldSign.App", "Strings", language, "Resources.resw"), Encoding.UTF8);
+            Assert.All((string[])["Stamp_SamePlace", "Stamp_OwnPlaceHint", "Stamp_SamePlaceSource"], key => Assert.Contains($"<data name=\"{key}\"", resources, StringComparison.Ordinal));
+            // The hint names a page: the number has its place in every language.
+            Assert.Matches("<data name=\"Stamp_SamePlaceSource\"[^>]*>\\s*<value>[^<]*\\{0\\}[^<]*</value>", resources);
+        }
+    }
+
     [Theory]
     [InlineData(PdfSigningFailure.Encrypted, "Error_PdfEncrypted", "Error_PdfEncryptedRecovery")]
     [InlineData(PdfSigningFailure.Damaged, "Error_PdfDamaged", "Error_PdfDamagedRecovery")]
@@ -380,6 +650,99 @@ public sealed class QueuedStampTests : IClassFixture<PdfStructureTests.Signer>, 
         Assert.Equal(2, all.Page);
         Assert.Null(all.DocumentSHA256);
         Assert.Equal([1, 2, 3], PagesChanged(Sign(three, all), three, 3));
+    }
+
+    /// <summary>
+    /// A place of its own on each page through the whole of local signing: made in the editor on one document, given
+    /// to the queue, signed with the card under one consent. A document that has the pages keeps both places; a
+    /// shorter one shows the stamp on the pages it has, each where it stood.
+    /// </summary>
+    [Fact]
+    public void Places_of_their_own_follow_the_stamp_to_every_queued_pdf_that_has_the_pages()
+    {
+        byte[] three = Document(3), four = Document(4), two = Document(2);
+        var first = Queued("three.pdf", three);
+        var longer = Queued("four.pdf", four);
+        var shorter = Queued("two.pdf", two);
+        PdfStampRect topLeft = SigningCoreTests.TopLeft, bottomRight = SigningCoreTests.BottomRight;
+        string topLeftRect = SigningCoreTests.TopLeftRect, bottomRightRect = SigningCoreTests.BottomRightRect;
+        var copy = $"/Stamp {bottomRightRect}; /Link {bottomRightRect}";
+
+        // In the editor: pages 1 and 3, the switch off, page 3 to the bottom right and page 1 to the top left.
+        var model = new StampEditorModel(new PdfStampPlacement(Language: PdfStampLanguage.Ro) { Place = new(.3, .4, .3, .1) }) { PageCount = 3 };
+        model.BindTo(three);
+        model.Choose(StampScope.ChosenPages);
+        model.TypePages("1, 3");
+        model.SetSamePlace(false);
+        model.MoveTo(2, .8, .9);
+        model.MoveTo(0, .2, .1);
+        var stamp = model.Apply()!;
+        Assert.Equal([0, 2], stamp.StampedPages(3));
+        Assert.Equal([0, 2], stamp.PagePlaces!.Keys.Order());
+
+        var stamps = QueuedStamp.ForQueue(stamp, first, [first, longer, shorter]);
+        // The document the stamp was made on keeps it, still bound to its bytes.
+        Assert.Same(stamp, stamps[first]);
+        // Four pages: both pages are there, so both places are.
+        Assert.Equal(stamp with { DocumentSHA256 = null }, stamps[longer]);
+        // Two pages: page 3 is gone. Page 1 keeps its place, and a stamp on one page has one place.
+        var fitted = stamps[shorter]!;
+        Assert.Equal([0], fitted.StampedPages(2));
+        Assert.Null(fitted.PagePlaces);
+        Assert.Equal(stamp.PlaceOn(0), fitted.Place);
+        Assert.Null(fitted.DocumentSHA256);
+
+        // Signed as one queue with the card: one consent, one PIN entry by the person, one signature in each file.
+        var cards = new List<CosmoXCardTests.SimulatedSmCard>();
+        var service = new SigningService(reader =>
+        {
+            var sim = IdentityGuardTests.Simulator(_signer.Identity.Certificate, CosmoXCardTests.SessionAfterAuthentication());
+            sim.InternalAuthenticate = _signer.Identity.Sign;
+            cards.Add(sim);
+            return new IdentityGuardTests.AuthenticatingTransport(sim, reader ?? "fixture reader");
+        }, _signer.Pki.Trust);
+        var consents = 0;
+        string[] queue = [first, longer, shorter];
+        var result = new DocumentBatchSigner(service).Sign(
+            [.. queue.Select(path => new SigningDocumentJob(path, SignatureFormat.PadesT, stamps[path]))],
+            "fixture reader", CertificateSummary.FromDer(_signer.Identity.Certificate).Sha1, XadesPackaging.Detached,
+            _ => { consents++; return ConsentResult.WithPin("0000"); }); // simulator only
+        Assert.Null(result.Error);
+        Assert.Equal(3, result.Completed.Count);
+        Assert.Equal(1, consents);
+        Assert.Equal(3, cards.Count);
+        Assert.All(cards, card => Assert.Single(card.Commands, command => command[1] == 0x20));
+        byte[][] signed = [.. result.Completed.Select(done => File.ReadAllBytes(Assert.Single(done.OutputFiles)))];
+        Assert.All(signed, file =>
+        {
+            var report = Assert.Single(Validator.ValidatePdf(file));
+            Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+        });
+        Assert.Equal([$"/Widget {topLeftRect}", "", copy], TestPdf.Annotations(signed[0]));
+        Assert.Equal([1, 3], PagesChanged(signed[0], three, 3));   // page 2 is not written again
+        Assert.Equal([$"/Widget {topLeftRect}", "", copy, ""], TestPdf.Annotations(signed[1]));
+        Assert.Equal([1, 3], PagesChanged(signed[1], four, 4));
+        Assert.Equal([$"/Widget {topLeftRect}", ""], TestPdf.Annotations(signed[2]));
+        Assert.Equal([1], PagesChanged(signed[2], two, 2));
+
+        // None of the stamp's pages: the last page takes the stamp, at the place of the page its field was on.
+        var late = new PdfStampPlacement(Page: 3, Language: PdfStampLanguage.Ro).Selecting([2, 3], preferred: 3)
+            .Placing(topLeft, 2).Placing(bottomRight, 3).BoundTo(four);
+        var last = QueuedStamp.ForQueue(late, longer, [longer, shorter])[shorter]!;
+        Assert.Equal(new PdfStampPlacement(Page: 1, Language: PdfStampLanguage.Ro) { Place = bottomRight }, last);
+        Assert.Equal(["", $"/Widget {bottomRightRect}"], TestPdf.Annotations(Sign(two, last)));
+        // The page of the field is gone and another chosen page is there: the field moves to it, at that page's place.
+        Assert.Equal(new PdfStampPlacement(Page: 2, Language: PdfStampLanguage.Ro) { Place = topLeft }, QueuedStamp.For(late, three));
+
+        // All pages: the places of the pages the other document has, every other page at the shared place.
+        var every = new PdfStampPlacement(Page: 3, AllPages: true, Language: PdfStampLanguage.Ro).Placing(topLeft, 0).Placing(bottomRight, 3).BoundTo(four);
+        var all = QueuedStamp.For(every, two);
+        Assert.True(all.AllPages);
+        Assert.Equal(1, all.Page);
+        Assert.Equal(KeyValuePair.Create(0, topLeft), Assert.Single(all.PagePlaces!));
+        Assert.Equal([$"/Stamp {topLeftRect}; /Link {topLeftRect}", "/Widget 36.00000 133.60000 276.00000 224.00000"], TestPdf.Annotations(Sign(two, all)));
+        // A file whose pages cannot be counted keeps the stamp with its places, no longer bound.
+        Assert.Equal(stamp with { DocumentSHA256 = null }, QueuedStamp.For(stamp, null));
     }
 
     [Fact]
