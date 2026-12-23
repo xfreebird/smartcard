@@ -32,11 +32,13 @@ struct MobileIdentityHome: View {
         return card
     }
 
-    private var eligible: Bool {
-        (nfc || readerCard != nil) && visible && protected && idle && !showingDetails && !model.demoMode &&
+    private var canOfferDetails: Bool {
+        (nfc || readerCard != nil) && visible && protected && idle && !model.demoMode &&
         model.signItems.isEmpty && model.lastSigned.isEmpty && model.canChangeSigningMethod &&
         model.pinRequest == nil && model.computerSigner.pairing == nil
     }
+    // Presenting the sheet pauses automatic unlock and repeat taps without dimming the badge.
+    private var eligible: Bool { canOfferDetails && !showingDetails }
     private var certificate: SigningService.CertificateSummary? {
         nfc ? model.signingCertificate : readerCard?.certificate
     }
@@ -147,7 +149,8 @@ struct MobileIdentityHome: View {
         } else if candidates.isEmpty { action = .scan }
         else if candidates.count > 1 || candidates.first == preview.copy?.account { action = .choose }
         else { action = .unlock }
-        return MobileIdentityDisclosure(action: action, enabled: eligible, width: $actionWidth) {
+        return MobileIdentityDisclosure(action: action, enabled: canOfferDetails, width: $actionWidth) {
+            guard eligible else { return }
             if anotherCard { source = .read(expected: nil) }
             else if nfc { source = .nfc }
             else if let card = readerCard { source = .reader(card) }
@@ -245,9 +248,10 @@ struct MobileIdentityDisclosure: View {
                         .frame(maxWidth: 122)
                 }
             }
-            .foregroundStyle(Theme.brand)
+            .foregroundStyle(enabled ? Theme.brand : Color.secondary)
             .contentShape(Rectangle())
         }
+        .buttonStyle(NFCBadgePressStyle())
         // Anchor the circle to the artwork. The caption extends below the card
         // and belongs to the same button, including the space between the two.
         .alignmentGuide(.trailing) { $0.width / 2 + 32 }
@@ -275,11 +279,11 @@ struct MobileIdentityDisclosure: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
     private func button<Content: View>(@ViewBuilder label: () -> Content) -> some View {
         Button(action: open, label: label)
-            .buttonStyle(.plain)
             .disabled(!enabled || action == .unlocking)
             .accessibilityIdentifier(action == .view ? "identity.home.view" : "identity.home.open")
             .accessibilityLabel(L10n.text(action.title))
@@ -292,5 +296,16 @@ struct MobileIdentityDisclosure: View {
             Text(L10n.text(key)).font(.caption.weight(.semibold)).lineLimit(1)
         }
         .padding(.horizontal, 10).padding(.vertical, 5).fixedSize()
+    }
+}
+
+/// The artwork sits behind the button. Keep the circle and its caption opaque on touch.
+private struct NFCBadgePressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .brightness(configuration.isPressed && reduceMotion ? -0.08 : 0)
     }
 }

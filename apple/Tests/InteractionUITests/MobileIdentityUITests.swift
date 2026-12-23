@@ -376,6 +376,13 @@ final class MobileIdentityUITests: XCTestCase {
         if method == "NFC" {
             // Tapping the caption below the circle opens the same sheet as the glyph.
             scan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.90)).tap()
+            XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))
+            let close = app.buttons["settings.sheet.done"]
+            close.tapWhenReady()
+            wait { !close.exists && scan.isEnabled && scan.isHittable }
+            XCTAssertEqual(scan.label, "Read card")
+            capture(app, "identity-\(sample)-after-caption-tap")
+            scan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32)).tap()
         } else {
             scan.tap()
         }
