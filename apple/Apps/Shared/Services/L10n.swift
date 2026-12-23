@@ -80,7 +80,7 @@ enum L10n {
         case card_preview
         case card_add_details
         case card_actions
-        case card_forget_scan
+        case card_delete_details
         case card_scan_remembered
         case card_keep_unlocked
         case card_reference
@@ -752,7 +752,6 @@ enum L10n {
         case card_short_view
         case card_view_photo_hint
         case card_document_view
-        case card_document_ready
         case card_signing_pin
         case card_signing_pin_empty
         case card_signing_pin_saved
@@ -766,9 +765,7 @@ enum L10n {
         case card_pin_mismatch
         case card_pin_save_failed
         case card_pin_remove
-        case identity_remember
-        case identity_access_save
-        case identity_access_forget
+        case identity_scan_again
         case identity_preview_save
         case identity_preview_offer
         case identity_preview_explain
@@ -786,23 +783,18 @@ enum L10n {
         case identity_preview_unlock
         case identity_preview_open
         case identity_preview_progress
-        case identity_preview_chip
+        case identity_read_chip
         case identity_preview_source
         case identity_preview_viewing
         case identity_preview_delete
         case identity_preview_error
         case identity_preview_failed
         case identity_preview_clear
-        case identity_preview_access
         case identity_preview_retention
-        case identity_preview_access_info
-        case identity_access_heading
         case identity_access_unlock
         case identity_access_intro
-        case identity_access_error
         case identity_access_delete_failed
         case identity_access_invalid
-        case identity_saved_reading
         case identity_forget_hint
         case mobile_entry_scan
         case mobile_entry_intro
@@ -895,8 +887,7 @@ enum L10n {
         case identity_exported
         case identity_export_error
         case identity_photo_unavailable
-        case identity_access_ready
-        case identity_access_summary
+        case card_delete_details_info
         case identity_export_privacy
         case identity_chip
         case identity_name

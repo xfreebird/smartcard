@@ -27,23 +27,24 @@ For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight
 A successful signature adds the card to **Settings → Saved cards**, even if you leave the PIN unsaved. To add a card without signing, connect a compatible reader. Reading a photo doesn’t require a signing PIN.
 
 1. In **Saved cards**, click **Add card** at the top. Insert the card and select its reader if several are connected.
-2. Show the back of the card to the camera, choose a photo of it or enter the document number, birth date and expiry date. Check all three values. You can save them separately to skip scanning the back next time you read the chip.
+2. Show the back of the card to the camera, choose a photo of it or enter the document number, birth date and expiry date. Check all three values.
 3. Put the same card back in the reader if you removed it. Click **Read card** and leave it in place. After checking the result, choose **Save photo and details** if you want a protected copy on this Mac.
 
 ### Manage a saved card
 
 Expand a card under **On this Mac**. Check the card reference and, if available, expand **Signing certificate** to check its expiry. Opening this entry keeps your current signer selected.
 
-- In **Photo and details**, click **Preview** to open a saved copy. Use Touch ID or your Mac password when prompted. You can preview a copy without the card, even if the app only has a card reference.
+- In **Photo and details**, click **Preview** to open your saved copy without reading the chip. Use Touch ID or your Mac password when prompted. This works without the card, even if the app only shows a card reference.
+- For a fresh read, insert the same card, open its details on the **Card** tab and choose **Read from chip**. The app can reuse the document number, birth date and expiry date from the unlocked copy, so you can skip scanning the back.
 - If you haven’t saved a copy, click **Add details** and insert the matching card.
 - To save a **Signing PIN**, insert the matching card, click **Save PIN** and enter it twice.
 
 Click the **…** next to the card name to open **Card options**. Choose what to remove and confirm.
 
 - **Delete saved PIN** keeps the card and its other saved details.
-- **Forget scanned details** removes the three values saved for future chip reads. Any saved copy still contains those fields.
-- **Delete saved copy** removes the photo and document details. You can keep the three values saved separately for chip reads.
-- **Forget card** removes the card and its saved data from this Mac. **Your signed documents stay where you saved them.**
+- **Delete saved copy** removes the photo and document details, including any fields previously saved separately for chip reads.
+- **Delete saved details** appears if you saved only the three fields for chip reads. You can still use them to read the same card until you delete them.
+- **Forget card** removes the card and all its saved data from this Mac. **Your signed documents and exported files stay where you saved them.**
 
 If you have several saved PINs, **Delete all PINs** appears below the list.
 

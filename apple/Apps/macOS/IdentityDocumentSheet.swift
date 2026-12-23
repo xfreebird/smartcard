@@ -22,11 +22,10 @@ struct IdentityDocumentSheet: View {
     @State private var message: L10n.Key?
     @State private var job: Task<Void, Never>?
     @State private var reading = false
-    @State private var rememberAccess = false
-    @State private var usingSavedAccess = false
     @State private var unlockingPreview = false
     @State private var offeredPreview = false
-    @State private var useChip = false
+    @State private var scanningAgain = false
+    @State private var removal: SavedCardRemoval?
     @State private var scanID: UUID?
     @FocusState private var focus: PrintedField?
 
@@ -54,8 +53,8 @@ struct IdentityDocumentSheet: View {
         return model.identityDocument(for: inserted)
     }
 
-    private var savedAccess: Bool {
-        guard phoneCard == nil else { return false }
+    private var legacyScan: Bool {
+        guard phoneCard == nil, !scanningAgain, !savedPreview else { return false }
         guard let id = card.certificate?.sha1Hex else { return false }
         return model.hasStoredIdentityAccess(certID: id)
     }
@@ -65,7 +64,7 @@ struct IdentityDocumentSheet: View {
         return model.hasStoredIdentityPreview(certID: id)
     }
 
-    private var showUnlock: Bool { !useChip && savedPreview }
+    private var showUnlock: Bool { !scanningAgain && savedPreview }
 
     private var canRead: Bool {
         if let phoneCard { return model.canOpenPhoneDetails(phoneCard) }
@@ -100,7 +99,7 @@ struct IdentityDocumentSheet: View {
                     guard !closing, let source, inserted == source else { return nil }
                     return currentDocument
                 }
-                storageControls
+                previewControls
             } else if camera {
                 IdentityCamera(expectedHolderID: card.certificate?.subjectSerialNumber) { result in
                     guard camera, !closing else { return }
@@ -127,14 +126,9 @@ struct IdentityDocumentSheet: View {
                 previewControls
             } else if entering {
                 entry
-                if !savedAccess {
-                    Toggle(L10n.text(.identity_remember), isOn: $rememberAccess)
-                        .accessibilityIdentifier("identity.remember")
-                }
-            } else if savedAccess {
+            } else if legacyScan {
                 Label(L10n.text(.identity_access_intro), systemImage: "touchid")
                     .fixedSize(horizontal: false, vertical: true)
-                accessControls
             } else {
                 introduction
             }
@@ -143,7 +137,7 @@ struct IdentityDocumentSheet: View {
                     .foregroundStyle(document == nil ? Color.primary : Theme.danger).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("identity.error")
             }
-            if phoneCard == nil && (entering || savedAccess || savedPreview) && inserted == nil && !reading && !camera {
+            if phoneCard == nil && (entering || legacyScan || savedPreview) && inserted == nil && !reading && !camera {
                 Label(L10n.text(.identity_reinsert), systemImage: "creditcard")
                     .foregroundStyle(Theme.brand)
             }
@@ -161,6 +155,7 @@ struct IdentityDocumentSheet: View {
         .padding(24).frame(width: document == nil ? 582 : 632, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .privacySensitive()
+        .modifier(SavedCardRemovalAlert(removal: $removal))
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.jpeg, .heic, .heif, .png, .tiff]) { result in
             guard job == nil, !camera else { return }
             switch result {
@@ -190,7 +185,8 @@ struct IdentityDocumentSheet: View {
             reset()
             message = .identity_scan_failed
         }
-        .onChange(of: document != nil) { old, present in if old && !present { close() } }
+        // A refresh clears the displayed copy while it talks to the reader.
+        .onChange(of: document != nil) { old, present in if old && !present && !reading { close() } }
         .onChange(of: model.cardIsOnPhone) { _, phone in if phone != (phoneCard != nil) { close() } }
         .onChange(of: model.livePhoneCard?.id) { _, id in
             if let phoneCard, id != phoneCard.id { close() }
@@ -209,7 +205,6 @@ struct IdentityDocumentSheet: View {
     private var progressLabel: L10n.Key {
         if unlockingPreview { return .identity_preview_progress }
         if phoneCard != nil { return .phone_preview_wait }
-        if usingSavedAccess { return .identity_saved_reading }
         return reading ? .identity_reading : .identity_scanning
     }
 
@@ -296,6 +291,11 @@ struct IdentityDocumentSheet: View {
                     close()
                 }.accessibilityIdentifier("identity.clear")
                 Spacer()
+                if phoneCard == nil && model.identityFromSavedPreview {
+                    Button(L10n.text(.identity_read_chip)) { read(saved: true) }
+                        .disabled(!canRead || job != nil || !showsPrivateContent)
+                        .accessibilityIdentifier("identity.preview.chip")
+                }
                 Button(L10n.text(.ui_done)) { close() }.keyboardShortcut(.defaultAction)
             } else if let phoneCard {
                 Spacer()
@@ -308,10 +308,10 @@ struct IdentityDocumentSheet: View {
                 }
             } else if showUnlock {
                 if job == nil {
-                    Button(L10n.text(.identity_preview_chip)) {
+                    Button(L10n.text(.identity_scan_again)) {
                         message = nil
-                        useChip = true
-                    }.buttonStyle(.link).accessibilityIdentifier("identity.preview.chip")
+                        scanningAgain = true
+                    }.buttonStyle(.link).accessibilityIdentifier("identity.preview.scan")
                 }
                 Spacer()
                 Button(L10n.text(.ui_cancel)) { close() }.keyboardShortcut(.cancelAction)
@@ -331,8 +331,8 @@ struct IdentityDocumentSheet: View {
                 }
                 Spacer()
                 Button(L10n.text(.ui_cancel)) { close() }.keyboardShortcut(.cancelAction)
-                if savedAccess && !entering && !camera && job == nil {
-                    Button(L10n.text(.identity_read)) { read(saved: true) }
+                if legacyScan && !entering && !camera && job == nil {
+                    Button(L10n.text(.identity_read_chip)) { read(saved: true) }
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                         .disabled(!canRead).accessibilityIdentifier("identity.readSaved")
                 } else if entering && job == nil {
@@ -341,16 +341,6 @@ struct IdentityDocumentSheet: View {
                         .disabled(fields == nil || !canRead)
                         .accessibilityIdentifier("identity.read")
                 }
-            }
-        }
-    }
-
-    /// Saving the three access fields alone never grants consent to store a photo.
-    private var storageControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            previewControls
-            if phoneCard == nil && (savedAccess || !savedPreview) {
-                accessControls
             }
         }
     }
@@ -371,8 +361,8 @@ struct IdentityDocumentSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if saved {
-                    Button(L10n.text(.identity_preview_delete), role: .destructive) {
-                        message = model.forgetIdentityPreview(certID: id) ? nil : .identity_access_delete_failed
+                    Button(L10n.text(.identity_preview_delete) + "…", role: .destructive) {
+                        removal = .preview(id)
                     }
                     .disabled(!model.canChangeSigningMethod)
                     .accessibilityIdentifier("identity.preview.delete")
@@ -390,33 +380,6 @@ struct IdentityDocumentSheet: View {
             }
             .padding(14)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder private var accessControls: some View {
-        if let id = card.certificate?.sha1Hex {
-            HStack(spacing: 10) {
-                if savedAccess {
-                    Label(L10n.text(savedPreview ? .identity_preview_access : .identity_access_ready),
-                          systemImage: "key.fill")
-                        .help(L10n.text(.identity_access_summary))
-                    Spacer()
-                    Button(L10n.text(.identity_access_forget), role: .destructive) {
-                        message = model.forgetIdentityAccess(certID: id) ? nil : .identity_access_delete_failed
-                    }
-                    .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.forget")
-                } else if let inserted {
-                    Text(L10n.text(.identity_preview_access_info))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Button(L10n.text(.identity_access_save)) { saveAccess(for: inserted) }
-                        .disabled(!model.canChangeSigningMethod).accessibilityIdentifier("identity.save")
-                        .help(L10n.text(.identity_access_summary))
-                }
-            }
-            .font(.callout)
-            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -463,13 +426,6 @@ struct IdentityDocumentSheet: View {
         }
     }
 
-    private func saveAccess(for selected: CardSlot) {
-        do {
-            try model.saveIdentityAccess(for: selected)
-            message = nil
-        } catch { message = .identity_access_error }
-    }
-
     private func review(_ result: IdentityDocumentScan.Fields) {
         message = nil
         guard let id = result.holderID, id == card.certificate?.subjectSerialNumber else {
@@ -506,13 +462,13 @@ struct IdentityDocumentSheet: View {
 
     private func read(saved: Bool = false) {
         let input = fields
-        guard let inserted, job == nil, canRead, saved ? savedAccess : input != nil else { return }
+        guard let inserted, job == nil, canRead,
+              saved ? (legacyScan || model.identityFromSavedPreview) : input != nil else { return }
         focus = nil
         message = nil
         reading = true
-        usingSavedAccess = saved
         job = Task { @MainActor in
-            defer { job = nil; reading = false; usingSavedAccess = false }
+            defer { job = nil; reading = false }
             do {
                 if saved {
                     try await model.readUsingSavedAccess(for: inserted)
@@ -521,7 +477,6 @@ struct IdentityDocumentSheet: View {
                                                          birthDate: input.birthDate, expiryDate: input.expiryDate)
                 } else { return }
                 guard !Task.isCancelled else { return }
-                if rememberAccess && !saved { saveAccess(for: inserted) }
                 clearFields()
             } catch is CancellationError {
                 if !Task.isCancelled && !saved { message = .identity_failed }
@@ -562,7 +517,6 @@ struct IdentityDocumentSheet: View {
         expiry = ""
         entering = false
         scanned = false
-        rememberAccess = false
         focus = nil
     }
 

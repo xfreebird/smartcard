@@ -27,15 +27,17 @@ Fotografia de pe cip apare pe cardul afișat în aplicație. Apasă pe „Vezi d
 
 De pe Mac poți cere unui iPhone asociat fotografia și datele salvate pentru cardul selectat. La fiecare cerere, verifică numele Mac-ului în eSemnBun pe iPhone, aprobă transferul și autentifică-te pe iPhone. Abia atunci iPhone-ul trimite copia aleasă direct către acel Mac prin conexiunea Bluetooth autentificată și criptată. Titularul documentului trebuie să fie cel din certificatul de semnare. Asocierea dispozitivelor și semnarea nu declanșează transferul.
 
-Mac-ul primește fotografia integrală și câmpurile documentului, printre care numele, IDNP-ul, numărul documentului, data nașterii, data expirării și adresa, dacă este disponibilă. iPhone-ul nu trimite PIN-ul de semnare, imaginea scanată a spatelui cardului sau o înregistrare separată a datelor de acces la cip. Dezvoltatorul nu primește niciuna dintre aceste date.
+Mac-ul primește fotografia integrală și câmpurile documentului, printre care numele, IDNP-ul, numărul documentului, data nașterii, data expirării și adresa, dacă este disponibilă. iPhone-ul nu trimite PIN-ul de semnare sau imaginea scanată a spatelui cardului. Dezvoltatorul nu primește niciuna dintre aceste date.
 
 După citirea cipului sau după transfer, poți alege „Salvează fotografia și datele” pentru a păstra o copie în Portchei pe acest Mac. Aplicația nu salvează copia automat. În Setări → Carduri salvate, alege „Previzualizare” pentru a deschide copia fără card, chiar dacă aplicația nu mai are certificatul acestuia. Dacă ai introdus același card în cititor, poți alege și „Deblochează datele”. Aplicația îți poate cere să deblochezi copia de pe Mac și când telefonul conectat transmite același certificat de semnare. Când ți se cere, autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația deschide copia locală fără să citească cipul sau să ceară un transfer.
 
-În mod implicit, poți redeschide fotografia și datele salvate ale aceluiași card timp de 15 minute de la deblocare. În Setări → Carduri salvate → Păstrează datele deblocate, alege „Cere de fiecare dată”, 1, 5, 15, 30 sau 60 de minute ori „Până la blocarea Mac-ului”. Autorizezi fiecare card separat. Redeschiderea copiei nu prelungește intervalul. Setarea nu afectează PIN-ul de semnare, accesul la cip, transferurile sau autentificarea pe iPhone.
+În mod implicit, poți redeschide fotografia și datele salvate ale aceluiași card timp de 15 minute de la deblocare. În Setări → Carduri salvate → Păstrează datele deblocate, alege „Cere de fiecare dată”, 1, 5, 15, 30 sau 60 de minute ori „Până la blocarea Mac-ului”. Autorizezi fiecare card separat. Redeschiderea copiei nu prelungește intervalul. Setarea nu afectează PIN-ul de semnare, transferurile sau autentificarea pe iPhone.
 
 Pe macOS, cu „Exportă fotografia…” poți exporta fotografia de pe cip ca fișier PNG. Fișierul rămâne în locul ales până când îl ștergi separat. Poți copia fiecare valoare în clipboardul macOS, de unde o pot citi și alte aplicații. Ștergerea previzualizării nu șterge fișierele exportate și nu golește clipboardul.
 
-Dacă alegi să salvezi datele de acces, aplicația păstrează trei valori în Portchei pe acest Mac, după o citire reușită. Numărul documentului, data nașterii și data expirării documentului sunt asociate certificatului de pe card. Le folosește doar când ceri o nouă citire și macOS te autentifică drept proprietarul dispozitivului. Simpla introducere a cardului în cititor nu declanșează citirea fotografiei sau a datelor documentului.
+Dacă alegi „Citește de pe cip” cu același card în cititor, aplicația poate folosi numărul documentului, data nașterii și data expirării din copia deblocată. Salvează aceste valori doar ca parte a copiei. Simpla introducere a cardului în cititor nu declanșează citirea fotografiei sau a datelor documentului.
+
+Dacă ai salvat în trecut doar cele trei valori, le poți debloca în continuare pentru a citi același card. Când deblochezi sau salvezi o copie, aplicația șterge înregistrarea separată dacă poate confirma cele trei valori și certificatul aceluiași card.
 
 Când semnezi, aplicația trimite PIN-ul doar cardului, prin canalul criptat. Dacă alegi memorarea, este păstrat în mecanismul securizat al platformei (Keychain, Android Keystore, stocarea de acreditări Windows sau GNOME Keyring), legat de card. Protecția și confirmările diferă între platforme. Dacă memorezi PIN-ul, aplicația păstrează local și detaliile certificatului, ca să recunoască ulterior cardul. Același PIN memorat poate fi folosit prin NFC sau cu cititorul pe dispozitivele compatibile. Îl poți șterge din Setări. Sistemul de operare efectuează verificările prin Face ID, Touch ID și Windows Hello. Aplicația nu primește datele biometrice folosite pentru aceste verificări.
 
@@ -67,10 +69,10 @@ Când scoți cardul sau deconectezi telefonul, aplicația șterge previzualizare
 
 La expirarea intervalului, previzualizarea copiei salvate se închide. „Închide previzualizarea” și „Uită cardul” anulează autorizarea pentru acel card. Autorizarea de a vedea copiile tuturor cardurilor încetează când alegi „Blochează acum”, modifici intervalul, blochezi Mac-ul, schimbi utilizatorul, închizi aplicația sau când Mac-ul intră în repaus. Ștergerea unei copii de pe un dispozitiv nu afectează copia de pe celălalt.
 
-- „Șterge copia salvată” elimină doar copia fotografiei și a câmpurilor documentului.
-- În „Carduri salvate” pe Mac, „Uită datele scanate” elimină doar înregistrarea separată folosită la o nouă citire a cipului. Cele trei valori rămân și în copia documentului, dacă ai salvat-o.
+- „Șterge copia salvată” elimină fotografia și datele documentului. Pe Mac șterge și orice înregistrare anterioară a celor trei valori folosite pentru citirea cipului acelui card.
+- Dacă ai salvat doar aceste trei valori pe Mac, alege „Șterge datele salvate” în „Carduri salvate” pentru a le elimina.
 - Pe iOS și macOS, „Șterge PIN-ul salvat” păstrează cardul în Carduri salvate și lasă celelalte date intacte.
-- „Uită cardul” șterge de pe dispozitiv cardul selectat, PIN-ul salvat și copiile asociate. Pe Mac șterge și datele de acces la cip salvate pentru acel card. Documentele semnate rămân acolo unde le-ai salvat.
+- „Uită cardul” elimină de pe acest dispozitiv cardul ales și toate datele sale salvate, inclusiv PIN-ul, copiile asociate și eventualele date de acces păstrate anterior pe Mac. Documentele semnate și fișierele exportate rămân acolo unde le-ai salvat.
 
 Aceste acțiuni nu modifică datele de pe card, fișierele foto selectate, fișierele PNG exportate sau conținutul clipboardului.
 

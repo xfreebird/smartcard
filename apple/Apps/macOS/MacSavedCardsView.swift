@@ -51,6 +51,7 @@ struct MacSavedCardsView: View {
         }
         .padding(18)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear { model.restoreSavedCards() }
         .onChange(of: cards.map(\.id), initial: true) { _, current in
             if let expanded, current.contains(expanded) { return }
             expanded = current.first { $0 == model.certificate?.sha1Hex } ?? current.first
@@ -124,7 +125,7 @@ private struct MacCardRow: View {
                 Divider()
                 VStack(spacing: 0) {
                     row(record.hasPreview ? (touchID ? "touchid" : "lock") : "photo",
-                        .card_photo_details, hint: record.hasAccess ? .card_scan_remembered : nil) {
+                        .card_photo_details, hint: record.hasAccess && !record.hasPreview ? .card_scan_remembered : nil) {
                         Button {
                             if record.hasPreview { preview = record }
                             else { readerRequest = ReaderRequest(record: record) }
@@ -185,12 +186,9 @@ private struct MacCardRow: View {
                 Button(L10n.text(.card_pin_remove) + "…", role: .destructive) { removal = .pin(record.id) }
                     .accessibilityIdentifier("savedPIN.delete.\(record.id)")
             }
-            if record.hasAccess {
-                Button(L10n.text(.card_forget_scan) + "…", role: .destructive) { removal = .access(record.id) }
-                    .accessibilityIdentifier("savedAccess.delete.\(record.id)")
-            }
-            if record.hasPreview {
-                Button(L10n.text(.identity_preview_delete) + "…", role: .destructive) { removal = .preview(record.id) }
+            if record.hasPreview || record.hasAccess {
+                Button(L10n.text(record.hasPreview ? .identity_preview_delete : .card_delete_details) + "…",
+                       role: .destructive) { removal = .preview(record.id) }
                     .accessibilityIdentifier("savedPreview.delete.\(record.id)")
             }
             if record.hasPIN || record.hasAccess || record.hasPreview { Divider() }

@@ -1695,24 +1695,24 @@
         }
       }
     },
-    "card_forget_scan": {
+    "card_delete_details": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uită datele scanate"
+            "value": "Șterge datele salvate"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forget scanned details"
+            "value": "Delete saved details"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить данные сканирования"
+            "value": "Удалить сохранённые данные"
           }
         }
       }
@@ -16479,28 +16479,6 @@
         }
       }
     },
-    "card_document_ready": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cip citit. Datele de acces sunt salvate în Portchei."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chip read. Access details saved in Keychain."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чип прочитан. Данные для доступа сохранены в Связке ключей."
-          }
-        }
-      }
-    },
     "card_signing_pin": {
       "localizations": {
         "ro": {
@@ -16787,68 +16765,24 @@
         }
       }
     },
-    "identity_remember": {
+    "identity_scan_again": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salvează aceste trei date în Portchei"
+            "value": "Scanează din nou cardul"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save these three details in Keychain"
+            "value": "Scan card again"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранить эти три поля в Связке ключей"
-          }
-        }
-      }
-    },
-    "identity_access_save": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvează datele de acces"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save access details"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сохранить данные доступа"
-          }
-        }
-      }
-    },
-    "identity_access_forget": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uită datele de acces"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forget access details"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Забыть данные для доступа"
+            "value": "Сканировать карту заново"
           }
         }
       }
@@ -16902,19 +16836,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Păstrează fotografia și toate datele documentului în Portchei doar pe acest Mac."
+            "value": "Salvează o copie în Portchei pentru a o vedea fără card sau a citi din nou cipul fără să scanezi verso-ul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep the photo and all document details in Keychain on this Mac only."
+            "value": "Save a copy in Keychain to view it without the card or read the chip again without rescanning the back."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохраните фото и все данные документа в Связке ключей только на этом Mac."
+            "value": "Сохраните копию в Связке ключей, чтобы просматривать её без карты или читать чип без повторного сканирования оборотной стороны."
           }
         }
       }
@@ -17227,7 +17161,7 @@
         }
       }
     },
-    "identity_preview_chip": {
+    "identity_read_chip": {
       "localizations": {
         "ro": {
           "stringUnit": {
@@ -17238,7 +17172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read chip instead"
+            "value": "Read from chip"
           }
         },
         "ru": {
@@ -17381,28 +17315,6 @@
         }
       }
     },
-    "identity_preview_access": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datele de acces sunt salvate separat."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Access details saved separately."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Данные для доступа сохранены отдельно."
-          }
-        }
-      }
-    },
     "identity_preview_retention": {
       "localizations": {
         "ro": {
@@ -17421,50 +17333,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "После очистки просмотра копия останется в Связке ключей."
-          }
-        }
-      }
-    },
-    "identity_preview_access_info": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvează doar cele trei date necesare pentru citirea cipului."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can save just the three fields needed to read the chip."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Можно сохранить только три поля для чтения чипа."
-          }
-        }
-      }
-    },
-    "identity_access_heading": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acces la datele cardului"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved document access"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доступ к данным карты"
           }
         }
       }
@@ -17513,28 +17381,6 @@
         }
       }
     },
-    "identity_access_error": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nu s-au putut salva datele în Portchei."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t save access details in Keychain."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не удалось сохранить данные в Связке ключей."
-          }
-        }
-      }
-    },
     "identity_access_delete_failed": {
       "localizations": {
         "ro": {
@@ -17562,41 +17408,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Datele salvate nu sunt disponibile. Introdu datele manual sau uită datele salvate."
+            "value": "Datele salvate nu sunt disponibile. Introdu datele de pe card manual."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved details are unavailable. Enter them manually or forget the saved details."
+            "value": "Saved details are unavailable. Enter the details from the card manually."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранённые данные недоступны. Введите их вручную или удалите сохранённые данные."
-          }
-        }
-      }
-    },
-    "identity_saved_reading": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deblochează datele și lasă cardul în cititor."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlock the saved details and keep the card in the reader."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разблокируйте сохранённые данные и оставьте карту в считывателе."
+            "value": "Сохранённые данные недоступны. Введите данные карты вручную."
           }
         }
       }
@@ -19625,46 +19449,24 @@
         }
       }
     },
-    "identity_access_ready": {
+    "card_delete_details_info": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date de acces salvate în Portchei"
+            "value": "Datele documentului și fotografia, dacă ai salvat-o, vor fi șterse de pe acest Mac. Cardul și PIN-ul salvat rămân disponibile."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Access details saved in Keychain"
+            "value": "This removes the document details and any saved photo from this Mac. The card and its saved PIN stay available."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Данные для доступа сохранены в Связке ключей"
-          }
-        }
-      }
-    },
-    "identity_access_summary": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Numărul documentului, data nașterii și data expirării."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Document number, date of birth and document expiry."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Номер документа, дата рождения и срок действия."
+            "value": "Данные документа и сохранённое фото будут удалены с этого Mac. Карта и сохранённый ПИН-код останутся доступны."
           }
         }
       }

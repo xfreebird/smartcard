@@ -103,10 +103,10 @@ final class AppModel {
         #endif
     }
 
-    private func restoreSavedCards() {
+    /// Also called when opening Saved cards. A device may have been locked at
+    /// launch. Retry metadata lookups without unlocking a value or choosing a signer.
+    func restoreSavedCards() {
         guard !demoMode else { return }
-        // Promote valid PIN-era metadata once. A locked or unavailable Keychain
-        // never deletes a legacy record, so recovery can resume on the next launch.
         var links = Set<String>()
         #if os(iOS)
         if !identityOffline {
@@ -116,7 +116,8 @@ final class AppModel {
         }
         #endif
         for der in savedCardIdentities.registeredCertificates(linkedDocuments: links, hasLegacyItem: hasLegacyItem) {
-            guard Self.validCardCertificate(der) else { continue }
+            guard knownCertificates[SavedCardIdentityStore.account(for: der)] == nil,
+                  Self.validCardCertificate(der) else { continue }
             rememberCard(SigningService.CertificateSummary(der: der))
         }
     }
@@ -441,6 +442,7 @@ final class AppModel {
     // MARK: - Identity document (local reader, current insertion only)
 
     private var documentCard: DocumentCard?
+    // Read and remove old scan-only entries. New saves use previewVault exclusively.
     @ObservationIgnored private var accessVault: any PinStoring = PinVault.documentAccess
     @ObservationIgnored private var previewVault: any PinStoring = PinVault.documentPreview
     private var identityResult: (document: IdentityDocument, fromSavedPreview: Bool)?
@@ -531,6 +533,7 @@ final class AppModel {
             identitySession.forget(account: certificate.sha1Hex)
             throw CardStorageError.invalidAccess
         }
+        retireLegacyAccess(for: certificate, replacedBy: document)
         return document
     }
 
@@ -640,6 +643,9 @@ final class AppModel {
             guard self.livePhoneCard == card, self.vaultRevision == revision else { throw CancellationError() }
             return bytes
         }
+        if source == .keychain, livePhoneCard == card, let document = phoneSigner.preview.document {
+            retireLegacyAccess(for: card.certificate, replacedBy: document)
+        }
     }
 
     func savePhonePreview(_ card: PhoneIdentityPreview.Card) throws {
@@ -723,29 +729,36 @@ final class AppModel {
     private func storePreview(_ doc: IdentityDocument, certificate cert: SigningService.CertificateSummary) throws {
         guard !hasStoredIdentityPreview(certID: cert.sha1Hex),
               let data = try? doc.savedPreview(certificateDER: cert.der),
-              !data.isEmpty, data.count <= Self.previewTextLimit / 4 * 3
+              data.count <= Self.previewTextLimit / 4 * 3,
+              let saved = try? IdentityDocument(savedPreview: data, certificateDER: cert.der)
         else { throw CardStorageError.unavailable }
         do { try previewVault.save(data.base64EncodedString(), certID: cert.sha1Hex) }
         catch { throw CardStorageError.unavailable }
         rememberCard(cert)
         vaultRevision += 1
+        retireLegacyAccess(for: cert, replacedBy: saved)
     }
 
-    /// Only use a successfully read and verified document. Never save typed or OCR input directly.
-    func saveIdentityAccess(for card: CardSlot) throws {
-        guard !readingIdentityDocument, !identityFromSavedPreview,
-              let cert = card.certificate, let doc = identityDocument(for: card),
-              !hasStoredIdentityAccess(certID: cert.sha1Hex),
-              let fields = IdentityAccessFields(documentNumber: doc.documentNumber, birthDate: doc.birthDate,
-                                                expiryDate: doc.expiryDate, certificateDER: cert.der)
-        else { throw CardStorageError.unavailable }
-        try accessVault.save(fields.encoded(), certID: cert.sha1Hex)
-        rememberCard(cert)
+    /// Only after a successful save or an authenticated, certificate-bound open.
+    /// Failed cleanup can be retried on the next open without losing the new copy.
+    private func retireLegacyAccess(for cert: SigningService.CertificateSummary, replacedBy document: IdentityDocument) {
+        guard hasStoredIdentityAccess(certID: cert.sha1Hex),
+              IdentityAccessFields(document: document, certificateDER: cert.der) != nil,
+              accessVault.delete(certID: cert.sha1Hex) else { return }
         vaultRevision += 1
     }
 
     func readUsingSavedAccess(for card: CardSlot) async throws {
-        try await unlockIdentity(for: card, purpose: .access)
+        guard let cert = card.certificate, canReadIdentityDocument(for: card) else { throw CancellationError() }
+        if identityFromSavedPreview, let document = identityDocument(for: card) {
+            // The owner has already unlocked this exact insertion's copy.
+            guard let fields = IdentityAccessFields(document: document, certificateDER: cert.der)
+            else { throw CardStorageError.invalidAccess }
+            try await readIdentityDocument(for: card, documentNumber: fields.documentNumber,
+                                           birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+        } else {
+            try await unlockIdentity(for: card, purpose: .readChip)
+        }
     }
 
     func restoreIdentityPreview(for card: CardSlot) async throws {
@@ -766,17 +779,19 @@ final class AppModel {
         try? await unlockIdentity(for: card, purpose: .preview, silent: true)
     }
 
-    private enum IdentityUnlockPurpose { case access, preview }
+    private enum IdentityUnlockPurpose { case readChip, preview }
 
     private func unlockIdentity(for card: CardSlot, purpose: IdentityUnlockPurpose, silent: Bool = false) async throws {
-        let store = purpose == .preview ? previewVault : accessVault
         guard let cert = card.certificate, let binding = DocumentCard(card), canReadIdentityDocument(for: card),
-              store.hasPIN(certID: cert.sha1Hex) else { throw CardStorageError.unavailable }
+              !silent || purpose == .preview else { throw CardStorageError.unavailable }
+        let hasCopy = hasStoredIdentityPreview(certID: cert.sha1Hex)
+        guard hasCopy || (purpose == .readChip && hasStoredIdentityAccess(certID: cert.sha1Hex))
+        else { throw CardStorageError.unavailable }
         try Task.checkCancellation()
         let revision = vaultRevision
         let unlock = Task {
-            if purpose == .preview { return try await loadSavedPreview(cert, silent: silent) }
-            return try await store.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
+            if hasCopy { return try await loadSavedPreview(cert, silent: silent) }
+            return try await accessVault.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
         }
         documentCard = binding
         identityUnlock = unlock
@@ -790,34 +805,31 @@ final class AppModel {
               canReadIdentityDocument(for: card) else { throw CardStorageError.unavailable }
         guard case .success(let value) = result else { throw CardStorageError.invalidAccess }
         guard let text = value else { throw CancellationError() }
-        if purpose == .preview {
-            // A local snapshot never starts a chip session, even if the snapshot is unreadable.
+        let fields: IdentityAccessFields?
+        if hasCopy {
             let document = try decodeRegisteredPreview(text, certificate: cert)
             try Task.checkCancellation()
             rememberCard(cert)
-            identityResult = (document, true)
-            return
+            if purpose == .preview {
+                identityResult = (document, true)
+                return
+            }
+            fields = IdentityAccessFields(document: document, certificateDER: cert.der)
+        } else {
+            fields = IdentityAccessFields.decode(text, certificateDER: cert.der)
         }
-        guard let fields = IdentityAccessFields.decode(text, certificateDER: cert.der) else {
-            throw CardStorageError.invalidAccess
-        }
+        guard let fields else { throw CardStorageError.invalidAccess }
         try await readIdentityDocument(for: card, documentNumber: fields.documentNumber,
                                        birthDate: fields.birthDate, expiryDate: fields.expiryDate)
     }
 
     @discardableResult
-    func forgetIdentityAccess(certID: String) -> Bool {
-        guard !demoMode, canChangeSigningMethod else { return false }
-        let deleted = accessVault.delete(certID: certID)
-        vaultRevision += 1
-        return deleted
-    }
-
-    @discardableResult
     func forgetIdentityPreview(certID: String) -> Bool {
         guard !demoMode, canChangeSigningMethod else { return false }
-        identitySession.forget(account: certID)
+        // Keep the copy available for retry if an older item cannot be removed.
+        guard accessVault.delete(certID: certID) else { return false }
         let deleted = previewVault.delete(certID: certID)
+        if deleted { identitySession.forget(account: certID) }
         if deleted, registeredResult?.id == certID { clearRegisteredPreview() }
         if deleted, phoneSigner.preview.card?.certificate.sha1Hex == certID { phoneSigner.preview.clear() }
         if deleted, certID == certificate?.sha1Hex, identityResult?.fromSavedPreview == true {
@@ -1991,7 +2003,7 @@ final class AppModel {
         guard canChangeSigningMethod else { return false }
         #if os(macOS)
         if certID == certificate?.sha1Hex, identityResult?.fromSavedPreview != true { clearIdentityDocument() }
-        guard demoMode || (forgetIdentityAccess(certID: certID) && forgetIdentityPreview(certID: certID)) else {
+        guard demoMode || forgetIdentityPreview(certID: certID) else {
             return false
         }
         guard demoMode || phoneSigner.forgetCard(certID: certID) else { return false }

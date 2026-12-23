@@ -158,23 +158,24 @@ Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în 
 După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi, conectează un cititor compatibil. Nu ai nevoie de PIN-ul de semnare pentru a citi fotografia.
 
 1. În **Carduri salvate**, apasă **Adaugă un card** în partea de sus. Introdu cardul și alege cititorul dacă sunt conectate mai multe.
-2. Arată camerei spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării. Verifică cele trei valori. Le poți salva separat ca să nu mai scanezi spatele cardului la următoarea citire a cipului.
+2. Arată camerei spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării. Verifică cele trei valori.
 3. Dacă ai scos cardul, introdu același card în cititor. Apasă **Citește cardul** și lasă-l în cititor. Verifică rezultatul și alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest Mac.
 
 ### Gestionează un card salvat
 
 În **Pe acest Mac**, extinde un card. Verifică identificatorul cardului. Dacă apare **Certificat de semnătură**, extinde această secțiune pentru a verifica data expirării. Cardul ales pentru semnare rămâne același.
 
-- La **Fotografie și date**, apasă **Previzualizare** pentru a deschide copia salvată. Folosește Touch ID sau parola Mac-ului când ți se cere. Poți deschide copia fără cardul fizic, chiar dacă aplicația afișează doar identificatorul cardului.
+- La **Fotografie și date**, apasă **Previzualizare** pentru a deschide copia salvată fără a citi cipul. Folosește Touch ID sau parola Mac-ului când ți se cere. Poți deschide copia fără cardul fizic, chiar dacă aplicația afișează doar identificatorul cardului.
+- Pentru o nouă citire, introdu același card, deschide detaliile din fila **Card** și alege **Citește de pe cip**. Aplicația poate folosi numărul documentului, data nașterii și data expirării din copia deblocată, fără să mai scanezi spatele cardului.
 - Dacă nu ai salvat încă o copie, apasă **Adaugă date** și introdu cardul corespunzător în cititor.
 - La **PIN pentru semnare**, introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori.
 
 Apasă **…** lângă numele cardului pentru a deschide **Opțiuni pentru card**. Alege ce vrei să ștergi și confirmă.
 
 - **Șterge PIN-ul salvat** păstrează cardul și celelalte date.
-- **Uită datele scanate** elimină cele trei valori salvate pentru citirile ulterioare ale cipului. Dacă ai salvat o copie, valorile rămân în ea.
-- **Șterge copia salvată** elimină fotografia și datele documentului. Poți păstra cele trei valori salvate separat pentru citirea cipului.
-- **Uită cardul** elimină cardul și datele sale de pe acest Mac. **Documentele semnate rămân acolo unde le-ai salvat.**
+- **Șterge copia salvată** elimină fotografia și datele documentului, inclusiv valorile salvate anterior separat pentru citirea cipului.
+- **Șterge datele salvate** apare dacă ai salvat doar cele trei valori pentru citirea cipului. Le poți folosi în continuare pentru a citi același card până când le ștergi.
+- **Uită cardul** elimină cardul și toate datele sale salvate pe acest Mac. **Documentele semnate și fișierele exportate rămân acolo unde le-ai salvat.**
 
 Dacă ai salvat mai multe PIN-uri, sub listă apare **Șterge toate PIN-urile**.
 

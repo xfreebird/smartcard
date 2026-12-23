@@ -9,6 +9,30 @@ final class PhoneIdentityPreviewTests: XCTestCase {
     private typealias Card = PhoneIdentityPreview.Card
     private typealias Source = PhoneIdentityPreview.Source
 
+    func testSavedPhotoSuppliesTheSameFieldsAsAScanForItsOwnCertificate() async throws {
+        let certificate = card().certificate.der
+        let other = card(serial: 2).certificate.der
+        let bytes = try document().savedPreview(certificateDER: certificate)
+        let restored = try IdentityDocument(savedPreview: bytes, certificateDER: certificate)
+        let fields = try XCTUnwrap(IdentityAccessFields(document: restored, certificateDER: certificate))
+        let scan = try XCTUnwrap(IdentityAccessFields(documentNumber: "T00000001", birthDate: "900315",
+                                                     expiryDate: "350315", certificateDER: certificate))
+        XCTAssertEqual(fields, scan)
+        XCTAssertEqual(IdentityAccessFields.decode(try scan.encoded(), certificateDER: certificate), fields)
+        XCTAssertThrowsError(try IdentityDocument(savedPreview: bytes, certificateDER: other))
+        XCTAssertNil(IdentityAccessFields.decode(try scan.encoded(), certificateDER: other))
+    }
+
+    func testSavedFieldsRejectConflictingHolderAndIssuer() async throws {
+        let certificate = card().certificate.der
+        XCTAssertNil(IdentityAccessFields(document: try document(idnp: "1111111111111"), certificateDER: certificate))
+        XCTAssertNil(IdentityAccessFields(document: try document(issuer: "UTO"), certificateDER: certificate))
+        // DG11 is optional on a locally read, certificate-bound copy.
+        let bytes = try document(idnp: nil).savedPreview(certificateDER: certificate)
+        let local = try IdentityDocument(savedPreview: bytes, certificateDER: certificate)
+        XCTAssertNotNil(IdentityAccessFields(document: local, certificateDER: certificate))
+    }
+
     func testImportedCopyBelongsToOneLiveConnection() async throws {
         let preview = PhoneIdentityPreview()
         let selected = card()

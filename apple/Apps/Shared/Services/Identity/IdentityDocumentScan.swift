@@ -260,8 +260,8 @@ enum IdentityDocumentScan {
     }
 }
 
-/// Store only the printed access fields and the SHA-256 of the exact signing certificate.
-/// The encoded string is sensitive and belongs only in the protected Keychain item.
+/// In-memory input for an explicit chip read. Keep the version 1 decoder for
+/// older installations which saved just these fields, without the photo.
 struct IdentityAccessFields: Codable, Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     let documentNumber, birthDate, expiryDate: String
     private let certificateDigest: String
@@ -269,6 +269,15 @@ struct IdentityAccessFields: Codable, Equatable, Sendable, CustomStringConvertib
     private static let version = 1
     private static let certificateKey = CodingUserInfoKey(rawValue: "IdentityAccessFields.certificateDER")!
     private enum Invalid: Error { case payload }
+
+    /// The caller has already verified the saved copy against this exact certificate.
+    /// Use the chip's YYMMDD dates directly, never the localized display strings.
+    init?(document: IdentityDocument, certificateDER: Data) {
+        guard document.issuingState == "MDA",
+              document.personalNumber == nil || document.matchesSigningCertificate(certificateDER) else { return nil }
+        self.init(documentNumber: document.documentNumber, birthDate: document.birthDate,
+                  expiryDate: document.expiryDate, certificateDER: certificateDER)
+    }
 
     init?(documentNumber: String, birthDate: String, expiryDate: String, certificateDER: Data) {
         guard (1...4096).contains(certificateDER.count),

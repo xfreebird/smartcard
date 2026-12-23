@@ -42,6 +42,34 @@ final class SavedCardIdentityStoreTests: XCTestCase {
         XCTAssertTrue(SavedCardIdentityStore(defaults: defaults).certificates { _ in true }.isEmpty)
     }
 
+    func testPublished019UpgradePreservesOriginalAccountsAcrossRelaunchAndForget() {
+        // Pin the storage contract independently of today's account derivation.
+        // v0.2.19 used lowercase SHA-1 keys in this dictionary and the PIN service.
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2]), stale = Data([0x30, 1, 3])
+        let a = "bc28a46c69407ddb02c6a4375f6a617337dfe4e0"
+        let b = "3f7f19430c6af480f8c55dd3f95a958b0254b68f"
+        let c = "07abdc3a1bae1e449a47874ee9dafccfb39b4934"
+        let legacy = [a: first, b: second, c: stale]
+        defaults.set(legacy, forKey: "savedPINCardCertificates")
+        let protected = Set([a, b])
+        let store = SavedCardIdentityStore(defaults: defaults)
+        let found = store.registeredCertificates(hasLegacyItem: protected.contains)
+        XCTAssertEqual(Set(found), [first, second])
+        found.forEach(store.remember)
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(restored.registeredCertificates { _ in false }, found)
+        XCTAssertEqual(defaults.dictionary(forKey: "savedPINCardCertificates") as? [String: Data], legacy)
+        let cards = CardRecord.aggregate(certificates: found, pins: Array(protected),
+                                         access: [], previews: [], documents: [:])
+        XCTAssertEqual(cards.map(\.id), [a, b].sorted())
+        XCTAssertTrue(cards.allSatisfy { $0.hasPIN && !$0.hasAccess && !$0.hasPreview })
+        XCTAssertTrue(restored.remove(account: a))
+        let final = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(final.registeredCertificates { $0 == b }, [second])
+        XCTAssertEqual(defaults.dictionary(forKey: "savedPINCardCertificates") as? [String: Data],
+                       [b: second, c: stale])
+    }
+
     func testUpgradeKeepsCertificateAfterPINRemovalAndDoesNotRewriteOldData() {
         let der = Data([0x30, 3, 1, 2, 3])
         let account = SavedCardIdentityStore.account(for: der)

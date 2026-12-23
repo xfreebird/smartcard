@@ -176,7 +176,7 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 
 | Platform | Storage | Gate |
 |---|---|---|
-| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before each PIN or chip access read and `SecAccessControl(.userPresence)` on the item |
+| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `SecAccessControl(.userPresence)` on the item. Authenticate for each PIN or legacy access lookup. A saved document copy supports timed unlock. |
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
@@ -192,7 +192,8 @@ the public certificate on the same NFC tag only after checking the travel docume
 `SavedCardIdentityStore` keeps public DER in `registeredCardCertificates.v2` independently of PINs.
 On upgrade, import a valid entry from `savedPINCardCertificates` only when its PIN or another matching
 Keychain item still exists. An old certificate alone cannot restore a forgotten card. A failed lookup
-leaves the original entry intact. `CardRecord` combines registrations with the existing Keychain indexes
+leaves the original entry intact. Opening Saved cards retries these metadata lookups without
+prompting for a PIN or changing the selected signer. `CardRecord` combines registrations with the existing Keychain indexes
 without unlocking or moving PINs, Mac access details, Mac previews or protected iPhone copies. Older
 accounts without a public certificate remain manageable.
 
@@ -205,25 +206,32 @@ a link. Deleting a PIN preserves the registration.
 **Forget card** removes that card's entry from both preference keys and deletes its linked items locally.
 It clears the card's in-memory browser PIN, remote signing batch and stamp choices. A Mac also clears
 the corresponding cached certificate from each paired phone without unpairing it. An inserted or live
-card can still identify itself for a future operation. Signed documents and their history stay intact.
+card can still identify itself for a future operation. Signed documents, their history and exported files stay intact.
 
-On macOS, each card can have three independent Data Protection Keychain items. Each service uses the
+On macOS, the app can save two Data Protection Keychain items per card. Each service uses the
 signing certificate account for lookup. A separate device-only index per service stores just those account
 identifiers. Settings can therefore list and remove items on disconnected cards without opening them.
 Debug builds use development services and need a provisioned app identity for real Keychain tests.
 
 * Saving a signing PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal
   blocks reuse of that saved PIN until it is deleted or replaced.
-* Saved access details contain the verified document number, birth and expiry dates for a new chip read.
 * A saved copy contains the displayed document fields and original portrait from a chip read on the Mac
   or from a copy the user explicitly sent from a paired iPhone.
   The versioned record is limited to 263,168 bytes before Base64 encoding. It excludes raw data groups
-  and the scanned image of the back. Saving access details never opts a card into saving this copy.
+  and the scanned image of the back. **Read from chip** can reuse the document number, birth date and
+  expiry date from the authenticated copy for that exact card. **Preview** never starts a chip read.
 
-Both document items carry a SHA-256 digest of the signing certificate. In reader mode, after local authentication
+Some earlier review builds stored the three fields separately. The app can still unlock that record
+to read the same card. It never saves the photo automatically or writes a new three-field record.
+After a successful authenticated preview or save with the matching certificate and valid fields, the app
+removes any duplicate record for that card. If cleanup fails, the next authenticated open can retry.
+**Delete saved details** removes a standalone record. **Delete saved copy** also removes any such
+record for the same card. Both actions preserve its signing PIN.
+
+The copy and any older access record carry a SHA-256 digest of the signing certificate. In reader mode, after local authentication
 the app rechecks the selected reader, insertion generation, exact certificate and vault revision before use.
 Restoring a copy skips the travel document session and makes no new claim about chip integrity or freshness.
-Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
+Signing still requires the normal card, certificate and PIN checks.
 
 Only the Mac's saved photo and details can reuse a successful unlock. `IdentityUnlockSession` keeps an
 authenticated `LAContext` per exact signing certificate in memory. If the Mac still has a protected
@@ -234,7 +242,7 @@ corresponding decrypted preview. Reconnecting with the same certificate can
 reopen the protected Keychain item without a prompt. Reuse never extends the original deadline.
 Expiry closes the matching saved preview. Clearing the preview or forgetting the card revokes that
 card's authorization. All authorizations end on **Lock now**, a duration change, screen lock, sleep,
-user switch or quit. Signing, chip access and iPhone transfer approval always remain independent.
+user switch or quit. Signing and iPhone transfer approval remain independent of this authorization.
 
 In Phone mode, unlocking a Mac copy requires local authentication and the matching certificate from the
 current authenticated session. A cached certificate while reconnecting cannot unlock or display a copy.
@@ -245,7 +253,7 @@ The user can separately request a copy from a paired iPhone over the
 shows the receiving Mac’s name and requires approval and fresh device-owner authentication. Both devices
 check that the saved IDNP matches the selected signing certificate. The transferred fields include the
 document number, birth date and expiry alongside the other details and portrait. The transfer never
-supplies a PIN or populates the separate chip access record.
+supplies a PIN.
 The Mac keeps the result in memory unless the user explicitly saves it in this Mac’s Keychain.
 
 Selecting Phone hides the reader preview while the reader monitor continues to check the insertion and

@@ -284,7 +284,7 @@ struct CardScreen: View {
         let documentStatus: L10n.Key
         if hasDocument {
             documentStatus = model.identityFromSavedPreview ? .identity_preview_viewing :
-                             (preview ? .identity_preview_ready : (access ? .card_document_ready : .identity_chip))
+                             (preview ? .identity_preview_ready : .identity_chip)
         } else {
             documentStatus = preview ? .identity_preview_ready : (access ? .card_document_saved : .card_document_start)
         }

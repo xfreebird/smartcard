@@ -130,8 +130,8 @@ illustration with fixed colors, a hairline border and a shadow. The face uses th
 issuer and initial validity. It omits the state coat of arms, document number, MRZ and IDNP.
 
 On macOS, the large reader card on Sign and Card has a labelled button beside the signing status.
-**Read details** with a scan symbol opens setup. **Unlock & read** prepares a chip read using saved access
-details. **Unlock details** opens a saved copy. Both protected actions use the Touch ID symbol when available
+**Read details** with a scan symbol opens setup. **Unlock & read** applies only to cards with three fields
+saved by an earlier review build. **Unlock details** opens a saved copy. Protected actions use the Touch ID symbol when available
 and a lock otherwise. **View details** with an information symbol returns to the current preview.
 The Card tab repeats the same action below the card. Narrow cards use a shorter verb before falling back
 to the symbol alone. VoiceOver keeps the full label. The compact menu keeps its read-only card.
@@ -141,7 +141,7 @@ The user may remove the card to show it to the camera. The preview keeps printed
 match the original holder, then the sheet shows all three fields for review. Capture remains available.
 The same certificate must return to the same reader before the read can start. The manual form
 numbers the document number, birth date and expiry date on a schematic of the front. Each marker focuses
-its matching field. Only the explicit Read card action accesses the travel document. A failed read keeps the
+its matching field. **Read card** starts the first chip read. A failed read keeps the
 fields available for correction. After a successful read, the sheet shows the portrait and available document
 details until Done. Reopening the sheet offers a clear action. The face, including the menu
 bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
@@ -151,12 +151,11 @@ takes precedence. The two-digit year on the back is shown as the most recent mat
 future. Each row uses the signing certificate’s neutral two-sheet copy icon, a brief checkmark and spoken
 confirmation of the field name. **Export photo** opens a save dialog for a full-resolution PNG.
 
-After a successful read, **Save photo and details** keeps an optional copy on this Mac. A separate option can
-remember just the document number, birth date and expiry for future chip reads. Each eID has its own choices.
-For a locked copy, **Unlock details** requests Touch ID or the Mac password.
-Cancellation leaves an explicit retry and **Read chip instead**.
-Inserting a card alone never requests authentication. With only access details saved, confirm
-**Read card** in the sheet to unlock the three fields for a new chip read.
+After a successful read, **Save photo and details** keeps one optional copy on this Mac for that card.
+**Unlock details** requests Touch ID or the Mac password for a locked copy. **Read from chip** lets the
+user request a fresh read of the same card using the document number, birth date and expiry date from
+the unlocked copy. Inserting a card alone never requests authentication. If only the three fields were
+saved, the user can still unlock them for a new read. Saving a photo always requires an explicit choice.
 
 In Phone mode, the paired phone must be connected and report the matching signing certificate before
 the user can unlock a copy saved on the Mac with Touch ID or the Mac password. Requesting a copy from
@@ -172,22 +171,24 @@ access for the displayed card.
 
 Switching to Phone hides the reader preview. Switching back restores it for the same uninterrupted insertion and
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
-the Keychain copy intact. **Delete saved copy** removes just that copy and closes any view restored from it.
+the Keychain copy intact. **Delete saved copy** closes any view restored from that copy and removes
+the photo, document fields and any older access details for that card.
 **Settings → Saved cards** lists registered cards even without a saved PIN or a connected reader.
 Keep this tab inside Settings. The main sidebar retains its existing **Card** destination.
 Place **Add card** above the list. Expand one card at a time to show its reference, photo and details,
-signing PIN and available certificate. **Preview** opens a saved copy without a reader or a change
-of signer. Show a short reference when no certificate name is available. If the app has no certificate
+signing PIN and available certificate. **Preview** opens a local copy without reading the chip or
+changing the signer. Show a short reference when no certificate name is available. If the app has no certificate
 metadata, authenticate the local copy for Settings only. Offer **Add details** when there is no copy,
 and **Save PIN** when there is no saved PIN. The **…** menu next to the name contains the applicable
-actions to delete the PIN, forget scanned details, delete the copy or forget the entire card. Scanned
-details are the document number, birth date and expiry date saved to skip the next scan of the card back.
+actions to delete the PIN, delete the copy or forget the entire card. Offer **Delete saved details**
+only for a card with the three fields saved separately and no copy.
 
 On the Mac Card tab, the reader card sits above two action rows. The document row and card button share a sheet
 that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
 or **Delete saved PIN**. Setup asks for a second entry for confirmation. The certificate and help expand
 underneath. **Forget card** sits apart from daily actions and removes the local registration, saved PIN,
-access details and copy for that eID. The Card tab confirms PIN deletion and forgetting a card against the selected insertion.
+access details and copy for that eID. Signed documents and exports stay in place. The Card tab confirms
+PIN deletion and forgetting a card against the selected insertion.
 
 The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
 hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals
@@ -524,7 +525,7 @@ Use centered readable content on tablets/foldable windows and native tab/rail ad
 
 Desktop Sign retains its original layout. macOS offers Card in the main sidebar as well as card management in Settings. Linux and Windows expose Cards and readers through Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
 
-macOS card management uses compact 288-point artwork, with PIN actions before expandable certificate and troubleshooting details. This size applies to the Settings sheet; the original desktop Sign card retains its dimensions.
+On macOS, use expandable rows in **Settings → Saved cards**. Keep the card artwork and troubleshooting help on the **Card** tab.
 
 ### iPhone card photo and details
 

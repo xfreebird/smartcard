@@ -54,25 +54,27 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   encrypted Bluetooth connection. The cardholder must match the signing certificate. Pairing and signing
   never trigger a transfer.
 - The Mac receives the full portrait and document fields such as your name, IDNP, document number, date
-  of birth, expiry date and address where available. The iPhone sends no signing PIN, scan of the back of
-  the card or separate record of chip access details. The developer receives none of this data.
+  of birth, expiry date and address where available. The iPhone sends neither the signing PIN nor a scan
+  of the back of the card. The developer receives none of this data.
 - After a chip read or transfer, you can choose “Save photo and details” to keep a copy in Keychain on this
   Mac. The app never saves it automatically. In Settings → Saved cards, choose “Preview” to open a copy
   without the card, even if the app no longer has its certificate. With the same card in a reader,
   you can also choose “Unlock details”.
   When a paired phone connects and reports the same signing certificate, your Mac can also prompt you
-  to unlock its copy. Use Touch ID or your Mac password. Opening a local copy requires no chip read or transfer.
+  to unlock its copy. Use Touch ID or your Mac password. Opening a local copy never starts a chip read or transfer.
+- When you choose “Read from chip” with the same card in the reader, the app can reuse the document number,
+  birth date and expiry date from the unlocked copy. It saves these fields only as part of that copy.
+  Inserting the card alone never starts a read of the photo or document details.
+- If you previously saved just the three fields, you can still unlock them for a fresh read of that card.
+  When you unlock or save a copy, the app removes the separate record if it can confirm all three fields
+  and the matching card certificate.
 - By default, you can reopen the same card’s saved photo and details for 15 minutes after you unlock them.
   In Settings → Saved cards → Keep details unlocked, choose “Ask every time”, 1, 5, 15, 30 or 60 minutes,
   or “Until Mac locks”. Each card has its own authorization. Reopening the copy does not restart the timer.
-  This setting has no effect on your signing PIN, chip access, transfers or iPhone authentication.
+  This setting has no effect on your signing PIN, transfers or iPhone authentication.
 - On macOS, “Export photo…” saves the portrait from the chip as a PNG file. The file stays where you
   save it until you delete it separately. You can copy individual values to the macOS clipboard, where other
   apps may read them. Clearing the preview does not delete exported files or clear the clipboard.
-- If you choose to save access details, the app stores three values in this Mac’s Keychain after a successful
-  read. It links the document number, date of birth and document expiry date to the card’s certificate.
-  The app uses them only when you ask to read the card again and macOS authenticates you as the device owner.
-  Inserting the card alone does not trigger a read of the portrait or document details.
 - When you sign, the app sends your PIN only to your card over its encrypted channel. If you choose
   "remember PIN", it is kept in your operating system's secure credential store (Apple Keychain, Android Keystore,
   Windows credential storage or GNOME Keyring). Protection and confirmation steps vary by platform.
@@ -144,7 +146,7 @@ PERMISSIONS
   On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
   Camera handles this code. Pairing does not require camera access for eSemnBun.
 - Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. Device owner authentication
-  also protects saved card photos and details on iPhone and Mac, and the separate access details on Mac.
+  also protects saved card photos and details on iPhone and Mac, including any older access details on Mac.
 
 
 DATA RETENTION AND DELETION
@@ -167,12 +169,12 @@ that card. “Lock now” and duration changes end preview access for all cards.
 your Mac, switch users or quit the app, or if your Mac sleeps. Deleting a saved copy on one device leaves
 the other device’s copy intact.
 
-- “Delete saved copy” removes only the saved portrait and document fields.
-- In Saved cards on Mac, “Forget scanned details” removes the separate record used to read the chip
-  again. The same three values remain in any saved copy of the document.
+- “Delete saved copy” removes the portrait and document fields. On Mac it also removes any older record
+  of the three fields used to read that card’s chip.
+- If you saved only those three fields on Mac, choose “Delete saved details” in Saved cards to remove them.
 - On iOS and macOS, “Delete saved PIN” leaves the card in Saved cards and preserves its other records.
-- “Forget card” removes the selected card, its saved PIN and linked copies from this device. On Mac
-  it also removes the card’s saved chip access details. Your signed documents stay where you saved them.
+- “Forget card” removes the selected card and all its saved data from this device, including its PIN,
+  linked copies and any older access details on Mac. Your signed documents and exported files stay in place.
 
 These actions leave the physical card, selected image files, exported PNG files and clipboard unchanged.
 

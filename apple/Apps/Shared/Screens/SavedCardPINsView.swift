@@ -67,6 +67,7 @@ struct SavedCardPINsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .onAppear { model.restoreSavedCards() }
         .navigationTitle(L10n.text(.card_saved_identities_title))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -196,16 +197,15 @@ private struct RegisteredMobileCardView: View {
 enum SavedCardRemoval {
     case pin(String), card(String)
     #if os(macOS)
-    case access(String), preview(String), allPINs([String])
+    case preview(String), allPINs([String])
     #endif
 
     var prompt: (title: L10n.Key, message: L10n.Key, action: L10n.Key) {
         switch self {
         case .pin: return (.card_remove_pin_question, .card_remove_pin_info, .card_pin_remove)
         #if os(macOS)
-        case .preview: return (.identity_preview_delete, .mobile_identity_delete, .ui_delete)
+        case .preview: return (.card_delete_details, .card_delete_details_info, .ui_delete)
         case .card: return (.card_forget_question, .identity_forget_hint, .card_forget)
-        case .access: return (.identity_access_forget, .identity_access_summary, .identity_access_forget)
         case .allPINs: return (.ui_delete_all_pins, .card_remove_all_pins_info, .ui_delete_all_pins)
         #else
         case .card: return (.card_forget_question, .card_forget_hint, .card_forget)
@@ -220,7 +220,6 @@ enum SavedCardRemoval {
         case let .card(id): return model.forgetCard(certID: id)
         #if os(macOS)
         case let .preview(id): return model.forgetIdentityPreview(certID: id)
-        case let .access(id): return model.forgetIdentityAccess(certID: id)
         case let .allPINs(ids):
             var success = true
             for id in ids where !model.deleteSavedPIN(certID: id) { success = false }

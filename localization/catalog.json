@@ -4094,11 +4094,11 @@
     },
     {
       "platform": "apple",
-      "key": "card_forget_scan",
+      "key": "card_delete_details",
       "translations": {
-        "ro": "Uită datele scanate",
-        "en": "Forget scanned details",
-        "ru": "Удалить данные сканирования"
+        "ro": "Șterge datele salvate",
+        "en": "Delete saved details",
+        "ru": "Удалить сохранённые данные"
       }
     },
     {
@@ -22661,15 +22661,6 @@
     },
     {
       "platform": "apple",
-      "key": "card_document_ready",
-      "translations": {
-        "ro": "Cip citit. Datele de acces sunt salvate în Portchei.",
-        "en": "Chip read. Access details saved in Keychain.",
-        "ru": "Чип прочитан. Данные для доступа сохранены в Связке ключей."
-      }
-    },
-    {
-      "platform": "apple",
       "key": "card_signing_pin",
       "translations": {
         "ro": "PIN pentru semnare",
@@ -22787,29 +22778,11 @@
     },
     {
       "platform": "apple",
-      "key": "identity_remember",
+      "key": "identity_scan_again",
       "translations": {
-        "ro": "Salvează aceste trei date în Portchei",
-        "en": "Save these three details in Keychain",
-        "ru": "Сохранить эти три поля в Связке ключей"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_save",
-      "translations": {
-        "ro": "Salvează datele de acces",
-        "en": "Save access details",
-        "ru": "Сохранить данные доступа"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_forget",
-      "translations": {
-        "ro": "Uită datele de acces",
-        "en": "Forget access details",
-        "ru": "Забыть данные для доступа"
+        "ro": "Scanează din nou cardul",
+        "en": "Scan card again",
+        "ru": "Сканировать карту заново"
       }
     },
     {
@@ -22834,9 +22807,9 @@
       "platform": "apple",
       "key": "identity_preview_explain",
       "translations": {
-        "ro": "Păstrează fotografia și toate datele documentului în Portchei doar pe acest Mac.",
-        "en": "Keep the photo and all document details in Keychain on this Mac only.",
-        "ru": "Сохраните фото и все данные документа в Связке ключей только на этом Mac."
+        "ro": "Salvează o copie în Portchei pentru a o vedea fără card sau a citi din nou cipul fără să scanezi verso-ul.",
+        "en": "Save a copy in Keychain to view it without the card or read the chip again without rescanning the back.",
+        "ru": "Сохраните копию в Связке ключей, чтобы просматривать её без карты или читать чип без повторного сканирования оборотной стороны."
       }
     },
     {
@@ -22967,10 +22940,10 @@
     },
     {
       "platform": "apple",
-      "key": "identity_preview_chip",
+      "key": "identity_read_chip",
       "translations": {
         "ro": "Citește de pe cip",
-        "en": "Read chip instead",
+        "en": "Read from chip",
         "ru": "Прочитать с чипа"
       }
     },
@@ -23030,38 +23003,11 @@
     },
     {
       "platform": "apple",
-      "key": "identity_preview_access",
-      "translations": {
-        "ro": "Datele de acces sunt salvate separat.",
-        "en": "Access details saved separately.",
-        "ru": "Данные для доступа сохранены отдельно."
-      }
-    },
-    {
-      "platform": "apple",
       "key": "identity_preview_retention",
       "translations": {
         "ro": "Închiderea previzualizării păstrează copia în Portchei.",
         "en": "Clearing the preview keeps your saved copy in Keychain.",
         "ru": "После очистки просмотра копия останется в Связке ключей."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_preview_access_info",
-      "translations": {
-        "ro": "Salvează doar cele trei date necesare pentru citirea cipului.",
-        "en": "You can save just the three fields needed to read the chip.",
-        "ru": "Можно сохранить только три поля для чтения чипа."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_heading",
-      "translations": {
-        "ro": "Acces la datele cardului",
-        "en": "Saved document access",
-        "ru": "Доступ к данным карты"
       }
     },
     {
@@ -23084,15 +23030,6 @@
     },
     {
       "platform": "apple",
-      "key": "identity_access_error",
-      "translations": {
-        "ro": "Nu s-au putut salva datele în Portchei.",
-        "en": "Couldn’t save access details in Keychain.",
-        "ru": "Не удалось сохранить данные в Связке ключей."
-      }
-    },
-    {
-      "platform": "apple",
       "key": "identity_access_delete_failed",
       "translations": {
         "ro": "Datele salvate nu au putut fi șterse.",
@@ -23104,18 +23041,9 @@
       "platform": "apple",
       "key": "identity_access_invalid",
       "translations": {
-        "ro": "Datele salvate nu sunt disponibile. Introdu datele manual sau uită datele salvate.",
-        "en": "Saved details are unavailable. Enter them manually or forget the saved details.",
-        "ru": "Сохранённые данные недоступны. Введите их вручную или удалите сохранённые данные."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_saved_reading",
-      "translations": {
-        "ro": "Deblochează datele și lasă cardul în cititor.",
-        "en": "Unlock the saved details and keep the card in the reader.",
-        "ru": "Разблокируйте сохранённые данные и оставьте карту в считывателе."
+        "ro": "Datele salvate nu sunt disponibile. Introdu datele de pe card manual.",
+        "en": "Saved details are unavailable. Enter the details from the card manually.",
+        "ru": "Сохранённые данные недоступны. Введите данные карты вручную."
       }
     },
     {
@@ -23948,20 +23876,11 @@
     },
     {
       "platform": "apple",
-      "key": "identity_access_ready",
+      "key": "card_delete_details_info",
       "translations": {
-        "ro": "Date de acces salvate în Portchei",
-        "en": "Access details saved in Keychain",
-        "ru": "Данные для доступа сохранены в Связке ключей"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_summary",
-      "translations": {
-        "ro": "Numărul documentului, data nașterii și data expirării.",
-        "en": "Document number, date of birth and document expiry.",
-        "ru": "Номер документа, дата рождения и срок действия."
+        "ro": "Datele documentului și fotografia, dacă ai salvat-o, vor fi șterse de pe acest Mac. Cardul și PIN-ul salvat rămân disponibile.",
+        "en": "This removes the document details and any saved photo from this Mac. The card and its saved PIN stay available.",
+        "ru": "Данные документа и сохранённое фото будут удалены с этого Mac. Карта и сохранённый ПИН-код останутся доступны."
       }
     },
     {
