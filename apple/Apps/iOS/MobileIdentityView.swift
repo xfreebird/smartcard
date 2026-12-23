@@ -71,6 +71,9 @@ private struct IdentitySession: View {
     @State private var adding = false
     @State private var pendingDeletion: String?
     @State private var pinRequest: MobilePINRequest?
+    @State private var cardDecision = DecisionChannel<Bool>()
+    @State private var confirmation: MobileCertificateConfirmation?
+    @State private var detailsOnly = false
     @State private var error: String?
     @State private var progress: L10n.Key?
     @State private var work: Task<Void, Never>?
@@ -118,7 +121,9 @@ private struct IdentitySession: View {
                     Text(L10n.text(.demo_mode_title)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
                 #endif
-                if let copy {
+                if let confirmation {
+                    confirmCard(confirmation)
+                } else if let copy {
                     details(copy).accessibilityElement(children: .contain).accessibilityIdentifier("identity.result")
                 } else if viewingList {
                     saved
@@ -129,16 +134,16 @@ private struct IdentitySession: View {
             .frame(maxWidth: 520)
             .padding(.horizontal, 20).padding(.vertical, 16)
             .frame(maxWidth: .infinity)
-            .disabled(progress != nil)
+            .disabled(progress != nil && confirmation == nil)
         }
-        .id(copy == nil ? (viewingList ? 1 : 0) : 2)
+        .id(confirmation != nil ? 3 : copy == nil ? (viewingList ? 1 : 0) : 2)
         .scrollDismissesKeyboard(.interactively)
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
         // Keep the scanned fields mounted for recovery without showing competing instructions.
         .opacity(progress == .identity_reading ? 0 : 1)
         .accessibilityHidden(progress == .identity_reading)
         .overlay {
-            if let progress {
+            if let progress, confirmation == nil {
                 ProgressView(L10n.text(progress)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("identity.progress")
                     .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
@@ -218,7 +223,41 @@ private struct IdentitySession: View {
                 unlock(account)
             }
         }
-        .onDisappear { work?.cancel(); work = nil; progress = nil; copy = nil }
+        .onDisappear {
+            work?.cancel()
+            cardDecision.resolve(false)
+            work = nil
+            progress = nil
+            copy = nil
+        }
+    }
+
+    private func confirmCard(_ prompt: MobileCertificateConfirmation) -> some View {
+        VStack(spacing: 18) {
+            Image(systemName: "person.text.rectangle").font(.largeTitle).foregroundStyle(Theme.brand)
+            Text(L10n.text(.mobile_same_card_title)).font(.title2.bold())
+                .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 10) {
+                Text(verbatim: prompt.holder).font(.headline)
+                LabeledContent(L10n.text(.identity_number), value: "•••• " + prompt.documentSuffix)
+                LabeledContent(L10n.text(.ui_signing_certificate), value: "•••• " + prompt.certificateSuffix)
+            }.monospacedDigit().padding(16).panel()
+            Text(L10n.text(.mobile_same_card_hint)).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button { cardDecision.resolve(true) } label: {
+                Label(L10n.text(.mobile_same_card_yes), systemImage: "checkmark")
+                    .font(.headline).frame(maxWidth: .infinity)
+            }
+            .nativeButtonStyle(.prominent).controlSize(.large)
+            .accessibilityIdentifier("identity.confirmCard")
+            Button {
+                detailsOnly = source.expected == nil
+                cardDecision.resolve(false)
+            } label: {
+                Text(L10n.text(source.expected == nil ? .mobile_details_only : .ui_cancel))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }.accessibilityIdentifier("identity.declineLink")
+        }.padding(.top, 12)
     }
 
     @ViewBuilder private var entry: some View {
@@ -319,7 +358,7 @@ private struct IdentitySession: View {
             guard !saved || preview.index.confirmsLink(account: account, certificate: card.der) else { return false }
             return document.matchesSigningCertificate(card.der)
         }
-        if !fromSaved && !model.identityOffline && certificate == nil {
+        if !fromSaved && !model.identityOffline && certificate == nil && !detailsOnly {
             Label {
                 Text(result.certificateDER != nil ? L10n.text(.mobile_registration_failed) :
                      (useNFC ? NFCIdentityReader.certificateWarning() : L10n.text(.mobile_certificate_missing)))
@@ -430,8 +469,19 @@ private struct IdentitySession: View {
         guard ready else { return }
         let slot = reader, contactless = useNFC
         guard contactless || slot != nil else { return }
+        detailsOnly = false
         perform(contactless ? .identity_nfc_hold : .identity_reading, failure: .identity_failed) {
             do {
+                func readCard() async throws -> MobileIdentityVault.Copy {
+                    try await model.readMobileIdentity(fields, reader: slot, expected: source.expected,
+                                                       unlocked: preview.copy) { prompt in
+                        await cardDecision.request(fallback: false, present: {
+                            confirmation = prompt
+                        }, dismiss: {
+                            confirmation = nil
+                        })
+                    }
+                }
                 let result: MobileIdentityVault.Copy
                 #if DEBUG && targetEnvironment(simulator)
                 if let mode = model.identitySample {
@@ -439,10 +489,10 @@ private struct IdentitySession: View {
                     if mode == "reader-recheck" { try await Task.sleep(for: .seconds(15)) }
                     result = try MobileIdentitySample.copy(0)
                 } else {
-                    result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
+                    result = try await readCard()
                 }
                 #else
-                result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
+                result = try await readCard()
                 #endif
                 try Task.checkCancellation()
                 if !model.identityOffline {

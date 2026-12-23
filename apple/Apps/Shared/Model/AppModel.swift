@@ -243,7 +243,9 @@ final class AppModel {
     }
 
     func readMobileIdentity(_ fields: IdentityDocumentScan.Fields, reader: CardSlot?,
-                            expected: String? = nil) async throws -> MobileIdentityVault.Copy {
+                            expected: String? = nil, unlocked: MobileIdentityVault.Copy?,
+                            confirm: @MainActor (MobileCertificateConfirmation) async -> Bool) async throws
+        -> MobileIdentityVault.Copy {
         typealias Failure = TravelDocumentReader.Failure
         try Task.checkCancellation()
         guard !identityOffline, canReadCardDetails, hardwareGate.begin() else { throw Failure.readerBusy }
@@ -261,6 +263,33 @@ final class AppModel {
                                                            expectedHolderID: fields.holderID)
             try Task.checkCancellation()
             let copy = MobileIdentityVault.Copy(result.document, certificateDER: result.certificateDER)
+            if result.requiresConfirmation, let der = result.certificateDER {
+                let id = SavedCardIdentityStore.account(for: der)
+                guard knownCertificates[id].map({ $0.der == der }) ?? true,
+                      expected == nil || expected == id || MobileIdentityVault.validAccount(expected ?? "") else {
+                    throw MobileIdentityVault.Failure.mismatch
+                }
+                let store = MobileIdentityVault()
+                let markers = try store.checkedCardIndex()
+                let index = MobileIdentityIndex(markers, certificates: knownCertificates.values.map(\.der))
+                if try copy.needsCardConfirmation(index: index, expected: expected, unlocked: unlocked) {
+                    let prompt = MobileCertificateConfirmation(
+                        holder: SigningService.CertificateSummary(der: der).holder,
+                        documentSuffix: String(copy.document.documentNumber.suffix(4)),
+                        certificateSuffix: String(id.suffix(8)).uppercased())
+                    let approved = await confirm(prompt)
+                    try Task.checkCancellation()
+                    guard approved else {
+                        if expected != nil { throw CancellationError() }
+                        return MobileIdentityVault.Copy(result.document)
+                    }
+                    // No candidate enters a preview, the registry or Keychain until
+                    // the decision is complete and the targeted records still match.
+                    guard !demoMode, !fixtureMode, !identityOffline, try store.checkedCardIndex() == markers else {
+                        throw MobileIdentityVault.Failure.mismatch
+                    }
+                }
+            }
             try acceptMobileIdentity(copy, expected: expected)
             return copy
         }

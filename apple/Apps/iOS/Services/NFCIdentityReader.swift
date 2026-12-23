@@ -21,7 +21,8 @@ enum NFCIdentityReader {
     }
 
     static func read(documentNumber: String, birthDate: String, expiryDate: String,
-                     expectedHolderID: String? = nil) async throws -> Output {
+                     expectedHolderID: String? = nil) async throws
+        -> (document: IdentityDocument, certificateDER: Data?, requiresConfirmation: Bool) {
         try Task.checkCancellation()
         guard UIDevice.current.userInterfaceIdiom == .phone, NFCReaderSession.readingAvailable else {
             throw NFCSigningError.unavailable
@@ -41,7 +42,7 @@ enum NFCIdentityReader {
         #if DEBUG
         lastStep = result.certificateDER == nil ? sheet.step : ""
         #endif
-        return result
+        return (result.document, result.certificateDER, sheet.requiresConfirmation)
     }
 
     /// Short review codes distinguish failed steps without retaining card responses or identifiers.
@@ -95,6 +96,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
     private var pending: (document: IdentityDocument, discovery: MobileCertificateDiscovery)?
     private var deadline: Task<Void, Never>?
     private(set) var step = "NFC-10"
+    private(set) var requiresConfirmation = false
     private var reader: NFCTagReaderSession?
     private var tag: NFCISO7816Tag?
     private var transport: NFCISO7816Transport?
@@ -162,14 +164,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
                 self.finish(.failure(NFCSigningError.multipleCards))
                 return
             }
-            if let pending = self.pending {
-                guard pending.discovery.accepts(identifier: tag.identifier, application: tag.initialSelectedAID) else {
-                    self.step = "NFC-13"
-                    self.finish(.success((pending.document, nil)))
-                    return
-                }
-                self.step = "NFC-14"
-            }
+            if self.pending != nil { self.step = "NFC-14" }
             self.tag = tag
             session.connect(to: tags[0]) { [weak self] error in
                 Task { @MainActor in self?.connected(error: error) }
@@ -184,6 +179,20 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
             if let pending { finish(.success((pending.document, nil))) }
             else { finish(.failure(NFCSigningError.connectionLost)) }
             return
+        }
+        if let pending {
+            switch pending.discovery.selection(identifier: tag.identifier, application: tag.initialSelectedAID) {
+            case .sameTag: break
+            case .confirmCard: requiresConfirmation = true
+            case .wrongApplication:
+                step = "NFC-16"
+                finish(.success((pending.document, nil)))
+                return
+            case .missingIdentifier:
+                step = "NFC-17"
+                finish(.success((pending.document, nil)))
+                return
+            }
         }
         reader.alertMessage = L10n.text(pending == nil ? .identity_nfc_reading : .identity_nfc_certificate)
         // The worker receives every command failure directly. No diagnostics, even in debug builds.
@@ -229,7 +238,7 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
         tag = nil
         reader.alertMessage = L10n.text(.identity_nfc_certificate)
         let configuration = NFCTagReaderSession.Configuration(pollingOption: .iso14443,
-                                      iso7816SelectIdentifiers: [MobileCertificateDiscovery.signingAID])
+            iso7816SelectIdentifiers: [MobileCertificateDiscovery.signingAID, MobileCertificateDiscovery.genericAID])
         reader.restartPolling(configuration: configuration)
         // A card without a signing application cannot be rediscovered under IAS.
         deadline = Task { @MainActor [weak self] in

@@ -143,8 +143,9 @@ Signing successfully adds the card to **Settings → Saved cards** even if you l
 1. In **Saved cards**, tap **Read card** or **+**. Choose **NFC** or **Card reader**.
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
 3. For NFC, tap **Read via NFC** and hold the card against the top of the iPhone until the scan finishes. With a reader, insert the same card and tap **Read from reader**.
-4. Review the photo and details. During the same read, eSemnBun tries to confirm the card’s public signing certificate. Only a confirmed certificate is registered automatically. The app links an existing saved copy if it can match the exact document.
-5. Tap **Save photo and details** if you want a protected copy on this iPhone. You can view and save the photo and details even if the app couldn’t confirm the certificate.
+4. After an NFC scan, eSemnBun may ask before linking the signing certificate. Confirm only if you used the same card for the entire scan. If the certificate is already linked to this document, the app skips this question.
+5. Review the photo and details. During the same read, eSemnBun checks the card’s public signing certificate. Once confirmed, the certificate is registered automatically and linked to any saved copy of that exact document.
+6. Tap **Save photo and details** if you want a protected copy on this iPhone. You can view and save the photo and details even if the app couldn’t confirm the certificate.
 
 ### Save the signing PIN
 

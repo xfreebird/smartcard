@@ -771,6 +771,10 @@ enum L10n {
         case card_forget_question
         case card_pin_save
         case card_pin_confirm
+        case mobile_same_card_title
+        case mobile_same_card_hint
+        case mobile_same_card_yes
+        case mobile_details_only
         case mobile_pin_save_hint
         case mobile_certificate_missing
         case mobile_registration_failed

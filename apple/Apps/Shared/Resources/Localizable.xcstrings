@@ -16897,6 +16897,94 @@
         }
       }
     },
+    "mobile_same_card_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ai folosit același card pe tot parcursul citirii?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did you use the same card throughout the scan?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы использовали одну и ту же карту во время всего считывания?"
+          }
+        }
+      }
+    },
+    "mobile_same_card_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele titularului coincid. Confirmă doar dacă ai ținut același card lângă iPhone până la final."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The holder matches. Confirm only if you kept the same card against your iPhone until the scan finished."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные владельца совпадают. Подтвердите, только если вы держали одну и ту же карту у iPhone до конца считывания."
+          }
+        }
+      }
+    },
+    "mobile_same_card_yes": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da, confirm cardul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes, confirm card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Да, подтверждаю карту"
+          }
+        }
+      }
+    },
+    "mobile_details_only": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doar fotografia și datele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use photo and details only"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только фото и данные"
+          }
+        }
+      }
+    },
     "mobile_pin_save_hint": {
       "localizations": {
         "ro": {

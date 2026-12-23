@@ -22832,6 +22832,42 @@
     },
     {
       "platform": "apple",
+      "key": "mobile_same_card_title",
+      "translations": {
+        "ro": "Ai folosit același card pe tot parcursul citirii?",
+        "en": "Did you use the same card throughout the scan?",
+        "ru": "Вы использовали одну и ту же карту во время всего считывания?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_same_card_hint",
+      "translations": {
+        "ro": "Datele titularului coincid. Confirmă doar dacă ai ținut același card lângă iPhone până la final.",
+        "en": "The holder matches. Confirm only if you kept the same card against your iPhone until the scan finished.",
+        "ru": "Данные владельца совпадают. Подтвердите, только если вы держали одну и ту же карту у iPhone до конца считывания."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_same_card_yes",
+      "translations": {
+        "ro": "Da, confirm cardul",
+        "en": "Yes, confirm card",
+        "ru": "Да, подтверждаю карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_details_only",
+      "translations": {
+        "ro": "Doar fotografia și datele",
+        "en": "Use photo and details only",
+        "ru": "Только фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "mobile_pin_save_hint",
       "translations": {
         "ro": "Introdu PIN-ul de semnare al acestui card. Se salvează în Portchei doar pe acest dispozitiv. Cardul îl verifică doar când semnezi.",
