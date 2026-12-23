@@ -118,6 +118,13 @@ fi
 echo "▸ Building the esemnbun CLI (release)"
 (cd "$ROOT/swift/MoldSignKit" && swift build -c release --product esemnbun --arch arm64 --arch x86_64 >/dev/null)
 CLI="$(cd "$ROOT/swift/MoldSignKit" && swift build -c release --product esemnbun --arch arm64 --arch x86_64 --show-bin-path)/esemnbun"
+# SwiftPM resolves the font and vector emblem beside the executable. A standalone binary
+# can find the build directory on the developer machine, but that path is absent after install.
+STAMP_BUNDLE=MoldSign_MoldSignKit.bundle
+STAMP_RESOURCES="$(dirname "$CLI")/$STAMP_BUNDLE/Contents/Resources/PDFStamp"
+for resource in LiberationSerif-Regular.ttf metrics.txt coat-of-arms.txt coat-of-arms.svg LICENSE.txt; do
+  [[ -s "$STAMP_RESOURCES/$resource" ]] || { echo "Missing CLI stamp resource: $resource" >&2; exit 1; }
+done
 CLI_ARCHS="$(xcrun lipo -archs "$CLI")"
 for required_arch in arm64 x86_64; do
   if [[ " $CLI_ARCHS " != *" $required_arch "* ]]; then
@@ -137,7 +144,7 @@ if (( ${#notary[@]} )); then
   rm -f "$OUT/esemnbun-notarize.zip"
 fi
 # A reused SwiftPM build directory can still contain executables from older releases.
-COPYFILE_DISABLE=1 tar -C "$(dirname "$CLI")" -czf "$OUT/esemnbun-$VERSION-macos-universal.tar.gz" esemnbun
+COPYFILE_DISABLE=1 tar -C "$(dirname "$CLI")" -czf "$OUT/esemnbun-$VERSION-macos-universal.tar.gz" esemnbun "$STAMP_BUNDLE"
 
 rm -rf "$DD"
 echo "✔ $(ls "$OUT")"

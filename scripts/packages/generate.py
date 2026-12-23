@@ -31,7 +31,9 @@ write('esemnbun-cli.rb',f'''class EsemnbunCli < Formula
   end
 
   def install
-    bin.install "esemnbun"
+    libexec.install "esemnbun"
+    libexec.install "MoldSign_MoldSignKit.bundle" if File.directory?("MoldSign_MoldSignKit.bundle")
+    bin.install_symlink libexec/"esemnbun"
   end
 
   def caveats
@@ -46,7 +48,7 @@ write('esemnbun-cli.rb',f'''class EsemnbunCli < Formula
   end
 end
 ''')
-write('bucket/esemnbun-cli.json',json.dumps({'version':v,'description':'eSemnBun signing CLI and local MCP server','homepage':'https://esemnbun.md','license':'MIT','architecture':{'64bit':{'url':win,'hash':wh}},'bin':'esemnbun.exe','checkver':{'url':'https://esemnbun.md/packages/version.json','jsonpath':'$.version'},'autoupdate':{'architecture':{'64bit':{'url':'https://esemnbun.md/packages/downloads/v$version/esemnbun-cli-$version-windows-x64.zip'}}}},indent=2)+'\n')
+write('bucket/esemnbun-cli.json',json.dumps({'version':v,'description':'eSemnBun card reader CLI','homepage':'https://esemnbun.md','license':'MIT','architecture':{'64bit':{'url':win,'hash':wh}},'bin':'esemnbun.exe','checkver':{'url':'https://esemnbun.md/packages/version.json','jsonpath':'$.version'},'autoupdate':{'architecture':{'64bit':{'url':'https://esemnbun.md/packages/downloads/v$version/esemnbun-cli-$version-windows-x64.zip'}}}},indent=2)+'\n')
 write('chocolatey/esemnbun-cli.nuspec',f'''<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd"><metadata>
 <id>esemnbun-cli</id><version>{v}</version><title>eSemnBun CLI</title>
@@ -55,8 +57,8 @@ write('chocolatey/esemnbun-cli.nuspec',f'''<?xml version="1.0" encoding="utf-8"?
 <requireLicenseAcceptance>false</requireLicenseAcceptance>
 <projectSourceUrl>https://github.com/xfreebird/smartcard</projectSourceUrl>
 <bugTrackerUrl>https://github.com/xfreebird/smartcard/issues</bugTrackerUrl>
-<tags>esemnbun cli mcp signing smartcard</tags><summary>Electronic ID signing and local MCP CLI</summary>
-<description>Sign and verify documents with the Moldovan electronic ID card. Includes a local stdio MCP interface. Card signing requires compatible hardware and explicit authorization. No service or unattended signing is enabled by installation. Windows x64 only.</description>
+<tags>esemnbun cli signing smartcard</tags><summary>eSemnBun card reader CLI</summary>
+<description>Sign with a Moldovan electronic ID card and a compatible card reader. Windows x64 only.</description>
 <releaseNotes>https://github.com/xfreebird/smartcard/releases/tag/v{v}</releaseNotes>
 </metadata><files><file src="tools\\**" target="tools" /></files></package>
 ''')
@@ -65,11 +67,11 @@ write('arch/PKGBUILD',f'''# Maintainer: Nicolae Ghimbovschi <xfreebird@gmail.com
 pkgname=esemnbun-cli-bin
 pkgver={v}
 pkgrel=1
-pkgdesc='Electronic ID signing and local MCP command-line tools'
+pkgdesc='eSemnBun card reader CLI'
 arch=('x86_64')
 url='https://esemnbun.md'
 license=('MIT')
-depends=('glibc>=2.39' 'openssl' 'pcsclite' 'curl')
+depends=('glibc>=2.39' 'openssl' 'pcsclite' 'curl' 'zlib' 'gdk-pixbuf2')
 optdepends=('ccid: USB card reader driver')
 provides=('esemnbun-cli')
 conflicts=('esemnbun-cli')
@@ -77,7 +79,9 @@ source=('{linux}' 'LICENSE::https://esemnbun.md/packages/downloads/v{v}/LICENSE'
 sha256sums=('{lh}' '{license_hash}')
 package() {{
   install -Dm755 "esemnbun-$pkgver/esemnbun" "$pkgdir/usr/bin/esemnbun"
-  install -Dm755 "esemnbun-$pkgver/esemnbun-mcp" "$pkgdir/usr/bin/esemnbun-mcp"
+  if [[ -d "esemnbun-$pkgver/PDFStamp" ]]; then
+    install -Dm644 -t "$pkgdir/usr/share/moldsign-cli/PDFStamp" "esemnbun-$pkgver/PDFStamp/"*
+  fi
   install -Dm644 "esemnbun-$pkgver/share/moldsign/localhost.p12" "$pkgdir/usr/share/moldsign-cli/localhost.p12"
   install -Dm644 "esemnbun-$pkgver/esemnbun-server.service" "$pkgdir/usr/lib/systemd/user/esemnbun-server.service"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

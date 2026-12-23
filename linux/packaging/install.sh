@@ -29,11 +29,15 @@ need() {
   [[ -f "$1" ]] || { echo "install.sh: missing $1 ($2)" >&2; exit 1; }
 }
 
+install_stamp_resources() {
+  for font_file in "$repo/swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/"*; do
+    install -Dm644 "$font_file" "$root/share/$1/PDFStamp/$(basename "$font_file")"
+  done
+}
+
 install_gui() {
   need "$gui_bin" "build it: cd linux && swift build -c release --static-swift-stdlib"
-  for font_file in "$repo/swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/"*; do
-    install -Dm644 "$font_file" "$root/share/moldsign/PDFStamp/$(basename "$font_file")"
-  done
+  install_stamp_resources moldsign
   install -Dm644 "$repo/spec/browser/services.json" "$root/share/moldsign/browser/services.json"
   for icon_file in "$repo/spec/browser/icons/"*.png; do
     install -Dm644 "$icon_file" "$root/share/moldsign/browser/icons/$(basename "$icon_file")"
@@ -51,10 +55,8 @@ install_gui() {
 install_cli() {
   need "$cli_bin" "build it: cd swift/MoldSignKit && swift build -c release --product esemnbun --static-swift-stdlib"
   install -Dm755 "$cli_bin" "$root/bin/esemnbun"
-  local mcp_bin="${MOLDSIGN_MCP_BIN:-$repo/swift/MoldSignKit/.build/release/esemnbun-mcp}"
-  need "$mcp_bin" "build it: swift build -c release --product esemnbun-mcp"
-  install -Dm755 "$mcp_bin" "$root/bin/esemnbun-mcp"
   # Separate ownership avoids overlapping files when GUI and CLI packages coexist.
+  install_stamp_resources moldsign-cli
   install -Dm644 "$repo/swift/MoldSignKit/Resources/localhost.p12" "$root/share/moldsign-cli/localhost.p12"
   # systemd --user unit for the browser bridge (LNX-06); not enabled by default. systemd looks in
   # <prefix>/lib/systemd/user for /usr and /usr/local, but in ~/.local/share/systemd/user for a home prefix.

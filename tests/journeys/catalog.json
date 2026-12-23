@@ -200,26 +200,16 @@
       "level": "integration",
       "execution": "passed-with-documented-skips-2026-11-11"
     },
-    "swift-mcp": {
-      "path": "swift/MoldSignKit/Tests/MoldSignMCPTests",
+    "mac-mcp": {
+      "path": "apple/Tests/MacMCPTests",
       "platforms": [
-        "macos",
-        "linux"
+        "macos"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "runtime-required"
     },
     "cli-json": {
       "path": "scripts/test-cli-json.py",
-      "platforms": [
-        "macos",
-        "linux"
-      ],
-      "level": "process-integration",
-      "execution": "passed-2026-11-11"
-    },
-    "mcp-process": {
-      "path": "scripts/test-mcp-process.py",
       "platforms": [
         "macos",
         "linux"
@@ -970,17 +960,17 @@
       ],
       "goal": "Foreground agent approval",
       "suites": [
-        "swift-mcp",
+        "mac-mcp",
         "apple-batch"
       ],
-      "acceptance": "Private spool request requires explicit approval and output retrieval; cancelled request never signs.",
+      "acceptance": "Require foreground approval before signing and reject cancelled or expired jobs.",
       "edge_cases": [
-        "public spool",
+        "revoked client",
         "path escape",
         "cancel after prepare",
         "expired approval"
       ],
-      "runtime_check": "Exercise signed helper plus native approval broker; use simulated signing for automatic protocol cases.",
+      "runtime_check": "Open a local client request and cancel the preview. Check that no signed file appears.",
       "coverage": "partial"
     },
     {
@@ -1349,17 +1339,17 @@
       ],
       "goal": "MCP trusted roots",
       "suites": [
-        "swift-mcp",
-        "mcp-process",
+        "mac-mcp",
+        "linux-app",
         "windows-core"
       ],
-      "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
+      "acceptance": "Limit file access to the selected desktop folder and refuse writes outside it.",
       "edge_cases": [
         "untrusted root",
         "symlink escape",
         "oversized input"
       ],
-      "runtime_check": "Validate installed executable capabilities first. Real-card success, OS credential providers and package-manager installation require explicit runtime evidence; automated core cases use synthetic identities.",
+      "runtime_check": "Use an isolated PDF folder and test a path outside that folder.",
       "coverage": "partial"
     },
     {
@@ -1367,18 +1357,17 @@
       "platforms": [
         "macos"
       ],
-      "goal": "Foreground broker protocol",
+      "goal": "Desktop approval protocol",
       "suites": [
-        "swift-mcp",
-        "mcp-process"
+        "mac-mcp"
       ],
-      "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
+      "acceptance": "Accept authorized local requests only and require a separate user decision for each job.",
       "edge_cases": [
         "cancel request",
         "expired job",
-        "public spool"
+        "revoked client"
       ],
-      "runtime_check": "Validate installed executable capabilities first. Real-card success, OS credential providers and package-manager installation require explicit runtime evidence; automated core cases use synthetic identities.",
+      "runtime_check": "Try cancellation and expiry from a local client and confirm no unintended writes.",
       "coverage": "partial"
     },
     {
@@ -1388,19 +1377,18 @@
         "windows",
         "linux"
       ],
-      "goal": "Unattended signing opt-in",
+      "goal": "No unattended agent signing in the CLI",
       "suites": [
-        "swift-mcp",
-        "windows-core",
-        "mcp-process"
+        "cli-json",
+        "windows-core"
       ],
-      "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
+      "acceptance": "Reject the old MCP command and expose only the card reader as a CLI signing method.",
       "edge_cases": [
-        "failure lock",
-        "wrong cert",
-        "unsafe output permissions"
+        "legacy MCP command",
+        "unsupported transport",
+        "invalid certificate selector"
       ],
-      "runtime_check": "Validate installed executable capabilities first. Real-card success, OS credential providers and package-manager installation require explicit runtime evidence; automated core cases use synthetic identities.",
+      "runtime_check": "Inspect the installed CLI capabilities and verify the package contains no standalone MCP helper.",
       "coverage": "partial"
     },
     {

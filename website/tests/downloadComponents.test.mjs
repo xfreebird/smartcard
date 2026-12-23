@@ -168,7 +168,12 @@ test('Mac downloads keep MCP in the desktop app and out of both CLI labels', () 
     assert.doesNotMatch(textOf(homebrew) + textOf(cli), /MCP/);
     assert.ok(textOf(mac).includes(settings));
     assert.ok(!elements.some(node => node.props.href === '/packages/mcp.md'));
-    assert.ok(textOf(root.byId('windows')).includes('MCP'));
+    for (const id of ['windows', 'linux']) {
+      const section = root.byId(id);
+      assert.ok(textOf(section).includes('MCP'));
+      const elements = root.hosts(section.children).filter(node => ['summary', 'a'].includes(node.type));
+      for (const item of elements) assert.doesNotMatch(textOf(item), /MCP/i);
+    }
     root.unmount();
   }
 });
@@ -183,7 +188,7 @@ test('download page groups standalone apps before command-line tools', () => {
   const installers = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer'));
   assert.equal(installers[0].props.className, 'download-installer download-installer-primary');
   assert.ok(textOf(installers[0]).startsWith('Aplicație desktop · '));
-  assert.ok(installers.some(node => textOf(node).startsWith('Instrumente CLI și MCP · ')));
+  assert.ok(installers.some(node => textOf(node).startsWith('Instrumente CLI · ')));
   const mac = textOf(root.byId('macos'));
   assert.ok(mac.includes('Aplicație desktop · DMG') && !mac.includes('Mac App Store nu are'));
   const windows = textOf(root.byId('windows'));

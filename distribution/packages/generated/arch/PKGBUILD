@@ -2,11 +2,11 @@
 pkgname=esemnbun-cli-bin
 pkgver=0.2.6
 pkgrel=1
-pkgdesc='Electronic ID signing and local MCP command-line tools'
+pkgdesc='eSemnBun card reader CLI'
 arch=('x86_64')
 url='https://esemnbun.md'
 license=('MIT')
-depends=('glibc>=2.39' 'openssl' 'pcsclite' 'curl')
+depends=('glibc>=2.39' 'openssl' 'pcsclite' 'curl' 'zlib' 'gdk-pixbuf2')
 optdepends=('ccid: USB card reader driver')
 provides=('esemnbun-cli')
 conflicts=('esemnbun-cli')
@@ -14,7 +14,9 @@ source=('https://esemnbun.md/packages/downloads/v0.2.6/esemnbun-0.2.6-linux-x86_
 sha256sums=('298b5160d4cafee94cc593584ef28f721579203215e0f17395c4b557be07cd52' 'a622e769550783cae9836de5b568d8cfe09a4aca1c28082349fef89ed16bb689')
 package() {
   install -Dm755 "esemnbun-$pkgver/esemnbun" "$pkgdir/usr/bin/esemnbun"
-  install -Dm755 "esemnbun-$pkgver/esemnbun-mcp" "$pkgdir/usr/bin/esemnbun-mcp"
+  if [[ -d "esemnbun-$pkgver/PDFStamp" ]]; then
+    install -Dm644 -t "$pkgdir/usr/share/moldsign-cli/PDFStamp" "esemnbun-$pkgver/PDFStamp/"*
+  fi
   install -Dm644 "esemnbun-$pkgver/share/moldsign/localhost.p12" "$pkgdir/usr/share/moldsign-cli/localhost.p12"
   install -Dm644 "esemnbun-$pkgver/esemnbun-server.service" "$pkgdir/usr/lib/systemd/user/esemnbun-server.service"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

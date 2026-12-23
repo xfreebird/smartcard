@@ -12,6 +12,7 @@ Build-Depends: debhelper-compat (= 13),
                libsecret-1-dev,
                libpcsclite-dev,
                libssl-dev,
+               zlib1g-dev,
                cmake,
                libcurl4-openssl-dev
 Standards-Version: 4.7.0
@@ -24,6 +25,8 @@ Depends: ${shlibs:Depends},
          pcscd,
          libccid,
          libpcsclite1,
+         libgdk-pixbuf-2.0-0,
+         zlib1g,
          libadwaita-1-0 (>= 1.5),
          libgtk-4-1 (>= 4.14),
          libwebkitgtk-6.0-4,
@@ -53,6 +56,8 @@ Depends: ${shlibs:Depends},
          pcscd,
          libccid,
          libpcsclite1,
+         libgdk-pixbuf-2.0-0,
+         zlib1g,
          libssl3t64 | libssl3
 Description: sign and verify documents with the Moldovan eID card (command line)
  The `esemnbun` command signs PDF (PAdES-T) and other files (XAdES), verifies

@@ -12,7 +12,9 @@ class EsemnbunCli < Formula
   end
 
   def install
-    bin.install "esemnbun"
+    libexec.install "esemnbun"
+    libexec.install "MoldSign_MoldSignKit.bundle" if File.directory?("MoldSign_MoldSignKit.bundle")
+    bin.install_symlink libexec/"esemnbun"
   end
 
   def caveats

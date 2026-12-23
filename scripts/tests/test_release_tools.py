@@ -202,6 +202,10 @@ class MacDistributionTests(TempCase):
         binaries = self.tmp / 'swift/MoldSignKit/release'
         binaries.mkdir(parents=True)
         (binaries / 'esemnbun').write_bytes(b'cli')
+        resources = binaries / 'MoldSign_MoldSignKit.bundle/Contents/Resources/PDFStamp'
+        resources.mkdir(parents=True)
+        for name in ('LiberationSerif-Regular.ttf', 'metrics.txt', 'coat-of-arms.txt', 'coat-of-arms.svg', 'LICENSE.txt'):
+            (resources / name).write_bytes(b'stamp')
         (binaries / 'esemnbun-mcp').write_bytes(b'old helper')
         tools = self.tmp / 'bin'
         tools.mkdir()
@@ -221,11 +225,39 @@ class MacDistributionTests(TempCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         with tarfile.open(self.tmp / 'dist/macos/esemnbun-1.4.2-macos-universal.tar.gz') as archive:
-            self.assertEqual(archive.getnames(), ['esemnbun'])
+            self.assertEqual({name.split('/')[0] for name in archive.getnames()},
+                             {'esemnbun', 'MoldSign_MoldSignKit.bundle'})
+            self.assertIn('MoldSign_MoldSignKit.bundle/Contents/Resources/PDFStamp/LiberationSerif-Regular.ttf',
+                          archive.getnames())
             self.assertEqual(archive.extractfile('esemnbun').read(), b'cli')
 
 
 class PackageDefinitionTests(TempCase):
+    def test_linux_cli_stages_its_own_resources_and_ignores_a_stale_helper(self):
+        copy_into(self.tmp, 'linux/packaging/install.sh', 'linux/packaging/systemd/esemnbun-server.service.in')
+        kit = self.tmp / 'swift/MoldSignKit'
+        binaries = kit / '.build/release'
+        binaries.mkdir(parents=True)
+        (binaries / 'esemnbun').write_bytes(b'cli')
+        (binaries / 'esemnbun-mcp').write_bytes(b'old helper')
+        (kit / 'Resources').mkdir()
+        (kit / 'Resources/localhost.p12').write_bytes(b'fixture')
+        resources = kit / 'Sources/MoldSignKit/Resources/PDFStamp'
+        resources.mkdir(parents=True)
+        (resources / 'metrics.txt').write_bytes(b'stamp')
+        # macOS install lacks GNU -D. Implement only that switch for this staging test.
+        stub = binaries / 'install'
+        stub.write_text('#!/bin/bash\nset -eu\nif [[ "$1" == -d ]]; then exec mkdir -p "$2"; fi\n'
+                        'mkdir -p "$(dirname "$3")"\nexec /usr/bin/install "-${1#-D}" "$2" "$3"\n')
+        stub.chmod(0o755)
+        dest = self.tmp / 'stage'
+        subprocess.run(['bash', self.tmp / 'linux/packaging/install.sh', dest, '/usr', 'cli'], check=True,
+                       env={'PATH': f'{binaries}:/usr/bin:/bin', 'HOME': str(self.tmp)})
+        self.assertEqual(list((dest / 'usr/bin').iterdir()), [dest / 'usr/bin/esemnbun'])
+        self.assertEqual((dest / 'usr/share/moldsign-cli/PDFStamp/metrics.txt').read_bytes(), b'stamp')
+        self.assertTrue((dest / 'usr/lib/systemd/user/esemnbun-server.service').is_file())
+
+
     def test_definitions_reference_the_public_mirror_and_release_digests(self):
         data = self.tmp / 'release.json'
         data.write_text(json.dumps(release()))
@@ -235,13 +267,16 @@ class PackageDefinitionTests(TempCase):
         self.assertIn('url "https://esemnbun.md/packages/downloads/v1.4.2/esemnbun-1.4.2-macos-universal.tar.gz"', formula)
         self.assertIn('sha256 "' + hashlib.sha256(b'esemnbun-1.4.2-macos-universal.tar.gz').hexdigest(), formula)
         for definition in [formula, (REPO / 'distribution/packages/generated/esemnbun-cli.rb').read_text()]:
-            self.assertIn('bin.install "esemnbun"', definition)
+            self.assertIn('libexec.install "MoldSign_MoldSignKit.bundle"', definition)
+            self.assertIn('bin.install_symlink libexec/"esemnbun"', definition)
             self.assertNotIn('esemnbun-mcp', definition)
         scoop = json.loads((self.tmp / 'out/bucket/esemnbun-cli.json').read_text())
         self.assertEqual(scoop['architecture']['64bit']['hash'], hashlib.sha256(b'esemnbun-cli-1.4.2-windows-x64.zip').hexdigest())
         self.assertIn('<version>1.4.2</version>', (self.tmp / 'out/chocolatey/esemnbun-cli.nuspec').read_text())
         self.assertIn(hashlib.sha256((REPO / 'LICENSE').read_bytes()).hexdigest(), (self.tmp / 'out/arch/PKGBUILD').read_text())
-        self.assertIn('usr/bin/esemnbun-mcp', (self.tmp / 'out/arch/PKGBUILD').read_text())
+        arch = (self.tmp / 'out/arch/PKGBUILD').read_text()
+        self.assertIn('usr/bin/esemnbun"', arch)
+        self.assertNotIn('esemnbun-mcp', arch)
 
     def test_untrusted_or_unstable_releases_are_rejected(self):
         data = self.tmp / 'release.json'

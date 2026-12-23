@@ -9,8 +9,6 @@ let package = Package(
         .executable(name: "esemnbun", targets: ["moldsign"]),   // public name (docs/10 §0.2b); codename target
     ],
     targets: [
-        .target(name: "MoldSignMCP", dependencies: ["MoldSignKit"]),
-        .testTarget(name: "MoldSignMCPTests", dependencies: ["MoldSignMCP"]),
         // C shims: PC/SC (macOS PCSC.framework, Linux pcsc-lite) + AES-256/CMAC (CommonCrypto on Apple,
         // OpenSSL libcrypto on Linux) + OpenSSL digests/RSA/TLS helpers for Linux (LNX-01…05)
         .target(
@@ -25,6 +23,7 @@ let package = Package(
                 .linkedLibrary("pcsclite", .when(platforms: [.linux])),
                 .linkedLibrary("ssl", .when(platforms: [.linux])),
                 .linkedLibrary("crypto", .when(platforms: [.linux])),
+                .linkedLibrary("z", .when(platforms: [.linux])),
             ]
         ),
         // The reverse-engineered core: card driver, secure messaging, PAdES/XAdES, validation, bridge
@@ -65,9 +64,3 @@ let package = Package(
         ),
     ]
 )
-
-#if os(Linux)
-package.products.append(.library(name: "MoldSignMCP", targets: ["MoldSignMCP"]))
-package.products.append(.executable(name: "esemnbun-mcp", targets: ["esemnbun-mcp"]))
-package.targets.append(.executableTarget(name: "esemnbun-mcp", dependencies: ["MoldSignMCP", "MoldSignKit"]))
-#endif

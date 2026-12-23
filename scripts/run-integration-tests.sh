@@ -13,12 +13,7 @@ run_swift_contracts() {
     local binaries
     binaries=$(swift build --package-path "$repo/swift/MoldSignKit" --show-bin-path)
     python3 "$repo/scripts/test-cli-json.py" "$binaries/esemnbun" --results "$out/cli.json"
-    if [[ "$platform" == linux ]]; then
-        swift build --package-path "$repo/swift/MoldSignKit" --product esemnbun-mcp 2>&1 | tee "$out/mcp-build.log"
-        python3 "$repo/scripts/test-mcp-process.py" "$binaries/esemnbun-mcp" 2>&1 | tee "$out/mcp-process.log"
-    else
-        test "$(swift package --package-path "$repo/swift/MoldSignKit" show-executables)" = esemnbun
-    fi
+    test "$(swift package --package-path "$repo/swift/MoldSignKit" show-executables)" = esemnbun
 }
 case "$platform" in
     apple)

@@ -29,7 +29,7 @@ public struct PDFSigningOptions {
     public init() {}
 
     /// Takes `--reason` and the `--stamp…` options out of `arguments`. `document` is the PDF to sign and
-    /// `read` loads the SVG file named by `--stamp-emblem`.
+    /// `read` loads the image named by `--stamp-emblem`.
     public init(arguments: inout [String], document: Data, read: (String) throws -> Data) throws {
         func value(_ name: String) throws -> String? {
             guard let index = arguments.firstIndex(of: name) else { return nil }
@@ -56,7 +56,7 @@ public struct PDFSigningOptions {
         let language = try value("--stamp-language")
         let noAppName = flag("--stamp-no-app-name")
         guard let pages else {
-            if position != nil || emblem != nil || language != nil || noAppName {
+            if position != nil || emblem != nil || language != nil || noAppName || arguments.contains("--stamp-at-page") {
                 throw Invalid(message: "The --stamp-… options need --stamp <pages>")
             }
             return
@@ -79,26 +79,48 @@ public struct PDFSigningOptions {
             }
             placement = placement.selecting(pages: chosen)
         }
-        if let position {
-            // Every field is a number: "0.1,,0.3" is a mistake, not x and width with the y left out.
-            let fields = position.split(separator: ",", omittingEmptySubsequences: false)
-            let numbers = fields.map { Double($0.trimmingCharacters(in: .whitespaces)) }
-            guard (2...3).contains(numbers.count), !numbers.contains(nil) else {
-                throw Invalid(message: "--stamp-at takes x,y or x,y,width as fractions of the page, from its top left")
+        // Parse all coordinates before the first card operation. Page numbers in the CLI start at one.
+        func rectangle(_ text: String, on page: Int) throws -> PDFStampRect {
+            let fields = text.split(separator: ",", omittingEmptySubsequences: false)
+            let numbers = fields.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard (2...3).contains(fields.count), fields.count == numbers.count, numbers.allSatisfy(\.isFinite) else {
+                throw Invalid(message: "Use x,y or x,y,width as fractions of the page from its top left.")
             }
-            placement.x = numbers[0] ?? 0
-            placement.y = numbers[1] ?? 0
-            if numbers.count == 3 { placement.width = numbers[2] ?? 0 }
+            let width = numbers.count == 3 ? numbers[2] : placement.width
+            return PDFStampRect(x: numbers[0], y: numbers[1], width: width,
+                                height: PDFStampDocument.height(forWidth: width, page: sizes[page]))
         }
-        let page = sizes[placement.page]
-        placement.height = PDFStampDocument.height(forWidth: placement.width, page: page)
-        if position == nil { placement = Self.insidePage(placement, page: page) }
+        placement.preservesArtworkAspectRatio = true
+        if let position {
+            placement.place = try rectangle(position, on: placement.page)
+        } else {
+            let page = sizes[placement.page]
+            placement.height = PDFStampDocument.height(forWidth: placement.width, page: page)
+            placement = Self.insidePage(placement, page: page)
+        }
+        let selected = Set(placement.stampedPages(pageCount: sizes.count))
+        while let override = try value("--stamp-at-page") {
+            let pair = override.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
+            guard pair.count == 2, let page = Int(pair[0]), page > 0, selected.contains(page - 1),
+                  placement.pagePlaces[page - 1] == nil else {
+                throw Invalid(message: "Use --stamp-at-page page,x,y[,width] once per page selected by --stamp.")
+            }
+            let place = try rectangle(String(pair[1]), on: page - 1)
+            placement.pagePlaces[page - 1] = place
+        }
         switch emblem?.lowercased() {
         case nil, "coat-of-arms"?: placement.emblem = .coatOfArms
         case "none"?: placement.emblem = .none
         default:
-            guard let data = try? read(emblem ?? ""), PDFStampEmblem.canUse(svg: data) else {
-                throw Invalid(message: "--stamp-emblem is coat-of-arms, none or an SVG file with plain shapes (\(PDFSigningFailure.emblem))")
+            guard let data = try? read(emblem ?? "") else { throw Invalid(message: "Cannot read the stamp emblem.") }
+            #if os(Linux) || (canImport(ImageIO) && canImport(CoreGraphics))
+            if let png = PDFStampEmblem.normalizedRaster(data) {
+                placement.emblem = .raster(png)
+                break
+            }
+            #endif
+            guard PDFStampEmblem.canUse(svg: data) else {
+                throw Invalid(message: "Use a simple SVG, PNG, JPEG, coat-of-arms or none.")
             }
             placement.emblem = .svg(data)
         }

@@ -354,6 +354,35 @@ final class PDFStampTests: XCTestCase {
         XCTAssertNil(PDFStampDocument.pageSizes(Data("not a pdf".utf8)))
     }
 
+    func testCLIStampOverridesAreBoundToSelectedPagesAndKeepTheirAspectRatio() throws {
+        func options(_ words: [String]) throws -> PDFStampPlacement {
+            var arguments = words
+            let parsed = try PDFSigningOptions(arguments: &arguments, document: pdf) { _ in Data() }
+            XCTAssertTrue(arguments.isEmpty)
+            return try XCTUnwrap(parsed.stamp)
+        }
+        let selected = ["--stamp", "all", "--stamp-at", "0.1,0.1,0.32"]
+        let placement = try options(selected + ["--stamp-at-page", "2,0.4,0.25", "--stamp-at-page", "1,0.2,0.3,0.21"])
+        XCTAssertEqual(placement.pagePlaces.count, 2)
+        XCTAssertEqual(placement.place(on: 1).width, 0.32)
+        XCTAssertEqual(placement.place(on: 0).width, 0.21)
+        XCTAssertEqual(placement.place(on: 1).x, 0.4)
+        let shared = try options(selected)
+        for (page, size) in try XCTUnwrap(PDFStampDocument.pageSizes(pdf)).enumerated() {
+            for item in [placement, shared] {
+                let rect = item.place(on: page, displayedSize: size)
+                XCTAssertEqual(rect.width * size.width / (rect.height * size.height), 2.5, accuracy: 1e-9)
+            }
+        }
+        for bad in ["0,0.1,0.2", "3,0.1,0.2", "2,0.5,,0.1", "2,nan,0", "2,0.9,0.2,0.2"] {
+            XCTAssertThrowsError(try options(selected + ["--stamp-at-page", bad]))
+        }
+        let override = ["--stamp-at-page", "2,0.1,0.1"]
+        XCTAssertThrowsError(try options(["--stamp", "1"] + override))
+        XCTAssertThrowsError(try options(selected + override + override))
+        XCTAssertThrowsError(try options(override))
+    }
+
     /// `--stamp-at`: every field is a number, and what was asked for is checked, never moved.
     func testAStampPositionWithAnEmptyFieldIsRefused() throws {
         let source = TestPDF.build([(1, "<< /Type /Pages /Kids [10 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),

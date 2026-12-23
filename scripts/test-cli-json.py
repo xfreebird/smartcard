@@ -40,7 +40,42 @@ def main():
 
         capability = check('capabilities', ['capabilities', '--json'], 0)
         assert capability['data']['verification']['json'], 'This suite targets the Swift JSON verifier'
+        assert capability['data']['signingMethods'] == ['card-reader']
+        assert 'mcp' not in capability['data']['commands']
+        assert not capability['data']['mcpServerAvailable']
+        for command in ('mcp', '--phone', '--nfc'):
+            rejected = subprocess.run([str(cli), command, 'ignored'], cwd=root,
+                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+            assert rejected.returncode == 1 and b'Usage' in rejected.stdout + rejected.stderr
+            assert not (root / 'ignored').exists()
         unsigned = repo / 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf'
+        assert 'card' in capability['data']['commands']
+        assert capability['data']['cardDetails'] == {'requiresPIN': False, 'photoExport': True}
+        protected = root / 'existing'
+        protected.write_bytes(b'original')
+        cases = [
+            (['card', '--mrz-stdin', '--photo-out', protected], ''),
+            (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
+            (['card', '--mrz-stdin'], 'private-value\n29 02 2000\n01 01 2035\n'),
+            (['card', '--pin-stdin'], ''),
+            (['card', '--photo-out'], ''),
+            (['card', '--phone'], ''),
+            (['sign', unsigned, '--signing-certificate', 'broken'], ''),
+            (['sign', unsigned, protected], ''),
+            (['sign', unsigned, '--stamp', 'all', '--stamp-at-page', '0,0.1,0.2'], ''),
+            (['xades', 'XAdES-BES', unsigned, protected], ''),
+            (['xades', 'XAdES-BES', unsigned, 'ignored', '--nfc'], ''),
+            (['cert', '--phone'], ''),
+            (['sign-hex', '00', '--nfc'], ''),
+            (['server', '--phone'], ''),
+        ]
+        for words, lines in cases:
+            rejected = subprocess.run([str(cli), *map(str, words)], cwd=root, input=lines, text=True,
+                                      env={'PATH': os.environ['PATH']}, capture_output=True, timeout=5)
+            assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
+            assert 'private-value' not in rejected.stdout + rejected.stderr
+            assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
+        print(f'CLI input checks passed: {len(cases) + 3}')
         check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         check('unreadable', ['verify', '--json', root / 'private-missing.pdf'], 1, error='INPUT_UNREADABLE')
         check('bad_arguments', ['verify', '--json'], 1, error='INVALID_ARGUMENT')

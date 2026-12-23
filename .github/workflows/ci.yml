@@ -210,15 +210,19 @@ jobs:
         run: echo "::add-matcher::$GITHUB_WORKSPACE/.github/problem-matchers/test-failures.json"
       - name: System libraries + packaging tools
         run: |
-          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev \
+          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev zlib1g-dev \
             libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev \
             dpkg-dev debhelper rpm binutils desktop-file-utils appstream \
             python3-pyatspi gir1.2-atspi-2.0 dbus-x11 xvfb xauth xdotool
       - name: Core + CLI tests
         working-directory: swift/MoldSignKit
         run: swift test
-      - name: MCP stdio process contract
-        run: python3 scripts/test-mcp-process.py swift/MoldSignKit/.build/debug/esemnbun-mcp
+      - name: Check the reader CLI and offline verification
+        working-directory: swift/MoldSignKit
+        run: |
+          test "$(swift package show-executables)" = esemnbun
+          swift build --product esemnbun
+          python3 ../../scripts/test-cli-json.py .build/debug/esemnbun
       - name: GNOME app (debug, includes the MSIGN_DEMO_CARDS demo mode)
         working-directory: linux
         run: swift build --force-resolved-versions

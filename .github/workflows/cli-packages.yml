@@ -71,7 +71,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y esemnbun-cli
           esemnbun --version
-          test -x /usr/bin/esemnbun-mcp
+          test ! -e /usr/bin/esemnbun-mcp
           mkdir -p "$RUNNER_TEMP/rpmdb"
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --initdb
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/packages/signing-key.asc"

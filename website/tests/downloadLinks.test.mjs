@@ -44,7 +44,7 @@ test('every file on the Downloads page is its release file on GitHub, in all thr
       if (/\.(?:nupkg|dmg|msi|apk|deb|rpm|flatpak|zip|tar\.gz)$/.test(href)) assert.match(href, releaseFile, locale);
     }
     // Package managers still read their feeds on the website.
-    assert.ok(hrefs.includes('/packages/PKGBUILD') && hrefs.includes('/packages/mcp.md'), locale);
+    assert.ok(hrefs.includes('/packages/PKGBUILD') && !hrefs.includes('/packages/mcp.md'), locale);
     assert.ok(root.text().includes('https://esemnbun.md/packages/apt stable main'), locale);
     assert.ok(root.text().includes('https://esemnbun.md/packages/esemnbun.repo'), locale);
     root.unmount();
