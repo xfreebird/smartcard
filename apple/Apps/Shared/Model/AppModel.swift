@@ -79,13 +79,19 @@ final class AppModel {
         #endif
     }
 
-    @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+    @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary,
+                                                restoring: Bool = false) -> Bool {
         let id = certificate.sha1Hex
         if let existing = knownCertificates[id], existing.der != certificate.der { return false }
         if !demoMode && !fixtureMode {
             guard Self.validCardCertificate(certificate.der), savedCardIdentities.remember(certificate.der) else { return false }
         }
-        if knownCertificates[id] == nil { knownCertificates[id] = certificate }
+        if knownCertificates[id] == nil {
+            knownCertificates[id] = certificate
+            #if os(iOS)
+            if !restoring { restoreNFCDefault() }
+            #endif
+        }
         return true
     }
 
@@ -104,7 +110,7 @@ final class AppModel {
     }
 
     /// Also called when opening Saved cards. A device may have been locked at
-    /// launch. Retry metadata lookups without unlocking a value or choosing a signer.
+    /// launch. Retry metadata lookups without unlocking a value or overriding a selection.
     func restoreSavedCards() {
         guard !demoMode else { return }
         var links = Set<String>()
@@ -118,8 +124,11 @@ final class AppModel {
         for der in savedCardIdentities.registeredCertificates(linkedDocuments: links, hasLegacyItem: hasLegacyItem) {
             guard knownCertificates[SavedCardIdentityStore.account(for: der)] == nil,
                   Self.validCardCertificate(der) else { continue }
-            rememberCard(SigningService.CertificateSummary(der: der))
+            rememberCard(SigningService.CertificateSummary(der: der), restoring: true)
         }
+        #if os(iOS)
+        restoreNFCDefault()
+        #endif
     }
 
     #if os(iOS)
@@ -130,8 +139,20 @@ final class AppModel {
     }
     enum SigningMethod: String, CaseIterable { case nfc, reader }
     private(set) var signingMethod: SigningMethod = .reader
-    private(set) var nfcCertificate: SigningService.CertificateSummary?
-    private var hasChosenNFCCard = false
+    private var nfcChoice = NFCCardChoice<SigningService.CertificateSummary>.automatic
+    private var defaultNFCAccount: String?
+    var nfcCertificate: SigningService.CertificateSummary? {
+        nfcChoice.resolved(defaultCard: defaultNFCAccount.flatMap { knownCertificates[$0] })
+    }
+    var usingAnotherNFCCard: Bool {
+        if case .another = nfcChoice { return true }
+        return false
+    }
+
+    private func restoreNFCDefault() {
+        guard !demoMode, !fixtureMode, !identityOffline else { return }
+        defaultNFCAccount = savedCardIdentities.defaultNFCAccount(among: knownCertificates.values.map(\.der))
+    }
     var nfcAvailable: Bool {
         #if DEBUG
         if isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_STORE_READER_ONLY"] == "1" {
@@ -165,10 +186,6 @@ final class AppModel {
         // An existing v2 document can now be linked by its exact reference.
         // No marker is created for a one-off read.
         if MobileIdentityVault().link(copy) { mobileCopiesChanged() }
-        if !hasChosenNFCCard, nfcCertificate == nil, knownCertificates.count == 1,
-           !signing, signItems.isEmpty, pinRequest == nil, computerSignRequest == nil {
-            nfcCertificate = knownCertificates[card.sha1Hex]
-        }
         return true
     }
 
@@ -328,13 +345,9 @@ final class AppModel {
 
     func selectSigningMethod(_ method: SigningMethod) {
         guard canChangeSigningMethod else { return }
-        if method == .nfc, !hasChosenNFCCard {
-            // Reuse the reader's selected identity, or the only remembered card. The NFC
-            // signer still checks exact DER before sending that identity's PIN.
-            let selectedID = certificate?.sha1Hex
-            nfcCertificate = knownSigningCertificates.first { $0.sha1Hex == selectedID }
-                ?? (knownSigningCertificates.count == 1 ? knownSigningCertificates.first : nil)
-            hasChosenNFCCard = true
+        if method == .nfc, signingMethod == .reader, let certificate,
+           let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der {
+            nfcChoice.switchFromReader(known)
         }
         signingMethod = method
         lastError = nil
@@ -349,14 +362,12 @@ final class AppModel {
     func selectNFCCard(_ certificateID: String) {
         guard canChangeSigningMethod else { return }
         guard let certificate = knownSigningCertificates.first(where: { $0.sha1Hex == certificateID }) else { return }
-        nfcCertificate = certificate
-        hasChosenNFCCard = true
+        nfcChoice = .selected(certificate)
         lastError = nil
     }
     func useAnotherNFCCard() {
         guard canChangeSigningMethod else { return }
-        nfcCertificate = nil
-        hasChosenNFCCard = true
+        nfcChoice = .another
         lastError = nil
     }
 
@@ -1327,7 +1338,6 @@ final class AppModel {
         restoreSavedCards()
         #if os(iOS)
         signingMethod = nfcAvailable ? .nfc : .reader
-        nfcCertificate = knownSigningCertificates.count == 1 ? knownSigningCertificates.first : nil
         #else
         signingSource = AppPreferencesStore.defaults.string(forKey: "signingSource").flatMap(SigningSource.init) ?? .reader
         #endif
@@ -1471,7 +1481,9 @@ final class AppModel {
         knownCertificates = [:]
         #if os(iOS)
         browserNFC.certificate = nil
-        nfcCertificate = nil; hasChosenNFCCard = false; signingMethod = nfcAvailable ? .nfc : .reader
+        nfcChoice = .automatic
+        defaultNFCAccount = nil
+        signingMethod = nfcAvailable ? .nfc : .reader
         setComputerSigningActive(!enabled)
         #else
         phoneSigner.setWanted(usesPhone)
@@ -1769,8 +1781,8 @@ final class AppModel {
         }
         defer {
             #if os(iOS)
-            if context.contactless {
-                nfcCertificate = context.resolvedCertificate
+            if context.contactless, let card = context.resolvedCertificate {
+                nfcChoice = .selected(card)
             }
             #endif
         }
@@ -2089,10 +2101,15 @@ final class AppModel {
         if !demoMode, !savedCardIdentities.remove(account: certID) { return false }
         if lastPINCertificateID == certID { lastPINCertificateID = nil; lastAttemptsLeft = nil }
         lastRemoval[certID] = .now
+        #if os(iOS)
+        let wasSelected = nfcCertificate?.sha1Hex == certID
+        if defaultNFCAccount == certID { defaultNFCAccount = nil }
+        if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
+        #endif
         knownCertificates.removeValue(forKey: certID)
         #if os(iOS)
-        if nfcCertificate?.sha1Hex == certID { useAnotherNFCCard() }
-        if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
+        nfcChoice.forgotCard(selected: wasSelected, hasRemainingCards: !knownCertificates.isEmpty)
+        if wasSelected { lastError = nil }
         #endif
         return true
     }

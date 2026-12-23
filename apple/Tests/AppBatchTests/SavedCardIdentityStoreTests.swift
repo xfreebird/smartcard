@@ -12,6 +12,41 @@ final class SavedCardIdentityStoreTests: XCTestCase {
     }
     override func tearDown() { defaults.removePersistentDomain(forName: suite) }
 
+    func testFirstRegistrationRemainsDefaultAcrossAdditionalCardsAndRelaunch() {
+        let first = Data([1]), second = Data([2])
+        let account = SavedCardIdentityStore.account(for: first)
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertNil(store.defaultNFCAccount(among: []))
+        XCTAssertNil(store.defaultNFCAccount(among: [first]))
+        XCTAssertTrue(store.remember(first))
+        XCTAssertEqual(store.defaultNFCAccount(among: [first]), account)
+        XCTAssertTrue(store.remember(second))
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(restored.defaultNFCAccount(among: [second, first]), account)
+        XCTAssertNil(restored.defaultNFCAccount(among: [second]), "Never substitute another certificate")
+        XCTAssertTrue(restored.remove(account: SavedCardIdentityStore.account(for: second)))
+        XCTAssertEqual(restored.defaultNFCAccount(among: [first]), account)
+        XCTAssertTrue(restored.remove(account: account))
+        XCTAssertNil(restored.defaultNFCAccount(among: []))
+        XCTAssertTrue(restored.remember(second))
+        XCTAssertEqual(restored.defaultNFCAccount(among: [second]), SavedCardIdentityStore.account(for: second))
+    }
+
+    func testRestoreDoesNotChooseBySortOrderOrTrustAReplacedCertificate() {
+        let first = Data([1]), second = Data([2])
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertTrue(store.remember(first))
+        XCTAssertTrue(store.remember(second))
+        XCTAssertNil(store.defaultNFCAccount(among: [first, second]))
+        XCTAssertNil(store.defaultNFCAccount(among: [second, first]))
+        XCTAssertNil(store.defaultNFCAccount(among: [second]))
+        let account = SavedCardIdentityStore.account(for: first)
+        XCTAssertTrue(store.remove(account: SavedCardIdentityStore.account(for: second)))
+        XCTAssertEqual(store.defaultNFCAccount(among: [first]), account)
+        defaults.set([account: second], forKey: "registeredCardCertificates.v2")
+        XCTAssertNil(store.defaultNFCAccount(among: [first, second]))
+    }
+
     func testSameCertificateFromEitherTransportRestoresAsOneSavedIdentity() {
         let der = Data([0x30, 0x03, 1, 2, 3])
         let account = SavedCardIdentityStore.account(for: der)

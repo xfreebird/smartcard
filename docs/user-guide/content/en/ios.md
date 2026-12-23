@@ -28,6 +28,8 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 ## Choose the identity that will sign
 
+The first card you register with a signing certificate becomes the default for NFC. Adding more cards leaves that choice unchanged. You can choose a different card in **Sign** when reviewing the request.
+
 Open **Settings → Cards and readers** to inspect a connected card. In **Sign**, tap the information button to check the current card. Opening a different entry in **Settings → Saved cards** lets you review it without changing the signer. NFC and USB use the same saved PIN for the same card.
 
 <GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 29, "y": 34}]} />
@@ -159,7 +161,9 @@ Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it
 
 ### Manage a saved card
 
-Open **Saved cards** and tap the card you want. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
+You can save several cards. A saved photo alone can’t be used to sign.
+
+Open **Saved cards** and tap the card you want. If two names match, check the card reference. The **PIN** row shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 

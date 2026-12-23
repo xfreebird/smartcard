@@ -10,6 +10,18 @@ extension CardRecord {
 }
 
 #if os(iOS)
+/// Use the same full-width destructive row in both card detail lists.
+struct MobileCardRemovalLabel: View {
+    let title: L10n.Key
+
+    var body: some View {
+        Text(L10n.text(title))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .center)
+            .contentShape(Rectangle())
+    }
+}
+
 private struct CardViewer: Identifiable {
     let source: MobileIdentitySource
     let id = UUID()
@@ -143,18 +155,18 @@ private struct RegisteredMobileCardView: View {
                     if !card.hasPIN, !model.demoMode, let certificate,
                        model.knownSigningCertificates.contains(where: { $0.der == certificate.der }) {
                         Button { pinRequest = MobilePINRequest(certificate: certificate) } label: {
-                            action(.card_signing_pin, icon: "key", value: .card_pin_save)
+                            action(.ui_pin, icon: "key", value: .mobile_pin_set)
                         }
                         .disabled(!model.canSaveMobilePIN(for: certificate))
                         .accessibilityIdentifier("savedCard.savePIN.\(id)")
                     } else {
                         LabeledContent {
                             Text(L10n.text(card.hasPIN ? .card_pin_saved : .card_pin_not_saved))
-                        } label: { Label(L10n.text(.card_signing_pin), systemImage: "key") }
+                        } label: { rowTitle(.ui_pin, icon: "key") }
                     }
                     if card.hasPIN {
                         Button(role: .destructive) { removal = .pin(id) } label: {
-                            Label(L10n.text(.card_pin_remove), systemImage: "key.slash")
+                            MobileCardRemovalLabel(title: .card_pin_remove)
                         }
                         .tint(Theme.danger)
                         .accessibilityIdentifier("savedPIN.delete.\(id)")
@@ -162,7 +174,7 @@ private struct RegisteredMobileCardView: View {
                     if let certificate {
                         DisclosureGroup {
                             MobileCertificateFields(cert: certificate)
-                        } label: { Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal") }
+                        } label: { rowTitle(.ui_signing_certificate, icon: "checkmark.seal") }
                         .accessibilityIdentifier("savedCard.certificate.\(id)")
                     } else if card.documentAccounts == [id], !model.demoMode {
                         Button { viewer = CardViewer(source: .read(expected: id)) } label: {
@@ -172,11 +184,14 @@ private struct RegisteredMobileCardView: View {
                 }
                 Section {
                     Button(role: .destructive) { removal = .card(id) } label: {
-                        Label(L10n.text(.card_forget), systemImage: "trash")
+                        MobileCardRemovalLabel(title: .card_forget)
                     }
                     .tint(Theme.danger)
                     .accessibilityIdentifier("savedCard.forget.\(id)")
-                } footer: { Text(L10n.text(.card_signed_stay_mobile)) }
+                } footer: {
+                    Text(L10n.text(.card_signed_stay_mobile))
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
             }
         }
         .navigationTitle(L10n.text(.ui_identity_card))
@@ -188,16 +203,23 @@ private struct RegisteredMobileCardView: View {
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
     }
 
+    private func rowTitle(_ title: L10n.Key, icon: String, suffix: String? = nil) -> some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(L10n.text(title)).foregroundStyle(Color(uiColor: .label))
+                if let suffix { Text(suffix).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel)) }
+            }
+            .multilineTextAlignment(.leading)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(Color(uiColor: .secondaryLabel))
+        }
+    }
+
     private func action(_ title: L10n.Key, icon: String, value: L10n.Key, suffix: String? = nil) -> some View {
         HStack {
-            Label {
-                VStack(alignment: .leading) {
-                    Text(L10n.text(title)).foregroundStyle(.primary)
-                    if let suffix { Text(suffix).font(.caption).foregroundStyle(.secondary) }
-                }
-            } icon: { Image(systemName: icon) }
-            Spacer()
-            Text(L10n.text(value)).multilineTextAlignment(.trailing)
+            rowTitle(title, icon: icon, suffix: suffix)
+            Spacer(minLength: 12)
+            Text(L10n.text(value)).foregroundStyle(Theme.brand).multilineTextAlignment(.trailing)
         }.contentShape(Rectangle())
     }
 }

@@ -32,6 +32,8 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 ## Choose the identity that will sign
 
+The first card you register with a signing certificate becomes the default for NFC. Adding more cards leaves that choice unchanged. You can choose a different card in **Sign** when reviewing the request.
+
 Open **Settings → Cards and readers** to inspect a connected card. In **Sign**, tap the information button to check the current card. Opening a different entry in **Settings → Saved cards** lets you review it without changing the signer. NFC and USB use the same saved PIN for the same card.
 
 <GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 29, "y": 34}]} />

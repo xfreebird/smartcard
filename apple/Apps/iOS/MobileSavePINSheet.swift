@@ -75,7 +75,7 @@ struct MobileSavePINSheet: View {
                 .keyboardType(.asciiCapableNumberPad)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(L10n.text(.card_signing_pin))
+            .navigationTitle(L10n.text(.ui_pin))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -91,7 +91,7 @@ struct MobileSavePINSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button(action: save) {
-                    Label(L10n.text(.card_pin_save), systemImage: "key")
+                    Label(L10n.text(.mobile_pin_set), systemImage: "key")
                         .font(.headline).frame(maxWidth: .infinity)
                 }
                 .nativeButtonStyle(.prominent).controlSize(.large)

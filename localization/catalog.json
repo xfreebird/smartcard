@@ -22904,9 +22904,18 @@
     },
     {
       "platform": "apple",
+      "key": "mobile_pin_set",
+      "translations": {
+        "ro": "Setează PIN-ul",
+        "en": "Save PIN",
+        "ru": "Сохранить PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "mobile_pin_save_hint",
       "translations": {
-        "ro": "Introdu PIN-ul de semnare al acestui card. Se salvează în Portchei doar pe acest dispozitiv. Cardul îl verifică doar când semnezi.",
+        "ro": "Introdu PIN-ul pe care îl folosești deja la semnare. Se salvează în Portchei doar pe acest dispozitiv. PIN-ul de pe card rămâne neschimbat.",
         "en": "Enter this card’s existing signing PIN. Keychain saves it only on this device. The card checks it when you sign.",
         "ru": "Введите действующий PIN-код подписи этой карты. Он сохраняется в Связке ключей только на этом устройстве. Карта проверит его при подписании."
       }

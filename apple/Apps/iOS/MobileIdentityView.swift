@@ -478,7 +478,7 @@ private struct IdentitySession: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
                 Button { pinRequest = MobilePINRequest(certificate: certificate) } label: {
-                    Label(L10n.text(.card_pin_save), systemImage: "key").frame(maxWidth: .infinity)
+                    Label(L10n.text(.mobile_pin_set), systemImage: "key").frame(maxWidth: .infinity)
                 }
                 .nativeButtonStyle(.automatic).controlSize(.large)
                 .disabled(!model.canSaveMobilePIN(for: certificate))

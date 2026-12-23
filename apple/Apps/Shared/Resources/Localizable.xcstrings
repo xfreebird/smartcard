@@ -17073,12 +17073,34 @@
         }
       }
     },
+    "mobile_pin_set": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setează PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить PIN-код"
+          }
+        }
+      }
+    },
     "mobile_pin_save_hint": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Introdu PIN-ul de semnare al acestui card. Se salvează în Portchei doar pe acest dispozitiv. Cardul îl verifică doar când semnezi."
+            "value": "Introdu PIN-ul pe care îl folosești deja la semnare. Se salvează în Portchei doar pe acest dispozitiv. PIN-ul de pe card rămâne neschimbat."
           }
         },
         "en": {

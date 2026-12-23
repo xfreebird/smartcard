@@ -325,14 +325,14 @@ struct CardScreen: View {
                 .accessibilityIdentifier("card.pin.status")
             if saved {
                 Button(role: .destructive) { removal = .pin(cert.sha1Hex) } label: {
-                    Label(L10n.text(.card_pin_remove), systemImage: "key.slash")
+                    MobileCardRemovalLabel(title: .card_pin_remove)
                 }
                 .disabled(!model.canChangeSigningMethod)
                 .accessibilityIdentifier("card.pin.remove")
             }
             if known {
                 Button(role: .destructive) { removal = .card(cert.sha1Hex) } label: {
-                    Label(L10n.text(.card_forget), systemImage: "trash")
+                    MobileCardRemovalLabel(title: .card_forget)
                 }
                 .disabled(!model.canChangeSigningMethod)
                 .accessibilityIdentifier("card.pin.delete")

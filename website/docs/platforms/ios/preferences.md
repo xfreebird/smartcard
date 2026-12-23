@@ -45,7 +45,9 @@ Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it
 
 ### Manage a saved card
 
-Open **Saved cards** and tap the card you want. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
+You can save several cards. A saved photo alone can’t be used to sign.
+
+Open **Saved cards** and tap the card you want. If two names match, check the card reference. The **PIN** row shows whether you’ve saved a PIN. If a **Signing certificate** is available, expand it to check its expiry.
 
 Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
 

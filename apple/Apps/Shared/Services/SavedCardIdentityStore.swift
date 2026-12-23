@@ -48,6 +48,7 @@ struct SavedCardIdentityStore {
     private let defaults: UserDefaults
     private let legacyKey = "savedPINCardCertificates"
     private let key = "registeredCardCertificates.v2"
+    private let nfcDefaultKey = "defaultNFCCard.v1"
 
     init(defaults: UserDefaults) { self.defaults = defaults }
 
@@ -93,15 +94,35 @@ struct SavedCardIdentityStore {
         !certificate.isEmpty && (records(for: key)?[Self.account(for: certificate)] as? Data) == certificate
     }
 
+    /// Called after a new registration or a complete restore, never halfway through
+    /// migration. A pre-existing collection has no reliable insertion order.
+    func defaultNFCAccount(among certificates: [Data]) -> String? {
+        guard let registered = records(for: key) else { return nil }
+        if let account = defaults.string(forKey: nfcDefaultKey) {
+            guard let der = registered[account] as? Data, !der.isEmpty,
+                  Self.account(for: der) == account, certificates.contains(der) else { return nil }
+            return account
+        }
+        guard registered.count == 1, certificates.count == 1,
+              let der = certificates.first, isRegistered(der) else { return nil }
+        let account = Self.account(for: der)
+        defaults.set(account, forKey: nfcDefaultKey)
+        return account
+    }
+
     @discardableResult func remove(account: String) -> Bool {
         for namespace in [legacyKey, key] {
             guard var next = records(for: namespace), next.removeValue(forKey: account) != nil else { continue }
             defaults.set(next, forKey: namespace)
         }
-        return [legacyKey, key].allSatisfy { namespace in
+        let removed = [legacyKey, key].allSatisfy { namespace in
             guard let remaining = records(for: namespace) else { return false }
             return remaining[account] == nil
         }
+        if removed, defaults.string(forKey: nfcDefaultKey) == account {
+            defaults.removeObject(forKey: nfcDefaultKey)
+        }
+        return removed
     }
 
     // Preserve unknown entries on updates. One malformed value must never turn

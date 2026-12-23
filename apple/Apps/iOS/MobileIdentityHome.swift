@@ -40,8 +40,10 @@ struct MobileIdentityHome: View {
     private var certificate: SigningService.CertificateSummary? {
         nfc ? model.signingCertificate : readerCard?.certificate
     }
+    private var anotherCard: Bool { nfc && model.usingAnotherNFCCard }
     private var unlocked: MobileIdentityVault.Copy? {
-        guard visible, protected, phase == .active, !model.demoMode, nfc || readerCard != nil else { return nil }
+        guard visible, protected, phase == .active, !model.demoMode, !anotherCard,
+              nfc || readerCard != nil else { return nil }
         return preview.matching(requiresHolder: !nfc || certificate != nil,
                                 holder: certificate?.subjectSerialNumber, certificate: certificate?.der)
     }
@@ -99,8 +101,8 @@ struct MobileIdentityHome: View {
             protected = true
         }
         // Do not cancel a running authentication when its own system sheet makes us inactive.
-        .task(id: eligible && phase == .active ? (certificate?.sha1Hex ?? "any") : nil) {
-            guard eligible, phase == .active else { return }
+        .task(id: eligible && phase == .active && !anotherCard ? (certificate?.sha1Hex ?? "any") : nil) {
+            guard eligible, phase == .active, !anotherCard else { return }
             // Give inbound URLs, the share extension and shortcuts priority on launch.
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
             guard eligible, phase == .active, UIApplication.shared.isProtectedDataAvailable else { return }
@@ -132,10 +134,11 @@ struct MobileIdentityHome: View {
     }
 
     private func disclosure(viewing: Bool) -> MobileIdentityDisclosure? {
-        guard !model.demoMode, preview.checkedAccounts, nfc || readerCard != nil else { return nil }
+        guard !model.demoMode, preview.checkedAccounts || anotherCard, nfc || readerCard != nil else { return nil }
         let action: MobileIdentityDisclosure.Action
         let candidates = preview.index.candidates(for: certificate?.der)
-        if viewing { action = .view }
+        if anotherCard { action = .scan }
+        else if viewing { action = .view }
         else if preview.unlocking { action = .unlocking }
         else if !nfc {
             // An unlocked copy for another holder cannot stand in for the inserted card.
@@ -145,7 +148,8 @@ struct MobileIdentityHome: View {
         else if candidates.count > 1 || candidates.first == preview.copy?.account { action = .choose }
         else { action = .unlock }
         return MobileIdentityDisclosure(action: action, enabled: eligible, width: $actionWidth) {
-            if nfc { source = .nfc }
+            if anotherCard { source = .read(expected: nil) }
+            else if nfc { source = .nfc }
             else if let card = readerCard { source = .reader(card) }
             else { return }
             showingDetails = true
