@@ -74,6 +74,7 @@ final class MainWindow {
         }
 
         let documentStack = stack
+        signPage.onShowSignatures = { [weak activityPage] path in activityPage?.presentDetails(path) }
         activityPage.onVerify = { path in
             adw_view_stack_set_visible_child_name(documentStack, "verify")
             controller.verify(paths: [path])
@@ -210,6 +211,20 @@ final class MainWindow {
     }
 
     func show(page: String) {
+        #if MOLDSIGN_DEMO
+        if controller.isDemo, DemoMode.screenshotCapture, page == "saved-cards" || page == "details" {
+            after(milliseconds: 800) { [weak self] in
+                guard let self else { return }
+                if page == "saved-cards" {
+                    showSavedCards(parent: self.window.widget, controller: self.controller)
+                } else {
+                    showIdentityDetails(parent: self.window.widget, controller: self.controller,
+                                        usingPhone: self.controller.usesPhone)
+                }
+            }
+            return
+        }
+        #endif
         if page == "card" {
             presentCardSettings(parent: window.cast(), controller: controller)
         } else if page == "settings" {

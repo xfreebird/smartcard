@@ -60,6 +60,9 @@ final class ActivityPageTests: GnomeTestCase {
     func testLibraryAndHistoryListOnlyExistingFiles() throws {
         let fixture = try items()
         let (h, page) = page(activity: fixture.history, documents: [fixture.signed, fixture.xml, fixture.encrypted, fixture.decrypted])
+        XCTAssertTrue(GTKTest.contains(page.root, text: L10n.text(.linux_signed_documents)))
+        XCTAssertEqual(GTKTest.buttons(page.root, tooltip: L10n.text(.linux_signatures)).count, 2,
+                       "Only the signed PDF and XML offer a shortcut, not the two protected outputs")
         XCTAssertTrue(GTKTest.contains(page.root, text: "contract-semnat.pdf"))
         XCTAssertTrue(GTKTest.contains(page.root, text: "XML"))
         XCTAssertTrue(GTKTest.contains(page.root, text: L10n.text(.protect_encrypted)))
@@ -76,7 +79,7 @@ final class ActivityPageTests: GnomeTestCase {
         GTKTest.respond(GTKTest.visibleDialog(main!.window), "clear")
         XCTAssertTrue(h.controller.activity.isEmpty)
         XCTAssertTrue(GTKTest.contains(page.root, text: L10n.text(.ui_no_activity_yet)))
-        GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.saved_files)))
+        GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.linux_signed_documents)))
         XCTAssertFalse(h.controller.signedDocuments.isEmpty, "Clearing history keeps the library")
         // Delete all saved documents (confirmed).
         GTKTest.click(GTKTest.buttons(page.root, tooltip: L10n.text(.saved_delete_all)).first)

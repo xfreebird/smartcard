@@ -641,14 +641,25 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.toasts.last, L10n.text(.ui_could_not_configure_start_at_login))
     }
 
-    func testAutomationApprovalPreparesItsPrivateSpool() {
+    func testMCPRequiresAFolderAndResetsClientsWhenChangingIt() throws {
         let h = make()
-        h.controller.setAgentApprovalEnabled(true)
-        XCTAssertTrue(h.settings.value.agentApprovalEnabled)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: AgentApprovalBroker.directory.appendingPathComponent("requests").path))
-        XCTAssertTrue(h.controller.shouldRunInBackground)
-        h.controller.setAgentApprovalEnabled(false)
-        XCTAssertFalse(h.settings.value.agentApprovalEnabled)
+        h.controller.updateMCP { $0.enabled = true }
+        XCTAssertFalse(h.settings.value.mcp.enabled)
+        let selection = try MCPFolder.select(url: folder)
+        h.controller.updateMCP { $0.selection = selection }
+        let (client, token) = try MCPClient.issue(name: "Editor")
+        h.controller.updateMCP { $0.clients = [client] }
+        XCTAssertFalse(h.settings.value.mcp.canAdd("editor"))
+        let saved = try JSONEncoder().encode(h.settings.value)
+        XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains(token))
+        let restored = try JSONDecoder().decode(AppSettings.self, from: saved)
+        XCTAssertTrue(try XCTUnwrap(restored.mcp.clients.first).accepts(token))
+        let next = try MCPFolder.select(url: TestEnvironment.directory())
+        h.controller.updateMCP { $0.selection = next }
+        XCTAssertTrue(h.settings.value.mcp.clients.isEmpty)
+        XCTAssertFalse(h.settings.value.mcp.enabled)
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"agentApprovalEnabled":true}"#.utf8))
+        XCTAssertEqual(legacy.mcp, MCPSettings())
     }
 
     // MARK: - Documents and history
@@ -700,6 +711,30 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(results.count, 2)
         if case .failure(AppController.AgentSigningError.noCard) = results[0] {} else { XCTFail("Expected no card") }
         if case .failure(AppController.AgentSigningError.unavailable) = results[1] {} else { XCTFail("Expected unavailable") }
+    }
+
+    func testMCPPreviewUsesCapturedPDFAndNamesClientBeforeApproval() throws {
+        let h = make()
+        let url = try Fixtures.pdf(pages: 2, in: folder)
+        let pdf = try Data(contentsOf: url)
+        try FileManager.default.removeItem(at: url)
+        let suggestion = try XCTUnwrap(MCPStamp(["pages": "all", "width": 0.25, "x": 0.2])?.placement(pageCount: 2))
+        var finished = false
+        h.controller.signAgentPDF(pdf, name: url.lastPathComponent, stagingURL: url,
+                                  client: "Editor", suggestion: suggestion,
+                                  authorized: { true }, willSign: { XCTFail("No approval") }) { _ in finished = true }
+        let review = try XCTUnwrap(h.stamps.first)
+        XCTAssertTrue(review.origin?.contains("Editor") == true)
+        XCTAssertEqual(review.item.previewPDF, pdf)
+        XCTAssertTrue(review.item.startsWithStamp)
+        XCTAssertEqual(review.item.stamp?.place, suggestion.place)
+        XCTAssertTrue(review.item.stamp?.allPages == true)
+        XCTAssertNil(review.item.stamp?.reason)
+        review.answer(.proceed(nil))
+        let approval = try XCTUnwrap(h.approvals.first)
+        XCTAssertTrue(approval.body.contains(pdf.sha256().hexString))
+        approval.answer(false)
+        XCTAssertTrue(finished)
     }
 
     func testAgentSigningShowsPreviewApprovalAndPINAndForgetsARejectedPIN() {
@@ -799,8 +834,8 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertNil(controller.backgroundStatusText, "A preview never publishes fictional cards to the Background portal")
         XCTAssertTrue(GTKTest.pump(until: { controller.cards.allSatisfy { $0.certificate != nil } && controller.cards.count == 2 }, timeout: 3))
         XCTAssertEqual(controller.certificate?.holder, "POPESCU ION")
-        controller.setAgentApprovalEnabled(true)
-        XCTAssertFalse(controller.settings.agentApprovalEnabled)
+        controller.updateMCP { $0.enabled = true }
+        XCTAssertFalse(controller.settings.mcp.enabled)
         controller.setBridgeEnabled(true)
         XCTAssertEqual(bridge.starts, 0)
         controller.forgetAllPINs()

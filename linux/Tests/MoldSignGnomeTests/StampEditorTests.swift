@@ -193,7 +193,8 @@ final class StampEditorTests: GnomeTestCase {
         XCTAssertEqual(onFirst.y, 0, accuracy: 1e-9)
         XCTAssertEqual(onFirst.width, 0.42, accuracy: 1e-9)
         XCTAssertEqual(onThird.x, 0.60, accuracy: 1e-9, "moving page 1 left page 3 at the bottom right")
-        XCTAssertEqual(onThird.y, 0.887, accuracy: 1e-9)
+        XCTAssertTrue(placement.preservesArtworkAspectRatio)
+        XCTAssertEqual(onThird.y, 1 - 95.2 / 842.0, accuracy: 1e-9)
         XCTAssertEqual(onThird.width, 0.40, accuracy: 1e-9)
         XCTAssertEqual(placement.place, PDFStampPlacement().place, "the shared place is not what was moved")
         XCTAssertNotNil(placement.documentSHA256)
@@ -315,13 +316,13 @@ final class StampEditorTests: GnomeTestCase {
         let picture = try row(window, .stamp_picture)
         let choose = try row(window, .stamp_picture_choose)
         XCTAssertFalse(shown(choose))
-        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.stamp_picture_invalid)))
+        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.linux_stamp_invalid)))
 
-        // No file was chosen before: "SVG file" asks for one. A file the stamp cannot draw changes nothing.
+        // No file was chosen before: "Custom image" asks for one. A file the stamp cannot draw changes nothing.
         GTKTest.select(picture, 2)
         XCTAssertTrue(GTKTest.answerFileChooser(bad.path))
         XCTAssertEqual(GTKTest.selected(picture), 0, "the coat of arms stays")
-        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.stamp_picture_invalid)))
+        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.linux_stamp_invalid)))
         XCTAssertFalse(shown(choose))
 
         GTKTest.select(picture, 2)
@@ -331,16 +332,16 @@ final class StampEditorTests: GnomeTestCase {
         GTKTest.select(picture, 2)
         XCTAssertTrue(GTKTest.answerFileChooser(good.path))
         XCTAssertEqual(GTKTest.selected(picture), 2)
-        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.stamp_picture_invalid)))
+        XCTAssertFalse(GTKTest.showsLabel(window, L10n.text(.linux_stamp_invalid)))
         XCTAssertTrue(shown(choose))
 
         // Another file through "Choose file…": refused, the accepted one stays.
         GTKTest.activateRow(choose)
         XCTAssertTrue(GTKTest.answerFileChooser(bad.path))
         XCTAssertEqual(GTKTest.selected(picture), 2)
-        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.stamp_picture_invalid)))
+        XCTAssertTrue(GTKTest.showsLabel(window, L10n.text(.linux_stamp_invalid)))
 
-        // The file stays at hand in this editor: leaving "SVG file" and coming back asks nothing.
+        // The file stays at hand in this editor: leaving "Custom image" and coming back asks nothing.
         GTKTest.select(picture, 1)
         XCTAssertFalse(shown(choose))
         GTKTest.select(picture, 2)

@@ -18,6 +18,7 @@ enum StampArtwork {
         switch placement.emblem {
         case .coatOfArms: picture = "arms"
         case .none: picture = "none"
+        case .raster(let data): picture = "png\(data.count)-\(data.hashValue)"
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
         return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
@@ -65,7 +66,7 @@ private final class StampState {
 
     /// A document without a stamp starts from `look`, the last choices; a stamp it has is edited as it is.
     init?(item: SignItem, look: StampLook) {
-        guard let data = try? Data(contentsOf: item.url) else { return nil }
+        guard let data = item.previewPDF ?? (try? Data(contentsOf: item.url)) else { return nil }
         let bytes = data.withUnsafeBytes { g_bytes_new($0.baseAddress, UInt($0.count)) }!
         defer { g_bytes_unref(bytes) }
         guard let document = poppler_document_new_from_bytes(bytes, nil, nil) else { return nil }
@@ -133,6 +134,7 @@ private final class StampPreview {
         var w = 595.0, h = 842.0
         if let page = poppler_document_get_page(state.document, Int32(index)) {
             poppler_page_get_size(page, &w, &h); g_object_unref(page.raw)
+            state.editing.displayedSizes[index] = (w, h)
         }
         gtk_drawing_area_set_content_width(area.cast(), 240)
         gtk_drawing_area_set_content_height(area.cast(), Int32(240 * h / max(w, 1)))
@@ -232,10 +234,11 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         adw_switch_row_set_active(row.opaque, active ? 1 : 0)
         return row
     }
-    let visible = switchRow(L10n.text(.stamp_visible), active: true)
+    let visible = switchRow(L10n.text(.stamp_visible), active: item.startsWithStamp)
     let queue = switchRow(L10n.text(.stamp_queue))
     let state = StampState(item: item, look: memory.look)
     if let state {
+        state.enabled = item.startsWithStamp
         let pageCount = state.pageCount
         let previewColumn = vbox(spacing: 16); margins(previewColumn, 16)
         var previews: [StampPreview] = []
@@ -293,11 +296,11 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             switch emblem {
             case .coatOfArms: return 0
             case .none: return 1
-            case .svg: return 2
+            case .svg, .raster: return 2
             }
         }
         let picture = comboRow(title: L10n.text(.stamp_picture),
-                               labels: [L10n.text(.stamp_picture_arms), L10n.text(.stamp_picture_none), L10n.text(.stamp_picture_file)],
+                               labels: [L10n.text(.stamp_picture_arms), L10n.text(.stamp_picture_none), L10n.text(.linux_stamp_custom)],
                                selected: pictureIndex(state.placement.emblem))
         gtk_list_box_append(lookRows.opaque, picture)
         let chooseRow = actionRow(title: L10n.text(.stamp_picture_choose), icon: "document-open-symbolic")
@@ -305,7 +308,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         gtk_list_box_append(lookRows.opaque, chooseRow)
         let appLine = switchRow(L10n.text(.stamp_app_line), active: state.placement.showsAppName)
         gtk_list_box_append(lookRows.opaque, appLine)
-        let pictureNote = label(L10n.text(.stamp_picture_invalid), classes: ["caption", "error"], wrap: true)
+        let pictureNote = label(L10n.text(.linux_stamp_invalid), classes: ["caption", "error"], wrap: true)
         append(options, pictureNote)
         append(options, label(L10n.text(.stamp_move_hint), classes: ["dim-label"], wrap: true))
 
@@ -338,9 +341,8 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         // Set while the code moves a control to match the state: such a change is not the person's.
         var syncing = false
         var pictureRefused = false
-        // The file at hand for "SVG file": this stamp's own, else the one kept from an earlier stamp.
-        var lastPicture = memory.picture
-        if case .svg(let own) = state.placement.emblem { lastPicture = own }
+        // The selected picture: this stamp's own, else the one kept from an earlier stamp.
+        var lastPicture = StampPicture.data(state.placement.emblem) ?? memory.picture
         func update() {
             let enabled = state.enabled
             for row in [scope, pagesField, samePlace, picture, chooseRow, appLine] { setSensitive(row, enabled) }
@@ -368,8 +370,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             setVisible(placeNote, enabled && state.editing.showsOwnPlaces)
             setLabel(sourceNote, localized(.stamp_same_place_source, String(state.editing.pageWorkedOn + 1)))
             setVisible(sourceNote, enabled && state.editing.showsOwnPlaces)
-            var ownPicture = false
-            if case .svg = state.placement.emblem { ownPicture = true }
+            let ownPicture = StampPicture.data(state.placement.emblem) != nil
             setVisible(chooseRow, ownPicture)
             setVisible(pictureNote, pictureRefused)
             setSensitive(save, !unreadable)
@@ -386,14 +387,14 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             syncing = false
         }
         func choosePicture() {
-            chooseFiles(parent: window.cast(), title: L10n.text(.stamp_picture_file), multiple: false,
-                        filters: [(name: "SVG", suffixes: ["svg"])]) { paths in
+            chooseFiles(parent: window.cast(), title: L10n.text(.linux_stamp_custom), multiple: false,
+                        filters: StampPicture.filters) { paths in
                 guard state.changed != nil else { return }   // the editor closed meanwhile
                 if let path = paths.first {
-                    if let svg = StampPicture.usable(at: URL(fileURLWithPath: path)) {
+                    if let data = StampPicture.usable(at: URL(fileURLWithPath: path)) {
                         pictureRefused = false
-                        lastPicture = svg
-                        state.placement.emblem = .svg(svg)
+                        lastPicture = data
+                        state.placement.emblem = StampPicture.emblem(data)
                     } else {
                         pictureRefused = true
                     }
@@ -427,10 +428,10 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             switch adw_combo_row_get_selected(picture.cast()) {
             case 1: state.placement.emblem = .none
             case 2:
-                if case .svg = state.placement.emblem { break }
+                if StampPicture.data(state.placement.emblem) != nil { break }
                 // The file chosen last, else the file chooser. Until a file is accepted the picture stays.
-                if let saved = lastPicture, PDFStampEmblem.canUse(svg: saved) {
-                    state.placement.emblem = .svg(saved)
+                if let saved = lastPicture.flatMap(StampPicture.usable) {
+                    state.placement.emblem = StampPicture.emblem(saved)
                 } else {
                     choosePicture()
                 }

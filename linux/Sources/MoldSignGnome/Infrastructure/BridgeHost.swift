@@ -10,6 +10,7 @@ final class BridgeHost: BridgeHosting {
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)?
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)?
     var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    var onLocalCardSigned: ((Data) -> Void)?
     var remoteCard: (() throws -> MoldSignServer.RemoteCard?)?
     var onStateChange: (() -> Void)?
     private var server: MoldSignServer?
@@ -57,6 +58,12 @@ final class BridgeHost: BridgeHosting {
             onMain { answer.value = Result { try self?.remoteCard?() ?? nil }; done.signal() }
             done.wait(); return try answer.value.get()
         }
+        server.onLocalCardSigned = { [weak self, weak server] der in
+            onMain {
+                guard let self, let server, self.server === server else { return }
+                self.onLocalCardSigned?(der)
+            }
+        }
         server.onSignResult = { [weak self] request, error in
             onMain { self?.onSignResult?(request, error) }
         }
@@ -94,6 +101,8 @@ final class BridgeHost: BridgeHosting {
         recovery?.cancel(); recovery = work
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 5, execute: work)
     }
+
+    func forgetCard(certificateSHA1: String) { server?.forgetCard(certificateSHA1: certificateSHA1) }
 
     func stop() {
         enabled = false

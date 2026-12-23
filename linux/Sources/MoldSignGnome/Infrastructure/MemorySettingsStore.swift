@@ -4,7 +4,7 @@ final class MemorySettingsStore: SettingsStoring {
     init(_ source: AppSettings) {
         settings = source
         settings.bridgeEnabled = false
-        settings.agentApprovalEnabled = false
+        settings.mcp = MCPSettings()
         settings.launchAtLogin = false
         settings.runInBackground = false
         settings.showOnCardInsertion = false

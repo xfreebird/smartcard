@@ -35,6 +35,7 @@ final class AppController {
     /// Set by the window (`setWindowVisible`): the app can start, and stay, without one.
     private var windowVisible = false
     private var pairingRequested = false
+    private var identityPhoneWanted = false
     private var phoneSession: PhoneSignerComputerSession?
     private var phoneCancel: PhoneSigningCancel?
     /// Tests replace the document builder behind the phone's signature.
@@ -122,6 +123,9 @@ final class AppController {
 
     let service: SigningService
     private let vault: any PINStoring
+    private(set) lazy var identityCards = IdentityCards(pins: vault, queue: vaultQueue,
+        changed: { [weak self] in self?.changed() },
+        storageError: { [weak self] in self?.toast?(L10n.text(.linux_cards_error)) })
     private let readers: ReaderSession
     private let batchSigner: any BatchSigning
     private let allowsDemoSigning: Bool
@@ -182,11 +186,11 @@ final class AppController {
         self.readers = ReaderSession(service: service, vault: vault, monitor: monitor,
                                      transportFactory: transportFactory, cardData: resolvedCardData, demo: demo)
         readers.isBusy = { [weak self] in self?.isSigning ?? false }
-        readers.onChange = { [weak self] in self?.changed() }
+        readers.onChange = { [weak self] in self?.cardsChanged() }
         readers.onInsertion = { [weak self] in self?.presentWindow?() }
         readers.onSelection = { [weak self] in self?.lastAttemptsLeft = nil }
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
-        phone.onChange = { [weak self] in self?.changed() }
+        phone.onChange = { [weak self] in self?.cardsChanged() }
         service.experimentalTokens = settings.experimentalTokensEnabled
     }
     private let bridge: any BridgeHosting
@@ -198,7 +202,7 @@ final class AppController {
     /// objects live on), so nothing is redrawn afterwards, not even a redraw that was already queued.
     private var stopped = false
 
-    private(set) lazy var agentBroker = AgentApprovalBroker(controller: self)
+    private(set) lazy var mcp = MCPService(controller: self)
     private let cardQueue = DispatchQueue(label: "md.moldsign.card")
     private let phoneQueue = DispatchQueue(label: "md.moldsign.phone")
     private let vaultQueue = DispatchQueue(label: "md.moldsign.vault")
@@ -248,6 +252,7 @@ final class AppController {
             activity = []
             signedDocuments = []
             preferences.update { $0.bridgeEnabled = false }
+            identityCards.startDemo(demo.identities)
             readers.apply(demo.snapshot)
             #if MOLDSIGN_DEMO
             after(milliseconds: 900) { [weak self] in self?.prepareDemoScenario() }
@@ -265,8 +270,13 @@ final class AppController {
         if settings.diagnosticLogEnabled { diagnostics.start(language: appLanguage) }
         readers.start()
         setSigningSource(phone: settings.signWithPhone, remember: false)
-        if settings.agentApprovalEnabled { setAgentApprovalEnabled(true) }
-        agentBroker.start()
+        mcp.start()
+        identityCards.start()
+        for peer in phone.phones {
+            if let der = peer.certificate, (1...4096).contains(der.count) {
+                identityCards.register(der.sha1().hexString.lowercased())
+            }
+        }
         let vault = self.vault
         vaultQueue.async { [weak self] in
             let problem = vault.availabilityProblem()
@@ -317,10 +327,11 @@ final class AppController {
 
     func shutdown() {
         stopped = true
+        identityCards.lock()
         cancelPhoneSigning()
         endPhonePairing()
         phone.setWanted(false)
-        agentBroker.stop()
+        mcp.stop()
         readers.stop()
         stopBridge()
         diagnostics.stop()
@@ -330,7 +341,63 @@ final class AppController {
     func rereadCard(reader: String) { readers.rereadCard(reader: reader) }
     func retryCard() { readers.retryCard() }
     func selectCard(_ reader: String) { readers.selectCard(reader) }
-    private func setStoredPIN(_ stored: Bool, certID: String) { readers.setStoredPIN(stored, certID: certID) }
+    private func cardsChanged() {
+        if !isDemo {
+            identityCards.observe(cards: cards, phone: phone.certificate) { [weak self] reader in
+                self?.selectCard(reader)
+            }
+        }
+        changed()
+    }
+
+    private func setStoredPIN(_ stored: Bool, certID: String) {
+        readers.setStoredPIN(stored, certID: certID)
+        identityCards.setPIN(stored, id: certID)
+    }
+
+    func preferCard(_ id: String) {
+        identityCards.prefer(id)
+        if let slot = cards.first(where: { $0.certificate?.sha1Hex == id }) { selectCard(slot.reader) }
+    }
+
+    func saveCurrentPIN() { savePINForCard(selectedCard) }
+
+    func savePINForCard(_ card: CardSlot?) {
+        guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy,
+              let card, let cert = card.certificate, vaultProblem == nil else {
+            toast?(vaultProblem ?? L10n.text(.linux_cards_connect))
+            return
+        }
+        let prompt = PinRequest(holder: cert.holder, purpose: cert.holder + "\n" + L10n.text(.linux_cards_pin_hint),
+                                attemptsLeft: nil, canRemember: false, vaultProblem: nil, saveOnly: true)
+        askPIN?(prompt) { [weak self] entry in
+            guard let self, let entry else { return }
+            guard self.cards.contains(where: { $0.key == card.key && $0.certificate?.der == cert.der }),
+                  !self.isSigning, !self.bridgeSigning else {
+                self.toast?(L10n.text(.linux_card_changed))
+                return
+            }
+            self.identityCards.savePIN(entry.pin, for: cert) { [weak self] saved in
+                if saved { self?.setStoredPIN(true, certID: cert.sha1Hex) }
+                self?.toast?(L10n.text(saved ? .ui_the_pin_is_saved_in_gnome_keyring : .linux_cards_error))
+            }
+        }
+    }
+
+    func removeIdentity(_ id: String, entireCard: Bool, completion: @escaping (Bool) -> Void) {
+        guard !isSigning, !bridgeSigning, !identityCards.busy, SavedCardIndex.valid(id) else {
+            return completion(false)
+        }
+        if entireCard && !isDemo {
+            guard phone.forgetCard(certID: id) else { return completion(false) }
+            bridge.forgetCard(certificateSHA1: id)
+            if certificate?.sha1Hex == id { lastAttemptsLeft = nil }
+        }
+        identityCards.remove(id, entireCard: entireCard) { [weak self] success, pinGone in
+            if pinGone { self?.readers.setStoredPIN(false, certID: id) }
+            completion(success)
+        }
+    }
 
     // MARK: - Signing
 
@@ -380,7 +447,7 @@ final class AppController {
     }
 
     var canSign: Bool {
-        guard !signItems.isEmpty, !isSigning, !bridgeSigning else { return false }
+        guard !signItems.isEmpty, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
         return usesPhone ? phonePanel.canSign : status.canSign
     }
 
@@ -451,6 +518,7 @@ final class AppController {
                     onMain {
                         guard let self else { return }
                         if stored { self.setStoredPIN(true, certID: cert.sha1Hex) }
+                        if case .success = result { self.identityCards.register(cert.sha1Hex) }
                         self.itemFinished(item, result, describe: Self.describe)
                     }
                 })
@@ -562,16 +630,25 @@ final class AppController {
     func setWindowVisible(_ visible: Bool) {
         guard visible != windowVisible else { return }
         windowVisible = visible
+        if !visible { identityCards.lock() }
+        applyPhoneWanted()
+    }
+
+    /// Settings can ask a paired phone for a preview without changing the
+    /// signing source used by the document queue, browser or agent requests.
+    func setIdentityPhoneWanted(_ wanted: Bool) {
+        guard identityPhoneWanted != wanted else { return }
+        identityPhoneWanted = wanted
         applyPhoneWanted()
     }
 
     private func applyPhoneWanted() {
         guard !isSigning, !bridgeSigning else { return }   // decided again when the batch or the page's request ends
-        guard usesPhone, windowVisible, !isDemo else { return phone.setWanted(false) }
+        guard usesPhone || identityPhoneWanted, windowVisible, !isDemo else { return phone.setWanted(false) }
         // Nothing is paired: nothing to look for, and no reason to ask the keyring for the key yet.
         guard !phone.phones.isEmpty else { return phone.setWanted(true) }
         preparePhoneKey { [weak self] in
-            guard let self, self.usesPhone, self.windowVisible, !self.isSigning else { return }
+            guard let self, self.usesPhone || self.identityPhoneWanted, self.windowVisible, !self.isSigning else { return }
             self.phone.setWanted(true)
         }
     }
@@ -644,7 +721,10 @@ final class AppController {
                         self?.changed()
                     }
                 }, completed: { [weak self] item, result, _ in
-                    onMain { self?.itemFinished(item, result, describe: UserFacingError.describePhone) }
+                    onMain {
+                        if case .success = result { self?.identityCards.register(cert.sha1Hex) }
+                        self?.itemFinished(item, result, describe: UserFacingError.describePhone)
+                    }
                 })
             onMain { [weak self] in self?.finishPhoneSigning(failure: failure) }
         }
@@ -722,10 +802,12 @@ final class AppController {
 
     /// PIN management targets its displayed card without changing the signing selection.
     func forgetPIN(forCertificateID certID: String) {
+        bridge.forgetCard(certificateSHA1: certID)
         let vault = self.vault
         vaultQueue.async { [weak self] in
-            vault.delete(certID: certID)
+            let removed = vault.delete(certID: certID)
             onMain { [weak self] in
+                guard removed else { self?.toast?(L10n.text(.ui_the_pins_could_not_be_deleted)); return }
                 self?.setStoredPIN(false, certID: certID)
                 self?.toast?(L10n.text(.ui_the_saved_pin_was_deleted))
                 self?.changed()
@@ -735,12 +817,14 @@ final class AppController {
 
     func forgetAllPINs() {
         guard !isDemo else { return }
+        for card in identityCards.index.cards where card.pin { bridge.forgetCard(certificateSHA1: card.id) }
         let vault = self.vault
         vaultQueue.async { [weak self] in
             let cleared = vault.deleteAll()
             onMain { [weak self] in
                 guard let self else { return }
                 if cleared {
+                    self.identityCards.clearPINFlags()
                     for index in self.cards.indices { self.cards[index].hasStoredPIN = false }
                 }
                 self.toast?(cleared ? L10n.text(.ui_the_saved_pins_were_deleted) : L10n.text(.ui_the_pins_could_not_be_deleted))
@@ -801,17 +885,32 @@ final class AppController {
 
     // MARK: - Bridge (LNX-11)
 
-    func setAgentApprovalEnabled(_ enabled: Bool) {
-        var accepted = enabled && !isDemo
-        if accepted {
-            do { try agentBroker.prepare() }
-            catch { accepted = false; toast?(L10n.text(.automation_unavailable)) }
+    func updateMCP(_ change: (inout MCPSettings) -> Void) {
+        guard !isDemo else { return }
+        var next = settings.mcp
+        change(&next)
+        if next.selection != settings.mcp.selection {
+            // A credential granted for one folder must never follow a new selection.
+            next = MCPSettings(selection: next.selection)
         }
-        preferences.update { $0.agentApprovalEnabled = accepted }
+        if next.selection == nil { next = MCPSettings() }
+        preferences.update { $0.mcp = next }
+        if next.enabled { mcp.start() } else { mcp.stop() }
         changed()
     }
 
-    /// A broker request never enters the normal file queue or borrows browser consent.
+    private func agentPreview(url: URL, pdf: Data, suggestion: PDFStampPlacement?) -> SignItem {
+        var item = SignItem(url: url)
+        item.previewPDF = pdf
+        item.startsWithStamp = suggestion != nil
+        var stamp = suggestion ?? PDFStampPlacement()
+        stampMemory.look.apply(to: &stamp)
+        stamp.reason = nil
+        item.stamp = stamp
+        return item
+    }
+
+    /// An MCP request never enters the normal file queue or borrows browser consent.
     /// The exact bytes and certificate are frozen before a fresh preview and approval.
     /// Also withdraws a request the phone's owner has not approved yet (PS-13).
     func cancelAgentPreview() {
@@ -822,13 +921,15 @@ final class AppController {
     private var withdrawAgentPhoneRequest: (() -> Void)?
 
     func signAgentPDF(_ pdf: Data, name: String, stagingURL: URL,
+                      client: String? = nil, suggestion: PDFStampPlacement? = nil,
                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
                       completion: @escaping (Result<Data, Error>) -> Void) {
-        guard !isDemo, !isSigning, !bridgeSigning, let askStamp, let askAgentApproval, authorized() else {
+        guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy, let askStamp, let askAgentApproval, authorized() else {
             completion(.failure(AgentSigningError.unavailable)); return
         }
         if usesPhone {
-            signAgentPDFWithPhone(pdf, name: name, stagingURL: stagingURL, authorized: authorized,
+            signAgentPDFWithPhone(pdf, name: name, stagingURL: stagingURL, client: client,
+                                  suggestion: suggestion, authorized: authorized,
                                   willSign: willSign, completion: completion)
             return
         }
@@ -837,19 +938,20 @@ final class AppController {
         }
         isSigning = true; changed(); presentWindow?()
         func finish(_ result: Result<Data, Error>) {
+            if case .success = result { self.identityCards.register(cert.sha1Hex) }
             self.isSigning = false; self.readers.refreshSnapshot(); self.changed(); completion(result)
         }
         let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
-        var staged = SignItem(url: stagingURL)
-        staged.stamp = requestStamp
-        cancelStamp = askStamp(staged, cert.holder, nil) { [weak self] decision in
+        let staged = agentPreview(url: stagingURL, pdf: pdf, suggestion: suggestion)
+        let requester = client.map { localized(.automation_mcp_from, $0) + " · " + name }
+        cancelStamp = askStamp(staged, cert.holder, requester) { [weak self] decision in
             guard let self else { return }
             self.cancelStamp = nil
             guard case .proceed(let placement) = decision, authorized() else {
                 finish(.failure(AgentSigningError.cancelled)); return
             }
-            askAgentApproval(L10n.text(.automation_approve_title),
-                localized(.automation_approve_details, name, cert.holder, hash, certificateHash),
+            askAgentApproval(requester ?? L10n.text(.automation_approve_title),
+                localized(.automation_mcp_approval, name, cert.holder, hash, certificateHash),
                 L10n.text(.automation_approve)) { approved in
                 guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
                 self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder, purpose: name,
@@ -883,6 +985,7 @@ final class AppController {
     /// `willSign` is reported once the phone's owner approved. Until then `cancelAgentPreview` withdraws the
     /// request from the phone; after that its outcome is kept.
     private func signAgentPDFWithPhone(_ pdf: Data, name: String, stagingURL: URL,
+                                       client: String?, suggestion: PDFStampPlacement?,
                                        authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
                                        completion: @escaping (Result<Data, Error>) -> Void) {
         guard let askStamp, let askAgentApproval else {
@@ -899,6 +1002,7 @@ final class AppController {
         lookForPhoneDuringReview()
         changed()
         func finish(_ result: Result<Data, Error>) {
+            if case .success = result { self.identityCards.register(cert.sha1Hex) }
             self.isSigning = false
             self.currentStep = nil
             self.phoneSession = nil
@@ -910,19 +1014,19 @@ final class AppController {
             completion(result)
         }
         let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
-        var details = localized(.automation_approve_details, name, cert.holder, hash, certificateHash)
+        var details = localized(.automation_mcp_approval, name, cert.holder, hash, certificateHash)
         if let device = phone.phones.first?.name {
             details += "\n\n" + localized(.automation_approve_phone, device)
         }
-        var staged = SignItem(url: stagingURL)
-        staged.stamp = requestStamp
-        cancelStamp = askStamp(staged, cert.holder, nil) { [weak self] decision in
+        let staged = agentPreview(url: stagingURL, pdf: pdf, suggestion: suggestion)
+        let requester = client.map { localized(.automation_mcp_from, $0) + " · " + name }
+        cancelStamp = askStamp(staged, cert.holder, requester) { [weak self] decision in
             guard let self else { return }
             self.cancelStamp = nil
             guard case .proceed(let placement) = decision, authorized() else {
                 finish(.failure(AgentSigningError.cancelled)); return
             }
-            askAgentApproval(L10n.text(.automation_approve_title), details, L10n.text(.automation_approve)) { approved in
+            askAgentApproval(requester ?? L10n.text(.automation_approve_title), details, L10n.text(.automation_approve)) { approved in
                 guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
                 // The phone may have gone, or announced another card, while the document was reviewed.
                 guard let session = self.phone.liveSession else {
@@ -1026,7 +1130,7 @@ final class AppController {
     /// The reason, picture and app line of a saved stamp become the start of the next one.
     func rememberStamp(_ placement: PDFStampPlacement) {
         let look = StampLook(settings: settings, picture: stampPictures.load()).remembering(placement)
-        if case .svg(let svg) = placement.emblem { stampPictures.save(svg) }
+        if let picture = StampPicture.data(placement.emblem) { stampPictures.save(picture) }
         preferences.update { look.write(to: &$0) }
         changed()
     }
@@ -1165,7 +1269,7 @@ final class AppController {
 
     /// The window may close into the background while card monitoring or the bridge is enabled.
     var shouldRunInBackground: Bool {
-        settings.runInBackground && (settings.agentApprovalEnabled || settings.launchAtLogin || settings.showOnCardInsertion || (settings.bridgeEnabled && bridgeState == .running))
+        settings.runInBackground && (mcp.running || settings.launchAtLogin || settings.showOnCardInsertion || (settings.bridgeEnabled && bridgeState == .running))
     }
 
     func setLegacyDesktopClientEnabled(_ enabled: Bool) {
@@ -1262,11 +1366,18 @@ final class AppController {
             self.authorize(request, completion: completion)
         }
         bridge.remoteCard = { [weak self] in try self?.bridgePhoneCard() ?? nil }
+        // A browser can omit its certificate selection. Follow the certificate
+        // the signing service actually read, independently of the selected row.
+        bridge.onLocalCardSigned = { [weak self] der in
+            guard let self, !self.isDemo, (1...4096).contains(der.count) else { return }
+            self.identityCards.register(der.sha1().hexString.lowercased())
+        }
         bridge.onSignResult = { [weak self] request, error in
             guard let self else { return }
             self.bridgeSigning = false
             self.applyPhoneWanted()   // the window may have been closed while the phone was asked
             if let error { self.diagnostics.recordShown(error) }
+            if error == nil, request.remoteCard, let id = request.certificateSHA1 { self.identityCards.register(id) }
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             guard let error, !request.remoteCard else { return }
@@ -1313,7 +1424,7 @@ final class AppController {
 
     /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
     private func authorize(_ request: BridgeRequest, completion: @escaping (BridgeDecision) -> Void) {
-        guard !isSigning else { completion(.deny); return }
+        guard !isSigning, !identityCards.busy else { completion(.deny); return }
         let target: CardSlot? = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
             ?? selectedCard
         let certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex

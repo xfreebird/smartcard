@@ -5,8 +5,8 @@ import Foundation
 ///
 /// * The card face (docs/10 §0.2b, UX-09): a stylized illustration of the Moldovan identity card: pastel paper,
 ///   guilloche waves and a rosette, bilingual headings, a NEUTRAL shield outline (never the coat of arms), the gold
-///   chip, a grey portrait frame with a silhouette, the labelled fields and a status strip. It shows only data
-///   from the signing certificate: no photo, no document number, no MRZ, no IDNP. Fixed colors in light and dark
+///   chip, a grey portrait frame with a silhouette, the labelled fields and a status strip. An unlocked card
+///   substitutes the document expiry and overlays the portrait. Fixed colors in light and dark
 ///   (it depicts a physical object), all sizes relative to the width W.
 /// * The placeholder cards (docs/10 §0.2): dashed "insert the card", reader + cable, red-tinted error. These
 ///   follow the theme.
@@ -15,6 +15,8 @@ enum CardArt {
     static let aspect = (1 + sqrt(5.0)) / 2
     static let large = (width: Int32(340), height: Int32(210))
     static let compact = (width: Int32(260), height: Int32(161))
+    /// Includes the details button and padding on both sides of it.
+    static let detailsReserve = 112.0
     /// Placeholder corner radius at the large size (docs/10 §2 "card 14"); the face uses 0.045 W.
     static let radius = 14.0
 
@@ -100,6 +102,8 @@ enum CardArt {
         var reservesDisclosure: Bool
         /// The selected card in the expanded list: the status strip reads "✓ Folosit pentru semnare" in brand blue.
         var chosen = false
+        var documentExpiry: String?
+        var reservesDetails = false
     }
 
     // fixed palette (§0.2b)
@@ -291,11 +295,11 @@ enum CardArt {
     /// Numele/Surname, Prenumele/Given name(s), Valabil până la/Valid until + Emitent/Issuer.
     private static func drawFields(_ cr: OpaquePointer, W: Double, H: Double, face: Face, font: OpaquePointer?) {
         let x = 0.32 * W, column2 = 0.64 * W, right = 0.83 * W
-        let date = face.validUntil
+        let date = face.documentExpiry ?? face.validUntil
         let rows: [(y: Double, label: String, value: String?, x: Double, maxX: Double, bar: Double)] = [
             (0.30, L10n.text(.ui_surname), face.surname, x, right, 0.34),
             (0.47, L10n.text(.ui_given_names), face.givenNames, x, right, 0.26),
-            (0.64, L10n.text(.ui_valid_until_2), date, x, column2 - 0.02 * W, 0.18),
+            (0.64, L10n.text(face.documentExpiry == nil ? .linux_certificate_expiry : .linux_document_expiry), date, x, column2 - 0.02 * W, 0.18),
             // The issuer is below the chip, so it can use the remaining card width.
             (0.64, L10n.text(.ui_issuer), face.issuer, column2, 0.96 * W, 0.16),
         ]
@@ -336,9 +340,12 @@ enum CardArt {
         case .away(let phone): (color, line) = (statusGrey, phone)
         }
         let x = 0.32 * W, y = 0.80 * H
-        let maxX = W - 0.045 * W
-        let size = 0.032 * W
+        let maxX = face.reservesDetails ? W - (W >= Double(large.width) ? detailsReserve : 44) : W - 0.045 * W
+        var size = 0.032 * W
         let dot = 0.011 * W
+        let natural = measure(cr, line, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font).w
+        let room = maxX - x - dot * 2 - 0.012 * W
+        if natural > room { size *= max(0.8, room / natural * 0.98) }
         let lineBox = text(cr, line, x: x + dot * 2 + 0.012 * W, y: y, size: size, weight: PANGO_WEIGHT_SEMIBOLD,
                            color: color, maxWidth: maxX - x - dot * 2 - 0.012 * W, font: font)
         cairo_set_source_rgb(cr, color.r, color.g, color.b)

@@ -51,7 +51,6 @@ let package = Package(
                 "CLibSecret",
                 .target(name: "CWebKitGTK", condition: .when(platforms: [.linux])),
                 .product(name: "MoldSignKit", package: "MoldSignKit"),
-                .product(name: "MoldSignMCP", package: "MoldSignKit"),
             ],
             path: "Sources/MoldSignGnome",
             swiftSettings: [

@@ -42,6 +42,10 @@ final class DialogTests: GnomeTestCase {
         XCTAssertTrue(GTKTest.contains(pin.cast(), text: localized(.ui_attempts_remaining_value, "2")))
         XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
         let entry = passwordEntry(pin)
+        // respond() closes and may immediately destroy the dialog and its
+        // children. Keep this one field alive for the post-dismissal check.
+        _ = g_object_ref(entry.raw)
+        defer { g_object_unref(entry.raw) }
         GTKTest.setText(entry, "12a3-45678901")
         XCTAssertEqual(String(cString: gtk_editable_get_text(entry.opaque)), "12345678")
         XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 1)
@@ -170,8 +174,8 @@ final class DialogTests: GnomeTestCase {
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         GTKTest.setActive(row(.legacy_client_title), true)
         XCTAssertTrue(h.controller.settings.legacyDesktopClientEnabled)
-        GTKTest.setActive(row(.automation_enable), true)
-        XCTAssertTrue(h.controller.settings.agentApprovalEnabled)
+        XCTAssertNotNil(row(.automation_mcp_title))
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
         GTKTest.setActive(row(.ui_run_in_the_background), false)
         XCTAssertFalse(h.controller.settings.runInBackground)
         GTKTest.setActive(row(.ui_start_at_sign_in), true)
@@ -188,8 +192,18 @@ final class DialogTests: GnomeTestCase {
         GTKTest.pump()
         GTKTest.click(GTKTest.button(preferences, labelled: L10n.text(.ui_restart)))
         XCTAssertEqual(h.bridge.starts, 4)
-        // The reason, theme and language combo rows.
-        XCTAssertEqual(GTKTest.widgets(preferences, ofType: adw_combo_row_get_type()).count, 3)
+        // Check each expected picker by title, independent of its position.
+        let pickers = GTKTest.widgets(preferences, ofType: adw_combo_row_get_type())
+        for key: L10n.Key in [.phone_source_label, .stamp_reason, .stamp_picture, .ui_theme, .ui_language] {
+            XCTAssertTrue(pickers.contains(try XCTUnwrap(row(key))), key.rawValue)
+        }
+        let source = try XCTUnwrap(row(.phone_source_label))
+        GTKTest.select(source, 1)
+        XCTAssertTrue(h.controller.usesPhone)
+        XCTAssertTrue(h.controller.settings.signWithPhone)
+        h.controller.setSigningSource(phone: false)
+        GTKTest.pump()
+        XCTAssertEqual(GTKTest.selected(source), 0)
         let theme = try XCTUnwrap(row(.ui_theme))
         let language = try XCTUnwrap(row(.ui_language))
         adw_combo_row_set_selected(theme.cast(), 2)
@@ -206,11 +220,24 @@ final class DialogTests: GnomeTestCase {
         GTKTest.click(GTKTest.button(preferences, labelled: L10n.text(.ui_import)))
         GTKTest.answerFileChooser(nil)
         // Turning everything off again.
-        for key: L10n.Key in [.ui_browser_connection, .stamp_browser, .legacy_client_title, .automation_enable] {
+        for key: L10n.Key in [.ui_browser_connection, .stamp_browser, .legacy_client_title] {
             GTKTest.setActive(row(key), false)
         }
         XCTAssertFalse(h.controller.settings.bridgeEnabled)
-        XCTAssertFalse(h.controller.settings.agentApprovalEnabled)
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
+    }
+
+    func testMCPPreferencesRequireChoosingAFolderBeforeEnablingOrAddingClients() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        presentMCPSettings(parent: window.widget, controller: h.controller)
+        let page = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let enabled = try XCTUnwrap(GTKTest.rows(page, titled: L10n.text(.automation_mcp_enable)).first)
+        XCTAssertEqual(gtk_widget_get_sensitive(enabled), 0)
+        let add = try XCTUnwrap(GTKTest.button(page, labelled: L10n.text(.automation_mcp_add)))
+        XCTAssertEqual(gtk_widget_get_sensitive(add), 0)
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
+        XCTAssertFalse(h.controller.mcp.running)
     }
 
     func testShowWindowAtLaunchRowKeepsTheChoiceAndSaysWhyTheWindowStillComes() throws {
@@ -264,34 +291,58 @@ final class DialogTests: GnomeTestCase {
         L10n.language = "en"
     }
 
+    func testAddingAnIdentityKeepsTheSigningMethodAndRequiresNoPIN() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        showSavedCards(parent: window.widget, controller: h.controller)
+        let saved = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        GTKTest.pump(0.4)
+        GTKTest.click(GTKTest.button(saved, labelled: L10n.text(.linux_cards_add)))
+        GTKTest.pump(0.4)
+        let read = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        XCTAssertEqual(GTKTest.widgets(read, ofType: adw_entry_row_get_type()).count, 3)
+        XCTAssertTrue(GTKTest.contains(read, text: L10n.text(.identity_example)))
+        GTKTest.click(GTKTest.button(read, labelled: L10n.text(.identity_read)))
+        XCTAssertTrue(GTKTest.contains(read, text: L10n.text(.identity_invalid)))
+        GTKTest.click(GTKTest.button(read, labelled: L10n.text(.phone_source_phone)))
+        XCTAssertFalse(h.controller.usesPhone)
+        XCTAssertFalse(h.controller.settings.signWithPhone)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
+    }
+
     func testPreferencesOpenCardsSavedPINsAndAbout() throws {
         let h = ControllerHarness(cards: 2)
         harness = h
-        h.vault.stored = ["cert0": "1234"]
-        h.cardData.stored = ["cert0"]
+        let first = String(repeating: "a", count: 40)
+        let second = String(repeating: "b", count: 40)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate(sha1: first)
+        h.cardData.certificates[Fixtures.readers[1]] = Fixtures.certificate("CIOBANU MARIA", sha1: second)
+        h.vault.stored = [first: "1234"]
+        h.cardData.stored = [first]
         h.controller.rereadCards()
+        h.controller.identityCards.register(second)
         GTKTest.pump()
         presentPreferences(parent: window.widget, controller: h.controller)
         let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
-        GTKTest.activateRow(GTKTest.row(preferences, titled: L10n.text(.ui_saved_pins)))
-        GTKTest.pump(0.2)
+        GTKTest.activateRow(GTKTest.row(preferences, titled: L10n.text(.linux_saved_cards)))
+        GTKTest.pump(0.4)
         let saved = try XCTUnwrap(GTKTest.visibleDialog(window)).cast(GtkWidget.self)
         XCTAssertTrue(GTKTest.contains(saved, text: "POPESCU ION"))
         XCTAssertTrue(GTKTest.contains(saved, text: "CIOBANU MARIA"))
         XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)))
         let trash = GTKTest.buttons(saved, tooltip: L10n.text(.ui_delete_the_saved_pin))
-        XCTAssertEqual(trash.count, 2)
-        XCTAssertEqual(gtk_widget_get_sensitive(trash[1]), 0, "No saved PIN: nothing to delete")
-        GTKTest.click(trash[0])
-        XCTAssertTrue(GTKTest.pump(until: { h.vault.deleted == ["cert0"] }))
-        var confirmed: ((Bool) -> Void)?
-        h.controller.askConfirm = { _, _, _, answer in confirmed = answer }
-        GTKTest.click(GTKTest.buttons(saved, tooltip: L10n.text(.ui_delete_all_pins)).first)
-        confirmed?(true)
-        XCTAssertTrue(GTKTest.pump(until: { h.vault.deletedAll == 1 }))
+        XCTAssertEqual(trash.count, 1)
+        XCTAssertEqual(GTKTest.buttons(saved, labelled: L10n.text(.linux_cards_set_pin)).count, 1)
+        GTKTest.click(try XCTUnwrap(trash.first))
+        GTKTest.pump(0.4)
+        GTKTest.respond(dialog, "ok")
+        XCTAssertTrue(GTKTest.pump(until: { h.vault.deleted == [first] }))
         h.monitor.emit(ReaderSnapshot())
         GTKTest.pump()
-        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.ui_no_card_connected)))
+        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.linux_cards_connect)))
+        XCTAssertEqual(h.controller.identityCards.index.cards.count, 2, "Unplugging a reader never removes a registration")
         GTKTest.dismissDialogs(window)
         presentPreferences(parent: window.widget, controller: h.controller)
         let again = try XCTUnwrap(dialog).cast(GtkWidget.self)

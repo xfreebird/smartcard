@@ -55,12 +55,15 @@ final class FakeVault: PINStoring {
 }
 
 final class FakeBridge: BridgeHosting {
+    private(set) var forgotten = [String]()
+    func forgetCard(certificateSHA1: String) { forgotten.append(certificateSHA1) }
     var allowsLegacyDesktopClient = false
     var state: BridgeState = .stopped { didSet { onStateChange?() } }
     var previewPDFEnabled: (() -> Bool)?
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)?
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)?
     var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    var onLocalCardSigned: ((Data) -> Void)?
     var remoteCard: (() throws -> MoldSignServer.RemoteCard?)?
     var onStateChange: (() -> Void)?
     var stateOnStart: BridgeState = .running

@@ -123,6 +123,32 @@ final class StampPreferencesTests: GnomeTestCase {
         XCTAssertNil(StampPicture.usable(at: folder.appendingPathComponent("missing.svg")))
     }
 
+    func testPNGIsStrippedAndSavedWithoutLosingTheSoftMask() throws {
+        // Two RGBA pixels with a tEXt comment that must not reach preferences.
+        let raw = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEnRFWHRDb21tZW50AFRlc3QgaW1hZ2WXH6gLAAAADklEQVR4nGP4z8AAQvUAD3kDfRVnCwAAAAAASUVORK5CYII="))
+        let input = folder.appendingPathComponent("mark.png")
+        try raw.write(to: input)
+        let picture = try XCTUnwrap(StampPicture.usable(at: input))
+        XCTAssertNil(picture.range(of: Data("Test image".utf8)))
+        let store = FileStampPictureStore(url: folder.appendingPathComponent("kept/stamp-picture.svg"))
+        store.save(Fixtures.svg)
+        store.save(picture)
+        var settings = AppSettings()
+        StampLook().remembering(PDFStampPlacement(emblem: .raster(picture))).write(to: &settings)
+        XCTAssertEqual(settings.stampPicture, "raster")
+        let restored = StampLook(settings: settings, picture: store.load())
+        XCTAssertEqual(restored.emblem, .raster(picture))
+        let preview = try PDFStampPlacement(emblem: restored.emblem).preview(holder: "Ana")
+        let text = String(decoding: preview, as: UTF8.self)
+        XCTAssertTrue(text.contains("/SMask"))
+        XCTAssertTrue(text.contains("/Width 2 /Height 1"))
+        store.save(Fixtures.svg)
+        XCTAssertEqual(store.load(), Fixtures.svg)
+        var corrupted = raw
+        corrupted[20] ^= 1
+        XCTAssertNil(StampPicture.usable(corrupted))
+    }
+
     func testThePictureFileIsKeptBesideTheAppsDataAndAnOversizedOneIsNotRead() throws {
         let store = FileStampPictureStore(url: folder.appendingPathComponent("kept/stamp-picture.svg"))
         XCTAssertNil(store.load())
@@ -303,6 +329,26 @@ final class StampPreferencesTests: GnomeTestCase {
         editing.press(page: 0, u: 0.01, v: 0.01, reachU: 0.03, reachV: 0.03)
         editing.press(page: 2, u: 0.99, v: 0.99, reachU: 0.03, reachV: 0.03)
         return editing
+    }
+
+    func testMixedPagesUseTheDisplayedRectangleForDraggingAndKeyboardResize() {
+        var editing = StampEditing(placement: PDFStampPlacement(allPages: true, x: 0.1, y: 0.2), pageCount: 2)
+        editing.displayedSizes = [0: (600, 800), 1: (800, 600)]
+        XCTAssertEqual(editing.place(on: 0).height * 800, 96, accuracy: 1e-9)
+        XCTAssertEqual(editing.place(on: 1).height * 600, 128, accuracy: 1e-9)
+        XCTAssertTrue(editing.resize(page: 1, by: -0.1))
+        let first = editing.place(on: 0)
+        XCTAssertEqual(first.height * 800, 72, accuracy: 1e-9)
+        editing.setSamePlace(false)
+        // Bottom-right of the landscape stamp. A vertical drag grows it by 32 points in height.
+        editing.press(page: 1, u: 0.4, v: 0.36, reachU: 0.01, reachV: 0.01)
+        editing.drag(page: 1, du: 0, dv: 32.0 / 600)
+        let saved = editing.saved
+        XCTAssertTrue(saved.preservesArtworkAspectRatio)
+        XCTAssertNil(saved.pagePlaces[0])
+        assertPlace(saved.place(on: 0, displayedSize: (600, 800)), first)
+        let second = saved.place(on: 1, displayedSize: (800, 600))
+        assertPlace(second, PDFStampRect(x: 0.1, y: 0.2, width: 0.4, height: 128.0 / 600))
     }
 
     func testOnePlaceForEveryPageIsTheStartAndEveryGestureMovesAllPages() {

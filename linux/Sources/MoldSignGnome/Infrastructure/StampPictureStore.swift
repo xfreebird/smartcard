@@ -1,27 +1,35 @@
 import Foundation
 
-/// The stamp's own picture as a file beside the app's other data (`$XDG_DATA_HOME/moldsign/stamp-picture.svg`).
+/// Keep the published SVG path and use a sibling PNG for normalized raster images.
 struct FileStampPictureStore: StampPictureStoring {
     var url = Store.stampPictureURL
+    private var png: URL { url.deletingPathExtension().appendingPathExtension("png") }
 
     func load() -> Data? {
-        // A file that grew past the limit behind the app's back is not read into memory.
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
-        guard let size, size <= StampPicture.sizeLimit else { return nil }
-        return try? Data(contentsOf: url)
+        let source = FileManager.default.fileExists(atPath: png.path) ? png : url
+        guard let handle = try? FileHandle(forReadingFrom: source) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: StampPicture.sizeLimit + 1),
+              data.count <= StampPicture.sizeLimit else { return nil }
+        return data
     }
 
-    func save(_ svg: Data) {
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                 attributes: [.posixPermissions: 0o700])
-        try? svg.write(to: url, options: .atomic)
+    func save(_ image: Data) {
+        let raster: Bool
+        if case .raster = StampPicture.emblem(image) { raster = true } else { raster = false }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try image.write(to: raster ? png : url, options: .atomic)
+            try? FileManager.default.removeItem(at: raster ? url : png)
+        } catch { return }
     }
 }
 
 /// The demo's picture: never the real app's file.
 final class MemoryStampPictureStore: StampPictureStoring {
-    private var svg: Data?
-    init(_ svg: Data? = nil) { self.svg = svg }
-    func load() -> Data? { svg }
-    func save(_ svg: Data) { self.svg = svg }
+    private var picture: Data?
+    init(_ picture: Data? = nil) { self.picture = picture }
+    func load() -> Data? { picture }
+    func save(_ image: Data) { self.picture = image }
 }

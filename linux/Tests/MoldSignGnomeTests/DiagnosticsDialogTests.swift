@@ -71,10 +71,33 @@ final class DiagnosticsDialogTests: GnomeTestCase {
 
     // MARK: - Signature reason
 
+    func testStampPreferencesFeedThePreviewAndRetainTheLastCustomImage() throws {
+        let h = make()
+        let dialog = try preferences(h.controller)
+        let picture = try row(dialog, .stamp_picture)
+        let choose = try row(dialog, .stamp_picture_choose)
+        let pictureURL = folder.appendingPathComponent("mark.svg")
+        try Fixtures.svg.write(to: pictureURL)
+        XCTAssertEqual(GTKTest.selected(picture), 0)
+        GTKTest.select(picture, 2)
+        XCTAssertTrue(GTKTest.answerFileChooser(pictureURL.path))
+        XCTAssertEqual(h.controller.requestStamp.emblem, .svg(Fixtures.svg))
+        XCTAssertNotEqual(gtk_widget_get_visible(choose), 0)
+        GTKTest.select(picture, 1)
+        XCTAssertEqual(h.controller.requestStamp.emblem, PDFStampEmblem.none)
+        XCTAssertEqual(gtk_widget_get_visible(choose), 0)
+        GTKTest.select(picture, 2)
+        XCTAssertNil(GTKTest.fileChooser())
+        XCTAssertEqual(h.controller.requestStamp.emblem, .svg(Fixtures.svg))
+        GTKTest.setActive(try row(dialog, .stamp_app_line), false)
+        XCTAssertFalse(h.controller.requestStamp.showsAppName)
+        XCTAssertNil(h.controller.requestStamp.reason)
+    }
+
     func testTheSignatureReasonInPreferencesIsKeptAndFollowsASavedStamp() throws {
         let h = make()
         let dialog = try preferences(h.controller)
-        XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.reason_setting)))
+        XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.linux_stamp)))
         XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.reason_setting_detail)))
         let reason = try row(dialog, .stamp_reason)
         let words = try row(dialog, .reason_custom_field)

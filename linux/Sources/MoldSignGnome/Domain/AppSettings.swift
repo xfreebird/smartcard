@@ -2,7 +2,7 @@ import Foundation
 
 struct AppSettings: Codable, Equatable {
     /// MoldSign Server replica on 127.0.0.1:18480 / localhost.cts.md:18443 (LNX-11).
-    var agentApprovalEnabled = false
+    var mcp = MCPSettings()
     var browserStampsEnabled = false
     var bridgeEnabled = true
     var legacyDesktopClientEnabled = false
@@ -24,7 +24,7 @@ struct AppSettings: Codable, Equatable {
     /// Browser page: launcher addresses open in the default browser, not in the app's own (LNX-17).
     var browserExternal = false
     /// The last reason, picture and app line chosen for PDF signatures and their stamp (`StampLook`).
-    /// `signatureReason` is `PDFSignatureReason.storedValue`; `stampPicture` is "coat-of-arms", "none" or "svg".
+    /// `signatureReason` is `PDFSignatureReason.storedValue`; `stampPicture` is "coat-of-arms", "none", "svg" or "raster".
     var signatureReason = "standard"
     var stampPicture = "coat-of-arms"
     var stampShowsAppName = true
@@ -32,14 +32,15 @@ struct AppSettings: Codable, Equatable {
     var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
-        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
+        case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        agentApprovalEnabled = try values.decodeIfPresent(Bool.self, forKey: .agentApprovalEnabled) ?? false
+        // Legacy spool approval did not grant any folder or network client access.
+        mcp = (try? values.decode(MCPSettings.self, forKey: .mcp)) ?? MCPSettings()
         browserStampsEnabled = try values.decodeIfPresent(Bool.self, forKey: .browserStampsEnabled) ?? false
         bridgeEnabled = try values.decodeIfPresent(Bool.self, forKey: .bridgeEnabled) ?? true
         legacyDesktopClientEnabled = try values.decodeIfPresent(Bool.self, forKey: .legacyDesktopClientEnabled) ?? false

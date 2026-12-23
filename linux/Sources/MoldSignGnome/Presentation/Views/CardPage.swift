@@ -13,6 +13,7 @@ final class CardPage {
     private let emptyArt = PlaceholderCard(showsText: false)
     private let emptyRetry: Widget
     private let certGroup: Widget
+    private let certificate = adw_expander_row_new()!
     private let issuerRow: Widget
     private let validRow: Widget
     private let serialRow: Widget
@@ -21,6 +22,7 @@ final class CardPage {
     private let pinGroup: Widget
     private let pinRow: Widget
     private let forget: Widget
+    private let setPIN: Widget
 
     init(controller: AppController) {
         self.controller = controller
@@ -41,25 +43,34 @@ final class CardPage {
         wallet = CardWallet(controller: controller, opensDetailsOnSelectedCard: false)
 
         certGroup = preferencesGroup(title: L10n.text(.ui_signing_certificate))
-        let certList = boxedList()
-        issuerRow = actionRow(title: L10n.text(.ui_issuer_2), subtitleSelectable: true)
-        validRow = actionRow(title: L10n.text(.ui_valid_until))
-        serialRow = actionRow(title: L10n.text(.ui_serial_number), subtitleSelectable: true)
-        sha1Row = actionRow(title: L10n.text(.ui_sha_1_fingerprint), subtitleSelectable: true)
-        readerRow = actionRow(title: L10n.text(.ui_reader), subtitleSelectable: true)
+        adw_preferences_row_set_title(certificate.cast(), L10n.text(.ui_signing_certificate))
+        adw_expander_row_add_prefix(certificate.cast(), image("security-high-symbolic"))
+        func field(_ key: L10n.Key, value: @escaping () -> String?) -> Widget {
+            let title = L10n.text(key)
+            let copy = iconButton("edit-copy-symbolic", tooltip: localized(.identity_copy_value, title)) {
+                if let text = value() { copyToClipboard(text) }
+            }
+            return actionRow(title: title, suffix: [copy], subtitleSelectable: true)
+        }
+        issuerRow = field(.ui_issuer_2) { controller.selectedCard?.certificate?.issuerName }
+        validRow = field(.ui_valid_until) { controller.selectedCard?.certificate?.notAfter.map(Format.longDate) }
+        serialRow = field(.ui_serial_number) { controller.selectedCard?.certificate?.serialDecimal }
+        sha1Row = field(.ui_sha_1_fingerprint) { controller.selectedCard?.certificate?.sha1Hex }
+        readerRow = field(.ui_reader) { controller.selectedCard?.reader }
         addClasses(sha1Row, ["monospace-subtitle"])
         for row in [issuerRow, validRow, serialRow, sha1Row, readerRow] {
             addClasses(row, ["property"])
-            gtk_list_box_append(certList.opaque, row)
+            adw_expander_row_add_row(certificate.cast(), row)
         }
-        groupAdd(certGroup, certList)
+        groupAdd(certGroup, certificate)
 
         pinGroup = preferencesGroup(title: L10n.text(.ui_pin), description: L10n.text(.ui_a_saved_pin_is_stored_in_gnome_keyring_and_linked_to_this_card) +
                                                               L10n.text(.ui_pin_confirmation_scope_help))
         forget = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_the_saved_pin), classes: ["flat", "error"]) {
             controller.forgetPIN()
         }
-        pinRow = actionRow(title: "", icon: "dialog-password-symbolic", suffix: [forget])
+        setPIN = button(L10n.text(.linux_set_pin)) { controller.saveCurrentPIN() }
+        pinRow = actionRow(title: "", icon: "dialog-password-symbolic", suffix: [setPIN, forget])
         let pinList = boxedList()
         gtk_list_box_append(pinList.opaque, pinRow)
         groupAdd(pinGroup, pinList)
@@ -114,6 +125,8 @@ final class CardPage {
         setVisible(certGroup, true)
         setVisible(pinGroup, true)
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
+        let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
+        adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
         adw_action_row_set_subtitle(issuerRow.cast(), escapeMarkup(cert.issuerName))
         adw_action_row_set_subtitle(validRow.cast(), cert.notAfter.map(Format.longDate) ?? "—")
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))
@@ -129,6 +142,8 @@ final class CardPage {
         }
         adw_preferences_row_set_title(pinRow.cast(), escapeMarkup(pinText))
         setVisible(forget, c.hasStoredPIN)
+        setVisible(setPIN, !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
+        setSensitive(setPIN, !c.isSigning && !c.bridgeSigning && !c.identityCards.busy)
     }
 }
 

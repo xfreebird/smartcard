@@ -205,6 +205,11 @@ final class PageTests: GnomeTestCase {
         GTKTest.click(GTKTest.buttons(page, labelled: L10n.text(.ui_open_with)).first)
         let output = folder.appendingPathComponent("b-semnat.xml").path   // the retried text file is the latest result
         XCTAssertEqual(TestEnvironment.launched.value, ["reveal:" + output, "open:" + output])
+        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.linux_signed_documents)))
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, tooltip: L10n.text(.linux_signatures)).first))
+        GTKTest.pump(0.4)
+        XCTAssertNotNil(GTKTest.visibleDialog(main.window))
+        GTKTest.dismissDialogs(main.window)
     }
 
     func testErrorGroupShowsTheLastFailureUntilTheNextAttempt() throws {
@@ -265,6 +270,28 @@ final class PageTests: GnomeTestCase {
     }
 
     // MARK: - Card details
+
+    func testOnlyTheSelectedSigningCardOffersAnExplicitReadWithoutAskingForAPIN() throws {
+        let (h, main) = window(cards: 2)
+        let wallet = main.signPage.wallet.root
+        func actions() -> [Widget] {
+            GTKTest.buttons(wallet, tooltip: L10n.text(.linux_read_details)).filter { gtk_widget_get_visible($0) != 0 }
+        }
+        XCTAssertEqual(actions().count, 1)
+        let first = try XCTUnwrap(actions().first)
+        h.controller.selectCard(Fixtures.readers[1])
+        GTKTest.pump()
+        XCTAssertEqual(actions().count, 1)
+        let second = try XCTUnwrap(actions().first)
+        XCTAssertNotEqual(first, second)
+        GTKTest.click(second)
+        GTKTest.pump(0.4)
+        let dialog = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.linux_cards_scan)))
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        GTKTest.dismissDialogs(main.window)
+        XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[1])
+    }
 
     func testCardDialogShowsTheCertificateAndSavedPIN() throws {
         let (h, main) = window(cards: 2)

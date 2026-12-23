@@ -12,6 +12,8 @@ final class PhonePanel {
 
     private let controller: AppController
     private let card = gtk_drawing_area_new()!
+    private let cardFrame = gtk_overlay_new()!
+    private let identity = CardIdentityOverlay()
     private let placeholder: Widget
     private let placeholderFrame = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
     private let placeholderIcon: Widget
@@ -35,7 +37,9 @@ final class PhonePanel {
         self.controller = controller
 
         addClasses(card, ["phone-card"])
-        gtk_widget_set_halign(card, GTK_ALIGN_CENTER)
+        gtk_widget_set_halign(cardFrame, GTK_ALIGN_CENTER)
+        gtk_overlay_set_child(cardFrame.opaque, card)
+        identity.attach(to: cardFrame, insideWallet: false)
 
         placeholderIcon = image("phone-symbolic", size: 40, classes: ["dim-label"])
         placeholderTitle = label("", classes: ["placeholder-title"], xalign: 0.5, wrap: true)
@@ -76,7 +80,7 @@ final class PhonePanel {
         gtk_widget_set_halign(statusRow, GTK_ALIGN_CENTER)
 
         // The same room around the card as in the wallet, so the page keeps its height between sources.
-        let top = vbox(spacing: 0, [card, placeholder])
+        let top = vbox(spacing: 0, [cardFrame, placeholder])
         gtk_widget_set_margin_top(top, CardItem.margin.top + 12)
         gtk_widget_set_margin_bottom(top, CardItem.margin.bottom)
         root = vbox(spacing: 4, [top, statusRow, hint])
@@ -89,6 +93,11 @@ final class PhonePanel {
             let font = pango_context_get_font_description(gtk_widget_get_pango_context(self.card))
             CardArt.drawIDCard(cr, width: Double(width), height: Double(height), face: face, font: font)
         }
+        onSignal(identity.button, "clicked") { [weak self] in
+            guard let self, self.controller.usesPhone,
+                  let parent = gtk_widget_get_root(self.root)?.widget else { return }
+            showIdentityDetails(parent: parent, controller: self.controller, usingPhone: true)
+        }
         onSignal(connect, "clicked") { [weak self] in self?.onConnect?() }
         setCompact(false)
         controller.observe { [weak self] in self?.render() }
@@ -97,6 +106,7 @@ final class PhonePanel {
 
     func setCompact(_ on: Bool) {
         compact = on
+        identity.resize(compact: on)
         let size = on ? CardArt.compact : CardArt.large
         gtk_drawing_area_set_content_width(card.cast(), size.width)
         gtk_drawing_area_set_content_height(card.cast(), size.height)
@@ -110,15 +120,24 @@ final class PhonePanel {
 
     private func render() {
         let c = controller
-        guard c.usesPhone else { return }
-        let next = PhonePanelContent(panel: c.phonePanel, stage: c.phone.stage, busy: c.isSigning)
+        guard c.usesPhone else {
+            identity.display(c, id: nil, selected: false)
+            content = nil
+            return
+        }
+        let panel = c.phonePanel
+        var next = PhonePanelContent(panel: panel, stage: c.phone.stage, busy: c.isSigning)
+        let id = next.face == nil ? nil : panel.certificate?.sha1Hex
+        next.face?.documentExpiry = id.flatMap { c.identityCards.expiry(for: $0) }
+        next.face?.reservesDetails = id != nil
+        identity.display(c, id: id, selected: true)
         renderOptions()
         setSensitive(options, !c.isSigning)
         guard next != content else { return }
         content = next
 
         let hasCard = next.face != nil
-        setVisible(card, hasCard)
+        setVisible(cardFrame, hasCard)
         setVisible(placeholder, !hasCard)
         setClass(card, "away", next.away)
         gtk_widget_queue_draw(card)

@@ -30,9 +30,9 @@ private func onResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, _ handler: @e
 // MARK: - PIN (PinField: 4–8 digits, remaining attempts, optional "remember")
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
-    let dialog = alert(heading: L10n.text(.ui_qscd_pin), body: request.purpose)
+    let dialog = alert(heading: L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin), body: request.purpose)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
-    addResponse(dialog, "sign", L10n.text(.ui_sign), ADW_RESPONSE_SUGGESTED)
+    addResponse(dialog, "sign", L10n.text(request.saveOnly ? .browser_bookmark_save : .ui_sign), ADW_RESPONSE_SUGGESTED)
     adw_alert_dialog_set_default_response(dialog.cast(), "sign")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", 0)
@@ -283,15 +283,21 @@ func presentPreferences(parent: Widget, controller: AppController) {
         updatingDemo = false
     }
     groupAdd(demoGroup, demo)
+    if controller.isDemo && DemoMode.screenshotCapture { setVisible(demoGroup, false) }
     adw_preferences_page_add(page.cast(), demoGroup.cast())
 
     let cardsGroup = preferencesGroup(title: L10n.text(.settings_signing))
+    let source = comboRow(title: L10n.text(.phone_source_label),
+                          labels: [L10n.text(.phone_source_reader), L10n.text(.phone_source_phone)],
+                          selected: controller.usesPhone ? 1 : 0)
+    groupAdd(cardsGroup, source)
+    setVisible(source, controller.offersPhone)
     let cards = preferencesAction(title: L10n.text(.settings_card_reader), icon: "auth-smartcard-symbolic") {
         presentCardSettings(parent: parent, controller: controller)
     }
     groupAdd(cardsGroup, cards)
-    groupAdd(cardsGroup, preferencesAction(title: L10n.text(.ui_saved_pins), icon: "dialog-password-symbolic") {
-        presentSavedPINSettings(parent: parent, controller: controller)
+    groupAdd(cardsGroup, preferencesAction(title: L10n.text(.linux_saved_cards), icon: "folder-symbolic") {
+        showSavedCards(parent: parent, controller: controller)
     })
     // PS-12: the demo has no phone (it never uses Bluetooth)
     if !controller.isDemo {
@@ -302,16 +308,12 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let tokens = adw_switch_row_new()!
     adw_preferences_row_set_title(tokens.cast(), L10n.text(.token_experimental_title))
     adw_action_row_set_subtitle(tokens.cast(), L10n.text(.token_experimental_detail))
-    groupAdd(cardsGroup, tokens)
     adw_preferences_page_add(page.cast(), cardsGroup.cast())
 
-    // Written into PDF signatures made in the app, with or without a stamp; the stamp editor shows the same rows.
-    let reasonGroup = preferencesGroup(title: L10n.text(.reason_setting), description: L10n.text(.reason_setting_detail))
-    let reason = SignatureReasonRows(controller.signatureReason)
-    reason.changed = { controller.setSignatureReason($0) }
-    groupAdd(reasonGroup, reason.kind)
-    groupAdd(reasonGroup, reason.words)
-    adw_preferences_page_add(page.cast(), reasonGroup.cast())
+    let stampSettings = StampSettings(parent: parent, controller: controller) { text in
+        adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
+    }
+    adw_preferences_page_add(page.cast(), stampSettings.group.cast())
 
     let bridge = preferencesGroup(title: L10n.text(.ui_browser_connection),
                                   description: L10n.text(.ui_allows_government_sites_e_g_msign_gov_md_to_request_signatures) +
@@ -322,7 +324,7 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let stamps = adw_switch_row_new()!
     adw_preferences_row_set_title(stamps.cast(), L10n.text(.stamp_browser))
     adw_action_row_set_subtitle(stamps.cast(), L10n.text(.stamp_batch_hint))
-    groupAdd(bridge, stamps)
+    groupAdd(stampSettings.group, stamps)
     let retry = button(L10n.text(.ui_restart), classes: ["flat"]) { controller.restartBridge() }
     gtk_widget_set_valign(retry, GTK_ALIGN_CENTER)
     adw_action_row_add_suffix(bridgeRow.cast(), retry)
@@ -344,11 +346,10 @@ func presentPreferences(parent: Widget, controller: AppController) {
     adw_expander_row_add_row(bridgeDetails.cast(), identityRow)
     groupAdd(bridge, bridgeDetails)
 
-    let automation = preferencesGroup(title: L10n.text(.automation_title),
-                                      description: L10n.text(.automation_hint))
-    let agents = adw_switch_row_new()!
-    adw_preferences_row_set_title(agents.cast(), L10n.text(.automation_enable))
-    adw_action_row_set_subtitle(agents.cast(), AgentApprovalBroker.directory.path)
+    let automation = preferencesGroup(title: L10n.text(.automation_title))
+    let agents = preferencesAction(title: L10n.text(.automation_mcp_title), icon: "network-server-symbolic") {
+        presentMCPSettings(parent: parent, controller: controller)
+    }
     groupAdd(automation, agents)
 
     let background = preferencesGroup(title: L10n.text(.ui_background))
@@ -402,6 +403,7 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let diagnostics = diagnosticsGroup(parent: parent, controller: controller) { text in
         adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
     }
+    groupAdd(diagnostics.group, tokens)
     adw_preferences_page_add(page.cast(), diagnostics.group.cast())
 
     let about = preferencesGroup(title: nil)
@@ -414,8 +416,10 @@ func presentPreferences(parent: Widget, controller: AppController) {
     var updating = false
     let token = controller.observe {
         updating = true
+        adw_combo_row_set_selected(source.cast(), controller.usesPhone ? 1 : 0)
+        setSensitive(source, !controller.isSigning && !controller.bridgeSigning)
         adw_action_row_set_subtitle(cards.cast(), escapeMarkup(controller.status.title))
-        adw_switch_row_set_active(agents.opaque, controller.settings.agentApprovalEnabled ? 1 : 0)
+        adw_action_row_set_subtitle(agents.cast(), controller.mcp.status)
         gtk_widget_set_sensitive(agents, controller.isDemo ? 0 : 1)
         adw_switch_row_set_active(stamps.opaque, controller.settings.browserStampsEnabled ? 1 : 0)
         adw_switch_row_set_active(tokens.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
@@ -432,14 +436,13 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_switch_row_set_active(launchWindow.opaque, shown ? 1 : 0)
         adw_action_row_set_subtitle(launchWindow.cast(), L10n.text(launchWindowDetail(shown: shown, obstacle: obstacle)))
         gtk_widget_set_sensitive(launchWindow, obstacle == .cannotReopen ? 0 : 1)
-        // A stamp saved meanwhile may have chosen another reason. The field is left alone while it says the same.
-        if reason.reason != controller.signatureReason { reason.show(controller.signatureReason) }
+        stampSettings.refresh()
         diagnostics.refresh()
         updating = false
     }
-    onSignal(agents, "notify::active") { _ in
+    onSignal(source, "notify::selected") { _ in
         guard !updating else { return }
-        controller.setAgentApprovalEnabled(adw_switch_row_get_active(agents.opaque) != 0)
+        controller.setSigningSource(phone: adw_combo_row_get_selected(source.cast()) == 1)
     }
     onSignal(stamps, "notify::active") { _ in
         guard !updating else { return }
@@ -489,48 +492,6 @@ private func preferencesAction(title: String, icon: String, action: @escaping ()
     gtk_list_box_row_set_activatable(row.cast(), 1)
     onSignal(row, "activated", action)
     return row
-}
-
-private func presentSavedPINSettings(parent: Widget, controller: AppController) {
-    let dialog = adw_preferences_dialog_new()!
-    adw_dialog_set_title(dialog, L10n.text(.ui_saved_pins))
-    adw_dialog_set_content_width(dialog, 540)
-    adw_dialog_set_content_height(dialog, 360)
-    let page = adw_preferences_page_new()!
-    let pins = preferencesGroup(title: nil, description: L10n.text(.ui_pins_remain_in_the_system_keyring))
-    let cardList = boxedList()
-    groupAdd(pins, cardList)
-    let clear = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_all_pins), classes: ["flat", "error"]) {
-        controller.askConfirm?(L10n.text(.ui_delete_all_saved_pins),
-            L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign), L10n.text(.ui_delete)) { approved in
-                if approved { controller.forgetAllPINs() }
-            }
-    }
-    let clearGroup = preferencesGroup(title: nil)
-    groupAdd(clearGroup, actionRow(title: L10n.text(.ui_delete_all_pins), subtitle: L10n.text(.ui_all_cards), suffix: [clear]))
-    adw_preferences_page_add(page.cast(), pins.cast())
-    adw_preferences_page_add(page.cast(), clearGroup.cast())
-    adw_preferences_dialog_add(dialog.cast(), page.cast())
-    let token = controller.observe {
-        clearList(cardList)
-        var seen = Set<String>()
-        for card in controller.cards {
-            guard let certificate = card.certificate, seen.insert(certificate.sha1Hex).inserted else { continue }
-            let remove = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_the_saved_pin), classes: ["flat", "error"]) {
-                controller.forgetPIN(forCertificateID: certificate.sha1Hex)
-            }
-            gtk_widget_set_sensitive(remove, card.hasStoredPIN ? 1 : 0)
-            let status = L10n.text(card.hasStoredPIN ? .ui_the_pin_is_saved_in_gnome_keyring : .linux_pin_not_saved)
-            gtk_list_box_append(cardList.opaque, actionRow(title: certificate.holder, subtitle: status,
-                icon: "auth-smartcard-symbolic", suffix: [remove]))
-        }
-        if seen.isEmpty {
-            gtk_list_box_append(cardList.opaque, actionRow(title: L10n.text(.ui_no_card_connected),
-                subtitle: L10n.text(.ui_connect_the_reader), icon: "auth-smartcard-symbolic"))
-        }
-    }
-    onSignal(dialog, "closed") { controller.unobserve(token) }
-    adw_dialog_present(dialog, parent)
 }
 
 func chooseBridgeIdentity(parent: Widget, controller: AppController) {

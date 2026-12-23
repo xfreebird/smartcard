@@ -4,6 +4,7 @@ import Foundation
 /// docs/10 §4.2 + §0 "Semnează": card wallet on top (status first, the cards are the selector), drop →
 /// automatic format chips → one primary button; the action bar carries the status light (LNX-09, UX-01/02/07).
 final class SignPage {
+    var onShowSignatures: ((String) -> Void)?
     let root: Widget
     private let controller: AppController
     private let window: () -> UnsafeMutablePointer<GtkWindow>?
@@ -75,7 +76,7 @@ final class SignPage {
         append(content, errorGroup)
 
         // Result
-        resultGroup = preferencesGroup(title: L10n.text(.saved_signed))
+        resultGroup = preferencesGroup(title: L10n.text(.linux_signed_documents))
         resultList = boxedList()
         groupAdd(resultGroup, resultList)
         append(content, resultGroup)
@@ -267,7 +268,9 @@ final class SignPage {
         resultKey = key
         clearList(resultList)
         for url in signed {
-            let actions = DocumentActions(path: url.path, parent: window)
+            let actions = DocumentActions(path: url.path, parent: window) { [weak self] in
+                self?.onShowSignatures?(url.path)
+            }
             let row = actionRow(title: url.lastPathComponent, subtitle: url.pathExtension.uppercased(),
                                 icon: "object-select-symbolic", iconClasses: ["success"], suffix: [actions.controls])
             gtk_widget_set_tooltip_text(row, url.path)

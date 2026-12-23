@@ -1,10 +1,10 @@
 import Foundation
 import MoldSignKit
 
-/// Keeps the SVG file chosen last for the stamp, so that the choice survives the next stamp.
+/// Keeps the image chosen last for the stamp, so that the choice survives the next stamp.
 protocol StampPictureStoring {
     func load() -> Data?
-    func save(_ svg: Data)
+    func save(_ image: Data)
 }
 
 /// The last choices for the signature's reason and the stamp's look. Preferences, not secrets.
@@ -16,12 +16,12 @@ struct StampLook: Equatable {
 
     init() {}
 
-    /// `picture` is the SVG file kept by `StampPictureStoring`. Without it "SVG file" falls back to the coat of arms.
+    /// `picture` is the custom image kept by `StampPictureStoring`. Without it the stamp falls back to the coat of arms.
     init(settings: AppSettings, picture: Data?) {
         reason = PDFSignatureReason(storedValue: settings.signatureReason)
         switch settings.stampPicture {
         case "none": emblem = .none
-        case "svg": emblem = picture.map { .svg($0) } ?? .coatOfArms
+        case "svg", "raster": emblem = picture.map(StampPicture.emblem) ?? .coatOfArms
         default: emblem = .coatOfArms
         }
         showsAppName = settings.stampShowsAppName
@@ -49,6 +49,7 @@ struct StampLook: Equatable {
         case .coatOfArms: settings.stampPicture = "coat-of-arms"
         case .none: settings.stampPicture = "none"
         case .svg: settings.stampPicture = "svg"
+        case .raster: settings.stampPicture = "raster"
         }
         settings.stampShowsAppName = showsAppName
     }
@@ -62,16 +63,35 @@ struct StampEditorMemory {
     var remember: (PDFStampPlacement) -> Void = { _ in }
 }
 
-/// An SVG file a person chooses as the stamp's picture.
+/// An SVG or a normalized PNG. A selected JPEG is converted before it reaches storage.
 enum StampPicture {
     static let sizeLimit = 512 * 1024
 
-    /// The file's bytes when the stamp can draw it. The size is checked before the file is read into memory.
-    static func usable(at url: URL) -> Data? {
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
-        guard let size, size <= sizeLimit, let data = try? Data(contentsOf: url), data.count <= sizeLimit,
-              PDFStampEmblem.canUse(svg: data) else { return nil }
+    static let filters = [(name: "PNG, JPEG, SVG", suffixes: ["png", "jpg", "jpeg", "svg"])]
+
+    static func emblem(_ data: Data) -> PDFStampEmblem {
+        data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) ? .raster(data) : .svg(data)
+    }
+
+    static func data(_ emblem: PDFStampEmblem) -> Data? {
+        switch emblem {
+        case .svg(let data), .raster(let data): return data
+        case .coatOfArms, .none: return nil
+        }
+    }
+
+    static func usable(_ data: Data) -> Data? {
+        if let png = PDFStampEmblem.normalizedRaster(data) { return png }
+        guard data.count <= sizeLimit, PDFStampEmblem.canUse(svg: data) else { return nil }
         return data
+    }
+
+    static func usable(at url: URL) -> Data? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        let limit = url.pathExtension.lowercased() == "svg" ? sizeLimit : PDFStampEmblem.maximumRasterBytes
+        guard let data = try? handle.read(upToCount: limit + 1), data.count <= limit else { return nil }
+        return usable(data)
     }
 }
 
@@ -177,6 +197,8 @@ struct StampPageChoice: Equatable {
 struct StampEditing {
     var placement: PDFStampPlacement
     var pages: StampPageChoice
+    /// Poppler's displayed CropBox dimensions, after rotation. Previews and gestures share the same geometry.
+    var displayedSizes: [Int: (width: Double, height: Double)] = [:]
     /// "Same place on every page". Off: what is moved, resized or clicked is the stamp of that page alone,
     /// and a page that was never touched stays at the shared place.
     private(set) var samePlace: Bool
@@ -192,6 +214,7 @@ struct StampEditing {
     /// A stamp opens with one place for every page, unless it was saved with places of single pages.
     init(placement: PDFStampPlacement, pageCount: Int) {
         self.placement = placement
+        self.placement.preservesArtworkAspectRatio = true
         pages = StampPageChoice(placement: placement, pageCount: pageCount)
         samePlace = placement.pagePlaces.isEmpty
         // On one page a stamp has one place, whatever was kept for other pages. A list that cannot be read
@@ -216,7 +239,10 @@ struct StampEditing {
     func shows(_ index: Int) -> Bool { pages.shows(index, primary: placement.page) }
 
     /// Where the stamp stands on page `index`, as that page's preview draws it.
-    func place(on index: Int) -> PDFStampRect { placement.place(on: index) }
+    func place(on index: Int) -> PDFStampRect {
+        guard let size = displayedSizes[index] else { return placement.place(on: index) }
+        return placement.place(on: index, displayedSize: size)
+    }
 
     /// The page whose place every page takes when they share one again: the page worked on last, or the
     /// first page of the list when that one is not in it.
@@ -280,12 +306,8 @@ struct StampEditing {
     /// their own the page must show the stamp: its stamp alone changes, and it is the page worked on.
     /// False when there was nothing to resize.
     mutating func resize(page index: Int, by delta: Double) -> Bool {
-        guard !samePlace else {
-            placement = placement.resized(corner: 3, dx: delta, dy: 0)
-            return true
-        }
-        guard shows(index) else { return false }
-        placement.page = index
+        guard samePlace || shows(index) else { return false }
+        if !samePlace { placement.page = index }
         put(place(on: index).resized(corner: 3, dx: delta, dy: 0), on: index)
         return true
     }
@@ -298,7 +320,7 @@ struct StampEditing {
     private mutating func put(_ rect: PDFStampRect, on index: Int) {
         if samePlace {
             placement.place = rect
-        } else if rect != placement.place(on: index) {
+        } else if rect != place(on: index) {
             placement = placement.placing(rect, on: index)
         }
     }

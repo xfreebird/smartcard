@@ -65,6 +65,14 @@ enum Store {
         URL(fileURLWithPath: userStateDir).appendingPathComponent("moldsign/esemnbun-diagnostics.jsonl")
     }
 
+    private static var cardIndexURL: URL {
+        settingsURL.deletingLastPathComponent().appendingPathComponent("cards.json")
+    }
+
+    static func loadCards() -> SavedCardIndex { load(SavedCardIndex.self, from: cardIndexURL) ?? SavedCardIndex() }
+
+    static func saveCards(_ index: SavedCardIndex) -> Bool { write(index, to: cardIndexURL) }
+
     static let activityLimit = 100
 
     static func loadSettings() -> AppSettings {

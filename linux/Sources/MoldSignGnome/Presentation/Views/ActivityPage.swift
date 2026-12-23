@@ -29,7 +29,7 @@ final class ActivityPage {
         adw_status_page_set_title(empty.opaque, L10n.text(.ui_no_activity_yet))
         adw_status_page_set_description(empty.opaque, L10n.text(.ui_signed_and_verified_documents_and_browser_requests_appear_here))
 
-        group = preferencesGroup(title: L10n.text(.saved_files))
+        group = preferencesGroup(title: L10n.text(.linux_signed_documents))
         clearButton = iconButton("edit-clear-all-symbolic", tooltip: L10n.text(.ui_clear_list)) {}
         let clear = clearButton
         gtk_widget_set_visible(clear, 0)
@@ -62,7 +62,7 @@ final class ActivityPage {
         onSignal(filterButton, "clicked") { [weak self] in
             guard let self else { return }
             self.history.toggle()
-            gtk_button_set_label(self.filterButton.cast(), L10n.text(self.history ? .saved_files : .saved_history))
+            gtk_button_set_label(self.filterButton.cast(), L10n.text(self.history ? .linux_signed_documents : .saved_history))
             self.renderedKey = ""
             self.render()
         }
@@ -115,7 +115,7 @@ final class ActivityPage {
     }
 
     private func render() {
-        adw_preferences_group_set_title(group.cast(), L10n.text(history ? .saved_history : .saved_files))
+        adw_preferences_group_set_title(group.cast(), L10n.text(history ? .saved_history : .linux_signed_documents))
         gtk_widget_set_visible(clearButton, 1)
         gtk_widget_set_tooltip_text(clearButton, L10n.text(history ? .ui_clear_the_list : .saved_delete_all))
         setAccessibleLabel(clearButton, L10n.text(history ? .ui_clear_the_list : .saved_delete_all))
@@ -158,7 +158,8 @@ final class ActivityPage {
             let subtitle = [description, Format.relative(item.date)].filter { !$0.isEmpty }.joined(separator: " · ")
             let row: Widget
             if let path = item.filePath {
-                let actions = DocumentActions(path: path, parent: window)
+                let signatures: (() -> Void)? = item.isSignedDocument ? { [weak self] in self?.presentDetails(path) } : nil
+                let actions = DocumentActions(path: path, parent: window, signatures: signatures)
                 row = actionRow(title: item.title, subtitle: subtitle, icon: icon, iconClasses: tone,
                                 suffix: [actions.controls, options(for: item, path: path)])
                 gtk_list_box_row_set_activatable(row.cast(), 1)
@@ -202,7 +203,7 @@ final class ActivityPage {
         return menu
     }
 
-    private func presentDetails(_ path: String) {
+    func presentDetails(_ path: String) {
         guard !detailsOpen, let parent = window() else { return }
         detailsOpen = true
         let protected = (controller.signedDocuments + controller.activity).first(where: { $0.filePath == path })?.isProtectionOutput == true

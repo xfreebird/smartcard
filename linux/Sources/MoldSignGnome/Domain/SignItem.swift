@@ -6,6 +6,9 @@ struct SignItem: Equatable {
     let url: URL
     var format: SignFormat
     var stamp: PDFStampPlacement?
+    /// App-approved local transactions preview the same immutable bytes later signed.
+    var previewPDF: Data?
+    var startsWithStamp = true
     /// The reason written into a PDF signature. A batch takes it from Preferences when it starts; a stamp
     /// that names its own reason overrides it.
     var reason: PDFSignatureReason = .standard
