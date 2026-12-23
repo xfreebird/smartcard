@@ -2582,3 +2582,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Pressing the round NFC icon or its caption scales the badge slightly. Reduce Motion uses a brightness change. Opening the details sheet blocks duplicate taps and pauses automatic unlock without disabling the visible badge.
 - Checked normal, pressed and Reduce Motion states with the Romanian caption in a local SwiftUI render on macOS. All 244 Apple package tests passed. Built the UI test covering caption tap, dismissal and icon tap, without running it. Installed the signed update in place and launched on iPhone 11 Pro. The live iPhone transition still needs visual confirmation.
+
+### 2026-12-23 — Signed documents and the Mac Signatures shortcut (PR #33)
+
+- Sign results and the Documents picker on Mac, iPhone and iPad use **Signed documents** in English and the corresponding Romanian and Russian labels. The library still includes encrypted and decrypted outputs with their operation labels. Updated the Apple guides in all three languages.
+- On Mac, **Signatures** beside a signing result opens that file’s read-only signing details. The filename still reveals the file in Finder from Sign and opens details from Documents. Protection outputs and ordinary demo samples have no signature shortcut.
+- Both new Mac UI tests passed. Isolated sample files covered two signers, a detached XML signature requesting originals and a mixed library. All 244 Apple package tests passed. The Mac desktop and App Store variants, iPhone development build and iOS UI tests compiled. Opened the updated Desktop review copy and the iPhone 11 Pro build. The iOS UI tests were build-only. No live card was used for this check.

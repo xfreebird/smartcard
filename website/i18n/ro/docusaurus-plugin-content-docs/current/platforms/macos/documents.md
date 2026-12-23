@@ -16,7 +16,7 @@ Deschide detaliile semnării, distribuie fișierele și golește istoricul recen
 
 ## Găsește un document semnat salvat
 
-Documente salvate conține rezultate semnate, criptate și decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Un fișier criptat oferă decriptarea; conținutul criptat nu este trimis la verificarea semnăturii. Fișierele decriptate își păstrează tipul rezultatului și pot fi deschise sau exportate.
+În **Documente → Documente semnate** găsești fișiere semnate, criptate și decriptate. Apasă **Semnături** lângă un fișier semnat pentru a vedea detaliile semnăturilor. Decriptează fișierul înainte de a verifica semnăturile. Poți deschide sau exporta copia decriptată.
 
 Documentele și Istoricul operațiunilor sunt colecții separate. Intrările indică fișiere; dacă un fișier a fost mutat sau eliminat, selectează-l din nou din noua locație pentru verificare.
 
@@ -30,6 +30,6 @@ Fereastra cu detalii folosește aceeași prezentare ca Verifică. Inspectarea un
 
 ## Curăță istoricul păstrând documentele
 
-Apasă coșul, citește confirmarea și confirmă numai dacă dorești ștergerea listei de operațiuni. Acțiunea nu șterge fișierele semnate și nici colecția separată de Documente salvate. Revino la Documente salvate pentru a folosi rezultatele salvate.
+În **Istoric**, apasă coșul și confirmă pentru a șterge doar lista de operațiuni. Fișierele rămân în **Documente semnate**.
 
-<GuideScreenshot src="/img/guide/macos/ro/history.png" alt="În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente salvate pentru a folosi fișierul rezultat." steps={[{"text": "În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente salvate pentru a folosi fișierul rezultat.", "x": 42, "y": 11}]} />
+<GuideScreenshot src="/img/guide/macos/ro/history.png" alt="În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat." steps={[{"text": "În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat.", "x": 42, "y": 11}]} />

@@ -42,6 +42,8 @@ Lasă cititorul conectat în timpul semnării și obținerii mărcii temporale. 
 
 ## Găsește, previzualizează și partajează rezultatul
 
+În **Semnează**, găsești fișierele finalizate la **Documente semnate**. Aici și în **Documente**, apasă **Semnături** lângă un fișier semnat pentru a vedea detaliile semnăturilor. Apasă **Previzualizare** pentru a vedea conținutul fișierului.
+
 Ediția macOS independentă scrie de obicei un fișier nou lângă sursă, cu sufix de semnare, fără a suprascrie originalul. Ediția App Store folosește stocarea permisă și acțiunile explicite de export/partajare. Păstrează XML-ul detașat împreună cu originalul.
 
 În versiunea 0.2.13 din Mac App Store poți alege un dosar în **Configurări → General → Documente** pentru copiile automate ale documentelor semnate. Alege dosarul în dialogul sistemului pentru a acorda acces.

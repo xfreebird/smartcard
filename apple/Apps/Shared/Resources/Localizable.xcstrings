@@ -7943,24 +7943,46 @@
         }
       }
     },
-    "saved_signed": {
+    "document_signatures": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved documents"
+            "value": "Signatures"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Documente salvate"
+            "value": "Semnături"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранённые документы"
+            "value": "Подписи"
+          }
+        }
+      }
+    },
+    "saved_signed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed documents"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documente semnate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписанные документы"
           }
         }
       }

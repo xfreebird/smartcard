@@ -11267,11 +11267,20 @@
     },
     {
       "platform": "apple",
+      "key": "document_signatures",
+      "translations": {
+        "en": "Signatures",
+        "ro": "Semnături",
+        "ru": "Подписи"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "saved_signed",
       "translations": {
-        "en": "Saved documents",
-        "ro": "Documente salvate",
-        "ru": "Сохранённые документы"
+        "en": "Signed documents",
+        "ro": "Documente semnate",
+        "ru": "Подписанные документы"
       }
     },
     {

@@ -7,6 +7,7 @@ struct MacDocumentActions: View {
     var protectionOperation: String?
     var saveAs: (() -> Void)?
     var decrypt: (() -> Void)?
+    var showSignatures: (() -> Void)?
     @State private var previewing = false
 
     var body: some View {
@@ -22,6 +23,18 @@ struct MacDocumentActions: View {
                 }
                 .buttonStyle(DocumentActionStyle(prominent: true))
                 .help(L10n.text(.document_preview))
+            }
+            if let showSignatures {
+                Button(action: showSignatures) {
+                    ViewThatFits(in: .horizontal) {
+                        Label(L10n.text(.document_signatures), systemImage: "signature").fixedSize()
+                        Image(systemName: "signature")
+                    }
+                }
+                .buttonStyle(DocumentActionStyle())
+                .help(L10n.text(.document_signatures))
+                .accessibilityLabel(L10n.text(.document_signatures))
+                .accessibilityIdentifier("document.signatures")
             }
             if let saveAs {
                 Button(action: saveAs) { Label(L10n.text(.store_save_as), systemImage: "square.and.arrow.down") }
@@ -68,11 +81,20 @@ private struct DocumentActionStyle: ButtonStyle {
 }
 
 struct MacDocumentEntry: View {
+    @Environment(AppModel.self) private var model
     let url: URL
     var date: Date?
     var protectionOperation: String?
     var saveAs: (() -> Void)?
+    // In Documents the filename already opens the inspector. Sign keeps its Finder action.
+    var showSignatures: (() -> Void)?
     let open: () -> Void
+
+    private var signatureAction: (() -> Void)? {
+        // Ordinary demo outputs have no signatures. The UI fixtures supply sample reports.
+        guard protectionOperation == nil, !model.demoMode || model.isScreenshotCapture else { return nil }
+        return showSignatures ?? open
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -102,7 +124,8 @@ struct MacDocumentEntry: View {
             .buttonStyle(.plain)
             .help(L10n.text(date == nil ? .ui_show_in_finder : .saved_details))
             .accessibilityIdentifier(date == nil ? "sign.revealResult" : "documents.openDetails")
-            MacDocumentActions(url: url, protectionOperation: protectionOperation, saveAs: saveAs)
+            MacDocumentActions(url: url, protectionOperation: protectionOperation, saveAs: saveAs,
+                               showSignatures: signatureAction)
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)

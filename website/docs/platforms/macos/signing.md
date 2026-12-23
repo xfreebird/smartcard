@@ -42,6 +42,8 @@ Leave the reader connected while the app signs and obtains a timestamp. Timestam
 
 ## Find, preview and share the completed output
 
+In **Sign**, find the completed files under **Signed documents**. Here and in **Documents**, click **Signatures** beside a signed file to see its signature details. Click **Preview** to view the file itself.
+
 Standalone macOS normally writes a new file beside the source, with a signed suffix, without overwriting the original. The App Store edition uses its permitted storage and explicit export/share actions. Keep a detached XML together with its original.
 
 In Mac App Store version 0.2.13, you can also choose a folder in **Settings → General → Documents** to automatically receive copies of signed documents. Choose the folder in the system dialog to grant access.

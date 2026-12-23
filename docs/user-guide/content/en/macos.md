@@ -59,6 +59,8 @@ Leave the reader connected while the app signs and obtains a timestamp. Timestam
 
 ## Find, preview and share the completed output
 
+In **Sign**, find the completed files under **Signed documents**. Here and in **Documents**, click **Signatures** beside a signed file to see its signature details. Click **Preview** to view the file itself.
+
 Standalone macOS normally writes a new file beside the source, with a signed suffix, without overwriting the original. The App Store edition uses its permitted storage and explicit export/share actions. Keep a detached XML together with its original.
 
 In Mac App Store version 0.2.13, you can also choose a folder in **Settings → General → Documents** to automatically receive copies of signed documents. Choose the folder in the system dialog to grant access.
@@ -113,7 +115,7 @@ A visible signature image or stamp is not proof of an electronic signature. If n
 
 ## Find a saved signed document
 
-Saved documents contains signed, encrypted and decrypted outputs. Select a signed file to view signature details. An encrypted file offers decryption; its ciphertext is not sent to signature verification. Decrypted files retain their output type and can be opened or exported.
+In **Documents → Signed documents**, you’ll find signed, encrypted and decrypted files. Click **Signatures** beside a signed file to see its signature details. Decrypt an encrypted file before checking its signatures. You can open or export the decrypted copy.
 
 Documents and operation History are separate collections. Entries refer to files; if a file has moved or disappeared, choose the file again from its new location for verification.
 
@@ -127,9 +129,9 @@ The details modal uses the same verification presentation as Verify. Inspecting 
 
 ## Clear operation history while keeping documents
 
-Choose the trash control, read the confirmation and confirm only if you want to remove the operation list. This does not delete signed files or the separate Saved documents collection. Return to Saved documents to continue using your saved output.
+In **History**, click the trash button and confirm to clear only the operation list. Your files remain in **Signed documents**.
 
-<GuideScreenshot src="/img/guide/macos/en/history.png" alt="Find the filename, outcome and date in History. Switch to Saved documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Saved documents to act on an output file.", "x": 42, "y": 11}]} />
+<GuideScreenshot src="/img/guide/macos/en/history.png" alt="Find the filename, outcome and date in History. Switch to Signed documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Signed documents to act on an output file.", "x": 42, "y": 11}]} />
 
 ## Use a service and manage bookmarks
 
@@ -286,9 +288,9 @@ In version 0.2.13, choose **Password** and select AES-128, AES-192 or AES-256. A
 
 <GuideScreenshot src="/img/guide/macos/en/protect-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
 
-Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Saved documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
+Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
 
-Saved documents includes signed, encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption does not create a digital signature; encrypted files must be decrypted before you can open or verify their contents.
+The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
 
 
 ## Decrypt a received file
@@ -307,9 +309,9 @@ For a password-encrypted file, obtain the password from the sender through a sep
 
 Open and check the saved output before relying on it. MoldSign-compatible encryption does not authenticate file contents: successful decryption alone does not prove integrity or the correct password.
 
-Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Saved documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
+Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
 
-Saved documents includes signed, encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption does not create a digital signature; encrypted files must be decrypted before you can open or verify their contents.
+The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
 
 
 ## Remove a local file

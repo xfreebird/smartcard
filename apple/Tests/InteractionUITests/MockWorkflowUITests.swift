@@ -115,7 +115,7 @@ final class MockWorkflowUITests: XCTestCase {
         openHistoryClear(in: app)
         XCTAssertTrue(confirm.waitForPresence(timeout: 5)); confirm.activateControl()
         XCTAssertTrue(app.staticTexts["No activity yet"].waitForPresence(timeout: 5))
-        app.descendants(matching: .any)["Saved documents"].firstMatch.activateControl()
+        app.descendants(matching: .any)["Signed documents"].firstMatch.activateControl()
         let saved = app.buttons.matching(identifier: "documents.openDetails")
         wait("saved library retained", in: app) { saved.count == 3 }
         XCTAssertFalse(app.staticTexts["No activity yet"].exists)

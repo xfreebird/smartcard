@@ -364,6 +364,7 @@ enum L10n {
         case batch_automatic
         case batch_remove
         case saved_title
+        case document_signatures
         case saved_signed
         case saved_history
         case saved_empty

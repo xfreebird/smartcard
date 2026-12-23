@@ -29,7 +29,7 @@ final class DocumentsUITests: XCTestCase {
         app.buttons["documents.confirmClear"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["No activity yet"].waitForPresence(timeout: 5), app.debugDescription)
         attach(app, "03-history-empty")
-        app.buttons["Saved documents"].tap()
+        app.buttons["Signed documents"].tap()
         XCTAssertTrue(entry.waitForPresence(timeout: 5))
         app.launch()
         app.buttons["Documents"].firstMatch.tap()
@@ -37,7 +37,7 @@ final class DocumentsUITests: XCTestCase {
         attach(app, "04-documents-after-relaunch")
         app.buttons["History"].tap()
         XCTAssertTrue(app.staticTexts["No activity yet"].waitForPresence(timeout: 5))
-        app.buttons["Saved documents"].tap()
+        app.buttons["Signed documents"].tap()
         let xml = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "documents.openDetails", "detached-signature.xml")).firstMatch
         XCTAssertTrue(xml.exists)
         xml.tap()
