@@ -27,6 +27,7 @@ public class CliCardCommandTests
             Assert.Contains("Holder:  ION POPESCU", output);
             Assert.Contains("Subject: CN=ION POPESCU", output);
             Assert.Contains($"SHA-1:   {Convert.ToHexString(SHA1.HashData(s_certificate))}", output);
+            Assert.Contains($"SHA-256: {Convert.ToHexString(SHA256.HashData(s_certificate))}", output);
             Assert.Matches(@"Valid:   \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}", output);
             Assert.Contains($"Saved:   {path}", output);
             Assert.Equal(s_certificate, File.ReadAllBytes(path));
@@ -196,6 +197,89 @@ public class CliCardCommandTests
         public ICardTransport Connect(string? readerName) => this;
         public byte[] Transmit(byte[] apdu) { Commands.Add(apdu); return [0x6A, 0x82]; }
         public void Dispose() { }
+    }
+
+    [Fact]
+    public void Card_exports_original_portrait_and_displays_dates_only_after_integrity_check()
+    {
+        using var files = new SigningCoreTests.TestFiles();
+        using var signer = new TestCard("CN=Synthetic signer");
+        var dg1 = IdentityFixtures.Dg1();
+        var dg2 = IdentityFixtures.Photo();
+        var sod = IdentityFixtures.Sign(signer, [(1, dg1), (2, dg2)]);
+        var path = Path.Combine(files.DirectoryPath, "portrait.jpg");
+        const string input = "d23145890\n12 08 1974\n15 04 2012\n";
+        foreach (var changed in new[] { true, false })
+        {
+            var photo = (byte[])dg2.Clone();
+            if (changed) photo[^3] ^= 1;
+            var card = new SimulatedTravelDocument("D23145890", "740812", "120415",
+                new Dictionary<byte, byte[]> { [1] = dg1, [2] = photo, [29] = sod });
+            var (code, output, error) = Run(["card", "--mrz-stdin", "--photo-out", path, "--reader", "Fixture"],
+                new TravelReader(card), input);
+            Assert.DoesNotContain((byte)0x20, card.Instructions);
+            Assert.Single(card.Instructions, (byte)0x82);
+            Assert.Equal(1, card.Disposals);
+            if (changed)
+            {
+                Assert.Equal(1, code);
+                Assert.Empty(output);
+                Assert.Contains("integrity check failed", error);
+                Assert.False(File.Exists(path));
+            }
+            else
+            {
+                Assert.Equal(0, code);
+                Assert.Empty(error);
+                Assert.Contains("Document number: D23145890", output);
+                Assert.Contains("Date of birth: 12 08 1974", output);
+                Assert.Contains("Document expiry: 15 04 2012", output);
+                Assert.Equal(IdentityFixtures.Jpeg, File.ReadAllBytes(path));
+            }
+        }
+    }
+
+    private sealed class TravelReader(ICardTransport card) : ICardAccess
+    {
+        public IReadOnlyList<SmartCardReaderInfo> ListReaders() => throw new InvalidOperationException();
+        public ICardTransport Connect(string? readerName) => throw new InvalidOperationException("unexpected signing session");
+        public ICardTransport ConnectIdentity(string? readerName)
+        {
+            Assert.Equal("Fixture", readerName);
+            return card;
+        }
+    }
+
+    [Fact]
+    public void Card_validates_private_input_before_contact_and_never_sends_a_signing_PIN()
+    {
+        const string number = "X12345678";
+        var device = new UnknownDevice();
+        var invalid = Run(["card", "--mrz-stdin"], device, $"{number}\n31 02 2000\n12 12 2032\n");
+        Assert.Equal(1, invalid.Code);
+        Assert.DoesNotContain(number, invalid.Out + invalid.Err);
+        Assert.Empty(device.Commands);
+        var valid = Run(["card", "--mrz-stdin"], device, $"{number}\n29 02 2000\n12 12 2032\n",
+            prompt: _ => throw new InvalidOperationException("unexpected PIN prompt"));
+        Assert.Equal(1, valid.Code);
+        Assert.Empty(valid.Out);
+        Assert.Contains("chip could not be read", valid.Err);
+        Assert.DoesNotContain(number, valid.Err);
+        Assert.DoesNotContain("2000", valid.Err);
+        Assert.Equal(0xA4, Assert.Single(device.Commands)[1]); // Only SELECT on this unsupported chip.
+    }
+
+    [Fact]
+    public void Card_preserves_existing_photo_before_asking_for_details()
+    {
+        using var files = new SigningCoreTests.TestFiles();
+        var path = files.Write("existing.jpg", [1, 2]);
+        var device = new UnknownDevice();
+        var run = Run(["card", "--photo-out", path], device, redirected: false,
+            prompt: _ => throw new InvalidOperationException("unexpected prompt"));
+        Assert.Equal(1, run.Code);
+        Assert.Empty(device.Commands);
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(path));
     }
 
     [Fact]

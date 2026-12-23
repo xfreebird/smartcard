@@ -7,7 +7,7 @@ namespace MoldSign.Core.Tests;
 public class CliCapabilitiesTests
 {
     [Fact]
-    public void Windows_capabilities_are_one_json_object_and_do_not_claim_document_parity()
+    public void Windows_capabilities_are_one_json_object_with_only_card_reader_signing()
     {
         var (code, output, error) = Run(["capabilities", "--json"]);
         Assert.Equal(0, code);
@@ -18,19 +18,21 @@ public class CliCapabilitiesTests
         Assert.True(root.GetProperty("ok").GetBoolean());
         var data = root.GetProperty("data");
         Assert.Equal("windows", data.GetProperty("platform").GetString());
-        Assert.Equal(new[] { "capabilities", "help", "readers", "cert", "sign-hex", "mcp", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" },
+        Assert.Equal(new[] { "capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" },
             data.GetProperty("commands").EnumerateArray().Select(v => v.GetString()));
-        Assert.Equal(new[] { "capabilities" },
+        Assert.Equal(new[] { "capabilities", "verify" },
             data.GetProperty("structuredOutputCommands").EnumerateArray().Select(v => v.GetString()));
-        Assert.False(data.GetProperty("documentSigning").GetProperty("available").GetBoolean());
-        Assert.False(data.GetProperty("verification").GetProperty("available").GetBoolean());
-        Assert.True(data.GetProperty("mcpServerAvailable").GetBoolean());
+        Assert.True(data.GetProperty("documentSigning").GetProperty("available").GetBoolean());
+        Assert.True(data.GetProperty("verification").GetProperty("available").GetBoolean());
+        Assert.False(data.GetProperty("mcpServerAvailable").GetBoolean());
         Assert.False(data.GetProperty("desktopApprovalBrokerAvailable").GetBoolean());
-        Assert.Equal(0, data.GetProperty("verification").GetProperty("formats").GetArrayLength());
+        Assert.Equal("card-reader", Assert.Single(data.GetProperty("signingMethods").EnumerateArray()).GetString());
+        Assert.False(data.GetProperty("cardDetails").GetProperty("requiresPIN").GetBoolean());
+        Assert.Equal(2, data.GetProperty("verification").GetProperty("formats").GetArrayLength());
     }
 
     [Theory]
-    [InlineData("verify")]
+    [InlineData("card")]
     [InlineData("sign")]
     [InlineData("sign-hex")]
     [InlineData("cert")]
@@ -51,6 +53,8 @@ public class CliCapabilitiesTests
     [InlineData("capabilities", "--json", "--reader", "private-reader")]
     [InlineData("capabilities", "--json", "--json")]
     [InlineData("--json")]
+    [InlineData("verify", "--json", "--reader", "private-reader")]
+    [InlineData("verify", "--json", "--json", "a.pdf")]
     public void Malformed_discovery_has_sanitized_structured_usage_error(params string[] args)
     {
         var (code, output, error) = Run(args);
@@ -66,7 +70,7 @@ public class CliCapabilitiesTests
         var (code, output, error) = Run(["--quiet", "capabilities"]);
         Assert.Equal(0, code);
         Assert.Empty(error);
-        Assert.Contains("Verification: unavailable", output);
+        Assert.Contains("Verification: PDF and XAdES", output);
     }
 
     private static (int Code, string Output, string Error) Run(string[] args)

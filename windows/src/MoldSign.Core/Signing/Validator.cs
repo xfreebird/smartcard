@@ -27,6 +27,8 @@ public sealed record VerificationReport
     public required string Name { get; init; }
     public required string Signer { get; init; }
     public bool ContentIntact { get; init; }
+    /// <summary>Unresolved detached XAdES file names. The caller decides which local files to supply.</summary>
+    public IReadOnlyList<string> MissingDetachedReferences { get; init; } = [];
     public bool SignatureValid { get; init; }
     public bool ChainTrusted { get; init; }
     public string SigningTime { get; init; } = "";
@@ -218,6 +220,7 @@ public static class Validator
                     _ => throw new FormatException("Unsupported XML signature algorithm"),
                 };
                 var intact = true;
+                var missing = new List<string>();
                 var references = XadesXml.Children(info, "Reference").ToArray();
                 var propertyReferenceCount = 0;
                 var dataReferenceCount = 0;
@@ -260,6 +263,7 @@ public static class Validator
                         var basename = path[(path.LastIndexOf('/') + 1)..];
                         if (!referencedFiles.TryGetValue(basename, out var bytes))
                         {
+                            missing.Add(basename);
                             intact = false;
                             dataReferenceCount++;
                             continue;
@@ -307,6 +311,7 @@ public static class Validator
                 reports.Add(new VerificationReport
                 {
                     Kind = "XAdES", Name = name, Signer = cert.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(cert),
+                    MissingDetachedReferences = missing,
                     ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(cert, new X509Certificate2Collection()),
                     SigningTime = XadesXml.Child(signedSignature, "SigningTime", XadesXml.Xades).InnerText,
                     TimestampTime = timestampTime, TimestampImprintValid = timestampValid,

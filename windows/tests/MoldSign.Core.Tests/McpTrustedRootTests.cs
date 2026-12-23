@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using MoldSign.Cli;
 
 namespace MoldSign.Core.Tests;
@@ -145,5 +148,71 @@ public sealed class McpTrustedRootTests : IDisposable
         Assert.Equal("PATH_DENIED", Code(() => root.Remove("kept.pdf")));
         Assert.Equal("PATH_DENIED", Code(() => root.AcquireLease(".lease")));
         Assert.True(File.Exists(Path.Combine(_directory.FullName, "kept.pdf")));
+    }
+
+    [Fact]
+    public void ExclusiveOutputCannotOverwriteAndRemovalCannotTraverse()
+    {
+        var directory = Directory.CreateTempSubdirectory("esemnbun-mcp-write-");
+        try
+        {
+            using var root = new McpTrustedRoot(directory.FullName);
+            root.WriteExclusive("output.pdf", [1, 2, 3]);
+            Assert.Throws<McpException>(() => root.WriteExclusive("output.pdf", [9]));
+            Assert.Equal(new byte[] { 1, 2, 3 }, root.Read("output.pdf", 8));
+            Assert.Throws<McpException>(() => root.Remove("../outside"));
+            root.Remove("output.pdf");
+            Assert.Throws<McpException>(() => root.Read("output.pdf", 8));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void WindowsJunctionCannotEscapeTheRootAndRootCannotBeRenamed()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = Directory.CreateTempSubdirectory("esemnbun-mcp-junction-");
+        var outside = Directory.CreateTempSubdirectory("esemnbun-mcp-outside-");
+        try
+        {
+            File.WriteAllText(Path.Combine(outside.FullName, "secret.pdf"), "%PDF-1.4");
+            var junction = Path.Combine(directory.FullName, "link");
+            var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add("/c"); start.ArgumentList.Add("mklink"); start.ArgumentList.Add("/J");
+            start.ArgumentList.Add(junction); start.ArgumentList.Add(outside.FullName);
+            using var process = Process.Start(start)!;
+            Assert.True(process.WaitForExit(5000)); Assert.Equal(0, process.ExitCode);
+            using (var root = new McpTrustedRoot(directory.FullName))
+            {
+                Assert.Throws<McpException>(() => root.Read("link/secret.pdf", 100));
+                Assert.ThrowsAny<IOException>(() => directory.MoveTo(directory.FullName + "-moved"));
+            }
+            Directory.Delete(junction);
+        }
+        finally { directory.Delete(recursive: true); outside.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void PrivateOutputRejectsBroadACLAndAcceptsOwnerOnlyACL()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var directory = Directory.CreateTempSubdirectory("esemnbun-mcp-acl-");
+        try
+        {
+            var owner = WindowsIdentity.GetCurrent().User!;
+            var security = new DirectorySecurity(); security.SetOwner(owner); security.SetAccessRuleProtection(true, false);
+            security.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+                FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            directory.SetAccessControl(security);
+            Assert.Throws<McpException>(() => new McpTrustedRoot(directory.FullName, privateDirectory: true));
+            security.PurgeAccessRules(new SecurityIdentifier(WellKnownSidType.WorldSid, null));
+            directory.SetAccessControl(security);
+            using var root = new McpTrustedRoot(directory.FullName, privateDirectory: true);
+            root.WriteExclusive("marker", [1]);
+            Assert.Equal(new byte[] { 1 }, root.Read("marker", 10));
+        }
+        finally { directory.Delete(recursive: true); }
     }
 }

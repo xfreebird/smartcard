@@ -7,7 +7,7 @@ internal sealed class UsageException(string message) : Exception(message);
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "probe", "help"];
+        ["readers", "cert", "card", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
@@ -18,6 +18,17 @@ internal sealed record CliOptions
     public bool PinStdin { get; init; }
     public string? Out { get; init; }
     public bool Enveloping { get; init; }
+    public bool MrzStdin { get; init; }
+    public string? PhotoOut { get; init; }
+    public string? Digest { get; init; }
+    public string? SigningCertificate { get; init; }
+    public string? Reason { get; init; }
+    public string? Stamp { get; init; }
+    public string? StampAt { get; init; }
+    public IReadOnlyList<string> StampAtPage { get; init; } = [];
+    public string? StampLanguage { get; init; }
+    public string? StampEmblem { get; init; }
+    public bool StampNoAppName { get; init; }
     /// <summary>Phase TOK: recognize USB tokens and stop at them before any APDU (also MSIGN_EXPERIMENTAL_TOKENS=1).</summary>
     public bool ExperimentalTokens { get; init; }
     /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
@@ -26,6 +37,9 @@ internal sealed record CliOptions
     public static CliOptions Parse(IReadOnlyList<string> args)
     {
         var positionals = new List<string>();
+        var values = new Dictionary<string, string>();
+        var overrides = new List<string>();
+        bool mrzStdin = false, noAppName = false;
         string? reader = null, output = null, diagnosticLog = null;
         bool quiet = false, pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
@@ -53,6 +67,23 @@ internal sealed record CliOptions
                 case "--pin-stdin":
                     pinStdin = true;
                     break;
+                case "--version" when args.Count == 1:
+                    return new CliOptions { Command = "version" };
+                case "--mrz-stdin" when inlineValue is null && !mrzStdin:
+                    mrzStdin = true;
+                    break;
+                case "--stamp-no-app-name" when inlineValue is null && !noAppName:
+                    noAppName = true;
+                    break;
+                case "--stamp-at-page":
+                    overrides.Add(inlineValue ?? Next(args, ref i, name));
+                    break;
+                case "--digest" or "--signing-certificate" or "--reason" or "--stamp" or "--stamp-at"
+                    or "--stamp-emblem" or "--stamp-language" or "--photo-out":
+                    var value = inlineValue ?? Next(args, ref i, name);
+                    if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(name, value))
+                        throw new UsageException($"{name} needs a single value");
+                    break;
                 case "--enveloping":
                     enveloping = true;
                     break;
@@ -72,7 +103,7 @@ internal sealed record CliOptions
                     throw new UsageException(
                         "the PIN is never accepted on the command line; use --pin-stdin or the MSIGN_PIN variable");
                 default:
-                    throw new UsageException($"unknown option '{arg}'");
+                    throw new UsageException($"unknown option '{name}'");
             }
         }
 
@@ -105,6 +136,17 @@ internal sealed record CliOptions
             PinStdin = pinStdin,
             Out = output,
             Enveloping = enveloping,
+            MrzStdin = mrzStdin,
+            PhotoOut = values.GetValueOrDefault("--photo-out"),
+            Digest = values.GetValueOrDefault("--digest")?.ToUpperInvariant(),
+            SigningCertificate = values.GetValueOrDefault("--signing-certificate"),
+            Reason = values.GetValueOrDefault("--reason"),
+            Stamp = values.GetValueOrDefault("--stamp"),
+            StampAt = values.GetValueOrDefault("--stamp-at"),
+            StampAtPage = overrides,
+            StampLanguage = values.GetValueOrDefault("--stamp-language"),
+            StampEmblem = values.GetValueOrDefault("--stamp-emblem"),
+            StampNoAppName = noAppName,
             ExperimentalTokens = experimentalTokens,
             DiagnosticLog = diagnosticLog,
         };
@@ -116,11 +158,10 @@ internal sealed record CliOptions
     {
         var (min, max) = Command switch
         {
-            "readers" or "cert" or "probe" or "help" => (0, 0),
+            "readers" or "cert" or "card" or "probe" or "help" or "version" => (0, 0),
             "sign" => (1, 2),
             "xades" => (3, 3),
             "verify" => (1, 2),
-            "server" => (0, 1),
             "sign-hex" or "cms-for-hash" => (1, 1),
             _ => (0, int.MaxValue),
         };
@@ -132,9 +173,17 @@ internal sealed record CliOptions
             throw new UsageException("--enveloping only applies to 'xades'");
         if (Command == "xades" && !XadesFormats.Contains(Arguments[0], StringComparer.Ordinal))
             throw new UsageException($"format must be one of {string.Join(", ", XadesFormats)}");
-        if (Command == "server" && Arguments.Count == 1 &&
-            (!int.TryParse(Arguments[0], out var port) || port is < 1 or > 65535))
-            throw new UsageException("port must be 1-65535");
+        if (Command != "card" && (PhotoOut != null || MrzStdin) || Command == "card" && PinStdin)
+            throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
+        if (SigningCertificate is not null &&
+            (Command is not ("sign" or "xades") || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
+            throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for sign or xades.");
+        if (Digest is not null && (Command != "xades" || Digest is not ("SHA-1" or "SHA-256")))
+            throw new UsageException("Use --digest SHA-1 or SHA-256 with xades.");
+        if (Stamp == null && (StampAt != null || StampAtPage.Count != 0 || StampLanguage != null || StampEmblem != null || StampNoAppName))
+            throw new UsageException("The --stamp-… options need --stamp <pages>.");
+        if (Command != "sign" && (Stamp != null || Reason != null))
+            throw new UsageException("Use --stamp and --reason with sign.");
     }
 
     private static (string Name, string? Value) SplitOption(string arg)
@@ -145,7 +194,7 @@ internal sealed record CliOptions
 
     private static string Next(IReadOnlyList<string> args, ref int i, string name)
     {
-        if (i + 1 >= args.Count) throw new UsageException($"{name} needs a value");
+        if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new UsageException($"{name} needs a value");
         return args[++i];
     }
 }

@@ -8,6 +8,8 @@ internal interface ICardAccess
     IReadOnlyList<SmartCardReaderInfo> ListReaders();
 
     ICardTransport Connect(string? readerName);
+
+    ICardTransport ConnectIdentity(string? readerName) => Connect(readerName);
 }
 
 /// <summary>WinSCard on Windows; everywhere else card commands fail with exit code 5.</summary>
@@ -19,6 +21,12 @@ internal sealed class WinSCardAccess : ICardAccess
     {
         if (!OperatingSystem.IsWindows()) throw new CardException(CardErrorKind.NoReader, NotWindowsMessage);
         return WinSCardTransport.ListReadersWithCardPresence();
+    }
+
+    public ICardTransport ConnectIdentity(string? readerName)
+    {
+        if (!OperatingSystem.IsWindows()) throw new CardException(CardErrorKind.NoReader, NotWindowsMessage);
+        return WinSCardTransport.Connect(new WinSCardOptions { ReaderName = readerName, Exclusive = true, ResetOnConnect = true });
     }
 
     public ICardTransport Connect(string? readerName)

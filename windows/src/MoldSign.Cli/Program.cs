@@ -3,11 +3,11 @@ using MoldSign.Cli;
 
 if (OperatingSystem.IsWindows())
 {
-    // Console and redirected MCP frames carry Romanian diacritics (ă, î, ș, ț).
+    // Console and redirected streams carry Romanian diacritics (ă, î, ș, ț).
     try
     {
         Console.OutputEncoding = new UTF8Encoding(false);
-        if (args.Length > 0 && args[0] == "mcp") Console.InputEncoding = new UTF8Encoding(false, true);
+        Console.InputEncoding = new UTF8Encoding(false);
     }
     catch (IOException)
     {

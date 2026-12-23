@@ -14,6 +14,7 @@ internal sealed class CliHost
     /// <summary>Shows the prompt and reads a secret WITHOUT echo; null = cancelled.</summary>
     public required Func<string, string?> PromptHidden { get; init; }
     public required ICardAccess Cards { get; init; }
+    public TrustServices? Trust { get; init; }
 
     public static CliHost FromConsole() => new()
     {
