@@ -9,6 +9,15 @@ import Combine
 import CryptoTokenKit
 #endif
 
+#if os(macOS)
+private extension DocumentCard {
+    init?(_ card: CardSlot?) {
+        guard let card, card.problemText == nil, let der = card.certificate?.der, !der.isEmpty else { return nil }
+        self.init(reader: card.reader, generation: card.generation, certificateDER: der)
+    }
+}
+#endif
+
 /// App state shared by the macOS menu-bar app and the iOS app.
 /// UI state lives here on the main actor; card work runs detached through `SigningService` (one card op at a time).
 @MainActor @Observable
@@ -254,29 +263,14 @@ final class AppModel {
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
         guard canChangeSigningMethod, signingSource != source else { return }
-        clearIdentityDocument()
         signingSource = source
+        discardStaleIdentityDocument()
         AppPreferencesStore.defaults.set(source.rawValue, forKey: "signingSource")
         lastError = nil
         phoneSigner.setWanted(usesPhone)
     }
 
     // MARK: - Identity document (local reader, current insertion only)
-
-    /// The same reader name can represent many different cards. A reinserted card starts over,
-    /// even if its signing certificate is identical to the one from the previous insertion.
-    private struct DocumentCard: Equatable {
-        let reader: String
-        let generation: Int
-        let certificateDER: Data
-
-        init?(_ card: CardSlot?) {
-            guard let card, card.problemText == nil, let der = card.certificate?.der, !der.isEmpty else { return nil }
-            reader = card.reader
-            generation = card.generation
-            certificateDER = der
-        }
-    }
 
     private var documentCard: DocumentCard?
     @ObservationIgnored private var accessVault: any PinStoring = PinVault.documentAccess
@@ -286,21 +280,22 @@ final class AppModel {
     @ObservationIgnored private var identitySessionEvents: AnyCancellable?
     var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil }
 
-    private func isCurrentDocumentCard(_ binding: DocumentCard) -> Bool {
-        !demoMode && !usesPhone && DocumentCard(selectedCard) == binding && cards.contains { DocumentCard($0) == binding }
+    private func documentPreview(for binding: DocumentCard) -> DocumentCard.Preview {
+        binding.preview(selected: DocumentCard(selectedCard), inserted: cards.compactMap { DocumentCard($0) },
+                        demoMode: demoMode, usesPhone: usesPhone)
     }
 
     private func discardStaleIdentityDocument() {
-        if let documentCard, !isCurrentDocumentCard(documentCard) { clearIdentityDocument() }
+        if let documentCard, documentPreview(for: documentCard) == .discard { clearIdentityDocument() }
     }
 
     func identityDocument(for card: CardSlot) -> IdentityDocument? {
-        guard let documentCard, DocumentCard(card) == documentCard, isCurrentDocumentCard(documentCard) else { return nil }
+        guard let documentCard, DocumentCard(card) == documentCard, documentPreview(for: documentCard) == .visible else { return nil }
         return identityResult
     }
 
     func canReadIdentityDocument(for card: CardSlot) -> Bool {
-        guard let binding = DocumentCard(card), isCurrentDocumentCard(binding), status.canSign else { return false }
+        guard let binding = DocumentCard(card), documentPreview(for: binding) == .visible, status.canSign else { return false }
         return canChangeSigningMethod && pinRequest == nil && !stampDecision.isPending && readingCount == 0
     }
 
@@ -401,7 +396,7 @@ final class AppModel {
             await worker.result
         } onCancel: { worker.cancel() }
         try Task.checkCancellation()
-        guard !worker.isCancelled, documentCard == binding, isCurrentDocumentCard(binding) else { throw CancellationError() }
+        guard !worker.isCancelled, documentCard == binding, documentPreview(for: binding) == .visible else { throw CancellationError() }
         identityResult = try result.get()
     }
 

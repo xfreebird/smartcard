@@ -22436,15 +22436,6 @@
     },
     {
       "platform": "apple",
-      "key": "identity_access_saved",
-      "translations": {
-        "ro": "Date de acces salvate",
-        "en": "Access details saved",
-        "ru": "Данные доступа сохранены"
-      }
-    },
-    {
-      "platform": "apple",
       "key": "identity_access_heading",
       "translations": {
         "ro": "Acces la datele cardului",
@@ -22468,15 +22459,6 @@
         "ro": "Folosește Touch ID sau parola Mac-ului pentru a citi cardul. Nu mai trebuie să fotografiezi sau să introduci datele.",
         "en": "Use Touch ID or your Mac password to read this card. You can leave it in the reader.",
         "ru": "Используйте Touch ID или пароль Mac для чтения карты. Оставьте её в считывателе."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "identity_access_explain",
-      "translations": {
-        "ro": "În Portchei se păstrează doar numărul documentului, data nașterii și data expirării.",
-        "en": "Keychain remembers the document number, date of birth and document expiry for this card.",
-        "ru": "В Связке ключей сохраняются номер документа, дата рождения и срок действия карты."
       }
     },
     {
@@ -22769,10 +22751,136 @@
     },
     {
       "platform": "apple",
+      "key": "identity_copy_value",
+      "translations": {
+        "ro": "Copiază câmpul „%@”",
+        "en": "Copy %@",
+        "ru": "Скопировать поле «%@»"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_copied",
+      "translations": {
+        "ro": "S-a copiat câmpul „%@”",
+        "en": "Copied %@",
+        "ru": "Скопировано поле «%@»"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_copy_error",
+      "translations": {
+        "ro": "Valoarea nu a putut fi copiată.",
+        "en": "Couldn’t copy this value.",
+        "ru": "Не удалось скопировать значение."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export",
+      "translations": {
+        "ro": "Exportă fotografia…",
+        "en": "Export photo…",
+        "ru": "Экспорт фото…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export_title",
+      "translations": {
+        "ro": "Exportă fotografia de pe card",
+        "en": "Export card photo",
+        "ru": "Экспорт фото с карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_photo_filename",
+      "translations": {
+        "ro": "Fotografie",
+        "en": "Card photo",
+        "ru": "Фотография"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_exported",
+      "translations": {
+        "ro": "Fotografie salvată",
+        "en": "Photo saved",
+        "ru": "Фото сохранено"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export_error",
+      "translations": {
+        "ro": "Fotografia nu a putut fi salvată. Alege altă locație.",
+        "en": "Couldn’t save the photo. Try another location.",
+        "ru": "Не удалось сохранить фото. Выберите другое место."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_photo_unavailable",
+      "translations": {
+        "ro": "Fotografie indisponibilă",
+        "en": "Photo unavailable",
+        "ru": "Фото недоступно"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_ready",
+      "translations": {
+        "ro": "Date de acces salvate în Portchei",
+        "en": "Access details saved in Keychain",
+        "ru": "Данные для доступа сохранены в Связке ключей"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_summary",
+      "translations": {
+        "ro": "Numărul documentului, data nașterii și data expirării.",
+        "en": "Document number, date of birth and document expiry.",
+        "ru": "Номер документа, дата рождения и срок действия."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_offer",
+      "translations": {
+        "ro": "Citește cardul mai rapid data viitoare",
+        "en": "Skip entry next time",
+        "ru": "Без повторного ввода данных"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_access_option",
+      "translations": {
+        "ro": "Salvează în Portchei numărul documentului, data nașterii și data expirării.",
+        "en": "Save the document number, birth date and expiry in Keychain.",
+        "ru": "Сохраните номер документа, дату рождения и срок действия в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_export_privacy",
+      "translations": {
+        "ro": "Fotografia rămâne în memorie, dacă nu o exporți.",
+        "en": "The photo stays in memory unless you export it.",
+        "ru": "Фото хранится только в памяти, пока вы его не экспортируете."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_chip",
       "translations": {
         "ro": "Citite de pe cip",
-        "en": "Read from the chip",
+        "en": "Chip read successfully",
         "ru": "Считано с чипа"
       }
     },

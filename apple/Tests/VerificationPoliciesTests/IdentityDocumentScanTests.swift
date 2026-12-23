@@ -1,5 +1,7 @@
 #if os(macOS)
 import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import DesignSystem
 @testable import IdentityScan
@@ -313,6 +315,101 @@ final class IdentityAccessFieldsTests: XCTestCase {
             for secret in [original.documentNumber, original.birthDate, original.expiryDate, digest] {
                 XCTAssertFalse(text.contains(secret))
             }
+        }
+    }
+}
+
+final class IdentityPortraitExportTests: XCTestCase {
+    private let marker = "synthetic-source-tag"
+
+    /// Generate two contrasting bars in memory with deliberately identifiable source metadata.
+    private func jpeg(_ width: Int, _ height: Int, orientation: CGImagePropertyOrientation = .up) throws -> Data {
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+        bitmap.setFillColor(gray: 1, alpha: 1)
+        bitmap.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+        let data = NSMutableData()
+        let writer = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+        let metadata: [CFString: Any] = [
+            kCGImagePropertyOrientation: orientation.rawValue,
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFImageDescription: marker],
+        ]
+        CGImageDestinationAddImage(writer, try XCTUnwrap(bitmap.makeImage()), metadata as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(writer))
+        return data as Data
+    }
+
+    private func decodedPNG(_ input: Data) throws -> CGImage {
+        let png = try IdentityPortraitExport.png(from: input)
+        XCTAssertNil(png.range(of: Data(marker.utf8)))
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetType(source) as String?, UTType.png.identifier)
+        XCTAssertEqual(CGImageSourceGetCount(source), 1)
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary))
+        XCTAssertEqual(CGImageSourceGetStatusAtIndex(source, 0), .statusComplete)
+        var offset = 8
+        while offset + 12 <= png.count {
+            let size = png.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self).bigEndian }
+            let name = String(decoding: png[(offset + 4)..<(offset + 8)], as: UTF8.self)
+            XCTAssertTrue(["IHDR", "PLTE", "IDAT", "IEND"].contains(name), "unexpected PNG chunk \(name)")
+            offset += Int(size) + 12
+        }
+        XCTAssertEqual(offset, png.count)
+        return image
+    }
+
+    func testFullResolutionPixelsAndNoSourceMetadata() throws {
+        let source = try jpeg(1024, 593)
+        XCTAssertNotNil(source.range(of: Data(marker.utf8)))
+        let image = try decodedPNG(source)
+        XCTAssertEqual(image.width, 1024)
+        XCTAssertEqual(image.height, 593)
+        try checkBars(image, vertical: true)
+    }
+
+    func testOrientationIsAppliedToPixelsWithoutStoringAnOrientationTag() throws {
+        let cases: [(CGImagePropertyOrientation, Bool, Bool)] = [
+            (.up, true, false), (.upMirrored, true, true), (.down, true, true), (.downMirrored, true, false),
+            (.right, false, false), (.rightMirrored, false, true), (.left, false, true), (.leftMirrored, false, false)
+        ]
+        for (orientation, vertical, reversed) in cases {
+            let image = try decodedPNG(jpeg(1024, 593, orientation: orientation))
+            XCTAssertEqual(image.width, vertical ? 1024 : 593)
+            XCTAssertEqual(image.height, vertical ? 593 : 1024)
+            try checkBars(image, vertical: vertical, reversed: reversed)
+        }
+    }
+
+    private func checkBars(_ image: CGImage, vertical: Bool, reversed: Bool = false) throws {
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+        bitmap.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        let stride = bitmap.bytesPerRow
+        let first = pixels[stride * (image.height / 4) + image.width / 4]
+        let x = vertical ? 3 * image.width / 4 : image.width / 4
+        let y = vertical ? image.height / 4 : 3 * image.height / 4
+        let second = pixels[stride * y + x]
+        XCTAssertLessThan(reversed ? second : first, 10)
+        XCTAssertGreaterThan(reversed ? first : second, 245)
+    }
+
+    func testJPEG2000Portrait() throws {
+        // The 2x2 synthetic grayscale codestream from the core's IdentityDocumentTests.
+        let source = try XCTUnwrap(Data(base64Encoded: """
+            AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAAgAAAAIAAQcHAAAAAAAPY29scgEAAAAAABEAAACJanAyY/9P/1EAKQAAAAAAAgAAAAIAAAAAAAAAAAAAAAIAAAACAAAAAAAAAAAAAQcBAf9SAAwAAAABAAAEBAAB/1wABEBA/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAAAFwAB/5PfgDAHgVdZN6f/2Q==
+            """))
+        let image = try decodedPNG(source)
+        XCTAssertEqual(image.width, 2)
+        XCTAssertEqual(image.height, 2)
+    }
+
+    func testRejectsEmptyTruncatedUnexpectedAndOversizedInputs() throws {
+        let jpeg = try jpeg(64, 64)
+        let png = try IdentityPortraitExport.png(from: jpeg)
+        for invalid in [Data(), Data(jpeg.prefix(jpeg.count / 2)), png, jpeg + Data(repeating: 0, count: 2 * 1024 * 1024),
+                        try self.jpeg(4097, 10), try self.jpeg(10, 4097), try self.jpeg(3200, 2501)] {
+            XCTAssertThrowsError(try IdentityPortraitExport.png(from: invalid))
         }
     }
 }

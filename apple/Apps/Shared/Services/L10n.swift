@@ -727,11 +727,9 @@ enum L10n {
         case identity_remember
         case identity_access_save
         case identity_access_forget
-        case identity_access_saved
         case identity_access_heading
         case identity_access_unlock
         case identity_access_intro
-        case identity_access_explain
         case identity_access_error
         case identity_access_delete_failed
         case identity_access_invalid
@@ -764,6 +762,20 @@ enum L10n {
         case identity_missing_data
         case identity_integrity
         case identity_clear
+        case identity_copy_value
+        case identity_copied
+        case identity_copy_error
+        case identity_export
+        case identity_export_title
+        case identity_photo_filename
+        case identity_exported
+        case identity_export_error
+        case identity_photo_unavailable
+        case identity_access_ready
+        case identity_access_summary
+        case identity_access_offer
+        case identity_access_option
+        case identity_export_privacy
         case identity_chip
         case identity_name
         case identity_personal

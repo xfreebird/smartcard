@@ -185,11 +185,18 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 
 On macOS the signing PIN and optional document access fields use separate Keychain services keyed by
 the same certificate account. The latter contains the verified document number, birth and expiry dates
-and a SHA-256 binding to the signing certificate. The portrait stays in memory. A separate device-only
+and a SHA-256 binding to the signing certificate. A separate device-only
 Keychain index contains just the account identifiers so disconnected cards can be listed without prompting.
 Debug builds use separate development services and need a provisioned app identity for real Keychain tests.
 Saving a PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal blocks
 reuse of that saved PIN until it is deleted or replaced.
+
+The Mac preview stays in memory for a single reader, insertion generation and certificate. Selecting
+Phone hides it while the reader monitor continues to check the binding. Changing cards, removing the card,
+clearing the preview, locking the Mac or putting it to sleep discards the result. An explicit copy writes
+one displayed value to the current Mac’s pasteboard. Only Export photo writes a portrait. The app decodes
+the full chip image after the user chooses a destination, rechecks the binding and saves a PNG without
+source metadata. Clearing the preview leaves exported files and the clipboard alone.
 
 ### 3.6 Bridge (MoldSign Server protocol)
 

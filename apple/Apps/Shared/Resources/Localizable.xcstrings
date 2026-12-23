@@ -15929,28 +15929,6 @@
         }
       }
     },
-    "identity_access_saved": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date de acces salvate"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Access details saved"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Данные доступа сохранены"
-          }
-        }
-      }
-    },
     "identity_access_heading": {
       "localizations": {
         "ro": {
@@ -16013,28 +15991,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Используйте Touch ID или пароль Mac для чтения карты. Оставьте её в считывателе."
-          }
-        }
-      }
-    },
-    "identity_access_explain": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "În Portchei se păstrează doar numărul documentului, data nașterii și data expirării."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keychain remembers the document number, date of birth and document expiry for this card."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В Связке ключей сохраняются номер документа, дата рождения и срок действия карты."
           }
         }
       }
@@ -16743,6 +16699,314 @@
         }
       }
     },
+    "identity_copy_value": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiază câmpul „%@”"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать поле «%@»"
+          }
+        }
+      }
+    },
+    "identity_copied": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S-a copiat câmpul „%@”"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировано поле «%@»"
+          }
+        }
+      }
+    },
+    "identity_copy_error": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valoarea nu a putut fi copiată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t copy this value."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось скопировать значение."
+          }
+        }
+      }
+    },
+    "identity_export": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportă fotografia…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export photo…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт фото…"
+          }
+        }
+      }
+    },
+    "identity_export_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportă fotografia de pe card"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export card photo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт фото с карты"
+          }
+        }
+      }
+    },
+    "identity_photo_filename": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card photo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фотография"
+          }
+        }
+      }
+    },
+    "identity_exported": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie salvată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото сохранено"
+          }
+        }
+      }
+    },
+    "identity_export_error": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografia nu a putut fi salvată. Alege altă locație."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the photo. Try another location."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить фото. Выберите другое место."
+          }
+        }
+      }
+    },
+    "identity_photo_unavailable": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie indisponibilă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото недоступно"
+          }
+        }
+      }
+    },
+    "identity_access_ready": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date de acces salvate în Portchei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access details saved in Keychain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные для доступа сохранены в Связке ключей"
+          }
+        }
+      }
+    },
+    "identity_access_summary": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numărul documentului, data nașterii și data expirării."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document number, date of birth and document expiry."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Номер документа, дата рождения и срок действия."
+          }
+        }
+      }
+    },
+    "identity_access_offer": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește cardul mai rapid data viitoare"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip entry next time"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без повторного ввода данных"
+          }
+        }
+      }
+    },
+    "identity_access_option": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează în Portchei numărul documentului, data nașterii și data expirării."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the document number, birth date and expiry in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраните номер документа, дату рождения и срок действия в Связке ключей."
+          }
+        }
+      }
+    },
+    "identity_export_privacy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografia rămâne în memorie, dacă nu o exporți."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo stays in memory unless you export it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото хранится только в памяти, пока вы его не экспортируете."
+          }
+        }
+      }
+    },
     "identity_chip": {
       "localizations": {
         "ro": {
@@ -16754,7 +17018,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read from the chip"
+            "value": "Chip read successfully"
           }
         },
         "ru": {

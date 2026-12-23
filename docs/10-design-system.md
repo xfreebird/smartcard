@@ -139,8 +139,12 @@ its matching field. Only the explicit Read card action accesses the travel docum
 fields available for correction. After a successful read, the sheet shows the portrait and available document
 details until Done. The ⓘ button reopens these details and offers a clear action. The face, including the menu
 bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
-The signing certificate expiry is shown separately in details.
-The preview stays in memory for that insertion and certificate. A card change, removal, screen lock or sleep clears it.
+The green status in the header confirms that the app read the chip. The signing certificate expiry has
+its own labelled row below the document fields. Each row offers a copy action with a brief checkmark and
+a spoken confirmation of the field name. Export photo below the portrait opens the Mac save dialog for a
+full-resolution PNG. A separate Keychain section lists the three access fields and offers Save or Forget.
+Switching to Phone hides the preview. Switching back to the reader restores it for the same uninterrupted
+insertion and certificate. A card change, removal, screen lock or sleep clears it.
 The document number, birth date and document expiry can be saved after a successful read. This is opt-in.
 On a later insertion, ⓘ offers Read card with owner authentication. It never reads the portrait on insertion alone.
 The front of the card shows the verified document expiry only while the corresponding preview is available.

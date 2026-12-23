@@ -1,3 +1,5 @@
+import Foundation
+
 /// Keep the user's chosen reader while the operating system temporarily reports no card in it.
 /// The UI can use the first available card as a fallback until the preferred reader returns.
 enum ReaderSelectionPolicy {
@@ -12,6 +14,20 @@ enum ReaderSelectionPolicy {
 }
 
 #if os(macOS)
+/// A preview belongs to one uninterrupted insertion, even when the same certificate returns.
+struct DocumentCard: Equatable {
+    let reader: String
+    let generation: Int
+    let certificateDER: Data
+
+    enum Preview { case visible, hidden, discard }
+
+    func preview(selected: DocumentCard?, inserted: [DocumentCard], demoMode: Bool, usesPhone: Bool) -> Preview {
+        guard !demoMode, self == selected, inserted.contains(self) else { return .discard }
+        return usesPhone ? .hidden : .visible
+    }
+}
+
 /// Only a probing → valid pair inside the same PC/SC reset belongs to the original insertion.
 /// Removed, mute, unannounced replacement and missing readers always end the exemption.
 struct ReaderResetWindow {

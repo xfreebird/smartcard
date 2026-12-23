@@ -321,4 +321,78 @@ struct IdentityAccessFields: Codable, Equatable, Sendable, CustomStringConvertib
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: [:]) }
 }
+
+/// The source is the chip's portrait. Keep the same input limits as IDCardFace.thumbnail,
+/// but decode all pixels, baking orientation into a fresh sRGB bitmap.
+enum IdentityPortraitExport {
+    private enum Failure: Error { case invalidPortrait, encoding }
+
+    static func png(from data: Data) throws -> Data {
+        try Task.checkCancellation()
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard !data.isEmpty, data.count <= 2 * 1024 * 1024,
+              let source = CGImageSourceCreateWithData(data as CFData, options),
+              let type = CGImageSourceGetType(source) as String?, type == "public.jpeg" || type == "public.jpeg-2000",
+              CGImageSourceGetCount(source) == 1,
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? Int, (1...4096).contains(width),
+              let height = info[kCGImagePropertyPixelHeight] as? Int, (1...4096).contains(height),
+              width * height <= 8_000_000,
+              let orientation = CGImagePropertyOrientation(rawValue: info[kCGImagePropertyOrientation] as? UInt32 ?? 1),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+              image.width == width, image.height == height else { throw Failure.invalidPortrait }
+
+        try Task.checkCancellation()
+        let pixels = try orientedPixels(image, orientation: orientation)
+        let output = NSMutableData()
+        guard let writer = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil) else {
+            throw Failure.encoding
+        }
+        CGImageDestinationAddImage(writer, pixels, nil)
+        guard CGImageDestinationFinalize(writer) else { throw Failure.encoding }
+        try Task.checkCancellation()
+        return try withoutMetadata(output as Data)
+    }
+
+    private static func orientedPixels(_ image: CGImage, orientation: CGImagePropertyOrientation) throws -> CGImage {
+        let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(orientation)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: sideways ? image.height : image.width,
+                                      height: sideways ? image.width : image.height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw Failure.encoding }
+        context.interpolationQuality = .none
+        context.translateBy(x: CGFloat(context.width) / 2, y: CGFloat(context.height) / 2)
+        switch orientation {
+        case .left, .leftMirrored: context.rotate(by: .pi / 2)
+        case .right, .rightMirrored: context.rotate(by: -.pi / 2)
+        case .down, .downMirrored: context.rotate(by: .pi)
+        default: break
+        }
+        if [.upMirrored, .downMirrored, .leftMirrored, .rightMirrored].contains(orientation) {
+            context.scaleBy(x: -1, y: 1)
+        }
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        context.draw(image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        guard let result = context.makeImage() else { throw Failure.encoding }
+        return result
+    }
+
+    /// ImageIO can add an eXIf block even to a new bitmap. Keep only PNG critical chunks,
+    /// each including its original CRC. Only the bytes just encoded by ImageIO enter this pass.
+    private static func withoutMetadata(_ png: Data) throws -> Data {
+        var output = png.prefix(8)
+        var chunks = png.dropFirst(8)
+        while chunks.count >= 12 {
+            let count = chunks.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+            guard count <= chunks.count - 12 else { throw Failure.encoding }
+            let kind = String(decoding: chunks.dropFirst(4).prefix(4), as: UTF8.self)
+            if ["IHDR", "PLTE", "IDAT", "IEND"].contains(kind) { output.append(chunks.prefix(count + 12)) }
+            chunks = chunks.dropFirst(count + 12)
+            if kind == "IEND", chunks.isEmpty { return output }
+        }
+        throw Failure.encoding
+    }
+}
 #endif
