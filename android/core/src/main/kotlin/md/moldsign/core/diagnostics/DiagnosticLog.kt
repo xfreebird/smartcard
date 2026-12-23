@@ -165,6 +165,7 @@ class DiagnosticLog {
 
         /** The code of an error: its kind and, for a card, the status word. */
         fun codeFor(error: Throwable): String = when (error) {
+            is UnsupportedTokenException -> "card.unsupported-token"
             is CardError.NoReader -> "card.no-reader"
             is CardError.NoCard -> "card.no-card"
             is CardError.CardNotResponding -> "card.not-responding"
@@ -196,7 +197,10 @@ class DiagnosticLog {
                 when (value) {
                     is DiagnosticValue.Number -> out.append(value.value)
                     is DiagnosticValue.Flag -> out.append(if (value.value) "true" else "false")
-                    is DiagnosticValue.Bytes -> out.append('"').append(value.value.copyOf(minOf(64, value.value.size)).toHex()).append('"')
+                    is DiagnosticValue.Bytes -> {
+                        val bytes = if (key == "atr") TokenRecognizer.diagnosticAtr(value.value) else value.value
+                        out.append('"').append(bytes.copyOf(minOf(64, bytes.size)).toHex()).append('"')
+                    }
                     is DiagnosticValue.Code -> out.append('"').append(clean(value.value)).append('"')
                 }
             }

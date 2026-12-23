@@ -28,20 +28,43 @@ public class DiagnosticsTests
         private byte[]? _current;
         public List<byte[]> Commands { get; } = [];
         public int PowerCycles { get; private set; }
+        public bool RefuseAccess { get; init; }
+        public bool CancelOnTransmit { get; init; }
+        public bool Exclusive { get; private set; }
+        public int Releases { get; private set; }
 
         public string ReaderName => "Scripted reader";
 
         public byte[]? Atr => entry.TryGetProperty("atr", out var atr) && atr.GetString() is { Length: > 0 } text ? Hex.Decode(text) : null;
 
+        public void BeginExclusive(bool required)
+        {
+            Assert.True(required);
+            Assert.False(Exclusive);
+            if (RefuseAccess) throw new CardException(CardErrorKind.CardNotResponding, "Reader busy");
+            Exclusive = true;
+        }
+
+        public void EndExclusive()
+        {
+            Assert.True(Exclusive);
+            Exclusive = false;
+            Releases++;
+        }
+
         public bool PowerCycle()
         {
+            Assert.False(Exclusive);
+            Assert.Equal(1, Releases);
             PowerCycles++;
             return entry.TryGetProperty("powerCycle", out var value) && value.GetBoolean();
         }
 
         public byte[] Transmit(byte[] apdu)
         {
+            Assert.True(Exclusive);
             Commands.Add(apdu);
+            if (CancelOnTransmit) throw new OperationCanceledException();
             if (entry.TryGetProperty("answers", out var answers) && answers.TryGetProperty(Hex.Encode(apdu), out var exact))
             {
                 var text = exact.GetString() ?? "";
@@ -114,6 +137,27 @@ public class DiagnosticsTests
             var expected = entry.GetProperty("paths").EnumerateArray().Select(path => path.GetString() ?? "").ToList();
             Assert.Equal(expected, DeviceProbe.Paths(Hex.Decode(entry.GetProperty("data").GetString()!)).Select(path => Hex.Encode(path)).ToList());
         }
+    }
+
+    [Fact]
+    public void Failed_probe_acquisition_sends_no_commands_and_does_not_reset_the_card()
+    {
+        using var device = new ScriptedDevice(s_vectors.GetProperty("probes")[0]) { RefuseAccess = true };
+        Assert.Throws<CardException>(() => DeviceProbe.Run(device));
+        Assert.Empty(device.Commands);
+        Assert.Equal(0, device.Releases);
+        Assert.Equal(0, device.PowerCycles);
+    }
+
+    [Fact]
+    public void An_exception_during_a_probe_releases_the_transaction()
+    {
+        using var device = new ScriptedDevice(s_vectors.GetProperty("probes")[0]) { CancelOnTransmit = true };
+        Assert.ThrowsAny<OperationCanceledException>(() => DeviceProbe.Run(device));
+        Assert.Single(device.Commands);
+        Assert.False(device.Exclusive);
+        Assert.Equal(1, device.Releases);
+        Assert.Equal(0, device.PowerCycles);
     }
 
     [Fact]

@@ -51,6 +51,14 @@ object TokenRecognizer {
         if (atr == null || atr.isEmpty()) return null
         return patterns.firstOrNull { it.second.matches(atr) }?.first
     }
+
+    /** IDPrime can include a chip serial. Preserve other families' diagnostic bytes, including ePass COS. */
+    fun diagnosticAtr(atr: ByteArray): ByteArray {
+        val match = patterns.firstOrNull { (family, pattern) ->
+            family == TokenFamily.IDPRIME && pattern.matches(atr)
+        } ?: return atr
+        return ByteArray(atr.size) { (atr.u8(it) and match.second.mask.u8(it)).toByte() }
+    }
 }
 
 /**

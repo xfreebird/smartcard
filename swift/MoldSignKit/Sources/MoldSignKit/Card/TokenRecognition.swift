@@ -61,6 +61,12 @@ public enum TokenRecognizer {
         guard let atr, !atr.isEmpty else { return nil }
         return patterns.first { $0.pattern.matches(atr) }?.family
     }
+
+    /// The IDPrime ATR can include a chip serial. Preserve other families' diagnostic bytes, including ePass COS.
+    public static func diagnosticATR(atr: Data) -> Data {
+        guard let match = patterns.first(where: { $0.family == .idPrime && $0.pattern.matches(atr) }) else { return atr }
+        return Data(zip(atr, match.pattern.mask).map { $0.0 & $0.1 })
+    }
 }
 
 /// The experimental switch's shared rules: apps pass their setting, the CLI its flag or environment variable.

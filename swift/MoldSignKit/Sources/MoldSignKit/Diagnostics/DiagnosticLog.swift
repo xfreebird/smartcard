@@ -103,6 +103,7 @@ public final class DiagnosticLog: @unchecked Sendable {
     /// The code of an error: its kind and, for a card, the status word.
     public static func code(for error: Error) -> String {
         switch error {
+        case is UnsupportedTokenError: return "card.unsupported-token"
         case let card as CardError:
             switch card {
             case .noReader: return "card.no-reader"
@@ -142,10 +143,9 @@ public final class DiagnosticLog: @unchecked Sendable {
             switch value {
             case .int(let number): out += String(number)
             case .bool(let flag): out += flag ? "true" : "false"
-            case .hex(let data): out += "\"" + Data(data.prefix(64)).map { byte in
-                let text = String(byte, radix: 16, uppercase: true)
-                return text.count == 1 ? "0" + text : text
-            }.joined() + "\""
+            case .hex(let data):
+                let bytes = key == "atr" ? TokenRecognizer.diagnosticATR(atr: data) : data
+                out += "\"" + bytes.prefix(64).hexString + "\""
             case .code(let code): out += "\"" + clean(code) + "\""
             }
         }

@@ -41,7 +41,8 @@ public enum DeviceProbe {
             // SELECT by file identifier or by name, with or without the answer.
             guard bytes[2] == 0x00 || bytes[2] == 0x04, bytes[3] == 0x00 || bytes[3] == 0x0C else { return false }
             let length = Int(bytes[4])
-            return length >= 1 && (bytes.count == 5 + length || bytes.count == 6 + length)
+            guard bytes[2] == 0x00 ? length == 2 : (1...16).contains(length) else { return false }
+            return (bytes.count == 5 + length || bytes.count == 6 + length)
         case (0x00, 0xB0), (0x00, 0xC0), (0x00, 0xCA), (0x80, 0xCA):
             return bytes.count == 5
         default:
@@ -54,7 +55,7 @@ public enum DeviceProbe {
         var session = Session(transport: transport)
         let atr = transport.atr
         session.lines.append("eSemnBun device probe \(version)")
-        session.lines.append("atr " + (atr.map { hex($0) } ?? "-"))
+        session.lines.append("atr " + (atr.map { hex(TokenRecognizer.diagnosticATR(atr: $0)) } ?? "-"))
         let match = atr.flatMap { bytes in TokenRecognizer.patterns.first { $0.pattern.matches(bytes) } }
         session.lines.append("family " + (match?.family.rawValue ?? "-"))
         session.dataObjects()
@@ -71,6 +72,10 @@ public enum DeviceProbe {
         session.lines.append("# end")
         session.lines.append("commands \(session.sent)")
         session.lines.append("power-cycle " + (transport.powerCycle() ? "yes" : "no"))
+        DiagnosticLog.shared.record("device.probe", [
+            "family": .code(match?.family.rawValue ?? "unknown"), "result": .code(session.result),
+            "commands": .int(session.sent)
+        ])
         return session.lines.joined(separator: "\n") + "\n"
     }
 
@@ -130,7 +135,13 @@ public enum DeviceProbe {
             lines.append("# data objects")
             for object in DeviceProbe.dataObjects {
                 guard let answer = command([UInt8](Data(hex: object))) else { return }
-                if !answer.data.isEmpty { lines.append("= " + DeviceProbe.mask(Data(answer.data), .control)) }
+                guard !answer.data.isEmpty else { continue }
+                // Token information and production data can contain serials, even in untagged replies.
+                if object.hasSuffix("9F7F00") || object.hasSuffix("018600") {
+                    lines.append("= raw[\(answer.data.count)]*")
+                } else {
+                    lines.append("= " + DeviceProbe.mask(Data(answer.data), .control))
+                }
             }
         }
 

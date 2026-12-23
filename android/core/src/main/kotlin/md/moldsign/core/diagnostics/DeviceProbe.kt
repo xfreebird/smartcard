@@ -50,7 +50,9 @@ object DeviceProbe {
             if (apdu.u8(2) != 0x00 && apdu.u8(2) != 0x04) return false
             if (apdu.u8(3) != 0x00 && apdu.u8(3) != 0x0C) return false
             val length = apdu.u8(4)
-            return length >= 1 && (apdu.size == 5 + length || apdu.size == 6 + length)
+            val validLength = if (apdu.u8(2) == 0) length == 2 else length in 1..16
+            if (!validLength) return false
+            return (apdu.size == 5 + length || apdu.size == 6 + length)
         }
         if ((cla == 0x00 && (ins == 0xB0 || ins == 0xC0 || ins == 0xCA)) || (cla == 0x80 && ins == 0xCA)) return apdu.size == 5
         return false
@@ -62,7 +64,7 @@ object DeviceProbe {
         val atr = transport.answerToReset()?.takeIf { it.isNotEmpty() }
         val token = atr?.let { bytes -> TokenRecognizer.patterns.firstOrNull { it.second.matches(bytes) } }
         session.lines += "eSemnBun device probe $VERSION"
-        session.lines += "atr " + (atr?.toHex() ?: "-")
+        session.lines += "atr " + (atr?.let(TokenRecognizer::diagnosticAtr)?.toHex() ?: "-")
         session.lines += "family " + (token?.first?.id ?: "-")
         session.dataObjects()
         session.fileSystem()
@@ -81,6 +83,9 @@ object DeviceProbe {
         session.lines += "# end"
         session.lines += "commands ${session.sent}"
         session.lines += "power-cycle " + (if (transport.powerCycle()) "yes" else "no")
+        DiagnosticLog.shared.record("device.probe",
+            "family" to DiagnosticValue.code(token?.first?.id ?: "unknown"),
+            "result" to DiagnosticValue.code(session.result), "commands" to DiagnosticValue.int(session.sent))
         return session.lines.joinToString("\n") + "\n"
     }
 
@@ -138,7 +143,10 @@ object DeviceProbe {
             lines += "# data objects"
             for (item in dataObjects) {
                 val answer = command(item.decodeHex()) ?: return
-                if (answer.data.isNotEmpty()) lines += "= " + mask(answer.data, Mode.CONTROL)
+                if (answer.data.isEmpty()) continue
+                // Token information and production data can contain serials, even in untagged replies.
+                lines += if (item.endsWith("9F7F00") || item.endsWith("018600")) "= raw[${answer.data.size}]*"
+                    else "= " + mask(answer.data, Mode.CONTROL)
             }
         }
 

@@ -249,11 +249,20 @@ public sealed class WinSCardTransport : IResettableCardTransport
     /// five seconds, so the transaction covers mutual authentication only, never a wait for a person or the network.
     /// A refusal is not an error: the session goes on as it did before transactions were used.
     /// </summary>
-    public void BeginExclusive()
+    public void BeginExclusive() => BeginExclusive(required: false);
+
+    /// <summary>Probes need uninterrupted SELECT/READ sequences. A failed acquisition ends the probe before any APDU.</summary>
+    public void BeginExclusive(bool required)
     {
+        if (required)
+        {
+            ThrowIfDisposed();
+            // A nested caller cannot release the transaction already held by its caller.
+            if (_inTransaction) throw Map(SCARD_E_SHARING_VIOLATION, "SCardBeginTransaction");
+        }
         if (_card == 0 || _inTransaction || _shareMode != SCARD_SHARE_SHARED) return;
         var rv = SCardBeginTransaction(_card);
-        if (unchecked((uint)rv) == SCARD_W_RESET_CARD)
+        if (!required && unchecked((uint)rv) == SCARD_W_RESET_CARD)
         {
             // Another program reset the card since the connection: take the card again, once.
             if (SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_LEAVE_CARD, out var protocol) == SCARD_S_SUCCESS)
@@ -263,6 +272,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
             }
         }
         _inTransaction = rv == SCARD_S_SUCCESS;
+        if (required && !_inTransaction) throw Map(unchecked((uint)rv), "SCardBeginTransaction");
     }
 
     public void EndExclusive()

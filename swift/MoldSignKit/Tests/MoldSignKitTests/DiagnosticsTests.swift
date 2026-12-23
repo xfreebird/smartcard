@@ -219,6 +219,28 @@ final class DiagnosticsTests: XCTestCase {
     }
     #endif
 
+    func testProbeLogIncludesOutcomeWithoutCardBytes() throws {
+        let file = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let log = DiagnosticLog.shared
+        XCTAssertTrue(log.start(file: file, app: "tests", version: "1", platform: "test", language: "en"))
+        defer { log.stop() }
+        let device = ScriptedDevice(["atr": "3BFF1800008131804380318065B0A1B2C3D412021082900055",
+                                     "answers": ["00CA018600": "8406A1B2C3D455669000", "80CA018600": ""]])
+        _ = DeviceProbe.run(transport: device)
+        log.stop()
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let events = try text.split(separator: "\n").map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any])
+        }
+        let event = try XCTUnwrap(events.first { $0["e"] as? String == "device.probe" })
+        XCTAssertEqual(Set(event.keys), ["t", "e", "family", "result", "commands"])
+        XCTAssertEqual(event["family"] as? String, "idprime")
+        XCTAssertEqual(event["result"] as? String, "no-answer")
+        XCTAssertEqual(event["commands"] as? Int, 2)
+        XCTAssertFalse(text.contains("A1B2C3D4"))
+    }
+
     func testTheLogIsSilentUntilStartedAndGoneWhenDeleted() throws {
         let file = temporaryFile()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }

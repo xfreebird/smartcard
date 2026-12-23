@@ -26,5 +26,11 @@ public interface ICardTransport : IDisposable
     /// </summary>
     void BeginExclusive() { }
 
+    /// <summary>
+    /// With <paramref name="required"/>, shared transports must throw if they cannot isolate the commands.
+    /// Transports that already isolate their connection use the ordinary transaction hooks.
+    /// </summary>
+    void BeginExclusive(bool required) => BeginExclusive();
+
     void EndExclusive() { }
 }

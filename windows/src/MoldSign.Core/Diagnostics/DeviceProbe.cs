@@ -57,7 +57,8 @@ public static class DeviceProbe
             // SELECT by file identifier or by name, with or without the answer.
             if (apdu[2] is not (0x00 or 0x04) || apdu[3] is not (0x00 or 0x0C)) return false;
             int length = apdu[4];
-            return length >= 1 && (apdu.Length == 5 + length || apdu.Length == 6 + length);
+            if (apdu[2] == 0 ? length != 2 : length is < 1 or > 16) return false;
+            return (apdu.Length == 5 + length || apdu.Length == 6 + length);
         }
         if ((cla == 0x00 && ins is 0xB0 or 0xC0 or 0xCA) || (cla == 0x80 && ins == 0xCA)) return apdu.Length == 5;
         return false;
@@ -68,18 +69,27 @@ public static class DeviceProbe
     {
         ArgumentNullException.ThrowIfNull(transport);
         var session = new Session(transport);
-        var atr = transport.Atr is { Length: > 0 } bytes ? bytes : null;
-        var family = TokenRecognizer.Family(atr);
-        session.Lines.Add("eSemnBun device probe " + Version.ToString(CultureInfo.InvariantCulture));
-        session.Lines.Add("atr " + (atr is null ? "-" : Hex.Encode(atr)));
-        session.Lines.Add("family " + (family?.Id() ?? "-"));
-        session.ReadDataObjects();
-        session.ReadFileSystem();
-        session.SelectApplications();
-        session.Summarize(atr, family);
+        // Keep each READ bound to the file selected by this probe, then release before reconnecting.
+        TokenFamily? family;
+        transport.BeginExclusive(required: true);
+        try
+        {
+            var atr = transport.Atr is { Length: > 0 } bytes ? bytes : null;
+            family = TokenRecognizer.Family(atr);
+            session.Lines.Add("eSemnBun device probe " + Version.ToString(CultureInfo.InvariantCulture));
+            session.Lines.Add("atr " + (atr is null ? "-" : Hex.Encode(TokenRecognizer.DiagnosticAtr(atr))));
+            session.Lines.Add("family " + (family?.Id() ?? "-"));
+            session.ReadDataObjects();
+            session.ReadFileSystem();
+            session.SelectApplications();
+            session.Summarize(atr, family);
+        }
+        finally { transport.EndExclusive(); }
         session.Lines.Add("# end");
         session.Lines.Add("commands " + session.Sent.ToString(CultureInfo.InvariantCulture));
         session.Lines.Add("power-cycle " + (transport.PowerCycle() ? "yes" : "no"));
+        DiagnosticLog.Shared.Record("device.probe", ("family", DiagnosticValue.Code(family?.Id() ?? "unknown")),
+            ("result", DiagnosticValue.Code(session.Result)), ("commands", DiagnosticValue.Int(session.Sent)));
         return string.Join("\n", session.Lines) + "\n";
     }
 
@@ -93,6 +103,7 @@ public static class DeviceProbe
         private string? _stopReason;
         private bool Stopped => _stopReason is not null;
         private bool _incomplete;
+        public string Result => _stopReason ?? (_incomplete ? "incomplete" : "complete");
 
         // Summarize only previously observed statuses, never response data or reader-supplied names.
         public void Summarize(byte[]? atr, TokenFamily? family)
@@ -107,7 +118,7 @@ public static class DeviceProbe
             Lines.Add("atr-match " + match);
             Lines.Add("token-signing " + (family is null ? "not-tested" : "unsupported"));
             Lines.Add("applications " + (_applications.Count == 0 ? "-" : string.Join(",", _applications)));
-            Lines.Add("result " + (_stopReason ?? (_incomplete ? "incomplete" : "complete")));
+            Lines.Add("result " + Result);
         }
 
         /// <summary>One command and its answer. null when the probe has stopped.</summary>
@@ -163,7 +174,11 @@ public static class DeviceProbe
             foreach (var item in DataObjects)
             {
                 if (Command(Hex.Decode(item)) is not { } answer) return;
-                if (answer.Data.Length > 0) Lines.Add("= " + Mask(answer.Data, Mode.Control));
+                if (answer.Data.Length == 0) continue;
+                // Token information and production data can contain serials, even in untagged replies.
+                Lines.Add(item.EndsWith("9F7F00", StringComparison.Ordinal) || item.EndsWith("018600", StringComparison.Ordinal)
+                    ? "= raw[" + answer.Data.Length.ToString(CultureInfo.InvariantCulture) + "]*"
+                    : "= " + Mask(answer.Data, Mode.Control));
             }
         }
 

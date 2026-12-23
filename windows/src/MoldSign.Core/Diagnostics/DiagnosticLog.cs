@@ -215,6 +215,7 @@ public sealed class DiagnosticLog
                     break;
                 case DiagnosticValue.ValueKind.Bytes:
                     var bytes = value.Bytes ?? [];
+                    if (key == "atr") bytes = TokenRecognizer.DiagnosticAtr(bytes);
                     line.Append('"').Append(Hex.Encode(bytes.AsSpan(0, Math.Min(64, bytes.Length)))).Append('"');
                     break;
                 default:
