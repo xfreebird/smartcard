@@ -172,6 +172,9 @@ public struct PDFStampPlacement: Sendable, Equatable {
     public var y: Double
     public var width: Double
     public var height: Double
+    /// Interactive editors size the artwork by width. Explicit rectangles from callers
+    /// that supply both dimensions retain the exact dimensions they requested.
+    public var preservesArtworkAspectRatio = false
     public var otherPages: [Int] = []
     /// Nil: the reason the signing call was given.
     public var reason: PDFSignatureReason?
@@ -198,6 +201,21 @@ public struct PDFStampPlacement: Sendable, Equatable {
     }
     /// Where the stamp stands on `page`.
     public func place(on page: Int) -> PDFStampRect { pagePlaces[page] ?? place }
+    /// Resolve the shared or page-specific place in the rotated CropBox. A page-relative
+    /// height cannot be transferred between pages whose aspect ratios differ.
+    public func place(on page: Int, displayedSize: (width: Double, height: Double)) -> PDFStampRect {
+        var rect = place(on: page)
+        guard preservesArtworkAspectRatio, rect.fitsThePage,
+              displayedSize.width > 0, displayedSize.height > 0 else { return rect }
+        let height = PDFStampDocument.height(forWidth: rect.width, page: displayedSize)
+        guard height.isFinite, height > 0 else { return rect }
+        // Keep the selected width, even near an edge. Shrink only if the artwork
+        // would be taller than the entire page, then move it just far enough to fit.
+        if height > 1 { rect.width /= height }
+        rect.height = min(1, height)
+        return rect.moved(toX: rect.x, y: rect.y)
+    }
+
     /// The stamp of `page` put at `rect`. Every other page keeps its place.
     public func placing(_ rect: PDFStampRect, on page: Int) -> Self {
         var copy = self
@@ -296,6 +314,10 @@ enum StampPDF {
         let dict: PDFDict
         let box: [Double]
         let rotation: Int
+        var displayedSize: (width: Double, height: Double) {
+            let w = box[2] - box[0], h = box[3] - box[1]
+            return rotation % 180 == 0 ? (w, h) : (h, w)
+        }
     }
 
     static func pages(_ document: PDFStructure, catalog: PDFDict) throws -> [Page] {
@@ -498,7 +520,8 @@ enum StampPDF {
         var chunks = artworkChunks
         var kids: [Int] = []; var destination = ""
         for index in chosen {
-            let page = pages[index], place = placement.place(on: index)
+            let page = pages[index]
+            let place = placement.place(on: index, displayedSize: page.displayedSize)
             let widget = try update.allocate(), ap = try update.allocate()
             let isPrimary = page.number == primary.number
             if isPrimary { kids.append(widget) }

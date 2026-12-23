@@ -147,6 +147,28 @@ final class PDFCorpusTests: XCTestCase {
         }
     }
 
+    func testMixedPageStampKeepsItsProportionsAfterSigning() throws {
+        let url = VectorTests.repoRoot.appendingPathComponent("spec/pdf/corpus/manifest.json")
+        let files = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url)).files
+        let name = "pages-nested-rotated"
+        let fixture = try XCTUnwrap(files[name])
+        let original = try XCTUnwrap(Data(base64Encoded: fixture.pdfBase64))
+        var placement = PDFStampPlacement(allPages: true, language: .en)
+        placement.preservesArtworkAspectRatio = true
+        let signed = try sign(original, appearance: placement.bound(to: original))
+        try check(signed, original: original, name: name, expectation: fixture, field: fixture.field, signatures: 1)
+        let document = try PDFStructure(signed)
+        for page in try StampPDF.pages(document, catalog: document.catalog()) {
+            let annotations = try XCTUnwrap(document.resolve(page.dict["/Annots"])?.arrayValue)
+            let annotation = try XCTUnwrap(document.resolve(annotations.first)?.dictValue)
+            let rect = try XCTUnwrap(document.resolve(annotation["/Rect"])?.arrayValue).compactMap { $0.doubleValue }
+            guard rect.count == 4 else { return XCTFail("Missing stamp rectangle") }
+            let w = rect[2] - rect[0], h = rect[3] - rect[1]
+            XCTAssertEqual(page.rotation % 180 == 0 ? w / h : h / w, 2.5, accuracy: 0.00001)
+        }
+        try keep(signed, "mixed-page-layout.stamped.pdf")
+    }
+
     /// Local files that cannot be committed (documents of third parties): they must sign and keep their pages.
     func testExtraLocalFilesSign() throws {
         guard let extra = ProcessInfo.processInfo.environment["MSIGN_PDF_EXTRA"] else { throw XCTSkip("no MSIGN_PDF_EXTRA folder") }

@@ -129,6 +129,53 @@ final class PDFStampTests: XCTestCase {
         XCTAssertTrue(update.contains("/Matrix [0 1 -1 0 96 0]"))
     }
 
+    func testArtworkAspectUsesEachDisplayedPageAndFitsAtTheEdges() {
+        var placement = PDFStampPlacement(allPages: true, x: 0.1, y: 0.85, width: 0.4, height: 0.113)
+        let raw = placement.place
+        XCTAssertFalse(placement.preservesArtworkAspectRatio)
+        XCTAssertEqual(placement.place(on: 1, displayedSize: (842, 595)), raw)
+
+        placement.preservesArtworkAspectRatio = true
+        let portrait = placement.place(on: 0, displayedSize: (595, 842))
+        let landscape = placement.fitted(pageCount: 2).place(on: 1, displayedSize: (842, 595))
+        XCTAssertEqual([portrait.width, landscape.width], [0.4, 0.4])
+        XCTAssertEqual(portrait.height * 842, 95.2, accuracy: 1e-9)
+        XCTAssertEqual(landscape.height * 595, 134.72, accuracy: 1e-9)
+        XCTAssertEqual(portrait.y, raw.y)
+        XCTAssertEqual(landscape.y + landscape.height, 1, accuracy: 1e-9)
+        XCTAssertEqual(landscape.x, raw.x)
+        let banner = placement.place(on: 2, displayedSize: (4000, 400))
+        XCTAssertEqual(banner.width, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(banner.height, 1, accuracy: 1e-9)
+        XCTAssertEqual(banner.y, 0, accuracy: 1e-9)
+        XCTAssertEqual(placement.place, raw)
+    }
+
+    func testArtworkAspectMatchesWidgetStampAndLinkOnMixedPages() throws {
+        let source = TestPDF.build([
+            (1, "<< /Type /Pages /Kids [10 0 R 11 0 R 12 0 R 13 0 R] /Count 4 /MediaBox [0 0 700 900] >>"),
+            (10, "<< /Type /Page /Parent 1 0 R /MediaBox [0 0 600 800] >>"),
+            (11, "<< /Type /Page /Parent 1 0 R /MediaBox [0 0 800 600] >>"),
+            (12, "<< /Type /Page /Parent 1 0 R /CropBox [10 20 610 820] /Rotate 90 >>"),
+            (13, "<< /Type /Page /Parent 1 0 R /CropBox [10 20 610 820] /Rotate 270 >>"),
+            (20, "<< /Type /Catalog /Pages 1 0 R >>")
+        ], root: 20)
+        var placement = PDFStampPlacement(allPages: true, x: 0.1, y: 0.2, width: 0.4, height: 0.113)
+        placement.preservesArtworkAspectRatio = true
+        placement = placement.placing(.init(x: 0.5, y: 0.8, width: 0.25, height: 0.1), on: 3)
+        let update = text(try stamp(placement, source: source).chunks)
+        let widget = "60.00000 544.00000 300.00000 640.00000"
+        XCTAssertTrue(update.contains("/Subtype /Widget /Parent 22 0 R /P 10 0 R /Rect [\(widget)]"))
+        // Both landscape copies display at 320 × 128 points. The last page has its own 200 × 80 stamp.
+        for (page, rect) in [(11, "80.00000 352.00000 400.00000 480.00000"),
+                             (12, "130.00000 100.00000 258.00000 420.00000"),
+                             (13, "50.00000 220.00000 130.00000 420.00000")] {
+            XCTAssertTrue(update.contains("/Subtype /Stamp /P \(page) 0 R /Rect [\(rect)]"), "stamp on object \(page)")
+            XCTAssertTrue(update.contains("/Subtype /Link /P \(page) 0 R /Rect [\(rect)] /Border [0 0 0] /Dest [10 0 R /FitR \(widget)]"),
+                          "link on object \(page)")
+        }
+    }
+
     func testOnePageDoesNotTouchOtherPages() throws {
         let (field, chunks) = try stamp(.init(page: 1))
         XCTAssertTrue(field.contains("/V \(try PDFStructure(pdf).nextObjectNumber) 0 R"))

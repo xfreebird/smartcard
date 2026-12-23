@@ -275,6 +275,8 @@ struct PDFStampEditor: View {
                 guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
+                // Keep a width-based template for single pages, copies and batch reuse.
+                placement.preservesArtworkAspectRatio = true
                 placement = placement.bound(to: data)
                 document = pdf
             } catch { self.error = error.localizedDescription }
@@ -371,12 +373,6 @@ struct PDFStampEditor: View {
     }
     #endif
 
-    private var pageRatio: Double {
-        guard let page = document?.page(at: placement.page) else { return 0.707 }
-        let box = page.bounds(for: .cropBox)
-        return page.rotation % 180 == 0 ? box.width / box.height : box.height / box.width
-    }
-
     @ViewBuilder private var stampArtwork: some View {
         if let artwork {
             artwork.resizable().accessibilityHidden(true)
@@ -409,10 +405,11 @@ struct PDFStampEditor: View {
     private func preview(_ page: PDFPage, pageIndex: Int? = nil) -> some View {
         let box = page.bounds(for: .cropBox)
         let rotated = page.rotation % 180 != 0
-        let ratio = rotated ? box.height / box.width : box.width / box.height
+        let size = (width: Double(rotated ? box.height : box.width), height: Double(rotated ? box.width : box.height))
+        let ratio = size.width / size.height
         // The page this preview shows, and the stamp's place on it.
         let shown = pageIndex ?? placement.page
-        let place = editing.place(on: shown)
+        let place = placement.place(on: shown, displayedSize: size)
         return GeometryReader { proxy in
             let width = min(proxy.size.width, proxy.size.height * ratio)
             let height = width / ratio
@@ -430,7 +427,7 @@ struct PDFStampEditor: View {
                         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                             .onChanged { event in
                                 if let pageIndex { focus(pageIndex) }
-                                if moveStart == nil { moveStart = editing.place(on: shown) }
+                                if moveStart == nil { moveStart = place }
                                 guard let start = moveStart else { return }
                                 editing.set(start.moved(toX: start.x + event.translation.width / width,
                                                         y: start.y + event.translation.height / height), on: shown)
@@ -447,7 +444,7 @@ struct PDFStampEditor: View {
                             .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                                 .onChanged { event in
                                     if let pageIndex { focus(pageIndex) }
-                                    if resizeStart == nil { resizeStart = editing.place(on: shown) }
+                                    if resizeStart == nil { resizeStart = place }
                                     guard let start = resizeStart else { return }
                                     editing.set(start.resized(corner: corner, dx: event.translation.width / width,
                                                               dy: event.translation.height / height), on: shown)
@@ -457,7 +454,7 @@ struct PDFStampEditor: View {
                             .accessibilityAdjustableAction { direction in
                                 let amount = direction == .increment ? 0.02 : -0.02
                                 if let pageIndex { focus(pageIndex) }
-                                editing.set(editing.place(on: shown).resized(corner: corner, dx: right ? amount : -amount, dy: 0), on: shown)
+                                editing.set(place.resized(corner: corner, dx: right ? amount : -amount, dy: 0), on: shown)
                             }
                     }
 
@@ -468,8 +465,7 @@ struct PDFStampEditor: View {
             .onTapGesture(coordinateSpace: .local) { location in
                 guard enabled, resizeStart == nil else { return }
                 if let pageIndex { focus(pageIndex) }
-                let current = editing.place(on: shown)
-                editing.set(current.moved(toX: location.x / width - current.width / 2, y: location.y / height - current.height / 2), on: shown)
+                editing.set(place.moved(toX: location.x / width - place.width / 2, y: location.y / height - place.height / 2), on: shown)
             }
             .accessibilityLabel(moveHint)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

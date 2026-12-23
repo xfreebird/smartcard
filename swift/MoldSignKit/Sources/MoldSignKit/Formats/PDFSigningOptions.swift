@@ -7,10 +7,7 @@ public enum PDFStampDocument {
     public static func pageSizes(_ data: Data) -> [(width: Double, height: Double)]? {
         guard let document = try? PDFStructure(data), let catalog = try? document.catalog(),
               let pages = try? StampPDF.pages(document, catalog: catalog) else { return nil }
-        return pages.map { page in
-            let width = page.box[2] - page.box[0], height = page.box[3] - page.box[1]
-            return page.rotation % 180 == 0 ? (width, height) : (height, width)
-        }
+        return pages.map(\.displayedSize)
     }
 
     /// The stamp is drawn 240 units wide and 96 high: the height, as a fraction of the page, for `width`.
