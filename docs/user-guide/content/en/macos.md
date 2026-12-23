@@ -27,7 +27,7 @@ The certificate is read without a PIN. Wait for the holder and expiry before sta
 
 ## Choose the identity and inspect its certificate
 
-The card artwork uses certificate data and a neutral avatar, not a photograph read from your identity card. If the reader must be refreshed, use the top-right re-read control or the card context menu. Do not start another operation while one is in progress.
+Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Saved cards** to inspect another card without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
 
 <GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 25, "y": 42}, {"text": "Use the card carousel to choose the intended holder before signing."}]} />
 
@@ -147,13 +147,34 @@ Navigate to the service’s electronic-ID login/signing action. Read the request
 
 ## Set language, appearance and system discovery
 
-Open Settings. Demo mode is at the top. Choose the category for cards, saved cards and PINs, language or appearance.
+Open **Settings → General** for Demo mode, language and appearance. Turn off Demo mode before reading your own card.
 
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
 <GuideScreenshot src="/img/guide/macos/en/settings.png" alt="Choose the interface language." steps={[{"text": "Choose the interface language.", "x": 87, "y": 61}, {"text": "Choose an appearance.", "x": 88, "y": 69}, {"text": "Enable signed-document discovery for Siri and Spotlight if desired.", "x": 86, "y": 85}]} />
 
-<GuideScreenshot src="/img/guide/macos/en/saved-cards.png" alt="Settings lists saved cards even after the reader is disconnected. Forget card removes that identity and its saved PIN from this device." steps={[{"text": "Settings lists saved cards even after the reader is disconnected. Forget card removes that identity and its saved PIN from this device.", "x": 86, "y": 28}]} />
+### Read a card and save its photo
+
+A successful signature adds the card to **Settings → Saved cards**, even if you leave the PIN unsaved. To add a card without signing or to see its photo, connect a compatible reader. You won’t need the signing PIN.
+
+1. In **Saved cards**, click **Read card** at the top. Insert the card and select its reader if several are connected.
+2. Show the back to the camera, choose a photo of it or enter the document number, birth date and expiry date. Check all three values. You can save these fields separately for future chip reads.
+3. Put the same card back in the reader if you removed it. Click **Read card** and leave it in place. After checking the result, choose **Save photo and details** if you want a protected copy on this Mac.
+
+### Manage a saved card
+
+Expand a card under **On this Mac**. Check the card reference and expand **Signing certificate** to identify it. Opening this entry keeps your current signer selected.
+
+- In **Photo and details**, click **Unlock** to reopen a saved copy with Touch ID or your Mac password, even without the card. If only a reference appears, insert the same card so the app can identify it.
+- To save a **Signing PIN**, insert the matching card, click **Save PIN** and enter it twice. **Delete saved PIN** keeps the card and its other saved details. **Delete all PINs** appears when several PINs are saved.
+- **Delete saved copy** removes the portrait and document details. **Forget access details** removes the three values stored separately for chip reads.
+- **Forget card** removes the card and its saved data from this Mac. **Your signed documents stay where you saved them.**
+
+### Choose when to unlock again
+
+At the bottom of **Settings → Saved cards**, set **Keep details unlocked** to **Ask every time**, 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card’s first unlock. Reopening the copy doesn’t restart the timer. **Lock now** locks all saved copies. This setting never unlocks a signing PIN.
+
+<GuideScreenshot src="/img/guide/macos/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 86, "y": 28}]} />
 
 ## Use Shortcuts and Siri
 

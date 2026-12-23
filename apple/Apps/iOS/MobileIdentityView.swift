@@ -3,7 +3,19 @@ import MoldSignKit
 
 /// A reader shortcut refers to the selected slot, independently of the NFC viewer.
 enum MobileIdentitySource {
-    case settings, nfc, reader(CardSlot)
+    case settings, nfc, reader(CardSlot), saved(String), read(expected: String?)
+
+    var expected: String? {
+        if case .read(let expected) = self { return expected }
+        return nil
+    }
+
+    var fromRegistry: Bool {
+        switch self {
+        case .read, .saved: true
+        default: false
+        }
+    }
 }
 
 /// A separate, foreground-only viewer. A temporary inactive phase can be a system
@@ -48,6 +60,7 @@ struct MobileIdentityView: View {
 private struct IdentitySession: View {
     let source: MobileIdentitySource
     @Environment(MobileIdentityPreview.self) private var preview
+    @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State private var useNFC = true
     @State private var selectedReader: String?
@@ -120,7 +133,7 @@ private struct IdentitySession: View {
             Button(L10n.text(.ui_done)) { error = nil }
         } message: { text in Text(verbatim: text) }
         .toolbar {
-            if sourceCard == nil && !viewingList && (copy != nil || !accounts.isEmpty) {
+            if !source.fromRegistry && sourceCard == nil && !viewingList && (copy != nil || !accounts.isEmpty) {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
                         copy = nil
@@ -143,30 +156,47 @@ private struct IdentitySession: View {
             guard !started else { return }
             started = true
             useNFC = nfcAvailable && model.cards.isEmpty
-            if !model.identityOffline { accounts = vault.accounts() }
+            if !model.identityOffline {
+                preview.refresh(model.mobileIdentityIndex())
+                accounts = preview.accounts
+            }
             #if DEBUG && targetEnvironment(simulator)
             if let mode = model.identitySample { loadSample(mode) }
             #endif
             preview.refresh(accounts)
             switch source {
             case .settings: return
+            case .read(let expected):
+                if let expected, let slot = model.cards.first(where: { $0.certificate?.sha1Hex == expected }) {
+                    selectedReader = slot.reader
+                    useNFC = false
+                }
+                adding = true
+                return
+            case .saved(let account):
+                guard accounts.contains(account) else { error = L10n.text(.identity_preview_failed); return }
+                if preview.copy?.account == account { copy = preview.copy; fromSaved = true }
+                else { unlock(account) }
+                return
             case .nfc:
                 useNFC = nfcAvailable
                 let certificate = model.signingCertificate
-                copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber)
+                copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber,
+                                        certificate: certificate?.der)
             case .reader(let card):
                 useNFC = false
                 selectedReader = card.reader
                 guard model.selectedCard == card, model.cards.contains(card) else { adding = true; return }
-                copy = preview.matching(requiresHolder: true, holder: card.certificate?.subjectSerialNumber)
-                if copy == nil, accounts.isEmpty || (accounts.count == 1 && preview.copy != nil) {
-                    // No saved match. Go directly to the printed fields for this reader.
-                    adding = true
-                    return
-                }
+                copy = preview.matching(requiresHolder: true, holder: card.certificate?.subjectSerialNumber,
+                                        certificate: card.certificate?.der)
             }
-            if copy != nil { fromSaved = true }
-            else if preview.copy == nil, accounts.count == 1, let account = accounts.first {
+            if copy != nil { fromSaved = true; return }
+            let certificate = sourceCard?.certificate ?? model.signingCertificate
+            let candidates = preview.index.candidates(for: certificate?.der)
+            if candidates.isEmpty || (sourceCard != nil && candidates.count == 1 && candidates.first == preview.copy?.account) {
+                // No saved match. Go directly to the printed fields for this reader.
+                adding = true
+            } else if candidates.count == 1, let account = candidates.first, preview.copy?.account != account {
                 unlock(account)
             }
         }
@@ -175,6 +205,10 @@ private struct IdentitySession: View {
 
     @ViewBuilder private var entry: some View {
         VStack(spacing: 12) {
+            if let expected = source.expected, MobileIdentityVault.validAccount(expected) {
+                Label(L10n.text(.card_unlinked_copy_hint), systemImage: "link")
+                    .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
             if nfcAvailable {
                 Picker(L10n.text(.mobile_identity_how), selection: $useNFC) {
                     Text(L10n.text(.browser_nfc_method)).tag(true)
@@ -261,7 +295,11 @@ private struct IdentitySession: View {
         }
         if accounts.contains(account) {
             VStack(spacing: 4) {
-                Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
+                if source.expected == account {
+                    Label(L10n.text(.card_link_done), systemImage: "checkmark.circle.fill")
+                } else {
+                    Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
+                }
                 Text(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased())).monospacedDigit()
             }.font(.subheadline).foregroundStyle(.secondary)
         } else {
@@ -343,19 +381,23 @@ private struct IdentitySession: View {
                 if model.identitySample != nil {
                     result = try MobileIdentitySample.copy(0)
                 } else {
-                    result = try await model.readMobileIdentity(fields, reader: slot)
+                    result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
                 }
                 #else
-                result = try await model.readMobileIdentity(fields, reader: slot)
+                result = try await model.readMobileIdentity(fields, reader: slot, expected: source.expected)
                 #endif
                 try Task.checkCancellation()
-                copy = result
+                let display = result.usingSavedAccount(in: accounts, preferred: source.expected)
+                copy = display
                 fromSaved = false
-                if sourceCard != nil, !contactless, accounts.contains(result.account) {
-                    preview.show(result, accounts: accounts)
+                if accounts.contains(display.account) {
+                    if !model.identityOffline { preview.refresh(model.mobileIdentityIndex()) }
+                    preview.show(display, accounts: accounts)
                 }
             } catch is CancellationError {
                 return
+            } catch MobileIdentityVault.Failure.mismatch {
+                self.error = L10n.text(.card_link_failed)
             } catch {
                 try Task.checkCancellation()
                 let message = NFCIdentityReader.message(for: error)
@@ -378,9 +420,11 @@ private struct IdentitySession: View {
             if !model.identityOffline {
                 do {
                     try await Task.detached(priority: .userInitiated) { [vault] in
-                        try vault.save(result.document)
+                        try vault.save(result.document, certificateDER: result.certificateDER)
                     }.value
                 } catch MobileIdentityVault.Failure.alreadySaved { /* Keep the original. */ }
+                model.mobileCopiesChanged()
+                preview.refresh(model.mobileIdentityIndex())
             }
             try Task.checkCancellation()
             if !accounts.contains(account) { accounts.append(account) }
@@ -403,9 +447,17 @@ private struct IdentitySession: View {
             }
             try Task.checkCancellation()
             guard let result else { throw MobileIdentityVault.Failure.invalidCopy }
+            if !model.identityOffline {
+                guard vault.accounts().contains(account) else { throw CancellationError() }
+                model.registerMobileIdentity(result)
+                preview.refresh(model.mobileIdentityIndex())
+            }
             if let card = sourceCard {
                 guard model.selectedCard == card, model.cards.contains(card),
-                      let holder = card.certificate?.subjectSerialNumber, !holder.isEmpty,
+                      let certificate = card.certificate,
+                      preview.index.candidates(for: certificate.der).contains(result.account),
+                      result.certificateDER == nil || result.certificateDER == certificate.der,
+                      let holder = certificate.subjectSerialNumber, !holder.isEmpty,
                       result.document.personalNumber == holder else {
                     adding = true
                     error = L10n.text(.mobile_entry_mismatch)
@@ -425,9 +477,11 @@ private struct IdentitySession: View {
             return
         }
         error = nil
+        if !model.identityOffline { model.mobileCopiesChanged() }
         accounts.removeAll { $0 == account }
         preview.refresh(accounts)
         copy = nil
+        if source.fromRegistry { dismiss() }
         adding = sourceCard != nil
     }
 

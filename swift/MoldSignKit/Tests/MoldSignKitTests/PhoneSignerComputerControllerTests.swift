@@ -23,10 +23,13 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
     private final class MemoryStore: PhoneSignerPeerStoring, @unchecked Sendable {
         var peers: [PhoneSignerPeer] = []
         var broken = false
+        var refusesWrites = false
         private(set) var resets = 0
         private var key: PhoneSignerIdentityKey?
 
-        func save(_ peers: [PhoneSignerPeer]) { self.peers = peers }
+        func save(_ peers: [PhoneSignerPeer]) {
+            if !refusesWrites { self.peers = peers }
+        }
         func identity() -> PhoneSignerIdentityKey? {
             guard !broken else { return nil }
             if key == nil { key = PhoneSignerIdentityKey() }
@@ -316,6 +319,83 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
         XCTAssertEqual(store.peers.map(\.name), ["Tableta"])
         XCTAssertEqual(store.resets, 0, "The key stays while a phone still knows it")
         XCTAssertNil(at { computer.certificate }, "The remaining phone never announced a card")
+    }
+
+    func testForgetCardClearsEveryMatchingCacheAndKeepsPairingsAndOtherCards() throws {
+        pairedEarlier()
+        let key = try XCTUnwrap(store.identity()?.publicKey)
+        let other = try TestIdentity()
+        store.peers.append(PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: "B", certificate: other.certDER))
+        store.peers.append(PhoneSignerPeer(key: PhoneSignerIdentityKey().publicKey, name: "C", certificate: identity.certDER))
+        var expected = store.peers
+        expected[0].certificate = nil
+        expected[2].certificate = nil
+        let computer = make()
+        let id = try XCTUnwrap(at { computer.certificate?.sha1Hex })
+
+        XCTAssertTrue(at { computer.forgetCard(certID: id) })
+        XCTAssertEqual(at { computer.phones }, expected)
+        XCTAssertEqual(store.peers, expected)
+        XCTAssertNil(at { computer.certificate })
+        XCTAssertEqual(store.identity()?.publicKey, key)
+        XCTAssertEqual(store.resets, 0)
+        XCTAssertTrue(centrals.isEmpty)
+        let restarted = make()
+        XCTAssertNil(at { restarted.certificate })
+        XCTAssertTrue(at { restarted.forgetCard(certID: id) })
+        XCTAssertEqual(store.peers, expected)
+    }
+
+    func testForgetCardReportsAndRetriesFailedPersistence() throws {
+        pairedEarlier()
+        let computer = make()
+        let id = try XCTUnwrap(at { computer.certificate?.sha1Hex })
+        store.refusesWrites = true
+        XCTAssertFalse(at { computer.forgetCard(certID: id) })
+        XCTAssertEqual(store.peers.first?.certificate, identity.certDER)
+        XCTAssertNil(at { computer.certificate })
+        XCTAssertNil(at { computer.phone?.certificate })
+
+        store.refusesWrites = false
+        XCTAssertTrue(at { computer.forgetCard(certID: id) })
+        XCTAssertNil(store.peers.first?.certificate)
+        XCTAssertEqual(store.peers.first?.key, phoneKey.publicKey)
+    }
+
+    func testForgottenLiveCardRemainsUsableOnlyUntilDisconnectOrLeavingPhone() async throws {
+        for leavePhone in [false, true] {
+            pairedEarlier()
+            let computer = make()
+            at { computer.setWanted(true) }
+            let announcements = AsyncStream<Void>.makeStream()
+            var host = host()
+            host.identityChanges = { announcements.stream }
+            let (link, phoneLink) = Self.carrier()
+            let serving = Task { [host, phoneKey, computerPeer] in
+                try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey, computers: [computerPeer], host: host)
+            }
+            defer { serving.cancel() }
+            central.connected?(link, "phone-1")
+            await eventually("connected") { computer.canSign }
+            let session = try XCTUnwrap(at { computer.liveSession })
+            let id = try XCTUnwrap(at { computer.certificate?.sha1Hex })
+            XCTAssertTrue(at { computer.forgetCard(certID: id) })
+            XCTAssertNil(store.peers.first?.certificate)
+            XCTAssertNil(at { computer.phone?.certificate })
+            XCTAssertTrue(at { computer.liveSession === session && computer.canSign })
+            XCTAssertEqual(at { computer.certificate?.der }, identity.certDER)
+
+            let repeated = TestBox<Bool>(false)
+            at { computer.onChange = { repeated.set(true) } }
+            announcements.continuation.yield()
+            await eventually("repeated announcement") { repeated.value == true }
+            XCTAssertNil(store.peers.first?.certificate)
+            if leavePhone { at { computer.setWanted(false) } } else { link.close() }
+            await eventually("disconnected") { computer.connection == (leavePhone ? .off : .searching) }
+            XCTAssertNil(at { PhoneSignerPanel(computer).certificate })
+            XCTAssertFalse(at { computer.canSign })
+            XCTAssertEqual(store.peers.first?.key, phoneKey.publicKey)
+        }
     }
 
     func testACodeNobodyScansExpiresAndAMissingKeyStoreIsReported() async {

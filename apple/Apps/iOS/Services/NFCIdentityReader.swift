@@ -5,10 +5,11 @@ import MoldSignKit
 /// One explicit request, one foreground sheet and one connected tag. No retry or fallback.
 @MainActor
 enum NFCIdentityReader {
+    typealias Output = (document: IdentityDocument, certificateDER: Data?)
     private static var reading = false
 
     static func read(documentNumber: String, birthDate: String, expiryDate: String,
-                     expectedHolderID: String? = nil) async throws -> IdentityDocument {
+                     expectedHolderID: String? = nil) async throws -> Output {
         try Task.checkCancellation()
         guard UIDevice.current.userInterfaceIdiom == .phone, NFCReaderSession.readingAvailable else {
             throw NFCSigningError.unavailable
@@ -20,9 +21,11 @@ enum NFCIdentityReader {
         reading = true
         defer { reading = false }
         let sheet = IdentitySheet { transport, selected in
-            try TravelDocumentReader.readMobile(transport: transport, documentNumber: documentNumber,
-                                                      birthDate: birthDate, expiryDate: expiryDate,
-                                                      travelApplicationSelected: selected, expectedHolderID: expectedHolderID)
+            let document = try TravelDocumentReader.readMobile(
+                transport: transport, documentNumber: documentNumber, birthDate: birthDate, expiryDate: expiryDate,
+                travelApplicationSelected: selected, expectedHolderID: expectedHolderID)
+            // Only after successful chip and holder checks, on the same connection. No PIN.
+            return (document, try ContactlessCertificateReader.readMatching(document, using: transport))
         }
         return try await sheet.run()
     }
@@ -72,7 +75,7 @@ enum NFCIdentityReader {
 
 @MainActor
 private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
-    typealias Output = IdentityDocument
+    typealias Output = NFCIdentityReader.Output
     private static let travelAID = "A0000002471001"
     private let read: @Sendable (NFCISO7816Transport, Bool) throws -> Output
     private var reader: NFCTagReaderSession?
@@ -182,16 +185,23 @@ private final class IdentitySheet: NSObject, NFCTagReaderSessionDelegate {
         Task { @MainActor in
             guard self.reader === session else { return }
             NFCSheetTiming.didClose()
+            self.reader = nil
+            let result: Result<Output, Error>
+            if let outcome = self.outcome {
+                result = outcome
+            } else {
+                switch (error as? NFCReaderError)?.code {
+                case .readerSessionInvalidationErrorUserCanceled: result = .failure(CancellationError())
+                case .readerSessionInvalidationErrorSystemIsBusy: result = .failure(NFCSigningError.busy)
+                default:
+                    // Card removal can race the optional certificate read. Unblock the worker
+                    // and let it return a completed document, or fail if the read was incomplete.
+                    self.transport?.invalidate(NFCSigningError.connectionLost)
+                    result = await self.worker?.result ?? .failure(NFCSigningError.connectionLost)
+                }
+            }
             self.worker?.cancel()
             self.transport?.disconnect()
-            let failure: Error
-            switch (error as? NFCReaderError)?.code {
-            case .readerSessionInvalidationErrorUserCanceled: failure = CancellationError()
-            case .readerSessionInvalidationErrorSystemIsBusy: failure = NFCSigningError.busy
-            default: failure = NFCSigningError.connectionLost
-            }
-            let result = self.outcome ?? .failure(failure)
-            self.reader = nil
             self.tag = nil
             self.transport = nil
             self.worker = nil

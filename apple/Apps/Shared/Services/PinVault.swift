@@ -72,7 +72,10 @@ struct PinVault: PinStoring {
                 if let id = item[kSecAttrAccount as String] as? String, hasPIN(certID: id) { accounts.insert(id) }
             }
         }
-        #else
+        // Older releases wrote protected PINs without an index. A silent
+        // attributes query may discover those accounts while unlocked.
+        guard service == PinVault().service else { return accounts.sorted() }
+        #endif
         for dataProtection in readableStores {
             var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: service, kSecReturnAttributes as String: true,
@@ -89,7 +92,6 @@ struct PinVault: PinStoring {
                 }
             }
         }
-        #endif
         return accounts.sorted()
     }
 

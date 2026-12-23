@@ -7,7 +7,6 @@ struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
     #if os(macOS)
-    @State private var copied = false
     @State private var savingPINFor: CardSlot?
     @State private var detailsFor: CardSlot?
     @State private var removal: Removal?
@@ -22,7 +21,7 @@ struct CardScreen: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var presentedSetting: MobileSettingsDestination?
-    @State private var copiedKey: L10n.Key?
+    @State private var removal: SavedCardRemoval?
     #endif
 
     var body: some View {
@@ -63,6 +62,10 @@ struct CardScreen: View {
                 : model.selectedCard.map(MobileIdentitySource.reader) ?? .settings
             MobileSettingsSheet(destination: destination, identitySource: source)
         }
+        .modifier(SavedCardRemovalAlert(removal: $removal, didForget: {
+            if detailsOnly && !showsReaderCard { dismiss() }
+        }))
+        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in removal = nil }
         #endif
         #if os(macOS)
         .navigationTitle(L10n.text(.ui_card))
@@ -247,44 +250,12 @@ struct CardScreen: View {
         #endif
     }
 
-    #if os(iOS)
-    private func certificateRow(_ key: L10n.Key, _ value: String, monospaced: Bool = false) -> some View {
-        MobileDetailRow(key: key, value: value, copied: $copiedKey, monospaced: monospaced,
-                        identifierPrefix: "certificate.copy")
-    }
-    #endif
-
     @ViewBuilder
     private func certificateDetails(_ cert: SigningService.CertificateSummary) -> some View {
         #if os(iOS)
-        certificateRow(.ui_holder, cert.holder)
-        certificateRow(.ui_issuer, cert.issuerName)
-        if let until = cert.notAfter {
-            certificateRow(.ui_valid_until, until.formatted(date: .long, time: .omitted))
-        }
-        certificateRow(.ui_serial_number, cert.serialDecimal)
-        certificateRow(.ui_sha_1, cert.sha1Hex, monospaced: true)
-        if showsReaderCard, let reader = model.selectedCard?.reader {
-            certificateRow(.ui_reader, reader)
-        }
+        MobileCertificateFields(cert: cert, reader: showsReaderCard ? model.selectedCard?.reader : nil)
         #else
-        LabeledContent(L10n.text(.ui_holder), value: cert.holder)
-        LabeledContent(L10n.text(.ui_issuer), value: cert.issuerName)
-        if let until = cert.notAfter {
-            LabeledContent(L10n.text(.ui_valid_until), value: until.formatted(date: .long, time: .omitted))
-        }
-        LabeledContent(L10n.text(.ui_serial_number), value: cert.serialDecimal)
-        LabeledContent(L10n.text(.ui_sha_1)) {
-            HStack {
-                Text(cert.sha1Hex).font(.caption.monospaced()).textSelection(.enabled)
-                Button {
-                    copy(cert.sha1Hex)
-                } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                    .nativeButtonStyle(.borderless)
-                    .buttonBorderShape(.circle)
-                    .accessibilityLabel(L10n.text(.ui_copy_sha_1))
-            }
-        }
+        MacCertificateFields(cert: cert)
         if showsReaderCard, let reader = model.selectedCard?.reader {
             LabeledContent(L10n.text(.ui_reader), value: reader)
         }
@@ -413,7 +384,7 @@ struct CardScreen: View {
     }
 
     /// Keep the native Form alignment when the certificate expands in the reader view.
-    private struct CertificateRow: LabeledContentStyle {
+    struct CertificateRow: LabeledContentStyle {
         func makeBody(configuration: Configuration) -> some View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 configuration.label.fixedSize()
@@ -445,15 +416,19 @@ struct CardScreen: View {
         return Section {
             Label(L10n.text(saved ? .ui_pin_is_saved : .ui_pin_is_not_saved), systemImage: saved ? "key.fill" : "key")
                 .accessibilityIdentifier("card.pin.status")
+            if saved {
+                Button(role: .destructive) { removal = .pin(cert.sha1Hex) } label: {
+                    Label(L10n.text(.card_pin_remove), systemImage: "key.slash")
+                }
+                .disabled(!model.canChangeSigningMethod)
+                .accessibilityIdentifier("card.pin.remove")
+            }
             if known {
-                Button(role: .destructive) {
-                    model.forgetCard(certID: cert.sha1Hex)
-                    if detailsOnly && !showsReaderCard { dismiss() }
-                } label: {
+                Button(role: .destructive) { removal = .card(cert.sha1Hex) } label: {
                     Label(L10n.text(.card_forget), systemImage: "trash")
                 }
-                    .disabled(!model.canChangeSigningMethod)
-                    .accessibilityIdentifier("card.pin.delete")
+                .disabled(!model.canChangeSigningMethod)
+                .accessibilityIdentifier("card.pin.delete")
             }
             if showsReaderCard && model.nfcAvailable {
                 Button {
@@ -475,7 +450,7 @@ struct CardScreen: View {
 
     private var savedPINsLink: some View {
         Button { presentedSetting = .pins } label: {
-            Label(L10n.text(.card_saved_identities_title), systemImage: "key")
+            Label(L10n.text(.card_saved_identities_title), systemImage: "rectangle.stack")
         }
         .accessibilityIdentifier("card.savedPINs")
     }
@@ -489,19 +464,68 @@ struct CardScreen: View {
         return verticalSizeClass == .compact ? .compact : .phone
         #endif
     }
+}
 
-    #if os(macOS)
+#if os(iOS)
+struct MobileCertificateFields: View {
+    let cert: SigningService.CertificateSummary
+    var reader: String? = nil
+    @State private var copiedKey: L10n.Key?
+
+    var body: some View {
+        certificateRow(.ui_holder, cert.holder)
+        certificateRow(.ui_issuer, cert.issuerName)
+        if let until = cert.notAfter {
+            certificateRow(.ui_valid_until, until.formatted(date: .long, time: .omitted))
+        }
+        certificateRow(.ui_serial_number, cert.serialDecimal)
+        certificateRow(.ui_sha_1, cert.sha1Hex, monospaced: true)
+        if let reader {
+            certificateRow(.ui_reader, reader)
+        }
+    }
+
+    private func certificateRow(_ key: L10n.Key, _ value: String, monospaced: Bool = false) -> some View {
+        MobileDetailRow(key: key, value: value, copied: $copiedKey, monospaced: monospaced,
+                        identifierPrefix: "certificate.copy")
+    }
+}
+#endif
+
+#if os(macOS)
+struct MacCertificateFields: View {
+    let cert: SigningService.CertificateSummary
+    @State private var copied = false
+
+    var body: some View {
+        LabeledContent(L10n.text(.ui_holder), value: cert.holder)
+        LabeledContent(L10n.text(.ui_issuer), value: cert.issuerName)
+        if let until = cert.notAfter {
+            LabeledContent(L10n.text(.ui_valid_until), value: until.formatted(date: .long, time: .omitted))
+        }
+        LabeledContent(L10n.text(.ui_serial_number), value: cert.serialDecimal)
+        LabeledContent(L10n.text(.ui_sha_1)) {
+            HStack {
+                Text(cert.sha1Hex).font(.caption.monospaced()).textSelection(.enabled)
+                Button {
+                    copy(cert.sha1Hex)
+                } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
+                    .nativeButtonStyle(.borderless)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel(L10n.text(.ui_copy_sha_1))
+            }
+        }
+    }
+
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         copied = true
     }
-    #endif
 }
 
-#if os(macOS)
 /// Keep the original slot throughout the sheet. A new insertion can reuse the same reader name.
-private struct SaveSigningPINSheet: View {
+struct SaveSigningPINSheet: View {
     let card: CardSlot
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

@@ -164,7 +164,7 @@ an iPhone is a separate action. The iPhone names the receiving Mac and requires 
 for each transfer. Closing the connection or changing the certificate clears the phone preview.
 Saving the copy on this Mac is optional.
 
-Under **Settings → General → Saved photos and details**, **Keep unlocked** offers **Ask every time**,
+Under **Settings → Saved cards**, **Keep details unlocked** offers **Ask every time**,
 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card's first
 unlock. Reinserting the card or reconnecting a phone with the same signing certificate can reopen the
 local copy without another prompt. **Lock now** ends access for all cards. **Clear preview** ends
@@ -173,14 +173,17 @@ access for the displayed card.
 Switching to Phone hides the reader preview. Switching back restores it for the same uninterrupted insertion and
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
 the Keychain copy intact. **Delete saved copy** removes just that copy and closes any view restored from it.
-Settings → Saved cards and PINs lists saved copies even for disconnected cards, identified by a certificate
-suffix if a holder name is unavailable.
+**Settings → Saved cards** lists registered cards even without a saved PIN or a connected reader.
+Keep this tab inside Settings. The main sidebar retains its existing **Card** destination.
+Expand one card at a time to show its reference, photo and details, PIN, certificate and **Forget card**.
+A registered card can unlock a saved copy without being inserted or changing the active signer.
+Show a short reference when no certificate name is available.
 
 On the Mac Card tab, the reader card sits above two action rows. The document row and card button share a sheet
 that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
 or **Delete saved PIN**. Setup asks for a second entry for confirmation. The certificate and help expand
-underneath. **Forget card** sits apart from daily actions and removes the saved PIN, access details and copy
-for that eID. The Card tab confirms PIN deletion and forgetting a card against the selected insertion.
+underneath. **Forget card** sits apart from daily actions and removes the local registration, saved PIN,
+access details and copy for that eID. The Card tab confirms PIN deletion and forgetting a card against the selected insertion.
 
 The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
 hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals
@@ -507,9 +510,9 @@ keep the same native style while disabled. Scrolling and window resizing must pr
 
 ### 16 November 2026 — Settings and the document workspace
 
-Mobile navigation is Sign, Verify, Documents, Browser, Settings. Settings starts with Demo mode. Its Signing group contains three standard navigation rows: Cards and readers, Saved PINs, and How it works. Method selection appears in card management and Sign, not twice on the Settings root. iOS uses native grouped Forms. Focused card, PIN, help and About tasks open in dismissible native modal surfaces. Multi-option Settings categories may use native Back navigation where appropriate.
+Mobile navigation is Sign, Verify, Documents, Browser, Settings. Settings starts with Demo mode. On iOS, **Saved cards** opens a list in the Settings navigation stack. Show a per-card summary, a separate section for earlier copies that need linking, and a **Read card** action. Keep reader setup and help in the Signing group. Android retains Saved PINs. Method selection appears in card management and Sign, not twice on the Settings root. iOS uses native grouped Forms. Focused card, PIN, help and About tasks open in dismissible native modal surfaces. Multi-option Settings categories may use native Back navigation where appropriate.
 
-On phones and tablets, empty Sign reserves the same hero area for NFC artwork and the reader's live connect/insert/card state. The method selector and document action stay in place when switching methods. Reader cards remain pageable. Card details open through the top-right info button or Settings; saved-PIN deletion includes the trash icon. NFC saved-card selection is available during document review and in card management. PIN entry and stored identities remain shared across transports.
+On phones and tablets, empty Sign reserves the same hero area for NFC artwork and the reader's live connect/insert/card state. The method selector and document action stay in place when switching methods. Reader cards remain pageable. Card details open through the top-right info button or Settings. On iOS, **Delete saved PIN** preserves the card, while **Forget card** removes the card and its linked items. NFC saved-card selection is available during document review and in card management. PIN entry and stored identities remain shared across transports.
 
 On iOS, the card uses the available content width, up to 400 points. Phone headings and spacing leave Help visible above the fixed document action. Once documents are selected, Add another document belongs in the existing ellipsis menu, for both a single document and a batch.
 

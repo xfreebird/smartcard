@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import AppBatch
 
 final class SavedCardIdentityStoreTests: XCTestCase {
@@ -39,5 +40,147 @@ final class SavedCardIdentityStoreTests: XCTestCase {
 
     func testOldPINWithoutCertificateMetadataStillRequiresCardIdentification() {
         XCTAssertTrue(SavedCardIdentityStore(defaults: defaults).certificates { _ in true }.isEmpty)
+    }
+
+    func testUpgradeKeepsCertificateAfterPINRemovalAndDoesNotRewriteOldData() {
+        let der = Data([0x30, 3, 1, 2, 3])
+        let account = SavedCardIdentityStore.account(for: der)
+        let key = "savedPINCardCertificates"
+        defaults.set([account: der], forKey: key)
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(store.registeredCertificates { $0 == account }, [der])
+        store.remember(der)
+        store.remember(der)
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(restored.registeredCertificates { _ in false }, [der])
+        XCTAssertTrue(restored.certificates { _ in false }.isEmpty)
+        XCTAssertEqual(defaults.dictionary(forKey: key) as? [String: Data], [account: der])
+        XCTAssertEqual(defaults.dictionary(forKey: "registeredCardCertificates.v2") as? [String: Data], [account: der])
+        restored.remove(account: account)
+        XCTAssertTrue(restored.registeredCertificates { _ in true }.isEmpty)
+    }
+
+    func testStaleLegacyEntryNeverBecomesANoPINRegistration() {
+        let stale = Data([0x30, 1, 1]), new = Data([0x30, 1, 2])
+        let account = SavedCardIdentityStore.account(for: stale)
+        let key = "savedPINCardCertificates"
+        defaults.set([account: stale], forKey: key)
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertTrue(store.registeredCertificates { _ in false }.isEmpty)
+        store.remember(new)
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(restored.registeredCertificates { _ in false }, [new])
+        XCTAssertEqual(defaults.dictionary(forKey: key) as? [String: Data], [account: stale])
+    }
+
+    func testOldCertificateAndExactMobileCopyCanRestoreWithoutAPIN() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
+        let a = SavedCardIdentityStore.account(for: first), b = SavedCardIdentityStore.account(for: second)
+        defaults.set([a: first, b: second], forKey: "savedPINCardCertificates")
+        defaults.set([a: second], forKey: "registeredCardCertificates.v2")
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(store.registeredCertificates(linkedDocuments: [fingerprint(first)]) { _ in false }, [first])
+        store.remember(first)
+        XCTAssertEqual(store.registeredCertificates { _ in false }, [first])
+        XCTAssertEqual(defaults.dictionary(forKey: "savedPINCardCertificates") as? [String: Data], [a: first, b: second])
+    }
+
+    func testInterruptedPromotionAndTemporarilyLockedKeychainRetryWithoutLoss() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2]), new = Data([0x30, 1, 3])
+        let a = SavedCardIdentityStore.account(for: first), b = SavedCardIdentityStore.account(for: second)
+        let key = "savedPINCardCertificates"
+        defaults.set([a: first, b: second], forKey: key)
+        let store = SavedCardIdentityStore(defaults: defaults)
+        store.remember(new)
+        XCTAssertEqual(Set(store.registeredCertificates { _ in true }), [first, second, new])
+        store.remember(first)
+        let restored = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(Set(restored.registeredCertificates { _ in false }), [first, new])
+        XCTAssertEqual(Set(restored.registeredCertificates { $0 == b }), [first, second, new])
+        XCTAssertEqual(defaults.dictionary(forKey: key) as? [String: Data], [a: first, b: second])
+        restored.remember(second)
+        restored.remove(account: a)
+        XCTAssertEqual(Set(restored.registeredCertificates { _ in true }), [second, new])
+        XCTAssertEqual(defaults.dictionary(forKey: key) as? [String: Data], [b: second])
+    }
+
+    func testUnrecognizedEntriesSurviveAddingAndRemovingAnotherCard() {
+        let first = Data([0x30, 1, 1]), next = Data([0x30, 1, 2])
+        let account = SavedCardIdentityStore.account(for: first)
+        let key = "registeredCardCertificates.v2"
+        let old: [String: Any] = [account: first, "future": ["version": 2],
+                                  "wrong": next, SavedCardIdentityStore.account(for: Data()): Data()]
+        defaults.set(old, forKey: key)
+        let store = SavedCardIdentityStore(defaults: defaults)
+        XCTAssertEqual(store.registeredCertificates { _ in true }, [first])
+        store.remember(next)
+        XCTAssertEqual(Set(store.registeredCertificates { _ in true }), [first, next])
+        store.remove(account: SavedCardIdentityStore.account(for: next))
+        XCTAssertEqual(defaults.dictionary(forKey: key) as NSDictionary?, old as NSDictionary)
+
+        defaults.set([first], forKey: key)
+        store.remember(next)
+        XCTAssertEqual(defaults.array(forKey: key) as? [Data], [first])
+    }
+
+    func testMacUpgradePreservesIndependentKeychainAccountsBeforeAndAfterCardIdentification() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
+        let a = SavedCardIdentityStore.account(for: first), b = SavedCardIdentityStore.account(for: second)
+        func records(_ certificates: [Data]) -> [CardRecord] {
+            CardRecord.aggregate(certificates: certificates, pins: [a, a], access: [b], previews: [b], documents: [:])
+        }
+        let old = records([])
+        XCTAssertEqual(old.map(\.id), [a, b].sorted())
+        XCTAssertTrue(old.allSatisfy { $0.certificateDER == nil })
+        let current = records([second, first, first])
+        XCTAssertEqual(current.map(\.id), old.map(\.id))
+        XCTAssertEqual(current.first { $0.id == a },
+                       CardRecord(id: a, certificateDER: first, hasPIN: true, hasAccess: false,
+                                  hasPreview: false, documentAccounts: []))
+        XCTAssertEqual(current.first { $0.id == b },
+                       CardRecord(id: b, certificateDER: second, hasPIN: false, hasAccess: true,
+                                  hasPreview: true, documentAccounts: []))
+    }
+
+    func testMobileUpgradeLinksLegacyAndNewCopiesOnlyByExactCertificateFingerprint() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
+        let a = SavedCardIdentityStore.account(for: first), b = SavedCardIdentityStore.account(for: second)
+        let legacy = fingerprint(first)
+        let linked = String(repeating: "1", count: 64), unlinked = String(repeating: "2", count: 64)
+        let documents = [legacy: "", linked: legacy, unlinked: ""]
+        func records(_ certificates: [Data]) -> [CardRecord] {
+            CardRecord.aggregate(certificates: certificates, pins: [b], access: [], previews: [], documents: documents)
+        }
+        XCTAssertEqual(records([]).map(\.id), [b, legacy, linked, unlinked].sorted())
+        let cards = records([first, second])
+        XCTAssertEqual(cards, records([second, first, first]))
+        XCTAssertEqual(cards.map(\.id), [a, b, unlinked].sorted())
+        XCTAssertEqual(cards.first { $0.id == a },
+                       CardRecord(id: a, certificateDER: first, hasPIN: false, hasAccess: false,
+                                  hasPreview: true, documentAccounts: [legacy, linked].sorted()))
+        XCTAssertEqual(cards.first { $0.id == b }?.hasPreview, false)
+        XCTAssertEqual(cards.first { $0.id == unlinked },
+                       CardRecord(id: unlinked, certificateDER: nil, hasPIN: false, hasAccess: false,
+                                  hasPreview: true, documentAccounts: [unlinked]))
+    }
+
+    func testConflictingDocumentLinkDoesNotAttachToEitherCertificate() {
+        let first = Data([0x30, 1, 1]), second = Data([0x30, 1, 2])
+        let legacy = fingerprint(first)
+        let cards = CardRecord.aggregate(certificates: [first, second], pins: [], access: [], previews: [],
+                                         documents: [legacy: fingerprint(second)])
+        XCTAssertEqual(cards.filter(\.hasPreview).map(\.id), [legacy])
+    }
+
+    func testDemoCardsWithEmptyDERStaySeparate() {
+        let a = "14" + String(repeating: "0", count: 38), b = "75" + String(repeating: "0", count: 38)
+        let cards = CardRecord.aggregate(certificates: [Data(), Data()], pins: [a], access: [], previews: [],
+                                         documents: [:], knownAccounts: [a, b])
+        XCTAssertEqual(cards.map(\.id), [a, b])
+        XCTAssertEqual(cards.map(\.hasPIN), [true, false])
+    }
+
+    private func fingerprint(_ certificate: Data) -> String {
+        SHA256.hash(data: certificate).map { String(format: "%02x", $0) }.joined()
     }
 }

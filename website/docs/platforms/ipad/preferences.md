@@ -16,14 +16,31 @@ Manage language, appearance, saved PINs, startup and updates.
 
 ## Change language, appearance and privacy preferences
 
-Open **Settings** to find Demo mode at the top, followed by cards, saved cards and PINs, language and appearance. Demo mode uses fictional data and produces no valid signatures.
-
-Open **Settings → Cards and readers** to inspect a connected card. On the Sign screen, the top-right information button opens card details. Use **Settings → Saved cards and PINs** to manage stored PINs.
+In **Settings**, Demo mode uses fictional data and produces no valid signatures. Turn it off to read your own card.
 
 Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
 
 <GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 15, "y": 25}]} />
 
-<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Settings lists saved cards even after the reader is disconnected. Forget card removes that identity and its saved PIN from this device." steps={[{"text": "Settings lists saved cards even after the reader is disconnected. Forget card removes that identity and its saved PIN from this device.", "x": 78, "y": 38}]} />
+<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 78, "y": 38}]} />
 
-Deleting a saved PIN removes the copy on this device. It does not change or unblock the card PIN.
+### Read a card and save its photo
+
+A successful signature adds the card to **Settings → Saved cards**, even if you choose not to save the PIN. To add a card without signing or to see its photo, have the card ready. You won’t need its signing PIN.
+
+1. In **Saved cards**, tap **Read card** or the plus button. Connect a compatible card reader and insert your card.
+2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
+3. Make sure the same card is in the reader. Tap **Read from reader** and leave the card in place until the scan finishes.
+4. Review the photo and details. Choose **Save photo and details** if you want a protected copy on this device. You can still view the result if the app couldn’t read a matching signing certificate.
+
+### Manage a saved card
+
+Tap a name in **Saved cards**. If two names match, check the card reference. **Signing PIN** shows whether you’ve saved a PIN. Expand **Signing certificate** to check its expiry.
+
+Under **Photo and details**, tap **Read card** if you haven’t saved a copy yet. If you have a copy, tap **Unlock** and authenticate on your device to open it without the card. If it’s already open, tap **View**.
+
+Under **From an earlier version**, tap a copy to view it or choose **Link to card** and read the same card again. Linking needs no signing PIN. If the card doesn’t match, the copy stays separate. To remove an unlinked copy, swipe left on its row and confirm deletion.
+
+- **Delete saved PIN** keeps the card and its photo. It does not change the PIN on the card or unblock it.
+- **Delete saved copy** in the photo viewer removes just the photo and document details.
+- **Forget card** removes this card, its saved PIN and linked copies from this device. **Your signed documents stay where you saved them.**

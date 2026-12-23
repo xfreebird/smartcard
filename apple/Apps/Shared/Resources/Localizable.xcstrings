@@ -1546,19 +1546,503 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carduri și PIN-uri salvate"
+            "value": "Carduri salvate"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved cards and PINs"
+            "value": "Saved cards"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранённые карты и PIN-коды"
+            "value": "Сохранённые карты"
+          }
+        }
+      }
+    },
+    "card_saved_empty": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu există carduri salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved cards"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет сохранённых карт"
+          }
+        }
+      }
+    },
+    "card_on_mac": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe acest Mac"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac"
+          }
+        }
+      }
+    },
+    "card_keep_unlocked": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Păstrează datele deblocate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep details unlocked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставлять данные открытыми"
+          }
+        }
+      }
+    },
+    "card_reference": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card • %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card • %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта • %@"
+          }
+        }
+      }
+    },
+    "card_saved_no_photo": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN salvat · Fără fotografie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN saved · No photo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN сохранён · Без фото"
+          }
+        }
+      }
+    },
+    "card_photo_no_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie salvată · Fără PIN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo saved · No PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото сохранено · Без PIN"
+          }
+        }
+      }
+    },
+    "card_pin_and_photo": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN și fotografie salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN and photo saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN и фото сохранены"
+          }
+        }
+      }
+    },
+    "card_registered": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card înregistrat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registered"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта добавлена"
+          }
+        }
+      }
+    },
+    "card_photo_details": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie și date"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo and details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото и данные"
+          }
+        }
+      }
+    },
+    "card_pin_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён"
+          }
+        }
+      }
+    },
+    "card_pin_not_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nesalvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранён"
+          }
+        }
+      }
+    },
+    "card_signed_stay": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentele semnate rămân pe acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed documents stay on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписанные документы останутся на этом Mac."
+          }
+        }
+      }
+    },
+    "card_signed_stay_mobile": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentele semnate rămân pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed documents stay on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписанные документы останутся на устройстве."
+          }
+        }
+      }
+    },
+    "card_insert_same": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu acest card într-un cititor conectat pentru a continua."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert this card in a connected reader to continue."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы продолжить, вставьте эту карту в подключённый считыватель."
+          }
+        }
+      }
+    },
+    "card_earlier": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dintr-o versiune anterioară"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From an earlier version"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из предыдущей версии"
+          }
+        }
+      }
+    },
+    "card_saved_copy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie și date salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved photo and details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые фото и данные"
+          }
+        }
+      }
+    },
+    "card_link": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asociază cu cardul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link to card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связать с картой"
+          }
+        }
+      }
+    },
+    "card_link_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am putut asocia datele. Citește din nou același card."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t match the saved details. Read the same card again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сопоставить сохранённые данные. Считайте ту же карту ещё раз."
+          }
+        }
+      }
+    },
+    "card_link_done": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografia și datele salvate au fost asociate cu acest card."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved photo and details linked to this card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые фото и данные связаны с картой."
+          }
+        }
+      }
+    },
+    "card_read_method": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește NFC sau un cititor de carduri."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use NFC or a card reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте NFC или считыватель карт."
+          }
+        }
+      }
+    },
+    "card_unlinked_copy_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește același card pentru a asocia această copie. Nu ai nevoie de PIN."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the same eID to link this copy. No PIN needed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считайте ту же карту, чтобы связать с ней эту копию. PIN не нужен."
+          }
+        }
+      }
+    },
+    "card_remove_all_pins_info": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-urile salvate se șterg de pe acest Mac. Cardurile și celelalte date salvate se păstrează."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes all saved PINs from this Mac. Your cards and other saved details stay on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С этого Mac будут удалены все сохранённые PIN-коды. Карты и остальные данные сохранятся."
           }
         }
       }
@@ -1612,19 +2096,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uitarea cardului elimină identitatea și PIN-ul salvat de pe acest dispozitiv."
+            "value": "Cardul și toate datele lui, inclusiv PIN-ul, fotografia și datele documentului, se șterg de pe acest dispozitiv. Documentele semnate rămân."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forgetting a card removes its identity and saved PIN from this device."
+            "value": "This removes the card and all its saved data from this device, including its PIN, photo and document details. Signed documents stay on this device."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если забыть карту, её данные и сохранённый PIN-код будут удалены с этого устройства."
+            "value": "С устройства будут удалены карта и все её данные, включая PIN, фото и данные документа. Подписанные документы останутся."
           }
         }
       }
@@ -17034,19 +17518,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dacă uiți cardul, ștergi de pe acest Mac PIN-ul salvat, datele de acces și copia cu fotografia și datele documentului."
+            "value": "Cardul și toate datele lui, inclusiv PIN-ul, datele de acces, fotografia și datele documentului, se șterg de pe acest Mac. Documentele semnate rămân."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Forgetting this card removes its saved PIN, access details, photo and document details from this Mac."
+            "value": "This removes the card and all its saved data from this Mac, including its PIN, access details, photo and document details. Signed documents stay on this Mac."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если забыть карту, с этого Mac будут удалены сохранённый PIN, данные для доступа, фото и данные документа."
+            "value": "С этого Mac будут удалены карта и все её данные, включая PIN, данные доступа, фото и данные документа. Подписанные документы останутся."
           }
         }
       }

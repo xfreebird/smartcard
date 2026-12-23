@@ -97,6 +97,9 @@ struct RootTabView: View {
             if next == .background { identityPreview.clear() }
         }
         .onChange(of: model.demoMode) { _, _ in identityPreview.clear() }
+        .onChange(of: model.mobileIdentityRevision) { _, _ in
+            if !model.demoMode && !model.identityOffline { identityPreview.refresh(model.mobileIdentityIndex()) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             identityPreview.clear()
             model.computerSigner.cancelPreview()

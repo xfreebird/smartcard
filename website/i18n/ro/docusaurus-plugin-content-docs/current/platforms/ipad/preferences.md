@@ -16,14 +16,31 @@ Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.
 
 ## Schimbă limba, aspectul și confidențialitatea
 
-Deschide **Setări** pentru a găsi Modul demonstrativ în partea de sus, apoi cardurile, PIN-urile salvate, limba și aspectul. Modul demonstrativ folosește date fictive și nu produce semnături valide.
-
-Deschide **Setări → Carduri și cititoare** pentru a consulta un card conectat. În ecranul Semnează, butonul de informații din dreapta sus deschide detaliile cardului. Gestionează PIN-urile în **Setări → Carduri și PIN-uri salvate**.
+În **Setări**, modul demonstrativ folosește date fictive și nu produce semnături valide. Dezactivează-l pentru a citi propriul card.
 
 Alege româna, engleza, rusa sau limba sistemului și aspectul Luminos, Întunecat sau Sistem. În Despre găsești versiunea instalată și legăturile de asistență. Activează ștampila PDF din browser dacă vrei o marcă vizibilă pentru solicitările acceptate.
 
 <GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Carduri și cititoare în Setări" steps={[{"text": "Carduri și cititoare în Setări", "x": 15, "y": 25}]} />
 
-<GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="În Setări vezi cardurile salvate chiar și după deconectarea cititorului. Uită cardul elimină identitatea și PIN-ul ei salvat de pe acest dispozitiv." steps={[{"text": "În Setări vezi cardurile salvate chiar și după deconectarea cititorului. Uită cardul elimină identitatea și PIN-ul ei salvat de pe acest dispozitiv.", "x": 79, "y": 38}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." caption="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide cardul din Carduri salvate pentru a găsi opțiunea Uită cardul.", "x": 79, "y": 38}]} />
 
-Ștergerea unui PIN salvat elimină copia de pe acest dispozitiv. PIN-ul cardului nu se schimbă și cardul nu se deblochează.
+### Citește un card și salvează fotografia
+
+După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi sau pentru a vedea fotografia, ai nevoie de card. Nu ai nevoie de PIN-ul de semnare.
+
+1. În **Carduri salvate**, apasă **Citește cardul** sau butonul plus. Conectează un cititor compatibil și introdu cardul.
+2. Scanează cele trei rânduri de pe spatele cardului, alege o fotografie a acestuia sau introdu manual numărul documentului, data nașterii și data expirării. Compară cele trei valori cu cele de pe card.
+3. Verifică dacă în cititor se află același card. Apasă **Citește prin cititor** și lasă cardul în cititor până se încheie citirea.
+4. Verifică fotografia și datele. Alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest dispozitiv. Poți vedea rezultatul chiar dacă aplicația nu reușește să citească certificatul corespunzător.
+
+### Gestionează un card salvat
+
+În **Carduri salvate**, apasă pe un nume. Dacă numele coincid, verifică identificatorul cardului. La **PIN pentru semnare** vezi dacă PIN-ul este salvat. Extinde **Certificat de semnătură** pentru a verifica data expirării.
+
+La **Fotografie și date**, apasă **Citește cardul** dacă nu ai salvat încă o copie. Dacă ai o copie, apasă **Deblochează** și autentifică-te pe dispozitiv pentru a o deschide fără cardul fizic. Dacă ai deblocat deja copia, apasă **Vezi**.
+
+În **Dintr-o versiune anterioară**, apasă pe o copie pentru a o vedea sau alege **Asociază cu cardul** și citește din nou același card. Nu ai nevoie de PIN-ul de semnare. Dacă folosești alt card, copia rămâne separată. Pentru a șterge o copie neasociată, glisează spre stânga pe rândul ei și confirmă ștergerea.
+
+- **Șterge PIN-ul salvat** păstrează cardul și fotografia. PIN-ul de pe card nu se schimbă, iar un card blocat rămâne blocat.
+- **Șterge copia salvată** din ecranul cu fotografia elimină doar fotografia și datele documentului.
+- **Uită cardul** elimină de pe acest dispozitiv cardul, PIN-ul salvat și copiile asociate. **Documentele semnate rămân acolo unde le-ai salvat.**

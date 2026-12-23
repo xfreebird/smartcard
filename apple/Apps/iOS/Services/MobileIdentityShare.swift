@@ -30,7 +30,8 @@ struct MobileIdentityShare: Identifiable {
         let copy = try await unlock(selected)
         try checkSelection()
         guard let copy else { throw PhoneSignerFailure(.noCard) }
-        guard copy.account == selected, copy.document.matchesSigningCertificate(der) else {
+        guard copy.account == selected, copy.certificateDER == nil || copy.certificateDER == der,
+              copy.document.matchesSigningCertificate(der) else {
             throw PhoneSignerFailure(.cardChanged)
         }
         return try copy.document.savedPreview(certificateDER: der)

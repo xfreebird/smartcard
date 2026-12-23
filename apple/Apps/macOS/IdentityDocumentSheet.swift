@@ -11,10 +11,6 @@ struct IdentityDocumentSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var closing = false
-    @State private var copied: L10n.Key?
-    @State private var savePanel: NSSavePanel?
-    @State private var exportTask: Task<Void, Never>?
-    @State private var exported = false
     @Environment(\.redactionReasons) private var redaction
     @State private var choosing = false
     @State private var camera = false
@@ -98,8 +94,12 @@ struct IdentityDocumentSheet: View {
                         .accessibilityIdentifier("identity.chipStatus")
                 }
             }
-            if let document {
-                details(document)
+            if document != nil {
+                let source = inserted
+                MacIdentityValues(certificateExpiry: card.certificate?.notAfter, message: $message) {
+                    guard !closing, let source, inserted == source else { return nil }
+                    return currentDocument
+                }
                 storageControls
             } else if camera {
                 IdentityCamera(expectedHolderID: card.certificate?.subjectSerialNumber) { result in
@@ -181,16 +181,6 @@ struct IdentityDocumentSheet: View {
                 guard phoneAction == (savedPreview ? .unlock : .importPhone) else { return }
                 openPhone(phoneCard)
             } else if showUnlock, card == inserted { unlockPreview() }
-        }
-        .task(id: copied) {
-            guard copied != nil else { return }
-            do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-            copied = nil
-        }
-        .task(id: exported) {
-            guard exported else { return }
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            exported = false
         }
         .task(id: scanID) {
             guard let id = scanID else { return }
@@ -480,128 +470,6 @@ struct IdentityDocumentSheet: View {
         } catch { message = .identity_access_error }
     }
 
-    private func details(_ doc: IdentityDocument) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            DocumentPortrait(data: doc.portrait, exporting: exportTask != nil, exported: exported,
-                             export: exportPhoto)
-                .disabled(savePanel != nil)
-                .padding(.top, 4)
-            ViewThatFits(in: .vertical) {
-                values(doc).fixedSize(horizontal: false, vertical: true)
-                ScrollView { values(doc).padding(.trailing, 12) }
-                    .frame(height: 344)
-            }
-            .frame(maxHeight: 344)
-        }
-        .opacity(showsPrivateContent ? 1 : 0)
-        .accessibilityHidden(!showsPrivateContent)
-        .disabled(!showsPrivateContent)
-        .accessibilityIdentifier("identity.document")
-    }
-
-    private func values(_ doc: IdentityDocument) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            detail(.identity_name, doc.fullName ?? [doc.surname, doc.givenNames].joined(separator: " "))
-            detail(.identity_number, doc.documentNumber)
-            detail(.identity_personal, doc.personalNumber)
-            detail(.identity_birth, IdentityCardContent.printedDate(doc.fullBirthDate ?? doc.birthDate))
-            detail(.identity_expiry, IdentityCardContent.printedDate(doc.expiryDate, expiry: true))
-            detail(.identity_sex, doc.sex == "<" ? nil : doc.sex)
-            detail(.identity_nationality, doc.nationality)
-            detail(.identity_state, doc.issuingState)
-            detail(.identity_place, doc.birthPlace)
-            detail(.identity_address, doc.address)
-            if let until = card.certificate?.notAfter {
-                Divider().padding(.vertical, 6)
-                detail(.identity_certificate, until.formatted(date: .long, time: .omitted))
-                    .accessibilityIdentifier("identity.signingExpiry")
-            }
-        }
-    }
-
-    @ViewBuilder private func detail(_ key: L10n.Key, _ text: String?) -> some View {
-        if let text, !text.isEmpty {
-            let label = L10n.text(key)
-            let feedback = copied == key
-            let hint = L10n.text(feedback ? .identity_copied : .identity_copy_value, label)
-            HStack(spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(label).foregroundStyle(.primary.opacity(0.65))
-                        .frame(width: 154, alignment: .leading)
-                    Text(verbatim: text).fontWeight(.medium)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                Button { copy(text, key: key) } label: {
-                    Image(systemName: feedback ? "checkmark" : "doc.on.doc")
-                        .foregroundStyle(feedback ? Theme.success : Color.secondary)
-                        .frame(width: 26, height: 26).contentShape(Circle())
-                }
-                .nativeButtonStyle(.borderless)
-                .buttonBorderShape(.circle)
-                .help(hint).accessibilityLabel(hint)
-                .accessibilityIdentifier("identity.copy.\(key.rawValue)")
-            }
-            .padding(.vertical, 1)
-        }
-    }
-
-    private func copy(_ value: String, key: L10n.Key, to pasteboard: NSPasteboard = .general) {
-        guard !closing, showsPrivateContent, currentDocument != nil else { return }
-        pasteboard.prepareForNewContents(with: .currentHostOnly)
-        guard pasteboard.setString(value, forType: .string) else {
-            copied = nil
-            message = .identity_copy_error
-            return
-        }
-        if message == .identity_copy_error { message = nil }
-        copied = key
-        AccessibilityNotification.Announcement(L10n.text(.identity_copied, L10n.text(key))).post()
-    }
-
-    private func exportPhoto() {
-        guard !closing, showsPrivateContent, savePanel == nil, exportTask == nil,
-              let selected = inserted, currentDocument != nil,
-              let window = NSApp.keyWindow else { return }
-        let panel = NSSavePanel()
-        panel.title = L10n.text(.identity_export_title)
-        panel.nameFieldStringValue = L10n.text(.identity_photo_filename) + ".png"
-        panel.allowedContentTypes = [.png]
-        panel.canCreateDirectories = true
-        savePanel = panel
-        exported = false
-        if message == .identity_export_error { message = nil }
-        panel.beginSheetModal(for: window) { response in
-            guard savePanel === panel else { return }
-            savePanel = nil
-            guard response == .OK, let url = panel.url else { return }
-            savePhoto(to: url, for: selected)
-        }
-    }
-
-    // Only obtain the portrait after confirmation. Recheck the insertion after decoding, too.
-    private func savePhoto(to url: URL, for selected: CardSlot) {
-        guard !closing, inserted == selected, let data = currentDocument?.portrait else { return }
-        exportTask = Task { @MainActor in
-            defer { exportTask = nil }
-            do {
-                let png = try await Task.detached(priority: .userInitiated) {
-                    try IdentityPortraitExport.png(from: data)
-                }.value
-                guard !Task.isCancelled, !closing, inserted == selected,
-                      currentDocument != nil else { return }
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                try png.write(to: url, options: .atomic)
-                exported = true
-                AccessibilityNotification.Announcement(L10n.text(.identity_exported)).post()
-            } catch {
-                if !Task.isCancelled { message = .identity_export_error }
-            }
-        }
-    }
-
     private func review(_ result: IdentityDocumentScan.Fields) {
         message = nil
         guard let id = result.holderID, id == card.certificate?.subjectSerialNumber else {
@@ -680,12 +548,6 @@ struct IdentityDocumentSheet: View {
     }
 
     private func reset() {
-        savePanel?.cancel(nil)
-        savePanel = nil
-        exportTask?.cancel()
-        exportTask = nil
-        exported = false
-        copied = nil
         camera = false
         scanID = nil
         job?.cancel()
@@ -709,6 +571,166 @@ struct IdentityDocumentSheet: View {
         closing = true
         reset()
         dismiss()
+    }
+}
+
+/// A registered copy uses the same portrait, field actions and export checks as a live read.
+/// The caller supplies the currently authorized document, never a retained snapshot.
+struct MacIdentityValues: View {
+    let certificateExpiry: Date?
+    @Binding var message: L10n.Key?
+    let currentDocument: () -> IdentityDocument?
+    @Environment(\.redactionReasons) private var redaction
+    @State private var copied: L10n.Key?
+    @State private var savePanel: NSSavePanel?
+    @State private var exportTask: Task<Void, Never>?
+    @State private var exported = false
+
+    private var showsPrivateContent: Bool {
+        IdentityDisplayPrivacy.shared.isActive && redaction.isEmpty
+    }
+
+    var body: some View {
+        Group {
+            if let document = currentDocument() { details(document) }
+        }
+        .task(id: copied) {
+            guard copied != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+            copied = nil
+        }
+        .task(id: exported) {
+            guard exported else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            exported = false
+        }
+        .onDisappear {
+            savePanel?.cancel(nil)
+            savePanel = nil
+            exportTask?.cancel()
+            exportTask = nil
+        }
+    }
+
+    private func details(_ doc: IdentityDocument) -> some View {
+        HStack(alignment: .top, spacing: 24) {
+            DocumentPortrait(data: doc.portrait, exporting: exportTask != nil, exported: exported,
+                             export: exportPhoto)
+                .disabled(savePanel != nil)
+                .padding(.top, 4)
+            ViewThatFits(in: .vertical) {
+                values(doc).fixedSize(horizontal: false, vertical: true)
+                ScrollView { values(doc).padding(.trailing, 12) }
+                    .frame(height: 344)
+            }
+            .frame(maxHeight: 344)
+        }
+        .opacity(showsPrivateContent ? 1 : 0)
+        .accessibilityHidden(!showsPrivateContent)
+        .disabled(!showsPrivateContent)
+        .accessibilityIdentifier("identity.document")
+    }
+
+    private func values(_ doc: IdentityDocument) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            detail(.identity_name, doc.fullName ?? [doc.surname, doc.givenNames].joined(separator: " "))
+            detail(.identity_number, doc.documentNumber)
+            detail(.identity_personal, doc.personalNumber)
+            detail(.identity_birth, IdentityCardContent.printedDate(doc.fullBirthDate ?? doc.birthDate))
+            detail(.identity_expiry, IdentityCardContent.printedDate(doc.expiryDate, expiry: true))
+            detail(.identity_sex, doc.sex == "<" ? nil : doc.sex)
+            detail(.identity_nationality, doc.nationality)
+            detail(.identity_state, doc.issuingState)
+            detail(.identity_place, doc.birthPlace)
+            detail(.identity_address, doc.address)
+            if let until = certificateExpiry {
+                Divider().padding(.vertical, 6)
+                detail(.identity_certificate, until.formatted(date: .long, time: .omitted))
+                    .accessibilityIdentifier("identity.signingExpiry")
+            }
+        }
+    }
+
+    @ViewBuilder private func detail(_ key: L10n.Key, _ text: String?) -> some View {
+        if let text, !text.isEmpty {
+            let label = L10n.text(key)
+            let feedback = copied == key
+            let hint = L10n.text(feedback ? .identity_copied : .identity_copy_value, label)
+            HStack(spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(label).foregroundStyle(.primary.opacity(0.65))
+                        .frame(width: 154, alignment: .leading)
+                    Text(verbatim: text).fontWeight(.medium)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                Button { copy(text, key: key) } label: {
+                    Image(systemName: feedback ? "checkmark" : "doc.on.doc")
+                        .foregroundStyle(feedback ? Theme.success : Color.secondary)
+                        .frame(width: 26, height: 26).contentShape(Circle())
+                }
+                .nativeButtonStyle(.borderless)
+                .buttonBorderShape(.circle)
+                .help(hint).accessibilityLabel(hint)
+                .accessibilityIdentifier("identity.copy.\(key.rawValue)")
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func copy(_ value: String, key: L10n.Key, to pasteboard: NSPasteboard = .general) {
+        guard showsPrivateContent, currentDocument() != nil else { return }
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
+        guard pasteboard.setString(value, forType: .string) else {
+            copied = nil
+            message = .identity_copy_error
+            return
+        }
+        if message == .identity_copy_error { message = nil }
+        copied = key
+        AccessibilityNotification.Announcement(L10n.text(.identity_copied, L10n.text(key))).post()
+    }
+
+    private func exportPhoto() {
+        guard showsPrivateContent, savePanel == nil, exportTask == nil,
+              currentDocument() != nil,
+              let window = NSApp.keyWindow else { return }
+        let panel = NSSavePanel()
+        panel.title = L10n.text(.identity_export_title)
+        panel.nameFieldStringValue = L10n.text(.identity_photo_filename) + ".png"
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        savePanel = panel
+        exported = false
+        if message == .identity_export_error { message = nil }
+        panel.beginSheetModal(for: window) { response in
+            guard savePanel === panel else { return }
+            savePanel = nil
+            guard response == .OK, let url = panel.url else { return }
+            savePhoto(to: url)
+        }
+    }
+
+    // Revalidate the insertion or authorization after confirmation and again after decoding.
+    private func savePhoto(to url: URL) {
+        guard let data = currentDocument()?.portrait else { return }
+        exportTask = Task { @MainActor in
+            defer { exportTask = nil }
+            do {
+                let png = try await Task.detached(priority: .userInitiated) {
+                    try IdentityPortraitExport.png(from: data)
+                }.value
+                guard !Task.isCancelled, currentDocument() != nil else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                try png.write(to: url, options: .atomic)
+                exported = true
+                AccessibilityNotification.Announcement(L10n.text(.identity_exported)).post()
+            } catch {
+                if !Task.isCancelled { message = .identity_export_error }
+            }
+        }
     }
 }
 

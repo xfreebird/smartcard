@@ -66,33 +66,54 @@ public final class MoldSignServer {
     /// Optional host preview, before PIN authorization. Reused only within the same origin/card/batch for five minutes.
     public var previewPDFEnabled: (() -> Bool)?
     public var previewPDF: ((BridgeRequest, Data) -> PDFStampDecision)?
-    private let stampStateLock = NSLock()
+    // Forgetting a card may run on the UI thread while the serial card worker
+    // awaits consent. Never hold this lock through a host callback or card I/O.
+    private let batchLock = NSLock()
+    private struct ActiveWork {
+        var forgotten = Set<String>()
+        var stampBatch: String?
+    }
+    private var activeWork: ActiveWork?
+    private struct StampSession {
+        let origin: String?
+        let requestedCard: String?
+        var signingCard: String?
+        let placement: PDFStampPlacement?
+        var lastUse: Date
+    }
     private var stampEpoch = 0
-    private var stampSessions: [String: (String?, String?, PDFStampPlacement?, Date)] = [:]
+    private var stampSessions: [String: StampSession] = [:]
     func stampPlacement(_ request: BridgeRequest, _ data: Data, batch: String) throws -> PDFStampPlacement? {
         guard let previewPDF else { return nil }
-        stampStateLock.lock(); let epoch = stampEpoch; stampStateLock.unlock()
-        guard previewPDFEnabled?() ?? true else { stampSessions[batch] = nil; return nil }
+        let epoch = batchLock.withLock { stampEpoch }
+        guard previewPDFEnabled?() ?? true else {
+            batchLock.withLock { stampSessions[batch] = nil }
+            return nil
+        }
         let now = Date()
-        stampSessions = stampSessions.filter { now.timeIntervalSince($0.value.3) < 300 }
-        if let cached = stampSessions[batch], cached.0 == request.origin, cached.1 == request.certificateSHA1 {
+        let requestedCard = request.certificateSHA1?.lowercased()
+        let cached = batchLock.withLock { () -> StampSession? in
+            activeWork?.stampBatch = batch
+            stampSessions = stampSessions.filter { now.timeIntervalSince($0.value.lastUse) < Self.pinSessionTTL }
+            guard let entry = stampSessions[batch], entry.origin == request.origin,
+                  entry.requestedCard == requestedCard else { return nil }
+            stampSessions[batch]?.lastUse = now
+            return entry
+        }
+        if let cached {
             // What the person chose is kept as it was given. Each document gets a copy that fits its pages
             // (all pages), or the editor again when it lacks a chosen page.
-            let reused = cached.2.flatMap { StampPDF.reusable($0, for: data) }
-            if cached.2 == nil || reused != nil {
-                stampSessions[batch] = (cached.0, cached.1, cached.2, now)
-                return reused?.bound(to: data)
-            }
+            let reused = cached.placement.flatMap { StampPDF.reusable($0, for: data) }
+            if cached.placement == nil || reused != nil { return reused?.bound(to: data) }
         }
-        let decision = previewPDF(request, data)
-        stampStateLock.lock(); let current = stampEpoch; stampStateLock.unlock()
-        guard current == epoch else { throw Denied() }
-        switch decision {
-        case .cancel: throw Denied()
-        case .proceed(let placement):
-            stampSessions[batch] = (request.origin, request.certificateSHA1, placement, now)
-            return placement?.bound(to: data)
+        guard case let .proceed(placement) = previewPDF(request, data) else { throw Denied() }
+        try batchLock.withLock {
+            guard stampEpoch == epoch else { throw Denied() }
+            if let id = requestedCard ?? cached?.signingCard, activeWork?.forgotten.contains(id) == true { throw Denied() }
+            stampSessions[batch] = StampSession(origin: request.origin, requestedCard: requestedCard,
+                                                signingCard: cached?.signingCard, placement: placement, lastUse: now)
         }
+        return placement?.bound(to: data)
     }
     /// Every answered request, for the activity log.
     public var onEvent: ((BridgeEvent) -> Void)?
@@ -100,6 +121,9 @@ public final class MoldSignServer {
     /// the card rejected (`CardError.wrongPIN` / `.pinBlocked`) and to show remaining attempts (MAC-05, LNX-11).
     public var errorMessage: ((Error) -> String)?
     public var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    /// Host only, on the work queue. The local reader or NFC card's public
+    /// certificate after a successful signature, including any output write.
+    public var onLocalCardSigned: ((_ certificateDER: Data) -> Void)?
     /// A listener failed, typically EADDRINUSE because the vendor Java server holds the port (MAC-08).
     /// See `isAddressInUse(_:)`.
     public var onListenerError: ((_ port: UInt16, _ error: Error) -> Void)?
@@ -246,9 +270,12 @@ public final class MoldSignServer {
     public func stop() {
         stopListeners.forEach { $0() }
         stopListeners.removeAll()
-        pinLock.lock(); pinSessions.removeAll(); remoteBatches.removeAll(); pinLock.unlock()
-        stampStateLock.lock(); stampEpoch += 1; stampStateLock.unlock()
-        workQueue.async { [weak self] in self?.stampSessions.removeAll() }
+        batchLock.withLock {
+            pinSessions.removeAll()
+            remoteBatches.removeAll()
+            stampEpoch += 1
+            stampSessions.removeAll()
+        }
         isRunning = false
     }
 
@@ -528,10 +555,13 @@ public final class MoldSignServer {
         let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24))
         sessions[id] = Session(origin: origin)
         workQueue.async { [weak self] in
+            guard let self else { return }
             var s = Session(origin: origin)
+            self.batchLock.withLock { self.activeWork = ActiveWork() }
             work(id, &s)
+            self.batchLock.withLock { self.activeWork = nil }
             s.ready = true
-            self?.queue.async { self?.complete(id, s) }
+            self.queue.async { [weak self] in self?.complete(id, s) }
         }
         return id
     }
@@ -593,17 +623,35 @@ public final class MoldSignServer {
         var contactless: Bool = false
     }
     private var pinSessions: [String: PinSession] = [:]
-    private let pinLock = NSLock()
     static let pinSessionTTL: TimeInterval = 300
 
-    private func rememberPIN(_ auth: Authorization, session: String, origin: String?) {
-        pinLock.lock(); defer { pinLock.unlock() }
-        guard let cert = auth.certificateSHA1 else { return }
-        pinSessions[session] = PinSession(pin: auth.pin, certificateSHA1: cert, origin: origin, lastUse: Date(), contactless: auth.contactless)
+    /// End only this card's browser batches. Signed results and pending polls
+    /// are independent of these short-lived credentials and stay available.
+    public func forgetCard(certificateSHA1: String) {
+        let id = certificateSHA1.lowercased()
+        guard !id.isEmpty else { return }
+        batchLock.withLock {
+            activeWork?.forgotten.insert(id)
+            pinSessions = pinSessions.filter { $0.value.certificateSHA1 != id }
+            remoteBatches = remoteBatches.filter { $0.value.certificateSHA1 != id }
+            stampSessions = stampSessions.filter { $0.value.requestedCard != id && $0.value.signingCard != id }
+        }
+    }
+
+    /// Caller holds batchLock. The page can omit the certificate, so associate
+    /// its preview with the actual signer once known. A request already running
+    /// when the card was forgotten must not restore any of its cached state.
+    private func retainBatch(for id: String) -> Bool {
+        let keep = activeWork?.forgotten.contains(id) != true
+        if let batch = activeWork?.stampBatch {
+            if keep { stampSessions[batch]?.signingCard = id }
+            else { stampSessions[batch] = nil }
+        }
+        return keep
     }
 
     private func reusablePIN(session: String, origin: String?) -> Authorization? {
-        pinLock.lock(); defer { pinLock.unlock() }
+        batchLock.lock(); defer { batchLock.unlock() }
         let now = Date()
         pinSessions = pinSessions.filter { now.timeIntervalSince($0.value.lastUse) < Self.pinSessionTTL }
         guard var entry = pinSessions[session], entry.origin == origin else { return nil }
@@ -613,7 +661,7 @@ public final class MoldSignServer {
     }
 
     private func forgetPIN(session: String) {
-        pinLock.lock(); defer { pinLock.unlock() }
+        batchLock.lock(); defer { batchLock.unlock() }
         pinSessions[session] = nil
         remoteBatches[session] = nil
     }
@@ -637,8 +685,9 @@ public final class MoldSignServer {
 
     /// The batch `session` belongs to: the one `usePinSession` started, if it is still this origin's and
     /// this card's; otherwise its own.
-    private func remoteBatch(session: String, usePinSession: String?, origin: String?, remote: RemoteCard) -> String {
-        pinLock.lock(); defer { pinLock.unlock() }
+    private func remoteBatch(session: String, usePinSession: String?, origin: String?, remote: RemoteCard) throws -> String {
+        batchLock.lock(); defer { batchLock.unlock() }
+        guard retainBatch(for: remote.certificate.sha1Hex) else { throw Denied() }
         let now = Date()
         remoteBatches = remoteBatches.filter { now.timeIntervalSince($0.value.lastUse) < Self.pinSessionTTL }
         var batch = session
@@ -801,7 +850,7 @@ public final class MoldSignServer {
                 if let remote = try self.remoteTarget(request) {
                     request.remoteCard = true
                     // The card is on a paired phone: it approves, asks for the PIN and signs; nothing is asked here.
-                    let batch = self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
+                    let batch = try self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
                     let signed: Data
                     if contentType.lowercased() == "pdf" {
                         signed = try self.signPDFRemotely(raw, remote: remote, request: request, batch: batch, appearance: placement)
@@ -821,17 +870,16 @@ public final class MoldSignServer {
                 }
                 // later documents of a portal batch reuse the PIN the first one signed with (no new consent)
                 let reused = usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
-                var auth = try reused ?? self.authorizedPIN(request, requestPIN: m["pin"] as? String)
+                let auth = try reused ?? self.authorizedPIN(request, requestPIN: m["pin"] as? String)
+                let out: SignedOutput
                 if contentType.lowercased() == "pdf" {
                     let tmp = FileManager.default.temporaryDirectory
                     let inURL = tmp.appendingPathComponent("msa-in-\(UUID().uuidString).pdf")
                     let outURL = tmp.appendingPathComponent("msa-out-\(UUID().uuidString).pdf")
                     try raw.write(to: inURL)
                     defer { try? FileManager.default.removeItem(at: inURL); try? FileManager.default.removeItem(at: outURL) }
-                    let out = try self.signPDFFile(inURL, outURL, certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
-                                                   reader: try self.reader(for: auth, request), appearance: placement)
-                    auth = Authorization(pin: auth.pin, certificateSHA1: out.certificateSHA1, contactless: auth.contactless)
-                    s.payload = #"{"base64File":""# + out.data.base64EncodedString() + "\"}"
+                    out = try self.signPDFFile(inURL, outURL, certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
+                                               reader: try self.reader(for: auth, request), appearance: placement)
                 } else {
                     let format: XAdESSigner.Format
                     switch signFormat {
@@ -839,16 +887,14 @@ public final class MoldSignServer {
                     case "XAdES-C": format = .c
                     default: format = .t
                     }
-                    let out = try self.signXAdESData(raw, format: format,
-                                                     embedded: (m["signatureType"] as? String) != "Detached",
-                                                     digest: XAdESSigner.DigestAlgorithm(requested: algorithm),
-                                                     certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
-                                                     reader: try self.reader(for: auth, request))
-                    auth = Authorization(pin: auth.pin, certificateSHA1: out.certificateSHA1, contactless: auth.contactless)
-                    s.payload = #"{"base64File":""# + out.data.base64EncodedString() + "\"}"
+                    out = try self.signXAdESData(raw, format: format,
+                                                 embedded: (m["signatureType"] as? String) != "Detached",
+                                                 digest: XAdESSigner.DigestAlgorithm(requested: algorithm),
+                                                 certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
+                                                 reader: try self.reader(for: auth, request))
                 }
-                self.rememberPIN(auth, session: id, origin: caller)
-                self.onSignResult?(request, nil)
+                s.payload = #"{"base64File":""# + out.data.base64EncodedString() + "\"}"
+                self.completeLocalSignature(out, auth: auth, session: id, request: request)
             } catch {
                 MSLog.info("[ERR] \(error)")
                 s.error = self.errorMessage?(error) ?? Self.message(for: error)
@@ -888,23 +934,21 @@ public final class MoldSignServer {
                     request.remoteCard = true
                     let bytes = try Data(contentsOf: URL(fileURLWithPath: origPath))
                     let placement = try self.stampPlacement(request, bytes, batch: usePinSession ?? id)
-                    let batch = self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
+                    let batch = try self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
                     try self.signPDFRemotely(bytes, remote: remote, request: request, batch: batch, appearance: placement)
                         .write(to: URL(fileURLWithPath: outPath))
                     s.payload = #"{"path":""# + BridgeWireFormat.jsonEsc(outPath) + "\"}"
                     self.onSignResult?(request, nil)
                     return
                 }
-                var auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
+                let auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
                     ?? self.authorizedPIN(request, requestPIN: m["pin"] as? String)
                 let bytes = try Data(contentsOf: URL(fileURLWithPath: origPath))
                 let placement = try self.stampPlacement(request, bytes, batch: usePinSession ?? id)
                 let output = try self.signPDFFile(URL(fileURLWithPath: origPath), URL(fileURLWithPath: outPath),
                                          certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth, reader: try self.reader(for: auth, request), appearance: placement)
-                auth = Authorization(pin: auth.pin, certificateSHA1: output.certificateSHA1, contactless: auth.contactless)
-                self.rememberPIN(auth, session: id, origin: caller)
                 s.payload = #"{"path":""# + BridgeWireFormat.jsonEsc(outPath) + "\"}"
-                self.onSignResult?(request, nil)
+                self.completeLocalSignature(output, auth: auth, session: id, request: request)
             } catch {
                 MSLog.info("[ERR] \(error)")
                 s.error = self.errorMessage?(error) ?? Self.message(for: error)
@@ -954,7 +998,7 @@ public final class MoldSignServer {
                 let outPath = dest.isEmpty ? ((files.first.map { $0 + ".xades" }) ?? dest) : dest
                 if let remote = try self.remoteTarget(request) {
                     request.remoteCard = true
-                    let batch = self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
+                    let batch = try self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
                     try self.signXAdESRemotely(files: files.map { URL(fileURLWithPath: $0) }, format: format, type: sigType,
                                                digest: digest, remote: remote, request: request, batch: batch)
                         .write(to: URL(fileURLWithPath: outPath))
@@ -966,7 +1010,7 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                var auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
+                let auth = try usePinSession.flatMap { self.reusablePIN(session: $0, origin: caller) }
                     ?? self.authorizedPIN(request, requestPIN: pinField)
                 let signed = try self.withBridgeCard(reader: try self.reader(for: auth, request), expectedDER: certB64.flatMap { Data(base64Encoded: $0) }) { card -> SignedOutput in
                     let cardCert = try card.prepareForSigning(pin: auth.pin,
@@ -979,17 +1023,15 @@ public final class MoldSignServer {
                                            signBlock: { bytes in try self.bridgeSignature(card, digestInfo: digest.digestInfo(of: bytes), contactless: false) },
                                            tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                            ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
-                    return SignedOutput(data: output, certificateSHA1: cardCert.sha1().hexString.lowercased())
+                    return SignedOutput(data: output, certificateDER: cardCert)
                 }
                 try signed.data.write(to: URL(fileURLWithPath: outPath))
-                auth = Authorization(pin: auth.pin, certificateSHA1: signed.certificateSHA1, contactless: auth.contactless)
-                self.rememberPIN(auth, session: id, origin: caller)
                 if wantsJSON {
                     s.payload = "{\"fileLocation\":\"\(BridgeWireFormat.jsonEsc(outPath))\",\"signatures\":[]}"
                 } else {
                     s.payload = "<XadesSignatureModelContainer><fileLocation>\(BridgeWireFormat.xmlEsc(outPath))</fileLocation><signatures/></XadesSignatureModelContainer>"
                 }
-                self.onSignResult?(request, nil)
+                self.completeLocalSignature(signed, auth: auth, session: id, request: request)
             } catch {
                 MSLog.info("[ERR] \(error)")
                 s.error = self.errorMessage?(error) ?? Self.message(for: error)
@@ -1061,6 +1103,7 @@ public final class MoldSignServer {
             guard readerCertificatesEnabled() else { throw CardError.noCard }
             return nil
         }
+        if batchLock.withLock({ activeWork?.forgotten.contains(target.lowercased()) == true }) { throw Denied() }
         if auth.contactless {
             guard openContactlessCard != nil,
                   contactlessCertificates?().contains(where: { $0.sha1Hex == target.lowercased() }) == true else { throw CardError.noCard }
@@ -1103,8 +1146,20 @@ public final class MoldSignServer {
 
     struct SignedOutput {
         let data: Data
-        /// SHA-1 of the certificate read from the card that produced the signature.
-        let certificateSHA1: String
+        /// Read by prepareForSigning from the actual card, independent of the caller's selection.
+        let certificateDER: Data
+    }
+
+    private func completeLocalSignature(_ output: SignedOutput, auth: Authorization, session: String, request: BridgeRequest) {
+        let id = output.certificateDER.sha1().hexString.lowercased()
+        let retained = batchLock.withLock {
+            guard retainBatch(for: id) else { return false }
+            pinSessions[session] = PinSession(pin: auth.pin, certificateSHA1: id, origin: request.origin,
+                                              lastUse: Date(), contactless: auth.contactless)
+            return true
+        }
+        if retained { onLocalCardSigned?(output.certificateDER) }
+        onSignResult?(request, nil)
     }
 
     @discardableResult
@@ -1119,7 +1174,7 @@ public final class MoldSignServer {
             let signed = try PAdESSigner().signPDF(pdf, certDER: certJSON ?? cardCert, appearance: appearance) { di in
                 try self.bridgeSignature(card, digestInfo: di, contactless: reader?.hasPrefix("nfc:") == true)
             }
-            return SignedOutput(data: signed, certificateSHA1: cardCert.sha1().hexString.lowercased())
+            return SignedOutput(data: signed, certificateDER: cardCert)
         }
         try out.data.write(to: outURL)
         return out
@@ -1140,7 +1195,7 @@ public final class MoldSignServer {
                                              signBlock: { bytes in try self.bridgeSignature(card, digestInfo: digest.digestInfo(of: bytes), contactless: reader?.hasPrefix("nfc:") == true) },
                                              tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                              ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
-            return SignedOutput(data: xml, certificateSHA1: cardCert.sha1().hexString.lowercased())
+            return SignedOutput(data: xml, certificateDER: cardCert)
         }
     }
 }

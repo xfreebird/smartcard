@@ -32,6 +32,7 @@ final class PhoneSignerPhone {
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
+    @ObservationIgnored var registeredCertificates: @MainActor () -> [Data] = { [] }
     @ObservationIgnored var canSharePreview: @MainActor () -> Bool = { false }
     @ObservationIgnored private let previewDecision = DecisionChannel<String?>()
     private var previewOperation: Task<Data, Error>?
@@ -182,7 +183,8 @@ final class PhoneSignerPhone {
             throw PhoneSignerFailure(.connectionLost)
         }
         let vault = MobileIdentityVault()
-        let request = MobileIdentityShare(computer: paired.name, accounts: vault.accounts())
+        let saved = MobileIdentityIndex(vault.cardIndex(), certificates: registeredCertificates())
+        let request = MobileIdentityShare(computer: paired.name, accounts: saved.candidates(for: der))
         defer {
             previewOperation = nil
             previewRequest = nil
@@ -198,6 +200,8 @@ final class PhoneSignerPhone {
                 await self.previewDecision.request(fallback: nil, present: { self.previewRequest = request })
             }, unlock: { account in
                 let copy = try await vault.load(account: account, reason: L10n.text(.computer_preview_unlock, paired.name))
+                let current = MobileIdentityIndex(vault.cardIndex(), certificates: self.registeredCertificates())
+                guard current.candidates(for: der).contains(account) else { throw PhoneSignerFailure(.cardChanged) }
                 // The system prompt may still be leaving the screen. A real background
                 // transition cancels the operation, including this wait.
                 if app.applicationState == .inactive {

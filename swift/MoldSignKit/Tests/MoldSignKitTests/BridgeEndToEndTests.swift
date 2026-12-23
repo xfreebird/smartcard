@@ -118,6 +118,8 @@ final class BridgeEndToEndTests: XCTestCase {
 
     func testPortalBatchNeedsOneConsentAndHonoursSHA1() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28494, httpsPort: 28495)
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         var consents = 0
         server.authorize = { _ in consents += 1; return .allow(pin: "1234") }
         try server.start()
@@ -145,6 +147,8 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(result2.hasPrefix("HTTP/1.1 200"), result2)
         XCTAssertEqual(consents, 1, "one consent for the whole batch")
         XCTAssertEqual(card.verifyAttempts, 2, "the card still verifies the (reused) PIN per document")
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER, TestIdentity.shared.certDER],
+                       "the caller did not supply a certificate, including on PIN reuse")
 
         // A normal long-poll ends the new PIN session, including when it started before signing finished.
         let secondLocation = try location(second)
@@ -159,8 +163,54 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertEqual(consents, 3)
     }
 
+    func testForgetCardEndsOnlyItsPINBatchAndPreservesUncollectedResults() throws {
+        let port = 28772
+        let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28773)
+        let first = TestIdentity.shared, second = try TestIdentity(commonName: "SECOND SIGNER")
+        let firstState = card!, secondState = SimulatedCardState()
+        SigningService.shared.readersWithCards = { ["First", "Second"] }
+        SigningService.shared.transportFactory = { reader in
+            reader == "Second" ? SimulatedCosmoXCard(state: secondState, identity: second)
+                               : SimulatedCosmoXCard(state: firstState, identity: first)
+        }
+        var consents = 0
+        server.authorize = { _ in
+            consents += 1
+            return consents <= 2 ? .allow(pin: "1234") : .deny
+        }
+        let firstSigned = expectation(description: "first card signed before its result was collected")
+        server.onLocalCardSigned = { if $0 == first.certDER { firstSigned.fulfill() } }
+        try server.start()
+        defer { server.stop() }
+
+        func start(_ identity: TestIdentity, reusing prior: String? = nil) throws -> String {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "data": "PGRvYy8+", "contentType": "Xml", "signFormat": "XAdES-BES",
+                "certificate": ["certificateBase64": identity.certDER.base64EncodedString()]
+            ])
+            let session = prior.map { $0.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0] }
+            return try location(post("/sign/data" + (session.map { "?use_pin_session=\($0)" } ?? ""), body, port: port))
+        }
+        let other = try start(second)
+        XCTAssertTrue(try get(other + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
+        let pending = try start(first)
+        wait(for: [firstSigned], timeout: 10)
+        let authentications = [firstState.authentications, secondState.authentications]
+        server.forgetCard(certificateSHA1: first.certDER.sha1().hexString.uppercased())
+        XCTAssertEqual([firstState.authentications, secondState.authentications], authentications)
+        let signed = try signedXML(get(pending + "?keep_pin_session=1", port: port))
+        XCTAssertTrue(try XCTUnwrap(Validator.validateXAdES(signed, referencedFiles: [:]).first).signatureValid)
+        XCTAssertTrue(try get(start(second, reusing: other), port: port).hasPrefix("HTTP/1.1 200"))
+        XCTAssertEqual(consents, 2, "the other card retained its batch")
+        XCTAssertTrue(try get(start(first, reusing: pending), port: port).hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(consents, 3, "the forgotten card requires a new decision")
+        XCTAssertEqual(firstState.verifyAttempts, 1)
+        XCTAssertEqual(secondState.verifyAttempts, 2)
+    }
+
     func testWrongPINFromTheBrowserIsTriedOnceAndReported() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28496, httpsPort: 28497)
+        server.onLocalCardSigned = { _ in XCTFail("a rejected PIN must not register the card") }
         server.authorize = { _ in .allow(pin: "9999") }
         let reported = expectation(description: "result")
         var outcome: Error?
@@ -255,6 +305,8 @@ final class BridgeEndToEndTests: XCTestCase {
         let port = 28652
         let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28653,
                                     allowsLegacyDesktopClient: true)
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         var consents = 0
         server.authorize = { _ in consents += 1; return .allow(pin: "1234") }
         try server.start()
@@ -300,6 +352,7 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("must-not-exist.xml").path))
         XCTAssertEqual(consents, 1)
         XCTAssertEqual(card.verifyAttempts, 2, "never send a batch PIN to a different certificate")
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER, TestIdentity.shared.certDER])
     }
 
     /// Optional integration probe uses the installed, unmodified vendor Java clients rather
@@ -432,6 +485,7 @@ final class BridgeEndToEndTests: XCTestCase {
 
     func testPhoneCardIsListedAndSignsForThePortalWithoutPINOrConsentHere() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28760, httpsPort: 28761, allowsFileSystemRoutes: false)
+        server.onLocalCardSigned = { _ in XCTFail("a paired phone's card is not a local card") }
         let phone = try RemotePhone()
         var consents = 0
         var results: [(remote: Bool, failed: Bool)] = []
@@ -481,6 +535,14 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertEqual(consents, 0)
         XCTAssertEqual(results.count, 4)
         XCTAssertTrue(results.allSatisfy { $0.remote && !$0.failed })
+        server.forgetCard(certificateSHA1: TestIdentity.shared.certDER.sha1().hexString)
+        let kept = try post("/sign/data?use_pin_session=\(firstSession)", body, port: 28760)
+        XCTAssertTrue(try get(try location(kept), port: 28760).hasPrefix("HTTP/1.1 200"))
+        XCTAssertEqual(phone.asked.last?.batch, firstSession, "another card's removal preserves this phone batch")
+        server.forgetCard(certificateSHA1: phone.identity.certDER.sha1().hexString)
+        let fresh = try post("/sign/data?use_pin_session=\(firstSession)", body, port: 28760)
+        XCTAssertTrue(try get(try location(fresh), port: 28760).hasPrefix("HTTP/1.1 200"))
+        XCTAssertNotEqual(phone.asked.last?.batch, firstSession, "the phone needs a new approval")
         XCTAssertEqual(card.verifyAttempts, 0)
         XCTAssertTrue(card.signedDigestInfos.isEmpty)
     }
@@ -615,6 +677,8 @@ final class BridgeEndToEndTests: XCTestCase {
         var opened = 0
         var authorized = false
         server.contactlessCertificates = { [selected] }
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         if mode == "privateError" { server.errorMessage = { _ in "Authentication could not be completed." } }
         server.authorize = { request in
             XCTAssertTrue(request.requiresNativePIN)
@@ -640,6 +704,7 @@ final class BridgeEndToEndTests: XCTestCase {
         let created = try post("/sign/data", body, port: port)
         let result = try get(try location(created), port: port)
         XCTAssertEqual(opened, 1)
+        XCTAssertEqual(signedCertificates, mode == "success" ? [scanned.certDER] : [])
         if mode == "privateError" {
             XCTAssertTrue(result.contains("Authentication could not be completed."))
             XCTAssertFalse(result.contains("APDU"))

@@ -1,8 +1,37 @@
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 
 /// Reads only the public certificate through the plaintext NFC path proven by the physical probe.
 /// No authentication or PIN command is sent. The caller owns the transport/session lifetime.
 public enum ContactlessCertificateReader {
+    #if canImport(Security)
+    /// Optional registration after a successful travel-document read on this same connection.
+    /// An inaccessible certificate leaves the document usable. A different reader card is an error.
+    public static func readMatching(_ document: IdentityDocument, using transport: CardTransport,
+                                    expectedCertificateDER: Data? = nil) throws -> Data? {
+        try Task.checkCancellation()
+        let certificate: Data
+        do {
+            certificate = try read(using: transport)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return nil
+        }
+        try Task.checkCancellation()
+        if let expectedCertificateDER, certificate != expectedCertificateDER {
+            throw TravelDocumentReader.Failure.wrongCard
+        }
+        guard let parsed = SecCertificateCreateWithData(nil, certificate as CFData),
+              SecCertificateCopyKey(parsed) != nil,
+              document.matchesSigningCertificate(certificate) else { return nil }
+        return certificate
+    }
+    #endif
+
     public static func read(using transport: CardTransport) throws -> Data {
         func exchange(_ command: Data) throws -> Data {
             var result = Data()

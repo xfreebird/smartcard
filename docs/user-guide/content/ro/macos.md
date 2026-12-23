@@ -27,7 +27,7 @@ Certificatul se citește fără PIN. Așteaptă afișarea titularului și a expi
 
 ## Alege identitatea și verifică certificatul
 
-Imaginea cardului folosește datele certificatului și un avatar neutru, nu fotografia citită din act. Pentru a reciti cardul, folosește butonul din dreapta sus sau meniul contextual al cardului. Nu porni o altă operațiune în timpul uneia active.
+Verifică numele și certificatul cardului ales pentru semnare. Pe card apare o siluetă până când citești sau deblochezi fotografia. În **Setări → Carduri salvate** poți consulta alt card fără a schimba selecția pentru semnare. Pentru a reciti cardul, așteaptă încheierea operațiunii curente și folosește butonul din dreapta sus sau meniul contextual al cardului.
 
 <GuideScreenshot src="/img/guide/macos/ro/cards-current.png" alt="Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat." steps={[{"text": "Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat.", "x": 25, "y": 42}, {"text": "Alege titularul dorit din carusel înainte de a semna."}]} />
 
@@ -147,13 +147,34 @@ Navighează la autentificarea/semnarea cu act electronic a serviciului. Citește
 
 ## Configurează limba, aspectul și descoperirea în sistem
 
-Deschide Setări. Modul demonstrativ este sus. Alege categoria pentru carduri, PIN-uri salvate, limbă sau aspect.
+În **Setări → General** poți schimba limba și aspectul. Dezactivează modul demonstrativ înainte de a citi propriul card.
 
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
 <GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Alege limba interfeței." steps={[{"text": "Alege limba interfeței.", "x": 87, "y": 61}, {"text": "Alege aspectul aplicației.", "x": 88, "y": 69}, {"text": "Poți activa descoperirea documentelor semnate în Siri și Spotlight.", "x": 86, "y": 85}]} />
 
-<GuideScreenshot src="/img/guide/macos/ro/saved-cards.png" alt="În Setări vezi cardurile salvate chiar și după deconectarea cititorului. Uită cardul elimină identitatea și PIN-ul ei salvat de pe acest dispozitiv." steps={[{"text": "În Setări vezi cardurile salvate chiar și după deconectarea cititorului. Uită cardul elimină identitatea și PIN-ul ei salvat de pe acest dispozitiv.", "x": 87, "y": 37}]} />
+### Citește un card și salvează fotografia
+
+După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Pentru a adăuga un card fără să semnezi sau pentru a vedea fotografia, conectează un cititor compatibil. Nu ai nevoie de PIN-ul de semnare.
+
+1. În **Carduri salvate**, apasă **Citește cardul** în partea de sus. Introdu cardul și alege cititorul dacă sunt conectate mai multe.
+2. Arată camerei spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării. Verifică cele trei valori. Le poți salva separat pentru a citi din nou cipul.
+3. Dacă ai scos cardul, introdu același card în cititor. Apasă **Citește cardul** și lasă-l în cititor. Verifică rezultatul și alege **Salvează fotografia și datele** dacă vrei o copie protejată pe acest Mac.
+
+### Gestionează un card salvat
+
+În **Pe acest Mac**, extinde un card. Verifică identificatorul și deschide **Certificat de semnătură** pentru a confirma că este cardul dorit. Cardul ales pentru semnare rămâne același.
+
+- La **Fotografie și date**, apasă **Deblochează** și folosește Touch ID sau parola Mac-ului pentru a deschide copia salvată, chiar și fără card. Dacă vezi doar un identificator, introdu același card în cititor pentru a-l identifica.
+- La **PIN pentru semnare**, introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori. **Șterge PIN-ul salvat** păstrează cardul și celelalte date. **Șterge toate PIN-urile** apare dacă ai salvat mai multe PIN-uri.
+- **Șterge copia salvată** elimină fotografia și datele documentului. **Uită datele de acces** elimină cele trei valori salvate separat pentru citirea cipului.
+- **Uită cardul** elimină cardul și datele sale de pe acest Mac. **Documentele semnate rămân acolo unde le-ai salvat.**
+
+### Alege cât timp rămân deblocate datele
+
+În partea de jos a paginii **Setări → Carduri salvate**, la **Păstrează datele deblocate**, alege **Cere de fiecare dată**, 1, 5, 15, 30 sau 60 de minute ori **Până la blocarea Mac-ului**. Intervalul implicit este de 15 minute de la prima deblocare a fiecărui card. Redeschiderea copiei nu prelungește intervalul. **Blochează acum** blochează toate copiile salvate. Setarea nu deblochează PIN-ul de semnare.
+
+<GuideScreenshot src="/img/guide/macos/ro/saved-cards.png" alt="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." caption="Cardurile salvate într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide cardul din Carduri salvate pentru a găsi opțiunea Uită cardul.", "x": 87, "y": 37}]} />
 
 ## Folosește Scurtături și Siri
 

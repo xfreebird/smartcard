@@ -212,6 +212,8 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testPortalPDFDataIsSignedAfterConsent() throws {
         let server = try makeServer()
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         var requests: [BridgeRequest] = []
         server.authorize = { request in requests.append(request); return .allow(pin: "1234") }
         try startBridge(server)
@@ -225,6 +227,40 @@ final class OfflinePAdESTests: XCTestCase {
         assertValidSignedPDF(try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"]))), original: original)
         XCTAssertEqual(requests.map(\.format), ["PAdES-T"])
         XCTAssertEqual(requests.first?.documentName, "document.pdf")
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
+    }
+
+    func testForgetDuringImplicitCardSigningDoesNotRestoreThePINOrStamp() throws {
+        let server = try makeServer()
+        let state = card!
+        SigningService.shared.transportFactory = { [weak server] _ in
+            // The page omitted its certificate. Forget while a previously
+            // approved operation is running and the signer is not yet known.
+            server?.forgetCard(certificateSHA1: TestIdentity.shared.certDER.sha1().hexString)
+            return SimulatedCosmoXCard(state: state)
+        }
+        var previews = 0, consents = 0
+        server.previewPDF = { _, _ in previews += 1; return .proceed(nil) }
+        server.authorize = { _ in
+            consents += 1
+            return consents == 1 ? .allow(pin: "1234") : .deny
+        }
+        server.onLocalCardSigned = { _ in XCTFail("completion must not re-register a forgotten card") }
+        try startBridge(server)
+        let original = try Fixtures.data("unsigned.pdf")
+        let origin = ["Origin: https://msign.gov.md"]
+        let body = try JSONSerialization.data(withJSONObject: ["data": original.base64EncodedString(), "contentType": "Pdf"])
+        let first = try bridge(server, "POST", "/sign/data", body: body, headers: origin)
+        let location = try path(ofLocation: first)
+        let session = location.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0]
+        let signed = try bridge(server, "GET", location + "?keep_pin_session=1", headers: origin)
+        XCTAssertTrue(signed.hasPrefix("HTTP/1.1 200"))
+        let second = try bridge(server, "POST", "/sign/data?use_pin_session=\(session)", body: body, headers: origin)
+        let refused = try bridge(server, "GET", try path(ofLocation: second), headers: origin)
+        XCTAssertTrue(refused.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(previews, 2)
+        XCTAssertEqual(consents, 2)
+        XCTAssertEqual(state.verifyAttempts, 1)
     }
 
     // MARK: - A place of its own on each page
@@ -425,6 +461,8 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testDesktopPDFPathSigningWritesTheRequestedFile() throws {
         let server = try makeServer()
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         server.authorize = { _ in .allow(pin: "1234") }
         try startBridge(server)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -442,6 +480,7 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertTrue(result.hasSuffix(#"{"path":"\#(BridgeWireFormat.jsonEsc(output.path))"}"#), String(result.suffix(300)))
         let signed = try Data(contentsOf: output)
         assertValidSignedPDF(signed, original: original)
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
 
         // The bridge's own verification routes agree, and reject the unsigned original.
         for (file, expected) in [(output, true), (input, false)] {
@@ -451,6 +490,14 @@ final class OfflinePAdESTests: XCTestCase {
             let answer = try bridge(server, "GET", try path(ofLocation: started), headers: ["moldSign: DesktopSuiteClient"])
             XCTAssertTrue(answer.hasSuffix("<verifyPdfResponseModel><valid>\(expected)</valid></verifyPdfResponseModel>"), String(answer.suffix(300)))
         }
+        // Signing can succeed on the card and still fail to deliver the file.
+        let missing = directory.appendingPathComponent("missing/signed.pdf")
+        let badPath = try JSONSerialization.data(withJSONObject: ["originalFile": input.path, "signedFile": missing.path])
+        let failed = try bridge(server, "POST", "/sign/pdf", body: badPath, headers: ["moldSign: DesktopSuiteClient"])
+        let answer = try bridge(server, "GET", try path(ofLocation: failed), headers: ["moldSign: DesktopSuiteClient"])
+        XCTAssertTrue(answer.hasPrefix("HTTP/1.1 400"), answer)
+        XCTAssertEqual(card.signedDigestInfos.count, 2)
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER], "no registration for a failed output write")
     }
 
     func testDetachedXAdESVerificationRouteChecksTheReferencedFile() throws {

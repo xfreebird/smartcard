@@ -214,6 +214,30 @@ public final class SigningService: @unchecked Sendable {
     /// reader holder. This session never opens a signing application or handles a PIN.
     public func readMobileIdentityDocument(reader: String, expectedCertificateDER: Data, scannedHolderID: String?,
                                            documentNumber: String, birthDate: String, expiryDate: String) throws -> IdentityDocument {
+        try withMobileDocument(reader: reader, expectedCertificateDER: expectedCertificateDER,
+                               scannedHolderID: scannedHolderID, documentNumber: documentNumber,
+                               birthDate: birthDate, expiryDate: expiryDate) { document, _ in document }
+    }
+
+    #if canImport(Security)
+    /// The dongle must start in the travel application. Once the document is complete,
+    /// try to confirm the selected certificate on that same card without a signing PIN.
+    public func readMobileCard(reader: String, expectedCertificateDER: Data, scannedHolderID: String?,
+                               documentNumber: String, birthDate: String, expiryDate: String)
+        throws -> (document: IdentityDocument, certificateDER: Data?) {
+        try withMobileDocument(reader: reader, expectedCertificateDER: expectedCertificateDER,
+                               scannedHolderID: scannedHolderID, documentNumber: documentNumber,
+                               birthDate: birthDate, expiryDate: expiryDate) { document, connection in
+            let der = try ContactlessCertificateReader.readMatching(document, using: connection,
+                                                                     expectedCertificateDER: expectedCertificateDER)
+            return (document, der)
+        }
+    }
+    #endif
+
+    private func withMobileDocument<T>(reader: String, expectedCertificateDER: Data, scannedHolderID: String?,
+                                       documentNumber: String, birthDate: String, expiryDate: String,
+                                       finish: (IdentityDocument, CardTransport) throws -> T) throws -> T {
         typealias Failure = TravelDocumentReader.Failure
         try Task.checkCancellation()
         guard !reader.isEmpty, TravelDocumentReader.validInput(documentNumber: documentNumber, birthDate: birthDate,
@@ -223,14 +247,16 @@ public final class SigningService: @unchecked Sendable {
               scannedHolderID == nil || scannedHolderID == holder else { throw Failure.wrongCard }
         guard let connect = identityTransportFactory else { throw Failure.connectionLost }
         return try withIdentityConnection(reader: reader, connect: connect) { transport in
-            try TravelDocumentReader.readMobile(transport: IdentityConnection(transport), documentNumber: documentNumber,
-                                                birthDate: birthDate, expiryDate: expiryDate,
-                                                travelApplicationSelected: false, expectedHolderID: holder)
+            let connection = IdentityConnection(transport)
+            let document = try TravelDocumentReader.readMobile(
+                transport: connection, documentNumber: documentNumber, birthDate: birthDate,
+                expiryDate: expiryDate, travelApplicationSelected: false, expectedHolderID: holder)
+            return try finish(document, connection)
         }
     }
 
-    private func withIdentityConnection(reader: String, connect: (String?) throws -> CardTransport,
-                                        read: (CardTransport) throws -> IdentityDocument) throws -> IdentityDocument {
+    private func withIdentityConnection<T>(reader: String, connect: (String?) throws -> CardTransport,
+                                           read: (CardTransport) throws -> T) throws -> T {
         typealias Failure = TravelDocumentReader.Failure
         cardLock.lock()
         defer { cardLock.unlock() }

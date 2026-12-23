@@ -12,19 +12,47 @@ struct MobileIdentityVault: Sendable {
     struct Copy: Sendable {
         let document: IdentityDocument
         let account: String
+        /// Supplied by the same chip session or by a certificate-bound v1 payload.
+        /// The document-only v2 payload remains unchanged.
+        let certificateDER: Data?
 
-        init(_ document: IdentityDocument) {
+        init(_ document: IdentityDocument, certificateDER: Data? = nil) {
             self.document = document
             self.account = document.documentReference
+            self.certificateDER = certificateDER
         }
 
         // Copies saved by the first iPhone review can still be reopened and deleted.
-        fileprivate init(legacy document: IdentityDocument, account: String) {
+        fileprivate init(legacy document: IdentityDocument, account: String, certificateDER: Data) {
             self.document = document
             self.account = account
+            self.certificateDER = certificateDER
+        }
+
+        /// A document-only copy can be linked only by its exact document reference,
+        /// or by the original certificate fingerprint used for v1 copies.
+        func matchesSavedCopy(_ expected: String, markers: [String: String]) -> Bool {
+            guard let reference = certificateReference, let marker = markers[expected],
+                  marker.isEmpty || marker == reference else { return false }
+            return expected == account || expected == reference
+        }
+
+        /// Reuse a verified v1 account rather than offering to save a second copy.
+        func usingSavedAccount(in accounts: [String], preferred: String?) -> Copy {
+            guard let der = certificateDER, let legacy = certificateReference, accounts.contains(legacy),
+                  preferred == legacy || !accounts.contains(account) else { return self }
+            return Copy(legacy: document, account: legacy, certificateDER: der)
+        }
+
+        var certificateReference: String? {
+            guard let der = certificateDER, MobileIdentityVault.validCertificate(der),
+                  document.matchesSigningCertificate(der) else { return nil }
+            let reference = MobileIdentityVault.account(for: der)
+            guard account == document.documentReference || account == reference else { return nil }
+            return reference
         }
     }
-    enum Failure: Error { case invalidCopy, unavailable, alreadySaved }
+    enum Failure: Error { case invalidCopy, unavailable, alreadySaved, mismatch }
 
     static func account(for certificateDER: Data) -> String {
         SHA256.hash(data: certificateDER).map { String(format: "%02x", $0) }.joined()
@@ -60,7 +88,43 @@ struct MobileIdentityVault: Sendable {
         guard Self.account(for: der) == account, validCertificate(der),
               let document = try? IdentityDocument(savedPreview: Data(payload.dropFirst(3 + count)), certificateDER: der)
         else { throw Failure.invalidCopy }
-        return Copy(legacy: document, account: account)
+        return Copy(legacy: document, account: account, certificateDER: der)
+    }
+
+    /// Older markers do not contain a link. Unknown metadata must leave the
+    /// document discoverable without allowing a new link to overwrite it.
+    enum Marker: Equatable {
+        case unlinked, linked(String), unknown
+
+        init(_ metadata: Any?) {
+            guard let metadata else { self = .unlinked; return }
+            guard let bytes = metadata as? Data, bytes.count == 64,
+                  let reference = String(data: bytes, encoding: .utf8), MobileIdentityVault.validAccount(reference)
+            else { self = .unknown; return }
+            self = .linked(reference)
+        }
+
+        func attach(_ reference: String, update: (Data) -> Bool) -> Bool {
+            guard MobileIdentityVault.validAccount(reference) else { return false }
+            switch self {
+            case .linked(let existing): return existing == reference
+            case .unknown: return false
+            case .unlinked: return update(Data(reference.utf8))
+            }
+        }
+    }
+
+    static func cardIndex(markers: [[String: Any]]) -> [String: String] {
+        var index = [String: String]()
+        for marker in markers {
+            guard let account = marker[kSecAttrAccount as String] as? String, validAccount(account) else { continue }
+            if case let .linked(reference) = Marker(marker[kSecAttrGeneric as String]) {
+                index[account] = reference
+            } else {
+                index[account] = ""
+            }
+        }
+        return index
     }
 
     #if os(iOS)
@@ -80,21 +144,50 @@ struct MobileIdentityVault: Sendable {
 
     /// Presence-protected items can reject even an attributes-only query. The device-only
     /// index contains just the fingerprints and a constant marker. Listing never requests data.
-    func accounts() -> [String] {
+    func accounts() -> [String] { cardIndex().keys.sorted() }
+
+    func cardIndex() -> [String: String] { (try? checkedCardIndex()) ?? [:] }
+
+    /// A deletion must distinguish an empty index from an unavailable Keychain.
+    func checkedCardIndex() throws -> [String: String] {
         var search = query(index: true)
         search[kSecMatchLimit as String] = kSecMatchLimitAll
         search[kSecReturnAttributes as String] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess,
-              let items = result as? [[String: Any]] else { return [] }
-        return items.compactMap { $0[kSecAttrAccount as String] as? String }.filter(Self.validAccount).sorted()
+        let status = SecItemCopyMatching(search as CFDictionary, &result)
+        if status == errSecItemNotFound { return [:] }
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else { throw Failure.unavailable }
+        return Self.cardIndex(markers: items)
     }
 
-    func save(_ document: IdentityDocument) throws {
+    /// Link an older saved copy in place. Never read or rewrite the protected payload.
+    @discardableResult
+    func link(_ copy: Copy) -> Bool {
+        guard let reference = copy.certificateReference else { return false }
+        return Self.mutations.withLock { attach(reference, to: copy.account) }
+    }
+
+    /// Caller holds mutations. Only fill a missing attribute on an existing marker.
+    private func attach(_ reference: String, to account: String) -> Bool {
+        let marker = query(account, index: true)
+        var search = marker
+        search[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess,
+              let item = result as? [String: Any] else { return false }
+        return Marker(item[kSecAttrGeneric as String]).attach(reference) { bytes in
+            let update = [kSecAttrGeneric as String: bytes]
+            return SecItemUpdate(marker as CFDictionary, update as CFDictionary) == errSecSuccess
+        }
+    }
+
+    func save(_ document: IdentityDocument, certificateDER: Data? = nil) throws {
         let payload = try Self.encode(document)
         guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                                                           .userPresence, nil) else { throw Failure.unavailable }
-        let account = document.documentReference
+        let copy = Copy(document, certificateDER: certificateDER)
+        let account = copy.account
+        let reference = copy.certificateReference
         var item = query(account)
         item[kSecAttrAccessControl as String] = access
         item[kSecValueData as String] = payload
@@ -104,10 +197,14 @@ struct MobileIdentityVault: Sendable {
         var marker = query(account, index: true)
         marker[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         marker[kSecValueData as String] = Data([1])
+        if let reference { marker[kSecAttrGeneric as String] = Data(reference.utf8) }
         try Self.mutations.withLock {
             let indexed = SecItemAdd(marker as CFDictionary, nil)
             guard indexed == errSecSuccess || indexed == errSecDuplicateItem else { throw Failure.unavailable }
             let status = SecItemAdd(item as CFDictionary, nil)
+            if indexed == errSecDuplicateItem, let reference, status == errSecSuccess || status == errSecDuplicateItem {
+                _ = attach(reference, to: account)
+            }
             if status == errSecDuplicateItem { throw Failure.alreadySaved }
             guard status == errSecSuccess else {
                 if indexed == errSecSuccess { SecItemDelete(query(account, index: true) as CFDictionary) }

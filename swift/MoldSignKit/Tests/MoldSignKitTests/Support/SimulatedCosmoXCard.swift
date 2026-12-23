@@ -11,7 +11,8 @@ final class TestIdentity {
     let privateKey: SecKey
     let certDER: Data
 
-    init(commonName: String = "TEST SEMNATAR", encryption: Bool = false, keySize: Int = 2048) throws {
+    init(commonName: String = "TEST SEMNATAR", encryption: Bool = false, keySize: Int = 2048,
+         subjectSerialNumber: String? = nil) throws {
         let attrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits as String: keySize]
         var error: Unmanaged<CFError>?
         guard let key = SecKeyCreateRandomKey(attrs as CFDictionary, &error),
@@ -23,7 +24,11 @@ final class TestIdentity {
         let rsaEncryption = DER.seq(DER.tlv(0x06, Data([0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01])) + Data([0x05, 0x00]))
         let spki = DER.seq(rsaEncryption + DER.tlv(0x03, Data([0x00]) + pkcs1))
         let sha256WithRSA = DER.seq(DER.tlv(0x06, PAdESSigner.oidSha256WithRSA) + Data([0x05, 0x00]))
-        let name = DER.seq(DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x03])) + DER.tlv(0x0C, Data(commonName.utf8)))))
+        var attributes = DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x03])) + DER.tlv(0x0C, Data(commonName.utf8))))
+        if let subjectSerialNumber {
+            attributes += DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x05])) + DER.tlv(0x13, Data(subjectSerialNumber.utf8))))
+        }
+        let name = DER.seq(attributes)
         let validity = DER.seq(DER.tlv(0x17, Data("250101000000Z".utf8)) + DER.tlv(0x17, Data("350101000000Z".utf8)))
         let extensions = encryption ? DER.tlv(0xA3, DER.seq(DER.seq(DER.tlv(0x06, Data([0x55,0x1D,0x0F])) + DER.tlv(0x04, DER.tlv(0x03, Data([5,0x20])))))) : Data()
         let tbs = DER.seq(DER.tlv(0xA0, DER.tlv(0x02, Data([0x02]))) + DER.tlv(0x02, Data([0x01, 0x23, 0x45]))

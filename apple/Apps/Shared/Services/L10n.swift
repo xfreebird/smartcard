@@ -74,6 +74,28 @@ enum L10n {
         case disclosure_expanded
         case disclosure_collapsed
         case card_saved_identities_title
+        case card_saved_empty
+        case card_on_mac
+        case card_keep_unlocked
+        case card_reference
+        case card_saved_no_photo
+        case card_photo_no_pin
+        case card_pin_and_photo
+        case card_registered
+        case card_photo_details
+        case card_pin_saved
+        case card_pin_not_saved
+        case card_signed_stay
+        case card_signed_stay_mobile
+        case card_insert_same
+        case card_earlier
+        case card_saved_copy
+        case card_link
+        case card_link_failed
+        case card_link_done
+        case card_read_method
+        case card_unlinked_copy_hint
+        case card_remove_all_pins_info
         case card_without_pin
         case card_forget
         case card_forget_hint

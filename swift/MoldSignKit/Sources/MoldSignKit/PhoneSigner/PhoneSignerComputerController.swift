@@ -98,7 +98,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         self.pairingLifetime = pairingLifetime
         self.home = home
         phones = store.peers
-        certificate = phones.first?.certificate.map { SigningService.CertificateSummary(der: $0) }
+        restoreCachedCertificate()
     }
 
     /// The owner chose "Phone" on the Sign screen (or left it). Bluetooth is used only while that holds.
@@ -165,9 +165,39 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             certificate = nil
         } else {
             store.save(phones)
-            if session == nil { certificate = phones.first?.certificate.map { SigningService.CertificateSummary(der: $0) } }
+            if session == nil { restoreCachedCertificate() }
         }
         refresh()
+    }
+
+    /// Remove this card from every phone's history. Its live announcement can still
+    /// be used for signing until the phone changes cards or disconnects.
+    @discardableResult public func forgetCard(certID: String) -> Bool {
+        let id = certID.lowercased()
+        func removeMatches(from peers: inout [PhoneSignerPeer]) -> Bool {
+            var changed = false
+            for i in peers.indices where peers[i].certificate?.sha1().hexString.lowercased() == id {
+                peers[i].certificate = nil
+                changed = true
+            }
+            return changed
+        }
+
+        // Scrub the display even if persistence fails. Check storage independently
+        // so a retry still finds a certificate that is already gone from memory.
+        let changed = removeMatches(from: &phones)
+        let stale = certificate?.sha1Hex == id && liveSession == nil
+        if stale { restoreCachedCertificate() }
+        defer { if changed || stale { onChange?() } }
+        var stored = store.peers
+        guard removeMatches(from: &stored) else { return true }
+        store.save(stored)
+        return store.peers == stored
+    }
+
+    private func restoreCachedCertificate() {
+        guard certificate?.der != phone?.certificate else { return }
+        certificate = phone?.certificate.map { SigningService.CertificateSummary(der: $0) }
     }
 
     // MARK: Link
@@ -179,6 +209,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             central?.stop()
             session?.close()
             session = nil
+            restoreCachedCertificate()
             stage = nil
             connection = .off
             return
@@ -344,6 +375,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             home {
                 guard let self, let session, self.session === session else { return }
                 self.session = nil
+                self.restoreCachedCertificate()
                 self.stage = nil
                 if self.connection == .connected { self.connection = self.idle }
                 self.onChange?()
@@ -352,10 +384,11 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     }
 
     private func identityChanged(_ der: Data?, of session: PhoneSignerComputerSession) {
-        certificate = der.map { SigningService.CertificateSummary(der: $0) }
         var peer = phones.first { $0.key == session.phoneKey } ?? PhoneSignerPeer(key: session.phoneKey, name: session.phoneName)
         peer.name = session.phoneName
-        peer.certificate = der
+        // A repeated announcement on this link must not cache a forgotten card again.
+        if phone?.key != peer.key || certificate?.der != der { peer.certificate = der }
+        certificate = der.map { SigningService.CertificateSummary(der: $0) }
         phones.removeAll { $0.key == peer.key }
         phones.insert(peer, at: 0)
         store.save(phones)

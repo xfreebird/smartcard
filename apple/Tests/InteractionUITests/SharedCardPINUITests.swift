@@ -5,7 +5,7 @@ import XCTest
 final class SharedCardPINUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testDeletingReaderPINAlsoUpdatesSameNFCCard() {
+    func testForgettingCardAlsoRemovesReaderPINAndNFCCardSelection() {
         let app = launch(cards: "2")
         app.selectMainTab("Settings")
         app.buttons["settings.card"].tapWhenReady()
@@ -19,6 +19,7 @@ final class SharedCardPINUITests: XCTestCase {
         reveal(status, in: app)
         XCTAssertTrue(status.label.contains("PIN is saved"))
         app.buttons["card.pin.delete"].tapWhenReady()
+        app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         let picker = app.buttons["signing.nfc.card"]
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
         XCTAssertTrue(picker.label.contains("The card you tap"))
@@ -40,6 +41,7 @@ final class SharedCardPINUITests: XCTestCase {
         XCTAssertTrue(picker.label.contains("Popescu Ion"))
         app.buttons["card.details"].tapWhenReady()
         app.buttons["card.pin.delete"].tapWhenReady()
+        app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
         XCTAssertTrue(picker.label.contains("The card you tap"))
     }
@@ -68,11 +70,38 @@ final class SharedCardPINUITests: XCTestCase {
         saved.tapWhenReady()
         let first = "14" + String(repeating: "0", count: 38)
         let second = "75" + String(repeating: "0", count: 38)
+        let firstCard = app.buttons["savedCard.identity.\(first)"]
+        let secondCard = app.buttons["savedCard.identity.\(second)"]
+        XCTAssertTrue(firstCard.waitForPresence(timeout: 5))
+        XCTAssertTrue(secondCard.exists)
+        capture(app, "saved-cards")
+        firstCard.tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete.\(first)"].waitForPresence(timeout: 5))
-        XCTAssertTrue(app.buttons["savedPIN.delete.\(second)"].exists)
+        capture(app, "saved-card-detail")
         app.buttons["savedPIN.delete.\(first)"].tapWhenReady()
-        XCTAssertFalse(app.buttons["savedPIN.delete.\(first)"].exists)
-        XCTAssertTrue(app.buttons["savedPIN.delete.\(second)"].exists)
+        app.alerts.firstMatch.buttons["Delete saved PIN"].tapWhenReady()
+        XCTAssertTrue(app.buttons["savedPIN.delete.\(first)"].waitForNonExistence(timeout: 5))
+        let forget = app.buttons["savedCard.forget.\(first)"]
+        XCTAssertTrue(forget.exists, "Deleting just a PIN must keep the registered card.")
+        forget.tapWhenReady()
+        XCTAssertTrue(app.alerts.firstMatch.waitForPresence(timeout: 5))
+        capture(app, "forget-card")
+        app.alerts.firstMatch.buttons["Cancel"].tapWhenReady()
+        XCTAssertTrue(forget.exists)
+        forget.tapWhenReady()
+        app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
+        XCTAssertTrue(forget.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(secondCard.waitForPresence(timeout: 5))
+        XCTAssertFalse(firstCard.exists)
+        secondCard.tapWhenReady()
+        XCTAssertTrue(app.buttons["savedPIN.delete.\(second)"].waitForPresence(timeout: 5))
+    }
+
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {

@@ -37,11 +37,13 @@ struct MobileIdentityHome: View {
         model.signItems.isEmpty && model.lastSigned.isEmpty && model.canChangeSigningMethod &&
         model.pinRequest == nil && model.computerSigner.pairing == nil
     }
+    private var certificate: SigningService.CertificateSummary? {
+        nfc ? model.signingCertificate : readerCard?.certificate
+    }
     private var unlocked: MobileIdentityVault.Copy? {
         guard visible, protected, phase == .active, !model.demoMode, nfc || readerCard != nil else { return nil }
-        let certificate = nfc ? model.signingCertificate : readerCard?.certificate
         return preview.matching(requiresHolder: !nfc || certificate != nil,
-                                holder: certificate?.subjectSerialNumber)
+                                holder: certificate?.subjectSerialNumber, certificate: certificate?.der)
     }
 
     var body: some View {
@@ -97,7 +99,7 @@ struct MobileIdentityHome: View {
             protected = true
         }
         // Do not cancel a running authentication when its own system sheet makes us inactive.
-        .task(id: eligible && phase == .active) {
+        .task(id: eligible && phase == .active ? (certificate?.sha1Hex ?? "any") : nil) {
             guard eligible, phase == .active else { return }
             // Give inbound URLs, the share extension and shortcuts priority on launch.
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
@@ -119,8 +121,12 @@ struct MobileIdentityHome: View {
                 return
             }
             let vault = MobileIdentityVault()
-            preview.check(saved: vault.accounts()) { account in
-                try await vault.load(account: account, reason: L10n.text(.mobile_identity_unlock))
+            preview.check(model.mobileIdentityIndex(), certificate: certificate?.der) { account in
+                let result = try await vault.load(account: account, reason: L10n.text(.mobile_identity_unlock))
+                try Task.checkCancellation()
+                guard vault.accounts().contains(account) else { return nil }
+                if let result { model.registerMobileIdentity(result) }
+                return result
             }
         }
     }
@@ -128,14 +134,16 @@ struct MobileIdentityHome: View {
     private func disclosure(viewing: Bool) -> MobileIdentityDisclosure? {
         guard !model.demoMode, preview.checkedAccounts, nfc || readerCard != nil else { return nil }
         let action: MobileIdentityDisclosure.Action
+        let candidates = preview.index.candidates(for: certificate?.der)
         if viewing { action = .view }
         else if preview.unlocking { action = .unlocking }
         else if !nfc {
             // An unlocked copy for another holder cannot stand in for the inserted card.
-            action = preview.accounts.isEmpty || (preview.accounts.count == 1 && preview.copy != nil)
+            action = candidates.isEmpty || (candidates.count == 1 && candidates.first == preview.copy?.account)
                 ? .scan : .unlock
-        } else if preview.copy != nil || preview.accounts.count > 1 { action = .choose }
-        else { action = preview.accounts.isEmpty ? .scan : .unlock }
+        } else if candidates.isEmpty { action = .scan }
+        else if candidates.count > 1 || candidates.first == preview.copy?.account { action = .choose }
+        else { action = .unlock }
         return MobileIdentityDisclosure(action: action, enabled: eligible, width: $actionWidth) {
             if nfc { source = .nfc }
             else if let card = readerCard { source = .reader(card) }

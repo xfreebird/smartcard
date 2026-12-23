@@ -9,14 +9,14 @@ struct SettingsView: View {
         TabView(selection: $selection.tab) {
             GeneralSettings().tabItem { Label(L10n.text(.ui_general), systemImage: "gearshape") }
                 .tag(SettingsSelection.Tab.general)
-            SavedCardPINsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "key") }
+            MacSavedCardsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle") }
                 .tag(SettingsSelection.Tab.pins)
             BridgeSettings().tabItem { Label(L10n.text(.ui_browser_connection), systemImage: "globe") }
                 .tag(SettingsSelection.Tab.browser)
             AboutContent().tabItem { Label(L10n.text(.about_app_title), systemImage: "info.circle") }
                 .tag(SettingsSelection.Tab.about)
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 560, height: 530)
         .background(WindowReader { WindowPresentation.shared.register($0, for: .settings) })
     }
 }
@@ -48,7 +48,6 @@ private struct GeneralSettings: View {
                 }.accessibilityIdentifier("settings.card")
                 PhoneSignerSettingsRow()
             }
-            IdentityUnlockSettings()
             SignatureReasonSettings()
             ExperimentalTokenSettings()
             DiagnosticsSettings(showsReport: $showsDeviceReport)
@@ -126,46 +125,6 @@ private struct GeneralSettings: View {
         refreshStartupStatus()
     }
 
-}
-
-private struct IdentityUnlockSettings: View {
-    @Environment(AppModel.self) private var model
-
-    private var unlockHint: L10n.Key {
-        switch model.identityUnlockMinutes {
-        case -1: .identity_unlock_until_lock_hint
-        case 0: .identity_unlock_every_time_hint
-        default: .identity_unlock_hint
-        }
-    }
-
-    var body: some View {
-        @Bindable var model = model
-        Section {
-            LabeledContent(L10n.text(.identity_unlock_duration)) {
-                HStack(spacing: Theme.Space.s) {
-                    Picker(L10n.text(.identity_unlock_duration), selection: $model.identityUnlockMinutes) {
-                        Text(L10n.text(.identity_unlock_every_time)).tag(0)
-                        ForEach([1, 5, 15, 30, 60], id: \.self) { minutes in
-                            Text(L10n.text(.identity_unlock_minutes, minutes)).tag(minutes)
-                        }
-                        Text(L10n.text(.identity_unlock_until_lock)).tag(-1)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityIdentifier("settings.identityUnlockMinutes")
-                    Button(L10n.text(.identity_lock_now)) { model.lockIdentityDetails() }
-                        .disabled(!model.canLockIdentityDetails)
-                        .accessibilityIdentifier("settings.lockIdentityDetails")
-                }
-            }
-        } header: {
-            Text(L10n.text(.identity_preview_heading))
-        } footer: {
-            Text(L10n.text(unlockHint))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
 }
 
 /// This network does not answer the bridge's name: what that means and what to change (MAC-24).

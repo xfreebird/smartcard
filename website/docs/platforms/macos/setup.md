@@ -32,6 +32,6 @@ The certificate is read without a PIN. Wait for the holder and expiry before sta
 
 ## Choose the identity and inspect its certificate
 
-The card artwork uses certificate data and a neutral avatar, not a photograph read from your identity card. If the reader must be refreshed, use the top-right re-read control or the card context menu. Do not start another operation while one is in progress.
+Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Saved cards** to inspect another card without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
 
 <GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 25, "y": 42}, {"text": "Use the card carousel to choose the intended holder before signing."}]} />

@@ -78,6 +78,11 @@ final class PhoneSignerComputer {
     }
     func forget(_ phone: PhoneSignerPeer) { controller.forget(phone) }
 
+    @discardableResult func forgetCard(certID: String) -> Bool {
+        if preview.card?.certificate.sha1Hex == certID.lowercased() { preview.clear() }
+        return controller.forgetCard(certID: certID)
+    }
+
     private func update() {
         phones = controller.phones
         connection = controller.connection

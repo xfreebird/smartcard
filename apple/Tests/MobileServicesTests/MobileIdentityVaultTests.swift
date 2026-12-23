@@ -1,4 +1,5 @@
 import XCTest
+import Security
 import MoldSignKit
 @testable import MobileServices
 
@@ -19,6 +20,15 @@ final class MobileIdentityVaultTests: XCTestCase {
         PDzK6KOUg+R7atDtc81bZZf0tfpvsyZRC2tn
         """, options: .ignoreUnknownCharacters)!
     private let account = "7103c4fd3ad4a51b3269dc9e4d3997e530dffec783ee94971ef7172a13bd02d6"
+
+    // Fictional X.509 subject serialNumber=0000000000000, public certificate only.
+    private let cardCertificate = Data(base64Encoded: """
+        MIIBTzCB96ADAgECAgEBMAoGCCqGSM49BAMCMBgxFjAUBgNVBAUTDTAwMDAwMDAwMDAwMDAwHhcNMjYxMjIzMTYwNTU3WhcN
+        MjcwMTIyMTYwNTU3WjAYMRYwFAYDVQQFEw0wMDAwMDAwMDAwMDAwMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5bEzPMaQ
+        rRLWuL8XhoAm4mxkts8KPJDXpnRsbddwqn6R8QJh1bCxm9Qw4PTEsuKwBf/UGO+YVoaGgY8268VkP6MyMDAwHQYDVR0OBBYE
+        FDdnc0I01DJL3dCo3ztVp5m6bEs6MA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgYsnKrcBjI/l4Q+b7ZpeQ
+        FyyxI2TcwnheA0CazCrxUDYCIHrMWPZJHg5Tnje5oSL3FbThi+0hBuewZ3btQLW1iVii
+        """, options: .ignoreUnknownCharacters)!
 
     // ICAO example TD1 and the four grey pixels from IdentityDocumentTests.
     private func example(second: Bool = false, idnp: String? = nil) throws -> IdentityDocument {
@@ -48,6 +58,7 @@ final class MobileIdentityVaultTests: XCTestCase {
         let payload = try MobileIdentityVault.encode(doc)
         let copy = try MobileIdentityVault.decode((Data([0]) + payload).dropFirst(), account: doc.documentReference)
         XCTAssertEqual(copy.account, doc.documentReference)
+        XCTAssertNil(copy.certificateDER)
         XCTAssertEqual(copy.document.documentNumber, doc.documentNumber)
         XCTAssertEqual(copy.document.portrait, doc.portrait)
         XCTAssertEqual(try MobileIdentityVault.encode(copy.document), payload)
@@ -61,9 +72,90 @@ final class MobileIdentityVaultTests: XCTestCase {
         payload.append(try doc.savedPreview(certificateDER: certificate))
         let copy = try MobileIdentityVault.decode(payload, account: account)
         XCTAssertEqual(copy.account, account)
+        XCTAssertEqual(copy.certificateDER, certificate)
+        XCTAssertNil(copy.certificateReference, "Reading a legacy copy must not invent a matching holder.")
         XCTAssertEqual(copy.document.documentReference, doc.documentReference)
         XCTAssertThrowsError(try MobileIdentityVault.decode(payload, account: doc.documentReference))
         XCTAssertThrowsError(try MobileIdentityVault.decode(MobileIdentityVault.encode(doc), account: account))
+    }
+
+    func testBothExistingFormatsKeepTheirKeysAndUseTheSameCertificateReference() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let card = MobileIdentityVault.account(for: cardCertificate)
+        var old = Data([1, UInt8(cardCertificate.count >> 8), UInt8(cardCertificate.count & 255)])
+        old.append(cardCertificate)
+        old.append(try document.savedPreview(certificateDER: cardCertificate))
+        let v1 = try MobileIdentityVault.decode(old, account: card)
+        XCTAssertEqual(v1.certificateReference, card)
+        XCTAssertEqual(v1.account, card)
+
+        let bytes = try MobileIdentityVault.encode(document)
+        let v2 = try MobileIdentityVault.decode(bytes, account: document.documentReference)
+        XCTAssertNil(v2.certificateReference)
+        let readAgain = MobileIdentityVault.Copy(document, certificateDER: cardCertificate)
+        XCTAssertEqual(readAgain.account, v2.account)
+        XCTAssertEqual(readAgain.certificateReference, card)
+        XCTAssertEqual(try MobileIdentityVault.encode(readAgain.document), bytes)
+        XCTAssertEqual(v1.document.documentReference, v2.account)
+        XCTAssertNotEqual(v1.account, v2.account)
+    }
+
+    func testExplicitLinkRequiresTheChosenCopyAndAConsistentCertificate() throws {
+        let doc = try example(second: true, idnp: "0000000000000")
+        let read = MobileIdentityVault.Copy(doc, certificateDER: cardCertificate)
+        let legacy = try XCTUnwrap(read.certificateReference)
+        let unrelated = String(repeating: "a", count: 64)
+        let index = [legacy: "", read.account: "", unrelated: ""]
+        XCTAssertTrue(read.matchesSavedCopy(read.account, markers: index))
+        XCTAssertTrue(read.matchesSavedCopy(legacy, markers: index))
+        XCTAssertEqual(read.usingSavedAccount(in: [legacy], preferred: nil).account, legacy)
+        XCTAssertEqual(read.usingSavedAccount(in: [legacy, read.account], preferred: nil).account, read.account)
+        XCTAssertEqual(read.usingSavedAccount(in: [legacy, read.account], preferred: legacy).account, legacy)
+        XCTAssertEqual(read.usingSavedAccount(in: [unrelated], preferred: nil).account, read.account)
+        XCTAssertTrue(read.matchesSavedCopy(read.account, markers: [read.account: legacy]))
+        XCTAssertFalse(read.matchesSavedCopy(unrelated, markers: index))
+        XCTAssertFalse(read.matchesSavedCopy(read.account, markers: [:]))
+        XCTAssertFalse(read.matchesSavedCopy(read.account, markers: [read.account: unrelated]))
+        XCTAssertFalse(MobileIdentityVault.Copy(doc).matchesSavedCopy(read.account, markers: index))
+    }
+
+    func testLinkRequiresAnX509CertificateAndMatchingHolder() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let other = try example(second: true, idnp: "0000000000001")
+        XCTAssertNil(MobileIdentityVault.Copy(other, certificateDER: cardCertificate).certificateReference)
+        XCTAssertTrue(document.matchesSigningCertificate(sharingCertificate()))
+        XCTAssertNil(MobileIdentityVault.Copy(document, certificateDER: sharingCertificate()).certificateReference)
+        XCTAssertNil(MobileIdentityVault.Copy(document, certificateDER: Data()).certificateReference)
+    }
+
+    func testIndexKeepsUnlinkedAndUnknownMarkersWithoutAssociatingThem() throws {
+        let first = try example().documentReference
+        let second = try example(second: true).documentReference
+        let key = kSecAttrAccount as String, link = kSecAttrGeneric as String
+        let card = MobileIdentityVault.account(for: cardCertificate)
+        XCTAssertEqual(MobileIdentityVault.Marker(nil), .unlinked)
+        XCTAssertEqual(MobileIdentityVault.Marker(Data(card.utf8)), .linked(card))
+        for invalid in [card as Any, Data(), Data(card.uppercased().utf8), Data(card.utf8.dropFirst()), Data([0xFF])] {
+            XCTAssertEqual(MobileIdentityVault.Marker(invalid), .unknown)
+            let markers: [[String: Any]] = [
+                [key: first], [key: second, link: Data(card.utf8)], [key: account, link: invalid],
+                [key: "malformed", link: Data(card.utf8)], [link: Data(card.utf8)]
+            ]
+            XCTAssertEqual(MobileIdentityVault.cardIndex(markers: markers), [first: "", second: card, account: ""])
+        }
+    }
+
+    func testRepeatedReadsOnlyFillMissingMetadataAndNeverReplaceAnotherLink() {
+        let card = MobileIdentityVault.account(for: cardCertificate)
+        var updates = [Data]()
+        func store(_ bytes: Data) -> Bool { updates.append(bytes); return true }
+        XCTAssertTrue(MobileIdentityVault.Marker(nil).attach(card, update: store))
+        let linked = MobileIdentityVault.Marker(updates.first)
+        XCTAssertTrue(linked.attach(card, update: store))
+        XCTAssertFalse(linked.attach(account, update: store))
+        XCTAssertFalse(MobileIdentityVault.Marker(Data([1])).attach(card, update: store))
+        XCTAssertFalse(MobileIdentityVault.Marker(nil).attach("bad", update: store))
+        XCTAssertEqual(updates, [Data(card.utf8)])
     }
 
     func testDifferentDocumentsAreSeparatedEvenWithTheSamePortrait() throws {
@@ -93,6 +185,53 @@ final class MobileIdentityVaultTests: XCTestCase {
         }
         XCTAssertThrowsError(try MobileIdentityVault.decode(payload + Data([0]), account: account))
         XCTAssertThrowsError(try MobileIdentityVault.decode(Data(repeating: 1, count: 300_000), account: account))
+    }
+
+    @MainActor
+    func testSelectedCardUsesItsOwnSavedCopyEvenForTwoCardsWithSameHolder() async throws {
+        let holder = "0000000000000"
+        let first = sharingCertificate(), second = sharingCertificate(serial: 2)
+        let copy = MobileIdentityVault.Copy(try example(second: true, idnp: holder))
+        let other = try example().documentReference
+        let index = MobileIdentityIndex([copy.account: MobileIdentityVault.account(for: first),
+                                         other: MobileIdentityVault.account(for: second)],
+                                        certificates: [first, second])
+        let preview = MobileIdentityPreview()
+        preview.check(index, certificate: first) { account in
+            XCTAssertEqual(account, copy.account)
+            return copy
+        }
+        while preview.unlocking { await Task.yield() }
+        XCTAssertEqual(preview.matching(requiresHolder: true, holder: holder, certificate: first)?.account, copy.account)
+        XCTAssertNil(preview.matching(requiresHolder: true, holder: holder, certificate: second))
+        XCTAssertEqual(index.candidates(for: second), [other])
+        preview.refresh(MobileIdentityIndex([other: MobileIdentityVault.account(for: second)]))
+        XCTAssertNil(preview.copy)
+    }
+
+    func testLegacyUnlinkedPhotosStayAccessibleAndDoNotOverrideAnExactBinding() {
+        let first = sharingCertificate(), second = sharingCertificate(serial: 2)
+        let legacy = MobileIdentityVault.account(for: first)
+        let standalone = String(repeating: "a", count: 64)
+        let index = MobileIdentityIndex([legacy: "", standalone: ""], certificates: [first, second])
+        XCTAssertEqual(index.candidates(for: first), [legacy])
+        XCTAssertEqual(index.candidates(for: second), [standalone])
+        XCTAssertEqual(Set(index.candidates(for: nil)), [legacy, standalone])
+        let conflict = MobileIdentityIndex([legacy: MobileIdentityVault.account(for: second)], certificates: [first, second])
+        XCTAssertTrue(conflict.candidates(for: first).isEmpty)
+        XCTAssertTrue(conflict.candidates(for: second).isEmpty)
+        XCTAssertEqual(conflict.accounts, [legacy])
+    }
+
+    @MainActor
+    func testCannotShareCertificateBoundCopyWithAnotherCardOfTheSameHolder() async throws {
+        let original = sharingCertificate(), other = sharingCertificate(serial: 2)
+        let copy = MobileIdentityVault.Copy(try example(second: true, idnp: "0000000000000"), certificateDER: original)
+        let request = MobileIdentityShare(computer: "Computer", accounts: [copy.account])
+        await expectFailure(.cardChanged) {
+            try await request.payload(for: other, currentCertificate: { other }, approve: { copy.account },
+                                      unlock: { _ in copy })
+        }
     }
 
     @MainActor

@@ -52,6 +52,69 @@ final class IdentityDocumentTests: XCTestCase {
         try IdentityDocument(dg1: first ?? dg1(number + dates + namesLine), dg2: second ?? dg2(record(face(jpeg))), dg11: details)
     }
 
+    #if canImport(Security)
+    private func registrationDocument() throws -> IdentityDocument {
+        let zone = (number + dates + namesLine).replacingOccurrences(of: "UTO", with: "MDA")
+        let details = tlv(0x6B, tlv(0x5F10, Data("0000000000001".utf8)))
+        return try parse(dg1(zone), nil, details)
+    }
+
+    func testNFCPublicRegistrationRequiresMatchingDocumentAndUsesNoPIN() throws {
+        let document = try registrationDocument()
+        for holder in ["0000000000001", "0000000000002", nil] {
+            let identity = try TestIdentity(subjectSerialNumber: holder)
+            let state = SimulatedCardState()
+            let tag = ContactlessSimulator(state: state, identity: identity)
+            let der = try ContactlessCertificateReader.readMatching(document, using: tag)
+            XCTAssertEqual(der, holder == document.personalNumber ? identity.certDER : nil)
+            XCTAssertEqual(tag.commands.filter { $0[1] == 0xA4 }.count, 2)
+            XCTAssertTrue(tag.commands.allSatisfy { $0[0] == 0 && [0xA4, 0xB0].contains($0[1]) })
+            XCTAssertEqual(state.verifyAttempts, 0)
+            XCTAssertEqual(state.authentications, 0)
+            XCTAssertEqual(tag.disconnectCount, 0)
+        }
+    }
+
+    func testNFCUnavailableSigningApplicationLeavesDocumentUsableWithoutRetry() throws {
+        let document = try registrationDocument()
+        for failedCommand in 0...4 {
+            let tag = ContactlessSimulator(state: SimulatedCardState())
+            tag.failCommand = failedCommand
+            XCTAssertNil(try ContactlessCertificateReader.readMatching(document, using: tag))
+            XCTAssertEqual(tag.commands.count, failedCommand + 1)
+            XCTAssertEqual(document.portrait, jpeg)
+        }
+        let cancelled = ContactlessSimulator(state: SimulatedCardState())
+        cancelled.mutate = { _, _ in throw CancellationError() }
+        XCTAssertThrowsError(try ContactlessCertificateReader.readMatching(document, using: cancelled)) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        XCTAssertEqual(cancelled.commands.count, 1)
+    }
+
+    func testDongleRegistrationRequiresExactCertificateEvenForSameHolder() throws {
+        let document = try registrationDocument()
+        let first = try TestIdentity(subjectSerialNumber: document.personalNumber)
+        let second = try TestIdentity(subjectSerialNumber: document.personalNumber)
+        let state = SimulatedCardState()
+        let original = ContactlessSimulator(state: state, identity: first)
+        let swapped = ContactlessSimulator(state: state, identity: second)
+        let unavailable = ContactlessSimulator(state: state, identity: first)
+        unavailable.failCommand = 0
+        func read(_ tag: ContactlessSimulator) throws -> Data? {
+            try ContactlessCertificateReader.readMatching(document, using: tag, expectedCertificateDER: first.certDER)
+        }
+        XCTAssertEqual(try read(original), first.certDER)
+        XCTAssertThrowsError(try read(swapped)) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+        }
+        XCTAssertNil(try read(unavailable))
+        XCTAssertEqual(unavailable.commands.count, 1)
+        XCTAssertEqual(state.authentications, 0)
+        XCTAssertEqual(state.verifyAttempts, 0)
+    }
+    #endif
+
     func testTD1ExampleAndJPEGWithFeaturePoints() throws {
         let data = dg2(record(face(jpeg, points: 2)))
         let document = try parse(nil, (Data([0]) + data).dropFirst())

@@ -26,14 +26,18 @@ struct MobileSettingsView: View {
     var body: some View {
             Form {
                 DemoModeSettings()
-                if !model.demoMode {
-                    Section {
+                Section {
+                    NavigationLink { SavedCardPINsView() } label: {
+                        Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
+                    }.accessibilityIdentifier("card.savedPINs")
+                    #if DEBUG && targetEnvironment(simulator)
+                    if model.identitySample != nil && !model.demoMode {
                         setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
                     }
+                    #endif
                 }
                 Section(L10n.text(.settings_signing)) {
-                    setting(.cards, title: .settings_card_reader, icon: "person.text.rectangle", id: "settings.card")
-                    setting(.pins, title: .card_saved_identities_title, icon: "key", id: "card.savedPINs")
+                    setting(.cards, title: .settings_card_reader, icon: "creditcard", id: "settings.card")
                     if !model.demoMode {
                         setting(.computer, title: .computer_title, icon: "laptopcomputer.and.iphone", id: "settings.computer")
                     }

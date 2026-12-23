@@ -23,14 +23,23 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 
 - The certificate on your ID card (your name, certificate number, issuer, validity): read from the card to show which
   card is selected and to create signatures. The app reads the certificate through a reader or NFC on supported mobile devices. NFC signing does not read a card photograph, fingerprints or passport travel records. The app does not send the certificate to the developer.
-- On a supported iPhone, open “Card photo and details” and choose NFC or a compatible reader. Scan the
+- On iOS and macOS, eSemnBun keeps the public signing certificate on your device after a successful
+  signature, even if you don’t save your PIN. It also keeps the matching certificate when you read
+  the card’s photo and details or identify the card for NFC signing. Settings → Saved cards can show
+  your name from the certificate without a PIN. Signing never reads the portrait or document fields
+  or opens a saved copy.
+- On a supported iPhone, go to Settings → Saved cards → Read card. Choose NFC or a compatible reader. Scan the
   back of your card, choose a photo of it or enter the document number, date of birth and expiry date.
   The app reads the portrait and identity details from the chip only at your request. This requires no
-  signing PIN. Signing never triggers this read or uses a saved copy.
+  signing PIN. With NFC, the app then tries to read the public certificate from the same card. You can
+  still view the portrait and details if the app cannot obtain a matching certificate.
 - You can choose to save each card’s portrait and details in Keychain on this iPhone only. The app never
   saves a copy automatically or stores the three access fields separately. On the app’s main screen,
   the saved card preview stays hidden until you authenticate on your iPhone, for example with Face ID.
   A separate button opens the details. You don’t need the physical card to view a saved copy.
+- On iPhone, the app can link a saved copy to the corresponding card using a certificate fingerprint
+  in this device’s Keychain. Reading the same card again can link an older copy. A name alone cannot
+  establish a match. You can open or delete unlinked copies separately in Saved cards.
 - In the details view, you can copy an individual value to the local iPhone clipboard, where other apps
   may read it. You can also export the full-resolution portrait as a PNG to Files or Photos. The app asks
   for permission to add a photo only if you choose Photos. You control the exported copy.
@@ -55,7 +64,7 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   When a paired phone connects and reports the same signing certificate, your Mac can also prompt you
   to unlock its copy. Use Touch ID or your Mac password. Opening a local copy requires no chip read or transfer.
 - By default, you can reopen the same card’s saved photo and details for 15 minutes after you unlock them.
-  In Settings → General → Saved photos and details, choose “Ask every time”, 1, 5, 15, 30 or 60 minutes,
+  In Settings → Saved cards → Keep details unlocked, choose “Ask every time”, 1, 5, 15, 30 or 60 minutes,
   or “Until Mac locks”. Each card has its own authorization. Reopening the copy does not restart the timer.
   This setting has no effect on your signing PIN, chip access, transfers or iPhone authentication.
 - On macOS, “Export photo…” saves the portrait from the chip as a PNG file. The file stays where you
@@ -67,7 +76,9 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   Inserting the card alone does not trigger a read of the portrait or document details.
 - When you sign, the app sends your PIN only to your card over its encrypted channel. If you choose
   "remember PIN", it is kept in your operating system's secure credential store (Apple Keychain, Android Keystore,
-  Windows credential storage or GNOME Keyring), using platform-specific protection where supported and tied to that card. Saved-PIN use may ask for device authentication or confirmation; behavior differs across platforms. If you save a PIN, the app also keeps certificate details on your device so it can recognize that card later. The saved PIN belongs to the card and works over NFC or a reader on supported devices. Delete it in Settings under Saved PINs.
+  Windows credential storage or GNOME Keyring). Protection and confirmation steps vary by platform.
+  The app keeps certificate details locally to recognize the card. NFC and reader signing use the
+  same saved PIN for that card. You can delete it in Settings.
 - On macOS you can also save a PIN before signing. On the Card screen, choose “Save PIN” and enter it twice.
   The app checks that the entries match. The card checks the PIN only when you use it to sign.
 - Documents you sign or verify: processed locally to compute and check signatures. Signed copies are saved next to the
@@ -141,6 +152,10 @@ PERMISSIONS
 
 DATA RETENTION AND DELETION
 
+On iOS and macOS, an update keeps existing PINs and protected copies in place. The app adds an older
+certificate to Saved cards only if it finds a matching PIN or another saved item. If the lookup fails,
+the original record stays on the device.
+
 On iPhone, putting the app in the background or locking the phone clears the unlocked document.
 If the card was visible on the main screen in NFC mode, the app switcher may still show it with your photo.
 You can delete each saved copy in the app. Delete exported portraits separately in Files or Photos.
@@ -158,8 +173,9 @@ the other device’s copy intact.
 - “Delete saved copy” removes only the saved portrait and document fields.
 - “Forget access details” removes only the separate record used to read the chip again. The same three
   values remain in any saved copy of the document.
-- Deleting only the PIN leaves both document records intact.
-- “Forget card” removes the saved copy, access details and PIN for that card from this Mac.
+- On iOS and macOS, “Delete saved PIN” leaves the card in Saved cards and preserves its other records.
+- For a registered card, “Forget card” removes its entry, PIN and linked copies from this device. On
+  Mac it also removes the card’s saved chip access details. You can forget unlinked iPhone copies separately.
 
 These actions leave the physical card, selected image files, exported PNG files and clipboard unchanged.
 

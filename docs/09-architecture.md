@@ -169,10 +169,8 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 ### 3.5 PinVault
 
 * Keyed by **card certificate SHA-1** (a different card never receives another card's PIN).
-* iOS reader and NFC share that exact account key. A deduplicated certificate list supplies NFC selection;
-  the scanned DER must match before VERIFY. Card/Settings manage the same saved PIN, even when disconnected.
-  `SavedCardIdentityStore` keeps only public certificate metadata for saved accounts in app preferences;
-  it never stores PIN values and removes persisted metadata when the account is deleted.
+* iOS reader and NFC share that exact account key. A deduplicated certificate list supplies NFC selection.
+  The scanned certificate DER must match before VERIFY. Deleting the PIN affects both methods.
 * `save(pin, certId)`, `load(certId, reason) → pin?` (biometric/passcode gated), `delete(certId)`.
 * Delete on `wrongPin`. Never persisted unencrypted; never logged.
 
@@ -182,6 +180,30 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
+
+#### Saved cards on iOS and macOS
+
+The app registers the public signing certificate locally after a successful signature, explicit NFC
+identification or a requested read of the photo and details with a matching certificate. Registration
+is independent of saving a PIN or document copy. Signing never reads the portrait or document fields.
+The [iPhone viewer](16-ios-nfc.md#card-photo-and-details-on-iphone-december-2026-review) tries to read
+the public certificate on the same NFC tag only after checking the travel document.
+
+`SavedCardIdentityStore` keeps public DER in `registeredCardCertificates.v2` independently of PINs.
+On upgrade, import a valid entry from `savedPINCardCertificates` only when its PIN or another matching
+Keychain item still exists. An old certificate alone cannot restore a forgotten card. A failed lookup
+leaves the original entry intact. `CardRecord` combines registrations with the existing Keychain indexes
+without unlocking or moving PINs, Mac access details, Mac previews or protected iPhone copies. Older
+accounts without a public certificate remain manageable.
+
+On iPhone, the v1 copy account is the SHA-256 digest of the signing certificate. A v2 account identifies
+the document. A verified read of that same document can add the certificate digest to its device-only
+index entry. Either digest can confirm a match on upgrade. Unlinked copies stay accessible separately.
+A name or holder identifier alone cannot establish a link. Deleting a PIN preserves the registration.
+**Forget card** removes that card's entry from both preference keys and deletes its linked items locally.
+It clears the card's in-memory browser PIN, remote signing batch and stamp choices. A Mac also clears
+the corresponding cached certificate from each paired phone without unpairing it. An inserted or live
+card can still identify itself for a future operation. Signed documents and their history stay intact.
 
 On macOS, each card can have three independent Data Protection Keychain items. Each service uses the
 signing certificate account for lookup. A separate device-only index per service stores just those account
@@ -200,7 +222,6 @@ Both document items carry a SHA-256 digest of the signing certificate. In reader
 the app rechecks the selected reader, insertion generation, exact certificate and vault revision before use.
 Restoring a copy skips the travel document session and makes no new claim about chip integrity or freshness.
 Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
-Forget card removes all three items for the chosen account.
 
 Only the Mac's saved photo and details can reuse a successful unlock. `IdentityUnlockSession` keeps an
 authenticated `LAContext` per exact signing certificate in memory. Removing the card or disconnecting

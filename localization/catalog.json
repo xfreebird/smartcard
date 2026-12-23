@@ -4033,9 +4033,207 @@
       "platform": "apple",
       "key": "card_saved_identities_title",
       "translations": {
-        "ro": "Carduri și PIN-uri salvate",
-        "en": "Saved cards and PINs",
-        "ru": "Сохранённые карты и PIN-коды"
+        "ro": "Carduri salvate",
+        "en": "Saved cards",
+        "ru": "Сохранённые карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_saved_empty",
+      "translations": {
+        "ro": "Nu există carduri salvate",
+        "en": "No saved cards",
+        "ru": "Нет сохранённых карт"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_on_mac",
+      "translations": {
+        "ro": "Pe acest Mac",
+        "en": "On this Mac",
+        "ru": "На этом Mac"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_keep_unlocked",
+      "translations": {
+        "ro": "Păstrează datele deblocate",
+        "en": "Keep details unlocked",
+        "ru": "Оставлять данные открытыми"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_reference",
+      "translations": {
+        "ro": "Card • %@",
+        "en": "Card • %@",
+        "ru": "Карта • %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_saved_no_photo",
+      "translations": {
+        "ro": "PIN salvat · Fără fotografie",
+        "en": "PIN saved · No photo",
+        "ru": "PIN сохранён · Без фото"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_photo_no_pin",
+      "translations": {
+        "ro": "Fotografie salvată · Fără PIN",
+        "en": "Photo saved · No PIN",
+        "ru": "Фото сохранено · Без PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_and_photo",
+      "translations": {
+        "ro": "PIN și fotografie salvate",
+        "en": "PIN and photo saved",
+        "ru": "PIN и фото сохранены"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_registered",
+      "translations": {
+        "ro": "Card înregistrat",
+        "en": "Registered",
+        "ru": "Карта добавлена"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_photo_details",
+      "translations": {
+        "ro": "Fotografie și date",
+        "en": "Photo and details",
+        "ru": "Фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_saved",
+      "translations": {
+        "ro": "Salvat",
+        "en": "Saved",
+        "ru": "Сохранён"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_pin_not_saved",
+      "translations": {
+        "ro": "Nesalvat",
+        "en": "Not saved",
+        "ru": "Не сохранён"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_signed_stay",
+      "translations": {
+        "ro": "Documentele semnate rămân pe acest Mac.",
+        "en": "Signed documents stay on this Mac.",
+        "ru": "Подписанные документы останутся на этом Mac."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_signed_stay_mobile",
+      "translations": {
+        "ro": "Documentele semnate rămân pe acest dispozitiv.",
+        "en": "Signed documents stay on this device.",
+        "ru": "Подписанные документы останутся на устройстве."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_insert_same",
+      "translations": {
+        "ro": "Introdu acest card într-un cititor conectat pentru a continua.",
+        "en": "Insert this card in a connected reader to continue.",
+        "ru": "Чтобы продолжить, вставьте эту карту в подключённый считыватель."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_earlier",
+      "translations": {
+        "ro": "Dintr-o versiune anterioară",
+        "en": "From an earlier version",
+        "ru": "Из предыдущей версии"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_saved_copy",
+      "translations": {
+        "ro": "Fotografie și date salvate",
+        "en": "Saved photo and details",
+        "ru": "Сохранённые фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_link",
+      "translations": {
+        "ro": "Asociază cu cardul",
+        "en": "Link to card",
+        "ru": "Связать с картой"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_link_failed",
+      "translations": {
+        "ro": "Nu am putut asocia datele. Citește din nou același card.",
+        "en": "Couldn’t match the saved details. Read the same card again.",
+        "ru": "Не удалось сопоставить сохранённые данные. Считайте ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_link_done",
+      "translations": {
+        "ro": "Fotografia și datele salvate au fost asociate cu acest card.",
+        "en": "Saved photo and details linked to this card.",
+        "ru": "Сохранённые фото и данные связаны с картой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_read_method",
+      "translations": {
+        "ro": "Folosește NFC sau un cititor de carduri.",
+        "en": "Use NFC or a card reader.",
+        "ru": "Используйте NFC или считыватель карт."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_unlinked_copy_hint",
+      "translations": {
+        "ro": "Citește același card pentru a asocia această copie. Nu ai nevoie de PIN.",
+        "en": "Read the same eID to link this copy. No PIN needed.",
+        "ru": "Считайте ту же карту, чтобы связать с ней эту копию. PIN не нужен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_remove_all_pins_info",
+      "translations": {
+        "ro": "PIN-urile salvate se șterg de pe acest Mac. Cardurile și celelalte date salvate se păstrează.",
+        "en": "This removes all saved PINs from this Mac. Your cards and other saved details stay on this Mac.",
+        "ru": "С этого Mac будут удалены все сохранённые PIN-коды. Карты и остальные данные сохранятся."
       }
     },
     {
@@ -4060,9 +4258,9 @@
       "platform": "apple",
       "key": "card_forget_hint",
       "translations": {
-        "ro": "Uitarea cardului elimină identitatea și PIN-ul salvat de pe acest dispozitiv.",
-        "en": "Forgetting a card removes its identity and saved PIN from this device.",
-        "ru": "Если забыть карту, её данные и сохранённый PIN-код будут удалены с этого устройства."
+        "ro": "Cardul și toate datele lui, inclusiv PIN-ul, fotografia și datele documentului, se șterg de pe acest dispozitiv. Documentele semnate rămân.",
+        "en": "This removes the card and all its saved data from this device, including its PIN, photo and document details. Signed documents stay on this device.",
+        "ru": "С устройства будут удалены карта и все её данные, включая PIN, фото и данные документа. Подписанные документы останутся."
       }
     },
     {
@@ -22888,9 +23086,9 @@
       "platform": "apple",
       "key": "identity_forget_hint",
       "translations": {
-        "ro": "Dacă uiți cardul, ștergi de pe acest Mac PIN-ul salvat, datele de acces și copia cu fotografia și datele documentului.",
-        "en": "Forgetting this card removes its saved PIN, access details, photo and document details from this Mac.",
-        "ru": "Если забыть карту, с этого Mac будут удалены сохранённый PIN, данные для доступа, фото и данные документа."
+        "ro": "Cardul și toate datele lui, inclusiv PIN-ul, datele de acces, fotografia și datele documentului, se șterg de pe acest Mac. Documentele semnate rămân.",
+        "en": "This removes the card and all its saved data from this Mac, including its PIN, access details, photo and document details. Signed documents stay on this Mac.",
+        "ru": "С этого Mac будут удалены карта и все её данные, включая PIN, данные доступа, фото и данные документа. Подписанные документы останутся."
       }
     },
     {

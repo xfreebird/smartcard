@@ -204,6 +204,26 @@ final class TravelDocumentReaderTests: XCTestCase {
         }
     }
 
+    #if canImport(Security)
+    func testMobileCardRegistrationNeverSelectsSigningApplicationBeforeVerifiedTravelRead() {
+        let service = SigningService()
+        let holder = "0000000000001"
+        let der = certificate(attribute(5, holder)).der
+        let card = Script(["9000", challenge, "6985"])
+        service.transportFactory = { _ in XCTFail("Unexpected shared session"); throw CardError.noCard }
+        service.identityTransportFactory = { _ in card }
+        XCTAssertThrowsError(try service.readMobileCard(
+            reader: card.readerName, expectedCertificateDER: der, scannedHolderID: holder,
+            documentNumber: "L898902C", birthDate: "690806", expiryDate: "940623")) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .authenticationFailed)
+        }
+        XCTAssertEqual(card.commands.prefix(2).map(\.hexString), ["00A4040C07A0000002471001", "0084000008"])
+        XCTAssertEqual(card.commands.dropFirst(2).map { $0[1] }, [0x82])
+        XCTAssertEqual(card.disconnected, 1)
+        XCTAssertEqual(card.powerCycles, 0)
+    }
+    #endif
+
     func testMobileDongleRejectsMissingOrMismatchedHolderBeforeOpening() {
         let service = SigningService()
         service.transportFactory = { _ in XCTFail("Unexpected shared session"); throw CardError.noCard }
