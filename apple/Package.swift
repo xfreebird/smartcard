@@ -15,9 +15,10 @@ let package = Package(
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
                           "DocumentStamps.swift"]),
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
-                path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift"]),
+                path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift", "PhoneIdentityPreview.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [
-            "VerificationPolicies", "DesignSystem", .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
+            "VerificationPolicies", "DesignSystem", .product(name: "MoldSignKit", package: "MoldSignKit"),
+            .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
         ], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
                 exclude: ["Identity", "SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
@@ -50,7 +51,7 @@ let package = Package(
                           "MobileIdentityView.swift", "MobileIdentityActions.swift", "MobileIdentityHome.swift", "MobileIdentityCamera.swift", "MobileIdentityEntry.swift", "MobileIdentitySample.swift",
                           "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
                           "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner"],
-                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityVault.swift"]),
+                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

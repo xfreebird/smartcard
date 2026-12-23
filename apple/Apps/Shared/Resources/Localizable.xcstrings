@@ -17491,6 +17491,358 @@
         }
       }
     },
+    "computer_preview_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimiți fotografia și datele salvate ale cărții?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share your saved photo and card details?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать сохранённые фото и данные карты?"
+          }
+        }
+      }
+    },
+    "computer_preview_body": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ va primi fotografia și toate datele documentului, inclusiv IDNP-ul și adresa, și le va putea salva. Nu se semnează niciun document."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ will receive your photo and all document details, including your IDNP and address, and can save a copy. This won’t sign anything."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На %@ будут отправлены фото и все данные документа, включая IDNP и адрес. Их можно будет сохранить. Документы не подписываются."
+          }
+        }
+      }
+    },
+    "computer_preview_share": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimite o singură dată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share once"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить один раз"
+          }
+        }
+      }
+    },
+    "computer_preview_unlock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează fotografia și datele salvate ale cărții pentru a le trimite către %@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock your saved photo and card details to share them with %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте сохранённые фото и данные карты для отправки на %@."
+          }
+        }
+      }
+    },
+    "phone_preview_get": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preia datele de pe iPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get details from iPhone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получить данные с iPhone"
+          }
+        }
+      }
+    },
+    "phone_preview_short": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preia"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получить"
+          }
+        }
+      }
+    },
+    "phone_preview_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicită fotografia și datele salvate pe iPhone. Confirmă pe telefon pentru a le trimite pe acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request the saved photo and card details. Approve on your iPhone to send them to this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросите сохранённые фото и данные карты. Подтвердите отправку на этот Mac на iPhone."
+          }
+        }
+      }
+    },
+    "phone_preview_wait": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmă pe iPhone pentru a primi fotografia și datele cărții…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve on your iPhone to share the photo and card details…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите на iPhone отправку фото и данных карты…"
+          }
+        }
+      }
+    },
+    "phone_preview_privacy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia dispare la deconectare sau la schimbarea cărții, dacă nu o salvezi în Portchei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The preview clears when you disconnect or switch cards. You can choose to save a copy in Keychain."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При отключении или смене карты предпросмотр закроется. Копию можно сохранить в Связке ключей."
+          }
+        }
+      }
+    },
+    "phone_preview_source": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De pe iPhone"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From iPhone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С iPhone"
+          }
+        }
+      }
+    },
+    "phone_preview_offer": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deschide copia direct pe Mac data viitoare"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open directly on this Mac next time"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В следующий раз откройте копию на Mac"
+          }
+        }
+      }
+    },
+    "phone_preview_declined": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferul a fost anulat pe iPhone."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing was cancelled on the iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправка отменена на iPhone."
+          }
+        }
+      }
+    },
+    "phone_preview_busy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termină operațiunea de pe iPhone, apoi încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish the current step on your iPhone, then try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершите текущее действие на iPhone и повторите попытку."
+          }
+        }
+      }
+    },
+    "phone_preview_missing": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "În eSemnBun pe iPhone, deschide Setări și salvează fotografia și datele acestei cărți."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your iPhone, open eSemnBun Settings and save the photo and details for this card first."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала сохраните фото и данные этой карты в настройках eSemnBun на iPhone."
+          }
+        }
+      }
+    },
+    "phone_preview_mismatch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele nu corespund certificatului selectat. Alege cartea corespunzătoare pe iPhone."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The details don’t match the selected certificate. Choose the matching card on your iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные не соответствуют выбранному сертификату. Выберите нужную карту на iPhone."
+          }
+        }
+      }
+    },
+    "phone_preview_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele nu au putut fi primite. Ține eSemnBun deschis pe iPhone și încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t receive the details. Keep eSemnBun open on your iPhone and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить данные. Оставьте eSemnBun открытым на iPhone и повторите попытку."
+          }
+        }
+      }
+    },
     "mobile_identity_unlock": {
       "localizations": {
         "ro": {

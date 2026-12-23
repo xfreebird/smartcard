@@ -6,7 +6,7 @@ import LocalAuthentication
 /// The card face and its action row describe the same next step. Only a saved
 /// document or saved chip access uses owner authentication. A saved PIN is unrelated.
 enum CardDetailsAction {
-    case setup, readWithAccess, unlock, view
+    case setup, readWithAccess, unlock, view, importPhone
 
     init(visible: Bool, savedCopy: Bool, savedAccess: Bool) {
         if visible { self = .view }
@@ -17,6 +17,7 @@ enum CardDetailsAction {
 
     var title: L10n.Key {
         switch self {
+        case .importPhone: .phone_preview_get
         case .setup: .card_read_details
         case .readWithAccess: .card_unlock_read
         case .unlock: .identity_preview_open
@@ -26,6 +27,7 @@ enum CardDetailsAction {
 
     var shortTitle: L10n.Key {
         switch self {
+        case .importPhone: .phone_preview_short
         case .setup: .card_short_read
         case .readWithAccess, .unlock: .card_short_unlock
         case .view: .card_short_view
@@ -34,6 +36,7 @@ enum CardDetailsAction {
 
     var hint: L10n.Key {
         switch self {
+        case .importPhone: .phone_preview_hint
         case .setup: .card_document_start
         case .readWithAccess: .card_document_saved
         case .unlock: .identity_preview_locked
@@ -51,9 +54,50 @@ enum CardDetailsAction {
 
     func symbol(touchID: Bool) -> String {
         switch self {
+        case .importPhone: "iphone"
         case .setup: "text.viewfinder"
         case .readWithAccess, .unlock: touchID ? "touchid" : "lock.fill"
         case .view: "info.circle"
+        }
+    }
+}
+
+struct CardDetailsLabel: View {
+    let action: CardDetailsAction
+    let cardWidth: CGFloat
+    @State private var touchID = false
+
+    var body: some View {
+        let title = L10n.text(action.title)
+        // Align with the signing status. Use a shorter verb before falling back
+        // to the symbol alone. The full action and hint remain available to VoiceOver.
+        let scale = min(1, max(0.84, cardWidth / 400))
+        let icon = Image(systemName: action.symbol(touchID: touchID))
+            .font(.system(size: 15 * scale, weight: .medium))
+        let shape = Capsule(style: .circular)
+        func label(_ text: String) -> some View {
+            HStack(spacing: 5 * scale) {
+                icon
+                Text(text).font(.system(size: 12 * scale, weight: .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, (cardWidth < 360 ? 6 : 10) * scale)
+            .fixedSize()
+        }
+        return ViewThatFits(in: .horizontal) {
+            label(title)
+            label(L10n.text(action.shortTitle))
+            icon.frame(width: 30)
+        }
+        .frame(height: 28 * scale)
+        .foregroundStyle(Theme.brand)
+        .background(Theme.surfaceRaised, in: shape)
+        .overlay(shape.strokeBorder(Theme.brand.opacity(0.35), lineWidth: 1))
+        .clipShape(shape)
+        .frame(minWidth: 34, minHeight: 34)
+        .contentShape(Rectangle())
+        .frame(width: max(34, cardWidth * 0.333), alignment: .trailing)
+        .task(id: action.requiresAuthentication) {
+            if action.requiresAuthentication { touchID = CardDetailsAction.touchIDAvailable }
         }
     }
 }
@@ -90,7 +134,6 @@ struct CardSelector: View {
     #if os(macOS)
     var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
-    @State private var touchID = false
     @State private var documentCard: CardSlot?
     #endif
     private var cardWidth: CGFloat {
@@ -295,14 +338,11 @@ struct CardSelector: View {
                         if let presentDocument { presentDocument(card) }
                         else { documentCard = card }
                     } label: {
-                        detailsLabel(action, title: title)
+                        CardDetailsLabel(action: action, cardWidth: cardWidth)
                     }
                     .buttonStyle(.plain).disabled(model.currentStep != nil)
                     .accessibilityLabel(title).accessibilityHint(hint)
                     .help(hint).accessibilityIdentifier("card.identity")
-                    .task(id: action.requiresAuthentication) {
-                        if action.requiresAuthentication { touchID = CardDetailsAction.touchIDAvailable }
-                    }
                     .padding(.trailing, cardWidth * 0.045)
                     .padding(.bottom, max(0, cardHeight * 0.132 - 17))
                 }
@@ -311,36 +351,6 @@ struct CardSelector: View {
     }
 
     #if os(macOS)
-    private func detailsLabel(_ action: CardDetailsAction, title: String) -> some View {
-        // Align with the signing status. Use a shorter verb before falling back
-        // to the symbol alone. The full action and hint remain available to VoiceOver.
-        let scale = min(1, max(0.84, cardWidth / 400))
-        let icon = Image(systemName: action.symbol(touchID: touchID))
-            .font(.system(size: 15 * scale, weight: .medium))
-        let shape = Capsule(style: .circular)
-        func label(_ text: String) -> some View {
-            HStack(spacing: 5 * scale) {
-                icon
-                Text(text).font(.system(size: 12 * scale, weight: .semibold)).lineLimit(1)
-            }
-            .padding(.horizontal, (cardWidth < 360 ? 6 : 10) * scale)
-            .fixedSize()
-        }
-        return ViewThatFits(in: .horizontal) {
-            label(title)
-            label(L10n.text(action.shortTitle))
-            icon.frame(width: 30)
-        }
-        .frame(height: 28 * scale)
-        .foregroundStyle(Theme.brand)
-        .background(Theme.surfaceRaised, in: shape)
-        .overlay(shape.strokeBorder(Theme.brand.opacity(0.35), lineWidth: 1))
-        .clipShape(shape)
-        .frame(minWidth: 34, minHeight: 34)
-        .contentShape(Rectangle())
-        .frame(width: max(34, cardWidth * 0.333), alignment: .trailing)
-    }
-
     private func carouselArrow(_ direction: Int) -> some View {
         let title = L10n.text(direction < 0 ? .ui_previous_card : .ui_next_card)
         return Button { move(direction) } label: {

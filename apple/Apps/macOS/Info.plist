@@ -99,7 +99,7 @@
         </dict>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Conectează telefonul tău, ca să semnezi aici cu cardul aflat la el.</string>
+	<string>Conectează telefonul pentru a semna sau, cu acordul tău, pentru a primi fotografia și datele salvate ale cărții.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

@@ -8,6 +8,10 @@ public enum PhoneSigner {
     /// Largest plaintext message either side accepts. A full batch of the longest names in four-byte
     /// characters and a signature with its certificate both fit.
     public static let maxMessageBytes = 15 * 1024
+    /// The IDP v1 preview has room for a 256 KiB portrait plus 1 KiB of fields and framing.
+    static let maxPreviewBytes = 257 * 1024
+    /// 12 KiB of base64, with room for the envelope even for an all-slash encoding.
+    static let previewChunkBytes = 9 * 1024
     /// Names shown on the phone's approval sheet: bounded so a request cannot grow without limit.
     public static let maxDocuments = 50
     /// Unicode scalars in one document name on the wire; longer names are shortened in the middle.
@@ -128,7 +132,10 @@ public enum PhoneSignerMessage: Equatable, Sendable {
     /// Computer → phone, first message of every session. Proves the computer's key and names it.
     case hello(name: String, version: Int)
     /// Phone → computer: the public certificate this phone signs with, or nil when none is chosen.
-    case identity(certificate: Data?, name: String)
+    case identity(certificate: Data?, name: String, supportsPreview: Bool = false)
+    /// A separate, owner-approved card preview. Neither signing nor pairing requests one.
+    case previewRequest(id: String, certificateSHA256: String)
+    case previewChunk(id: String, certificateSHA256: String, offset: Int, total: Int, bytes: Data)
     /// Computer → phone, pairing only: the computer now shows the connection code; ask the owner for it.
     case pair(name: String)
     /// Phone → computer, pairing only: the code the owner typed.
@@ -192,6 +199,10 @@ extension PhoneSignerMessage {
         var version: Int?
         var name: String?
         var certificate: String?
+        var supportsPreview: Bool?
+        var offset: Int?
+        var total: Int?
+        var chunk: String?
         var id: String?
         var batch: String?
         var index: Int?
@@ -213,9 +224,15 @@ extension PhoneSignerMessage {
         switch self {
         case .hello(let name, let version):
             wire = Wire(type: "hello"); wire.name = PhoneSigner.deviceName(name); wire.version = version
-        case .identity(let certificate, let name):
+        case .identity(let certificate, let name, let supportsPreview):
             wire = Wire(type: "identity"); wire.certificate = certificate?.base64EncodedString()
             wire.name = PhoneSigner.deviceName(name)
+            wire.supportsPreview = supportsPreview ? true : nil
+        case .previewRequest(let id, let hash):
+            wire = Wire(type: "previewRequest", id: id, certificateSHA256: hash)
+        case .previewChunk(let id, let hash, let offset, let total, let bytes):
+            wire = Wire(type: "previewChunk", offset: offset, total: total, chunk: bytes.base64EncodedString(),
+                        id: id, certificateSHA256: hash)
         case .pair(let name):
             wire = Wire(type: "pair"); wire.name = PhoneSigner.deviceName(name)
         case .pairingCode(let code):
@@ -240,6 +257,7 @@ extension PhoneSignerMessage {
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
+        if case .previewChunk = self { encoder.outputFormatting.insert(.withoutEscapingSlashes) }
         let data = try encoder.encode(wire)
         guard data.count <= PhoneSigner.maxMessageBytes else { throw CodingFailure.tooLarge }
         return data
@@ -263,7 +281,21 @@ extension PhoneSignerMessage {
             guard let version = wire.version else { throw CodingFailure.malformed }
             self = .hello(name: try text(wire.name), version: version)
         case "identity":
-            self = .identity(certificate: try wire.certificate.map { try bytes($0) }, name: try text(wire.name))
+            self = .identity(certificate: try wire.certificate.map { try bytes($0) }, name: try text(wire.name),
+                             supportsPreview: wire.supportsPreview == true)
+        case "previewRequest", "previewChunk":
+            let id = try text(wire.id)
+            guard id.utf8.count <= 64, let hash = wire.certificateSHA256, hash.utf8.count == 64,
+                  hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+                throw CodingFailure.malformed
+            }
+            if wire.type == "previewRequest" {
+                self = .previewRequest(id: id, certificateSHA256: hash)
+            } else {
+                guard let offset = wire.offset, let total = wire.total else { throw CodingFailure.malformed }
+                self = .previewChunk(id: id, certificateSHA256: hash, offset: offset, total: total,
+                                     bytes: try bytes(wire.chunk))
+            }
         case "pair":
             self = .pair(name: try text(wire.name))
         case "pairCode":

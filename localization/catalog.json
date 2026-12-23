@@ -23075,6 +23075,150 @@
     },
     {
       "platform": "apple",
+      "key": "computer_preview_title",
+      "translations": {
+        "ro": "Trimiți fotografia și datele salvate ale cărții?",
+        "en": "Share your saved photo and card details?",
+        "ru": "Передать сохранённые фото и данные карты?"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_preview_body",
+      "translations": {
+        "ro": "%@ va primi fotografia și toate datele documentului, inclusiv IDNP-ul și adresa, și le va putea salva. Nu se semnează niciun document.",
+        "en": "%@ will receive your photo and all document details, including your IDNP and address, and can save a copy. This won’t sign anything.",
+        "ru": "На %@ будут отправлены фото и все данные документа, включая IDNP и адрес. Их можно будет сохранить. Документы не подписываются."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_preview_share",
+      "translations": {
+        "ro": "Trimite o singură dată",
+        "en": "Share once",
+        "ru": "Отправить один раз"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_preview_unlock",
+      "translations": {
+        "ro": "Deblochează fotografia și datele salvate ale cărții pentru a le trimite către %@.",
+        "en": "Unlock your saved photo and card details to share them with %@.",
+        "ru": "Откройте сохранённые фото и данные карты для отправки на %@."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_get",
+      "translations": {
+        "ro": "Preia datele de pe iPhone",
+        "en": "Get details from iPhone",
+        "ru": "Получить данные с iPhone"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_short",
+      "translations": {
+        "ro": "Preia",
+        "en": "Import",
+        "ru": "Получить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_hint",
+      "translations": {
+        "ro": "Solicită fotografia și datele salvate pe iPhone. Confirmă pe telefon pentru a le trimite pe acest Mac.",
+        "en": "Request the saved photo and card details. Approve on your iPhone to send them to this Mac.",
+        "ru": "Запросите сохранённые фото и данные карты. Подтвердите отправку на этот Mac на iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_wait",
+      "translations": {
+        "ro": "Confirmă pe iPhone pentru a primi fotografia și datele cărții…",
+        "en": "Approve on your iPhone to share the photo and card details…",
+        "ru": "Подтвердите на iPhone отправку фото и данных карты…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_privacy",
+      "translations": {
+        "ro": "Copia dispare la deconectare sau la schimbarea cărții, dacă nu o salvezi în Portchei.",
+        "en": "The preview clears when you disconnect or switch cards. You can choose to save a copy in Keychain.",
+        "ru": "При отключении или смене карты предпросмотр закроется. Копию можно сохранить в Связке ключей."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_source",
+      "translations": {
+        "ro": "De pe iPhone",
+        "en": "From iPhone",
+        "ru": "С iPhone"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_offer",
+      "translations": {
+        "ro": "Deschide copia direct pe Mac data viitoare",
+        "en": "Open directly on this Mac next time",
+        "ru": "В следующий раз откройте копию на Mac"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_declined",
+      "translations": {
+        "ro": "Transferul a fost anulat pe iPhone.",
+        "en": "Sharing was cancelled on the iPhone.",
+        "ru": "Отправка отменена на iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_busy",
+      "translations": {
+        "ro": "Termină operațiunea de pe iPhone, apoi încearcă din nou.",
+        "en": "Finish the current step on your iPhone, then try again.",
+        "ru": "Завершите текущее действие на iPhone и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_missing",
+      "translations": {
+        "ro": "În eSemnBun pe iPhone, deschide Setări și salvează fotografia și datele acestei cărți.",
+        "en": "On your iPhone, open eSemnBun Settings and save the photo and details for this card first.",
+        "ru": "Сначала сохраните фото и данные этой карты в настройках eSemnBun на iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_mismatch",
+      "translations": {
+        "ro": "Datele nu corespund certificatului selectat. Alege cartea corespunzătoare pe iPhone.",
+        "en": "The details don’t match the selected certificate. Choose the matching card on your iPhone.",
+        "ru": "Данные не соответствуют выбранному сертификату. Выберите нужную карту на iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_preview_failed",
+      "translations": {
+        "ro": "Datele nu au putut fi primite. Ține eSemnBun deschis pe iPhone și încearcă din nou.",
+        "en": "Couldn’t receive the details. Keep eSemnBun open on your iPhone and try again.",
+        "ru": "Не удалось получить данные. Оставьте eSemnBun открытым на iPhone и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "mobile_identity_unlock",
       "translations": {
         "ro": "Deblochează fotografia și datele salvate ale cărții.",

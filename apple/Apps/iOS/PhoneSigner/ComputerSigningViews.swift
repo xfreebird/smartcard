@@ -339,6 +339,93 @@ private struct PairingCodeField: View {
     }
 }
 
+/// No signing action or PIN belongs to this request. Each choice refers to one locked
+/// copy by the same short reference shown in Settings › Cards.
+struct ComputerPreviewRequestView: View {
+    let request: MobileIdentityShare
+    let signer: PhoneSignerPhone
+    @State private var selected: String?
+
+    private var account: String? { request.accounts.count == 1 ? request.accounts.first : selected }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image(systemName: "laptopcomputer.and.iphone")
+                        .font(.system(size: 32, weight: .medium)).foregroundStyle(Theme.brand)
+                        .frame(width: 72, height: 72).background(Theme.brand.opacity(0.10), in: Circle())
+                        .accessibilityHidden(true)
+                    Text(L10n.text(.computer_preview_title)).font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text(L10n.text(.computer_preview_body, request.computer))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("computer.preview.recipient")
+                    if request.accounts.count > 1 { choices }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 12)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            HStack(spacing: 12) {
+                Button(role: .cancel) {
+                    signer.answerPreview(request.id, account: nil)
+                } label: {
+                    Text(L10n.text(signer.unlockingPreview ? .ui_cancel : .ui_refuse)).frame(minHeight: 32)
+                }
+                .nativeButtonStyle(.automatic)
+                .accessibilityIdentifier("computer.preview.decline")
+                Spacer(minLength: 0)
+                Button {
+                    guard let account else { return }
+                    signer.answerPreview(request.id, account: account)
+                } label: {
+                    if signer.unlockingPreview {
+                        ProgressView().accessibilityLabel(L10n.text(.identity_preview_progress)).frame(minHeight: 32)
+                    } else {
+                        Label(L10n.text(.computer_preview_share), systemImage: MobileIdentityDisclosure.Action.unlock.symbol)
+                            .frame(minHeight: 32)
+                    }
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .disabled(account == nil || signer.unlockingPreview)
+                .accessibilityIdentifier("computer.preview.share")
+            }
+            .controlSize(.large)
+            .frame(maxWidth: 520).padding(.horizontal, 24).padding(.vertical, 12)
+        }
+        .accessibilityIdentifier("computer.preview")
+        .onDisappear {
+            if signer.previewRequest?.id == request.id { signer.cancelPreview() }
+        }
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.text(.nfc_choose_card)).font(.headline)
+            ForEach(Array(request.accounts.enumerated()), id: \.element) { index, account in
+                if index > 0 { Divider() }
+                Button { selected = account } label: {
+                    HStack {
+                        Image(systemName: selected == account ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(Theme.brand).accessibilityHidden(true)
+                        Text(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased()))
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == account ? .isSelected : [])
+                .accessibilityIdentifier("computer.preview.card.\(index)")
+            }
+        }
+        .padding(16).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+        .disabled(signer.unlockingPreview)
+    }
+}
+
 /// A paired computer asks for a signature. Same shape as the browser consent sheet: who asks, what is
 /// signed, with which card, and two answers.
 struct ComputerRequestView: View {

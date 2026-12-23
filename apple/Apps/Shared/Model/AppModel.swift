@@ -338,7 +338,49 @@ final class AppModel {
     private var identityUnlock: Task<String?, Error>?
     private var identityRead: Task<IdentityDocument, Error>?
     @ObservationIgnored private var identitySessionEvents: AnyCancellable?
-    var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil }
+    var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil || phoneSigner.preview.busy }
+
+    // A connected phone can name a saved copy. It never supplies the local reader's
+    // slot, access fields or PIN, and a transfer always needs a separate request.
+    var livePhoneCard: PhoneIdentityPreview.Card? {
+        guard usesPhone, let selected = phoneSigner.preview.card,
+              phoneSigner.session(for: selected) != nil else { return nil }
+        return selected
+    }
+
+    func canOpenPhoneDetails(_ card: PhoneIdentityPreview.Card) -> Bool {
+        livePhoneCard == card && canChangeSigningMethod && phoneSigner.stage == nil &&
+            pinRequest == nil && !stampDecision.isPending && !batchRunner.isRunning
+    }
+
+    func openPhoneDetails(_ card: PhoneIdentityPreview.Card, from source: PhoneIdentityPreview.Source) async throws {
+        guard canOpenPhoneDetails(card), let session = phoneSigner.session(for: card) else { throw CancellationError() }
+        let store = previewVault
+        let revision = vaultRevision
+        try await phoneSigner.preview.load(for: card, source: source) { [weak self] in
+            guard let self, self.phoneSigner.session(for: card) === session else { throw CancellationError() }
+            let bytes: Data
+            switch source {
+            case .keychain:
+                guard let encoded = try await store.load(certID: card.certificate.sha1Hex,
+                                                          reason: L10n.text(.identity_preview_unlock))
+                else { throw CancellationError() }
+                guard (4...Self.previewTextLimit).contains(encoded.utf8.count),
+                      let data = Data(base64Encoded: encoded) else { throw CardStorageError.invalidAccess }
+                bytes = data
+            case .phone:
+                bytes = try await session.requestPreview(certificateDER: card.certificate.der)
+            }
+            guard self.livePhoneCard == card, self.vaultRevision == revision else { throw CancellationError() }
+            return bytes
+        }
+    }
+
+    func savePhonePreview(_ card: PhoneIdentityPreview.Card) throws {
+        guard canOpenPhoneDetails(card), phoneSigner.preview.source == .phone,
+              let document = phoneSigner.preview.document else { throw CardStorageError.unavailable }
+        try storePreview(document, certificate: card.certificate)
+    }
 
     private func documentPreview(for binding: DocumentCard) -> DocumentCard.Preview {
         binding.preview(selected: DocumentCard(selectedCard), inserted: cards.compactMap { DocumentCard($0) },
@@ -407,8 +449,13 @@ final class AppModel {
 
     func saveIdentityPreview(for card: CardSlot) throws {
         guard !readingIdentityDocument, !identityFromSavedPreview,
-              let cert = card.certificate, let doc = identityDocument(for: card),
-              !hasStoredIdentityPreview(certID: cert.sha1Hex),
+              let cert = card.certificate, let doc = identityDocument(for: card)
+        else { throw CardStorageError.unavailable }
+        try storePreview(doc, certificate: cert)
+    }
+
+    private func storePreview(_ doc: IdentityDocument, certificate cert: SigningService.CertificateSummary) throws {
+        guard !hasStoredIdentityPreview(certID: cert.sha1Hex),
               let data = try? doc.savedPreview(certificateDER: cert.der),
               !data.isEmpty, data.count <= Self.previewTextLimit / 4 * 3
         else { throw CardStorageError.unavailable }
@@ -490,6 +537,7 @@ final class AppModel {
     func forgetIdentityPreview(certID: String) -> Bool {
         guard !demoMode, canChangeSigningMethod else { return false }
         let deleted = previewVault.delete(certID: certID)
+        if deleted, phoneSigner.preview.card?.certificate.sha1Hex == certID { phoneSigner.preview.clear() }
         if deleted, certID == certificate?.sha1Hex, identityResult?.fromSavedPreview == true {
             clearIdentityDocument()
         }
@@ -538,7 +586,10 @@ final class AppModel {
             workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
             workspace.publisher(for: NSWorkspace.willSleepNotification),
             DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
-        ]).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.clearIdentityDocument() }
+        ]).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.clearIdentityDocument()
+            self?.phoneSigner.preview.clear()
+        }
     }
     #endif
     /// The card that signs is with a paired phone. Everything that shows or names a card asks this, not only Sign:
@@ -562,7 +613,7 @@ final class AppModel {
     }
     var canChangeSigningMethod: Bool {
         #if os(iOS)
-        if readingCardDetails || browserNFC.busy || computerSignRequest != nil { return false }
+        if readingCardDetails || browserNFC.busy || computerSignRequest != nil || computerSigner.sharingPreview { return false }
         #elseif os(macOS)
         if readingIdentityDocument { return false }
         #endif
@@ -719,7 +770,12 @@ final class AppModel {
     @ObservationIgnored private let liveReaders: () -> [String]
 
     var canChangeDemoMode: Bool {
-        !signing && !obtainingPIN && !verifying && readingCount == 0 &&
+        #if os(iOS)
+        if computerSigner.sharingPreview { return false }
+        #else
+        if phoneSigner.preview.busy { return false }
+        #endif
+        return !signing && !obtainingPIN && !verifying && readingCount == 0 &&
         pinRequest == nil && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil && !fixtureMode
     }
     private var vaultRevision = 0
@@ -971,6 +1027,10 @@ final class AppModel {
         phoneSigner.setWanted(usesPhone)
         #else
         computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
+        computerSigner.canSharePreview = { [weak self] in
+            guard let self else { return false }
+            return !self.identityOffline && self.canReadCardDetails && !self.batchRunner.isRunning && !self.stampDecision.isPending
+        }
         computerSigner.sign = { [weak self] request, computer, progress in
             guard let self else { throw PhoneSignerFailure(.busy) }
             return try await self.signForComputer(request, computer: computer, progress: progress)
@@ -1604,6 +1664,8 @@ final class AppModel {
                            documentNames: [String] = []) async -> (pin: String, remember: Bool)? {
         #if os(macOS)
         guard !readingIdentityDocument else { return nil }
+        #else
+        guard !computerSigner.sharingPreview else { return nil }
         #endif
         if lastPINCertificateID != certID { lastAttemptsLeft = nil }
         lastPINCertificateID = certID
@@ -1870,6 +1932,8 @@ final class AppModel {
     private func previewBridgePDF(_ request: BridgeRequest, data: Data) async -> PDFStampDecision {
         #if os(macOS)
         guard !readingIdentityDocument else { return .cancel }
+        #else
+        guard !computerSigner.sharingPreview else { return .cancel }
         #endif
         guard browserStampsEnabled else { return .proceed(nil) }
         guard !demoMode, !signing, !stampDecision.isPending, pinRequest == nil, consentRequest == nil else { return .cancel }
@@ -1896,6 +1960,8 @@ final class AppModel {
     private func authorize(_ request: BridgeRequest) async -> BridgeDecision {
         #if os(macOS)
         guard !readingIdentityDocument else { return .deny }
+        #else
+        guard !computerSigner.sharingPreview else { return .deny }
         #endif
         guard !demoMode, !signing, !obtainingPIN, consentRequest == nil else { return .deny }
         #if os(iOS)

@@ -2,4 +2,4 @@
 "NSCameraUsageDescription" = "Scanează pe acest dispozitiv verso-ul cărții de identitate pentru a completa datele necesare citirii cipului.";
 "NSPhotoLibraryAddUsageDescription" = "Salvează fotografia de pe cartea de identitate în aplicația Poze când alegi această opțiune.";
 "NSFaceIDUsageDescription" = "Deblochează PIN-ul salvat pentru semnare sau fotografia și datele salvate ale cărții de identitate.";
-"NSBluetoothAlwaysUsageDescription" = "Conectează acest telefon la computerul tău, ca să semnezi acolo cu cardul de aici.";
+"NSBluetoothAlwaysUsageDescription" = "Conectează telefonul la computer ca să semnezi cu cardul sau, cu acordul tău, să trimiți fotografia și datele salvate ale cărții de identitate.";

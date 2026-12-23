@@ -158,7 +158,13 @@ Touch ID or the Mac password once. Cancellation leaves an explicit retry and **R
 Inserting a card alone never requests authentication. With only access details saved, confirm
 **Read card** in the sheet to unlock the three fields for a new chip read.
 
-Switching to Phone hides the preview. Switching back restores it for the same uninterrupted insertion and
+In Phone mode, the paired phone must be connected and report the matching signing certificate before
+the user can unlock a copy saved on the Mac with Touch ID or the Mac password. Requesting a copy from
+an iPhone is a separate action. The iPhone names the receiving Mac and requires approval and authentication
+for each transfer. Closing the connection or changing the certificate clears the phone preview.
+Saving the copy on this Mac is optional.
+
+Switching to Phone hides the reader preview. Switching back restores it for the same uninterrupted insertion and
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
 the Keychain copy intact. **Delete saved copy** removes just that copy and closes any view restored from it.
 Settings → Saved cards and PINs lists saved copies even for disconnected cards, identified by a certificate
@@ -172,7 +178,7 @@ for that eID. The Card tab confirms PIN deletion and forgetting a card against t
 
 The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
 hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals
-it only if the reader still holds the same card from the same insertion.
+it only for the same insertion or the same connected phone session and matching certificate.
 
 Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin top-left):
 
@@ -517,4 +523,4 @@ On the empty Sign screen, keep the action in the lower right of the card, next t
 
 Keep the app’s appearance throughout setup, camera presentation and review. **Scan back of card** is the primary action. **Choose photo…** and **Enter details manually** use matching secondary controls. Unchanged scanned fields can follow the user between NFC and a connected reader while the sheet is open. Clear them on a holder mismatch. Manually entered or edited fields reset on a method change. Starting a chip read always requires a separate tap.
 
-Document details and Signing certificate share the same grouped layout. Labels sit on the left, values wrap against the right edge, and a copy control stays in its own column. A checkmark and a VoiceOver announcement confirm the copy. **Export photo** offers the full portrait as a PNG in Files. Closing the viewer discards its form and any unsaved result. Locking or backgrounding also clears the home preview.
+Document details and Signing certificate share the same grouped layout. Labels sit on the left, values wrap against the right edge, and a copy control stays in its own column. A checkmark and a VoiceOver announcement confirm the copy. **Export photo** offers the full portrait as a PNG in Files or Photos. Closing the viewer discards its form and any unsaved result. Locking or backgrounding clears the unlocked document. The already visible NFC card face and portrait can remain in the app switcher.

@@ -3,8 +3,8 @@ import Observation
 import MoldSignKit
 
 /// The computer's view of its phone for SwiftUI: the core's `PhoneSignerComputerController` (the GNOME app
-/// drives the same one, and its tests cover the rules), observed. Nothing here holds a PIN; the computer only
-/// ever receives finished signatures (spec/phone-signer.md).
+/// drives the same one, and its tests cover the rules), observed. The optional
+/// document preview is independent of signing and never receives a PIN.
 @MainActor @Observable
 final class PhoneSignerComputer {
     typealias Connection = PhoneSignerComputerController.Connection
@@ -30,6 +30,16 @@ final class PhoneSignerComputer {
     var canSign: Bool { connection == .connected && certificate != nil }
     /// The authenticated link, for the document signer.
     var liveSession: PhoneSignerComputerSession? { controller.liveSession }
+
+    let preview = PhoneIdentityPreview()
+    @ObservationIgnored private weak var previewSession: PhoneSignerComputerSession?
+
+    func session(for selection: PhoneIdentityPreview.Card) -> PhoneSignerComputerSession? {
+        guard preview.card == selection, let liveSession, liveSession === previewSession,
+              liveSession.isOpen, liveSession.certificate == selection.certificate.der,
+              liveSession.phoneKey == phone?.key, pairing == nil else { return nil }
+        return liveSession
+    }
 
     @ObservationIgnored private let controller: PhoneSignerComputerController
     /// Screenshots only (MSIGN_DEMO_PAIRING): a sheet without a phone, which the controller does not know about.
@@ -74,6 +84,19 @@ final class PhoneSignerComputer {
         certificate = controller.certificate
         stage = controller.stage
         pairing = controller.pairing.map { Pairing(url: $0.url, stage: $0.stage) } ?? screenshotPairing
+        // Never unlock using the cached certificate shown while reconnecting.
+        guard let current = liveSession, current.isOpen, let certificate,
+              current.phoneKey == phone?.key, current.certificate == certificate.der,
+              pairing == nil else {
+            previewSession = nil
+            preview.connect(nil)
+            return
+        }
+        if previewSession !== current || preview.card?.certificate.der != certificate.der
+            || preview.card?.supportsImport != current.supportsPreview {
+            previewSession = current
+            preview.connect(.init(id: UUID(), certificate: certificate, supportsImport: current.supportsPreview))
+        }
     }
 }
 

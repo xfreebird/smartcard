@@ -191,19 +191,33 @@ Debug builds use development services and need a provisioned app identity for re
 * Saving a signing PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal
   blocks reuse of that saved PIN until it is deleted or replaced.
 * Saved access details contain the verified document number, birth and expiry dates for a new chip read.
-* A saved copy contains the displayed document fields and original portrait from a successful chip read.
+* A saved copy contains the displayed document fields and original portrait from a chip read on the Mac
+  or from a copy the user explicitly sent from a paired iPhone.
   The versioned record is limited to 263,168 bytes before Base64 encoding. It excludes raw data groups
   and the scanned image of the back. Saving access details never opts a card into saving this copy.
 
-Both document items carry a SHA-256 digest of the signing certificate. After local authentication the app
-rechecks the selected reader, insertion generation, exact certificate and vault revision before using the item.
+Both document items carry a SHA-256 digest of the signing certificate. In reader mode, after local authentication
+the app rechecks the selected reader, insertion generation, exact certificate and vault revision before use.
 Restoring a copy skips the travel document session and makes no new claim about chip integrity or freshness.
 Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
 Forget card removes all three items for the chosen account.
 
-The open preview stays in memory for one reader, insertion and certificate. Selecting Phone hides it while the
-reader monitor continues to check the binding. Changing cards, removing the card, clearing the preview, locking
-the Mac or putting it to sleep discards the open result. A saved copy remains locked in Keychain for next time.
+In Phone mode, unlocking a Mac copy requires local authentication and the matching certificate from the
+current authenticated session. A cached certificate while reconnecting cannot unlock or display a copy.
+An NFC selection on the phone can be remembered, so a match does not establish physical card presence.
+
+The user can separately request a copy from a paired iPhone over the
+[encrypted Bluetooth connection](../spec/phone-signer.md). With the app in the foreground, the iPhone
+shows the receiving Mac’s name and requires approval and fresh device-owner authentication. Both devices
+check that the saved IDNP matches the selected signing certificate. The transferred fields include the
+document number, birth date and expiry alongside the other details and portrait. The transfer never
+supplies a PIN or populates the separate chip access record.
+The Mac keeps the result in memory unless the user explicitly saves it in this Mac’s Keychain.
+
+Selecting Phone hides the reader preview while the reader monitor continues to check the insertion and
+certificate. Removing the card clears its reader preview. A phone preview ends when the session or selected
+certificate changes. Clearing the preview, locking the Mac or putting it to sleep discards the open result.
+A saved copy remains locked in Keychain for next time.
 An explicit copy writes one displayed value to this Mac’s pasteboard. Export photo decodes the full image after
 the user chooses a destination, rechecks the binding and saves a PNG without source metadata. Clearing the
 preview leaves exported files and the clipboard alone.

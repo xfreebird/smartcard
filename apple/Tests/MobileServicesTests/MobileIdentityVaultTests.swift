@@ -21,7 +21,7 @@ final class MobileIdentityVaultTests: XCTestCase {
     private let account = "7103c4fd3ad4a51b3269dc9e4d3997e530dffec783ee94971ef7172a13bd02d6"
 
     // ICAO example TD1 and the four grey pixels from IdentityDocumentTests.
-    private func example(second: Bool = false) throws -> IdentityDocument {
+    private func example(second: Bool = false, idnp: String? = nil) throws -> IdentityDocument {
         let zone = second ? "IDMDAT000000014<<<<<<<<<<<<<<<9003152F3503155MDA<<<<<<<<<<<8" +
             "EXEMPLU<<ANA".padding(toLength: 30, withPad: "<", startingAt: 0) : "I<UTOD231458907<<<<<<<<<<<<<<<7408122F1204159UTO<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
         let dg1 = Data([0x61, 93, 0x5F, 0x1F, 90]) + Data(zone.utf8)
@@ -31,7 +31,11 @@ final class MobileIdentityVaultTests: XCTestCase {
             CQkNEQ0ODxAQERAKDBITEhATDxAQEP/AAAsIAAIAAgEBEQD/xAAUAAEAAAAAAAAAAAAAAAAAAAAJ/8QAFxABAAMAAAAAAAAA
             AAAAAAAAAQARMf/aAAgBAQAAPwAsQKwn/9k=
             """, options: .ignoreUnknownCharacters)!
-        return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: nil)
+        let details = idnp.map { value in
+            let count = UInt8(value.utf8.count)
+            return Data([0x6B, count + 3, 0x5F, 0x10, count]) + Data(value.utf8)
+        }
+        return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: details)
     }
 
     func testAccountAndOfflineRoundTrip() throws {
@@ -143,5 +147,110 @@ final class MobileIdentityVaultTests: XCTestCase {
         await Task.yield()
         XCTAssertNil(preview.copy)
         XCTAssertFalse(preview.unlocking)
+    }
+
+    // Minimal fictional subject using the same shape as MobileIdentitySample.
+    private func sharingCertificate(serial: UInt8 = 1) -> Data {
+        func tlv(_ tag: UInt8, _ bytes: Data) -> Data { Data([tag, UInt8(bytes.count)]) + bytes }
+        let identifier = tlv(0x06, Data([0x55, 4, 5])) + tlv(0x0C, Data("0000000000000".utf8))
+        let subject = tlv(0x30, tlv(0x31, tlv(0x30, identifier)))
+        let empty = tlv(0x30, Data())
+        let key = tlv(0x30, empty + tlv(0x03, Data([0, 1])))
+        let fields = tlv(0x02, Data([serial])) + empty + empty + empty + subject + key
+        return tlv(0x30, tlv(0x30, fields))
+    }
+
+    @MainActor
+    private func expectFailure(_ code: PhoneSignerFailureCode, file: StaticString = #filePath, line: UInt = #line,
+                               _ operation: () async throws -> Data) async {
+        do {
+            _ = try await operation()
+            XCTFail("Shared a protected copy", file: file, line: line)
+        } catch {
+            XCTAssertEqual(PhoneSignerFailure(cardError: error).code, code, file: file, line: line)
+        }
+    }
+
+    @MainActor
+    func testShareUnlocksOnlyTheChosenCopyAndAsksAgainEveryTime() async throws {
+        let der = sharingCertificate()
+        let saved = MobileIdentityVault.Copy(try example(second: true, idnp: "0000000000000"))
+        let accounts = [try example().documentReference, saved.account]
+        var events = [String]()
+        for _ in 0..<2 {
+            let request = MobileIdentityShare(computer: "Computer", accounts: accounts)
+            let payload = try await request.payload(for: der, currentCertificate: { der }, approve: {
+                events.append("approve")
+                return saved.account
+            }, unlock: { account in
+                events.append("unlock")
+                XCTAssertEqual(account, saved.account)
+                return saved
+            })
+            XCTAssertEqual(payload, try saved.document.savedPreview(certificateDER: der))
+            XCTAssertThrowsError(try IdentityDocument(savedPreview: payload, certificateDER: sharingCertificate(serial: 2)))
+        }
+        XCTAssertEqual(events, ["approve", "unlock", "approve", "unlock"])
+    }
+
+    @MainActor
+    func testMissingCopyOrDeclineNeverUnlocks() async throws {
+        let der = sharingCertificate()
+        let accounts = [try example().documentReference]
+        for saved in [[], accounts] {
+            let request = MobileIdentityShare(computer: "Computer", accounts: saved)
+            await expectFailure(saved.isEmpty ? .noCard : .declined) {
+                try await request.payload(for: der, currentCertificate: { der }, approve: {
+                    XCTAssertFalse(saved.isEmpty)
+                    return nil
+                }, unlock: { _ in XCTFail("Unexpected unlock"); return nil })
+            }
+        }
+        let preview = MobileIdentityPreview()
+        preview.suppressAutomaticUnlock()
+        preview.check(saved: accounts) { _ in XCTFail("Unexpected home unlock"); return nil }
+        XCTAssertFalse(preview.unlocking)
+    }
+
+    @MainActor
+    func testShareChecksLiveCertificateBeforeAndAfterUnlock() async throws {
+        let der = sharingCertificate(), other = sharingCertificate(serial: 2)
+        let saved = MobileIdentityVault.Copy(try example(second: true, idnp: "0000000000000"))
+        let request = MobileIdentityShare(computer: "Computer", accounts: [saved.account])
+        for change in 0...2 {
+            var live = change == 0 ? other : der
+            await expectFailure(.cardChanged) {
+                try await request.payload(for: der, currentCertificate: { live }, approve: {
+                    XCTAssertGreaterThan(change, 0)
+                    if change == 1 { live = other }
+                    return saved.account
+                }, unlock: { _ in
+                    XCTAssertEqual(change, 2)
+                    live = other
+                    return saved
+                })
+            }
+        }
+        let cancelled = Task { @MainActor in
+            try await request.payload(for: der, currentCertificate: { der }, approve: { saved.account }, unlock: { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return saved
+            })
+        }
+        await expectFailure(.cancelled) { try await cancelled.value }
+    }
+
+    @MainActor
+    func testShareRequiresMatchingHolderAndSelectedAccount() async throws {
+        let der = sharingCertificate()
+        for number in [nil, "0000000000001", "0000000000000"] {
+            let copy = MobileIdentityVault.Copy(try example(second: true, idnp: number))
+            let selected = number == "0000000000000" ? try example().documentReference : copy.account
+            let request = MobileIdentityShare(computer: "Computer", accounts: [selected])
+            await expectFailure(.cardChanged) {
+                try await request.payload(for: der, currentCertificate: { der },
+                                          approve: { selected }, unlock: { _ in copy })
+            }
+        }
     }
 }

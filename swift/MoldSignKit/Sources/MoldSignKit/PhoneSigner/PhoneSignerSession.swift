@@ -12,21 +12,45 @@ extension PhoneSigner {
 /// Sends messages one at a time in the order they were queued, so record counters stay in step when a
 /// progress update and a result are produced on different tasks.
 final class PhoneSignerOutbox: @unchecked Sendable {
-    private let continuation: AsyncStream<PhoneSignerMessage>.Continuation
+    private typealias Item = (message: PhoneSignerMessage, sent: AsyncStream<Void>.Continuation?)
+    private let continuation: AsyncStream<Item>.Continuation
     private let pump: Task<Void, Never>
 
     init(link: PhoneSignerLink, channel: PhoneSignerChannel) {
-        let (stream, continuation) = AsyncStream<PhoneSignerMessage>.makeStream()
+        let (stream, continuation) = AsyncStream<Item>.makeStream()
         self.continuation = continuation
         pump = Task {
-            for await message in stream {
-                do { try await link.send(channel.seal(message)) }
-                catch { link.close(); return }
+            var failed = false
+            for await item in stream {
+                defer { item.sent?.finish() }
+                guard !failed else { continue }
+                do {
+                    try await link.send(channel.seal(item.message))
+                    item.sent?.yield()
+                } catch {
+                    failed = true
+                    continuation.finish()
+                    link.close()
+                }
             }
         }
     }
 
-    func send(_ message: PhoneSignerMessage) { continuation.yield(message) }
+    deinit { continuation.finish() }
+
+    func send(_ message: PhoneSignerMessage) { continuation.yield((message, nil)) }
+
+    /// Wait for the carrier to accept one chunk before queuing the next. A cancellation or card
+    /// change can then stop a large preview even while Bluetooth is draining its notification queue.
+    func sendChunk(_ message: PhoneSignerMessage) async throws {
+        let (sent, signal) = AsyncStream<Void>.makeStream()
+        if case .terminated = continuation.yield((message, signal)) { throw PhoneSignerLinkFailure.closed }
+        var delivery = sent.makeAsyncIterator()
+        guard await delivery.next() != nil else {
+            try Task.checkCancellation()
+            throw PhoneSignerLinkFailure.closed
+        }
+    }
 
     /// Lets queued messages go out, then stops.
     func finish() async {
@@ -49,7 +73,9 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
     private let lock = NSLock()
     private var name: String
     private var announced: Data?
+    private var previewSupported: Bool
     private var pending: Pending?
+    private var preview: PendingPreview?
     /// Requests cancelled before they were registered; they must not start afterwards.
     private var withdrawn: Set<String> = []
     private var closed = false
@@ -60,14 +86,18 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
     public var phoneName: String { lock.withLock { name } }
     /// The certificate of the card the phone signs with, as last announced (nil: none chosen there).
     public var certificate: Data? { lock.withLock { announced } }
+    /// Read from the peer's latest encrypted identity. Older peers never receive preview messages.
+    public var supportsPreview: Bool { lock.withLock { !closed && previewSupported } }
     public var isOpen: Bool { lock.withLock { !closed } }
 
-    private init(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data, name: String, certificate: Data?) {
+    private init(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data, name: String, certificate: Data?,
+                 supportsPreview: Bool) {
         self.link = link
         self.channel = channel
         self.phoneKey = phoneKey
         self.name = name
         announced = certificate
+        previewSupported = supportsPreview
         outbox = PhoneSignerOutbox(link: link, channel: channel)
     }
 
@@ -127,9 +157,9 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
                               computerName: String) async throws -> PhoneSignerComputerSession {
         try await link.send(channel.seal(.hello(name: computerName, version: PhoneSigner.protocolVersion)))
         switch try channel.open(try await link.receive()) {
-        case .identity(let certificate, let name):
+        case .identity(let certificate, let name, let supportsPreview):
             let session = PhoneSignerComputerSession(link: link, channel: channel, phoneKey: phoneKey, name: name,
-                                                     certificate: certificate)
+                                                     certificate: certificate, supportsPreview: supportsPreview)
             Task { await session.listen() }
             return session
         case .failure(_, let failure):
@@ -147,6 +177,85 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
             return closed
         }
         if alreadyClosed { ended() }
+    }
+
+    private struct PendingPreview {
+        let id: String
+        let hash: String
+        let continuation: CheckedContinuation<Data, Error>
+        let watchdog: Task<Void, Never>
+        var total: Int?
+        var bytes = Data()
+    }
+
+    /// Ask separately for the owner's approval. Before use, the app must decode the result with
+    /// IdentityDocument(savedPreview:certificateDER:) and recheck the selected phone and certificate.
+    public func requestPreview(certificateDER: Data) async throws -> Data {
+        try await requestPreview(certificateDER: certificateDER, timeout: PhoneSigner.requestTimeout)
+    }
+
+    func requestPreview(certificateDER: Data, timeout: TimeInterval) async throws -> Data {
+        let id = UUID().uuidString
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.withLock {
+                    if Task.isCancelled { return continuation.resume(throwing: CancellationError()) }
+                    let failure: PhoneSignerFailureCode?
+                    if closed { failure = .connectionLost }
+                    else if !previewSupported { failure = .unsupported }
+                    else if pending != nil || preview != nil { failure = .busy }
+                    else if announced == nil { failure = .noCard }
+                    else if announced != certificateDER { failure = .cardChanged }
+                    else { failure = nil }
+                    if let failure { return continuation.resume(throwing: PhoneSignerFailure(failure)) }
+                    let hash = certificateDER.sha256().hexString.lowercased()
+                    let watchdog = Task { [weak self] in
+                        do { try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000)) }
+                        catch { return }
+                        self?.cancelPreview(id, PhoneSignerFailure(.cancelled))
+                    }
+                    preview = PendingPreview(id: id, hash: hash, continuation: continuation, watchdog: watchdog)
+                    outbox.send(.previewRequest(id: id, certificateSHA256: hash))
+                }
+            }
+        } onCancel: {
+            self.cancelPreview(id, CancellationError())
+        }
+    }
+
+    private func cancelPreview(_ id: String, _ error: Error) {
+        lock.withLock {
+            guard preview?.id == id else { return }
+            endPreview(.failure(error), withdraw: true)
+        }
+    }
+
+    /// Called under lock. Late records from a withdrawn request cannot complete its successor.
+    private func endPreview(_ result: Result<Data, Error>, withdraw: Bool = false) {
+        guard let current = preview else { return }
+        preview = nil
+        current.watchdog.cancel()
+        if withdraw { outbox.send(.cancel(id: current.id)) }
+        current.continuation.resume(with: result)
+    }
+
+    private func receivePreview(id: String, hash: String, offset: Int, total: Int, bytes: Data) {
+        lock.withLock {
+            guard preview?.id == id else { return }
+            guard hash == preview?.hash else {
+                return endPreview(.failure(PhoneSignerFailure(.cardChanged)), withdraw: true)
+            }
+            guard (1...PhoneSigner.maxPreviewBytes).contains(total), preview?.total == nil || preview?.total == total,
+                  offset == preview?.bytes.count, offset < total,
+                  bytes.count == min(PhoneSigner.previewChunkBytes, total - offset) else {
+                return endPreview(.failure(PhoneSignerFailure(.invalidRequest)), withdraw: true)
+            }
+            preview?.total = total
+            preview?.bytes.append(bytes)
+            if let complete = preview?.bytes, complete.count == total {
+                endPreview(.success(complete))
+            }
+        }
     }
 
     /// Asks the phone for one signature and returns it only after checking it against `certificateDER`.
@@ -171,7 +280,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
                     continuation.resume(throwing: CancellationError())
                     return
                 }
-                if closed || pending != nil {
+                if closed || pending != nil || preview != nil {
                     let failure = PhoneSignerFailure(closed ? .connectionLost : .busy)
                     lock.unlock()
                     continuation.resume(throwing: failure)
@@ -206,7 +315,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
         return try outcome.value.get()
     }
 
-    /// Withdraws the request in flight, if any: the phone is told to stop and the waiting caller throws.
+    /// Withdraws a signature in flight. A preview is withdrawn by cancelling its own task.
     public func cancelPending() {
         guard let id = lock.withLock({ pending?.id }) else { return }
         abandon(id, CancellationError())
@@ -236,20 +345,32 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
         do {
             while true {
                 switch try channel.open(try await link.receive()) {
-                case .identity(let certificate, let name):
+                case .identity(let certificate, let name, let supportsPreview):
                     let changed: (@Sendable (Data?) -> Void)? = lock.withLock {
+                        if announced != certificate || !supportsPreview {
+                            endPreview(.failure(PhoneSignerFailure(.cardChanged)), withdraw: true)
+                        }
                         self.name = name
                         announced = certificate
+                        previewSupported = supportsPreview
                         return identityChanged
                     }
                     changed?(certificate)
+                case .previewChunk(let id, let hash, let offset, let total, let bytes):
+                    receivePreview(id: id, hash: hash, offset: offset, total: total, bytes: bytes)
                 case .progress(let id, let stage):
                     let report: (@Sendable (PhoneSignerStage) -> Void)? = lock.withLock { pending?.id == id ? pending?.progress : nil }
                     report?(stage)
                 case .signature(let id, let signature, let certificate):
                     take(id)?.continuation.resume(returning: (signature, certificate))
                 case .failure(let id, let failure):
-                    take(id)?.continuation.resume(throwing: failure.cardError)
+                    if let signature = take(id) {
+                        signature.continuation.resume(throwing: failure.cardError)
+                    } else {
+                        lock.withLock {
+                            if preview?.id == id { endPreview(.failure(failure)) }
+                        }
+                    }
                 default:
                     break
                 }
@@ -263,6 +384,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
         let (waiting, notify): (Pending?, (@Sendable () -> Void)?) = lock.withLock {
             guard !closed else { return (nil, nil) }
             closed = true
+            endPreview(.failure(PhoneSignerFailure(.connectionLost)))
             let current = pending
             pending = nil
             return (current, ended)
@@ -297,6 +419,9 @@ public struct PhoneSignerPhoneHost: Sendable {
     /// Yields whenever the phone signs with another card (or none): the connected computer is told at
     /// once, over the link it already has.
     public var identityChanges: @Sendable () -> AsyncStream<Void>
+    /// Optional. Ask the owner for this computer, then return the saved preview bound to the current
+    /// signing certificate. Dismiss the approval sheet if the task is cancelled.
+    public var sharePreview: (@Sendable (Data, PhoneSignerPeer) async throws -> Data)?
 
     public init(phoneName: String, certificate: @escaping @Sendable () async -> Data?,
                 sign: @escaping @Sendable (PhoneSignerSignRequest, PhoneSignerPeer,
@@ -304,7 +429,8 @@ public struct PhoneSignerPhoneHost: Sendable {
                 pairingCode: @escaping @Sendable (PhoneSignerPeer, Int?) async -> String? = { _, _ in nil },
                 paired: @escaping @Sendable (PhoneSignerPeer) async -> Void = { _ in },
                 connected: @escaping @Sendable (PhoneSignerPeer?) -> Void = { _ in },
-                identityChanges: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } }) {
+                identityChanges: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } },
+                sharePreview: (@Sendable (Data, PhoneSignerPeer) async throws -> Data)? = nil) {
         self.phoneName = phoneName
         self.certificate = certificate
         self.sign = sign
@@ -312,6 +438,7 @@ public struct PhoneSignerPhoneHost: Sendable {
         self.paired = paired
         self.connected = connected
         self.identityChanges = identityChanges
+        self.sharePreview = sharePreview
     }
 }
 
@@ -320,19 +447,38 @@ public struct PhoneSignerPhoneHost: Sendable {
 public enum PhoneSignerPhoneSession {
     private final class Active: @unchecked Sendable {
         private let lock = NSLock()
+        private let outbox: PhoneSignerOutbox
         private var id: String?
         private var task: Task<Void, Never>?
-        func begin(_ request: String) -> Bool {
+        private var sharing = false
+
+        init(outbox: PhoneSignerOutbox) { self.outbox = outbox }
+
+        func start(_ request: String, preview: Bool = false,
+                   work: @escaping @Sendable () async throws -> PhoneSignerMessage) {
             lock.withLock {
-                guard id == nil else { return false }
+                guard id == nil else {
+                    outbox.send(.failure(id: request, failure: PhoneSignerFailure(.busy)))
+                    return
+                }
                 id = request
-                return true
+                sharing = preview
+                task = Task {
+                    let answer: PhoneSignerMessage
+                    do { answer = try await work() }
+                    catch { answer = .failure(id: request, failure: PhoneSignerFailure(cardError: error)) }
+                    // A batch's next signature may arrive as soon as the answer leaves.
+                    lock.withLock { id = nil; task = nil; sharing = false }
+                    outbox.send(answer)
+                }
             }
         }
-        func attach(_ work: Task<Void, Never>, to request: String) { lock.withLock { if id == request { task = work } } }
-        func end(_ request: String) { lock.withLock { if id == request { id = nil; task = nil } } }
-        func cancel(_ request: String?) {
-            let work: Task<Void, Never>? = lock.withLock { request == nil || request == id ? task : nil }
+
+        func cancel(_ request: String?, previewOnly: Bool = false) {
+            let work: Task<Void, Never>? = lock.withLock {
+                guard !previewOnly || sharing else { return nil }
+                return request == nil || request == id ? task : nil
+            }
             work?.cancel()
         }
     }
@@ -368,7 +514,7 @@ public enum PhoneSignerPhoneSession {
         let channel = opened.channel
         var computer = opened.computer
         let outbox = PhoneSignerOutbox(link: link, channel: channel)
-        let active = Active()
+        let active = Active(outbox: outbox)
         var proven = false
         var announcer: Task<Void, Never>?
         defer {
@@ -394,13 +540,33 @@ public enum PhoneSignerPhoneSession {
                     computer.name = name
                     proven = true
                     host.connected(computer)
-                    outbox.send(.identity(certificate: await host.certificate(), name: host.phoneName))
+                    let certificate = await host.certificate()
+                    outbox.send(.identity(certificate: certificate, name: host.phoneName,
+                                          supportsPreview: host.sharePreview != nil))
                     if announcer == nil {
                         announcer = Task {
+                            var announced = certificate
                             for await _ in host.identityChanges() {
-                                outbox.send(.identity(certificate: await host.certificate(), name: host.phoneName))
+                                let next = await host.certificate()
+                                outbox.send(.identity(certificate: next, name: host.phoneName,
+                                                      supportsPreview: host.sharePreview != nil))
+                                if next != announced { active.cancel(nil, previewOnly: true) }
+                                announced = next
                             }
                         }
+                    }
+                case .previewRequest(let id, let hash):
+                    guard proven else { throw PhoneSignerHandshakeFailure.malformed }
+                    // Name the computer the owner paired, even if a later hello supplies another name.
+                    active.start(id, preview: true) {
+                        let timeout = Task {
+                            do { try await Task.sleep(nanoseconds: UInt64(PhoneSigner.requestTimeout * 1_000_000_000)) }
+                            catch { return }
+                            active.cancel(id, previewOnly: true)
+                        }
+                        defer { timeout.cancel() }
+                        return try await preview(id: id, hash: hash, computer: opened.computer,
+                                                 host: host, outbox: outbox)
                     }
                 case .sign(let request):
                     guard proven else { throw PhoneSignerHandshakeFailure.malformed }
@@ -408,38 +574,23 @@ public enum PhoneSignerPhoneSession {
                         outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(.invalidRequest)))
                         continue
                     }
-                    guard active.begin(request.id) else {
-                        outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(.busy)))
-                        continue
-                    }
                     let requester = computer
-                    let work = Task {
-                        let answer: PhoneSignerMessage
-                        do {
-                            guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
-                            guard certificate.sha256().hexString.lowercased() == request.certificateSHA256 else {
-                                throw PhoneSignerFailure(.cardChanged)
-                            }
-                            outbox.send(.progress(id: request.id, stage: .waitingForApproval))
-                            let signature = try await host.sign(request, requester) { stage in
-                                outbox.send(.progress(id: request.id, stage: stage))
-                            }
-                            // Never hand over bytes that are not this card's signature of this digest.
-                            guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: request.digestInfo,
-                                                                 certificateDER: certificate) else {
-                                throw PhoneSignerFailure(.cardError)
-                            }
-                            answer = .signature(id: request.id, signature: signature, certificate: certificate)
-                        } catch {
-                            answer = .failure(id: request.id, failure: PhoneSignerFailure(cardError: error))
+                    active.start(request.id) {
+                        guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
+                        guard certificate.sha256().hexString.lowercased() == request.certificateSHA256 else {
+                            throw PhoneSignerFailure(.cardChanged)
                         }
-                        // Free for the next request before the answer leaves. A computer that signs a batch asks
-                        // again as soon as it has this answer, and was told "busy" when its next request arrived
-                        // before this line had run.
-                        active.end(request.id)
-                        outbox.send(answer)
+                        outbox.send(.progress(id: request.id, stage: .waitingForApproval))
+                        let signature = try await host.sign(request, requester) { stage in
+                            outbox.send(.progress(id: request.id, stage: stage))
+                        }
+                        // Never hand over bytes that are not this card's signature of this digest.
+                        guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: request.digestInfo,
+                                                             certificateDER: certificate) else {
+                            throw PhoneSignerFailure(.cardError)
+                        }
+                        return .signature(id: request.id, signature: signature, certificate: certificate)
                     }
-                    active.attach(work, to: request.id)
                 case .cancel(let id):
                     active.cancel(id)
                 default:
@@ -448,6 +599,28 @@ public enum PhoneSignerPhoneSession {
             }
         } catch PhoneSignerLinkFailure.closed {
             return
+        }
+    }
+
+    /// Only the final chunk is returned so the caller releases the request slot before sending it.
+    private static func preview(id: String, hash: String, computer: PhoneSignerPeer,
+                                host: PhoneSignerPhoneHost, outbox: PhoneSignerOutbox) async throws -> PhoneSignerMessage {
+        guard let share = host.sharePreview else { throw PhoneSignerFailure(.unsupported) }
+        guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
+        guard certificate.sha256().hexString.lowercased() == hash else { throw PhoneSignerFailure(.cardChanged) }
+        try Task.checkCancellation()
+        let bytes = try await share(certificate, computer)
+        guard (1...PhoneSigner.maxPreviewBytes).contains(bytes.count) else { throw PhoneSignerFailure(.invalidRequest) }
+        var offset = 0
+        while true {
+            guard await host.certificate() == certificate else { throw PhoneSignerFailure(.cardChanged) }
+            try Task.checkCancellation()
+            let chunk = Data(bytes.dropFirst(offset).prefix(PhoneSigner.previewChunkBytes))
+            let message = PhoneSignerMessage.previewChunk(id: id, certificateSHA256: hash, offset: offset,
+                                                         total: bytes.count, bytes: chunk)
+            offset += chunk.count
+            if offset == bytes.count { return message }
+            try await outbox.sendChunk(message)
         }
     }
 

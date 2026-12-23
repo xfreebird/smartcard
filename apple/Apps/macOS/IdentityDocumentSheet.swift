@@ -2,9 +2,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MoldSignKit
 
-/// An optional, local read. Selecting a file only fills the form. A separate action talks to the card.
+/// The local reader and connected phone share a details view. Only the local
+/// reader has a chip-read form or access to saved chip credentials.
 struct IdentityDocumentSheet: View {
     let card: CardSlot
+    var phoneCard: PhoneIdentityPreview.Card? = nil
+    var phoneAction: CardDetailsAction? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var closing = false
@@ -42,13 +45,21 @@ struct IdentityDocumentSheet: View {
     // Setup may span removal so the owner can show the back to the camera. A new
     // insertion must present the original certificate before Read card becomes available.
     private var inserted: CardSlot? {
+        if let phoneCard { return model.livePhoneCard == phoneCard ? card : nil }
         guard let selected = model.selectedCard, !model.cardIsOnPhone,
               selected.reader == card.reader, let certificate = card.certificate,
               selected.certificate?.der == certificate.der else { return nil }
         return selected
     }
 
+    private var currentDocument: IdentityDocument? {
+        guard let inserted else { return nil }
+        if phoneCard != nil { return model.phoneSigner.preview.document }
+        return model.identityDocument(for: inserted)
+    }
+
     private var savedAccess: Bool {
+        guard phoneCard == nil else { return false }
         guard let id = card.certificate?.sha1Hex else { return false }
         return model.hasStoredIdentityAccess(certID: id)
     }
@@ -61,12 +72,13 @@ struct IdentityDocumentSheet: View {
     private var showUnlock: Bool { !useChip && savedPreview }
 
     private var canRead: Bool {
+        if let phoneCard { return model.canOpenPhoneDetails(phoneCard) }
         guard let inserted else { return false }
         return model.canReadIdentityDocument(for: inserted)
     }
 
     var body: some View {
-        let document = inserted.flatMap { model.identityDocument(for: $0) }
+        let document = currentDocument
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Label(L10n.text(document == nil ? .identity_title : .identity_details),
@@ -74,9 +86,11 @@ struct IdentityDocumentSheet: View {
                     .font(.title2.weight(.semibold))
                 if document != nil {
                     Spacer()
-                    let restored = model.identityFromSavedPreview
-                    Label(L10n.text(restored ? .identity_preview_source : .identity_chip),
-                          systemImage: restored ? "lock.open.fill" : "checkmark.circle.fill")
+                    let shared = phoneCard != nil && model.phoneSigner.preview.source == .phone
+                    let restored = phoneCard != nil || model.identityFromSavedPreview
+                    let source: L10n.Key = shared ? .phone_preview_source : (restored ? .identity_preview_source : .identity_chip)
+                    Label(L10n.text(source),
+                          systemImage: shared ? "iphone" : (restored ? "lock.open.fill" : "checkmark.circle.fill"))
                         .font(.callout.weight(.medium))
                         .foregroundStyle(restored ? Theme.brand : Theme.success)
                         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -106,6 +120,9 @@ struct IdentityDocumentSheet: View {
                     ProgressView().controlSize(.small)
                     Text(L10n.text(progressLabel))
                 }.frame(maxWidth: .infinity, minHeight: 110)
+            } else if phoneCard != nil && !showUnlock {
+                Label(L10n.text(.phone_preview_hint), systemImage: "iphone")
+                    .fixedSize(horizontal: false, vertical: true)
             } else if showUnlock {
                 previewControls
             } else if entering {
@@ -126,11 +143,14 @@ struct IdentityDocumentSheet: View {
                     .foregroundStyle(document == nil ? Color.primary : Theme.danger).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("identity.error")
             }
-            if (entering || savedAccess || savedPreview) && inserted == nil && !reading && !camera {
+            if phoneCard == nil && (entering || savedAccess || savedPreview) && inserted == nil && !reading && !camera {
                 Label(L10n.text(.identity_reinsert), systemImage: "creditcard")
                     .foregroundStyle(Theme.brand)
             }
-            if job == nil && !camera && (!entering || inserted != nil) && !(showUnlock && document == nil) {
+            if phoneCard != nil && !savedPreview {
+                Label(L10n.text(.phone_preview_privacy), systemImage: "lock")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else if job == nil && !camera && (!entering || inserted != nil) && !(showUnlock && document == nil) {
                 Label(L10n.text(savedPreview ? .identity_preview_retention :
                                 (document == nil ? .identity_private : .identity_export_privacy)), systemImage: "lock")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -148,12 +168,19 @@ struct IdentityDocumentSheet: View {
             case .failure: message = .identity_scan_failed
             }
         }
-        // Only choosing Unlock details starts a restore when the sheet opens.
-        // Cancelling authentication or reinserting a card must not cause another prompt.
+        // Opening the sheet is an explicit action. Re-rendering it or cancelling
+        // authentication must never start a second prompt or a transfer.
         .task {
             guard !offeredPreview else { return }
             offeredPreview = true
-            if document == nil, showUnlock, card == inserted { unlockPreview() }
+            guard document == nil else { return }
+            if let phoneCard {
+                guard card == inserted else { close(); return }
+                // A saved copy may have disappeared between the click and presentation.
+                // Never turn View or Unlock into an implicit request to another device.
+                guard phoneAction == (savedPreview ? .unlock : .importPhone) else { return }
+                openPhone(phoneCard)
+            } else if showUnlock, card == inserted { unlockPreview() }
         }
         .task(id: copied) {
             guard copied != nil else { return }
@@ -174,9 +201,12 @@ struct IdentityDocumentSheet: View {
             message = .identity_scan_failed
         }
         .onChange(of: document != nil) { old, present in if old && !present { close() } }
-        .onChange(of: model.cardIsOnPhone) { _, phone in if phone { close() } }
+        .onChange(of: model.cardIsOnPhone) { _, phone in if phone != (phoneCard != nil) { close() } }
+        .onChange(of: model.livePhoneCard?.id) { _, id in
+            if let phoneCard, id != phoneCard.id { close() }
+        }
         .onChange(of: model.selectedCard) { _, selected in
-            guard let selected, let certificate = selected.certificate else { return }
+            guard phoneCard == nil, let selected, let certificate = selected.certificate else { return }
             // A second reader can become the fallback while the original card is in front of the camera.
             if selected.reader == card.reader && certificate.der != card.certificate?.der { close() }
         }
@@ -188,6 +218,7 @@ struct IdentityDocumentSheet: View {
 
     private var progressLabel: L10n.Key {
         if unlockingPreview { return .identity_preview_progress }
+        if phoneCard != nil { return .phone_preview_wait }
         if usingSavedAccess { return .identity_saved_reading }
         return reading ? .identity_reading : .identity_scanning
     }
@@ -271,11 +302,21 @@ struct IdentityDocumentSheet: View {
         HStack(spacing: 12) {
             if hasDocument {
                 Button(L10n.text(savedPreview ? .identity_preview_clear : .identity_clear), role: .destructive) {
-                    model.clearIdentityDocument()
+                    if phoneCard != nil { model.phoneSigner.preview.clear() }
+                    else { model.clearIdentityDocument() }
                     close()
                 }.accessibilityIdentifier("identity.clear")
                 Spacer()
                 Button(L10n.text(.ui_done)) { close() }.keyboardShortcut(.defaultAction)
+            } else if let phoneCard {
+                Spacer()
+                Button(L10n.text(.ui_cancel)) { close() }.keyboardShortcut(.cancelAction)
+                if job == nil {
+                    Button(L10n.text(savedPreview ? .identity_preview_open : .phone_preview_get)) {
+                        openPhone(phoneCard)
+                    }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                        .disabled(!canRead).accessibilityIdentifier("phone.identity.retry")
+                }
             } else if showUnlock {
                 if job == nil {
                     Button(L10n.text(.identity_preview_chip)) {
@@ -319,7 +360,7 @@ struct IdentityDocumentSheet: View {
     private var storageControls: some View {
         VStack(alignment: .leading, spacing: 10) {
             previewControls
-            if savedAccess || !savedPreview {
+            if phoneCard == nil && (savedAccess || !savedPreview) {
                 accessControls
             }
         }
@@ -333,7 +374,8 @@ struct IdentityDocumentSheet: View {
                     .font(.title3).foregroundStyle(Theme.brand)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.text(saved ? .identity_preview_ready : .identity_preview_offer))
+                    let offer: L10n.Key = phoneCard == nil ? .identity_preview_offer : .phone_preview_offer
+                    Text(L10n.text(saved ? .identity_preview_ready : offer))
                         .fontWeight(.semibold).accessibilityIdentifier("identity.previewStatus")
                     Text(L10n.text(saved ? .identity_preview_locked : .identity_preview_explain))
                         .font(.callout).foregroundStyle(.secondary)
@@ -348,7 +390,8 @@ struct IdentityDocumentSheet: View {
                 } else if let inserted {
                     Button(L10n.text(.identity_preview_save)) {
                         do {
-                            try model.saveIdentityPreview(for: inserted)
+                            if let phoneCard { try model.savePhonePreview(phoneCard) }
+                            else { try model.saveIdentityPreview(for: inserted) }
                             message = nil
                         } catch { message = .identity_preview_error }
                     }
@@ -386,6 +429,31 @@ struct IdentityDocumentSheet: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func openPhone(_ selected: PhoneIdentityPreview.Card) {
+        guard !closing, canRead, job == nil, currentDocument == nil else { return }
+        message = nil
+        let local = savedPreview
+        unlockingPreview = local
+        job = Task { @MainActor in
+            defer { job = nil; unlockingPreview = false }
+            do {
+                try await model.openPhoneDetails(selected, from: local ? .keychain : .phone)
+            } catch is CancellationError {
+                // The user can still choose to unlock explicitly after cancelling.
+            } catch {
+                guard !Task.isCancelled else { return }
+                if local { message = .identity_preview_failed; return }
+                switch (error as? PhoneSignerFailure)?.code {
+                case .declined, .cancelled: message = .phone_preview_declined
+                case .noCard: message = .phone_preview_missing
+                case .busy: message = .phone_preview_busy
+                case .cardChanged: message = .phone_preview_mismatch
+                default: message = .phone_preview_failed
+                }
+            }
         }
     }
 
@@ -481,7 +549,7 @@ struct IdentityDocumentSheet: View {
     }
 
     private func copy(_ value: String, key: L10n.Key, to pasteboard: NSPasteboard = .general) {
-        guard !closing, showsPrivateContent, let inserted, model.identityDocument(for: inserted) != nil else { return }
+        guard !closing, showsPrivateContent, currentDocument != nil else { return }
         pasteboard.prepareForNewContents(with: .currentHostOnly)
         guard pasteboard.setString(value, forType: .string) else {
             copied = nil
@@ -495,7 +563,7 @@ struct IdentityDocumentSheet: View {
 
     private func exportPhoto() {
         guard !closing, showsPrivateContent, savePanel == nil, exportTask == nil,
-              let selected = inserted, model.identityDocument(for: selected) != nil,
+              let selected = inserted, currentDocument != nil,
               let window = NSApp.keyWindow else { return }
         let panel = NSSavePanel()
         panel.title = L10n.text(.identity_export_title)
@@ -515,7 +583,7 @@ struct IdentityDocumentSheet: View {
 
     // Only obtain the portrait after confirmation. Recheck the insertion after decoding, too.
     private func savePhoto(to url: URL, for selected: CardSlot) {
-        guard !closing, inserted == selected, let data = model.identityDocument(for: selected)?.portrait else { return }
+        guard !closing, inserted == selected, let data = currentDocument?.portrait else { return }
         exportTask = Task { @MainActor in
             defer { exportTask = nil }
             do {
@@ -523,7 +591,7 @@ struct IdentityDocumentSheet: View {
                     try IdentityPortraitExport.png(from: data)
                 }.value
                 guard !Task.isCancelled, !closing, inserted == selected,
-                      model.identityDocument(for: selected) != nil else { return }
+                      currentDocument != nil else { return }
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 try png.write(to: url, options: .atomic)

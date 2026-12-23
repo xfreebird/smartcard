@@ -56,6 +56,12 @@ final class MobileIdentityPreview {
         unlocking = false
     }
 
+    /// Closing a computer's request must not trigger a second, unrelated Face ID prompt.
+    func suppressAutomaticUnlock() {
+        cancel()
+        automaticAttempted = true
+    }
+
     func clear() {
         cancel()
         copy = nil

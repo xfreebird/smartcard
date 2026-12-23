@@ -28,8 +28,8 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   the saved card preview stays hidden until you authenticate on your iPhone, for example with Face ID.
   A separate button opens the details. You don’t need the physical card to view a saved copy.
 - In the details view, you can copy an individual value to the local iPhone clipboard, where other apps
-  may read it. You can also export the full-resolution portrait as a PNG file to a location you choose
-  in the Files app. eSemnBun has no control over the exported file.
+  may read it. You can also export the full-resolution portrait as a PNG to Files or Photos. The app asks
+  for permission to add a photo only if you choose Photos. You control the exported copy.
 - On macOS, you can use a contact reader to view your ID card photo and details. This is separate from signing
   and does not use your signing PIN. You can type the document number, your date of birth and the document’s
   expiry date. You can also choose a photo of the back of the card or show it to a camera connected to your Mac.
@@ -38,11 +38,18 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   appears on the card in the app. Choose “View details” to see your name, nationality, IDNP, place of
   birth and address, where available. The app processes the image and details locally, without uploading them or
   sharing them through the browser connection. It does not save the photo of the back of your card.
-- On macOS, you can choose “Save photo and details” only after the app successfully reads the chip at your
-  request. This saves the full portrait and every displayed document field in a separate Keychain item for
-  that card on this Mac. The app never saves this copy automatically. To view it, insert the same card in a
-  reader, choose “Unlock details” and use Touch ID or your Mac password. The app shows the saved copy without
-  reading the portrait or document fields from the chip again.
+- On your Mac, you can request the portrait and details saved on a paired iPhone for the selected card.
+  For each request, check the Mac’s name in eSemnBun on your iPhone, approve the transfer and authenticate
+  on the iPhone. Only then does the iPhone send the selected copy directly to that Mac over an authenticated,
+  encrypted Bluetooth connection. The cardholder must match the signing certificate. Pairing and signing
+  never trigger a transfer.
+- The Mac receives the full portrait and document fields such as your name, IDNP, document number, date
+  of birth, expiry date and address where available. The iPhone sends no signing PIN, scan of the back of
+  the card or separate record of chip access details. The developer receives none of this data.
+- After a chip read or transfer, you can choose “Save photo and details” to keep a copy in Keychain on this
+  Mac. The app never saves it automatically. With the same card in a reader, choose “Unlock details”.
+  When a paired phone connects and reports the same signing certificate, your Mac can also prompt you
+  to unlock its copy. Use Touch ID or your Mac password. Opening a local copy requires no chip read or transfer.
 - On macOS, “Export photo…” saves the portrait from the chip as a PNG file. The file stays where you
   save it until you delete it separately. You can copy individual values to the macOS clipboard, where other
   apps may read them. Clearing the preview does not delete exported files or clear the clipboard.
@@ -57,12 +64,13 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   The app checks that the entries match. The card checks the PIN only when you use it to sign.
 - Documents you sign or verify: processed locally to compute and check signatures. Signed copies are saved next to the
   original where allowed, or in the app's storage for sandboxed/mobile workflows. Save As, export and sharing may place copies in locations you choose.
-- Signing on a computer with the card on your phone (optional): if you connect a phone to a computer, the two devices
-  exchange, over Bluetooth and encrypted with keys they create when you connect them: their device names, the
-  certificate of the card chosen on the phone, the names of the documents and the website (if one asked) for which a
-  signature is requested, a cryptographic hash of what is to be signed, and the resulting signature. Document contents
-  and the PIN are not sent: the PIN is typed on the phone and goes only to the card. Each device keeps the other's
-  name and public key, on that device only, until you forget it in Settings. None of this is sent to the developer.
+- If you choose to sign on a computer using a phone, the devices exchange their names, the selected
+  card’s certificate, the file names, the requesting website (if any), a cryptographic hash of what
+  you sign and the resulting signature. They encrypt the Bluetooth exchange with keys created during
+  pairing. The phone never receives the files you sign. You enter the PIN on the phone and it goes
+  only to the card. Each device keeps the other’s name and public key locally until you forget it
+  in Settings. The Mac also remembers the last certificate from the phone so it can display it while
+  reconnecting. That record alone cannot open a saved copy. The developer receives none of this data.
 - Activity list (file names, dates, results): stored only on your device so you can find recent documents. You can
   clear it at any time.
 - Settings: stored only on your device.
@@ -116,7 +124,11 @@ PERMISSIONS
   NFC to read your portrait and identity details in “Card photo and details”.
 - Network: for timestamping, certificate-status checks, websites opened in the embedded browser and the optional loopback browser connection. Website requests reveal ordinary connection data such as IP address to the receiving service. Uploads, login assertions and downloads are processed by the selected service under its own policy.
 - Notifications (Android): to show the status of the browser connection.
-- Bluetooth ("Nearby devices" on Android): only for signing on a computer with the card on a connected phone. A phone can be reached only by computers you connected, and only while eSemnBun is open on its screen. A computer looks for your phone only while Phone is chosen for signing or a phone is being connected. Bluetooth is not used to determine location or to find other devices.
+- The app uses Bluetooth (“Nearby devices” on Android) to connect a phone for signing on a computer.
+  A paired iPhone can also send a saved card photo and details to a Mac with your approval. Only paired
+  computers can reach your phone, and only while eSemnBun is open on its screen. A computer looks for
+  the phone only during pairing or while Phone is selected. The app does not use Bluetooth for location
+  or to find other devices.
 - Camera access is optional. On macOS, when you choose “Use camera”, the app automatically scans frames
   for the three lines on the back of your card. It stops the camera when the IDNP matches the one in the
   selected card’s certificate. You can choose a photo or enter the details manually without granting access.
@@ -130,12 +142,14 @@ PERMISSIONS
 
 DATA RETENTION AND DELETION
 
-On iPhone, closing the preview, putting the app in the background or locking the phone clears the displayed
-data. Copies you chose to save stay in Keychain. You can delete each saved copy separately in the app.
-Deleting a saved copy leaves exported PNG files in place. You can delete those files separately in Files.
+On iPhone, putting the app in the background or locking the phone clears the unlocked document.
+If the card was visible on the main screen in NFC mode, the app switcher may still show it with your photo.
+You can delete each saved copy in the app. Delete exported portraits separately in Files or Photos.
 
-On macOS, “Clear preview” removes the displayed data. Removing your card, locking your Mac or quitting
-the app does the same. Any records you chose to save remain in Keychain.
+On macOS, “Clear preview” removes the displayed data. Removing the card from the reader, locking your Mac
+or quitting the app also clears the corresponding preview. In Phone mode, the preview is available only
+while the same phone stays connected and reports the same signing certificate. Copies you chose to save
+remain in each device’s Keychain. Deleting a copy on one device leaves the other device’s copy intact.
 
 - “Delete saved copy” removes only the saved portrait and document fields.
 - “Forget access details” removes only the separate record used to read the chip again. The same three

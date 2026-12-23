@@ -300,9 +300,9 @@ extension IdentityDocument {
     private static let previewHeader = Data([0x49, 0x44, 0x50, 1]) // IDP, version 1
     private static let previewLimit = portraitLimit + 1024
 
-    /// Plaintext for protected Keychain storage only. Contains the certificate digest, 13
-    /// length-prefixed UTF-8 fields, original portrait bytes and a corruption checksum.
-    /// The Keychain supplies confidentiality and integrity. No chip records are retained.
+    /// For protected Keychain storage or an approved transfer over an encrypted link.
+    /// Contains the certificate digest, 13 length-prefixed UTF-8 fields, the original
+    /// portrait and a corruption checksum. No raw chip records are retained.
     public func savedPreview(certificateDER: Data) throws -> Data {
         guard (1...4096).contains(certificateDER.count) else { throw Invalid.document }
         return try encodedPreview(binding: certificateDER.sha256())
@@ -314,6 +314,14 @@ extension IdentityDocument {
         let fields = ["eSemnBun document v1", issuingState, documentNumber, birthDate, expiryDate]
         let bytes = Data(fields.joined(separator: "\u{0}").utf8) + portrait.sha256()
         return bytes.sha256().hexString.lowercased()
+    }
+
+    /// Match the holder before sharing a saved copy. This is a consistency check,
+    /// not evidence that the chip is present or the document is current.
+    public func matchesSigningCertificate(_ certificateDER: Data) -> Bool {
+        guard issuingState == "MDA", let personalNumber,
+              TravelDocumentReader.validHolderID(personalNumber) else { return false }
+        return SigningService.CertificateSummary(der: certificateDER).subjectSerialNumber == personalNumber
     }
 
     public func mobilePreview() throws -> Data {

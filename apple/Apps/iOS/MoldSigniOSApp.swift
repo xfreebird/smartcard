@@ -99,6 +99,10 @@ struct RootTabView: View {
         .onChange(of: model.demoMode) { _, _ in identityPreview.clear() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             identityPreview.clear()
+            model.computerSigner.cancelPreview()
+        }
+        .onChange(of: model.computerSigner.sharingPreview) { _, sharing in
+            if sharing { identityPreview.suppressAutomaticUnlock() }
         }
         .onContinueUserActivity(DocumentDiscovery.activityType, perform: DocumentDiscovery.resume)
         .onContinueUserActivity(CSSearchableItemActionType, perform: DocumentDiscovery.resume)
@@ -141,6 +145,12 @@ struct RootTabView: View {
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
         }
+        .sheet(item: Binding(get: { model.computerSigner.previewRequest }, set: { _ in })) { request in
+            ComputerPreviewRequestView(request: request, signer: model.computerSigner)
+                .presentationDetents(request.accounts.count > 1 ? [.fraction(0.80), .large] : [.fraction(0.56), .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
+                .interactiveDismissDisabled()
+        }
         .sheet(item: Binding(get: { model.computerSigner.pairing },
                              set: { if $0 == nil { model.computerSigner.endPairing() } })) { _ in
             // Full height: the confirmation text fits at every text size and the code step has a keyboard.
@@ -148,11 +158,11 @@ struct RootTabView: View {
                 .presentationDetents([.large])
         }
         // Another card on the phone: connected computers must learn it before they ask again.
-        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in model.computerSigner.cardChanged() }
+        .onChange(of: model.signingCertificate?.der) { _, _ in model.computerSigner.cardChanged() }
     }
 
     private var shortcutNavigationBlocked: Bool {
-        model.light == .busy
+        model.light == .busy || model.computerSigner.sharingPreview
     }
 
     private func consumeShortcutNavigation() {

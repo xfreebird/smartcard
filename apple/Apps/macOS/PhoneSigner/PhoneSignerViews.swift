@@ -76,6 +76,13 @@ struct PhoneSignerPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmsForget = false
+    private struct DetailsRequest: Identifiable {
+        let card: PhoneIdentityPreview.Card
+        let action: CardDetailsAction
+        var id: UUID { card.id }
+    }
+    @State private var detailsFor: DetailsRequest?
+    @Environment(\.controlActiveState) private var controlState
     private var phone: PhoneSignerComputer { model.phoneSigner }
     var cardWidth: CGFloat = 392
     /// Set where a connection code has no room (the menu-bar popover): "Connect a phone…" goes there instead,
@@ -98,6 +105,20 @@ struct PhoneSignerPanel: View {
         .sheet(isPresented: Binding(get: { connectElsewhere == nil && phone.pairing != nil },
                                     set: { if !$0 { phone.endPairing() } })) {
             PhonePairingSheet().environment(model).appPreferences()
+        }
+        .sheet(item: $detailsFor) { request in
+            let slot = CardSlot(reader: phone.phone?.name ?? "", generation: 0, certificate: request.card.certificate)
+            IdentityDocumentSheet(card: slot, phoneCard: request.card, phoneAction: request.action)
+                .environment(model).appPreferences()
+        }
+        .onChange(of: automaticUnlock, initial: true) { _, candidate in
+            // Only a visible, idle main window may offer a local unlock. The
+            // popover, signing and reconnecting with a cached name never ask.
+            guard let candidate else { return }
+            Task { @MainActor in
+                guard automaticUnlock == candidate else { return }
+                try? await model.openPhoneDetails(candidate, from: .keychain)
+            }
         }
         .accessibilityIdentifier("signing.phone")
     }
@@ -128,6 +149,21 @@ struct PhoneSignerPanel: View {
 
     // MARK: Connected phone
 
+    private var automaticUnlock: PhoneIdentityPreview.Card? {
+        guard connectElsewhere == nil, controlState == .key, detailsFor == nil,
+              model.signItems.isEmpty, phone.preview.shouldAutoUnlock,
+              let selected = model.livePhoneCard, model.canOpenPhoneDetails(selected),
+              model.hasStoredIdentityPreview(certID: selected.certificate.sha1Hex) else { return nil }
+        return selected
+    }
+
+    private func disclosure(_ card: PhoneIdentityPreview.Card?) -> CardDetailsAction? {
+        guard connectElsewhere == nil, let card else { return nil }
+        if phone.preview.document != nil { return .view }
+        if model.hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
+        return card.supportsImport ? .importPhone : nil
+    }
+
     @ViewBuilder private func card(_ device: PhoneSignerPeer) -> some View {
         if let hint {
             EmptyCardFace(content: hint, showsAction: true, onAction: openBluetoothSettings)
@@ -135,11 +171,32 @@ struct PhoneSignerPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
-            IDCardFace(card: .init(card: slot), busy: phone.stage == .signing)
+            let selected = model.livePhoneCard
+            let document = selected == nil ? nil : phone.preview.document
+            let action = disclosure(selected)
+            let content = IdentityCardContent(card: slot, documentExpiry: document?.expiryDate)
+            IDCardFace(card: content, busy: phone.stage == .signing,
+                       disclosureWidth: action == nil ? 0 : cardWidth * 0.333,
+                       portrait: IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil)
                 .frame(width: cardWidth, height: cardHeight)
                 .opacity(phone.connection == .connected ? 1 : 0.5)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(IdentityCardContent(card: slot).accessibilityLabel)
+                .accessibilityLabel(content.accessibilityLabel)
+                .overlay(alignment: .bottomTrailing) {
+                    if let action, let selected {
+                        Button { detailsFor = DetailsRequest(card: selected, action: action) } label: {
+                            CardDetailsLabel(action: action, cardWidth: cardWidth)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!model.canOpenPhoneDetails(selected))
+                        .accessibilityLabel(L10n.text(action.title))
+                        .accessibilityHint(L10n.text(action.hint))
+                        .accessibilityIdentifier("phone.identity")
+                        .help(L10n.text(action.hint))
+                        .padding(.trailing, cardWidth * 0.045)
+                        .padding(.bottom, max(0, cardHeight * 0.132 - 17))
+                    }
+                }
         }
     }
 

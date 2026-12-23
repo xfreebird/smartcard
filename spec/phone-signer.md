@@ -4,6 +4,9 @@ A computer running eSemnBun asks a **paired phone** for one card signature. The 
 (NFC or its own reader), asks its owner, collects the PIN and returns the signature. The computer builds
 the document, verifies the signature, adds the timestamp and writes the file.
 
+Separately, a Mac can request a saved card preview from a paired iPhone. Every transfer needs the
+owner's approval and a fresh unlock on the phone (§4.1). Signing never requests a preview.
+
 Reference implementation: `swift/MoldSignKit/Sources/MoldSignKit/PhoneSigner/`, tests in
 `Tests/MoldSignKitTests/PhoneSignerTests.swift`. Plan items: PS-01…PS-15 in [`../PLAN.md`](../PLAN.md),
 decision D-16. Version of this contract: **1**.
@@ -16,6 +19,7 @@ decision D-16. Version of this contract: **1**.
 | Display names of the documents, the web origin if a portal asked | Card commands, secure-messaging keys | The timestamp and PKI traffic |
 | The card's public certificate | Saved-PIN records | |
 | The 512-byte signature, progress, a failure code | | |
+| Optional saved card preview with portrait and personal details (§4.1) | Raw chip records, Keychain account identifiers and access credentials | |
 
 The phone signs a digest it cannot inspect. It therefore trusts a paired computer exactly as much as a
 card reader plugged into that computer would: pairing is deliberate, and every signature still needs
@@ -114,7 +118,9 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `type` | Direction | Fields |
 |---|---|---|
 | `hello` | computer → phone | `name` (1…200), `version` (this contract: 1) |
-| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen) |
+| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false) |
+| `previewRequest` | computer → phone | `id` (1…64 bytes), `certificateSHA256` (64 lowercase hex) |
+| `previewChunk` | phone → computer | `id`, `certificateSHA256`, `offset`, `total`, `chunk` (base64) |
 | `pair` | computer → phone, pairing links only, first message | `name` |
 | `pairCode` | phone → computer, pairing links only | `code`: exactly 6 ASCII digits |
 | `paired` | pairing links only: computer → phone with `nonce` (16 bytes), then phone → computer without | `nonce` |
@@ -137,6 +143,40 @@ code reads as `cardError`.
 
 The phone sends `identity` in answer to `hello` and again, unasked, whenever its owner switches to another
 card or to none; the computer replaces what it knew.
+
+### 4.1 Optional saved card preview
+
+The Swift implementation supports this extension on the paired, encrypted session after `hello`.
+The phone sets `supportsPreview: true` in each `identity` only when the app handles preview requests.
+The flag says nothing about whether the owner saved any cards. Older computers ignore the field.
+A computer receiving a missing or false flag sends no preview messages, so existing phones can
+continue signing unchanged. Pairing, reconnection, browser and agent requests never start a transfer.
+
+1. On an explicit user action the computer issues a fresh request ID and the SHA-256 of the exact
+   DER certificate announced on the live session. One request can run at a time, including signatures.
+   The phone checks its current certificate before showing anything. A changed card, no card or
+   another operation in progress results in `cardChanged`, `noCard` or `busy` respectively.
+2. The phone names the paired computer, asks which saved copy to send and requires device-owner
+   authentication to open that copy. A signing approval or an unlocked preview cannot authorize
+   sharing. The phone checks the Moldovan personal number (IDNP) against the signing certificate
+   and encodes the fields and original portrait using `IdentityDocument.savedPreview(certificateDER:)`
+   (IDP v1). No signing PIN or chip interaction is involved. The phone rechecks the selected
+   certificate after approval and before sending each chunk.
+3. Each chunk repeats the request ID, certificate digest and total decoded byte count
+   (**1…263 168**). The first byte offset is 0. Each subsequent offset equals the bytes accepted so
+   far. Send exactly **9 216** decoded bytes per message or all remaining bytes for the final
+   chunk, whichever is smaller. Base64 slashes are unescaped so the JSON fits the plaintext limit.
+   The sender waits for the carrier to accept each record before queuing another. Bluetooth still
+   fragments each record at the negotiated packet size (§6).
+4. The computer ignores late chunks for other IDs and rejects changed totals, gaps, overlaps,
+   wrong sizes and mismatched certificate digests. Only a complete result can be decoded with
+   `IdentityDocument(savedPreview:certificateDER:)`. The app checks the live phone, selected
+   certificate and holder again before display. A preview is a saved copy and cannot establish
+   that the chip is currently present. Saving on the Mac requires a separate user action.
+5. A refusal uses `failure` with `declined`. The computer sends `cancel` when withdrawing a request.
+   Cancellation, a 180-second deadline for the entire operation, a change of card, or loss of the
+   link ends the request and discards partial bytes. Never retry automatically. Keep preview data
+   out of the pairing record, diagnostics and logs.
 
 ## 5. Rules
 

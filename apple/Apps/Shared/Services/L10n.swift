@@ -798,6 +798,22 @@ enum L10n {
         case mobile_identity_saved
         case mobile_identity_read_new
         case mobile_identity_card
+        case computer_preview_title
+        case computer_preview_body
+        case computer_preview_share
+        case computer_preview_unlock
+        case phone_preview_get
+        case phone_preview_short
+        case phone_preview_hint
+        case phone_preview_wait
+        case phone_preview_privacy
+        case phone_preview_source
+        case phone_preview_offer
+        case phone_preview_declined
+        case phone_preview_busy
+        case phone_preview_missing
+        case phone_preview_mismatch
+        case phone_preview_failed
         case mobile_identity_unlock
         case mobile_identity_unlock_hint
         case mobile_identity_keychain

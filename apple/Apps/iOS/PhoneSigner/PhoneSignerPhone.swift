@@ -26,9 +26,15 @@ final class PhoneSignerPhone {
     private(set) var connected: PhoneSignerPeer?
     private(set) var availability = PhoneSignerBluetooth.Availability.unknown
     var pairing: Pairing?
+    private(set) var previewRequest: MobileIdentityShare?
+    private(set) var unlockingPreview = false
+    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil }
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
+    @ObservationIgnored var canSharePreview: @MainActor () -> Bool = { false }
+    @ObservationIgnored private let previewDecision = DecisionChannel<String?>()
+    private var previewOperation: Task<Data, Error>?
     /// Approval, PIN and card for one request.
     @ObservationIgnored var sign: (@MainActor (PhoneSignerSignRequest, PhoneSignerPeer,
                                                @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data)?
@@ -56,6 +62,16 @@ final class PhoneSignerPhone {
         case "connected"?: pairing = .connected("MacBook Air")
         default: break
         }
+        #if targetEnvironment(simulator)
+        let env = ProcessInfo.processInfo.environment
+        if env["MSIGN_QA_NO_HARDWARE"] == "1",
+           env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true,
+           let mode = env["MSIGN_QA_IDENTITY"], ["share", "share-multiple"].contains(mode) {
+            let count = mode == "share" ? 1 : 2
+            let accounts = (0..<count).compactMap { try? MobileIdentitySample.copy($0).account }
+            previewRequest = MobileIdentityShare(computer: "MacBook Air", accounts: accounts)
+        }
+        #endif
         #endif
     }
 
@@ -64,6 +80,7 @@ final class PhoneSignerPhone {
     /// `esemnbun://pair?…` from the Camera. True when the link was a pairing link, valid or not.
     func receive(_ url: URL) -> Bool {
         guard url.scheme == PhoneSignerPairingOffer.scheme, url.host == PhoneSignerPairingOffer.host else { return false }
+        guard !sharingPreview else { return true }
         if let offer = PhoneSignerPairingOffer(url: url) { pairing = .confirm(offer) } else { pairing = .failed }
         return true
     }
@@ -104,6 +121,7 @@ final class PhoneSignerPhone {
     }
 
     func forget(_ computer: PhoneSignerPeer) {
+        cancelPreview()
         computers.removeAll { $0.key == computer.key }
         if computers.isEmpty { store.reset() } else { store.save(computers) }
         // A forgotten computer must lose its live link too.
@@ -114,12 +132,89 @@ final class PhoneSignerPhone {
     /// iOS suspends the app in the background: the phone signs only while it is on screen.
     func setForeground(_ active: Bool) {
         foreground = active
+        if !active { cancelPreview() }
         refresh()
     }
 
     /// The phone now signs with another card: connected computers are told over the link they have.
     func cardChanged() {
+        cancelPreview()
         announcers.values.forEach { $0.yield() }
+    }
+
+    // MARK: Share a saved card
+
+    func answerPreview(_ id: UUID, account: String?) {
+        guard previewRequest?.id == id else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        // A screenshot fixture can only close. It never opens the vault.
+        if previewOperation == nil { previewRequest = nil; return }
+        #endif
+        if unlockingPreview {
+            if account == nil { cancelPreview() }
+            return
+        }
+        guard previewDecision.isPending else { return }
+        unlockingPreview = account != nil
+        previewDecision.resolve(account)
+    }
+
+    func cancelPreview() {
+        previewOperation?.cancel()
+        #if DEBUG && targetEnvironment(simulator)
+        if previewOperation == nil { previewRequest = nil }
+        #endif
+    }
+
+    private func sharePreview(_ der: Data, from computer: PhoneSignerPeer, on link: BluetoothRecordLink) async throws -> Data {
+        try Task.checkCancellation()
+        let app = UIApplication.shared
+        guard foreground, app.applicationState == .active, app.isProtectedDataAvailable,
+              !sharingPreview, pairing == nil, canSharePreview(),
+              let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .first(where: { $0.activationState == .foregroundActive }),
+              let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else {
+            throw PhoneSignerFailure(.busy)
+        }
+        // The greeting can change the peer's display name. Show the name saved at pairing.
+        guard let paired = computers.first(where: { $0.key == computer.key }),
+              link.isOpen, live[ObjectIdentifier(link)]?.key == paired.key else {
+            throw PhoneSignerFailure(.connectionLost)
+        }
+        let vault = MobileIdentityVault()
+        let request = MobileIdentityShare(computer: paired.name, accounts: vault.accounts())
+        defer {
+            previewOperation = nil
+            previewRequest = nil
+            unlockingPreview = false
+        }
+        let operation = Task { @MainActor in
+            try await request.payload(for: der, currentCertificate: {
+                guard self.foreground, app.applicationState == .active, app.isProtectedDataAvailable,
+                      link.isOpen, self.live[ObjectIdentifier(link)]?.key == paired.key,
+                      self.computers.contains(paired) else { throw PhoneSignerFailure(.connectionLost) }
+                return self.certificate()
+            }, approve: {
+                await self.previewDecision.request(fallback: nil, present: { self.previewRequest = request })
+            }, unlock: { account in
+                let copy = try await vault.load(account: account, reason: L10n.text(.computer_preview_unlock, paired.name))
+                // The system prompt may still be leaving the screen. A real background
+                // transition cancels the operation, including this wait.
+                if app.applicationState == .inactive {
+                    for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                        break
+                    }
+                }
+                return copy
+            })
+        }
+        previewOperation = operation
+        let payload = try await withTaskCancellationHandler {
+            try await operation.value
+        } onCancel: { operation.cancel() }
+        try Task.checkCancellation()
+        guard !operation.isCancelled else { throw CancellationError() }
+        return payload
     }
 
     // MARK: Link
@@ -173,6 +268,10 @@ final class PhoneSignerPhone {
                     Task { @MainActor in self?.announcers[token] = continuation }
                     continuation.onTermination = { _ in Task { @MainActor in self?.announcers[token] = nil } }
                 }
+            },
+            sharePreview: { [weak self] der, computer in
+                guard let self else { throw PhoneSignerFailure(.busy) }
+                return try await self.sharePreview(der, from: computer, on: link)
             })
         let known = computers
         Task.detached { [weak self] in
@@ -230,7 +329,11 @@ final class PhoneSignerPhone {
         refresh()
     }
 
-    private func currentCertificate() -> Data? { certificate() }
+    private func currentCertificate() -> Data? {
+        // The core checks again before each outgoing chunk. Stop immediately even if
+        // the Bluetooth queue has not yet processed the foreground change.
+        foreground && UIApplication.shared.applicationState != .background ? certificate() : nil
+    }
 
     private func handle(_ request: PhoneSignerSignRequest, from computer: PhoneSignerPeer,
                         progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {

@@ -261,15 +261,21 @@ final class PhoneSignerTests: XCTestCase {
     func testComputerSignsADocumentWithTheCardOnThePhone() async throws {
         let devices = Devices()
         let approvals = Counter()
+        var host = devices.host(approvals: approvals)
+        host.sharePreview = { _, _ in
+            XCTFail("Signing must never request a saved preview")
+            throw PhoneSignerFailure(.declined)
+        }
         let (computerLink, phoneLink) = LoopbackLink.pair()
-        let serving = Task {
+        let serving = Task { [host] in
             try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: devices.phoneKey,
-                                                    computers: [devices.computerPeer], host: devices.host(approvals: approvals))
+                                                    computers: [devices.computerPeer], host: host)
         }
         let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: devices.computerKey,
                                                                 phone: devices.phonePeer, computerName: "Test Mac")
         XCTAssertEqual(session.certificate, devices.identity.certDER)
         XCTAssertEqual(session.phoneName, "Test phone")
+        XCTAssertTrue(session.supportsPreview)
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("phone-signer-\(UUID()).xml")
         try Data("<document>Phone signer test</document>".utf8).write(to: url)
@@ -407,7 +413,7 @@ final class PhoneSignerTests: XCTestCase {
         try await computerLink.send(handshake.offer)
         let channel = try handshake.finish(answer: try await computerLink.receive())
         try await computerLink.send(channel.seal(.hello(name: "Test Mac", version: PhoneSigner.protocolVersion)))
-        guard case .identity(let announced, _) = try channel.open(try await computerLink.receive()) else {
+        guard case .identity(let announced, _, _) = try channel.open(try await computerLink.receive()) else {
             return XCTFail("Expected the phone's identity")
         }
         XCTAssertEqual(announced, devices.identity.certDER)

@@ -70,7 +70,7 @@
 	<key>NFCReaderUsageDescription</key>
 	<string>Citește fotografia și datele de pe cartea de identitate sau semnează documentele alese.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Conectează acest telefon la computerul tău, ca să semnezi acolo cu cardul de aici.</string>
+	<string>Conectează telefonul la computer ca să semnezi cu cardul sau, cu acordul tău, să trimiți fotografia și datele salvate ale cărții de identitate.</string>
 	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
 	<array>
 		<string>A000000077030C60000000FE00000500</string>
