@@ -85,9 +85,11 @@ final class MobileIdentityUITests: XCTestCase {
         let close = app.buttons["settings.sheet.done"]
         let export = app.buttons["identity.export"]
         let pin = app.buttons["identity.savePIN"]
+        let copyButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "identity.copy."))
         XCTAssertTrue(save.waitForPresence(timeout: 8))
         XCTAssertFalse(export.exists)
         XCTAssertFalse(pin.exists)
+        XCTAssertEqual(copyButtons.count, 0)
         XCTAssertEqual(save.label, "Salvează cardul")
         XCTAssertEqual(close.label, "Închide")
         XCTAssertFalse(app.navigationBars.buttons["Gata"].exists)
@@ -100,6 +102,7 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertGreaterThan(closeFrame.midY, app.frame.height * 0.7)
         capture(app, "identity-save-ro")
         app.scrollViews.firstMatch.swipeUp()
+        XCTAssertEqual(copyButtons.count, 0)
         XCTAssertEqual(save.frame.midY, saveFrame.midY, accuracy: 2)
         XCTAssertEqual(close.frame.midY, closeFrame.midY, accuracy: 2)
         XCTAssertTrue(close.isHittable && save.isHittable)
@@ -109,9 +112,12 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.exists)
         XCTAssertFalse(export.exists)
         XCTAssertFalse(pin.exists)
+        XCTAssertEqual(copyButtons.count, 0)
         save.tapWhenReady()
         let status = app.descendants(matching: .any).matching(identifier: "identity.savedStatus").firstMatch
         wait { !save.exists && status.exists && export.isHittable && close.isHittable }
+        XCTAssertTrue(app.buttons["identity.copy.identity_name"].waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons["identity.copy.identity_number"].exists)
         XCTAssertFalse(pin.exists, "The fictional photo has no registered signing certificate.")
         capture(app, "identity-saved-ro")
         close.tapWhenReady()

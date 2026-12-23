@@ -8,6 +8,7 @@ struct MobileDetailRow: View {
     let key: L10n.Key
     let value: String
     @Binding var copied: L10n.Key?
+    var showsCopyButton = true
     var monospaced = false
     var identifierPrefix = "identity.copy"
     @Environment(\.scenePhase) private var phase
@@ -26,25 +27,28 @@ struct MobileDetailRow: View {
             }
             .labeledContentStyle(MobileFieldLayout())
             .accessibilityElement(children: .combine)
-            Button {
-                // Keep the value off Universal Clipboard. Let iOS expire just this item.
-                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: value]], options: [
-                    .localOnly: true, .expirationDate: Date(timeIntervalSinceNow: 60)
-                ])
-                copied = key
-                AccessibilityNotification.Announcement(L10n.text(.identity_copied, label)).post()
-            } label: {
-                Image(systemName: feedback ? "checkmark" : "doc.on.doc")
-                    .foregroundStyle(feedback ? Theme.success : Color.secondary)
-                    .nativeButtonIconFrame()
+            if showsCopyButton {
+                Button {
+                    // Keep the value off Universal Clipboard. Let iOS expire just this item.
+                    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: value]], options: [
+                        .localOnly: true, .expirationDate: Date(timeIntervalSinceNow: 60)
+                    ])
+                    copied = key
+                    AccessibilityNotification.Announcement(L10n.text(.identity_copied, label)).post()
+                } label: {
+                    Image(systemName: feedback ? "checkmark" : "doc.on.doc")
+                        .foregroundStyle(feedback ? Theme.success : Color.secondary)
+                        .nativeButtonIconFrame()
+                }
+                .nativeButtonStyle(.borderless)
+                .buttonBorderShape(.circle)
+                .frame(minWidth: 44, minHeight: 44)
+                .disabled(phase != .active || !redaction.isEmpty)
+                .accessibilityLabel(L10n.text(feedback ? .identity_copied : .identity_copy_value, label))
+                .accessibilityIdentifier("\(identifierPrefix).\(key.rawValue)")
             }
-            .nativeButtonStyle(.borderless)
-            .buttonBorderShape(.circle)
-            .frame(minWidth: 44, minHeight: 44)
-            .disabled(phase != .active || !redaction.isEmpty)
-            .accessibilityLabel(L10n.text(feedback ? .identity_copied : .identity_copy_value, label))
-            .accessibilityIdentifier("\(identifierPrefix).\(key.rawValue)")
         }
+        .frame(minHeight: 44)
         .task(id: feedback) {
             guard feedback else { return }
             do { try await Task.sleep(for: .seconds(3)) } catch { return }
@@ -68,7 +72,7 @@ struct MobileDetailRow: View {
 }
 
 /// Short rows share a baseline. Longer values get the full width below their label,
-/// with the same trailing edge and a separate copy target at every text size.
+/// with a consistent trailing edge whether or not the copy button is present.
 private struct MobileFieldLayout: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         ViewThatFits(in: .horizontal) {

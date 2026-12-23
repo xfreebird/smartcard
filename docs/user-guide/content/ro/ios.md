@@ -149,7 +149,7 @@ După o semnare reușită, cardul apare în **Setări → Carduri salvate**, chi
 3. Pentru NFC, apasă **Citește prin NFC** și ține cardul lângă partea de sus a iPhone-ului până se încheie citirea. Dacă folosești cititorul, introdu același card și apasă **Citește prin cititor**.
 4. Verifică fotografia și datele. În timpul aceleiași citiri, eSemnBun verifică automat dacă certificatul public de semnare corespunde documentului.
 5. În previzualizare, apasă **Salvează cardul** pentru a păstra fotografia și datele pe acest iPhone. Dacă certificatul corespunde, aplicația le asociază cu acel card de semnare. Apasă **Închide** pentru a ieși fără să salvezi. Ambele butoane rămân vizibile când derulezi.
-6. Poți exporta fotografia de pe acest ecran doar după ce cardul a fost salvat. Tot aici apare **Setează PIN-ul** dacă certificatul de semnare corespunde și nu ai salvat deja PIN-ul.
+6. Butoanele pentru copierea fiecărei valori și exportul fotografiei apar pe acest ecran doar după ce cardul a fost salvat. Tot aici apare **Setează PIN-ul** dacă certificatul de semnare corespunde și nu ai salvat deja PIN-ul.
 
 Când treci la altă aplicație, eSemnBun păstrează în memorie valorile introduse sau scanate și fotografia și datele citite de pe cip. Aceste date temporare se șterg când închizi ecranul cardului sau când aplicația pierde accesul la datele protejate de pe iPhone. Pentru a redeschide o copie salvată după ce revii în aplicație, autentifică-te din nou.
 

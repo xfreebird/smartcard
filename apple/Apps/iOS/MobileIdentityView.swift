@@ -475,7 +475,7 @@ private struct IdentitySession: View {
     @ViewBuilder private func field(_ key: L10n.Key, _ value: String?, first: Bool = false) -> some View {
         if let value, !value.isEmpty {
             if !first { Divider() }
-            MobileDetailRow(key: key, value: value, copied: $copied)
+            MobileDetailRow(key: key, value: value, copied: $copied, showsCopyButton: page == .savedCard)
                 .padding(.vertical, 6)
         }
     }

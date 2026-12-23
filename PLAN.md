@@ -2572,3 +2572,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The unsaved preview offers Save card and Close. Removed the separate PIN enrollment path from the preview and its footer hint. A signing certificate by itself does not unlock saved-photo actions.
 - After a successful save, return to the top of the same sheet to reveal photo export and, when the saved copy is linked to a registered signing certificate, optional PIN setup or its saved status. Existing signing cards still support separate PIN management in Settings.
 - All 244 Apple package tests passed. Checked three localizations and the guide mirrors. Built and launched the signed update on iPhone 11 Pro. The UI assertions for actions before and after saving compiled but were not run. The layout still needs a physical scan for visual confirmation.
+
+### 2026-12-23 — Hide field copy buttons during iPhone card review (PR #33)
+
+- Removed copy controls from unsaved Add card rows. The preview gives the values the full row width and keeps the existing minimum row height. Saved details and signing certificate fields retain their copy buttons.
+- Added UI assertions before saving, after scrolling and returning from the background, and after saving. The UI tests compiled but did not run. All 244 Apple package tests passed. Verified the signed build, localization and guide sync. Installed in place and launched on iPhone 11 Pro. A physical scan is still needed to review the layout.
