@@ -295,17 +295,22 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
             throw new CardException(CardErrorKind.Format, "The signature stamp must fit inside the page");
     }
 
+    // The place and the size as one value. They are part of what a placement is, so they are compared and hashed
+    // as they are, never within a tolerance: two placements a hair apart stamp differently, a tolerance would make
+    // "equal" depend on the order of comparison, and the hash could not follow it.
+    private (double X, double Y, double Width, double Height) Geometry => (X, Y, Width, Height);
+
     // Two placements that stamp the same way are equal: a list of pages by its numbers, no emblem named as the coat of arms.
     public bool Equals(PdfStampPlacement? other) =>
-        other is not null && Page == other.Page && AllPages == other.AllPages && X.Equals(other.X) && Y.Equals(other.Y) &&
-        Width.Equals(other.Width) && Height.Equals(other.Height) && DocumentSHA256 == other.DocumentSHA256 && Language == other.Language &&
+        other is not null && Page == other.Page && AllPages == other.AllPages && Geometry.Equals(other.Geometry) &&
+        DocumentSHA256 == other.DocumentSHA256 && Language == other.Language &&
         (OtherPages ?? []).SequenceEqual(other.OtherPages ?? []) && Equals(Reason, other.Reason) &&
         EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName;
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        hash.Add(Page); hash.Add(AllPages); hash.Add(X); hash.Add(Y); hash.Add(Width); hash.Add(Height);
+        hash.Add(Page); hash.Add(AllPages); hash.Add(Geometry);
         hash.Add(DocumentSHA256); hash.Add(Language); hash.Add(Reason); hash.Add(EffectiveEmblem); hash.Add(ShowsAppName);
         foreach (var page in OtherPages ?? []) hash.Add(page);
         return hash.ToHashCode();
@@ -388,8 +393,11 @@ internal static class StampPdf
                 numbers = [Max(numbers[0], bounds[0]), Max(numbers[1], bounds[1]), Min(numbers[2], bounds[2]), Min(numbers[3], bounds[3])];
             }
             var rotation = document.Resolve(properties.GetValueOrDefault("/Rotate")) is { } turned ? turned.IntValue ?? -1 : 0;
-            var unit = document.Resolve(properties.GetValueOrDefault("/UserUnit")) is { } scaled ? scaled.DoubleValue ?? 0 : 1;
-            if (!(numbers[2] > numbers[0]) || !(numbers[3] > numbers[1]) || rotation % 90 != 0 || unit != 1) throw Fail();
+            // Only the default unit (1/72 inch) is placed: no /UserUnit, or the number 1 however the file writes it.
+            // Anything else there (another scale, a value that is not a number) refuses the page.
+            var defaultUnit = document.Resolve(properties.GetValueOrDefault("/UserUnit")) is not { } scaled ||
+                              (scaled.DoubleValue is { } unit && SvgEmblem.IsWhole(unit, 1));
+            if (!(numbers[2] > numbers[0]) || !(numbers[3] > numbers[1]) || rotation % 90 != 0 || !defaultUnit) throw Fail();
             pages.Add(new Page(number, dict, numbers, (int)((rotation % 360 + 360) % 360)));
         }
         Walk(root.Number, [], 0, result);

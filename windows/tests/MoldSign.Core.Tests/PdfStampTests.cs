@@ -257,6 +257,114 @@ public sealed class PdfStampTests
         Assert.Equal(PdfSigningFailure.Emblem, refused.Message);
     }
 
+    /// <summary>
+    /// The place and the size are part of what a placement is and are compared as they are. A tolerance would call
+    /// two placements equal that stamp differently, and the hash could not follow it.
+    /// </summary>
+    [Fact]
+    public void PlacementGeometryIsComparedExactly()
+    {
+        var placed = new PdfStampPlacement(Page: 1, X: .25, Y: .5, Width: .3, Height: .1, OtherPages: [3, 2]);
+        // The same numbers: equal both ways, with one hash, whether built again, copied, or given the pages in another list.
+        PdfStampPlacement[] same = [new(Page: 1, X: .25, Y: .5, Width: .3, Height: .1, OtherPages: [3, 2]), placed with { },
+            placed with { OtherPages = new List<int> { 3, 2 } }, placed with { X = .125 * 2 }];
+        foreach (var other in same)
+        {
+            Assert.True(placed.Equals(other) && other.Equals(placed) && placed == other);
+            Assert.Equal(placed.GetHashCode(), other.GetHashCode());
+        }
+        Assert.True(placed.Equals(placed));
+        Assert.True(same[0].Equals(same[1]) && same[1].Equals(same[2]) && same[0].Equals(same[2]));
+        // The last digit a number holds, in any of the four, makes another placement.
+        PdfStampPlacement[] near = [placed with { X = Math.BitIncrement(.25) }, placed with { X = Math.BitDecrement(.25) },
+            placed with { Y = Math.BitIncrement(.5) }, placed with { Y = Math.BitDecrement(.5) },
+            placed with { Width = Math.BitIncrement(.3) }, placed with { Width = Math.BitDecrement(.3) },
+            placed with { Height = Math.BitIncrement(.1) }, placed with { Height = Math.BitDecrement(.1) },
+            placed with { X = .25 + 1e-12 }, placed with { Height = .1 - 1e-12 }];
+        foreach (var other in near)
+        {
+            Assert.False(placed.Equals(other) || other.Equals(placed));
+            Assert.True(placed != other);
+        }
+        // Two placements a digit to either side are not made equal by the one between them.
+        Assert.False(near[0].Equals(near[1]));
+        // The four numbers are not interchangeable.
+        Assert.NotEqual(new PdfStampPlacement(X: .2, Y: .3), new PdfStampPlacement(X: .3, Y: .2));
+        Assert.NotEqual(new PdfStampPlacement(Width: .2, Height: .3), new PdfStampPlacement(Width: .3, Height: .2));
+        Assert.NotEqual(new PdfStampPlacement(X: .2, Width: .3), new PdfStampPlacement(X: .3, Width: .2));
+        // The list of pages counts by what it holds.
+        Assert.NotEqual(placed, placed with { OtherPages = [3] });
+        Assert.NotEqual(placed, placed with { OtherPages = [3, 4] });
+        Assert.NotEqual(placed, placed with { OtherPages = [3, 2, 2] });
+        Assert.NotEqual(placed, placed with { OtherPages = null });
+        // As a key: the copy is found, the neighbour is another entry.
+        var set = new HashSet<PdfStampPlacement> { placed };
+        Assert.False(set.Add(placed with { }));
+        Assert.False(set.Add(same[0]));
+        Assert.True(set.Add(near[0]));
+        Assert.True(set.Add(near[1]));
+        Assert.Equal(3, set.Count);
+        var named = new Dictionary<PdfStampPlacement, string> { [placed] = "first", [near[0]] = "second" };
+        Assert.Equal("first", named[same[2]]);
+        Assert.Equal("second", named[placed with { X = Math.BitIncrement(.25) }]);
+        // A key equals itself and equal keys share a hash also where numbers are odd: not a number, and the two zeros.
+        var unset = new PdfStampPlacement(X: double.NaN, Height: double.NaN);
+        Assert.True(unset.Equals(unset with { }));
+        Assert.Equal(unset.GetHashCode(), (unset with { }).GetHashCode());
+        Assert.False(unset.Equals(new PdfStampPlacement(Height: double.NaN)));
+        Assert.True(new PdfStampPlacement(X: 0.0, Y: -0.0).Equals(new PdfStampPlacement(X: -0.0, Y: 0.0)));
+        Assert.Equal(new PdfStampPlacement(X: 0.0, Y: -0.0).GetHashCode(), new PdfStampPlacement(X: -0.0, Y: 0.0).GetHashCode());
+        Assert.False(new PdfStampPlacement(X: double.PositiveInfinity).Equals(new PdfStampPlacement(X: double.NegativeInfinity)));
+    }
+
+    /// <summary>
+    /// /UserUnit changes the size of a page's unit. Only the default unit is stamped: no entry, or the number 1 however
+    /// the file writes it, on the page, inherited, or behind a reference. The stamp then stands where it stands without
+    /// the entry. Every other value refuses the page.
+    /// </summary>
+    [Fact]
+    public void OnlyTheDefaultPageUnitIsStamped()
+    {
+        static byte[] Pdf(string pages, string page) => TestPdf.Build([
+            (1, $"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] {pages} >>"), (3, $"<< /Type /Page /Parent 1 0 R {page} >>"),
+            (2, "<< /Type /Catalog /Pages 1 0 R >>"), (5, "1"), (6, "2"), (8, "1.0"), (9, "(1)")], root: 2);
+        var placement = new PdfStampPlacement(X: .25, Y: .5, Width: .3, Height: .1);
+        string Rectangle(byte[] source)
+        {
+            var (field, chunks) = Stamp(placement, source: source);
+            var all = field + " " + string.Join(" ", chunks.Select(chunk => chunk.Body));
+            var start = all.IndexOf("/Rect [", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            return all[start..(all.IndexOf(']', start) + 1)];
+        }
+        const string expected = "/Rect [150.00000 320.00000 330.00000 400.00000]";
+        Assert.Equal(expected, Rectangle(Pdf("", "")));
+        // The last one has more digits than a number holds: read, it is 1, as in the other cores.
+        foreach (var unit in (string[])["1", "1.0", "1.000", "+1", "01", "1.", "+1.0", "5 0 R", "8 0 R", "1.00000000000000000001"])
+        {
+            Assert.True(expected == Rectangle(Pdf("", $"/UserUnit {unit}")), unit);
+            Assert.True(expected == Rectangle(Pdf($"/UserUnit {unit}", "")), $"inherited {unit}");
+            Assert.True(placement.CanApplyTo(Pdf("", $"/UserUnit {unit}")), unit);
+        }
+        // The page's own entry counts, not the one it would inherit.
+        Assert.Equal(expected, Rectangle(Pdf("/UserUnit 2", "/UserUnit 1")));
+        Assert.Throws<CardException>(() => Rectangle(Pdf("/UserUnit 1", "/UserUnit 2")));
+        // Another scale, however close to 1; no scale; values that are no number; a reference to one of those or to nothing.
+        foreach (var unit in (string[])["2", "1.5", "72", "0.5", ".5", "0", "0.0", "-0", "-1", "-1.0", "1.0000001", "0.9999999", "1.0.0",
+                     "999999999999999999999", "1" + new string('0', 39), "/One", "(1)", "null", "true", "[1]", "<< >>", "6 0 R", "9 0 R", "7 0 R"])
+        {
+            foreach (var source in (byte[][])[Pdf("", $"/UserUnit {unit}"), Pdf($"/UserUnit {unit}", "")])
+            {
+                var error = Assert.Throws<CardException>(() => Rectangle(source));
+                Assert.True(error.Kind == CardErrorKind.Format && error.Message == StampPdf.Fail().Message, $"{unit}: {error.Message}");
+                Assert.False(placement.CanApplyTo(source), unit);
+            }
+        }
+        // Not a number of a PDF at all: the file is refused before the page is looked at.
+        foreach (var unit in (string[])["1e0", "1E0", "--1"])
+            Assert.Equal(CardErrorKind.Format, Assert.Throws<CardException>(() => Rectangle(Pdf("", $"/UserUnit {unit}"))).Kind);
+    }
+
     [Fact]
     public void InvalidPlacementsAndUnsupportedTreesFail()
     {
@@ -434,6 +542,81 @@ public sealed class PdfStampVectorTests
         {
             CultureInfo.CurrentCulture = previous;
             CultureInfo.CurrentUICulture = previousUi;
+        }
+    }
+
+    private static string Drawn(string svg) => SvgEmblem.Convert(Encoding.UTF8.GetBytes(svg)).Content;
+
+    /// <summary>
+    /// The miter limit is written unless it is 4, the value a drawing has when it names none: 4 however it is
+    /// written, and nothing near it. These are the bytes the reader wrote before the comparison was reworded.
+    /// </summary>
+    [Fact]
+    public void The_miter_limit_is_written_unless_it_is_the_default()
+    {
+        static string Stroked(string limit) =>
+            Drawn($"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M1 1L9 1L9 9' fill='none' stroke='#000' {limit}/></svg>");
+        static string Expected(string written) => $"1 0 0 -1 0 10 cm\nq\n0 0 0 RG 1 w\n{written}1 1 m\n9 1 l\n9 9 l\nS\nQ\n";
+        Assert.Equal(Expected(""), Stroked(""));
+        // The default, in every spelling of the number 4; the last has more digits than a number holds.
+        foreach (var limit in (string[])["4", "4.0", "4.000", "+4", "04", "4.", "4e0", "0.4e1", "400e-2", "4.00000000000000000001", "4 5"])
+            Assert.True(Expected("") == Stroked($"stroke-miterlimit='{limit}'"), limit);
+        // Any other limit from 1 up is written. 4.0000001 is not the default, though three decimals print it as 4.
+        foreach (var (limit, written) in ((string, string)[])[("4.5", "4.5"), ("3.999", "3.999"), ("4.001", "4.001"), ("4.0000001", "4"),
+                     ("3.9999999", "4"), ("10", "10"), ("1", "1"), ("1.5", "1.5"), ("5 4", "5"), ("1e1", "10")])
+            Assert.True(Expected(written + " M\n") == Stroked($"stroke-miterlimit='{limit}'"), limit);
+        // Below 1 or no number: the attribute is ignored, as before.
+        foreach (var limit in (string[])["0.5", "0", "-4", "abc", ""])
+            Assert.True(Expected("") == Stroked($"stroke-miterlimit='{limit}'"), limit);
+        // Too large for a number: not the default either, and printed as every number out of range is. Unchanged here.
+        Assert.Equal(Expected("0 M\n"), Stroked("stroke-miterlimit='1e400'"));
+        Assert.Equal(Expected("10 M\n"), Drawn("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'>" +
+            "<path d='M1 1L9 1L9 9' style='fill:none;stroke:#000;stroke-miterlimit:10'/></svg>"));
+
+        Assert.True(SvgEmblem.IsWhole(4, 4) && SvgEmblem.IsWhole(4.000, 4) && SvgEmblem.IsWhole(1.0, 1) && SvgEmblem.IsWhole(-0.0, 0));
+        Assert.True(SvgEmblem.IsWhole(-3, -3) && SvgEmblem.IsWhole(1e15, 1_000_000_000_000_000) && SvgEmblem.IsWhole(-9223372036854775808.0, long.MinValue));
+        foreach (var value in (double[])[Math.BitIncrement(4.0), Math.BitDecrement(4.0), 4.0000001, 3.9999999, 4.5, -4, 0, 40, double.NaN,
+                     double.PositiveInfinity, double.NegativeInfinity, 1e300, -1e300, 9223372036854775808.0, double.Epsilon])
+            Assert.False(SvgEmblem.IsWhole(value, 4), value.ToString("R", CultureInfo.InvariantCulture));
+        Assert.False(SvgEmblem.IsWhole(9223372036854775808.0, long.MaxValue));
+        Assert.False(SvgEmblem.IsWhole(Math.BitIncrement(1.0), 1) || SvgEmblem.IsWhole(Math.BitDecrement(1.0), 1) || SvgEmblem.IsWhole(double.NaN, 0));
+    }
+
+    /// <summary>
+    /// An arc without a radius, or one that ends where it starts, is a line (SVG 1.1 appendix F.6.2). "Where it starts"
+    /// is the same two numbers: an end a hair away is still an arc. These are the bytes written before the comparison
+    /// was reworded.
+    /// </summary>
+    [Fact]
+    public void An_arc_that_goes_nowhere_is_a_line()
+    {
+        static string Path(string d) =>
+            Drawn($"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='{d}' fill='none' stroke='#000'/></svg>");
+        static string Expected(string drawn) => $"1 0 0 -1 0 100 cm\nq\n0 0 0 RG 1 w\n{drawn.Replace("|", "\n")}\nS\nQ\n";
+        // The end is the start, absolute or relative, and whichever zero it is written as.
+        Assert.Equal(Expected("10 10 m|10 10 l"), Path("M10 10A5 5 0 0 1 10 10"));
+        Assert.Equal(Expected("10 10 m|10 10 l"), Path("M10 10a5 5 0 0 1 0 0"));
+        Assert.Equal(Expected("10 10 m|10 10 l"), Path("M10 10a5 5 30 1 0 -0 0"));
+        Assert.Equal(Expected("0 0 m|0 0 l"), Path("M0 0A5 5 0 0 1 -0 0"));
+        Assert.Equal(Expected("0 0 m|0 0 l"), Path("M0 0A5 5 0 0 1 0 -0"));
+        Assert.Equal(Expected("0 0 m|0 0 l"), Path("M-0 -0A5 5 0 0 1 0 0"));
+        // One digit away in either coordinate is an arc, drawn as a curve, however short.
+        Assert.Equal(Expected("10 10 m|10 10 10 10 10 10 c"), Path("M10 10A5 5 0 0 1 10 10.000000000000002"));
+        Assert.Equal(Expected("10 10 m|10 10 10 10 10 10 c"), Path("M10 10A5 5 0 0 1 10.000000000000002 10"));
+        Assert.Equal(Expected("10 10 m|10 10 10 10.001 10 10.001 c"), Path("M10 10A5 5 0 0 1 10 10.001"));
+        // No radius: a line to the end. Radii are taken without their sign.
+        Assert.Equal(Expected("10 10 m|20 10 l"), Path("M10 10A0 5 0 0 1 20 10"));
+        Assert.Equal(Expected("10 10 m|20 10 l"), Path("M10 10A5 0 0 0 1 20 10"));
+        Assert.Equal(Expected("10 10 m|10 7.239 12.239 5 15 5 c|17.761 5 20 7.239 20 10 c"), Path("M10 10A-5 -5 0 0 1 20 10"));
+        Assert.Equal(Path("M10 10A5 5 0 0 1 20 10"), Path("M10 10A-5 -5 0 0 1 20 10"));
+        // A current point past every number: an arc back to that same point is a line, any other arc from it is refused.
+        foreach (var d in (string[])["M1e308 0l1e308 0a5 5 0 0 1 0 0", "M1e308 0l1e308 0a5 5 0 0 1 1 0", "M0 1e308l0 1e308a5 5 0 0 1 0 0",
+                     "M-1e308 0l-1e308 0a5 5 0 0 1 0 0", "M1e308 1e308l1e308 1e308a5 5 0 0 1 0 0"])
+            Assert.True(Expected("0 0 m|0 0 l|0 0 l") == Path(d), d);
+        foreach (var d in (string[])["M1e308 0l1e308 0A5 5 0 0 1 10 0", "M1e308 0l1e308 0A5 5 0 0 1 1e308 0", "M10 10A5 5 0 0 1 1e308 1e308"])
+        {
+            var error = Assert.Throws<CardException>(() => Path(d));
+            Assert.True(error.Kind == CardErrorKind.Format && error.Message == PdfSigningFailure.Emblem, d);
         }
     }
 

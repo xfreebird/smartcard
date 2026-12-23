@@ -21,9 +21,17 @@ public sealed class PhoneAgentRequest(SigningService service, PhoneSignerCompute
     /// <paramref name="approved"/>: the request is withdrawn from the phone and the call throws
     /// <see cref="OperationCanceledException"/>.
     /// </param>
+    public byte[] SignPdf(byte[] pdf, string name, Action<PhoneSignerStage?> stage, Action approved,
+                          CancellationToken withdraw = default) =>
+        SignPdf(pdf, name, stage, approved, reason: null, withdraw);
+
+    /// <summary>
+    /// The same with a reason. The token is not optional here, so that a call with five arguments is always the
+    /// one above, whatever its fifth argument is.
+    /// </summary>
     /// <param name="reason">Written to the signature (/Reason); null = the standard one.</param>
     public byte[] SignPdf(byte[] pdf, string name, Action<PhoneSignerStage?> stage, Action approved,
-                          CancellationToken withdraw = default, PdfSignatureReason? reason = null)
+                          PdfSignatureReason? reason, CancellationToken withdraw)
     {
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(approved);

@@ -65,6 +65,16 @@ internal static class SvgEmblem
     // MARK: - Numbers
 
     /// <summary>
+    /// Whether a number read from a file is this whole number, however it was written ("4", "4.0", "+4.00", "0.4e1").
+    /// Asked of whole numbers, where "the same" has one meaning: the value has no fraction and is that number.
+    /// No tolerance: 4.0000001 is not 4. A value that is not finite is no whole number.
+    /// </summary>
+    internal static bool IsWhole(double value, long whole) =>
+        double.IsInteger(value) && value >= -TwoToThe63rd && value < TwoToThe63rd && (long)value == whole;
+
+    private const double TwoToThe63rd = 9223372036854775808.0;   // the first number past the whole numbers compared here
+
+    /// <summary>
     /// At most <paramref name="decimals"/> decimals, no trailing zeros, never "-0". Written with integer arithmetic
     /// after one rounding step (floor(|value| * 10^decimals + 0.5)) so that every port prints the same digits.
     /// </summary>
@@ -493,7 +503,8 @@ internal static class SvgEmblem
                 var join = TrimSpaces(style.LineJoin) switch { "round" => 1, "bevel" => 2, _ => 0 };
                 if (cap != 0) Out.Append(cap).Append(" J\n");
                 if (join != 0) Out.Append(join).Append(" j\n");
-                if (Numbers(style.MiterLimit) is [var limit, ..] && limit >= 1 && limit != 4) Out.Append(Fmt(limit)).Append(" M\n");
+                // The limit is written unless it is 4, the value an SVG drawing has when it names none.
+                if (Numbers(style.MiterLimit) is [var limit, ..] && limit >= 1 && !IsWhole(limit, 4)) Out.Append(Fmt(limit)).Append(" M\n");
             }
             Out.Append(path.Operators);
             var evenOdd = TrimSpaces(style.FillRule) == "evenodd";
@@ -621,12 +632,20 @@ internal static class SvgEmblem
             Close();
         }
 
+        /// <summary>
+        /// The two points are one point: both coordinates the same numbers. No tolerance: an arc between two points
+        /// a hair apart is still an arc. A coordinate that is not a number makes no point, so it equals nothing.
+        /// </summary>
+        private static bool IsSamePoint((double X, double Y) first, (double X, double Y) second) =>
+            !double.IsNaN(first.X) && !double.IsNaN(first.Y) && first.Equals(second);
+
         /// <summary>An elliptical arc from the current point (SVG 1.1 appendix F.6), as cubic Béziers of at most 90 degrees.</summary>
         public void Arc(double radiusX, double radiusY, double rotation, bool large, bool sweep, double x, double y)
         {
             var from = _current;
             double rx = Math.Abs(radiusX), ry = Math.Abs(radiusY);
-            if (!(rx > 0) || !(ry > 0) || !(from.X != x || from.Y != y)) { Line(x, y); return; }
+            // Appendix F.6.2: an arc without a radius is a line, and so is one that ends where it starts.
+            if (!(rx > 0) || !(ry > 0) || IsSamePoint(from, (x, y))) { Line(x, y); return; }
             double phi = rotation * Math.PI / 180, cosPhi = Math.Cos(phi), sinPhi = Math.Sin(phi);
             double dx = (from.X - x) / 2, dy = (from.Y - y) / 2;
             double x1 = cosPhi * dx + sinPhi * dy, y1 = -sinPhi * dx + cosPhi * dy;
