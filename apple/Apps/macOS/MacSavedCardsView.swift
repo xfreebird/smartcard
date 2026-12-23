@@ -33,6 +33,7 @@ struct MacSavedCardsView: View {
                             Text(L10n.text(.card_saved_empty)).font(.headline)
                             Text(L10n.text(.guided_reader_wait)).foregroundStyle(.secondary)
                         }
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.vertical, 32).cardPanel()
                     }
                     ForEach(cards) { card in
@@ -297,7 +298,10 @@ private struct ReaderRequestSheet: View {
                         CardSelector(size: .compact).frame(maxWidth: .infinity)
                     }
                     Text(L10n.text(request.record == nil ? .guided_reader_wait : .card_insert_same))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     HStack {
                         Spacer()
                         Button(L10n.text(.ui_cancel)) { dismiss() }.keyboardShortcut(.cancelAction)
