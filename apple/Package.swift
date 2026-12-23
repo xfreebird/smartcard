@@ -15,7 +15,7 @@ let package = Package(
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
                           "DocumentStamps.swift"]),
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
-                path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift", "PhoneIdentityPreview.swift"]),
+                path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift", "PhoneIdentityPreview.swift", "IdentityUnlockSession.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [
             "VerificationPolicies", "DesignSystem", .product(name: "MoldSignKit", package: "MoldSignKit"),
             .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))

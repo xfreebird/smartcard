@@ -50,6 +50,10 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   Mac. The app never saves it automatically. With the same card in a reader, choose “Unlock details”.
   When a paired phone connects and reports the same signing certificate, your Mac can also prompt you
   to unlock its copy. Use Touch ID or your Mac password. Opening a local copy requires no chip read or transfer.
+- By default, you can reopen the same card’s saved photo and details for 15 minutes after you unlock them.
+  In Settings → General → Saved photos and details, choose “Ask every time”, 1, 5, 15, 30 or 60 minutes,
+  or “Until Mac locks”. Each card has its own authorization. Reopening the copy does not restart the timer.
+  This setting has no effect on your signing PIN, chip access, transfers or iPhone authentication.
 - On macOS, “Export photo…” saves the portrait from the chip as a PNG file. The file stays where you
   save it until you delete it separately. You can copy individual values to the macOS clipboard, where other
   apps may read them. Clearing the preview does not delete exported files or clear the clipboard.
@@ -135,10 +139,15 @@ On iPhone, putting the app in the background or locking the phone clears the unl
 If the card was visible on the main screen in NFC mode, the app switcher may still show it with your photo.
 You can delete each saved copy in the app. Delete exported portraits separately in Files or Photos.
 
-On macOS, “Clear preview” removes the displayed data. Removing the card from the reader, locking your Mac
-or quitting the app also clears the corresponding preview. In Phone mode, the preview is available only
-while the same phone stays connected and reports the same signing certificate. Copies you chose to save
-remain in each device’s Keychain. Deleting a copy on one device leaves the other device’s copy intact.
+On Mac, removing the card or disconnecting the phone clears that preview from memory. The app can
+keep your macOS authorization for the rest of the selected period in the same Mac session. Reinserting
+the card or reconnecting a paired phone with the exact same signing certificate can reopen the copy from
+Keychain without another prompt.
+
+When the timer expires, the saved preview closes. “Clear preview” and “Forget card” end authorization for
+that card. “Lock now” and duration changes end preview access for all cards. The same happens if you lock
+your Mac, switch users or quit the app, or if your Mac sleeps. Deleting a saved copy on one device leaves
+the other device’s copy intact.
 
 - “Delete saved copy” removes only the saved portrait and document fields.
 - “Forget access details” removes only the separate record used to read the chip again. The same three

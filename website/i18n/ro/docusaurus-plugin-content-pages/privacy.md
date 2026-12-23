@@ -27,6 +27,8 @@ Mac-ul primește fotografia integrală și câmpurile documentului, printre care
 
 După citirea cipului sau după transfer, poți alege „Salvează fotografia și datele” pentru a păstra o copie în Portchei pe acest Mac. Aplicația nu salvează copia automat. Dacă ai introdus același card în cititor, alege „Deblochează datele”. Aplicația îți poate cere să deblochezi copia de pe Mac și când telefonul conectat transmite același certificat de semnare. În ambele cazuri, autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația deschide copia locală fără să citească cipul sau să ceară un transfer.
 
+În mod implicit, poți redeschide fotografia și datele salvate ale aceluiași card timp de 15 minute de la deblocare. În Setări → General → Fotografii și date salvate, alege „Cere de fiecare dată”, 1, 5, 15, 30 sau 60 de minute ori „Până la blocarea Mac-ului”. Autorizezi fiecare card separat. Redeschiderea copiei nu prelungește intervalul. Setarea nu afectează PIN-ul de semnare, accesul la cip, transferurile sau autentificarea pe iPhone.
+
 Pe macOS, cu „Exportă fotografia…” poți exporta fotografia de pe cip ca fișier PNG. Fișierul rămâne în locul ales până când îl ștergi separat. Poți copia fiecare valoare în clipboardul macOS, de unde o pot citi și alte aplicații. Ștergerea previzualizării nu șterge fișierele exportate și nu golește clipboardul.
 
 Dacă alegi să salvezi datele de acces, aplicația păstrează trei valori în Portchei pe acest Mac, după o citire reușită. Numărul documentului, data nașterii și data expirării documentului sunt asociate certificatului de pe card. Le folosește doar când ceri o nouă citire și macOS te autentifică drept proprietarul dispozitivului. Simpla introducere a cardului în cititor nu declanșează citirea fotografiei sau a datelor documentului.
@@ -55,7 +57,9 @@ Versiunea curentă nu include raportare Sentry, publicitate sau analiză de util
 
 Pe iPhone, când treci aplicația în fundal sau blochezi telefonul, aplicația închide documentul deblocat. Dacă pe ecranul principal era afișat cardul în modul NFC, imaginea cardului cu fotografia ta poate rămâne vizibilă în comutatorul de aplicații. Poți șterge fiecare copie salvată din aplicație. Șterge separat fotografiile exportate în Fișiere sau în Poze.
 
-Pe macOS, „Închide previzualizarea” elimină datele afișate. Previzualizarea se închide și când scoți cardul din cititor, blochezi Mac-ul sau închizi aplicația. În modul Telefon, previzualizarea este disponibilă doar cât timp același telefon rămâne conectat și transmite același certificat de semnare. Copiile pe care ai ales să le salvezi rămân în Portchei pe fiecare dispozitiv. Ștergerea unei copii de pe un dispozitiv nu afectează copia de pe celălalt.
+Când scoți cardul sau deconectezi telefonul, aplicația șterge previzualizarea respectivă din memoria Mac-ului. Aplicația poate păstra autorizarea macOS pe durata rămasă din intervalul ales, în aceeași sesiune pe Mac. Dacă reintroduci cardul sau reconectezi un telefon asociat care transmite exact același certificat de semnare, aplicația poate redeschide copia din Portchei fără o nouă autentificare.
+
+La expirarea intervalului, previzualizarea copiei salvate se închide. „Închide previzualizarea” și „Uită cardul” anulează autorizarea pentru acel card. Autorizarea de a vedea copiile tuturor cardurilor încetează când alegi „Blochează acum”, modifici intervalul, blochezi Mac-ul, schimbi utilizatorul, închizi aplicația sau când Mac-ul intră în repaus. Ștergerea unei copii de pe un dispozitiv nu afectează copia de pe celălalt.
 
 - „Șterge copia salvată” elimină doar copia fotografiei și a câmpurilor documentului.
 - „Uită datele de acces” elimină doar înregistrarea separată folosită la o nouă citire a cipului. Cele trei valori rămân și în copia documentului, dacă ai salvat-o.

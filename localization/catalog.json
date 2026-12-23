@@ -22616,6 +22616,78 @@
     },
     {
       "platform": "apple",
+      "key": "identity_unlock_duration",
+      "translations": {
+        "ro": "Păstrează datele deblocate",
+        "en": "Keep unlocked",
+        "ru": "Оставлять открытыми"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_every_time",
+      "translations": {
+        "ro": "Cere de fiecare dată",
+        "en": "Ask every time",
+        "ru": "Спрашивать каждый раз"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_minutes",
+      "translations": {
+        "ro": "%lld min",
+        "en": "%lld min",
+        "ru": "%lld мин"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_until_lock",
+      "translations": {
+        "ro": "Până la blocarea Mac-ului",
+        "en": "Until Mac locks",
+        "ru": "До блокировки Mac"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_hint",
+      "translations": {
+        "ro": "Poți redeschide fotografia și datele aceluiași card fără o nouă autentificare până la expirarea intervalului sau blocarea Mac-ului. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Reopen the same card’s photo and details without another prompt until the time runs out or your Mac locks. Your signing PIN stays protected separately.",
+        "ru": "Фото и данные той же карты можно открыть повторно без подтверждения, пока не истечёт время или не заблокируется Mac. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_until_lock_hint",
+      "translations": {
+        "ro": "Poți redeschide fotografia și datele aceluiași card fără o nouă autentificare până când blochezi Mac-ul sau acesta intră în repaus. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Reopen the same card’s photo and details without another prompt until your Mac locks or sleeps. Your signing PIN stays protected separately.",
+        "ru": "Фото и данные той же карты можно открыть повторно без подтверждения до блокировки Mac или перехода в спящий режим. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unlock_every_time_hint",
+      "translations": {
+        "ro": "Folosește Touch ID sau parola Mac-ului de fiecare dată când deschizi copia salvată. PIN-ul de semnare rămâne protejat separat.",
+        "en": "Use Touch ID or your Mac password each time you open a saved copy. Your signing PIN stays protected separately.",
+        "ru": "Каждый раз при открытии сохранённой копии используйте Touch ID или пароль Mac. PIN-код для подписи защищён отдельно."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_lock_now",
+      "translations": {
+        "ro": "Blochează acum",
+        "en": "Lock now",
+        "ru": "Заблокировать"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_preview_ready",
       "translations": {
         "ro": "Fotografia și datele sunt salvate în Portchei",

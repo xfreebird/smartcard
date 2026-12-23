@@ -4,7 +4,8 @@ import Security
 
 /// Stored PIN, keyed by the card certificate SHA-1 (docs/09 §3.5, MAC-04, IOS-05, SEC-05).
 ///
-/// Every read is gated by the device owner (Touch ID / Face ID / password) through `LAContext`.
+/// Signing PINs always use a fresh device-owner authentication context. Only the
+/// Mac's saved photo and details store accepts a scoped, reusable context.
 /// Signed builds also get `SecAccessControl(.userPresence)` on a data-protection keychain item.
 /// Mac builds require a protected Keychain item even during development. iOS DEBUG retains its development fallback.
 /// Release reads only the protected store; legacy records require manual PIN entry and saving again.
@@ -143,20 +144,38 @@ struct PinVault: PinStoring {
     }
 
     /// An explicit cancellation returns nil. Missing or inaccessible data is an error.
-    func load(certID: String, reason: String) async throws -> String? {
+    @MainActor func load(certID: String, reason: String) async throws -> String? {
+        let context = LAContext()
+        defer { context.invalidate() }
+        return try await authenticateAndRead(certID: certID, reason: reason, context: context)
+    }
+
+    #if os(macOS)
+    @MainActor func loadDocumentPreview(certID: String, reason: String, context: LAContext,
+                                        authenticated: Bool) async throws -> String? {
+        guard service == Self.documentPreview.service else { throw VaultError.keychain(errSecParam) }
+        if authenticated { return try readValue(certID: certID, context: context) }
+        return try await authenticateAndRead(certID: certID, reason: reason, context: context)
+    }
+    #endif
+
+    @MainActor private func authenticateAndRead(certID: String, reason: String, context: LAContext) async throws -> String? {
         guard hasPIN(certID: certID) else { throw VaultError.keychain(errSecItemNotFound) }
         try Task.checkCancellation()
-        let context = LAContext()
         context.localizedCancelTitle = L10n.text(.ui_cancel)
-        defer { context.invalidate() }
+        let cancel: @MainActor @Sendable () -> Void = { context.invalidate() }
         do {
-            let unlocked = try await withTaskCancellationHandler {
+            let unlocked: Bool = try await withTaskCancellationHandler {
                 try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-            } onCancel: { context.invalidate() }
+            } onCancel: { Task { @MainActor in cancel() } }
             guard unlocked else { throw VaultError.keychain(errSecAuthFailed) }
         } catch let error as LAError where error.code == .userCancel || error.code == .appCancel {
             return nil
         }
+        return try readValue(certID: certID, context: context)
+    }
+
+    private func readValue(certID: String, context: LAContext) throws -> String {
         try Task.checkCancellation()
         context.interactionNotAllowed = true
         var status = errSecItemNotFound

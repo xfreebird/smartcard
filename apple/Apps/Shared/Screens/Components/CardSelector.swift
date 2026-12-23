@@ -135,6 +135,11 @@ struct CardSelector: View {
     var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
     @State private var documentCard: CardSlot?
+    @Environment(\.controlActiveState) private var controlState
+    private var resumableReader: CardSlot? {
+        guard size != .compact, controlState == .key, documentCard == nil else { return nil }
+        return model.resumableReaderCard
+    }
     #endif
     private var cardWidth: CGFloat {
         #if os(macOS)
@@ -275,6 +280,13 @@ struct CardSelector: View {
         #elseif os(macOS)
         .sheet(item: $documentCard) { card in
             IdentityDocumentSheet(card: card)
+        }
+        .onChange(of: resumableReader, initial: true) { _, card in
+            guard let card else { return }
+            Task { @MainActor in
+                guard resumableReader == card else { return }
+                await model.resumeReaderPreview(card)
+            }
         }
         #endif
         .frame(maxWidth: selectorMaxWidth ?? .infinity)

@@ -302,8 +302,7 @@ struct IdentityDocumentSheet: View {
         HStack(spacing: 12) {
             if hasDocument {
                 Button(L10n.text(savedPreview ? .identity_preview_clear : .identity_clear), role: .destructive) {
-                    if phoneCard != nil { model.phoneSigner.preview.clear() }
-                    else { model.clearIdentityDocument() }
+                    model.clearCardDetails(card, onPhone: phoneCard != nil)
                     close()
                 }.accessibilityIdentifier("identity.clear")
                 Spacer()

@@ -340,6 +340,62 @@ final class AppModel {
     @ObservationIgnored private var identitySessionEvents: AnyCancellable?
     var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil || phoneSigner.preview.busy }
 
+    private static let unlockPreference = "identityUnlockMinutes"
+    private let identitySession = IdentityUnlockSession(
+        minutes: AppPreferencesStore.defaults.object(forKey: AppModel.unlockPreference) as? Int ?? 15)
+
+    var identityUnlockMinutes: Int {
+        get { identitySession.minutes }
+        set {
+            guard IdentityUnlockSession.duration(newValue) != identitySession.minutes else { return }
+            lockIdentityDetails()
+            identitySession.configure(minutes: newValue)
+            AppPreferencesStore.defaults.set(identitySession.minutes, forKey: Self.unlockPreference)
+        }
+    }
+
+    var canLockIdentityDetails: Bool {
+        identitySession.isUnlocked || identityResult != nil || phoneSigner.preview.document != nil || readingIdentityDocument
+    }
+
+    func lockIdentityDetails() {
+        identitySession.lock()
+        clearIdentityDocument()
+        phoneSigner.preview.clear()
+    }
+
+    private func expireIdentityPreview(_ der: Data) {
+        if documentCard?.certificateDER == der, identityResult?.fromSavedPreview == true {
+            clearIdentityDocument()
+        }
+        if phoneSigner.preview.card?.certificate.der == der, phoneSigner.preview.source == .keychain {
+            phoneSigner.preview.clear()
+        }
+    }
+
+    /// An explicit Clear revokes this card's authorization on both surfaces.
+    /// Losing a connection only discards the displayed copy.
+    func clearCardDetails(_ card: CardSlot, onPhone: Bool) {
+        if let cert = card.certificate {
+            identitySession.forget(account: cert.sha1Hex)
+            expireIdentityPreview(cert.der)
+        }
+        if onPhone { phoneSigner.preview.clear() }
+        else { clearIdentityDocument() }
+    }
+
+    private func loadSavedPreview(_ cert: SigningService.CertificateSummary, silent: Bool = false) async throws -> String? {
+        let reason = L10n.text(.identity_preview_unlock)
+        let store = previewVault
+        return try await identitySession.load(certificateDER: cert.der, account: cert.sha1Hex, silent: silent) { context, reused in
+            if let protectedStore = store as? PinVault {
+                return try await protectedStore.loadDocumentPreview(certID: cert.sha1Hex, reason: reason,
+                                                                    context: context, authenticated: reused)
+            }
+            return try await store.load(certID: cert.sha1Hex, reason: reason)
+        }
+    }
+
     // A connected phone can name a saved copy. It never supplies the local reader's
     // slot, access fields or PIN, and a transfer always needs a separate request.
     var livePhoneCard: PhoneIdentityPreview.Card? {
@@ -355,15 +411,13 @@ final class AppModel {
 
     func openPhoneDetails(_ card: PhoneIdentityPreview.Card, from source: PhoneIdentityPreview.Source) async throws {
         guard canOpenPhoneDetails(card), let session = phoneSigner.session(for: card) else { throw CancellationError() }
-        let store = previewVault
         let revision = vaultRevision
         try await phoneSigner.preview.load(for: card, source: source) { [weak self] in
             guard let self, self.phoneSigner.session(for: card) === session else { throw CancellationError() }
             let bytes: Data
             switch source {
             case .keychain:
-                guard let encoded = try await store.load(certID: card.certificate.sha1Hex,
-                                                          reason: L10n.text(.identity_preview_unlock))
+                guard let encoded = try await self.loadSavedPreview(card.certificate)
                 else { throw CancellationError() }
                 guard (4...Self.previewTextLimit).contains(encoded.utf8.count),
                       let data = Data(base64Encoded: encoded) else { throw CardStorageError.invalidAccess }
@@ -484,17 +538,31 @@ final class AppModel {
         try await unlockIdentity(for: card, purpose: .preview)
     }
 
+    /// Reinsertions use only an existing authorization, never the saved chip access fields.
+    var resumableReaderCard: CardSlot? {
+        guard signItems.isEmpty, !batchRunner.isRunning, let card = selectedCard, let cert = card.certificate,
+              identitySession.contains(cert.der), identityDocument(for: card) == nil,
+              canReadIdentityDocument(for: card), hasStoredIdentityPreview(certID: cert.sha1Hex)
+        else { return nil }
+        return card
+    }
+
+    func resumeReaderPreview(_ card: CardSlot) async {
+        guard card == resumableReaderCard else { return }
+        try? await unlockIdentity(for: card, purpose: .preview, silent: true)
+    }
+
     private enum IdentityUnlockPurpose { case access, preview }
 
-    private func unlockIdentity(for card: CardSlot, purpose: IdentityUnlockPurpose) async throws {
+    private func unlockIdentity(for card: CardSlot, purpose: IdentityUnlockPurpose, silent: Bool = false) async throws {
         let store = purpose == .preview ? previewVault : accessVault
         guard let cert = card.certificate, let binding = DocumentCard(card), canReadIdentityDocument(for: card),
               store.hasPIN(certID: cert.sha1Hex) else { throw CardStorageError.unavailable }
         try Task.checkCancellation()
         let revision = vaultRevision
-        let reason = L10n.text(purpose == .preview ? .identity_preview_unlock : .identity_access_unlock)
         let unlock = Task {
-            try await store.load(certID: cert.sha1Hex, reason: reason)
+            if purpose == .preview { return try await loadSavedPreview(cert, silent: silent) }
+            return try await store.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
         }
         documentCard = binding
         identityUnlock = unlock
@@ -513,7 +581,10 @@ final class AppModel {
             guard (4...Self.previewTextLimit).contains(text.utf8.count),
                   let data = Data(base64Encoded: text), data.base64EncodedString() == text,
                   let document = try? IdentityDocument(savedPreview: data, certificateDER: binding.certificateDER)
-            else { throw CardStorageError.invalidAccess }
+            else {
+                identitySession.forget(account: cert.sha1Hex)
+                throw CardStorageError.invalidAccess
+            }
             try Task.checkCancellation()
             identityResult = (document, true)
             return
@@ -536,6 +607,7 @@ final class AppModel {
     @discardableResult
     func forgetIdentityPreview(certID: String) -> Bool {
         guard !demoMode, canChangeSigningMethod else { return false }
+        identitySession.forget(account: certID)
         let deleted = previewVault.delete(certID: certID)
         if deleted, phoneSigner.preview.card?.certificate.sha1Hex == certID { phoneSigner.preview.clear() }
         if deleted, certID == certificate?.sha1Hex, identityResult?.fromSavedPreview == true {
@@ -580,6 +652,7 @@ final class AppModel {
     }
 
     private func observeIdentitySession() {
+        identitySession.onExpire = { [weak self] der in self?.expireIdentityPreview(der) }
         let workspace = NSWorkspace.shared.notificationCenter
         identitySessionEvents = Publishers.MergeMany([
             workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
@@ -587,8 +660,7 @@ final class AppModel {
             workspace.publisher(for: NSWorkspace.willSleepNotification),
             DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
         ]).receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.clearIdentityDocument()
-            self?.phoneSigner.preview.clear()
+            self?.lockIdentityDetails()
         }
     }
     #endif
@@ -1097,6 +1169,9 @@ final class AppModel {
         monitor.onChange = nil
         stopBridge()
         authorization.resetTrust()
+        #if os(macOS)
+        lockIdentityDetails()
+        #endif
         demoMode = enabled
         #if os(macOS) && APP_STORE
         ReaderActivationService.publishDemoMode(enabled)

@@ -153,8 +153,8 @@ confirmation of the field name. **Export photo** opens a save dialog for a full-
 
 After a successful read, **Save photo and details** keeps an optional copy on this Mac. A separate option can
 remember just the document number, birth date and expiry for future chip reads. Each eID has its own choices.
-On a later insertion, choosing **Unlock details** on either screen requests
-Touch ID or the Mac password once. Cancellation leaves an explicit retry and **Read chip instead**.
+For a locked copy, **Unlock details** requests Touch ID or the Mac password.
+Cancellation leaves an explicit retry and **Read chip instead**.
 Inserting a card alone never requests authentication. With only access details saved, confirm
 **Read card** in the sheet to unlock the three fields for a new chip read.
 
@@ -163,6 +163,12 @@ the user can unlock a copy saved on the Mac with Touch ID or the Mac password. R
 an iPhone is a separate action. The iPhone names the receiving Mac and requires approval and authentication
 for each transfer. Closing the connection or changing the certificate clears the phone preview.
 Saving the copy on this Mac is optional.
+
+Under **Settings → General → Saved photos and details**, **Keep unlocked** offers **Ask every time**,
+1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card's first
+unlock. Reinserting the card or reconnecting a phone with the same signing certificate can reopen the
+local copy without another prompt. **Lock now** ends access for all cards. **Clear preview** ends
+access for the displayed card.
 
 Switching to Phone hides the reader preview. Switching back restores it for the same uninterrupted insertion and
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves

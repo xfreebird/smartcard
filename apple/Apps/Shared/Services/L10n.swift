@@ -747,6 +747,14 @@ enum L10n {
         case identity_preview_offer
         case identity_preview_explain
         case identity_preview_heading
+        case identity_unlock_duration
+        case identity_unlock_every_time
+        case identity_unlock_minutes
+        case identity_unlock_until_lock
+        case identity_unlock_hint
+        case identity_unlock_until_lock_hint
+        case identity_unlock_every_time_hint
+        case identity_lock_now
         case identity_preview_ready
         case identity_preview_locked
         case identity_preview_unlock

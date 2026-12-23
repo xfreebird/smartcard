@@ -178,7 +178,7 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 
 | Platform | Storage | Gate |
 |---|---|---|
-| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before every secret read and `SecAccessControl(.userPresence)` on the item |
+| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before each PIN or chip access read and `SecAccessControl(.userPresence)` on the item |
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
@@ -202,6 +202,14 @@ Restoring a copy skips the travel document session and makes no new claim about 
 Signing still requires the normal card, certificate and PIN checks. Changing one item leaves the others alone.
 Forget card removes all three items for the chosen account.
 
+Only the Mac's saved photo and details can reuse a successful unlock. `IdentityUnlockSession` keeps an
+authenticated `LAContext` per exact signing certificate in memory. Removing the card or disconnecting
+the phone discards the corresponding decrypted preview. Reconnecting with the same certificate can
+reopen the protected Keychain item without a prompt. Reuse never extends the original deadline.
+Expiry closes the matching saved preview. Clearing the preview or forgetting the card revokes that
+card's authorization. All authorizations end on **Lock now**, a duration change, screen lock, sleep,
+user switch or quit. Signing, chip access and iPhone transfer approval always remain independent.
+
 In Phone mode, unlocking a Mac copy requires local authentication and the matching certificate from the
 current authenticated session. A cached certificate while reconnecting cannot unlock or display a copy.
 An NFC selection on the phone can be remembered, so a match does not establish physical card presence.
@@ -216,8 +224,7 @@ The Mac keeps the result in memory unless the user explicitly saves it in this M
 
 Selecting Phone hides the reader preview while the reader monitor continues to check the insertion and
 certificate. Removing the card clears its reader preview. A phone preview ends when the session or selected
-certificate changes. Clearing the preview, locking the Mac or putting it to sleep discards the open result.
-A saved copy remains locked in Keychain for next time.
+certificate changes. Clearing the preview leaves the saved copy in Keychain.
 An explicit copy writes one displayed value to this Mac’s pasteboard. Export photo decodes the full image after
 the user chooses a destination, rechecks the binding and saves a PNG without source metadata. Clearing the
 preview leaves exported files and the clipboard alone.
