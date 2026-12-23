@@ -81,3 +81,94 @@ final class DocumentBatchStampTests: XCTestCase {
         XCTAssertEqual(result.map { $0?.documentSHA256 != nil }, [false, true, false])
     }
 }
+
+/// What the app keeps of a stamp for the next one, and what a website's request starts with.
+final class StampLookStoreTests: XCTestCase {
+    private var suite = ""
+    private var defaults: UserDefaults!
+    private var store: StampLookStore { StampLookStore(defaults: defaults) }
+    private let picture = Data(#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>"#.utf8)
+
+    override func setUpWithError() throws {
+        suite = "md.esemnbun.tests.stamp-look." + UUID().uuidString
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suite)
+        defaults = nil
+    }
+
+    func testNothingSavedGivesTheStandardStamp() {
+        XCTAssertEqual(store.reason, .standard)
+        XCTAssertEqual(store.emblem, .coatOfArms)
+        XCTAssertTrue(store.showsAppName)
+        XCTAssertEqual(store.requestStamp, PDFStampPlacement())
+    }
+
+    /// The regression: a website's request opened the editor with an empty stamp, and Apply then saved the
+    /// coat of arms and the app's line over what the person had chosen.
+    func testAWebsiteRequestStartsWithTheLastLookAndLeavesItAsItWas() {
+        var own = PDFStampPlacement()
+        own.reason = .custom("Verificat juridic")
+        own.emblem = .none
+        own.showsAppName = false
+        store.remember(own)
+
+        let request = store.requestStamp
+        XCTAssertEqual(request.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(request.showsAppName)
+        XCTAssertNil(request.reason, "the app's own reason is not the request's")
+        XCTAssertEqual(request.reason ?? .standard, .standard, "what the editor shows and what is signed")
+
+        // Apply without touching anything.
+        store.remember(request)
+        XCTAssertEqual(store.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(store.showsAppName)
+        XCTAssertEqual(store.reason, .custom("Verificat juridic"), "kept for the app's own documents")
+
+        // What an empty stamp did on Apply.
+        store.remember(PDFStampPlacement())
+        XCTAssertEqual(store.emblem, .coatOfArms)
+        XCTAssertTrue(store.showsAppName)
+    }
+
+    func testAWebsiteRequestKeepsTheSVGFileChosenLast() {
+        var own = PDFStampPlacement()
+        own.emblem = .svg(picture)
+        store.remember(own)
+        XCTAssertEqual(store.requestStamp.emblem, .svg(picture))
+        store.remember(store.requestStamp)
+        XCTAssertEqual(store.emblem, .svg(picture))
+        XCTAssertEqual(store.pictureFile, picture)
+    }
+
+    /// What the person changes in the editor of a request is a choice like any other.
+    func testChoicesMadeForARequestAreUsedAndRemembered() {
+        var own = PDFStampPlacement()
+        own.reason = .custom("Verificat juridic")
+        own.emblem = .none
+        own.showsAppName = false
+        store.remember(own)
+
+        var request = store.requestStamp
+        request.reason = .approved
+        request.emblem = .coatOfArms
+        request.showsAppName = true
+        store.remember(request)
+        XCTAssertEqual(store.reason, .approved)
+        XCTAssertEqual(store.emblem, .coatOfArms)
+        XCTAssertTrue(store.showsAppName)
+    }
+
+    /// A stamp made in the app does start from the saved reason: that is the other rule, unchanged.
+    func testAStampMadeInTheAppStartsFromTheSavedReason() {
+        store.reason = .endorsed
+        store.emblem = .none
+        var fresh = PDFStampPlacement()
+        store.apply(to: &fresh)
+        XCTAssertEqual(fresh.reason, .endorsed)
+        XCTAssertEqual(fresh.emblem, PDFStampEmblem.none)
+        XCTAssertNil(store.requestStamp.reason)
+    }
+}

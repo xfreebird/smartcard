@@ -37,10 +37,18 @@ final class CardRecoveryTests: XCTestCase {
     }
 
     func testSigningRecoversBeforeThePinIsSent() throws {
+        // The timestamp comes from 127.0.0.1: without this the signer asks the public server.
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
         state.refusal = 0x6988
         let original = try Fixtures.data("unsigned.pdf")
         let signed = try service.signPDF(original, pin: "1234")
+        XCTAssertEqual(tsa.requests.count, 1, "one timestamp, asked of the loopback responder")
         XCTAssertEqual(try StampPDF.pageCount(signed), try StampPDF.pageCount(original))
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.contentIntact, report.summary)
+        XCTAssertTrue(report.signatureValid, report.summary)
+        XCTAssertEqual(report.level, "PAdES-B-T")
         XCTAssertEqual(state.powerCycles, 1)
         XCTAssertEqual(state.verifyAttempts, 1, "the PIN reached the card once, after the recovery")
         XCTAssertEqual(state.signedDigestInfos.count, 1)

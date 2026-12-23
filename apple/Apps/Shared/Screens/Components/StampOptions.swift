@@ -2,59 +2,37 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MoldSignKit
 
-/// The last choices for the signature's reason and the stamp's look. Preferences, not secrets.
+/// The last choices for the signature's reason and the stamp's look, in the app's preferences
+/// (`StampLookStore` holds the rules).
 enum StampPreferences {
-    private static let reasonKey = "signatureReason"
-    private static let emblemKey = "stampEmblem"
-    private static let emblemFileKey = "stampEmblemSVG"
-    private static let hidesAppLineKey = "stampHidesAppLine"
-    private static var defaults: UserDefaults { AppPreferencesStore.defaults }
+    private static var store: StampLookStore { StampLookStore(defaults: AppPreferencesStore.defaults) }
 
     /// Written into every PDF signature made in the app, with or without a stamp.
     static var reason: PDFSignatureReason {
-        get { PDFSignatureReason(storedValue: defaults.string(forKey: reasonKey)) }
-        set { defaults.set(newValue.storedValue, forKey: reasonKey) }
+        get { store.reason }
+        set { store.reason = newValue }
     }
 
     /// The SVG file chosen last, kept so that the choice survives the next stamp.
-    static var pictureFile: Data? { defaults.data(forKey: emblemFileKey) }
+    static var pictureFile: Data? { store.pictureFile }
 
     static var emblem: PDFStampEmblem {
-        get {
-            switch defaults.string(forKey: emblemKey) {
-            case "none": return .none
-            case "svg": return pictureFile.map { .svg($0) } ?? .coatOfArms
-            default: return .coatOfArms
-            }
-        }
-        set {
-            switch newValue {
-            case .coatOfArms: defaults.set("coat-of-arms", forKey: emblemKey)
-            case .none: defaults.set("none", forKey: emblemKey)
-            case .svg(let data):
-                defaults.set("svg", forKey: emblemKey)
-                defaults.set(data, forKey: emblemFileKey)
-            }
-        }
+        get { store.emblem }
+        set { store.emblem = newValue }
     }
 
     static var showsAppName: Bool {
-        get { !defaults.bool(forKey: hidesAppLineKey) }
-        set { defaults.set(!newValue, forKey: hidesAppLineKey) }
+        get { store.showsAppName }
+        set { store.showsAppName = newValue }
     }
 
-    /// A new stamp starts from the last choices.
-    static func apply(to placement: inout PDFStampPlacement) {
-        placement.reason = reason
-        placement.emblem = emblem
-        placement.showsAppName = showsAppName
-    }
+    /// A new stamp made in the app starts from the last choices.
+    static func apply(to placement: inout PDFStampPlacement) { store.apply(to: &placement) }
 
-    static func remember(_ placement: PDFStampPlacement) {
-        if let chosen = placement.reason { reason = chosen }
-        emblem = placement.emblem
-        showsAppName = placement.showsAppName
-    }
+    /// The stamp a website's request starts with: the last picture and app line, no reason of its own.
+    static var requestStamp: PDFStampPlacement { store.requestStamp }
+
+    static func remember(_ placement: PDFStampPlacement) { store.remember(placement) }
 }
 
 /// Standard, Approved, Endorsed, or the person's own words.

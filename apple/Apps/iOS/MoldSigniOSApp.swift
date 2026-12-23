@@ -107,7 +107,7 @@ struct RootTabView: View {
         }
         .tint(Theme.brand)
         .sheet(item: $model.bridgeStampRequest, onDismiss: { model.finishBridgeStampDismissal() }) { stamp in
-            PDFStampEditor(url: stamp.url, initial: .init(), holder: stamp.holder,
+            PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                 save: { model.answerBridgeStamp(.proceed($0), afterDismissal: true) },
                 onCancel: { model.answerBridgeStamp(.cancel, afterDismissal: true) }, requester: stamp.origin)
                 .interactiveDismissDisabled()

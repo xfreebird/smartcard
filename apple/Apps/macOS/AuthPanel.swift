@@ -68,7 +68,7 @@ private struct AuthPanelContent: View {
     var body: some View {
         Group {
             if let stamp = model.bridgeStampRequest {
-                PDFStampEditor(url: stamp.url, initial: .init(), holder: stamp.holder,
+                PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                     save: { model.answerBridgeStamp(.proceed($0)); onFinish() },
                     onCancel: { model.answerBridgeStamp(.cancel); onFinish() }, requester: stamp.origin)
             } else if let consent = model.consentRequest {

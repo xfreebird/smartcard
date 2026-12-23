@@ -6,9 +6,9 @@ import XCTest
 /// responder answers RFC 3161 requests with the public MDQTSA fixture token.
 final class OfflinePAdESTests: XCTestCase {
     private var card: SimulatedCardState!
-    private var tsa: LoopbackHTTPServer!
+    private var authority: LoopbackTimestampAuthority!
+    private var tsa: LoopbackHTTPServer { authority.server }
     private var savedSink: ((MSLog.Level, String) -> Void)?
-    private var savedTSA = ""
 
     override func setUpWithError() throws {
         savedSink = MSLog.sink
@@ -17,21 +17,11 @@ final class OfflinePAdESTests: XCTestCase {
         let state = card!
         SigningService.shared.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
         SigningService.shared.readersWithCards = { ["Simulated miniLector"] }
-        let token = try Fixtures.data("tstoken.der")
-        tsa = try LoopbackHTTPServer { request in
-            // TimeStampResp { PKIStatusInfo { granted }, timeStampToken }
-            let response = DER.seq(DER.seq(DER.tlv(0x02, Data([0x00]))) + token)
-            return String(decoding: request, as: UTF8.self).hasPrefix("POST /moldsign2/ ")
-                ? LoopbackHTTPServer.response(200, response, contentType: "application/timestamp-reply")
-                : LoopbackHTTPServer.response(404, Data())
-        }
-        savedTSA = PAdESSigner.tsaURL
-        PAdESSigner.tsaURL = "http://127.0.0.1:\(tsa.port)/moldsign2/"
+        authority = try LoopbackTimestampAuthority()
     }
 
     override func tearDown() {
-        PAdESSigner.tsaURL = savedTSA
-        tsa?.stop()
+        authority?.stop()
         MSLog.sink = savedSink
         SigningService.shared.transportFactory = { try CardTransports.connect(reader: $0) }
         SigningService.shared.readersWithCards = { CardTransports.readersWithCards() }
@@ -331,6 +321,41 @@ final class OfflinePAdESTests: XCTestCase {
         let line = try XCTUnwrap(response.components(separatedBy: "\r\n").first { $0.hasPrefix("Location:") }, response)
         let url = try XCTUnwrap(URLComponents(string: line.dropFirst("Location:".count).trimmingCharacters(in: .whitespaces)))
         return url.path
+    }
+}
+
+/// An RFC 3161 responder on 127.0.0.1 that answers with the public MDQTSA fixture token (`tstoken.der`), and
+/// the PDF signer pointed at it until `stop()`.
+///
+/// A test that signs a PDF through the simulated card must hold one: without it the signer asks the public
+/// timestamp server, and the test passes or fails with the network.
+final class LoopbackTimestampAuthority {
+    let server: LoopbackHTTPServer
+    private let savedURL: String
+    private var stopped = false
+
+    init() throws {
+        let token = try Fixtures.data("tstoken.der")
+        server = try LoopbackHTTPServer { request in
+            // TimeStampResp { PKIStatusInfo { granted }, timeStampToken }
+            let response = DER.seq(DER.seq(DER.tlv(0x02, Data([0x00]))) + token)
+            return String(decoding: request, as: UTF8.self).hasPrefix("POST /moldsign2/ ")
+                ? LoopbackHTTPServer.response(200, response, contentType: "application/timestamp-reply")
+                : LoopbackHTTPServer.response(404, Data())
+        }
+        savedURL = PAdESSigner.tsaURL
+        PAdESSigner.tsaURL = "http://127.0.0.1:\(server.port)/moldsign2/"
+    }
+
+    /// The requests the signer sent, oldest first.
+    var requests: [Data] { server.requests }
+
+    /// Puts back the address the signer had before and closes the responder. A second call does nothing.
+    func stop() {
+        guard !stopped else { return }
+        stopped = true
+        PAdESSigner.tsaURL = savedURL
+        server.stop()
     }
 }
 #endif

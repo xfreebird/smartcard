@@ -21,6 +21,9 @@ Website requests carrying PDF bytes open placement before PIN authorization. Nat
   the stamp's language; a custom text of at most 80 characters is written as typed. The same text goes to the
   signature's `/Reason` and to the stamp's reason line. A signature without a stamp takes the reason from the
   app's setting; website requests keep `standard` unless the person sets another in the placement editor.
+  The editor of a website request opens with the picture and the app line chosen last and with no reason of
+  its own: the reason kept for the app's documents (it can be the person's own words) is not shown there, and
+  Apply leaves it and the look as they were unless the person changed them.
   Non-ASCII reasons are written as UTF-16BE hex strings.
 - **Pages.** One page, all pages, or a list written like a print dialog takes it: `1, 3, 5-7` (`PDFStampPages`).
   The field's widget is on the page being edited when it is in the list, else on the first; the other pages

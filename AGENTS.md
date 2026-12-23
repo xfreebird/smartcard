@@ -76,6 +76,7 @@ re/                          Reverse-engineering workspace — see docs/08-re-in
 cd swift/MoldSignKit
 swift build && swift test                                # MSIGN_NETWORK_TESTS=1 → live TSA/CRL/OCSP too
 ../../scripts/test-portable-macos.sh                     # same tests through the Linux code paths (OpenSSL, POSIX)
+../../scripts/test-offline-macos.sh                      # core + Apple package tests with outside connections refused
 .build/debug/esemnbun readers                            # PC/SC readers + card presence
 .build/debug/esemnbun cert --out leaf.der                # signing certificate, no PIN
 .build/debug/esemnbun sign <in.pdf> [<out.pdf>]          # PAdES-T (default <name>-semnat.pdf)
@@ -368,6 +369,10 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 * macOS PC/SC uses **32-bit** `DWORD`/handles (`PCSC.framework/Headers/wintypes.h`), Linux pcsc-lite uses
   `unsigned long` (64-bit). Never redeclare PC/SC types: `cpcsc.c` includes the real header; Swift sees
   only fixed-width wrappers. (The first shim used 64-bit DWORD on macOS and worked only by little-endian luck.)
+* A test that signs a PDF through the simulated card asks the **public timestamp server** unless it holds a
+  `LoopbackTimestampAuthority` (in `OfflinePAdESTests.swift`; answers with `tstoken.der` on 127.0.0.1 and puts the address back on
+  `stop()`). Two such tests passed on every Mac with internet and failed on a runner without a route to the TSA.
+  `scripts/test-offline-macos.sh` runs the suites with outside connections refused; the live tests stay opt-in.
 * `MOLDSIGN_PORTABLE` (automatic on Linux) selects OpenSSL + POSIX sockets. `scripts/test-portable-macos.sh` runs
   the whole suite that way on macOS, so most Linux bugs show up without a Linux box.
 * Linux CI compiles with `swift:6.2-noble`, older than the Mac's and the Fedora VM's toolchains: an expression they

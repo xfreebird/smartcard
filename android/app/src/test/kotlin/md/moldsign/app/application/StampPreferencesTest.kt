@@ -36,6 +36,58 @@ class StampPreferencesTest {
         assertEquals(PdfStampPlacement(reason = PdfSignatureReason.Standard), preferences.apply(PdfStampPlacement()))
     }
 
+    /**
+     * The regression: a website's request opened the editor with an empty stamp, and Apply then saved the coat of
+     * arms and the app's line over what the person had chosen.
+     */
+    @Test fun aWebsiteRequestStartsWithTheLastLookAndLeavesItAsItWas() {
+        val preferences = StampPreferences(app)
+        preferences.remember(PdfStampPlacement(reason = PdfSignatureReason.Custom("Verificat juridic"), emblem = PdfStampEmblem.None, showsAppName = false))
+
+        val request = StampPreferences(app).requestStamp()
+        assertEquals(PdfStampEmblem.None, request.emblem)
+        assertFalse(request.showsAppName)
+        assertNull("the app's own reason is not the request's", request.reason)
+        assertEquals(PdfStampPlacement(emblem = PdfStampEmblem.None, showsAppName = false), request)
+
+        // Apply without touching anything.
+        preferences.remember(request)
+        assertEquals(PdfStampEmblem.None, StampPreferences(app).emblem)
+        assertFalse(StampPreferences(app).showsAppName)
+        assertEquals("kept for the app's own documents", PdfSignatureReason.Custom("Verificat juridic"), StampPreferences(app).reason)
+
+        // The SVG file chosen last comes with it.
+        preferences.emblem = PdfStampEmblem.Svg(svg)
+        assertEquals(PdfStampEmblem.Svg(svg), StampPreferences(app).requestStamp().emblem)
+
+        // What the person changes in the editor of a request is a choice like any other.
+        preferences.remember(StampPreferences(app).requestStamp().copy(reason = PdfSignatureReason.Approved, emblem = PdfStampEmblem.CoatOfArms, showsAppName = true))
+        assertEquals(PdfSignatureReason.Approved, StampPreferences(app).reason)
+        assertEquals(PdfStampEmblem.CoatOfArms, StampPreferences(app).emblem)
+        assertTrue(StampPreferences(app).showsAppName)
+    }
+
+    /** What the editor is given for a website's document: the broker's pending item. */
+    @Test fun theBrowserStampEditorOpensWithTheLastLookAndNoReason() {
+        StampPreferences(app).remember(PdfStampPlacement(reason = PdfSignatureReason.Custom("Verificat juridic"), emblem = PdfStampEmblem.None, showsAppName = false))
+        val broker = StampBroker(app)
+        broker.enabled = true
+        val identity = md.moldsign.core.CertificateSummary.parse(md.moldsign.core.ChainCerts.chain.first())
+        var offered: PdfStampPlacement? = null
+        val answer = Thread {
+            val end = System.currentTimeMillis() + 30_000
+            while (broker.pending.value == null && System.currentTimeMillis() < end) Thread.sleep(5)
+            val pending = broker.pending.value ?: return@Thread
+            offered = pending.item.stamp
+            pending.answer(md.moldsign.core.PdfStampDecision.Cancel)
+        }.apply { start() }
+        assertEquals(md.moldsign.core.PdfStampDecision.Cancel,
+            broker.obtain(md.moldsign.core.Document("cerere.pdf", "%PDF-1.7\n".toByteArray()), identity, "https://msign.gov.md"))
+        answer.join(30_000)
+        assertEquals(PdfStampPlacement(emblem = PdfStampEmblem.None, showsAppName = false), offered)
+        assertNull(offered?.reason)
+    }
+
     @Test fun choicesSurviveANewStart() {
         assertTrue("the sample is a picture the stamp can show", PdfStampEmblem.canUse(svg))
         for (reason in listOf(PdfSignatureReason.Approved, PdfSignatureReason.Endorsed, PdfSignatureReason.Custom("Verificat de contabilitate"), PdfSignatureReason.Standard)) {

@@ -174,8 +174,17 @@ final class DiagnosticsTests: XCTestCase {
         let savedSink = MSLog.sink
         MSLog.sink = nil
         defer { MSLog.sink = savedSink }
-        _ = try service.signPDF(try Fixtures.data("unsigned.pdf"), pin: "4821")
-        XCTAssertThrowsError(try service.signPDF(try Fixtures.data("unsigned.pdf"), pin: "0000"))
+        // The timestamp comes from 127.0.0.1: without this the signer asks the public server.
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        let signed = try service.signPDF(try Fixtures.data("unsigned.pdf"), pin: "4821")
+        XCTAssertThrowsError(try service.signPDF(try Fixtures.data("unsigned.pdf"), pin: "0000")) { error in
+            guard case CardError.wrongPIN(let left) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(left, 2)
+        }
+        XCTAssertEqual(tsa.requests.count, 1, "one timestamp for the one signature, asked of the loopback responder")
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.contentIntact && report.signatureValid, report.summary)
         log.stop()
 
         let text = try String(contentsOf: file, encoding: .utf8)

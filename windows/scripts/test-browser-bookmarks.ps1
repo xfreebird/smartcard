@@ -108,15 +108,14 @@ try {
         }
         $url = "http://127.0.0.1:$(Get-Content $portFile)/"
         $keys = New-Object -ComObject WScript.Shell
-        # A key sent before the window is in the foreground is lost (the bookmark dialog has just closed), so
-        # the shortcut is sent again until it lands. Ctrl+L only moves the focus. The key is sent whatever
-        # AppActivate answers: on the hosted runner it answers False although the window has the keyboard.
-        $focusDeadline = [DateTime]::UtcNow.AddSeconds(15)
-        while ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.AutomationId -ne 'BrowserAddress') {
-            if ([DateTime]::UtcNow -gt $focusDeadline) { throw 'Ctrl+L did not focus the navigation-bar address.' }
-            [void]$keys.AppActivate($process.Id)
-            $keys.SendKeys('^l')
-            Start-Sleep -Milliseconds 500
+        # Ctrl+L must move the keyboard to the address. The bookmark dialog has just closed, and a key sent
+        # while another window has the keyboard goes to that window: the key is sent only with the keyboard
+        # on the bookmarks button of this page, in this app, never on the address (Test-AppShortcut,
+        # ui-automation.ps1).
+        try {
+            Test-AppShortcut -Process $process -Shell $keys -Shortcut '^l' -From 'BrowserBookmarks' -Target 'BrowserAddress'
+        } catch {
+            throw "Ctrl+L did not focus the navigation-bar address. $($_.Exception.Message)"
         }
         Set-Field 'BrowserAddress' $url
         $keys.SendKeys('{ENTER}')

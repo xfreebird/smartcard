@@ -49,6 +49,15 @@ class StampPreferences(context: Context) {
     fun apply(placement: PdfStampPlacement): PdfStampPlacement =
         placement.copy(reason = reason, emblem = emblem, showsAppName = showsAppName)
 
+    /**
+     * The stamp a website's request starts with: the picture and the app's line chosen last, and no reason of its
+     * own. The reason of such a signature is the standard one unless the person picks another in the editor; the
+     * reason kept for the app's own documents, which can be the person's own words, is neither shown for the
+     * request nor written into its signature. Starting from an empty stamp instead would put the coat of arms and
+     * the app's line back as the last choices on Apply.
+     */
+    fun requestStamp(): PdfStampPlacement = PdfStampPlacement(reason = null, emblem = emblem, showsAppName = showsAppName)
+
     /** A stamp without a reason of its own (a website's request) leaves the remembered reason alone. */
     fun remember(placement: PdfStampPlacement) {
         placement.reason?.let { reason = it }

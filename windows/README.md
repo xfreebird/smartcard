@@ -563,4 +563,6 @@ For native UI automation, run `windows/scripts/test-browser-bookmarks.ps1 -App <
 in a signed-in Windows desktop session. The script uses an isolated profile and exercises both launch
 cancellations and bookmark editing. Add `-WebView` to exercise the navigation bar, HTTPS service startup,
 and saving a local fixture page with the installed WebView2 runtime and bundled bridge identity. The
-fixture does not use a real card or request a signature.
+fixture does not use a real card or request a signature. Its Ctrl+L check sends the key only while the
+keyboard is on the bookmarks button of the tested app (`Test-AppShortcut` in `ui-automation.ps1`): a key
+sent while another window is in front would go to that window.
