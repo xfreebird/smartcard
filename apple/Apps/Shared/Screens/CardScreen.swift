@@ -268,7 +268,8 @@ struct CardScreen: View {
 
     private var cardSize: CardSelector.Size {
         #if os(macOS)
-        return .compact
+        // The complete reader face exposes the same photo and details action as Sign.
+        return .large
         #else
         return verticalSizeClass == .compact ? .compact : .phone
         #endif

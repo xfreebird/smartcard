@@ -1,6 +1,10 @@
 import SwiftUI
 import Security
 import MoldSignKit
+#if os(macOS)
+import AppKit
+import Combine
+#endif
 #if APP_STORE
 import CryptoTokenKit
 #endif
@@ -11,11 +15,23 @@ import CryptoTokenKit
 final class AppModel {
     // Readers / cards (several eID cards can be connected)
     var status: ReaderStatus = .noReader
-    var cards: [CardSlot] = []
+    var cards: [CardSlot] = [] {
+        didSet {
+            #if os(macOS)
+            discardStaleIdentityDocument()
+            #endif
+        }
+    }
     private var signingCards: [CardSlot]?
     var displayedCards: [CardSlot] { signingCards ?? cards }
     var selectedReaderName: String? {
-        didSet { selectedReader.name = selectedCard?.reader; recomputeStatus() }
+        didSet {
+            #if os(macOS)
+            discardStaleIdentityDocument()
+            #endif
+            selectedReader.name = selectedCard?.reader
+            recomputeStatus()
+        }
     }
     var lastAttemptsLeft: Int?
     private var lastPINCertificateID: String?
@@ -238,10 +254,95 @@ final class AppModel {
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
         guard canChangeSigningMethod, signingSource != source else { return }
+        clearIdentityDocument()
         signingSource = source
         AppPreferencesStore.defaults.set(source.rawValue, forKey: "signingSource")
         lastError = nil
         phoneSigner.setWanted(usesPhone)
+    }
+
+    // MARK: - Identity document (local reader, current insertion only)
+
+    /// The same reader name can represent many different cards. A reinserted card starts over,
+    /// even if its signing certificate is identical to the one from the previous insertion.
+    private struct DocumentCard: Equatable {
+        let reader: String
+        let generation: Int
+        let certificateDER: Data
+
+        init?(_ card: CardSlot?) {
+            guard let card, card.problemText == nil, let der = card.certificate?.der, !der.isEmpty else { return nil }
+            reader = card.reader
+            generation = card.generation
+            certificateDER = der
+        }
+    }
+
+    private var documentCard: DocumentCard?
+    private var identityResult: IdentityDocument?
+    private var identityRead: Task<IdentityDocument, Error>?
+    @ObservationIgnored private var identitySessionEvents: AnyCancellable?
+    var readingIdentityDocument: Bool { identityRead != nil }
+
+    private func isCurrentDocumentCard(_ binding: DocumentCard) -> Bool {
+        !demoMode && !usesPhone && DocumentCard(selectedCard) == binding && cards.contains { DocumentCard($0) == binding }
+    }
+
+    private func discardStaleIdentityDocument() {
+        if let documentCard, !isCurrentDocumentCard(documentCard) { clearIdentityDocument() }
+    }
+
+    func identityDocument(for card: CardSlot) -> IdentityDocument? {
+        guard let documentCard, DocumentCard(card) == documentCard, isCurrentDocumentCard(documentCard) else { return nil }
+        return identityResult
+    }
+
+    func canReadIdentityDocument(for card: CardSlot) -> Bool {
+        guard let binding = DocumentCard(card), isCurrentDocumentCard(binding), status.canSign else { return false }
+        return canChangeSigningMethod && pinRequest == nil && !stampDecision.isPending && readingCount == 0
+    }
+
+    func readIdentityDocument(for card: CardSlot, documentNumber: String, birthDate: String, expiryDate: String) async throws {
+        try Task.checkCancellation()
+        guard let binding = DocumentCard(card), canReadIdentityDocument(for: card) else { throw CancellationError() }
+        identityResult = nil
+        documentCard = binding
+        let service = service
+        let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try service.readIdentityDocument(reader: binding.reader, expectedCertificateDER: binding.certificateDER,
+                                                     documentNumber: documentNumber, birthDate: birthDate, expiryDate: expiryDate)
+        }
+        identityRead = worker
+        readingCount += 1
+        defer {
+            identityRead = nil
+            readingCount -= 1
+            if identityResult == nil { documentCard = nil }
+        }
+        let result = await withTaskCancellationHandler {
+            await worker.result
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        guard !worker.isCancelled, documentCard == binding, isCurrentDocumentCard(binding) else { throw CancellationError() }
+        identityResult = try result.get()
+    }
+
+    func clearIdentityDocument() {
+        // Keep other card actions gated until the current transport has actually closed.
+        identityRead?.cancel()
+        documentCard = nil
+        identityResult = nil
+    }
+
+    private func observeIdentitySession() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        identitySessionEvents = Publishers.MergeMany([
+            workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
+            workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
+            workspace.publisher(for: NSWorkspace.willSleepNotification),
+            DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
+        ]).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.clearIdentityDocument() }
     }
     #endif
     /// The card that signs is with a paired phone. Everything that shows or names a card asks this, not only Sign:
@@ -266,6 +367,8 @@ final class AppModel {
     var canChangeSigningMethod: Bool {
         #if os(iOS)
         if browserNFC.busy || computerSignRequest != nil { return false }
+        #elseif os(macOS)
+        if readingIdentityDocument { return false }
         #endif
         return !signing && !obtainingPIN && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil
     }
@@ -429,6 +532,7 @@ final class AppModel {
     var light: StatusLight {
         #if os(macOS)
         if usesPhone { return phoneLight.light }
+        if readingIdentityDocument { return .busy }
         #endif
         if signing || pinRequest != nil || consentRequest != nil || bridgeStampRequest != nil { return .busy }
         if cards.contains(where: { $0.certificate != nil }) { return .ready }
@@ -634,6 +738,7 @@ final class AppModel {
             catch { gate.end(); throw error }
         }
         #if os(macOS)
+        observeIdentitySession()
         phoneSigner.setWanted(usesPhone)
         #else
         computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
@@ -721,6 +826,12 @@ final class AppModel {
 
     private var pendingReaderSnapshot: ReaderMonitor.Snapshot?
     private func apply(_ snapshot: ReaderMonitor.Snapshot) {
+        #if os(macOS)
+        // Signing freezes the card selector, but must not extend the life of a removed card's portrait.
+        if let documentCard, !snapshot.available || !snapshot.slots.contains(where: {
+            $0.name == documentCard.reader && $0.state == .card && $0.generation == documentCard.generation
+        }) { clearIdentityDocument() }
+        #endif
         if signing { pendingReaderSnapshot = snapshot; return }
         guard !demoMode else { return }
         guard snapshot.available else { status = .unavailable; return }
@@ -903,6 +1014,9 @@ final class AppModel {
 
     /// "Recitește cardul": forget what we know about the inserted cards and read them again.
     func rereadCards() {
+        #if os(macOS)
+        clearIdentityDocument()
+        #endif
         guard !demoMode, !signing else { return }
         for index in cards.indices {
             cards[index].certificate = nil
@@ -1063,7 +1177,7 @@ final class AppModel {
     func signAgentPDF(_ pdf: Data, name: String,
                       approve: (SigningService.CertificateSummary) async -> Bool,
                       stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
-        guard !demoMode, !signing, !batchRunner.isRunning, !obtainingPIN,
+        guard !demoMode, !signing, !readingIdentityDocument, !batchRunner.isRunning, !obtainingPIN,
               consentRequest == nil, bridgeStampRequest == nil else { throw AgentSigningError.busy }
         if usesPhone {
             return try await signAgentPDFWithPhone(pdf, name: name, approve: approve,
@@ -1243,6 +1357,9 @@ final class AppModel {
 
     private func obtainPIN(certID: String?, holder: String, allowRemember: Bool,
                            documentNames: [String] = []) async -> (pin: String, remember: Bool)? {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return nil }
+        #endif
         if lastPINCertificateID != certID { lastAttemptsLeft = nil }
         lastPINCertificateID = certID
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
@@ -1256,6 +1373,9 @@ final class AppModel {
     /// Remove all references to this identity while preserving the physical reader's current card.
     func forgetCard(certID: String) {
         guard canChangeSigningMethod else { return }
+        #if os(macOS)
+        if certID == certificate?.sha1Hex { clearIdentityDocument() }
+        #endif
         forgetPIN(certID: certID)
         knownCertificates.removeAll { $0.sha1Hex == certID }
         #if os(iOS)
@@ -1471,6 +1591,9 @@ final class AppModel {
 
     /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
     private func previewBridgePDF(_ request: BridgeRequest, data: Data) async -> PDFStampDecision {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return .cancel }
+        #endif
         guard browserStampsEnabled else { return .proceed(nil) }
         guard !demoMode, !signing, !stampDecision.isPending, pinRequest == nil, consentRequest == nil else { return .cancel }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1494,6 +1617,9 @@ final class AppModel {
     }
 
     private func authorize(_ request: BridgeRequest) async -> BridgeDecision {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return .deny }
+        #endif
         guard !demoMode, !signing, !obtainingPIN, consentRequest == nil else { return .deny }
         #if os(iOS)
         let nfcTarget = browserNFC.enabled && browserNFC.visible ? browserNFC.certificate : nil

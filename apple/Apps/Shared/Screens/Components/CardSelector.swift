@@ -27,6 +27,8 @@ struct CardSelector: View {
     @State private var selectionCommit: Task<Void, Never>?
     #if os(macOS)
     @State private var hoveringCard = false
+    @State private var documentCard: CardSlot?
+    @Environment(\.controlActiveState) private var activeState
     #endif
     private var cardWidth: CGFloat {
         #if os(macOS)
@@ -160,6 +162,10 @@ struct CardSelector: View {
         }
         #if os(iOS)
         .sheet(isPresented: $showGuide) { ConnectionGuideView() }
+        #elseif os(macOS)
+        .sheet(item: $documentCard) { card in
+            IdentityDocumentSheet(card: card)
+        }
         #endif
         .frame(maxWidth: selectorMaxWidth ?? .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -182,12 +188,15 @@ struct CardSelector: View {
     private func cardFace(_ card: CardSlot) -> some View {
         #if os(macOS)
         let wraps = size == .compact
+        let document = model.identityDocument(for: card)
+        let portrait = activeState == .inactive ? nil : document?.portrait
         #else
         let wraps = false
+        let portrait: Data? = nil
         #endif
         return IDCardFace(card: .init(card: card), busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
                           inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
-                          wrappingWidth: wraps ? cardWidth : nil)
+                          wrappingWidth: wraps ? cardWidth : nil, portrait: portrait)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(IdentityCardContent(card: card).accessibilityLabel)
@@ -195,6 +204,23 @@ struct CardSelector: View {
             .contextMenu {
                 Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
             }
+            #if os(macOS)
+            .overlay(alignment: .bottomTrailing) {
+                if !wraps, model.canReadIdentityDocument(for: card) || document != nil {
+                    let title = L10n.text(document == nil ? .identity_title : .identity_details)
+                    Button { documentCard = card } label: {
+                        Image(systemName: "info.circle.fill")
+                            .font(.system(size: cardWidth * 0.055, weight: .medium))
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.brand)
+                            .frame(width: 34, height: 34).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).disabled(model.currentStep != nil)
+                    .accessibilityLabel(title).help(title).accessibilityIdentifier("card.identity")
+                    .padding(.trailing, max(0, cardWidth * 0.075 - 17))
+                    .padding(.bottom, max(0, cardHeight * 0.105 - 17))
+                }
+            }
+            #endif
     }
 
     #if os(macOS)

@@ -26,6 +26,39 @@ public final class SigningService: @unchecked Sendable {
         public let surname: String
         public let givenNames: String
 
+        /// The holder identifier in the subject, distinct from the certificate serial number.
+        /// Never infer it from a rendered name (a comma in a CN can resemble another attribute).
+        public var subjectSerialNumber: String? { Self.subjectSerialNumber(in: der) }
+
+        fileprivate static func subjectSerialNumber(in der: Data) -> String? {
+            guard let name = try? CertFields(der).subjectDER,
+                  let root = try? DER.element(name, at: 0) else { return nil }
+            // X509Name is a display decoder. Validate every nested range before decoding so it
+            // cannot return a partial name that hides a second serialNumber.
+            var offset = root.content.lowerBound
+            while offset < root.content.upperBound {
+                guard let set = try? DER.element(name, at: offset), set.tag == 0x31,
+                      !set.content.isEmpty, set.range.upperBound <= root.content.upperBound else { return nil }
+                var pos = set.content.lowerBound
+                while pos < set.content.upperBound {
+                    guard let pair = try? DER.element(name, at: pos), pair.tag == 0x30,
+                          pair.range.upperBound <= set.content.upperBound,
+                          let oid = try? DER.element(name, at: pair.content.lowerBound), oid.tag == 0x06,
+                          !oid.content.isEmpty, oid.range.upperBound < pair.content.upperBound,
+                          let value = try? DER.element(name, at: oid.range.upperBound),
+                          value.range.upperBound == pair.content.upperBound else { return nil }
+                    if name[oid.content].elementsEqual([0x55, 4, 5]),
+                       ![0x0C, 0x13, 0x16, 0x1E, 0x1C].contains(value.tag) { return nil }
+                    pos = pair.range.upperBound
+                }
+                offset = set.range.upperBound
+            }
+            let values = X509Name.attributes(name).filter { $0.type == "serialNumber" }
+            guard values.count == 1, let value = values.first?.value, !value.isEmpty,
+                  value.utf8.allSatisfy({ (32...126).contains($0) }) else { return nil }
+            return value
+        }
+
         public init(der: Data) {
             self.der = der
             holder = Validator.subjectCN(der) ?? "—"
@@ -137,6 +170,82 @@ public final class SigningService: @unchecked Sendable {
         let transport = try transportFactory(reader)
         defer { transport.disconnect() }
         return "reader " + DiagnosticLog.readerCode(transport.readerName) + "\n" + DeviceProbe.run(transport: transport)
+    }
+
+    /// Read the portrait and details for the selected certificate. One connection, one BAC attempt,
+    /// no signing-channel authentication or PIN. As with signing, call away from the main thread.
+    public func readIdentityDocument(reader: String, expectedCertificateDER: Data, documentNumber: String,
+                                     birthDate: String, expiryDate: String) throws -> IdentityDocument {
+        typealias Failure = TravelDocumentReader.Failure
+        try Task.checkCancellation()
+        guard !reader.isEmpty, !expectedCertificateDER.isEmpty,
+              TravelDocumentReader.validInput(documentNumber: documentNumber, birthDate: birthDate,
+                                               expiryDate: expiryDate) else { throw Failure.invalidInput }
+        cardLock.lock()
+        defer { cardLock.unlock() }
+        try Task.checkCancellation()
+        do {
+            let transport = try transportFactory(reader)
+            try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
+            defer { transport.disconnect() }
+            try Task.checkCancellation()
+            guard transport.readerName == reader else { throw Failure.wrongCard }
+
+            // Discard stale secure messaging on PC/SC, then read the public EF0001 on this same
+            // handle. A cached certificate cannot tell us if the card in the reader changed.
+            let resettable = transport as? TravelDocumentResetting
+            try resettable?.reset()
+            let connection = IdentityConnection(transport)
+            let aid = CosmoXCard.iasAID
+            let select = Data([0, 0xA4, 4, 0, UInt8(aid.count)]) + aid + Data([0])
+            guard try connection.transmit(select).suffix(2) == Data([0x90, 0]) else {
+                throw Failure.applicationUnavailable
+            }
+            let certificate = try ContactlessCertificateReader.read(using: connection)
+            guard certificate == expectedCertificateDER else { throw Failure.wrongCard }
+
+            try Task.checkCancellation()
+            try resettable?.reset()
+            let document = try TravelDocumentReader.read(transport: connection, documentNumber: documentNumber,
+                                                         birthDate: birthDate, expiryDate: expiryDate)
+            try Task.checkCancellation()
+            try Self.checkIdentityHolder(issuingState: document.issuingState, personalNumber: document.personalNumber,
+                                         certificate: certificate)
+            return document
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as Failure {
+            throw error
+        } catch is UnsupportedTokenError {
+            throw Failure.wrongCard
+        } catch {
+            try Task.checkCancellation()
+            throw Failure.connectionLost
+        }
+    }
+
+    // Check the issuing state recorded in DG1. This is a consistency check,
+    // independent of whether the document signer chains to a trusted country certificate.
+    static func checkIdentityHolder(issuingState: String, personalNumber: String?, certificate: Data) throws {
+        guard issuingState == "MDA" else { throw TravelDocumentReader.Failure.invalidDocument }
+        if let personalNumber, CertificateSummary.subjectSerialNumber(in: certificate) != personalNumber {
+            throw TravelDocumentReader.Failure.wrongCard
+        }
+    }
+
+    /// Borrow one transport for both applications. Check cancellation between every certificate
+    /// fragment as well as the protected reads, even if the caller cancels during a transfer.
+    private final class IdentityConnection: CardTransport {
+        private let transport: CardTransport
+        init(_ transport: CardTransport) { self.transport = transport }
+        var readerName: String { transport.readerName }
+        func transmit(_ apdu: Data) throws -> Data {
+            try Task.checkCancellation()
+            let response = try transport.transmit(apdu)
+            try Task.checkCancellation()
+            return response
+        }
+        func disconnect() {} // The service owns the connection.
     }
 
     /// Certificate without a PIN (reader monitor greets the holder by name).

@@ -14,7 +14,11 @@ let package = Package(
                 exclude: ["CoreCertificateReader.swift", "CoreDocumentSigner.swift", "DocumentWorkflows.swift"],
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
                           "DocumentStamps.swift"]),
-        .testTarget(name: "VerificationPoliciesTests", dependencies: ["VerificationPolicies"], path: "Tests/VerificationPoliciesTests"),
+        .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
+                path: "Apps/macOS/Services", sources: ["IdentityDocumentScan.swift"]),
+        .testTarget(name: "VerificationPoliciesTests", dependencies: [
+            "VerificationPolicies", .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
+        ], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
                 exclude: ["SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
                 sources: ["BrowserNavigationPolicy.swift", "SavedCardIdentityStore.swift", "NFCSigningIdentity.swift", "NFCBatchPlan.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift", "BrowserLocaleScript.swift"]),

@@ -29,6 +29,10 @@ extern int32_t c_scard_reader_atr(void *ctx, const char *reader, uint8_t *atr, u
 /// 1 when the PC/SC stack is usable on this platform build.
 extern int32_t c_scard_available(void);
 
+// ICAO 9303 BAC only. Fixed zero IV, input already padded to a multiple of 8. Returns zero on success.
+extern int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
+                              const uint8_t *input, size_t length, uint8_t *output);
+
 // ---- AES-256 (CommonCrypto on Apple, OpenSSL libcrypto on Linux or with MOLDSIGN_OPENSSL) ----
 extern int32_t c_aes256_ecb_encrypt(const uint8_t *key, uint32_t key_len, const uint8_t *in, uint8_t *out);
 extern int32_t c_aes256_cbc_encrypt(const uint8_t *key, uint32_t key_len, const uint8_t *iv, const uint8_t *in, uint32_t in_len, uint8_t *out, uint32_t *out_len);

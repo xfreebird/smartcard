@@ -717,6 +717,52 @@ enum L10n {
         case diag_probe_share
         case diag_probe_save
         case diag_copy
+        case identity_title
+        case identity_details
+        case identity_introduction
+        case identity_back
+        case identity_choose
+        case identity_manual
+        case identity_private
+        case identity_front
+        case identity_review
+        case identity_example
+        case identity_number
+        case identity_birth
+        case identity_expiry
+        case identity_date_hint
+        case identity_read
+        case identity_reading
+        case identity_scanning
+        case identity_scan_failed
+        case identity_mismatch
+        case identity_invalid
+        case identity_failed
+        case identity_auth_failed
+        case identity_unavailable
+        case identity_integrity
+        case identity_clear
+        case identity_chip
+        case identity_name
+        case identity_personal
+        case identity_nationality
+        case identity_state
+        case identity_sex
+        case identity_place
+        case identity_address
+        case identity_certificate
+        case identity_number_hint
+        case identity_birth_hint
+        case identity_expiry_hint
+        case identity_camera
+        case identity_capture
+        case identity_position
+        case identity_camera_denied
+        case identity_camera_failed
+        case identity_camera_settings
+        case identity_camera_select
+        case identity_reinsert
+        case identity_camera_intro
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

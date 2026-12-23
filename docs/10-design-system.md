@@ -126,9 +126,16 @@ Supersedes the card face in §0.2 and the tray colors in §0.1.
 
 **Card face (UX-09).** The card is drawn as a stylized illustration of the Moldovan identity card (2025 design):
 light pastel paper with guilloche lines, bilingual headings, a portrait frame and labelled fields. It is an
-illustration of the user's own card: **no photo, no state coat of arms, no document number, no MRZ, no IDNP**.
-It shows only data from the signing certificate. Fixed colors in light and dark mode (it depicts a physical object,
-like a Wallet pass), with a hairline border and a shadow so it reads on dark backgrounds.
+illustration with fixed colors, a hairline border and a shadow. The face uses the signing certificate for the name,
+issuer and validity. It omits the state coat of arms, document number, MRZ and IDNP.
+
+On macOS, the large card on Sign and Card provides an ⓘ button for a local reader. The optional sheet illustrates
+the three lines at the bottom of the back for photo import or a single camera capture. The user may temporarily remove the card during setup. Reading resumes only after the same certificate returns to that reader. The manual form numbers the document number, birth date
+and expiry date on a schematic of the front. Each marker focuses its matching field. Only the explicit Read card
+action accesses the travel document. A successful read replaces the silhouette with the chip portrait, including
+in the menu bar. The ⓘ button then shows the available details, including the document expiry, and a clear action.
+The document stays in memory for that insertion and certificate. A card change, removal, screen lock or sleep clears it.
+Signing, phone pairing, PIN storage and the browser connection do not consume these details.
 
 Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin top-left):
 

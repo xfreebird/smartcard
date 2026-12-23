@@ -1,1 +1,2 @@
 "NSBluetoothAlwaysUsageDescription" = "Conectează telefonul tău, ca să semnezi aici cu cardul aflat la el.";
+"NSCameraUsageDescription" = "eSemnBun folosește camera pentru a citi cele trei rânduri de pe spatele cardului de identitate. Imaginea este prelucrată pe acest Mac și nu este salvată.";

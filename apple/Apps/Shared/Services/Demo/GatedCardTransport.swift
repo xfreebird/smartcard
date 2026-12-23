@@ -20,3 +20,12 @@ final class GatedCardTransport: CardTransport {
     }
     deinit { disconnect() }
 }
+
+#if os(macOS)
+extension GatedCardTransport: TravelDocumentResetting {
+    func reset() throws {
+        guard connected else { throw CardError.noCard }
+        try (base as? TravelDocumentResetting)?.reset()
+    }
+}
+#endif

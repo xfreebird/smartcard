@@ -100,6 +100,10 @@
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Conectează telefonul tău, ca să semnezi aici cu cardul aflat la el.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>eSemnBun folosește camera pentru a citi cele trei rânduri de pe spatele cardului de identitate. Imaginea este prelucrată pe acest Mac și nu este salvată.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<key>NSUserActivityTypes</key>

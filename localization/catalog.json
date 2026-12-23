@@ -22343,6 +22343,420 @@
         "en": "Copy",
         "ru": "Копировать"
       }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_title",
+      "translations": {
+        "ro": "Fotografia și datele de pe card",
+        "en": "Card photo and details",
+        "ru": "Фото и данные с карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_details",
+      "translations": {
+        "ro": "Datele documentului",
+        "en": "Document details",
+        "ru": "Данные документа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_introduction",
+      "translations": {
+        "ro": "Pentru a citi fotografia de pe cip, acest Mac are nevoie de trei date tipărite pe card. Nu ai nevoie de PIN-ul de semnare.",
+        "en": "This Mac needs three details printed on your card to read the portrait from its chip. No signing PIN is needed.",
+        "ru": "Для чтения фото с чипа на этом Mac нужны данные из трёх полей на карте. PIN-код для подписи не нужен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_back",
+      "translations": {
+        "ro": "Alege o fotografie cu partea din spate a cardului. Asigură-te că se văd toate cele trei rânduri de jos.",
+        "en": "Use your camera or choose a photo of the back of your card. Include all three lines at the bottom.",
+        "ru": "Выберите фото обратной стороны карты. Убедитесь, что видны все три строки внизу."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_choose",
+      "translations": {
+        "ro": "Alege fotografia…",
+        "en": "Choose photo…",
+        "ru": "Выбрать фото…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_manual",
+      "translations": {
+        "ro": "Introdu datele manual",
+        "en": "Enter details manually",
+        "ru": "Ввести данные вручную"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_private",
+      "translations": {
+        "ro": "Totul rămâne pe acest Mac. Scoate cardul din cititor pentru a șterge fotografia și datele.",
+        "en": "The photo and details stay on this Mac. Removing the card clears them after the read.",
+        "ru": "Все данные остаются на этом Mac. Извлеките карту, чтобы очистить фото и данные."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_front",
+      "translations": {
+        "ro": "Folosește fața cardului. Alege o zonă evidențiată pentru a completa câmpul respectiv.",
+        "en": "Find these three details on the front of your card. Click a number to go to its field.",
+        "ru": "Посмотрите на лицевую сторону карты. Выберите выделенную область, чтобы заполнить это поле."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_review",
+      "translations": {
+        "ro": "Compară datele cu cele de pe fața cardului, apoi lasă cardul în cititor.",
+        "en": "Check these details against the front of your card, then leave the card in the reader.",
+        "ru": "Сверьте данные с теми, что на лицевой стороне карты и оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_example",
+      "translations": {
+        "ro": "Exemplu · Fața cardului",
+        "en": "Example · Front of card",
+        "ru": "Пример · Лицевая сторона карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_number",
+      "translations": {
+        "ro": "Numărul documentului",
+        "en": "Document number",
+        "ru": "Номер документа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_birth",
+      "translations": {
+        "ro": "Data nașterii",
+        "en": "Date of birth",
+        "ru": "Дата рождения"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_expiry",
+      "translations": {
+        "ro": "Data expirării documentului",
+        "en": "Document expiry",
+        "ru": "Дата окончания срока действия"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_date_hint",
+      "translations": {
+        "ro": "ZZ.LL.AAAA",
+        "en": "DD.MM.YYYY",
+        "ru": "ДД.ММ.ГГГГ"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_read",
+      "translations": {
+        "ro": "Citește cardul",
+        "en": "Read card",
+        "ru": "Считать карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_reading",
+      "translations": {
+        "ro": "Se citește cipul. Lasă cardul în cititor.",
+        "en": "Reading the chip. Keep the card in the reader.",
+        "ru": "Идёт чтение чипа. Оставьте карту в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_scanning",
+      "translations": {
+        "ro": "Se citește fotografia pe acest Mac…",
+        "en": "Reading the image on this Mac… The first scan may take a minute or two.",
+        "ru": "Распознавание фото на этом Mac…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_scan_failed",
+      "translations": {
+        "ro": "Nu s-au putut citi cele trei rânduri. Alege o fotografie mai clară sau introdu datele manual.",
+        "en": "We couldn’t read all three lines. Try again with better lighting, or enter the details manually.",
+        "ru": "Не удалось прочитать три строки. Выберите более чёткое фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_mismatch",
+      "translations": {
+        "ro": "Fotografia nu corespunde cardului selectat. Alege o fotografie a cardului din cititor.",
+        "en": "This photo doesn’t match the selected card. Choose a photo of the card in the reader.",
+        "ru": "Фото не соответствует выбранной карте. Выберите фото карты в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_invalid",
+      "translations": {
+        "ro": "Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.",
+        "en": "Check the document number and enter each date as day, month and year.",
+        "ru": "Проверьте номер документа и укажите обе даты в порядке «день, месяц, год»."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_failed",
+      "translations": {
+        "ro": "Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.",
+        "en": "The chip couldn’t be read. Check that the card is inserted and the reader is connected.",
+        "ru": "Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_auth_failed",
+      "translations": {
+        "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
+        "en": "The card didn’t accept those details. Check the number and both dates on the card before starting again.",
+        "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_unavailable",
+      "translations": {
+        "ro": "Cititorul nu poate citi fotografia de pe acest card.",
+        "en": "This reader can’t read the photo from this card.",
+        "ru": "Этот считыватель не может прочитать фото с этой карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_integrity",
+      "translations": {
+        "ro": "Nu s-au putut verifica datele de pe cip. Fotografia și datele sunt ascunse.",
+        "en": "The chip data couldn’t be verified. The photo and details are hidden.",
+        "ru": "Не удалось проверить данные чипа. Фото и данные скрыты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_clear",
+      "translations": {
+        "ro": "Șterge fotografia și datele",
+        "en": "Clear photo and details",
+        "ru": "Очистить фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_chip",
+      "translations": {
+        "ro": "Citite de pe cip",
+        "en": "Read from the chip",
+        "ru": "Считано с чипа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_name",
+      "translations": {
+        "ro": "Numele complet",
+        "en": "Full name",
+        "ru": "Полное имя"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_personal",
+      "translations": {
+        "ro": "Codul personal (IDNP)",
+        "en": "Personal number (IDNP)",
+        "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nationality",
+      "translations": {
+        "ro": "Cetățenia",
+        "en": "Nationality",
+        "ru": "Гражданство"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_state",
+      "translations": {
+        "ro": "Țara emitentă",
+        "en": "Issuing country",
+        "ru": "Страна выдачи"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_sex",
+      "translations": {
+        "ro": "Sexul",
+        "en": "Sex",
+        "ru": "Пол"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_place",
+      "translations": {
+        "ro": "Locul nașterii",
+        "en": "Place of birth",
+        "ru": "Место рождения"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_address",
+      "translations": {
+        "ro": "Domiciliul",
+        "en": "Address",
+        "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_certificate",
+      "translations": {
+        "ro": "Data de pe cardul afișat pe ecranul principal se referă la certificatul de semnare.",
+        "en": "The date on the main card is for the signing certificate.",
+        "ru": "На главном экране указана дата окончания срока действия сертификата подписи."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_number_hint",
+      "translations": {
+        "ro": "Sub cetățenie. Include și litera.",
+        "en": "Below nationality. Include the letter.",
+        "ru": "Под полем «Гражданство». Укажите и букву."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_birth_hint",
+      "translations": {
+        "ro": "În dreapta, lângă cetățenie.",
+        "en": "On the right, next to nationality.",
+        "ru": "Справа от поля «Гражданство»."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_expiry_hint",
+      "translations": {
+        "ro": "Sub numărul documentului.",
+        "en": "Below the document number.",
+        "ru": "Под номером документа."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera",
+      "translations": {
+        "ro": "Folosește camera",
+        "en": "Use camera",
+        "ru": "Использовать камеру"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_capture",
+      "translations": {
+        "ro": "Fotografiază",
+        "en": "Capture",
+        "ru": "Сделать снимок"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_position",
+      "translations": {
+        "ro": "Arată partea din spate a cardului. Încadrează cele trei rânduri de jos în zona marcată.",
+        "en": "Show the back of your card. Keep the three lines at the bottom inside the guide.",
+        "ru": "Покажите обратную сторону карты. Расположите три нижние строки внутри рамки."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera_denied",
+      "translations": {
+        "ro": "Permite accesul la cameră pentru eSemnBun în Configurări sistem sau alege o fotografie ori introdu datele manual.",
+        "en": "Allow camera access for eSemnBun in System Settings, or use a photo or manual entry.",
+        "ru": "Разрешите eSemnBun доступ к камере в Системных настройках, выберите фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera_failed",
+      "translations": {
+        "ro": "Camera nu este disponibilă. Alege o fotografie sau introdu datele manual.",
+        "en": "The camera is unavailable. Choose a photo or enter the details manually.",
+        "ru": "Камера недоступна. Выберите фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera_settings",
+      "translations": {
+        "ro": "Deschide configurările camerei",
+        "en": "Open Camera Settings",
+        "ru": "Открыть настройки камеры"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera_select",
+      "translations": {
+        "ro": "Cameră",
+        "en": "Camera",
+        "ru": "Камера"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_reinsert",
+      "translations": {
+        "ro": "Pune același card înapoi în cititor pentru a continua.",
+        "en": "Put the same card back in the reader to continue.",
+        "ru": "Чтобы продолжить, снова вставьте ту же карту в считыватель."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_camera_intro",
+      "translations": {
+        "ro": "Poți scoate cardul pentru a arăta partea din spate, apoi îl poți pune înapoi în cititor.",
+        "en": "You can remove the card from the reader while you take the photo.",
+        "ru": "Можно вынуть карту, показать её обратную сторону, а затем снова вставить в считыватель."
+      }
     }
   ],
   "storeMetadata": {

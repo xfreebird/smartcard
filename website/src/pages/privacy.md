@@ -23,6 +23,15 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 
 - The certificate on your ID card (your name, certificate number, issuer, validity): read from the card to show which
   card is selected and to create signatures. The app reads the certificate through a reader or NFC on supported mobile devices. NFC signing does not read a card photograph, fingerprints or passport travel records. The app does not send the certificate to the developer.
+- On macOS only, you can use a contact reader to view your ID card photo and details. This is separate from signing
+  and does not use your signing PIN. You can type the document number, your date of birth and the document’s
+  expiry date. You can also choose a photo of the back of the card or take one with a camera connected to your Mac.
+  Apple’s Vision framework reads these fields and your personal identification number (IDNP) from the image
+  on your Mac. The app compares the IDNP with the one in the card’s certificate. The portrait from the chip
+  appears on the card in the app. Select ⓘ to see details such as your name, nationality, IDNP, place of birth
+  and address, where available. The app processes the image and details locally without saving or uploading them.
+  The browser connection has no access to them. The preview stays in memory until you clear it, change cards or
+  quit the app. If you chose an existing image file, it stays in place.
 - Your PIN: sent only to your ID card, over the card's encrypted channel, to unlock the signing key. If you choose
   "remember PIN", it is kept in your operating system's secure credential store (Apple Keychain, Android Keystore,
   Windows credential storage or GNOME Keyring), using platform-specific protection where supported and tied to that card. Saved-PIN use may ask for device authentication or confirmation; behavior differs across platforms. If you save a PIN, the app also keeps certificate details on your device so it can recognize that card later. The saved PIN belongs to the card and works over NFC or a reader on supported devices. Delete it in Settings under Saved PINs.
@@ -39,8 +48,8 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 - Settings: stored only on your device.
 - Embedded-browser data: website cookies, caches, local site storage and session navigation are managed by the platform WebView. They may retain website login state. The browser offers controls to clear cache, cookies/site data and history separately; clearing cookies can sign you out. Downloaded files and separately saved documents are not removed by clearing browser data.
 
-Biometric checks (Face ID, Touch ID, Windows Hello) are performed by your operating system; the app never receives
-biometric data.
+Your operating system performs Face ID, Touch ID and Windows Hello checks. The app does not receive the biometric
+data used for these checks.
 
 
 INFORMATION SENT OVER THE NETWORK
@@ -68,7 +77,7 @@ WHAT WE DO NOT DO
 - We do not sell personal information or use advertising identifiers.
 - We do not record screens, document interactions or PIN entry.
   Your operating system may separately send crash reports to Apple, Google or Microsoft under its own policies.
-- The app does not scan your contacts, photos or location in the background or request microphone access. The camera is used only on Android, and only when you choose to scan a computer's connection code inside the app: frames are examined on the device for that code and are not saved or sent. A file you explicitly select for import, sharing or website upload is processed for that operation.
+- The app does not scan your contacts, photos or location in the background or request microphone access. The app uses the camera only at your request. It processes camera images in memory without saving or uploading them. A file you explicitly select for import, sharing or website upload is processed for that operation.
 
 
 PERMISSIONS
@@ -78,7 +87,10 @@ PERMISSIONS
 - Network: for timestamping, certificate-status checks, websites opened in the embedded browser and the optional loopback browser connection. Website requests reveal ordinary connection data such as IP address to the receiving service. Uploads, login assertions and downloads are processed by the selected service under its own policy.
 - Notifications (Android): to show the status of the browser connection.
 - Bluetooth ("Nearby devices" on Android): only for signing on a computer with the card on a connected phone. A phone can be reached only by computers you connected, and only while eSemnBun is open on its screen. A computer looks for your phone only while Phone is chosen for signing or a phone is being connected. Bluetooth is not used to determine location or to find other devices.
-- Camera (Android): only when you choose to scan a computer's connection code in the app. On iPhone and iPad the system Camera opens the code; eSemnBun does not request camera access there.
+- Camera access is optional. On macOS, the app asks for access when you choose “Use camera” to read the three
+  lines on the back of your ID card. You can choose a photo or enter the details manually without granting access.
+  On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
+  Camera opens the code. eSemnBun does not request camera access there.
 - Face ID / Touch ID / Windows Hello: only if you choose to remember your PIN, to unlock it.
 
 
