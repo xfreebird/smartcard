@@ -74,7 +74,8 @@ private func scanIdentity(parent: Widget, source: String?, completion: @escaping
     }
     adw_alert_dialog_add_response(dialog.cast(), "cancel", L10n.text(.ui_cancel))
     var active = true
-    onSignal(dialog, "response") { active = false }
+    // AdwAlertDialog passes the response ID before the callback's user data.
+    onSignal(dialog, "response") { _ in active = false }
     onSignal(dialog, "closed") { active = false }
     adw_dialog_present(dialog, parent)
 

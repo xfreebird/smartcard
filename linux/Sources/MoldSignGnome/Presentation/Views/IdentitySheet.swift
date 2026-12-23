@@ -248,7 +248,14 @@ final class IdentitySheet {
                 guard let self, available.indices.contains(index) else { return }
                 self.form = ["", "", ""]
                 self.slotKey = available[index].key
-                self.renderForm()
+                // Reject edits from the old reader immediately, but keep the row
+                // alive until AdwComboRow finishes notifying selected-item.
+                self.fieldGeneration += 1
+                self.previous = nil
+                onMain { [weak self] in
+                    guard let self, self.current, self.reading, !self.phone else { return }
+                    self.renderForm()
+                }
             }
             let list = boxedList()
             gtk_list_box_append(list.opaque, row)
