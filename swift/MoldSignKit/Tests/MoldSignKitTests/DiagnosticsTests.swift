@@ -123,6 +123,18 @@ final class DiagnosticsTests: XCTestCase {
         }
     }
 
+    func testSummaryRecordsFinalSelectStatusAndContinuationLimit() {
+        let select = "00A404000CA000000063504B43532D313500"
+        let getResponse = "00C0000001"
+        for (response, result, rounds) in [("6982", "complete", 1), ("6101", "incomplete", 8)] {
+            let device = ScriptedDevice(["answers": [select: "6101", getResponse: response]])
+            let report = DeviceProbe.run(transport: device)
+            XCTAssertTrue(report.contains("applications pkcs15:\(response),piv:6A82,"))
+            XCTAssertTrue(report.contains("result \(result)\n# end"))
+            XCTAssertEqual(device.commands.filter { $0 == Data(hex: getResponse) }.count, rounds)
+        }
+    }
+
     /// Nothing invented for the vectors survives the mask: not a name, not a label, not a long value.
     func testNoTextOfTheDeviceReachesTheReport() throws {
         let vectors = try vectors()

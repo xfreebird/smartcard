@@ -69,12 +69,14 @@ public static class DeviceProbe
         ArgumentNullException.ThrowIfNull(transport);
         var session = new Session(transport);
         var atr = transport.Atr is { Length: > 0 } bytes ? bytes : null;
+        var family = TokenRecognizer.Family(atr);
         session.Lines.Add("eSemnBun device probe " + Version.ToString(CultureInfo.InvariantCulture));
         session.Lines.Add("atr " + (atr is null ? "-" : Hex.Encode(atr)));
-        session.Lines.Add("family " + (TokenRecognizer.Family(atr) is { } family ? family.Id() : "-"));
+        session.Lines.Add("family " + (family?.Id() ?? "-"));
         session.ReadDataObjects();
         session.ReadFileSystem();
         session.SelectApplications();
+        session.Summarize(atr, family);
         session.Lines.Add("# end");
         session.Lines.Add("commands " + session.Sent.ToString(CultureInfo.InvariantCulture));
         session.Lines.Add("power-cycle " + (transport.PowerCycle() ? "yes" : "no"));
@@ -87,30 +89,49 @@ public static class DeviceProbe
     {
         public List<string> Lines { get; } = [];
         public int Sent { get; private set; }
-        private bool _stopped;
+        private readonly List<string> _applications = [];
+        private string? _stopReason;
+        private bool Stopped => _stopReason is not null;
+        private bool _incomplete;
+
+        // Summarize only previously observed statuses, never response data or reader-supplied names.
+        public void Summarize(byte[]? atr, TokenFamily? family)
+        {
+            var match = atr is null ? "unavailable" : "unknown";
+            if (family is not null && atr is not null)
+            {
+                var pattern = TokenRecognizer.Patterns.First(p => p.Family == family && p.Pattern.Matches(atr)).Pattern;
+                match = pattern.Mask.ContainsAnyExcept((byte)0xFF) ? "masked" : "exact";
+            }
+            Lines.Add("# summary");
+            Lines.Add("atr-match " + match);
+            Lines.Add("token-signing " + (family is null ? "not-tested" : "unsupported"));
+            Lines.Add("applications " + (_applications.Count == 0 ? "-" : string.Join(",", _applications)));
+            Lines.Add("result " + (_stopReason ?? (_incomplete ? "incomplete" : "complete")));
+        }
 
         /// <summary>One command and its answer. null when the probe has stopped.</summary>
         private Answer? Exchange(byte[] apdu)
         {
-            if (_stopped) return null;
-            if (!Allows(apdu)) return Stop("! refused");
-            if (Sent >= CommandLimit) return Stop("! limit");
+            if (Stopped) return null;
+            if (!Allows(apdu)) return Stop("refused");
+            if (Sent >= CommandLimit) return Stop("limit");
             Sent++;
             Lines.Add("> " + Hex.Encode(apdu));
             byte[]? answer;
             try { answer = transport.Transmit(apdu); }
             catch (Exception e) when (e is CardException or IOException or InvalidOperationException) { answer = null; }
-            if (answer is null || answer.Length < 2) return Stop("! no answer");
+            if (answer is null || answer.Length < 2) return Stop("no-answer");
             var status = answer[^2] << 8 | answer[^1];
             var data = answer[..^2];
             Lines.Add("< " + DiagnosticLog.StatusHex(status) + " [" + data.Length.ToString(CultureInfo.InvariantCulture) + "]");
             return new Answer(data, status);
         }
 
-        private Answer? Stop(string line)
+        private Answer? Stop(string reason)
         {
-            Lines.Add(line);
-            _stopped = true;
+            Lines.Add("! " + reason.Replace('-', ' '));
+            _stopReason = reason;
             return null;
         }
 
@@ -130,6 +151,7 @@ public static class DeviceProbe
                 answer = new Answer([.. answer.Data, .. more.Data], more.Status);
                 rounds++;
             }
+            if (answer.Status >> 8 == 0x61) _incomplete = true;
             return answer;
         }
 
@@ -184,14 +206,14 @@ public static class DeviceProbe
             byte[] master = [0x3F, 0x00], directory = [0x50, 0x15];
             if (!Select(master)) return;
             if (Select([0x2F, 0x00])) Read();
-            if (_stopped || !Select(master) || !Select(directory)) return;
+            if (Stopped || !Select(master) || !Select(directory)) return;
             IReadOnlyList<byte[]> paths = [];
             if (Select([0x50, 0x31])) paths = Paths(Read());
-            if (!_stopped && Select(master) && Select(directory) && Select([0x50, 0x32])) Read();
+            if (!Stopped && Select(master) && Select(directory) && Select([0x50, 0x32])) Read();
             var seen = new HashSet<string> { "3F0050155031", "3F0050155032" };
             foreach (var path in paths.Take(12))
             {
-                if (_stopped) break;
+                if (Stopped) break;
                 byte[] absolute = path.Length >= 2 && path[0] == 0x3F && path[1] == 0x00 ? path : [.. master, .. directory, .. path];
                 if (absolute.Length is < 4 or > 10 || !seen.Add(Hex.Encode(absolute))) continue;
                 var reached = true;
@@ -204,10 +226,11 @@ public static class DeviceProbe
         public void SelectApplications()
         {
             Lines.Add("# applications");
-            foreach (var (_, aid) in Applications)
+            foreach (var (id, aid) in Applications)
             {
                 var name = Hex.Decode(aid);
                 if (Command([0x00, 0xA4, 0x04, 0x00, (byte)name.Length, .. name, 0x00]) is not { } answer) return;
+                _applications.Add(id + ":" + DiagnosticLog.StatusHex(answer.Status));
                 if (answer.Data.Length > 0) Lines.Add("= " + Mask(answer.Data, Mode.Control));
             }
         }

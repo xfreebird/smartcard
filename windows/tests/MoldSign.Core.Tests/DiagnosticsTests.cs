@@ -130,6 +130,55 @@ public class DiagnosticsTests
         }
     }
 
+    [Theory]
+    [InlineData("", "unavailable", "not-tested")]
+    [InlineData("3B00", "unknown", "not-tested")]
+    [InlineData("3BD5180081313A7D8073C8211030", "exact", "unsupported")]
+    [InlineData("3B9F958131FE9F006646530501001171DF00000000005A", "masked", "unsupported")]
+    public void Atr_summary_never_requires_an_extra_command(string atr, string match, string signing)
+    {
+        using var script = JsonDocument.Parse($$"""
+            { "atr": "{{atr}}", "answers": { "00CA018600": "" } }
+            """);
+        using var device = new ScriptedDevice(script.RootElement);
+        var report = DeviceProbe.Run(device);
+        Assert.Single(device.Commands);
+        Assert.Equal(1, device.PowerCycles);
+        Assert.EndsWith($"# summary\natr-match {match}\ntoken-signing {signing}\napplications -\nresult no-answer\n" +
+            "# end\ncommands 1\npower-cycle no\n", report);
+    }
+
+    [Fact]
+    public void Application_summary_uses_final_status_and_stops_at_the_first_missing_response()
+    {
+        using var script = JsonDocument.Parse("""
+            { "answers": {
+                "00CA018600": "6110", "00C0000010": "6110",
+                "00A404000CA000000063504B43532D313500": "6101", "00C0000001": "69AF",
+                "00A404000BA00000030800001000010000": "9000",
+                "00A4040006D2760001240100": ""
+            } }
+            """);
+        using var device = new ScriptedDevice(script.RootElement);
+        var report = DeviceProbe.Run(device);
+        // The later stop takes precedence over the earlier exhausted continuation.
+        Assert.EndsWith("applications pkcs15:69AF,piv:9000\nresult no-answer\n# end\ncommands 19\npower-cycle no\n", report);
+        Assert.Equal(19, device.Commands.Count);
+        Assert.All(device.Commands, command => Assert.True(DeviceProbe.Allows(command)));
+    }
+
+    [Fact]
+    public void Continuation_ceiling_marks_the_report_incomplete_even_if_later_commands_finish()
+    {
+        using var script = JsonDocument.Parse("""
+            { "answers": { "00CA018600": "6110", "00C0000010": "6110" } }
+            """);
+        using var device = new ScriptedDevice(script.RootElement);
+        var report = DeviceProbe.Run(device);
+        Assert.Equal(8, device.Commands.Count(command => command[1] == 0xC0));
+        Assert.EndsWith("result incomplete\n# end\ncommands 26\npower-cycle no\n", report);
+    }
+
     /// <summary>Nothing invented for the vectors survives the mask: not a name, not a label, not a long value.</summary>
     [Fact]
     public void No_text_of_the_device_reaches_the_report()

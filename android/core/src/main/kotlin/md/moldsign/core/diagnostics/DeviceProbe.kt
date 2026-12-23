@@ -60,12 +60,24 @@ object DeviceProbe {
     fun run(transport: ApduTransport): String {
         val session = Session(transport)
         val atr = transport.answerToReset()?.takeIf { it.isNotEmpty() }
+        val token = atr?.let { bytes -> TokenRecognizer.patterns.firstOrNull { it.second.matches(bytes) } }
         session.lines += "eSemnBun device probe $VERSION"
         session.lines += "atr " + (atr?.toHex() ?: "-")
-        session.lines += "family " + (TokenRecognizer.family(atr)?.id ?: "-")
+        session.lines += "family " + (token?.first?.id ?: "-")
         session.dataObjects()
         session.fileSystem()
         session.applications()
+        val match = when {
+            atr == null -> "unavailable"
+            token == null -> "unknown"
+            token.second.mask.all { it == 0xFF.toByte() } -> "exact"
+            else -> "masked"
+        }
+        session.lines += "# summary"
+        session.lines += "atr-match $match"
+        session.lines += "token-signing " + (if (token != null) "unsupported" else "not-tested")
+        session.lines += "applications " + session.applicationStatuses.joinToString(",").ifEmpty { "-" }
+        session.lines += "result ${session.result}"
         session.lines += "# end"
         session.lines += "commands ${session.sent}"
         session.lines += "power-cycle " + (if (transport.powerCycle()) "yes" else "no")
@@ -76,27 +88,31 @@ object DeviceProbe {
 
     private class Session(private val transport: ApduTransport) {
         val lines = mutableListOf<String>()
+        val applicationStatuses = mutableListOf<String>()
         var sent = 0
-        var stopped = false
+        private var stopReason: String? = null
+        private val stopped get() = stopReason != null
+        private var incomplete = false
+        val result get() = stopReason ?: if (incomplete) "incomplete" else "complete"
 
         /** One command and its answer. null when the probe has stopped. */
         private fun exchange(apdu: ByteArray): Answer? {
             if (stopped) return null
-            if (!allows(apdu)) return stop("! refused")
-            if (sent >= COMMAND_LIMIT) return stop("! limit")
+            if (!allows(apdu)) return stop("refused")
+            if (sent >= COMMAND_LIMIT) return stop("limit")
             sent++
             lines += "> " + apdu.toHex()
             val answer = try { transport.transmit(apdu) } catch (_: Exception) { null }
-            if (answer == null || answer.size < 2) return stop("! no answer")
+            if (answer == null || answer.size < 2) return stop("no-answer")
             val status = (answer.u8(answer.size - 2) shl 8) or answer.u8(answer.size - 1)
             val data = answer.copyOf(answer.size - 2)
             lines += "< " + DiagnosticLog.statusHex(status) + " [${data.size}]"
             return Answer(data, status)
         }
 
-        private fun stop(line: String): Answer? {
-            lines += line
-            stopped = true
+        private fun stop(reason: String): Answer? {
+            lines += "! " + reason.replace('-', ' ')
+            stopReason = reason
             return null
         }
 
@@ -112,6 +128,7 @@ object DeviceProbe {
                 answer = Answer(answer.data + more.data, more.status)
                 rounds++
             }
+            if (answer.status shr 8 == 0x61) incomplete = true
             return answer
         }
 
@@ -183,9 +200,10 @@ object DeviceProbe {
 
         fun applications() {
             lines += "# applications"
-            for ((_, aid) in applications) {
+            for ((id, aid) in applications) {
                 val name = aid.decodeHex()
                 val answer = command(bytesOf(0x00, 0xA4, 0x04, 0x00, name.size) + name + bytesOf(0x00)) ?: return
+                applicationStatuses += "$id:${DiagnosticLog.statusHex(answer.status)}"
                 if (answer.data.isNotEmpty()) lines += "= " + mask(answer.data, Mode.CONTROL)
             }
         }

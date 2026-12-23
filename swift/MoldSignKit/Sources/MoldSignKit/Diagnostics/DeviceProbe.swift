@@ -55,10 +55,19 @@ public enum DeviceProbe {
         let atr = transport.atr
         session.lines.append("eSemnBun device probe \(version)")
         session.lines.append("atr " + (atr.map { hex($0) } ?? "-"))
-        session.lines.append("family " + (TokenRecognizer.family(atr: atr)?.rawValue ?? "-"))
+        let match = atr.flatMap { bytes in TokenRecognizer.patterns.first { $0.pattern.matches(bytes) } }
+        session.lines.append("family " + (match?.family.rawValue ?? "-"))
         session.dataObjects()
         session.fileSystem()
         session.applications()
+        // Summarize only existing exchanges. A recognized ATR does not prove signing support.
+        let confidence = match.map { $0.pattern.mask.allSatisfy { $0 == 0xff } ? "exact" : "masked" }
+            ?? (atr?.isEmpty == false ? "unknown" : "unavailable")
+        session.lines.append("# summary")
+        session.lines.append("atr-match " + confidence)
+        session.lines.append("token-signing " + (match == nil ? "not-tested" : "unsupported"))
+        session.lines.append("applications " + (session.statuses.isEmpty ? "-" : session.statuses.joined(separator: ",")))
+        session.lines.append("result " + session.result)
         session.lines.append("# end")
         session.lines.append("commands \(session.sent)")
         session.lines.append("power-cycle " + (transport.powerCycle() ? "yes" : "no"))
@@ -71,16 +80,20 @@ public enum DeviceProbe {
         let transport: CardTransport
         var lines: [String] = []
         var sent = 0
-        var stopped = false
+        var statuses: [String] = []
+        var stopReason: String?
+        var stopped: Bool { stopReason != nil }
+        var incomplete = false
+        var result: String { stopReason ?? (incomplete ? "incomplete" : "complete") }
 
         /// One command and its answer. nil when the probe has stopped.
         private mutating func exchange(_ apdu: [UInt8]) -> (data: [UInt8], status: Int)? {
             guard !stopped else { return nil }
-            guard DeviceProbe.allows(Data(apdu)) else { return stop("! refused") }
-            guard sent < DeviceProbe.commandLimit else { return stop("! limit") }
+            guard DeviceProbe.allows(Data(apdu)) else { return stop("refused") }
+            guard sent < DeviceProbe.commandLimit else { return stop("limit") }
             sent += 1
             lines.append("> " + DeviceProbe.hex(Data(apdu)))
-            guard let answer = try? transport.transmit(Data(apdu)), answer.count >= 2 else { return stop("! no answer") }
+            guard let answer = try? transport.transmit(Data(apdu)), answer.count >= 2 else { return stop("no-answer") }
             let bytes = [UInt8](answer)
             let status = Int(bytes[bytes.count - 2]) << 8 | Int(bytes[bytes.count - 1])
             let data = Array(bytes.dropLast(2))
@@ -88,9 +101,9 @@ public enum DeviceProbe {
             return (data, status)
         }
 
-        private mutating func stop(_ line: String) -> (data: [UInt8], status: Int)? {
-            lines.append(line)
-            stopped = true
+        private mutating func stop(_ reason: String) -> (data: [UInt8], status: Int)? {
+            lines.append("! " + reason.replacingOccurrences(of: "-", with: " "))
+            stopReason = reason
             return nil
         }
 
@@ -107,6 +120,7 @@ public enum DeviceProbe {
                 answer = (answer.data + more.data, more.status)
                 rounds += 1
             }
+            if answer.status >> 8 == 0x61 { incomplete = true }
             return answer
         }
 
@@ -172,6 +186,7 @@ public enum DeviceProbe {
             for application in DeviceProbe.applications {
                 let name = [UInt8](Data(hex: application.aid))
                 guard let answer = command([0x00, 0xA4, 0x04, 0x00, UInt8(name.count)] + name + [0x00]) else { return }
+                statuses.append(application.id + ":" + DiagnosticLog.hex(UInt16(answer.status)))
                 if !answer.data.isEmpty { lines.append("= " + DeviceProbe.mask(Data(answer.data), .control)) }
             }
         }

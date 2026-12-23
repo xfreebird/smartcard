@@ -115,6 +115,51 @@ class DiagnosticsTest {
         }
     }
 
+    @Test
+    fun probeDistinguishesExactAndMaskedRecognitionFromUnknownOrMissingAtr() {
+        for ((atr, match, signing) in listOf(
+            Triple("3BD518008131FE7D8073C82110F4", "exact", "unsupported"),
+            Triple("3B9F958131FE9F006646530500000071DF000000000000", "masked", "unsupported"),
+            Triple("3B00", "unknown", "not-tested"),
+            Triple("", "unavailable", "not-tested"),
+        )) {
+            val device = ScriptedDevice(emptyMap())
+            val report = DeviceProbe.run(object : ApduTransport by device {
+                override fun answerToReset() = atr.decodeHex()
+            })
+            assertTrue(report, report.contains("# summary\natr-match $match\ntoken-signing $signing\n"))
+            assertTrue(report, report.contains("\nresult complete\n# end\n"))
+            assertEquals(DeviceProbe.dataObjects.size + 1 + DeviceProbe.applications.size, device.commands.size)
+        }
+    }
+
+    @Test
+    fun applicationSummaryUsesFinalStatusAndSkipsAnUnansweredSelection() {
+        val answers = mapOf(
+            "00A404000CA000000063504B43532D313500" to "6102",
+            "00C0000002" to "6982",
+            "00A404000BA00000030800001000010000" to "9000",
+            "00A4040006D2760001240100" to "",
+        )
+        val device = ScriptedDevice(mapOf("answers" to answers))
+        val report = DeviceProbe.run(device)
+        assertTrue(report, report.contains("\napplications pkcs15:6982,piv:9000\nresult no-answer\n# end\n"))
+        assertEquals(DeviceProbe.dataObjects.size + 1 + 4, device.commands.size)
+    }
+
+    @Test
+    fun continuationCeilingMarksTheReportIncompleteUnlessTheProbeStops() {
+        val unfinished = mapOf("00CA018600" to "6110", "00C0000010" to "6110")
+        val device = ScriptedDevice(mapOf("answers" to unfinished))
+        val report = DeviceProbe.run(device)
+        assertTrue(report, report.contains("\nresult incomplete\n# end\n"))
+        assertEquals(8, device.commands.count { it.u8(1) == 0xC0 })
+        val stopped = ScriptedDevice(mapOf("answers" to unfinished + ("80CA018600" to "")))
+        val stoppedReport = DeviceProbe.run(stopped)
+        assertTrue(stoppedReport, stoppedReport.contains("\napplications -\nresult no-answer\n# end\n"))
+        assertEquals(10, stopped.commands.size)
+    }
+
     /** Nothing invented for the vectors survives the mask: not a name, not a label, not a long value. */
     @Test
     fun noTextOfTheDeviceReachesTheReport() {
