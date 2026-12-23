@@ -196,6 +196,12 @@ final class IdentityDocumentScanTests: XCTestCase {
         XCTAssertEqual(IdentityCardContent.printedDate("000229", today: nextCentury), "29.02.2000")
     }
 
+    func testCardDisplayUsesSpacedExpiryWithFourDigitYear() {
+        XCTAssertEqual(IdentityCardContent.documentExpiryDate("350315"), "15 03 2035")
+        XCTAssertEqual(IdentityCardContent.documentExpiryDate("20350315"), "15 03 2035")
+        XCTAssertEqual(IdentityCardContent.documentExpiryDate("300101"), "01 01 2030")
+    }
+
     func testPrintedReviewDatesRoundTripWithoutChangingTheChipFields() throws {
         let fields = try IdentityDocumentScan.fields(from: [[upper], [middle]])
         let today = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 1, day: 1)))

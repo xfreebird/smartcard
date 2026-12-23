@@ -135,6 +135,31 @@ final class MobileIdentityUITests: XCTestCase {
         checkScan(sample: "home-reader", method: "reader")
     }
 
+    func testReaderInsertionKeepsHomeLayoutWithoutASavedDocument() {
+        var original: [String: CGFloat] = [:]
+        for sample in ["home-offline", "home-empty-slot", "home-reader"] {
+            let app = launch(sample)
+            let inserted = sample == "home-reader"
+            if !inserted {
+                let guide = sample == "home-offline" ? "Connect the reader" : "Insert the card"
+                XCTAssertTrue(app.staticTexts[guide].waitForPresence(timeout: 10))
+            }
+            guard app.buttons["signing.method"].waitUntilReady() else { return }
+            XCTAssertEqual(app.buttons["sign.cardDetails"].exists, inserted)
+            XCTAssertEqual(app.buttons["identity.home.open"].exists, inserted)
+            XCTAssertFalse(app.buttons["identity.home.view"].exists)
+            capture(app, "identity-layout-\(sample)")
+            for id in ["signing.method", "signing.nfc.help", "sign.pickFiles"] {
+                let top = app.buttons[id].frame.minY
+                if let expected = original[id] {
+                    XCTAssertEqual(top, expected, accuracy: 1, "\(id) moved in \(sample)")
+                } else {
+                    original[id] = top
+                }
+            }
+        }
+    }
+
     func testSwitchFromSavedNFCToDisconnectedReaderHidesDetails() {
         checkReaderWithoutCard(sample: "home-no-reader", title: "Connect the reader")
     }
@@ -231,6 +256,7 @@ final class MobileIdentityUITests: XCTestCase {
         switch sample {
         case "home", "home-no-reader", "home-empty-reader", "home-reader-saved":
             homeButton = "identity.home.view"
+        case "home-offline", "home-empty-slot": homeButton = "signing.method"
         case "home-reader-other": homeButton = "identity.home.open"
         case "home-empty", "home-reader", "home-locked", "home-multiple": homeButton = "identity.home.open"
         default: homeButton = nil

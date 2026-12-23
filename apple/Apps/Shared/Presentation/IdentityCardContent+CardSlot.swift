@@ -9,7 +9,7 @@ extension IdentityCardContent {
         let validity: String?
         let validityLabel: String
         // Until a chip read succeeds, only the signing certificate's own expiry is known.
-        validity = documentExpiry.map { Self.printedDate($0, expiry: true, separator: " ") }
+        validity = documentExpiry.map(Self.documentExpiryDate)
             ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
         let accessible: String

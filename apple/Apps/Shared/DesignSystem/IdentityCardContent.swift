@@ -13,6 +13,11 @@ struct IdentityCardContent: Equatable {
     let accessibilityLabel: String
     let labels: IdentityCardLabels
 
+    /// The document expiry printed on the card face, independent of the reader.
+    static func documentExpiryDate(_ text: String) -> String {
+        printedDate(text, expiry: true, separator: " ")
+    }
+
     /// DG11 supplies YYYYMMDD when available. For a YYMMDD birth date from the printed rows or DG1,
     /// use the most recent matching birthday that is not in the future. Keep the card's calendar day.
     static func printedDate(_ text: String, expiry: Bool = false, separator: String = ".", today: Date = Date()) -> String {

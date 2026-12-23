@@ -1000,10 +1000,10 @@ final class AppModel {
             return
         }
         #if os(iOS) && DEBUG && targetEnvironment(simulator)
-        if identitySample == "home-no-reader" || identitySample == "home-empty-reader" {
-            // Start with an unlocked NFC preview, then switch to a reader with no eID.
-            self.readers = identitySample == "home-empty-reader" ? ["Test reader"] : []
-            signingMethod = .nfc
+        if let mode = identitySample, ["home-no-reader", "home-empty-reader", "home-empty-slot"].contains(mode) {
+            self.readers = mode == "home-no-reader" ? [] : ["Test reader"]
+            // The empty-slot layout starts directly on the reader without a saved identity.
+            signingMethod = mode == "home-empty-slot" ? .reader : .nfc
             recomputeStatus()
             return
         }

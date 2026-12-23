@@ -285,7 +285,7 @@ private struct IdentitySession: View {
                 field(.identity_number, document.documentNumber)
                 field(.identity_personal, document.personalNumber)
                 field(.identity_birth, IdentityCardContent.printedDate(document.fullBirthDate ?? document.birthDate))
-                field(.identity_expiry, IdentityCardContent.printedDate(document.expiryDate, expiry: true))
+                field(.identity_expiry, IdentityCardContent.documentExpiryDate(document.expiryDate))
                 field(.identity_sex, document.sex == "<" ? nil : document.sex)
                 field(.identity_nationality, document.nationality)
                 field(.identity_state, document.issuingState)
@@ -463,7 +463,7 @@ extension IdentityCardContent {
                                         validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
                                         selected: source, reading: source, signing: source, ready: source)
         return IdentityCardContent(reader: source, surname: document.surname, givenNames: document.givenNames,
-                                   validUntil: IdentityCardContent.printedDate(document.expiryDate, expiry: true),
+                                   validUntil: IdentityCardContent.documentExpiryDate(document.expiryDate),
                                    issuer: document.issuingState, hasIdentity: true, problem: nil,
                                    hueShift: 0, accessibilityLabel: source, labels: labels)
     }

@@ -122,6 +122,10 @@ struct CardSelector: View {
                     // Empty-state text and its action can be taller than an ID card in a narrow pane.
                     .frame(minHeight: cardHeight)
                     .fixedSize(horizontal: false, vertical: true)
+                    #if os(iOS)
+                    // Match the single-card pager's space for the shadow on both edges.
+                    .padding(.vertical, 4)
+                    #endif
             } else {
                 #if os(iOS)
                 TabView(selection: Binding(get: { model.selectedCard?.reader ?? "" }, set: { reader in

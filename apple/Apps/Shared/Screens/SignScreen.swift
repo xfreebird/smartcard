@@ -101,6 +101,8 @@ struct SignScreen: View {
         .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         // Keep the workspace height stable on short and landscape displays.
         .navigationBarTitleDisplayMode(.inline)
+        // An empty reader has no info button. Keep the same top inset as a ready card.
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if model.signingMethod == .nfc || model.signingCertificate != nil {
                 ToolbarItem(placement: .topBarTrailing) {
