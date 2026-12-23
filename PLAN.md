@@ -2566,3 +2566,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Keep new reads as drafts until **Save card** stores the protected photo and fields, registers the available matching signing certificate and checks the saved association. Repair an existing copy in place. Opening then cancelling optional PIN setup leaves a new card unsaved. Saving a PIN separately registers the certificate without saving the photo.
 - Explained single-photo selection and add-only export in English, Romanian and Russian. The system picker supplies the selected photo. Saving to Files needs no Photos permission.
 - All 243 Apple package tests passed. The signed iOS device build, app and extension profiles, NFC identifiers, localized permission strings, Apple localization, 30 guides and three iOS website pages passed checks. Installed in place and launched on iPhone 11 Pro. The combined NFC flow, PIN setup and Photos permission UI still need physical review.
+
+### 2026-12-23 — Keep iPhone Add card focused on review (PR #33)
+
+- The unsaved preview offers Save card and Close. Removed the separate PIN enrollment path from the preview and its footer hint. A signing certificate by itself does not unlock saved-photo actions.
+- After a successful save, return to the top of the same sheet to reveal photo export and, when the saved copy is linked to a registered signing certificate, optional PIN setup or its saved status. Existing signing cards still support separate PIN management in Settings.
+- All 244 Apple package tests passed. Checked three localizations and the guide mirrors. Built and launched the signed update on iPhone 11 Pro. The UI assertions for actions before and after saving compiled but were not run. The layout still needs a physical scan for visual confirmation.

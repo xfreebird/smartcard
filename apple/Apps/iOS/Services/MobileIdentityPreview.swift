@@ -14,6 +14,15 @@ enum MobileIdentityResult {
         }
     }
 
+    enum Page { case entry, list, review, savedCard }
+
+    /// A signing certificate alone does not make a fresh scan a saved copy.
+    /// The same result moves from review to saved when its exact account is persisted.
+    func page(accounts: [String], adding: Bool) -> Page {
+        if let copy { return accounts.contains(copy.account) ? .savedCard : .review }
+        return !accounts.isEmpty && !adding ? .list : .entry
+    }
+
     var fromSaved: Bool {
         if case .saved = self { return true }
         return false

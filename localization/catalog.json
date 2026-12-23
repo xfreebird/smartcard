@@ -23662,9 +23662,9 @@
       "platform": "apple",
       "key": "mobile_identity_keychain",
       "translations": {
-        "ro": "Salvează fotografia și datele în Portchei pe acest dispozitiv. PIN-ul este opțional.",
-        "en": "Save the photo and details in Keychain on this device. Saving your PIN is optional.",
-        "ru": "Сохраните фото и данные в Связке ключей на этом устройстве. Сохранять PIN необязательно."
+        "ro": "Fotografia și datele vor fi salvate în Portchei pe acest dispozitiv.",
+        "en": "Your photo and details will be saved in Keychain on this device.",
+        "ru": "Фото и данные будут сохранены в Связке ключей на этом устройстве."
       }
     },
     {

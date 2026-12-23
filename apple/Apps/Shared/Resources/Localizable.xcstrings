@@ -18926,19 +18926,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salvează fotografia și datele în Portchei pe acest dispozitiv. PIN-ul este opțional."
+            "value": "Fotografia și datele vor fi salvate în Portchei pe acest dispozitiv."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the photo and details in Keychain on this device. Saving your PIN is optional."
+            "value": "Your photo and details will be saved in Keychain on this device."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохраните фото и данные в Связке ключей на этом устройстве. Сохранять PIN необязательно."
+            "value": "Фото и данные будут сохранены в Связке ключей на этом устройстве."
           }
         }
       }

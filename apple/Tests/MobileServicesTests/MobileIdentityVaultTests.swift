@@ -351,6 +351,23 @@ final class MobileIdentityVaultTests: XCTestCase {
         XCTAssertThrowsError(try MobileIdentityVault.decode(Data(repeating: 1, count: 300_000), account: account))
     }
 
+    func testReviewBecomesSavedOnlyForThisDocumentAndNotJustItsSigningCertificate() throws {
+        let document = try example(second: true, idnp: "0000000000000")
+        let copy = MobileIdentityVault.Copy(document, certificateDER: cardCertificate)
+        let signingAccount = try XCTUnwrap(copy.certificateReference)
+        let other = MobileIdentityVault.Copy(try example()).account
+        var result = MobileIdentityResult.chip(copy)
+        XCTAssertEqual(result.page(accounts: [], adding: true), .review)
+        XCTAssertEqual(result.page(accounts: [other, signingAccount], adding: true), .review)
+        result.background()
+        XCTAssertEqual(result.page(accounts: [other], adding: true), .review)
+        XCTAssertEqual(result.page(accounts: [other, copy.account], adding: true), .savedCard)
+        XCTAssertEqual(MobileIdentityResult.saved(copy).page(accounts: [copy.account], adding: false), .savedCard)
+        let photoOnly = MobileIdentityResult.chip(.init(document))
+        XCTAssertEqual(photoOnly.page(accounts: [], adding: false), .review)
+        XCTAssertEqual(photoOnly.page(accounts: [copy.account], adding: false), .savedCard)
+    }
+
     func testAppSwitchKeepsFreshChipReadAndRelocksSavedCopyOfSameCard() throws {
         let copy = MobileIdentityVault.Copy(try example())
         var result = MobileIdentityResult.chip(copy)

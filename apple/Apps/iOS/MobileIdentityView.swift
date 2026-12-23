@@ -111,7 +111,7 @@ private struct IdentitySession: View {
               copy.account == expected, accounts.contains(expected) else { return nil }
         return copy.document
     }
-    private var viewingList: Bool { !accounts.isEmpty && copy == nil && !adding }
+    private var page: MobileIdentityResult.Page { result.page(accounts: accounts, adding: adding) }
 
     var body: some View {
         ScrollView {
@@ -123,7 +123,7 @@ private struct IdentitySession: View {
                 #endif
                 if let copy {
                     details(copy).accessibilityElement(children: .contain).accessibilityIdentifier("identity.result")
-                } else if viewingList {
+                } else if page == .list {
                     saved
                 } else {
                     entry
@@ -134,14 +134,14 @@ private struct IdentitySession: View {
             .frame(maxWidth: .infinity)
             .disabled(progress != nil)
         }
-        .id(copy == nil ? (viewingList ? 1 : 0) : 2)
+        // Reveal the saved actions even if Save was tapped at the bottom of the review.
+        .id(page)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let copy { resultActions(copy) }
         }
-        .interactiveDismissDisabled(progress == .mobile_identity_saving ||
-                                    copy.map { !accounts.contains($0.account) } == true)
-        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate, enrolling: $0.enrolling) }
+        .interactiveDismissDisabled(progress == .mobile_identity_saving || page == .review)
+        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
         // Keep the scanned fields mounted for recovery without showing competing instructions.
         .opacity(progress == .identity_reading ? 0 : 1)
         .accessibilityHidden(progress == .identity_reading)
@@ -165,7 +165,7 @@ private struct IdentitySession: View {
                         .accessibilityIdentifier("settings.sheet.done")
                 }
             }
-            if !source.fromRegistry && sourceCard == nil && !viewingList && !accounts.isEmpty {
+            if !source.fromRegistry && sourceCard == nil && page != .list && !accounts.isEmpty {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
                         draft.clear()
@@ -356,7 +356,7 @@ private struct IdentitySession: View {
     }
 
     private func resultActions(_ result: MobileIdentityVault.Copy) -> some View {
-        let saved = accounts.contains(result.account)
+        let saved = page == .savedCard
         return VStack(spacing: 0) {
             Divider()
             VStack(spacing: 10) {
@@ -395,18 +395,15 @@ private struct IdentitySession: View {
     @ViewBuilder private func details(_ result: MobileIdentityVault.Copy) -> some View {
         let document = result.document
         let account = result.account
-        let saved = accounts.contains(account)
-        let registered = model.knownSigningCertificates.first { card in
+        let saved = page == .savedCard
+        let certificate = saved ? model.knownSigningCertificates.first { card in
             if let der = result.certificateDER {
                 guard card.der == der else { return false }
             } else if !fromSaved { return false }
-            guard !saved || preview.index.confirmsLink(account: account, certificate: card.der) else { return false }
-            return document.matchesSigningCertificate(card.der)
-        }
-        let enrolling = registered == nil && !fromSaved && !saved && !model.identityOffline &&
-            result.certificateReference != nil
-        let certificate = registered ?? (enrolling ? result.certificateDER.map { SigningService.CertificateSummary(der: $0) } : nil)
-        if !fromSaved && !model.identityOffline && certificate == nil {
+            return preview.index.confirmsLink(account: account, certificate: card.der) &&
+                document.matchesSigningCertificate(card.der)
+        } : nil
+        if !fromSaved && !model.identityOffline && (saved ? certificate == nil : result.certificateReference == nil) {
             Label {
                 Text(result.certificateDER != nil ? L10n.text(.mobile_registration_failed) :
                      (useNFC ? NFCIdentityReader.certificateWarning() : L10n.text(.mobile_certificate_missing)))
@@ -421,7 +418,7 @@ private struct IdentitySession: View {
             IDCardFace(card: face(document), portrait: document.portrait)
                 .frame(maxWidth: 410)
                 .accessibilityLabel(L10n.text(fromSaved ? .identity_preview_source : .identity_chip))
-            MobilePhotoExportButton(portrait: document.portrait, error: $error)
+            if saved { MobilePhotoExportButton(portrait: document.portrait, error: $error) }
         }
         if saved {
             VStack(spacing: 4) {
@@ -436,11 +433,11 @@ private struct IdentitySession: View {
                 Label(L10n.text(.ui_pin_is_saved), systemImage: "key.fill")
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
-                Button { pinRequest = MobilePINRequest(certificate: certificate, enrolling: enrolling) } label: {
+                Button { pinRequest = MobilePINRequest(certificate: certificate) } label: {
                     Label(L10n.text(.mobile_pin_set), systemImage: "key").frame(maxWidth: .infinity)
                 }
                 .nativeButtonStyle(.automatic).controlSize(.large)
-                .disabled(!model.canSaveMobilePIN(for: certificate, enrolling: enrolling))
+                .disabled(!model.canSaveMobilePIN(for: certificate))
                 .accessibilityIdentifier("identity.savePIN")
             }
         }
@@ -465,7 +462,7 @@ private struct IdentitySession: View {
                     .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
             }
         }
-        if accounts.contains(account) {
+        if saved {
             Button(L10n.text(.identity_preview_delete), role: .destructive) { pendingDeletion = account }
                 .frame(minHeight: 44)
         }

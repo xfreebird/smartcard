@@ -83,7 +83,11 @@ final class MobileIdentityUITests: XCTestCase {
         read.tapWhenReady()
         let save = app.buttons["identity.save"]
         let close = app.buttons["settings.sheet.done"]
+        let export = app.buttons["identity.export"]
+        let pin = app.buttons["identity.savePIN"]
         XCTAssertTrue(save.waitForPresence(timeout: 8))
+        XCTAssertFalse(export.exists)
+        XCTAssertFalse(pin.exists)
         XCTAssertEqual(save.label, "Salvează cardul")
         XCTAssertEqual(close.label, "Închide")
         XCTAssertFalse(app.navigationBars.buttons["Gata"].exists)
@@ -103,9 +107,12 @@ final class MobileIdentityUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(save.waitForPresence(timeout: 8))
         XCTAssertFalse(read.exists)
+        XCTAssertFalse(export.exists)
+        XCTAssertFalse(pin.exists)
         save.tapWhenReady()
         let status = app.descendants(matching: .any).matching(identifier: "identity.savedStatus").firstMatch
-        wait { !save.exists && status.exists && close.isHittable }
+        wait { !save.exists && status.exists && export.isHittable && close.isHittable }
+        XCTAssertFalse(pin.exists, "The fictional photo has no registered signing certificate.")
         capture(app, "identity-saved-ro")
         close.tapWhenReady()
         wait { !close.exists && !status.exists }

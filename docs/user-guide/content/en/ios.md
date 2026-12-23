@@ -148,13 +148,14 @@ Signing successfully adds the card to **Settings → Saved cards** even if you l
 2. Scan all three lines on the back of the card, choose a photo of the back or enter the document number, birth date and expiry date manually. Check the three values against the card.
 3. For NFC, tap **Read via NFC** and hold the card against the top of the iPhone until the scan finishes. With a reader, insert the same card and tap **Read from reader**.
 4. Review the photo and details. During the same read, eSemnBun automatically checks whether the public signing certificate matches the document.
-5. On the final screen, tap **Save card** to save the photo and details with the matching signing card on this iPhone. If the app can’t confirm a match, you can still save the photo and details. Saving the PIN is optional. Tap **Close** to leave without saving a copy. Both buttons stay visible as you scroll.
+5. In the preview, tap **Save card** to keep the photo and details on this iPhone, linked to the signing card if there’s a match. Tap **Close** to leave without saving. Both buttons stay visible as you scroll.
+6. Once the save succeeds, the same screen offers photo export. **Save PIN** also appears if the signing certificate matches and you haven’t already saved the PIN.
 
 When you switch apps, eSemnBun keeps the fields you entered or scanned and the photo and details from a completed read in memory. Closing the card screen or losing access to protected data on your iPhone clears this draft. To reopen a saved copy after switching apps, authenticate again.
 
 ### Save the signing PIN
 
-Saving the PIN is a separate choice. Once the certificate is confirmed, tap **Save PIN** after the read or later by opening the card in **Settings → Saved cards**. This option appears if you haven’t saved a PIN for that card. You can save the PIN without saving the photo.
+Saving the PIN is optional. For a registered signing card, open **Settings → Saved cards**, select the card and tap **Save PIN**. You don’t need a photo to manage the PIN or sign.
 
 Enter the card’s existing signing PIN twice (4–8 digits). Keychain stores it only on this iPhone for use with both NFC and a card reader. The card checks the PIN only when you sign.
 

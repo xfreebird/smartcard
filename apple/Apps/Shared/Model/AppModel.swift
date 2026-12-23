@@ -217,25 +217,17 @@ final class AppModel {
     }
 
     /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
-    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary, enrolling: Bool = false) -> Bool {
-        guard !demoMode, !fixtureMode, !identityOffline, canChangeSigningMethod,
-              !batchRunner.isRunning, pinRequest == nil, !stampDecision.isPending,
-              !hasStoredPIN(certID: certificate.sha1Hex) else { return false }
-        if enrolling, knownCertificates[certificate.sha1Hex] == nil { return Self.validCardCertificate(certificate.der) }
-        return knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
-            savedCardIdentities.isRegistered(certificate.der)
+    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
+        !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
+        !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending &&
+        knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
+        savedCardIdentities.isRegistered(certificate.der) && !hasStoredPIN(certID: certificate.sha1Hex)
     }
 
-    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary, enrolling: Bool = false) throws {
-        guard canSaveMobilePIN(for: certificate, enrolling: enrolling), let store = vault as? PinVault,
+    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary) throws {
+        guard canSaveMobilePIN(for: certificate), let store = vault as? PinVault,
               (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
             throw MobileIdentityVault.Failure.unavailable
-        }
-        // Opening or cancelling PIN setup must not register a new card.
-        if enrolling {
-            guard rememberCard(certificate), canSaveMobilePIN(for: certificate) else {
-                throw MobileIdentityVault.Failure.registrationFailed
-            }
         }
         let id = certificate.sha1Hex
         try store.saveNewPIN(pin, certID: id)
