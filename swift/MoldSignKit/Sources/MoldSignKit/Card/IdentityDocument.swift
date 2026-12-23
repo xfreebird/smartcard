@@ -305,9 +305,25 @@ extension IdentityDocument {
     /// The Keychain supplies confidentiality and integrity. No chip records are retained.
     public func savedPreview(certificateDER: Data) throws -> Data {
         guard (1...4096).contains(certificateDER.count) else { throw Invalid.document }
+        return try encodedPreview(binding: certificateDER.sha256())
+    }
+
+    /// Both the NFC and contact interfaces present the same verified document and portrait.
+    /// Keep this namespace independent of signing certificates, which can be renewed separately.
+    public var documentReference: String {
+        let fields = ["eSemnBun document v1", issuingState, documentNumber, birthDate, expiryDate]
+        let bytes = Data(fields.joined(separator: "\u{0}").utf8) + portrait.sha256()
+        return bytes.sha256().hexString.lowercased()
+    }
+
+    public func mobilePreview() throws -> Data {
+        try encodedPreview(binding: Data(documentReference.utf8).sha256())
+    }
+
+    private func encodedPreview(binding: Data) throws -> Data {
         var bytes = Self.previewHeader
         bytes.reserveCapacity(portrait.count + 1024)
-        bytes.append(certificateDER.sha256())
+        bytes.append(binding)
         let fields: [String?] = [documentNumber, surname, givenNames, nationality, issuingState, sex,
                                  birthDate, expiryDate, birthPlace, address, personalNumber, fullName, fullBirthDate]
         for field in fields {
@@ -329,8 +345,19 @@ extension IdentityDocument {
         guard (1...4096).contains(certificateDER.count), (68...Self.previewLimit).contains(savedPreview.count) else {
             throw Invalid.document
         }
+        try self.init(savedPreview: savedPreview, binding: certificateDER.sha256())
+    }
+
+    public init(mobilePreview: Data, reference: String) throws {
+        guard reference.utf8.count == 64 else { throw Invalid.document }
+        try self.init(savedPreview: mobilePreview, binding: Data(reference.utf8).sha256())
+        guard documentReference == reference else { throw Invalid.document }
+    }
+
+    private init(savedPreview: Data, binding: Data) throws {
+        guard (68...Self.previewLimit).contains(savedPreview.count) else { throw Invalid.document }
         var reader = Reader(savedPreview.dropLast(32))
-        guard try reader.take(4) == Self.previewHeader, try reader.take(32) == certificateDER.sha256(),
+        guard try reader.take(4) == Self.previewHeader, try reader.take(32) == binding,
               savedPreview.suffix(32) == savedPreview.dropLast(32).sha256() else { throw Invalid.document }
 
         func text(_ limit: Int) throws -> String {

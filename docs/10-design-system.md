@@ -506,3 +506,9 @@ Use centered readable content on tablets/foldable windows and native tab/rail ad
 Desktop Sign retains its original layout. macOS offers Card in the main sidebar as well as card management in Settings. Linux and Windows expose Cards and readers through Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
 
 macOS card management uses compact 288-point artwork, with PIN actions before expandable certificate and troubleshooting details. This size applies to the Settings sheet; the original desktop Sign card retains its dimensions.
+
+### iPhone card photo and details
+
+Settings keeps the photo viewer in a separate row above Signing. Its segmented control belongs to this view alone. A diagram highlights the three rows on the back for scanning. Manual entry shows numbered positions on the front, with the matching hint when a field receives focus. A scan returns to review and only an explicit tap starts a chip read.
+
+The result uses the same card face as the desktop viewer. The source line distinguishes a chip read from a saved copy. The displayed expiry is the document expiry. Save is optional and the saved list uses short card references until unlock. Dismissal, locking and backgrounding clear the open details. The iPhone signing views receive no portrait, document data or saved-copy actions.

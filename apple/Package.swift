@@ -15,12 +15,12 @@ let package = Package(
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
                           "DocumentStamps.swift"]),
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
-                path: "Apps/macOS/Services", sources: ["IdentityDocumentScan.swift"]),
+                path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [
             "VerificationPolicies", "DesignSystem", .target(name: "IdentityScan", condition: .when(platforms: [.macOS]))
         ], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
-                exclude: ["SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
+                exclude: ["Identity", "SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
                 sources: ["BrowserNavigationPolicy.swift", "SavedCardIdentityStore.swift", "NFCSigningIdentity.swift", "NFCBatchPlan.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift", "BrowserLocaleScript.swift"]),
         .target(name: "DemoModePolicy", path: "Apps/Shared/Services/Demo",
                 exclude: ["ProtectionPreview.swift", "ScenarioDocumentSigner.swift", "DemoScenarioState.swift", "GatedCardTransport.swift", "DemoDocumentSigner.swift", "DemoDocumentVerifier.swift", "DemoServiceProviding.swift", "DemoServices.swift", "ScreenshotFixtures.swift"], sources: ["DemoHardwareGate.swift", "DemoDocumentProviding.swift", "DemoDocumentFiles.swift", "DemoNotices.swift"]),
@@ -47,9 +47,10 @@ let package = Package(
                           "LaunchScreen.storyboard", "PrivacyInfo.xcprivacy", "eSemnBun.entitlements",
                           "BrowserAuthenticationOptions.swift", "BrowserScreen.swift", "DocumentActions.swift",
                           "HomeScreenQuickActions.swift", "MobileSettingsView.swift", "MoldSigniOSApp.swift",
-                          "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
+                          "MobileIdentityView.swift", "MobileIdentityCamera.swift", "MobileIdentityEntry.swift", "MobileIdentitySample.swift",
+                          "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
                           "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner"],
-                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift"]),
+                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

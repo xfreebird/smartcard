@@ -16875,6 +16875,776 @@
         }
       }
     },
+    "mobile_entry_scan": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanează verso-ul cărții"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan back of card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканировать оборот карты"
+          }
+        }
+      }
+    },
+    "mobile_entry_intro": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include toate cele trei rânduri de jos. Imaginea este procesată pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include all three lines at the bottom. The image is processed on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В кадр должны попасть все три нижние строки. Изображение обрабатывается на этом устройстве."
+          }
+        }
+      }
+    },
+    "mobile_entry_review": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică datele scanate pe fața cărții de identitate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the scanned details against the front of your card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверьте отсканированные данные с лицевой стороной карты."
+          }
+        }
+      }
+    },
+    "mobile_entry_front": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Găsești aceste trei date pe fața cărții de identitate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find these three details on the front of your card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найдите эти три поля на лицевой стороне карты."
+          }
+        }
+      }
+    },
+    "mobile_entry_change": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege altă metodă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another method"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать другой способ"
+          }
+        }
+      }
+    },
+    "mobile_entry_nfc": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește prin NFC"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read via NFC"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать через NFC"
+          }
+        }
+      }
+    },
+    "mobile_entry_reader": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește prin cititor"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read from reader"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать через считыватель"
+          }
+        }
+      }
+    },
+    "mobile_entry_scanning": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se citește imaginea…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the image…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обработка изображения…"
+          }
+        }
+      }
+    },
+    "mobile_entry_mismatch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imaginea este a altei cărți de identitate. Scanează cartea selectată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This image belongs to a different card. Scan the selected card instead."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На снимке другая карта. Отсканируйте выбранную карту."
+          }
+        }
+      }
+    },
+    "mobile_entry_camera_denied": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite accesul la cameră în Configurări, alege o fotografie sau introdu datele manual."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera access in Settings, choose a photo or enter the details manually."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите доступ к камере в настройках, выберите фото или введите данные вручную."
+          }
+        }
+      }
+    },
+    "mobile_entry_next": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înainte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Далее"
+          }
+        }
+      }
+    },
+    "mobile_entry_no_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu ai nevoie de PIN-ul de semnare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You won’t need your signing PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код для подписи не нужен."
+          }
+        }
+      }
+    },
+    "identity_nfc_hold": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ține cartea de identitate lângă partea de sus a iPhone-ului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold your identity card against the top of your iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложите удостоверение личности к верхней части iPhone."
+          }
+        }
+      }
+    },
+    "identity_nfc_reading": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se citesc fotografia și datele. Nu mișca documentul."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading your photo and details. Keep holding the card still."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читаем фото и данные. Не двигайте карту."
+          }
+        }
+      }
+    },
+    "identity_nfc_done": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografia și datele au fost citite. Poți îndepărta cartea."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo and details read. You can remove the card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото и данные прочитаны. Можно убрать карту."
+          }
+        }
+      }
+    },
+    "identity_nfc_lost": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexiunea NFC s-a întrerupt. Nu mișca documentul până nu apar fotografia și datele."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The NFC connection ended. Keep the card still until the photo and details appear."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соединение NFC прервано. Не двигайте карту до появления фото и данных."
+          }
+        }
+      }
+    },
+    "identity_nfc_unavailable": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-a putut deschide documentul de identitate de pe acest cip."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open the identity document on this chip."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть удостоверение личности на чипе."
+          }
+        }
+      }
+    },
+    "identity_nfc_mismatch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele tipărite nu corespund acestei cărți. Verifică documentul și încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The printed details don’t match this card. Check the card and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Печатные данные не совпадают. Проверьте карту и повторите попытку."
+          }
+        }
+      }
+    },
+    "mobile_identity_how": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege cum să citești cipul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose how to read the chip"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите способ чтения чипа"
+          }
+        }
+      }
+    },
+    "mobile_identity_near": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanează întâi verso-ul. Când ți se cere, ține cartea lângă partea de sus a iPhone-ului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the back first. When prompted, hold the card at the top of your iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала отсканируйте оборот. По запросу приложите карту к верхней части iPhone."
+          }
+        }
+      }
+    },
+    "mobile_identity_usb": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanează verso-ul, apoi introdu cartea în cititorul conectat la iPhone."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the back, then insert the card into a reader connected to your iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсканируйте оборот и вставьте карту в считыватель, подключённый к iPhone."
+          }
+        }
+      }
+    },
+    "mobile_identity_no_reader": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectează un cititor și introdu cartea pentru a continua."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a reader and insert your card to continue."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для продолжения подключите считыватель и вставьте карту."
+          }
+        }
+      }
+    },
+    "mobile_identity_wait": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se verifică documentul din cititor…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the card in the reader…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяем карту в считывателе…"
+          }
+        }
+      }
+    },
+    "mobile_identity_busy": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Încheie mai întâi operația curentă cu cardul."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish the current card operation first."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала завершите текущую операцию с картой."
+          }
+        }
+      }
+    },
+    "mobile_identity_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvate pe acest dispozitiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом устройстве"
+          }
+        }
+      }
+    },
+    "mobile_identity_read_new": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește altă carte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read another card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочитать другую карту"
+          }
+        }
+      }
+    },
+    "mobile_identity_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carte · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта · %@"
+          }
+        }
+      }
+    },
+    "mobile_identity_unlock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează fotografia și datele salvate ale cărții."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock your saved card photo and details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте сохранённые фото и данные карты."
+          }
+        }
+      }
+    },
+    "mobile_identity_unlock_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentifică-te pentru a vedea copia salvată. Nu ai nevoie de carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authenticate to view a saved copy. You don’t need the card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите личность для просмотра копии. Карта не нужна."
+          }
+        }
+      }
+    },
+    "mobile_identity_keychain": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Păstrează o copie în Portchei doar pe acest dispozitiv. Autentifică-te ca să o vezi din nou fără carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep a copy in Keychain on this device only. Authenticate to view it again without the card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраните копию в Связке ключей только на этом устройстве. Подтвердите личность для просмотра без карты."
+          }
+        }
+      }
+    },
+    "mobile_identity_delete": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografia și datele vor fi șterse de pe acest dispozitiv. PIN-ul de semnare rămâne neschimbat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes the photo and details from this device. Your signing PIN is unaffected."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото и данные будут удалены с этого устройства. PIN для подписи не изменится."
+          }
+        }
+      }
+    },
+    "mobile_identity_saving": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se salvează în Portchei…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving to Keychain…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранение в Связке ключей…"
+          }
+        }
+      }
+    },
+    "mobile_identity_cleared": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datele se închid când ieși din aplicație."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The details close when you leave the app."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные закроются при выходе из приложения."
+          }
+        }
+      }
+    },
+    "mobile_identity_list": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înapoi la cărți"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to cards"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назад к картам"
+          }
+        }
+      }
+    },
+    "mobile_identity_reader": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cititor de carduri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card reader"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считыватель"
+          }
+        }
+      }
+    },
     "identity_title": {
       "localizations": {
         "ro": {

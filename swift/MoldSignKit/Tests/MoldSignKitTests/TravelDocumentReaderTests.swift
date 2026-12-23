@@ -11,6 +11,7 @@ final class TravelDocumentReaderTests: XCTestCase {
         var replies: [Data]
         var commands = [Data]()
         var disconnected = 0
+        var powerCycles = 0
         var cancelAtCommand: Int?
         init(_ hex: [String]) { replies = hex.map { Data(hex: $0) } }
         func transmit(_ command: Data) throws -> Data {
@@ -20,6 +21,7 @@ final class TravelDocumentReaderTests: XCTestCase {
             return replies.removeFirst()
         }
         func disconnect() { disconnected += 1 }
+        func powerCycle() -> Bool { powerCycles += 1; return false }
     }
 
     private final class ResettableScript: Script, TravelDocumentResetting {
@@ -51,6 +53,190 @@ final class TravelDocumentReaderTests: XCTestCase {
                                          documentNumber: "L898902C", birthDate: "690806", expiryDate: "940623")
     }
 
+    private static func readNFC(_ card: CardTransport, selected: Bool, holder: String? = nil,
+                                number: String = "L898902C") throws {
+        _ = try TravelDocumentReader.readMobile(transport: card, documentNumber: number, birthDate: "690806",
+                                                   expiryDate: "940623", travelApplicationSelected: selected,
+                                                   expectedHolderID: holder)
+    }
+
+    func testNFCUsesOnlyTravelApplicationAndOneBACAttemptOnBorrowedTag() throws {
+        for selected in [false, true] {
+            let replies = selected ? [challenge, "6985"] : ["9000", challenge, "6985"]
+            let card = ResettableScript(replies)
+            XCTAssertThrowsError(try Self.readNFC(card, selected: selected)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .authenticationFailed)
+            }
+            // No IAS, Generic ADF, MF, certificate, signing command or retry. If discovery
+            // selected the travel application, GET CHALLENGE must be the first command.
+            let commands = selected ? ["0084000008"] : ["00A4040C07A0000002471001", "0084000008"]
+            XCTAssertEqual(card.commands.dropLast().map(\.hexString), commands)
+            let auth = try XCTUnwrap(card.commands.last)
+            XCTAssertEqual(auth.prefix(5), Data([0, 0x82, 0, 0, 40]))
+            XCTAssertEqual(auth.count, 46)
+            XCTAssertEqual(auth.last, 40)
+            XCTAssertTrue(card.resets.isEmpty)
+            XCTAssertEqual(card.powerCycles, 0)
+            XCTAssertEqual(card.disconnected, 0)
+        }
+    }
+
+    func testNFCAcceptsBoundedSuccessfulSelectionAndStopsOnFailure() {
+        for prefix in [["62009000"], [String(repeating: "A5", count: 256) + "9000"], ["626101", "009000"]] {
+            let card = Script(prefix + ["6982"])
+            XCTAssertThrowsError(try Self.readNFC(card, selected: false, holder: "0000000000001")) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .authenticationFailed)
+            }
+            let commands = prefix.count == 1 ? ["00A4040C07A0000002471001", "0084000008"]
+                : ["00A4040C07A0000002471001", "00C0000001", "0084000008"]
+            XCTAssertEqual(card.commands.map(\.hexString), commands)
+        }
+        typealias Failure = TravelDocumentReader.Failure
+        let cases: [([String], Failure)] = [([], .connectionLost), (["6A82"], .applicationUnavailable),
+                                            (["62006985"], .applicationUnavailable),
+                                            ([String(repeating: "00", count: 257) + "9000"], .invalidResponse)]
+        for (replies, error) in cases {
+            let card = Script(replies)
+            XCTAssertThrowsError(try Self.readNFC(card, selected: false)) {
+                XCTAssertEqual($0 as? Failure, error)
+            }
+            XCTAssertEqual(card.commands.map(\.hexString), ["00A4040C07A0000002471001"])
+            XCTAssertEqual(card.disconnected, 0)
+        }
+    }
+
+    func testNFCRejectsMalformedScannedHolderOrAccessBeforeCommands() {
+        let card = Script([])
+        for id in ["", "000000000001", "000000000000A", "00000000000001"] {
+            XCTAssertThrowsError(try Self.readNFC(card, selected: true, holder: id)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .invalidInput)
+            }
+        }
+        XCTAssertThrowsError(try Self.readNFC(card, selected: false, number: "")) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .invalidInput)
+        }
+        XCTAssertTrue(card.commands.isEmpty)
+        XCTAssertEqual(card.disconnected, 0)
+    }
+
+    func testNFCRequiresMoldovanDG11HolderEvenForManualEntry() throws {
+        let id = "0000000000001"
+        for expected in [nil, id] {
+            try TravelDocumentReader.checkMobileHolder(issuingState: "MDA", personalNumber: id,
+                                                          expectedHolderID: expected)
+            for bad in [nil, "", "000000000000A", "000000000001"] {
+                XCTAssertThrowsError(try TravelDocumentReader.checkMobileHolder(
+                    issuingState: "MDA", personalNumber: bad, expectedHolderID: expected))
+            }
+            XCTAssertThrowsError(try TravelDocumentReader.checkMobileHolder(
+                issuingState: "UTO", personalNumber: id, expectedHolderID: expected))
+        }
+        XCTAssertThrowsError(try TravelDocumentReader.checkMobileHolder(
+            issuingState: "MDA", personalNumber: id, expectedHolderID: "0000000000002")) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+        }
+    }
+
+    func testNFCCancellationAtEverySelectionAndBACStepStopsImmediately() async {
+        for selected in [false, true] {
+            let replies = selected ? [challenge, "6982"] : ["9000", challenge, "6982"]
+            for command in 0...replies.count {
+                let card = ResettableScript(replies)
+                card.cancelAtCommand = command
+                let task = Task {
+                    if command == 0 { withUnsafeCurrentTask { $0?.cancel() } }
+                    try Self.readNFC(card, selected: selected)
+                }
+                do {
+                    try await task.value
+                    XCTFail("Cancellation ignored")
+                } catch is CancellationError {
+                    XCTAssertEqual(card.commands.count, command)
+                    XCTAssertTrue(card.resets.isEmpty)
+                    XCTAssertEqual(card.powerCycles, 0)
+                    XCTAssertEqual(card.disconnected, 0)
+                } catch {
+                    XCTFail("Expected cancellation")
+                }
+            }
+        }
+    }
+
+    func testNFCDiscoveryAndDirectSelectionReachSameProtectedReads() throws {
+        let access = try XCTUnwrap(BACAccess("L898902C", "690806", "940623"))
+        let replies = [challenge, authenticated, selected, header, tail]
+        for mode in [BACSession.Selection.direct, .alreadySelected] {
+            let card = Script(mode == .alreadySelected ? replies : ["62009000"] + replies)
+            var session = try BACSession.open(card, access: access, random: terminal, selection: mode)
+            XCTAssertEqual(try session.file(.face), Data(hex: "75065F01AABBCC00"))
+            let instructions: [UInt8] = [0x84, 0x82, 0xA4, 0xB0, 0xB0]
+            XCTAssertEqual(card.commands.map { $0[1] }, mode == .alreadySelected ? instructions : [0xA4] + instructions)
+        }
+    }
+
+    private func readDongle(_ service: SigningService, _ der: Data, scan: String? = nil,
+                            reader: String = "Simulated travel document") throws {
+        _ = try service.readMobileIdentityDocument(reader: reader, expectedCertificateDER: der, scannedHolderID: scan,
+                                                   documentNumber: "L898902C", birthDate: "690806", expiryDate: "940623")
+    }
+
+    func testMobileDongleStartsInTravelApplicationWithoutSigningCommandsOrRetry() {
+        let id = "1234567890123"
+        let der = certificate(attribute(5, id)).der
+        for scan in [nil, id] {
+            let service = SigningService()
+            let card = Script(["9000", challenge, "6985"])
+            var opens = 0
+            service.transportFactory = { _ in XCTFail("Unexpected shared session"); throw CardError.noCard }
+            service.identityTransportFactory = { reader in
+                XCTAssertEqual(reader, card.readerName)
+                opens += 1
+                return card
+            }
+            XCTAssertThrowsError(try readDongle(service, der, scan: scan)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .authenticationFailed)
+            }
+            XCTAssertEqual(opens, 1)
+            XCTAssertEqual(card.commands.prefix(2).map(\.hexString), ["00A4040C07A0000002471001", "0084000008"])
+            XCTAssertEqual(card.commands.dropFirst(2).map { $0[1] }, [0x82])
+            XCTAssertEqual(card.disconnected, 1)
+            XCTAssertEqual(card.powerCycles, 0)
+        }
+    }
+
+    func testMobileDongleRejectsMissingOrMismatchedHolderBeforeOpening() {
+        let service = SigningService()
+        service.transportFactory = { _ in XCTFail("Unexpected shared session"); throw CardError.noCard }
+        let der = certificate(attribute(5, "1234567890123")).der
+        XCTAssertThrowsError(try readDongle(service, der)) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .connectionLost)
+        }
+        service.identityTransportFactory = { _ in XCTFail("Unexpected connection"); throw CardError.noCard }
+        for invalid in [Data(), certificate(attribute(3, "EXAMPLE")).der, certificate(attribute(5, "ABCDEFGHIJKLM")).der] {
+            XCTAssertThrowsError(try readDongle(service, invalid)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+            }
+        }
+        XCTAssertThrowsError(try readDongle(service, der, scan: "1234567890124")) {
+            XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+        }
+    }
+
+    func testMobileDongleClosesOnSlotMismatchOrMissingApplication() {
+        let service = SigningService()
+        let der = certificate(attribute(5, "1234567890123")).der
+        for mismatch in [true, false] {
+            let card = Script(["6A82"])
+            service.identityTransportFactory = { _ in card }
+            XCTAssertThrowsError(try readDongle(service, der, reader: mismatch ? "Other" : card.readerName)) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, mismatch ? .wrongCard : .applicationUnavailable)
+            }
+            XCTAssertEqual(card.commands.map(\.hexString), mismatch ? [] : ["00A4040C07A0000002471001"])
+            XCTAssertEqual(card.disconnected, 1)
+            XCTAssertEqual(card.powerCycles, 0)
+        }
+    }
+
     func testServiceBindsOnOneConnectionAndNeverRetriesDeniedBAC() {
         let replies = certificateReplies + ["9000", challenge, "6982"]
         for script in [Script(replies), ResettableScript(replies)] {
@@ -70,6 +256,7 @@ final class TravelDocumentReaderTests: XCTestCase {
             XCTAssertEqual(script.commands.dropFirst(7).map { $0[1] }, [0x82])
             if let pcsc = script as? ResettableScript { XCTAssertEqual(pcsc.resets, [0, 5]) }
             XCTAssertEqual(script.disconnected, 1)
+            XCTAssertEqual(script.powerCycles, 0)
         }
     }
 

@@ -19,7 +19,15 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
 
 - The certificate on your ID card (your name, certificate number, issuer, validity): read from the card to show which
   card is selected and to create signatures. It is read through a compatible reader or NFC on supported mobile devices. It is not sent to the developer. NFC signing does not read a card photograph, fingerprints or passport travel records.
-- On macOS only, you can use a contact reader to view your ID card photo and details. This is separate from signing
+- On a supported iPhone, open “Card photo and details” and choose NFC or a compatible card reader connected to the phone.
+  Scan the back of your card or enter the document number, date of birth and document expiry date. The app
+  reads the portrait and identity details from the chip only when you request it. This requires no signing PIN.
+  Signing does not trigger this read.
+- The iPhone app never saves the portrait automatically. You can save portraits and details for multiple
+  cards. Each copy is protected in Keychain on that iPhone only. While the app is open, select a saved copy
+  and authenticate on your iPhone to view it without the card. This feature does not save the three access
+  fields separately or offer an export option.
+- On macOS, you can use a contact reader to view your ID card photo and details. This is separate from signing
   and does not use your signing PIN. You can type the document number, your date of birth and the document’s
   expiry date. You can also choose a photo of the back of the card or show it to a camera connected to your Mac.
   Apple’s Vision framework reads these fields and your personal identification number (IDNP) from the image
@@ -101,19 +109,26 @@ WHAT WE DO NOT DO
 PERMISSIONS
 
 - USB / smart-card access: to talk to your card reader.
+- NFC lets supported mobile devices communicate with the card for signing. On iPhone, you can also choose
+  NFC to read your portrait and identity details in “Card photo and details”.
 - Network: for timestamping, certificate-status checks, websites opened in the embedded browser and the optional loopback browser connection. Website requests reveal ordinary connection data such as IP address to the receiving service. Uploads, login assertions and downloads are processed by the selected service under its own policy.
 - Notifications (Android): to show the status of the browser connection.
 - Bluetooth ("Nearby devices" on Android): only for signing on a computer with the card on a connected phone. A phone can be reached only by computers you connected, and only while eSemnBun is open on its screen. A computer looks for your phone only while Phone is chosen for signing or a phone is being connected. Bluetooth is not used to determine location or to find other devices.
 - Camera access is optional. On macOS, when you choose “Use camera”, the app automatically scans frames
   for the three lines on the back of your card. It stops the camera when the IDNP matches the one in the
   selected card’s certificate. You can choose a photo or enter the details manually without granting access.
+  On iPhone, eSemnBun requests camera access only if you choose to scan the back of your card. It processes
+  the frames on your iPhone without saving or uploading them. You can enter the details manually.
   On Android, the camera scans a computer’s connection code at your request. On iPhone and iPad, the system
-  Camera opens the code. eSemnBun does not request camera access there.
+  Camera handles this code. Pairing does not require camera access for eSemnBun.
 - Your device may use Face ID, Touch ID or Windows Hello to unlock a saved PIN. On macOS, owner
   authentication also protects the saved copy and the separate access details.
 
 
 DATA RETENTION AND DELETION
+
+On iPhone, closing the preview, putting the app in the background or locking the phone clears the displayed
+data. Copies you chose to save stay in Keychain. You can delete each saved copy separately in the app.
 
 On macOS, “Clear preview” removes the displayed data. Removing your card, locking your Mac or quitting
 the app does the same. Any records you chose to save remain in Keychain.

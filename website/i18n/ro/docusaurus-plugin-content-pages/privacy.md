@@ -11,7 +11,11 @@ eSemnBun permite semnarea și verificarea documentelor cu certificatul de pe car
 
 Aplicația citește certificatul (nume, număr, emitent, valabilitate) pentru afișare și semnare. Îl citește prin cititor sau prin NFC pe dispozitivele mobile compatibile și nu îl trimite dezvoltatorului. Semnarea prin NFC nu citește fotografia, amprentele sau datele de călătorie din pașaport. Documentele sunt prelucrate local pentru calcularea și verificarea semnăturilor. Copiile semnate sunt salvate lângă original, unde este permis, sau în spațiul aplicației; exportarea și distribuirea folosesc destinațiile alese de tine.
 
-Doar pe macOS poți folosi un cititor cu contact pentru a vedea fotografia și datele din cartea de identitate. Această opțiune este separată de semnare și nu folosește PIN-ul de semnare. Poți introduce manual numărul documentului, data nașterii și data expirării documentului. Alternativ, poți arăta spatele cardului unei camere conectate la Mac sau să alegi o fotografie a acestuia. Tehnologia Vision de la Apple citește din imagine aceste date și codul personal (IDNP) direct pe Mac. Aplicația compară IDNP-ul cu cel din certificatul de pe card.
+Pe un iPhone compatibil, deschide „Fotografia și datele de pe card” și alege NFC sau un cititor de carduri conectat la telefon. Scanează spatele cardului sau introdu numărul documentului, data nașterii și data expirării documentului. Aplicația citește fotografia și datele de identitate de pe cip doar la cererea ta. Pentru această citire nu ai nevoie de PIN-ul de semnare. Semnarea nu declanșează citirea acestor date.
+
+Pe iPhone, aplicația nu salvează automat fotografia. Poți păstra în Portchei, doar pe acest iPhone, câte o copie protejată a fotografiei și a datelor pentru mai multe carduri. Cât timp aplicația este deschisă, poți alege o copie și te poți autentifica pe iPhone pentru a o vedea fără card. Această funcție nu salvează separat cele trei date de acces și nu oferă opțiuni de export.
+
+Pe macOS poți folosi un cititor cu contact pentru a vedea fotografia și datele din cartea de identitate. Această opțiune este separată de semnare și nu folosește PIN-ul de semnare. Poți introduce manual numărul documentului, data nașterii și data expirării documentului. Alternativ, poți arăta spatele cardului unei camere conectate la Mac sau să alegi o fotografie a acestuia. Tehnologia Vision de la Apple citește din imagine aceste date și codul personal (IDNP) direct pe Mac. Aplicația compară IDNP-ul cu cel din certificatul de pe card.
 
 Fotografia de pe cip apare pe cardul afișat în aplicație. Apasă pe „Vezi detaliile” pentru a vedea date precum numele, cetățenia, IDNP-ul, locul nașterii și domiciliul, dacă sunt disponibile. Aplicația prelucrează local imaginea și datele, fără a le încărca pe servere sau a le transmite prin conexiunea cu browserul. Nu salvează fotografia cu spatele cardului.
 
@@ -31,7 +35,7 @@ Semnarea pe un computer cu cardul de la telefon este opțională. Dacă conectez
 
 Bluetooth (pe Android, permisiunea „Dispozitive din apropiere”) este folosit doar pentru această funcție. Telefonul poate fi contactat doar de computerele conectate de tine și doar cât eSemnBun este deschis pe ecran; computerul caută telefonul doar cât este ales Telefon pentru semnare sau cât conectezi un telefon. Bluetooth nu este folosit pentru localizare sau pentru a descoperi alte dispozitive.
 
-Accesul la cameră este opțional. Pe macOS, când alegi „Folosește camera”, aplicația caută automat în cadrele video cele trei rânduri de pe spatele cardului. Oprește camera când IDNP-ul citit corespunde celui din certificatul cardului selectat. Fără acces la cameră, poți alege o fotografie sau poți introduce datele manual. Pe Android, camera scanează codul de conectare al unui computer doar la cererea ta. Aplicația prelucrează imaginile de la cameră în memorie, fără a le salva sau a le încărca pe servere. Pe iPhone și iPad codul se deschide cu aplicația Cameră a sistemului; eSemnBun nu cere acolo acces la cameră. Aplicația nu cere acces la microfon.
+Accesul la cameră este opțional. Pe macOS, când alegi „Folosește camera”, aplicația caută automat în cadrele video cele trei rânduri de pe spatele cardului. Oprește camera când IDNP-ul citit corespunde celui din certificatul cardului selectat. Fără acces la cameră, poți alege o fotografie sau poți introduce datele manual. Pe iPhone, eSemnBun cere acces la cameră doar dacă alegi să scanezi spatele cardului. Poți introduce datele și manual. Pe Android, camera scanează codul de conectare al unui computer doar la cererea ta. Aplicația prelucrează imaginile de la cameră pe dispozitiv, în memorie, fără a le salva sau a le încărca pe servere. Pe iPhone și iPad, aplicația Cameră a sistemului scanează codul de conectare. Pentru această operație, eSemnBun nu cere acces la cameră. Aplicația nu cere acces la microfon.
 
 ## Conexiuni de rețea
 
@@ -42,6 +46,8 @@ Site-urile deschise în browser au propriile politici. Dacă încarci un documen
 Versiunea curentă nu include raportare Sentry, publicitate sau analiză de utilizare către dezvoltator. Rapoartele trimise de tine prin e-mail sau GitHub conțin datele pe care alegi să le comunici; serviciile respective au propriile politici. Rapoarte autorizate din versiuni anterioare pot rămâne la fostul furnizor de diagnosticare; contactează dezvoltatorul pentru acces sau ștergere.
 
 ## Păstrare și control
+
+Pe iPhone, datele afișate se șterg când închizi previzualizarea, treci aplicația în fundal sau blochezi telefonul. Copiile pe care ai ales să le salvezi rămân în Portchei. Poți șterge fiecare copie separat din aplicație.
 
 Pe macOS, „Închide previzualizarea” elimină doar datele afișate. La fel se întâmplă când scoți cardul, blochezi Mac-ul sau închizi aplicația. Înregistrările pe care ai ales să le salvezi rămân în Portchei.
 

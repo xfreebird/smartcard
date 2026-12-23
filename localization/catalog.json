@@ -22823,6 +22823,321 @@
     },
     {
       "platform": "apple",
+      "key": "mobile_entry_scan",
+      "translations": {
+        "ro": "Scanează verso-ul cărții",
+        "en": "Scan back of card",
+        "ru": "Сканировать оборот карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_intro",
+      "translations": {
+        "ro": "Include toate cele trei rânduri de jos. Imaginea este procesată pe acest dispozitiv.",
+        "en": "Include all three lines at the bottom. The image is processed on this device.",
+        "ru": "В кадр должны попасть все три нижние строки. Изображение обрабатывается на этом устройстве."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_review",
+      "translations": {
+        "ro": "Verifică datele scanate pe fața cărții de identitate.",
+        "en": "Check the scanned details against the front of your card.",
+        "ru": "Сверьте отсканированные данные с лицевой стороной карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_front",
+      "translations": {
+        "ro": "Găsești aceste trei date pe fața cărții de identitate.",
+        "en": "Find these three details on the front of your card.",
+        "ru": "Найдите эти три поля на лицевой стороне карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_change",
+      "translations": {
+        "ro": "Alege altă metodă",
+        "en": "Choose another method",
+        "ru": "Выбрать другой способ"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_nfc",
+      "translations": {
+        "ro": "Citește prin NFC",
+        "en": "Read via NFC",
+        "ru": "Прочитать через NFC"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_reader",
+      "translations": {
+        "ro": "Citește prin cititor",
+        "en": "Read from reader",
+        "ru": "Прочитать через считыватель"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_scanning",
+      "translations": {
+        "ro": "Se citește imaginea…",
+        "en": "Reading the image…",
+        "ru": "Обработка изображения…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_mismatch",
+      "translations": {
+        "ro": "Imaginea este a altei cărți de identitate. Scanează cartea selectată.",
+        "en": "This image belongs to a different card. Scan the selected card instead.",
+        "ru": "На снимке другая карта. Отсканируйте выбранную карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_camera_denied",
+      "translations": {
+        "ro": "Permite accesul la cameră în Configurări, alege o fotografie sau introdu datele manual.",
+        "en": "Allow camera access in Settings, choose a photo or enter the details manually.",
+        "ru": "Разрешите доступ к камере в настройках, выберите фото или введите данные вручную."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_next",
+      "translations": {
+        "ro": "Înainte",
+        "en": "Next",
+        "ru": "Далее"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_entry_no_pin",
+      "translations": {
+        "ro": "Nu ai nevoie de PIN-ul de semnare.",
+        "en": "You won’t need your signing PIN.",
+        "ru": "PIN-код для подписи не нужен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_hold",
+      "translations": {
+        "ro": "Ține cartea de identitate lângă partea de sus a iPhone-ului.",
+        "en": "Hold your identity card against the top of your iPhone.",
+        "ru": "Приложите удостоверение личности к верхней части iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_reading",
+      "translations": {
+        "ro": "Se citesc fotografia și datele. Nu mișca documentul.",
+        "en": "Reading your photo and details. Keep holding the card still.",
+        "ru": "Читаем фото и данные. Не двигайте карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_done",
+      "translations": {
+        "ro": "Fotografia și datele au fost citite. Poți îndepărta cartea.",
+        "en": "Photo and details read. You can remove the card.",
+        "ru": "Фото и данные прочитаны. Можно убрать карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_lost",
+      "translations": {
+        "ro": "Conexiunea NFC s-a întrerupt. Nu mișca documentul până nu apar fotografia și datele.",
+        "en": "The NFC connection ended. Keep the card still until the photo and details appear.",
+        "ru": "Соединение NFC прервано. Не двигайте карту до появления фото и данных."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_unavailable",
+      "translations": {
+        "ro": "Nu s-a putut deschide documentul de identitate de pe acest cip.",
+        "en": "Couldn’t open the identity document on this chip.",
+        "ru": "Не удалось открыть удостоверение личности на чипе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_nfc_mismatch",
+      "translations": {
+        "ro": "Datele tipărite nu corespund acestei cărți. Verifică documentul și încearcă din nou.",
+        "en": "The printed details don’t match this card. Check the card and try again.",
+        "ru": "Печатные данные не совпадают. Проверьте карту и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_how",
+      "translations": {
+        "ro": "Alege cum să citești cipul",
+        "en": "Choose how to read the chip",
+        "ru": "Выберите способ чтения чипа"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_near",
+      "translations": {
+        "ro": "Scanează întâi verso-ul. Când ți se cere, ține cartea lângă partea de sus a iPhone-ului.",
+        "en": "Scan the back first. When prompted, hold the card at the top of your iPhone.",
+        "ru": "Сначала отсканируйте оборот. По запросу приложите карту к верхней части iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_usb",
+      "translations": {
+        "ro": "Scanează verso-ul, apoi introdu cartea în cititorul conectat la iPhone.",
+        "en": "Scan the back, then insert the card into a reader connected to your iPhone.",
+        "ru": "Отсканируйте оборот и вставьте карту в считыватель, подключённый к iPhone."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_no_reader",
+      "translations": {
+        "ro": "Conectează un cititor și introdu cartea pentru a continua.",
+        "en": "Connect a reader and insert your card to continue.",
+        "ru": "Для продолжения подключите считыватель и вставьте карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_wait",
+      "translations": {
+        "ro": "Se verifică documentul din cititor…",
+        "en": "Checking the card in the reader…",
+        "ru": "Проверяем карту в считывателе…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_busy",
+      "translations": {
+        "ro": "Încheie mai întâi operația curentă cu cardul.",
+        "en": "Finish the current card operation first.",
+        "ru": "Сначала завершите текущую операцию с картой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_saved",
+      "translations": {
+        "ro": "Salvate pe acest dispozitiv",
+        "en": "Saved on this device",
+        "ru": "На этом устройстве"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_read_new",
+      "translations": {
+        "ro": "Citește altă carte",
+        "en": "Read another card",
+        "ru": "Прочитать другую карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_card",
+      "translations": {
+        "ro": "Carte · %@",
+        "en": "Card · %@",
+        "ru": "Карта · %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_unlock",
+      "translations": {
+        "ro": "Deblochează fotografia și datele salvate ale cărții.",
+        "en": "Unlock your saved card photo and details.",
+        "ru": "Откройте сохранённые фото и данные карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_unlock_hint",
+      "translations": {
+        "ro": "Autentifică-te pentru a vedea copia salvată. Nu ai nevoie de carte.",
+        "en": "Authenticate to view a saved copy. You don’t need the card.",
+        "ru": "Подтвердите личность для просмотра копии. Карта не нужна."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_keychain",
+      "translations": {
+        "ro": "Păstrează o copie în Portchei doar pe acest dispozitiv. Autentifică-te ca să o vezi din nou fără carte.",
+        "en": "Keep a copy in Keychain on this device only. Authenticate to view it again without the card.",
+        "ru": "Сохраните копию в Связке ключей только на этом устройстве. Подтвердите личность для просмотра без карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_delete",
+      "translations": {
+        "ro": "Fotografia și datele vor fi șterse de pe acest dispozitiv. PIN-ul de semnare rămâne neschimbat.",
+        "en": "This removes the photo and details from this device. Your signing PIN is unaffected.",
+        "ru": "Фото и данные будут удалены с этого устройства. PIN для подписи не изменится."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_saving",
+      "translations": {
+        "ro": "Se salvează în Portchei…",
+        "en": "Saving to Keychain…",
+        "ru": "Сохранение в Связке ключей…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_cleared",
+      "translations": {
+        "ro": "Datele se închid când ieși din aplicație.",
+        "en": "The details close when you leave the app.",
+        "ru": "Данные закроются при выходе из приложения."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_list",
+      "translations": {
+        "ro": "Înapoi la cărți",
+        "en": "Back to cards",
+        "ru": "Назад к картам"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "mobile_identity_reader",
+      "translations": {
+        "ro": "Cititor de carduri",
+        "en": "Card reader",
+        "ru": "Считыватель"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_title",
       "translations": {
         "ro": "Fotografia și datele de pe card",

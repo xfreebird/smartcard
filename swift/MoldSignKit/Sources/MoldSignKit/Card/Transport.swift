@@ -254,19 +254,48 @@ public final class TKSmartCardTransport: CardTransport {
         self.timeout = timeout
     }
 
-    /// Opens an exclusive session on `slotName`, or on the first slot holding a responsive card.
-    /// TODO(IOS-02): check on device whether a stale SM session needs an explicit reset here.
-    public static func connect(slotName: String? = nil, timeout: TimeInterval = 15) throws -> TKSmartCardTransport {
+    /// A busy reader can grant a session after our deadline. Whichever side sees both
+    /// the timeout and a successful grant must balance it with exactly one endSession.
+    private final class SessionStart: @unchecked Sendable {
+        private let lock = NSLock()
+        private let done = DispatchSemaphore(value: 0)
+        private var timedOut = false
+        private var granted = false
+
+        func begin(_ card: TKSmartCard, timeout: TimeInterval) -> Bool {
+            card.beginSession { [self] success, _ in
+                let release = lock.withLock {
+                    granted = success
+                    return timedOut && success
+                }
+                if release { card.endSession() }
+                done.signal()
+            }
+            if done.wait(timeout: .now() + timeout) == .success {
+                return lock.withLock { granted }
+            }
+            let release = lock.withLock {
+                timedOut = true
+                return granted
+            }
+            if release { card.endSession() }
+            return false
+        }
+    }
+
+    /// Opens an exclusive session on the named slot or the first responsive card.
+    /// For a chip identity read, opt into CryptoTokenKit resets at the session boundaries
+    /// so the travel application can be selected first on a fresh connection.
+    public static func connect(slotName: String? = nil, timeout: TimeInterval = 15,
+                               sensitive: Bool = false) throws -> TKSmartCardTransport {
         guard let manager = TKSmartCardSlotManager.default else { throw CardError.noReader }
         let names = slotName.map { [$0] } ?? manager.slotNames
         guard !names.isEmpty else { throw CardError.noReader }
         for name in names {
             guard let slot = manager.slotNamed(name), slot.state == .validCard,
                   let card = slot.makeSmartCard() else { continue }
-            let done = DispatchSemaphore(value: 0)
-            var began = false
-            card.beginSession { success, _ in began = success; done.signal() }
-            guard done.wait(timeout: .now() + timeout) == .success, began else { throw CardError.cardNotResponding }
+            card.isSensitive = sensitive
+            guard SessionStart().begin(card, timeout: timeout) else { throw CardError.cardNotResponding }
             MSLog.info("Reader: \(name)")
             return TKSmartCardTransport(readerName: name, card: card, timeout: timeout)
         }
@@ -293,14 +322,12 @@ public final class TKSmartCardTransport: CardTransport {
     /// CryptoTokenKit resets the card when a sensitive session ends; the next session starts after that reset.
     public func powerCycle() -> Bool {
         guard sessionOpen else { return false }
+        let wasSensitive = card.isSensitive
         card.isSensitive = true
         card.endSession()
-        card.isSensitive = false
+        card.isSensitive = wasSensitive
         sessionOpen = false
-        let done = DispatchSemaphore(value: 0)
-        var began = false
-        card.beginSession { success, _ in began = success; done.signal() }
-        guard done.wait(timeout: .now() + timeout) == .success, began else { return false }
+        guard SessionStart().begin(card, timeout: timeout) else { return false }
         sessionOpen = true
         return true
     }

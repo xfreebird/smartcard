@@ -26,6 +26,11 @@ struct MobileSettingsView: View {
     var body: some View {
             Form {
                 DemoModeSettings()
+                if !model.demoMode {
+                    Section {
+                        setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
+                    }
+                }
                 Section(L10n.text(.settings_signing)) {
                     setting(.cards, title: .settings_card_reader, icon: "person.text.rectangle", id: "settings.card")
                     setting(.pins, title: .card_saved_identities_title, icon: "key", id: "card.savedPINs")
@@ -91,6 +96,11 @@ struct MobileSettingsView: View {
             }
             .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
             .deviceReportSheet(isPresented: $showsDeviceReport)
+            #if DEBUG && targetEnvironment(simulator)
+            .onAppear {
+                if model.identitySample != nil && !model.demoMode { presentedSetting = .identity }
+            }
+            #endif
     }
 
     private func setting(_ destination: MobileSettingsDestination, title: L10n.Key, icon: String, id: String) -> some View {
@@ -103,7 +113,7 @@ struct MobileSettingsView: View {
 }
 
 enum MobileSettingsDestination: String, Identifiable {
-    case cards, details, pins, computer, help, about
+    case identity, cards, details, pins, computer, help, about
     var id: String { rawValue }
 }
 
@@ -116,6 +126,7 @@ struct MobileSettingsSheet: View {
         NavigationStack {
             Group {
                 switch destination {
+                case .identity: MobileIdentityView()
                 case .cards: CardScreen()
                 case .details: CardScreen(detailsOnly: true)
                 case .pins: SavedCardPINsView()

@@ -102,6 +102,65 @@ final class AppModel {
         #endif
         return NFCSigningSession.available
     }
+    // Document details are ephemeral to the Settings sheet. Do not derive a selection from a
+    // signing identity or feed this read back into the signing, browser, PIN or pairing stores.
+    private(set) var readingCardDetails = false
+    var canReadCardDetails: Bool {
+        !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&
+        readingCount == 0 && pinRequest == nil && !hardwareGate.isBusy
+    }
+    var identityOffline: Bool {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        return env["MSIGN_QA_NO_HARDWARE"] == "1" && env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true
+        #else
+        return false
+        #endif
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    var identitySample: String? {
+        guard identityOffline else { return nil }
+        return ProcessInfo.processInfo.environment["MSIGN_QA_IDENTITY"]
+    }
+    #endif
+
+    func readMobileIdentity(_ fields: IdentityDocumentScan.Fields, reader: CardSlot?) async throws -> MobileIdentityVault.Copy {
+        typealias Failure = TravelDocumentReader.Failure
+        try Task.checkCancellation()
+        guard !identityOffline, canReadCardDetails, hardwareGate.begin() else { throw Failure.readerBusy }
+        readingCardDetails = true
+        readingCount += 1
+        defer {
+            hardwareGate.end()
+            readingCount -= 1
+            readingCardDetails = false
+        }
+        guard let reader else {
+            guard nfcAvailable else { throw NFCSigningError.unavailable }
+            let document = try await NFCIdentityReader.read(documentNumber: fields.documentNumber,
+                                                            birthDate: fields.birthDate, expiryDate: fields.expiryDate,
+                                                            expectedHolderID: fields.holderID)
+            return MobileIdentityVault.Copy(document)
+        }
+        guard status != .unavailable, cards.contains(reader), let cert = reader.certificate, reader.problemText == nil
+        else { throw Failure.wrongCard }
+        let service = service
+        let worker = Task.detached(priority: .userInitiated) { [name = reader.reader, der = cert.der] in
+            try service.readMobileIdentityDocument(reader: name, expectedCertificateDER: der,
+                                                   scannedHolderID: fields.holderID, documentNumber: fields.documentNumber,
+                                                   birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+        }
+        let document = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        // A sensitive session can reset the slot on close. The signed holder has
+        // already matched the selected certificate. Reject a visible card change too.
+        if let current = cards.first(where: { $0.reader == reader.reader })?.certificate,
+           current.der != cert.der { throw Failure.wrongCard }
+        return MobileIdentityVault.Copy(document)
+    }
+
     func selectSigningMethod(_ method: SigningMethod) {
         guard canChangeSigningMethod else { return }
         if method == .nfc, !hasChosenNFCCard {
@@ -503,7 +562,7 @@ final class AppModel {
     }
     var canChangeSigningMethod: Bool {
         #if os(iOS)
-        if browserNFC.busy || computerSignRequest != nil { return false }
+        if readingCardDetails || browserNFC.busy || computerSignRequest != nil { return false }
         #elseif os(macOS)
         if readingIdentityDocument { return false }
         #endif
@@ -670,6 +729,8 @@ final class AppModel {
         #if os(macOS)
         if usesPhone { return phoneLight.light }
         if readingIdentityDocument { return .busy }
+        #elseif os(iOS)
+        if readingCardDetails { return .busy }
         #endif
         if signing || pinRequest != nil || consentRequest != nil || bridgeStampRequest != nil { return .busy }
         if cards.contains(where: { $0.certificate != nil }) { return .ready }
@@ -897,6 +958,12 @@ final class AppModel {
         service.identityTransportFactory = gated(transportFactory ?? { [monitor] reader in
             guard let reader, let live = monitor as? ReaderMonitor else { throw CardError.noReader }
             return try IdentityReaderTransport(reader: reader, monitor: live)
+        })
+        #elseif os(iOS)
+        // Reset the dongle's chip state at both boundaries of the details-only session.
+        service.identityTransportFactory = gated(transportFactory ?? { reader in
+            guard let reader else { throw CardError.noReader }
+            return try TKSmartCardTransport.connect(slotName: reader, sensitive: true)
         })
         #endif
         #if os(macOS)

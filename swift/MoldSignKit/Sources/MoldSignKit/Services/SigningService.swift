@@ -184,16 +184,7 @@ public final class SigningService: @unchecked Sendable {
         guard !reader.isEmpty, !expectedCertificateDER.isEmpty,
               TravelDocumentReader.validInput(documentNumber: documentNumber, birthDate: birthDate,
                                                expiryDate: expiryDate) else { throw Failure.invalidInput }
-        cardLock.lock()
-        defer { cardLock.unlock() }
-        try Task.checkCancellation()
-        do {
-            let transport = try (identityTransportFactory ?? transportFactory)(reader)
-            try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
-            defer { transport.disconnect() }
-            try Task.checkCancellation()
-            guard transport.readerName == reader else { throw Failure.wrongCard }
-
+        return try withIdentityConnection(reader: reader, connect: identityTransportFactory ?? transportFactory) { transport in
             // Discard stale secure messaging on PC/SC, then read the public EF0001 on this same
             // handle. A cached certificate cannot tell us if the card in the reader changed.
             let resettable = transport as? TravelDocumentResetting
@@ -215,6 +206,42 @@ public final class SigningService: @unchecked Sendable {
             try Self.checkIdentityHolder(issuingState: document.issuingState, personalNumber: document.personalNumber,
                                          certificate: certificate)
             return document
+        }
+    }
+
+    /// A sensitive CryptoTokenKit session starts with a reset, but cannot reset between
+    /// applications. Open the travel app first and bind its signed DG11 to the selected
+    /// reader holder. This session never opens a signing application or handles a PIN.
+    public func readMobileIdentityDocument(reader: String, expectedCertificateDER: Data, scannedHolderID: String?,
+                                           documentNumber: String, birthDate: String, expiryDate: String) throws -> IdentityDocument {
+        typealias Failure = TravelDocumentReader.Failure
+        try Task.checkCancellation()
+        guard !reader.isEmpty, TravelDocumentReader.validInput(documentNumber: documentNumber, birthDate: birthDate,
+                                                               expiryDate: expiryDate) else { throw Failure.invalidInput }
+        guard let holder = CertificateSummary.subjectSerialNumber(in: expectedCertificateDER),
+              TravelDocumentReader.validHolderID(holder),
+              scannedHolderID == nil || scannedHolderID == holder else { throw Failure.wrongCard }
+        guard let connect = identityTransportFactory else { throw Failure.connectionLost }
+        return try withIdentityConnection(reader: reader, connect: connect) { transport in
+            try TravelDocumentReader.readMobile(transport: IdentityConnection(transport), documentNumber: documentNumber,
+                                                birthDate: birthDate, expiryDate: expiryDate,
+                                                travelApplicationSelected: false, expectedHolderID: holder)
+        }
+    }
+
+    private func withIdentityConnection(reader: String, connect: (String?) throws -> CardTransport,
+                                        read: (CardTransport) throws -> IdentityDocument) throws -> IdentityDocument {
+        typealias Failure = TravelDocumentReader.Failure
+        cardLock.lock()
+        defer { cardLock.unlock() }
+        try Task.checkCancellation()
+        do {
+            let transport = try connect(reader)
+            try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
+            defer { transport.disconnect() }
+            try Task.checkCancellation()
+            guard transport.readerName == reader else { throw Failure.wrongCard }
+            return try read(transport)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as Failure {

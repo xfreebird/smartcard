@@ -1,0 +1,412 @@
+import SwiftUI
+import MoldSignKit
+
+/// A separate, foreground-only viewer. A temporary inactive phase can be a system
+/// authentication sheet, so obscure the content then, and discard it on background or lock.
+struct MobileIdentityView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var session = UUID()
+    @State private var protected = UIApplication.shared.isProtectedDataAvailable
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            if !model.demoMode && protected && phase != .background {
+                IdentitySession()
+                    .id(session)
+                    .privacySensitive()
+                    .opacity(phase == .active ? 1 : 0)
+                    .accessibilityHidden(phase != .active)
+            }
+            if phase != .active || !protected {
+                Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(L10n.text(.identity_title))
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: phase) { _, next in
+            if next == .background { session = UUID() }
+            if next == .active { protected = UIApplication.shared.isProtectedDataAvailable }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            protected = false
+            session = UUID()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            protected = true
+        }
+    }
+}
+
+private struct IdentitySession: View {
+    @Environment(AppModel.self) private var model
+    @State private var useNFC = true
+    @State private var selectedReader: String?
+    @State private var accounts = [String]()
+    @State private var copy: MobileIdentityVault.Copy?
+    @State private var fromSaved = false
+    @State private var adding = false
+    @State private var pendingDeletion: String?
+    @State private var error: String?
+    @State private var progress: L10n.Key?
+    @State private var work: Task<Void, Never>?
+    @State private var started = false
+    private let vault = MobileIdentityVault()
+
+    private var nfcAvailable: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if model.identitySample != nil { return true }
+        #endif
+        return model.nfcAvailable
+    }
+    private var reader: CardSlot? {
+        guard !useNFC, model.status != .unavailable else { return nil }
+        if let selectedReader { return model.cards.first { $0.reader == selectedReader } }
+        return model.cards.first
+    }
+    private var ready: Bool {
+        guard model.canReadCardDetails else { return false }
+        return useNFC ? nfcAvailable : reader?.certificate != nil && reader?.problemText == nil
+    }
+    private var viewingList: Bool { !accounts.isEmpty && copy == nil && !adding }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                #if DEBUG && targetEnvironment(simulator)
+                if model.identitySample != nil {
+                    Text(L10n.text(.demo_mode_title)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                #endif
+                if let copy {
+                    details(copy).accessibilityElement(children: .contain).accessibilityIdentifier("identity.result")
+                } else if viewingList {
+                    saved
+                } else {
+                    entry
+                }
+            }
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+            .disabled(progress != nil)
+        }
+        .id(copy == nil ? (viewingList ? 1 : 0) : 2)
+        .scrollDismissesKeyboard(.interactively)
+        .overlay {
+            if let progress {
+                ProgressView(L10n.text(progress)).multilineTextAlignment(.center)
+                    .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                    .padding(20)
+            }
+        }
+        .alert(L10n.text(.identity_title), isPresented: Binding(
+            get: { error != nil }, set: { if !$0 { error = nil } }
+        ), presenting: error) { _ in
+            Button(L10n.text(.ui_done)) { error = nil }
+        } message: { text in Text(verbatim: text) }
+        .toolbar {
+            if !viewingList && (copy != nil || !accounts.isEmpty) {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        copy = nil
+                        adding = false
+                        error = nil
+                    } label: {
+                        Label(L10n.text(.mobile_identity_list), systemImage: "chevron.backward")
+                    }
+                    .disabled(progress != nil).accessibilityIdentifier("identity.back")
+                }
+            }
+        }
+        .confirmationDialog(L10n.text(.identity_preview_delete), isPresented: Binding(
+            get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }
+        ), titleVisibility: .visible, presenting: pendingDeletion) { account in
+            Button(L10n.text(.ui_delete), role: .destructive) { delete(account) }
+            Button(L10n.text(.ui_cancel), role: .cancel) {}
+        } message: { _ in Text(L10n.text(.mobile_identity_delete)) }
+        .onAppear {
+            guard !started else { return }
+            started = true
+            useNFC = nfcAvailable && model.cards.isEmpty
+            if !model.identityOffline { accounts = vault.accounts() }
+            #if DEBUG && targetEnvironment(simulator)
+            if let mode = model.identitySample { loadSample(mode) }
+            #endif
+        }
+        .onDisappear { work?.cancel(); work = nil; progress = nil; copy = nil }
+    }
+
+    @ViewBuilder private var entry: some View {
+        VStack(spacing: 12) {
+            if nfcAvailable {
+                Picker(L10n.text(.mobile_identity_how), selection: $useNFC) {
+                    Text(L10n.text(.browser_nfc_method)).tag(true)
+                    Text(L10n.text(.mobile_identity_reader)).tag(false)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("identity.method")
+                .onChange(of: useNFC) { _, _ in error = nil }
+            }
+            Text(L10n.text(useNFC ? .mobile_identity_near : .mobile_identity_usb))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
+            if !useNFC {
+                if model.cards.count > 1 {
+                    Picker(L10n.text(.mobile_identity_reader), selection: Binding(
+                        get: { reader?.id ?? "" }, set: { selectedReader = $0 }
+                    )) {
+                        ForEach(model.cards) { card in Text(verbatim: card.reader).tag(card.id) }
+                    }.pickerStyle(.menu)
+                }
+                if let reader {
+                    if reader.certificate != nil {
+                        Label(reader.reader, systemImage: "checkmark.circle.fill")
+                            .font(.footnote).foregroundStyle(Theme.success)
+                    } else if reader.problemText != nil {
+                        Text(L10n.text(.identity_failed)).font(.callout).foregroundStyle(Theme.danger)
+                    } else { ProgressView(L10n.text(.mobile_identity_wait)) }
+                } else {
+                    Label(L10n.text(.mobile_identity_no_reader), systemImage: "cable.connector")
+                        .font(.footnote).foregroundStyle(Theme.brand)
+                        .accessibilityIdentifier("identity.reader.missing")
+                }
+            }
+            if !model.canReadCardDetails && (useNFC || reader?.certificate != nil) && progress == nil {
+                Text(L10n.text(.mobile_identity_busy)).font(.footnote)
+            }
+        }
+        .onChange(of: model.cards.map(\.id)) { _, ids in
+            if let selectedReader, !ids.contains(selectedReader) { self.selectedReader = nil }
+        }
+        MobileIdentityEntry(expectedHolderID: reader?.certificate?.subjectSerialNumber,
+                            isNFC: useNFC, ready: ready, read: read)
+    }
+
+    @ViewBuilder private var saved: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "lock.shield").font(.system(size: 44)).foregroundStyle(Theme.brand)
+            Text(L10n.text(.mobile_identity_saved)).font(.title3.bold())
+            Text(L10n.text(.mobile_identity_unlock_hint)).font(.subheadline).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }.padding(.top, 12)
+        VStack(spacing: 0) {
+            ForEach(Array(accounts.enumerated()), id: \.element) { index, account in
+                if index != 0 { Divider() }
+                HStack {
+                    Button { unlock(account) } label: {
+                        Label(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased()),
+                              systemImage: "lock.open")
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }.accessibilityIdentifier("identity.saved.\(index)")
+                    Menu {
+                        Button(L10n.text(.identity_preview_delete), role: .destructive) { pendingDeletion = account }
+                    } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44) }
+                    .accessibilityLabel(L10n.text(.identity_preview_delete))
+                }
+            }
+        }.padding(.leading, 16).padding(.trailing, 6).panel()
+        Button { error = nil; adding = true } label: {
+            Label(L10n.text(.mobile_identity_read_new), systemImage: "plus")
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }.accessibilityIdentifier("identity.add")
+    }
+
+    @ViewBuilder private func details(_ result: MobileIdentityVault.Copy) -> some View {
+        let document = result.document
+        let account = result.account
+        IDCardFace(card: face(document), portrait: document.portrait)
+            .frame(maxWidth: 410)
+            .accessibilityLabel(L10n.text(fromSaved ? .identity_preview_source : .identity_chip))
+        if accounts.contains(account) {
+            VStack(spacing: 4) {
+                Label(L10n.text(.identity_preview_ready), systemImage: "lock.fill")
+                Text(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased())).monospacedDigit()
+            }.font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            VStack(spacing: 10) {
+                Button { save(result) } label: {
+                    Label(L10n.text(.identity_preview_save), systemImage: "lock.shield")
+                        .frame(maxWidth: .infinity).font(.headline)
+                }
+                .nativeButtonStyle(.prominent).controlSize(.large)
+                .accessibilityIdentifier("identity.save")
+                Text(L10n.text(.mobile_identity_keychain)).font(.footnote)
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        VStack(spacing: 0) {
+            field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
+            field(.identity_number, document.documentNumber)
+            field(.identity_personal, document.personalNumber)
+            field(.identity_birth, IdentityCardContent.printedDate(document.fullBirthDate ?? document.birthDate))
+            field(.identity_expiry, IdentityCardContent.printedDate(document.expiryDate, expiry: true))
+            field(.identity_sex, document.sex)
+            field(.identity_nationality, document.nationality)
+            field(.identity_state, document.issuingState)
+            field(.identity_place, document.birthPlace)
+            field(.identity_address, document.address)
+        }.padding(.horizontal, 16).panel()
+        Text(L10n.text(.mobile_identity_cleared)).font(.footnote).foregroundStyle(.secondary)
+        if accounts.contains(account) {
+            Button(L10n.text(.identity_preview_delete), role: .destructive) { pendingDeletion = account }
+                .frame(minHeight: 44)
+        }
+    }
+
+    private func face(_ document: IdentityDocument) -> IdentityCardContent {
+        let source = L10n.text(fromSaved ? .identity_preview_source : .identity_chip)
+        let labels = IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
+                                        validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
+                                        selected: source, reading: source, signing: source, ready: source)
+        return IdentityCardContent(reader: source, surname: document.surname, givenNames: document.givenNames,
+                                   validUntil: IdentityCardContent.printedDate(document.expiryDate, expiry: true),
+                                   issuer: document.issuingState, hasIdentity: true, problem: nil,
+                                   hueShift: 0, accessibilityLabel: source, labels: labels)
+    }
+
+    @ViewBuilder private func field(_ key: L10n.Key, _ value: String?, first: Bool = false) -> some View {
+        if let value, !value.isEmpty {
+            if !first { Divider() }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Text(L10n.text(key)).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(verbatim: value).fontWeight(.medium)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.text(key)).foregroundStyle(.secondary)
+                    Text(verbatim: value).fontWeight(.medium)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.subheadline).padding(.vertical, 12).accessibilityElement(children: .combine)
+        }
+    }
+
+    private func perform(_ label: L10n.Key, failure: L10n.Key,
+                         action: @escaping @MainActor () async throws -> Void) {
+        guard work == nil, !model.demoMode else { return }
+        error = nil
+        progress = label
+        work = Task { @MainActor in
+            defer { if !Task.isCancelled { progress = nil; work = nil } }
+            do {
+                try Task.checkCancellation()
+                try await action()
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = L10n.text(failure)
+            }
+        }
+    }
+
+    private func read(_ fields: IdentityDocumentScan.Fields) {
+        guard ready else { return }
+        let slot = reader, contactless = useNFC
+        guard contactless || slot != nil else { return }
+        perform(contactless ? .identity_nfc_hold : .identity_reading, failure: .identity_failed) {
+            do {
+                let result: MobileIdentityVault.Copy
+                #if DEBUG && targetEnvironment(simulator)
+                if model.identitySample != nil {
+                    result = try MobileIdentitySample.copy(0)
+                } else {
+                    result = try await model.readMobileIdentity(fields, reader: slot)
+                }
+                #else
+                result = try await model.readMobileIdentity(fields, reader: slot)
+                #endif
+                try Task.checkCancellation()
+                copy = result
+                fromSaved = false
+            } catch is CancellationError {
+                return
+            } catch {
+                try Task.checkCancellation()
+                let message = NFCIdentityReader.message(for: error)
+                if contactless { self.error = NFCIdentityReader.description(for: error) }
+                else {
+                    switch message {
+                    case .identity_nfc_lost: self.error = L10n.text(.identity_failed)
+                    case .identity_nfc_mismatch: self.error = L10n.text(.identity_mismatch)
+                    case .nfc_busy: self.error = L10n.text(.mobile_identity_busy)
+                    default: self.error = L10n.text(message)
+                    }
+                }
+            }
+        }
+    }
+
+    private func save(_ result: MobileIdentityVault.Copy) {
+        let account = result.account
+        perform(.mobile_identity_saving, failure: .identity_preview_error) {
+            if !model.identityOffline {
+                do {
+                    try await Task.detached(priority: .userInitiated) { [vault] in
+                        try vault.save(result.document)
+                    }.value
+                } catch MobileIdentityVault.Failure.alreadySaved { /* Keep the original. */ }
+            }
+            try Task.checkCancellation()
+            if !accounts.contains(account) { accounts.append(account) }
+        }
+    }
+
+    private func unlock(_ account: String) {
+        perform(.identity_preview_progress, failure: .identity_preview_failed) {
+            let result: MobileIdentityVault.Copy?
+            if model.identityOffline {
+                #if DEBUG && targetEnvironment(simulator)
+                result = try (0...1).map(MobileIdentitySample.copy)
+                    .first { $0.account == account }
+                #else
+                return
+                #endif
+            } else {
+                result = try await vault.load(account: account, reason: L10n.text(.mobile_identity_unlock))
+            }
+            try Task.checkCancellation()
+            guard let result else { throw MobileIdentityVault.Failure.invalidCopy }
+            fromSaved = true
+            copy = result
+        }
+    }
+
+    private func delete(_ account: String) {
+        guard work == nil, !model.demoMode else { return }
+        guard model.identityOffline || vault.delete(account: account) else {
+            error = L10n.text(.identity_access_delete_failed)
+            return
+        }
+        error = nil
+        accounts.removeAll { $0 == account }
+        copy = nil
+        adding = false
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func loadSample(_ mode: String) {
+        useNFC = mode != "dongle"
+        do {
+            if mode == "saved" || mode == "restored" {
+                accounts = try (0...1).map { try MobileIdentitySample.copy($0).account }
+            }
+            if mode == "fresh" || mode == "restored" {
+                copy = try MobileIdentitySample.copy(0)
+                fromSaved = mode == "restored"
+            }
+        } catch { self.error = L10n.text(.identity_missing_data) }
+    }
+    #endif
+}
+
+private extension View {
+    func panel() -> some View {
+        background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}

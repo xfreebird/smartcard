@@ -12,7 +12,7 @@ extension PCSCTransport: TravelDocumentResetting {}
 #endif
 
 /// The travel-document application has its own access control, independent of the signing PIN.
-/// The caller binds the signing certificate on this connection and closes it after the read.
+/// The caller owns the connection and supplies any previously selected holder.
 /// Each explicit read starts a fresh session. No authentication or read command is retried.
 public enum TravelDocumentReader {
     public enum Failure: Error, Equatable {
@@ -25,12 +25,46 @@ public enum TravelDocumentReader {
         BACAccess(documentNumber, birthDate, expiryDate) != nil
     }
 
+    /// Only the travel application, either selected by Core NFC at discovery or
+    /// opened directly on the fresh tag or sensitive reader session. The caller closes it.
+    public static func readMobile(transport: CardTransport, documentNumber: String, birthDate: String,
+                                  expiryDate: String, travelApplicationSelected: Bool,
+                                  expectedHolderID: String?) throws -> IdentityDocument {
+        try Task.checkCancellation()
+        if let expectedHolderID, !validHolderID(expectedHolderID) { throw Failure.invalidInput }
+        let document = try read(transport: transport, documentNumber: documentNumber, birthDate: birthDate,
+                                expiryDate: expiryDate, selection: travelApplicationSelected ? .alreadySelected : .direct)
+        try Task.checkCancellation()
+        try checkMobileHolder(issuingState: document.issuingState, personalNumber: document.personalNumber,
+                                   expectedHolderID: expectedHolderID)
+        return document
+    }
+
+    static func validHolderID(_ value: String) -> Bool {
+        value.utf8.count == 13 && value.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
+    // Require a signed DG11 identifier even for manual entry. Compare it against
+    // the selected reader holder or the printed identifier when one is available.
+    static func checkMobileHolder(issuingState: String, personalNumber: String?, expectedHolderID: String?) throws {
+        guard issuingState == "MDA" else { throw Failure.invalidDocument }
+        guard let personalNumber else { throw Failure.fileUnavailable }
+        guard validHolderID(personalNumber) else { throw Failure.invalidDocument }
+        if let expectedHolderID, personalNumber != expectedHolderID { throw Failure.wrongCard }
+    }
+
     public static func read(transport: CardTransport, documentNumber: String, birthDate: String,
                             expiryDate: String) throws -> IdentityDocument {
+        try read(transport: transport, documentNumber: documentNumber, birthDate: birthDate,
+                 expiryDate: expiryDate, selection: .reader)
+    }
+
+    private static func read(transport: CardTransport, documentNumber: String, birthDate: String,
+                             expiryDate: String, selection: BACSession.Selection) throws -> IdentityDocument {
         guard let access = BACAccess(documentNumber, birthDate, expiryDate) else { throw Failure.invalidInput }
         var generator = SystemRandomNumberGenerator()
         let random = Data((0..<24).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
-        var session = try BACSession.open(transport, access: access, random: random)
+        var session = try BACSession.open(transport, access: access, random: random, selection: selection)
         guard let sod = try session.file(.securityObject),
               let dg1 = try session.file(.machineReadableZone),
               let dg2 = try session.file(.face) else { throw Failure.fileUnavailable }
@@ -139,10 +173,19 @@ struct BACSession {
     private let keys: BACKeys
     private var counter: UInt64
 
-    static func open(_ transport: CardTransport, access: BACAccess, random: Data) throws -> Self {
+    enum Selection { case reader, direct, alreadySelected }
+
+    static func open(_ transport: CardTransport, access: BACAccess, random: Data,
+                     selection: Selection = .reader) throws -> Self {
         guard random.count == 24 else { throw Failure.invalidInput }
-        let selected = try exchange(transport, Data(hex: "00A4040C07A0000002471001"))
-        guard selected == Data([0x90, 0]) else { throw Failure.applicationUnavailable }
+        if selection != .alreadySelected {
+            let selected = try exchange(transport, Data(hex: "00A4040C07A0000002471001"))
+            // On mobile tolerate response data with a successful SELECT. The exchange
+            // already bounds the complete response to 256 bytes plus SW1/SW2.
+            guard selected.suffix(2) == Data([0x90, 0]), selection == .direct || selected.count == 2 else {
+                throw Failure.applicationUnavailable
+            }
+        }
         let challenge = try exchange(transport, Data([0, 0x84, 0, 0, 8]))
         guard challenge.count == 10, challenge.suffix(2) == Data([0x90, 0]) else { throw Failure.authenticationFailed }
         let cardNonce = Data(challenge.prefix(8)), terminalNonce = Data(random.prefix(8))
@@ -169,7 +212,8 @@ struct BACSession {
             let reply: Data
             do { reply = try transport.transmit(next) }
             catch is CancellationError { throw CancellationError() }
-            catch { throw Failure.connectionLost }
+            catch { try Task.checkCancellation(); throw Failure.connectionLost }
+            try Task.checkCancellation()
             guard reply.count >= 2, reply.count <= 258 - data.count else { throw Failure.invalidResponse }
             let status = Data(reply.suffix(2))
             if status[0] != 0x61 { return data + reply }

@@ -770,6 +770,41 @@ enum L10n {
         case identity_access_invalid
         case identity_saved_reading
         case identity_forget_hint
+        case mobile_entry_scan
+        case mobile_entry_intro
+        case mobile_entry_review
+        case mobile_entry_front
+        case mobile_entry_change
+        case mobile_entry_nfc
+        case mobile_entry_reader
+        case mobile_entry_scanning
+        case mobile_entry_mismatch
+        case mobile_entry_camera_denied
+        case mobile_entry_next
+        case mobile_entry_no_pin
+        case identity_nfc_hold
+        case identity_nfc_reading
+        case identity_nfc_done
+        case identity_nfc_lost
+        case identity_nfc_unavailable
+        case identity_nfc_mismatch
+        case mobile_identity_how
+        case mobile_identity_near
+        case mobile_identity_usb
+        case mobile_identity_no_reader
+        case mobile_identity_wait
+        case mobile_identity_busy
+        case mobile_identity_saved
+        case mobile_identity_read_new
+        case mobile_identity_card
+        case mobile_identity_unlock
+        case mobile_identity_unlock_hint
+        case mobile_identity_keychain
+        case mobile_identity_delete
+        case mobile_identity_saving
+        case mobile_identity_cleared
+        case mobile_identity_list
+        case mobile_identity_reader
         case identity_title
         case identity_details
         case identity_introduction

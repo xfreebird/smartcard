@@ -17,6 +17,14 @@ enum NFCSigningError: LocalizedError {
     }
 }
 
+/// The system needs a short pause between NFC sheets, even for different operations.
+@MainActor
+enum NFCSheetTiming {
+    private static var lastClosed: Date?
+    static var elapsed: TimeInterval? { lastClosed.map { Date().timeIntervalSince($0) } }
+    static func didClose() { lastClosed = Date() }
+}
+
 /// Owns one foreground NFC sheet and one card. It never chooses a connected USB reader.
 @MainActor
 final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
@@ -29,8 +37,6 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
     private var ending = false
     private var opened: CheckedContinuation<NFCISO7816Transport, Error>?
     private var closed: [CheckedContinuation<Void, Never>] = []
-    /// When any NFC sheet of the app last closed: the system refuses a new one for a moment after that.
-    private static var lastSheetClosed: Date?
     private var shownAt: Date?
 
     init(purpose: String) {
@@ -38,7 +44,7 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
         super.init()
     }
 
-    static var sinceLastSheetClosed: TimeInterval? { lastSheetClosed.map { Date().timeIntervalSince($0) } }
+    static var sinceLastSheetClosed: TimeInterval? { NFCSheetTiming.elapsed }
     /// Seconds since this sheet was shown, while its card is connected and usable.
     var liveAge: TimeInterval? {
         guard session != nil, !ending, transport != nil, let shownAt else { return nil }
@@ -160,7 +166,7 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
         Task { @MainActor in
             guard self.session === session else { return }
             self.diagnostics.record("sessionInvalidated", error: error)
-            Self.lastSheetClosed = Date()
+            NFCSheetTiming.didClose()
             let code = (error as NSError).code
             // The system's code for why the sheet closed, and whether a card had been reached: nothing of the card.
             DiagnosticLog.shared.record("nfc.ended", ["code": .int(code), "card": .bool(self.transport != nil),
@@ -186,12 +192,12 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
 final class NFCISO7816Transport: CardTransport, @unchecked Sendable {
     let readerName = "Core NFC"
     private let tag: NFCISO7816Tag
-    private let diagnostics: NFCSessionDiagnostics
+    private let diagnostics: NFCSessionDiagnostics?
     private let failed: @Sendable (Error) -> Void
     private let lock = NSLock()
     private var failure: Error?
     private var pending: BlockingCardCommand?
-    init(tag: NFCISO7816Tag, diagnostics: NFCSessionDiagnostics, failed: @escaping @Sendable (Error) -> Void) {
+    init(tag: NFCISO7816Tag, diagnostics: NFCSessionDiagnostics?, failed: @escaping @Sendable (Error) -> Void) {
         self.tag = tag
         self.diagnostics = diagnostics
         self.failed = failed
@@ -220,10 +226,10 @@ final class NFCISO7816Transport: CardTransport, @unchecked Sendable {
         defer { lock.lock(); if pending === command { pending = nil }; lock.unlock() }
         DispatchQueue.main.async { [self] in
             guard isCurrent(command) else { return }
-            diagnostics.record("commandSent", instruction: apdu[1], secure: apdu[0] & 0x0C == 0x0C)
+            diagnostics?.record("commandSent", instruction: apdu[1], secure: apdu[0] & 0x0C == 0x0C)
             tag.sendCommand(apdu: request) { data, sw1, sw2, error in
-                self.diagnostics.record("commandResponse", instruction: apdu[1], responseBytes: data.count,
-                                        status: error == nil ? UInt16(sw1) << 8 | UInt16(sw2) : nil, error: error)
+                self.diagnostics?.record("commandResponse", instruction: apdu[1], responseBytes: data.count,
+                                         status: error == nil ? UInt16(sw1) << 8 | UInt16(sw2) : nil, error: error)
                 if error != nil { command.complete(.failure(NFCSigningError.connectionLost)) }
                 else { command.complete(.success(data + Data([sw1, sw2]))) }
             }
