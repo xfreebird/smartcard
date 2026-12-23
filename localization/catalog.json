@@ -23039,15 +23039,6 @@
     },
     {
       "platform": "apple",
-      "key": "mobile_identity_scan",
-      "translations": {
-        "ro": "Scanează",
-        "en": "Scan",
-        "ru": "Сканировать"
-      }
-    },
-    {
-      "platform": "apple",
       "key": "mobile_identity_cards",
       "translations": {
         "ro": "Carduri",

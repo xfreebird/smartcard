@@ -17403,28 +17403,6 @@
         }
       }
     },
-    "mobile_identity_scan": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scanează"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сканировать"
-          }
-        }
-      }
-    },
     "mobile_identity_cards": {
       "localizations": {
         "ro": {

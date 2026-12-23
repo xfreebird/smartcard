@@ -142,5 +142,6 @@ struct MobileSettingsSheet: View {
             } }
         }
         .presentationDragIndicator(.visible)
+        .appPreferences()
     }
 }

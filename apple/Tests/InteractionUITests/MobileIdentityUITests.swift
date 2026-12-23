@@ -51,11 +51,8 @@ final class MobileIdentityUITests: XCTestCase {
         wait { read.exists && read.isEnabled }
         XCTAssertTrue(read.label.contains("Read via NFC"))
         XCTAssertFalse(result(in: app).exists)
-        capture(app, "identity-manual-nfc")
-
         // Exercise the route change without initiating either transport.
-        for _ in 0..<3 where !reader.isHittable { app.scrollViews.firstMatch.swipeDown() }
-        reader.tapWhenReady()
+        switchMethod(to: reader, in: app)
         let missing = app.descendants(matching: .any).matching(identifier: "identity.reader.missing").firstMatch
         wait { reader.isSelected && missing.exists && manual.exists && !read.exists }
         capture(app, "identity-reader-disconnected")
@@ -64,11 +61,48 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.isEnabled)
         XCTAssertFalse(result(in: app).exists)
 
-        for _ in 0..<3 where !nfc.isHittable { app.scrollViews.firstMatch.swipeDown() }
-        nfc.tapWhenReady()
+        switchMethod(to: nfc, in: app)
         wait { nfc.isSelected && manual.exists && !missing.exists && !read.exists }
         closeAndReopen(app)
         XCTAssertTrue(manual.waitForPresence(timeout: 5))
+        XCTAssertFalse(read.exists)
+    }
+
+    func testCameraReviewKeepsCheckedFieldsWhileSwitchingReaders() {
+        let app = launch("camera")
+        let camera = app.buttons["identity.entry.camera"]
+        let manual = app.buttons["identity.entry.manual"]
+        let photo = app.buttons["identity.entry.photo"]
+        XCTAssertTrue(camera.waitForPresence(timeout: 10))
+        XCTAssertTrue(manual.isHittable && photo.isHittable)
+        XCTAssertEqual(photo.frame.width, manual.frame.width, accuracy: 1)
+        XCTAssertEqual(photo.frame.height, manual.frame.height, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(manual.frame.height, 44)
+        capture(app, "identity-read-options")
+        camera.tapWhenReady()
+        let read = app.buttons["identity.entry.read"]
+        func checkFields() {
+            for (key, value) in [("identity_number", "T00000000"), ("identity_birth", "31.12.1999"),
+                                 ("identity_expiry", "01.01.2035")] {
+                XCTAssertEqual(app.textFields["identity.entry.\(key)"].value as? String, value)
+            }
+            XCTAssertFalse(result(in: app).exists)
+        }
+        wait { read.exists && read.isEnabled && read.isHittable }
+        checkFields()
+        capture(app, "identity-read-nfc")
+        let reader = app.segmentedControls.buttons["Card reader"].firstMatch
+        reader.tapWhenReady()
+        wait { reader.isSelected && read.exists && !read.isEnabled }
+        checkFields()
+        capture(app, "identity-read-usb")
+        let nfc = app.segmentedControls.buttons["NFC"].firstMatch
+        nfc.tapWhenReady()
+        wait { nfc.isSelected && read.isEnabled }
+        checkFields()
+        capture(app, "identity-read-return")
+        closeAndReopen(app)
+        XCTAssertTrue(camera.waitForPresence(timeout: 5))
         XCTAssertFalse(read.exists)
     }
 
@@ -182,7 +216,7 @@ final class MobileIdentityUITests: XCTestCase {
         let app = launch(sample)
         let scan = app.buttons["identity.home.open"]
         guard scan.waitUntilReady() else { return }
-        XCTAssertEqual(scan.label, "Scan")
+        XCTAssertEqual(scan.label, "Read card")
         XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
         XCTAssertGreaterThanOrEqual(scan.frame.width, 44)
         XCTAssertTrue(app.buttons["signing.method"].label.contains(method))
@@ -190,7 +224,12 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(app.buttons["identity.home.view"].exists)
         capture(app, "identity-\(sample)-scan")
 
-        scan.tap()
+        if method == "NFC" {
+            // Tapping the caption below the circle opens the same sheet as the glyph.
+            scan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.90)).tap()
+        } else {
+            scan.tap()
+        }
         XCTAssertTrue(app.buttons["identity.entry.manual"].waitForPresence(timeout: 10))
         XCTAssertTrue(app.buttons["settings.sheet.done"].exists)
         XCTAssertTrue(app.segmentedControls.buttons[method == "NFC" ? "NFC" : "Card reader"].firstMatch.isSelected)
@@ -235,6 +274,22 @@ final class MobileIdentityUITests: XCTestCase {
             cancel.tapWhenReady()
             wait { !save.exists }
         }
+    }
+
+    private func switchMethod(to method: XCUIElement, in app: XCUIApplication) {
+        // Dismissing the keyboard on small phones can leave the picker behind
+        // the translucent navigation bar even when XCTest calls it hittable.
+        let picker = app.segmentedControls["identity.method"]
+        let form = app.scrollViews.containing(.segmentedControl, identifier: "identity.method").firstMatch
+        let top = app.buttons["settings.sheet.done"].frame.maxY + 12
+        let delta = top - picker.frame.minY
+        if delta > 0 {
+            let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.36))
+            let end = start.withOffset(CGVector(dx: 0, dy: delta + 24))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+        capture(app, method.label == "NFC" ? "identity-manual-reader" : "identity-manual-nfc")
+        method.tapWhenReady()
     }
 
     private func fillManualEntry(in app: XCUIApplication) {

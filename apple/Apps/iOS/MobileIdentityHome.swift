@@ -113,7 +113,7 @@ struct MobileIdentityDisclosure: View {
 
         var title: L10n.Key {
             switch self {
-            case .scan: .mobile_identity_scan
+            case .scan: .identity_read
             case .unlock: .identity_preview_open
             case .unlocking: .identity_preview_progress
             case .choose: .nfc_choose_card
@@ -126,7 +126,8 @@ struct MobileIdentityDisclosure: View {
             case .choose: .mobile_identity_cards
             case .unlock: .card_short_unlock
             case .view: .card_short_view
-            case .scan, .unlocking: title
+            case .scan: .card_short_read
+            case .unlocking: title
             }
         }
 
@@ -170,23 +171,32 @@ struct MobileIdentityDisclosure: View {
 
     var nfcBadge: some View {
         button {
-            VStack(spacing: 2) {
-                if action == .unlocking {
-                    ProgressView()
-                } else {
-                    Image(systemName: action == .scan ? "wave.3.right" : action.symbol)
-                        .font(.system(size: 24, weight: .medium))
-                    Text(L10n.text(action.shortTitle))
-                        .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72)
-                        .frame(width: 60)
+            VStack(spacing: 6) {
+                Group {
+                    if action == .unlocking {
+                        ProgressView()
+                    } else {
+                        Image(systemName: action == .scan ? "wave.3.right" : action.symbol)
+                            .font(.system(size: 27, weight: .medium))
+                    }
+                }
+                .frame(width: 64, height: 64)
+                .background(Theme.surfaceRaised, in: Circle())
+                .shadow(color: .black.opacity(0.09), radius: 12, y: 5)
+                if action != .unlocking {
+                    Text(L10n.text(action == .scan ? .identity_read : action.shortTitle))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.76)
+                        .frame(maxWidth: 122)
                 }
             }
             .foregroundStyle(Theme.brand)
-            .frame(width: 72, height: 72)
-            .background(Theme.surfaceRaised, in: Circle())
-            .shadow(color: .black.opacity(0.09), radius: 12, y: 5)
-            .contentShape(Circle())
+            .contentShape(Rectangle())
         }
+        // Anchor the circle to the artwork. The caption extends below the card
+        // and belongs to the same button, including the space between the two.
+        .alignmentGuide(.trailing) { $0.width / 2 + 32 }
+        .alignmentGuide(.bottom) { _ in 64 }
     }
 
     var body: some View {

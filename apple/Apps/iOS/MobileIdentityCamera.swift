@@ -9,6 +9,9 @@ struct MobileIdentityCamera: View {
     let close: (IdentityDocumentScan.Fields?) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
+    #if DEBUG && targetEnvironment(simulator)
+    @Environment(AppModel.self) private var model
+    #endif
     @State private var authorized = false
     @State private var message: L10n.Key?
     @State private var closed = false
@@ -60,8 +63,22 @@ struct MobileIdentityCamera: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .appPreferences()
         .task {
+            #if DEBUG && targetEnvironment(simulator)
+            if model.identityOffline {
+                // Exercise the real cover and its dismissal with checked, fictional rows.
+                if model.identitySample == "camera",
+                   let fields = try? IdentityDocumentScan.fields(from: [
+                       ["IDMDAT0000000030000000000000<<"], ["9912315F3501014MDA<<<<<<<<<<<4"]
+                   ]) {
+                    receive(.matched(fields))
+                } else {
+                    message = .identity_camera_failed
+                }
+                return
+            }
+            #endif
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             guard !Task.isCancelled, !closed else { return }
             authorized = granted

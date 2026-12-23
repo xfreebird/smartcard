@@ -49,7 +49,17 @@ struct MobileIdentityEntry: View {
             }
             holder = id
         }
-        .onChange(of: isNFC) { _, _ in clear(); holder = expectedHolderID }
+        .onChange(of: isNFC) { _, nfc in
+            // Only an unchanged scan carries a holder ID that we can check against
+            // a new reader. A different holder still clears the form above.
+            if let scanned, validated == scanned {
+                focus = nil
+                if nfc { holder = nil }
+            } else {
+                clear()
+                holder = expectedHolderID
+            }
+        }
         .fullScreenCover(isPresented: $camera) {
             MobileIdentityCamera(expectedHolderID: expectedHolderID ?? holder) { result in
                 guard camera else { return }
@@ -102,21 +112,21 @@ struct MobileIdentityEntry: View {
             }
             .nativeButtonStyle(.prominent).controlSize(.large)
             .accessibilityIdentifier("identity.entry.camera")
-            VStack(spacing: 0) {
-                PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
-                    Label(L10n.text(.identity_choose), systemImage: "photo")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityIdentifier("identity.entry.photo")
-                Button {
-                    message = nil
-                    editing = true
-                } label: {
-                    Label(L10n.text(.identity_manual), systemImage: "keyboard")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityIdentifier("identity.entry.manual")
+            PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
+                Label(L10n.text(.identity_choose), systemImage: "photo")
+                    .font(.headline).frame(maxWidth: .infinity)
             }
+            .nativeButtonStyle().controlSize(.large)
+            .accessibilityIdentifier("identity.entry.photo")
+            Button {
+                message = nil
+                editing = true
+            } label: {
+                Label(L10n.text(.identity_manual), systemImage: "keyboard")
+                    .font(.headline).frame(maxWidth: .infinity)
+            }
+            .nativeButtonStyle().controlSize(.large)
+            .accessibilityIdentifier("identity.entry.manual")
         } else {
             ProgressView(L10n.text(.mobile_entry_scanning))
             Button(L10n.text(.ui_cancel), role: .cancel) { photo = nil }

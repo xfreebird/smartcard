@@ -28,7 +28,8 @@ struct SigningCardIllustration: View {
                 .frame(width: 192, height: 122)
                 .background(LinearGradient(colors: [Theme.brand, Theme.brand.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 20))
                 .rotationEffect(.degrees(-6)).accessibilityHidden(true)
-            badge().offset(x: 12, y: 14)
-        }.frame(width: 230, height: 175).padding(.bottom, 6)
+        }
+        .overlay(alignment: .bottomTrailing) { badge().offset(x: 12, y: 14) }
+        .frame(width: 230, height: 175).padding(.bottom, 6)
     }
 }
