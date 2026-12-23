@@ -73,8 +73,18 @@ struct IdentityDocumentSheet: View {
     }
 
     var body: some View {
+        if model.demoMode {
+            if let id = card.certificate?.sha1Hex, model.demoIdentity.documents[id] != nil {
+                MacDemoDocumentSheet(account: id)
+            }
+        } else {
+            liveContent
+        }
+    }
+
+    private var liveContent: some View {
         let document = currentDocument
-        VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Label(L10n.text(document == nil ? .identity_title : .identity_details),
                       systemImage: "person.text.rectangle")

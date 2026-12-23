@@ -26,7 +26,7 @@ final class DemoModeUITests: XCTestCase {
         navigate("Sign", in: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.waitForPresence(timeout: 5))
         let expand = app.buttons["sign.expandBatch"]
-        if expand.exists { expand.tap() }
+        if expand.exists && !app.buttons["sign.options.Sample-contract.pdf"].exists { expand.tap() }
         XCTAssertTrue(app.buttons["sign.options.Sample-contract.pdf"].waitForPresence(timeout: 5))
         attach(app, "02-demo-ready")
         app.buttons["sign.submit"].tap()

@@ -556,6 +556,15 @@ final class AppModel {
     #if os(macOS)
     /// Where the card is: in a reader on this Mac, or with a paired phone (spec/phone-signer.md, PS-05).
     enum SigningSource: String, CaseIterable { case reader, phone }
+    private(set) var demoIdentity = MacDemoIdentity()
+
+    func saveDemoIdentity(_ account: String) {
+        guard demoMode, canChangeSigningMethod, demoIdentity.documents[account] != nil,
+              let certificate = cards.compactMap(\.certificate).first(where: { $0.sha1Hex == account }),
+              certificate.der.isEmpty, rememberCard(certificate) else { return }
+        demoIdentity.save(account)
+    }
+
     let phoneSigner = PhoneSignerComputer()
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
@@ -799,6 +808,11 @@ final class AppModel {
     }
 
     func identityDocument(for card: CardSlot) -> IdentityDocument? {
+        if demoMode {
+            guard let cert = card.certificate, cert.der.isEmpty,
+                  demoIdentity.saved.contains(cert.sha1Hex) else { return nil }
+            return demoIdentity.documents[cert.sha1Hex]
+        }
         guard let documentCard, DocumentCard(card) == documentCard, documentPreview(for: documentCard) == .visible else { return nil }
         return identityResult?.document
     }
@@ -848,7 +862,7 @@ final class AppModel {
 
     var savedPreviewAccounts: [String] {
         _ = vaultRevision
-        return demoMode ? [] : savedAccounts(in: previewVault)
+        return demoMode ? Array(demoIdentity.saved) : savedAccounts(in: previewVault)
     }
 
     // Bound the Keychain value including Base64 expansion to 512 KiB.
@@ -960,7 +974,8 @@ final class AppModel {
 
     @discardableResult
     func forgetIdentityPreview(certID: String) -> Bool {
-        guard !demoMode, canChangeSigningMethod else { return false }
+        guard canChangeSigningMethod else { return false }
+        if demoMode { demoIdentity.remove(certID); return true }
         // Keep the copy available for retry if an older item cannot be removed.
         guard accessVault.delete(certID: certID) else { return false }
         let deleted = previewVault.delete(certID: certID)
@@ -1533,6 +1548,7 @@ final class AppModel {
         authorization.resetTrust()
         #if os(macOS)
         lockIdentityDetails()
+        demoIdentity = MacDemoIdentity()
         #endif
         demoMode = enabled
         #if os(macOS)
@@ -1681,6 +1697,18 @@ final class AppModel {
     private func loadDemoCards(_ count: Int) {
         demoMode = true
         cards = demoServices.cards(count: count, certificates: simulatorBridgeCertificates)
+        #if os(macOS)
+        demoIdentity = MacDemoIdentity(cards: cards)
+        for cert in cards.compactMap(\.certificate) where demoIdentity.documents[cert.sha1Hex] != nil {
+            rememberCard(cert)
+        }
+        #elseif os(iOS)
+        // Seed only fictional identities. Empty-wallet tests and bridge fixtures opt out.
+        if simulatorBridgeCertificates == nil,
+           ProcessInfo.processInfo.environment["MSIGN_DEMO_SHARED_PINS"] != "0" {
+            for cert in cards.compactMap(\.certificate) { rememberCard(cert) }
+        }
+        #endif
         readers = cards.map(\.reader)
         #if DEBUG
         if let files = ProcessInfo.processInfo.environment["MSIGN_DEMO_FILES"] {
@@ -2198,6 +2226,9 @@ final class AppModel {
         let wasDefault = defaultNFCAccount == certID
         #endif
         knownCertificates.removeValue(forKey: certID)
+        #if os(macOS)
+        if demoMode { demoIdentity.remove(certID) }
+        #endif
         #if os(iOS)
         if wasDefault || defaultNFCAccount == nil {
             defaultNFCAccount = nil

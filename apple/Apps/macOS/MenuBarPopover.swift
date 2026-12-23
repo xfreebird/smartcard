@@ -447,6 +447,9 @@ struct MainWindowView: View {
         #if DEBUG
         .task {
             if model.isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_DEMO_SETTINGS"] == "1" {
+                if ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"] == "saved" {
+                    SettingsSelection.shared.tab = .pins
+                }
                 WindowPresentation.shared.present(.settings) { openSettingsForCapture() }
             }
         }

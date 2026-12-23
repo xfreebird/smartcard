@@ -66,6 +66,19 @@ final class IdentityDocumentTests: XCTestCase {
         Data(hex: "00A4020402000100")                                // EF0001
     ]
 
+    func testDemoIdentitiesHaveDistinctDocumentsAndValidateInputs() throws {
+        let first = try IdentityDocument.demo(holder: "Popescu Ion", index: 0, jpeg: jpeg)
+        let second = try IdentityDocument.demo(holder: "Ionescu Ana Maria", index: 1, jpeg: jpeg)
+        XCTAssertNotEqual(first.documentNumber, second.documentNumber)
+        XCTAssertNotEqual(first.personalNumber, second.personalNumber)
+        XCTAssertEqual(second.givenNames, "ANA MARIA")
+        XCTAssertEqual(second.portrait, jpeg)
+        XCTAssertEqual(second.fullBirthDate?.suffix(6), second.birthDate.suffix(6))
+        XCTAssertThrowsError(try IdentityDocument.demo(holder: "", index: 0, jpeg: jpeg))
+        XCTAssertThrowsError(try IdentityDocument.demo(holder: "Invalid", index: -1, jpeg: jpeg))
+        XCTAssertThrowsError(try IdentityDocument.demo(holder: "Invalid", index: 0, jpeg: Data()))
+    }
+
     func testNFCPublicRegistrationRequiresMatchingDocumentAndUsesNoPIN() throws {
         let document = try registrationDocument()
         for holder in ["0000000000001", "0000000000002", nil] {

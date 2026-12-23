@@ -14,9 +14,11 @@ struct SignScreen: View {
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var dropTargeted = false
     #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var windowSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var stackExpanded = false
+    @State private var batchExpansion: Bool?
+    private var stackExpanded: Bool { batchExpansion ?? (windowSize == .regular) }
     @State private var batchStamp: SignItem?
     @State private var presentedSetting: MobileSettingsDestination?
     @State private var signedCertificate: Data?
@@ -50,6 +52,8 @@ struct SignScreen: View {
                 .frame(maxWidth: 560).padding(24).frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            .modifier(SignWorkspaceAlignment(centered: windowSize == .regular &&
+                model.signItems.isEmpty && model.lastSigned.isEmpty))
             .accessibilityIdentifier("signing.compactWorkspace")
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.signItems.isEmpty)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -106,7 +110,7 @@ struct SignScreen: View {
             if !model.signItems.isEmpty, model.signingCertificate != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { presentedSetting = .details } label: {
-                        Image(systemName: "info.circle")
+                        Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal")
                     }
                     .accessibilityLabel(L10n.text(.card_details_title))
                     .accessibilityIdentifier("sign.cardDetails")
@@ -177,7 +181,7 @@ struct SignScreen: View {
         guard model.currentStep == nil else { return }
         batchStamp = nil
         model.signItems.removeAll()
-        stackExpanded = false
+        batchExpansion = nil
     }
 
     private var fileStackHeader: some View {
@@ -193,7 +197,7 @@ struct SignScreen: View {
 
     private var fileStackContent: some View {
         HStack(spacing: 12) {
-            Button { withAnimation { stackExpanded.toggle() } } label: {
+            Button { withAnimation { batchExpansion = !stackExpanded } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "doc.on.doc").font(.title2)
                     VStack(alignment: .leading, spacing: 4) {
@@ -440,3 +444,20 @@ struct SignScreen: View {
             .help(Text(L10n.text(.ui_sign_the_documents_with_the_selected_card)))
     }
 }
+
+
+#if os(iOS)
+/// Center the starting card in tall windows. Keep the top of a long form
+/// reachable when the user resizes the window or increases the text size.
+private struct SignWorkspaceAlignment: ViewModifier {
+    let centered: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.defaultScrollAnchor(centered ? .center : .top, for: .alignment)
+        } else {
+            content
+        }
+    }
+}
+#endif

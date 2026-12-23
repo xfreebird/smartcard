@@ -289,6 +289,14 @@ struct CardSelector: View {
         .sheet(item: $documentCard) { card in
             IdentityDocumentSheet(card: card)
         }
+        #if DEBUG
+        .task {
+            if model.isScreenshotCapture, size == .large,
+               ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"] == "identity",
+               let selected = model.selectedCard, let id = selected.certificate?.sha1Hex,
+               model.demoIdentity.documents[id] != nil { documentCard = selected }
+        }
+        #endif
         .onChange(of: resumableReader, initial: true) { _, card in
             guard let card else { return }
             Task { @MainActor in
@@ -319,7 +327,8 @@ struct CardSelector: View {
         #if os(macOS)
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
-        let showAction = !wraps && (document != nil || model.canReadIdentityDocument(for: card))
+        let sample = model.demoMode && card.certificate.map { model.demoIdentity.documents[$0.sha1Hex] != nil } == true
+        let showAction = !wraps && (sample || document != nil || model.canReadIdentityDocument(for: card))
         let actionWidth = showAction ? CardDetailsLabel.width(for: cardWidth) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil

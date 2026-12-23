@@ -84,6 +84,7 @@ private struct DefaultCardBadge: View {
 struct SavedCardPINsView: View {
     @Environment(AppModel.self) private var model
     @Environment(MobileIdentityPreview.self) private var preview
+    @Environment(\.horizontalSizeClass) private var windowSize
     @State private var viewer: CardViewer?
 
     var body: some View {
@@ -105,7 +106,9 @@ struct SavedCardPINsView: View {
                         } label: {
                             SavedCardHeading(name: holder ?? card.reference,
                                              reference: ambiguous ? card.reference : nil,
-                                             summary: L10n.text(card.summary)) {
+                                             summary: L10n.text(model.demoMode
+                                                 ? (card.hasPIN ? .card_pin_and_photo : .card_photo_no_pin)
+                                                 : card.summary)) {
                                 if isDefault { DefaultCardBadge() }
                             }
                         }
@@ -116,10 +119,10 @@ struct SavedCardPINsView: View {
                 Label(L10n.text(.card_saved_empty), systemImage: "person.text.rectangle")
                     .foregroundStyle(.secondary)
             }
-            if !model.demoMode {
+            if !model.demoMode && (windowSize != .regular || cards.isEmpty) {
                 Section {
                     Button(action: readCard) {
-                        Label(L10n.text(.identity_read), systemImage: "wave.3.right")
+                        Label(L10n.text(.identity_read), systemImage: model.nfcAvailable ? "wave.3.right" : "creditcard")
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 40)
                             .contentShape(Rectangle())
                     }
@@ -137,7 +140,7 @@ struct SavedCardPINsView: View {
         .toolbar {
             if !model.demoMode {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: readCard) { Label(L10n.text(.identity_read), systemImage: "plus") }
+                    Button(action: readCard) { Label(L10n.text(.card_add), systemImage: "plus") }
                         .accessibilityIdentifier("savedCard.add")
                         .disabled(!model.canChangeSigningMethod)
                 }
@@ -168,6 +171,7 @@ private struct RegisteredMobileCardView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var removal: SavedCardRemoval?
     @State private var viewer: CardViewer?
+    @State private var demoSample: MobileDemoCard?
     @State private var pinRequest: MobilePINRequest?
     @State private var defaultFailed = false
 
@@ -207,7 +211,11 @@ private struct RegisteredMobileCardView: View {
                     }
                 }
                 Section {
-                    if !model.demoMode {
+                    if let sample = MobileDemoCard(certificate, model: model) {
+                        Button { demoSample = sample } label: {
+                            action(.card_photo_details, icon: "person.text.rectangle", value: .card_short_view)
+                        }.accessibilityIdentifier("demo.identity.view")
+                    } else if !model.demoMode {
                         if card.documentAccounts.isEmpty {
                             Button { viewer = CardViewer(source: .read(expected: id)) } label: {
                                 action(.card_photo_details, icon: "person.text.rectangle", value: .identity_read)
@@ -271,6 +279,7 @@ private struct RegisteredMobileCardView: View {
         .alert(L10n.text(.signing_default_failed), isPresented: $defaultFailed) {}
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: { dismiss() }))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
+        .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
     }
 

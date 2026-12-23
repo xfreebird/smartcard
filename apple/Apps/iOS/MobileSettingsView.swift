@@ -57,7 +57,7 @@ struct MobileSettingsView: View {
 
     var body: some View {
             Form {
-                DemoModeSettings()
+                if !model.isScreenshotCapture { DemoModeSettings() }
                 Section {
                     defaultMethod
                     NavigationLink { SavedCardPINsView() } label: {

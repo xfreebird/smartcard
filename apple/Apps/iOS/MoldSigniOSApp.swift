@@ -62,6 +62,7 @@ struct RootTabView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var windowSize
     @State private var identityPreview = MobileIdentityPreview()
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var tab: TabID = {
@@ -76,22 +77,29 @@ struct RootTabView: View {
         @Bindable var model = model
         TabView(selection: $tab) {
             NavigationStack { SignScreen(onOpenDocuments: { tab = .documents }) }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_sign), systemImage: "signature") }
                 .tag(TabID.sign)
             NavigationStack { VerifyScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_verify), systemImage: "checkmark.seal") }
                 .tag(TabID.verify)
             NavigationStack { ActivityScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.saved_title), systemImage: "folder") }
                 .tag(TabID.documents)
             NavigationStack { BrowserScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_browser), systemImage: "globe") }
                 .tag(TabID.browser)
             NavigationStack { MobileSettingsView() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_settings), systemImage: "gearshape") }
                 .tag(TabID.settings)
         }
-        .modifier(AdaptiveTabNavigation())
+        // Keep all five tabs visible even in a narrow tablet window. The
+        // navigation stacks above retain the actual size for their layouts.
+        .environment(\.horizontalSizeClass, .compact)
         .environment(identityPreview)
         .onChange(of: phase) { _, next in
             if next == .background { identityPreview.clear() }
@@ -191,13 +199,5 @@ struct RootTabView: View {
             if let id = request.documentID { shortcutNavigation.selectedDocumentID = id }
             tab = .documents
         }
-    }
-}
-
-/// Native sidebar adaptation keeps every destination reachable in narrow iPad windows.
-private struct AdaptiveTabNavigation: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) { content.tabViewStyle(.sidebarAdaptable) }
-        else { content }
     }
 }

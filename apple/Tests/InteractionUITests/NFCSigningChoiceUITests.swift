@@ -133,6 +133,32 @@ final class NFCSigningChoiceUITests: XCTestCase {
         detailImage.name = "phone-card-details"; detailImage.lifetime = .keepAlways; add(detailImage)
     }
 
+    func testDemoReaderDetailsFromSignAndSavedCards() {
+        let app = launch(cards: "2", files: false)
+        app.selectSigningMethod("reader")
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+        app.buttons["identity.home.view"].tapWhenReady()
+        let done = app.buttons["demo.identity.done"]
+        XCTAssertTrue(done.waitForPresence(timeout: 8))
+        let details = XCTAttachment(screenshot: app.screenshot())
+        details.name = "demo-details"
+        details.lifetime = .keepAlways
+        add(details)
+        done.tapWhenReady()
+        app.selectMainTab("Settings")
+        app.buttons["card.savedPINs"].tapWhenReady()
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "savedCard.identity."))
+        XCTAssertTrue(cards.firstMatch.waitForPresence(timeout: 8))
+        XCTAssertEqual(cards.count, 2)
+        let saved = XCTAttachment(screenshot: app.screenshot())
+        saved.name = "demo-saved"
+        saved.lifetime = .keepAlways
+        add(saved)
+        cards.firstMatch.tapWhenReady()
+        app.buttons["demo.identity.view"].tapWhenReady()
+        XCTAssertTrue(done.waitForPresence(timeout: 8))
+    }
+
     func testAddAnotherDocumentIsInOptionsMenu() throws {
         for fixture in ["fixture-single", "fixture"] {
             try checkAddDocumentMenu(fixture: fixture)

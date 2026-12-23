@@ -147,7 +147,10 @@ final class MockWorkflowUITests: XCTestCase {
     }
     private func expand(_ app: XCUIApplication) {
         let expand = app.buttons["sign.expandBatch"].firstMatch
-        if expand.waitForPresence(timeout: 2) { expand.activateControl() }
+        if expand.waitForPresence(timeout: 2),
+           !app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sign.options.")).firstMatch.exists {
+            expand.activateControl()
+        }
     }
     private func openHistoryClear(in app: XCUIApplication) { app.openHistoryClear() }
     private func wait(_ message: String, in app: XCUIApplication, condition: @escaping () -> Bool) {

@@ -21,7 +21,7 @@ struct MacSavedCardsView: View {
                     Label(L10n.text(.card_add), systemImage: "plus")
                 }
                 .buttonStyle(.bordered).controlSize(.regular)
-                .disabled(!model.canChangeSigningMethod || model.demoMode)
+                .disabled(!model.canChangeSigningMethod || (model.demoMode && model.demoIdentity.documents.isEmpty))
                 .accessibilityIdentifier("savedCard.read")
             }
             .padding(.horizontal, 3)
@@ -44,8 +44,7 @@ struct MacSavedCardsView: View {
                         Button(L10n.text(.ui_delete_all_pins), role: .destructive) { removal = .allPINs(pins) }
                             .disabled(!model.canChangeSigningMethod)
                     }
-                    IdentityUnlockSettings()
-                        .padding(.top, 6)
+                    if !model.demoMode { IdentityUnlockSettings().padding(.top, 6) }
                 }
                 .padding(.bottom, 4)
             }
@@ -58,7 +57,10 @@ struct MacSavedCardsView: View {
             expanded = current.first { $0 == model.certificate?.sha1Hex } ?? current.first
         }
         .sheet(item: $readerRequest) { ReaderRequestSheet(request: $0) }
-        .sheet(item: $preview) { RegisteredCopySheet(record: $0) }
+        .sheet(item: $preview) { record in
+            if model.demoMode { MacDemoDocumentSheet(account: record.id) }
+            else { RegisteredCopySheet(record: record) }
+        }
         .modifier(SavedCardRemovalAlert(removal: $removal))
     }
 }
@@ -135,7 +137,7 @@ private struct MacCardRow: View {
                                 .frame(minWidth: Self.actionLabelWidth)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(model.demoMode)
+                        .disabled(model.demoMode && model.demoIdentity.documents[record.id] == nil)
                         .accessibilityIdentifier("savedPreview.open.\(record.id)")
                     }
                     separator
@@ -174,7 +176,7 @@ private struct MacCardRow: View {
                 }
                 .controlSize(.regular)
                 .disabled(!model.canChangeSigningMethod)
-                .onAppear { touchID = CardDetailsAction.touchIDAvailable }
+                .onAppear { touchID = !model.demoMode && CardDetailsAction.touchIDAvailable }
             }
         }
         .padding(.horizontal, 16)
@@ -284,7 +286,10 @@ private struct ReaderRequestSheet: View {
 
     private var ready: CardSlot? {
         guard !model.cardIsOnPhone, let card = model.selectedCard, let cert = card.certificate,
-              matches(cert), model.canReadIdentityDocument(for: card) else { return nil }
+              matches(cert) else { return nil }
+        if model.demoMode {
+            guard !request.savePIN, model.demoIdentity.documents[cert.sha1Hex] != nil else { return nil }
+        } else if !model.canReadIdentityDocument(for: card) { return nil }
         return card
     }
 
@@ -327,6 +332,11 @@ private struct ReaderRequestSheet: View {
                     if request.savePIN && model.cards.count == 1 { slot = card }
                 }
                 .onChange(of: model.livePhoneCard?.id) { _, _ in registrationFailed = false }
+            }
+        }
+        .onAppear {
+            if model.demoMode, let id = request.record?.id {
+                slot = model.cards.first { $0.certificate?.sha1Hex == id }
             }
         }
         .onChange(of: model.demoMode) { _, _ in dismiss() }

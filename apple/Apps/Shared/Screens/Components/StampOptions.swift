@@ -131,49 +131,61 @@ struct StampPicturePicker: View {
         }
     }
 
-    var body: some View {
-        LabeledContent(L10n.text(.stamp_picture)) {
-            Menu {
-                option(.coatOfArms, .stamp_picture_arms)
-                option(.none, .stamp_picture_none)
-                if let saved = StampPreferences.customPicture {
-                    option(saved, .stamp_picture_file)
-                }
-                Divider()
-                Button { choosing = true } label: {
-                    Label(L10n.text(.stamp_picture_choose), systemImage: "folder")
-                }.accessibilityIdentifier("stamp.picture.choose")
-                #if os(iOS)
-                Button { choosingPhoto = true } label: {
-                    Label(L10n.text(.identity_choose), systemImage: "photo")
-                }.accessibilityIdentifier("stamp.picture.photo")
-                #endif
-                if inSettings, StampPreferences.customPicture != nil {
-                    Divider()
-                    Button(role: .destructive) {
-                        StampPreferences.removeCustomPicture()
-                        emblem = StampPreferences.emblem
-                        refused = false
-                    } label: {
-                        Label(L10n.text(.stamp_picture_remove), systemImage: "trash")
-                    }.accessibilityIdentifier("stamp.picture.remove")
-                }
-            } label: {
-                #if os(iOS)
-                HStack(spacing: 6) {
-                    Text(L10n.text(title)).multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
-                }
-                #else
-                Text(L10n.text(title))
-                #endif
+    private var pictureMenu: some View {
+        Menu {
+            option(.coatOfArms, .stamp_picture_arms)
+            option(.none, .stamp_picture_none)
+            if let saved = StampPreferences.customPicture {
+                option(saved, .stamp_picture_file)
             }
-            .accessibilityIdentifier("stamp.picture")
-            .accessibilityLabel(L10n.text(.stamp_picture))
-            .accessibilityValue(L10n.text(title))
-            .disabled(file != nil)
+            Divider()
+            Button { choosing = true } label: {
+                Label(L10n.text(.stamp_picture_choose), systemImage: "folder")
+            }.accessibilityIdentifier("stamp.picture.choose")
             #if os(iOS)
-            .disabled(photo != nil)
+            Button { choosingPhoto = true } label: {
+                Label(L10n.text(.identity_choose), systemImage: "photo")
+            }.accessibilityIdentifier("stamp.picture.photo")
+            #endif
+            if inSettings, StampPreferences.customPicture != nil {
+                Divider()
+                Button(role: .destructive) {
+                    StampPreferences.removeCustomPicture()
+                    emblem = StampPreferences.emblem
+                    refused = false
+                } label: {
+                    Label(L10n.text(.stamp_picture_remove), systemImage: "trash")
+                }.accessibilityIdentifier("stamp.picture.remove")
+            }
+        } label: {
+            #if os(iOS)
+            HStack(spacing: 6) {
+                Text(L10n.text(.stamp_picture)).foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Text(L10n.text(title)).multilineTextAlignment(.trailing)
+                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
+            }
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .contentShape(Rectangle())
+            #else
+            Text(L10n.text(title))
+            #endif
+        }
+        .accessibilityIdentifier("stamp.picture")
+        .accessibilityLabel(L10n.text(.stamp_picture))
+        .accessibilityValue(L10n.text(title))
+        .disabled(file != nil)
+        #if os(iOS)
+        .disabled(photo != nil)
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            #if os(iOS)
+            pictureMenu
+            #else
+            LabeledContent(L10n.text(.stamp_picture)) { pictureMenu }
             #endif
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.svg, .png, .jpeg]) { result in

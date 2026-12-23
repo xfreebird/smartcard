@@ -9,6 +9,33 @@ public struct IdentityDocument: Sendable {
 
     private static let portraitLimit = 256 * 1024
 
+    /// Fictional display records for the in-app demos. No reader, certificate,
+    /// access credentials or persistent identity store participates.
+    public static func demo(holder: String, index: Int, jpeg: Data) throws -> Self {
+        let names = holder.uppercased().split(separator: " ", maxSplits: 1)
+        guard let first = names.first, (0...99).contains(index),
+              jpeg.count <= portraitLimit, jpeg.starts(with: [0xff, 0xd8]) else { throw Invalid.document }
+        return Self(demoSurname: String(first), given: names.count > 1 ? String(names[1]) : "",
+                    number: index + 1, jpeg: jpeg)
+    }
+
+    private init(demoSurname: String, given: String, number: Int, jpeg: Data) {
+        surname = demoSurname
+        givenNames = given
+        fullName = [surname, givenNames].filter { !$0.isEmpty }.joined(separator: " ")
+        documentNumber = String(format: "T%08d", number)
+        personalNumber = String(format: "TEST-%02d", number)
+        nationality = "MDA"
+        issuingState = "MDA"
+        sex = "<"
+        fullBirthDate = number.isMultiple(of: 2) ? "19851023" : "19900315"
+        birthDate = number.isMultiple(of: 2) ? "851023" : "900315"
+        expiryDate = number.isMultiple(of: 2) ? "361023" : "350315"
+        birthPlace = "Chișinău"
+        address = "Strada Exemplu \(number), Chișinău"
+        portrait = jpeg
+    }
+
     public init(dg1: Data, dg2: Data, dg11: Data?) throws {
         guard dg1.count <= 128, dg2.count <= Self.portraitLimit, (dg11?.count ?? 0) <= 16_384 else { throw Invalid.document }
         let mrz = try Reader(dg1).only(0x61).only(0x5F1F)

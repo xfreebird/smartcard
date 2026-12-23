@@ -46,7 +46,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            DemoModeSettings()
+            if !model.isScreenshotCapture { DemoModeSettings() }
             Section(L10n.text(.settings_signing)) {
                 HStack {
                     Button { showsCards = true } label: {
