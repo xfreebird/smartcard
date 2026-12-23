@@ -15736,19 +15736,151 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folosește datele de acces salvate în Portchei."
+            "value": "Folosește Touch ID sau parola Mac-ului pentru a citi cipul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the access details saved in Keychain."
+            "value": "Use Touch ID or your Mac password to read the chip."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте данные из Связки ключей."
+            "value": "Используйте Touch ID или пароль Mac для чтения чипа."
+          }
+        }
+      }
+    },
+    "card_read_details": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește datele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считать данные"
+          }
+        }
+      }
+    },
+    "card_unlock_read": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează și citește"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock & read"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть и считать"
+          }
+        }
+      }
+    },
+    "card_short_read": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citește"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считать"
+          }
+        }
+      }
+    },
+    "card_short_unlock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть"
+          }
+        }
+      }
+    },
+    "card_short_view": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vezi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смотреть"
+          }
+        }
+      }
+    },
+    "card_view_photo_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vezi fotografia și datele documentului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the photo and document details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посмотрите фото и данные документа."
           }
         }
       }

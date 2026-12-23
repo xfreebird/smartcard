@@ -148,7 +148,7 @@ struct IdentityDocumentSheet: View {
             case .failure: message = .identity_scan_failed
             }
         }
-        // A deliberate open (ⓘ or Unlock details) is the only automatic restore trigger.
+        // Only choosing Unlock details starts a restore when the sheet opens.
         // Cancelling authentication or reinserting a card must not cause another prompt.
         .task {
             guard !offeredPreview else { return }

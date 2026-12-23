@@ -719,6 +719,12 @@ enum L10n {
         case diag_copy
         case card_document_start
         case card_document_saved
+        case card_read_details
+        case card_unlock_read
+        case card_short_read
+        case card_short_unlock
+        case card_short_view
+        case card_view_photo_hint
         case card_document_view
         case card_document_ready
         case card_signing_pin

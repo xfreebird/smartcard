@@ -275,7 +275,7 @@ struct CardScreen: View {
         } else {
             documentStatus = preview ? .identity_preview_ready : (access ? .card_document_saved : .card_document_start)
         }
-        let documentAction: L10n.Key = hasDocument ? .card_document_view : (preview ? .identity_preview_open : .identity_read)
+        let documentAction = CardDetailsAction(visible: hasDocument, savedCopy: preview, savedAccess: access)
         return ScrollView {
             VStack(spacing: 20) {
                 VStack(spacing: 8) {
@@ -286,11 +286,13 @@ struct CardScreen: View {
                     if !model.demoMode {
                         actionRow(symbol: "person.text.rectangle", title: .identity_title, status: documentStatus) {
                             Button { detailsFor = card } label: {
-                                Text(L10n.text(documentAction))
+                                Text(L10n.text(documentAction.title))
                                     .frame(minWidth: 106)
                             }
                             .nativeButtonStyle(.prominent).tint(Theme.brand)
                             .disabled(hasDocument ? model.currentStep != nil : !model.canReadIdentityDocument(for: card))
+                            .accessibilityHint(L10n.text(documentAction.hint))
+                            .help(L10n.text(documentAction.hint))
                             .accessibilityIdentifier("card.document.open")
                         }
                         Divider().padding(.leading, 54)

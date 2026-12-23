@@ -28,8 +28,8 @@ INFORMATION THE APP PROCESSES ON YOUR DEVICE
   expiry date. You can also choose a photo of the back of the card or show it to a camera connected to your Mac.
   Apple’s Vision framework reads these fields and your personal identification number (IDNP) from the image
   on your Mac. The app compares the IDNP with the one in the card’s certificate. The portrait from the chip
-  appears on the card in the app. Select ⓘ to see details such as your name, nationality, IDNP, place of birth
-  and address, where available. The app processes the image and details locally, without uploading them or
+  appears on the card in the app. Choose “View details” to see your name, nationality, IDNP, place of
+  birth and address, where available. The app processes the image and details locally, without uploading them or
   sharing them through the browser connection. It does not save the photo of the back of your card.
 - On macOS, you can choose “Save photo and details” only after the app successfully reads the chip at your
   request. This saves the full portrait and every displayed document field in a separate Keychain item for

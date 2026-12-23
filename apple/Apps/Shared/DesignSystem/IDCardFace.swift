@@ -56,7 +56,7 @@ struct IDCardFace: View {
 
     let card: IdentityCardContent
     var busy = false
-    /// Field values stop at 0.88 W so they never run under the disclosure button.
+    /// Leave the trailing third of the status line for the Mac details button.
     var reservesDisclosure = false
     /// In the expanded list: the status strip says the card is the one used for signing.
     var inUse = false
@@ -95,7 +95,7 @@ struct IDCardFace: View {
                     .offset(x: w * 0.855, y: (h - w * 0.075) / 2)
                 fields(w: w, h: h)
                 status(w: w)
-                    .frame(width: w * 0.635, alignment: .leading)
+                    .frame(width: w * (reservesDisclosure ? 0.285 : 0.635), alignment: .leading)
                     .offset(x: w * 0.32, y: h * 0.835)
             }
         }
@@ -211,6 +211,7 @@ struct IDCardFace: View {
             Text(checked ? card.labels.selected : text)
                 .foregroundStyle(isProblem ? color : checked ? Color(rgb: 0x2350D8) : Self.ink)
                 .font(.system(size: w * 0.033, weight: .medium))
+                .minimumScaleFactor(reservesDisclosure ? 0.72 : 1)
                 .lineLimit(wrappingWidth == nil ? 1 : nil)
                 .fixedSize(horizontal: false, vertical: wrappingWidth != nil)
         }

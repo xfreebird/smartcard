@@ -1,5 +1,63 @@
 import SwiftUI
 import MoldSignKit
+#if os(macOS)
+import LocalAuthentication
+
+/// The card face and its action row describe the same next step. Only a saved
+/// document or saved chip access uses owner authentication. A saved PIN is unrelated.
+enum CardDetailsAction {
+    case setup, readWithAccess, unlock, view
+
+    init(visible: Bool, savedCopy: Bool, savedAccess: Bool) {
+        if visible { self = .view }
+        else if savedCopy { self = .unlock }
+        else if savedAccess { self = .readWithAccess }
+        else { self = .setup }
+    }
+
+    var title: L10n.Key {
+        switch self {
+        case .setup: .card_read_details
+        case .readWithAccess: .card_unlock_read
+        case .unlock: .identity_preview_open
+        case .view: .card_document_view
+        }
+    }
+
+    var shortTitle: L10n.Key {
+        switch self {
+        case .setup: .card_short_read
+        case .readWithAccess, .unlock: .card_short_unlock
+        case .view: .card_short_view
+        }
+    }
+
+    var hint: L10n.Key {
+        switch self {
+        case .setup: .card_document_start
+        case .readWithAccess: .card_document_saved
+        case .unlock: .identity_preview_locked
+        case .view: .card_view_photo_hint
+        }
+    }
+
+    var requiresAuthentication: Bool { self == .unlock || self == .readWithAccess }
+
+    static var touchIDAvailable: Bool {
+        let context = LAContext()
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            && context.biometryType == .touchID
+    }
+
+    func symbol(touchID: Bool) -> String {
+        switch self {
+        case .setup: "text.viewfinder"
+        case .readWithAccess, .unlock: touchID ? "touchid" : "lock.fill"
+        case .view: "info.circle"
+        }
+    }
+}
+#endif
 
 /// Horizontally paged identity cards. Selection follows the visible page; dots and VoiceOver
 /// provide the same selection without gestures. All geometry is derived from the card width.
@@ -28,6 +86,7 @@ struct CardSelector: View {
     #if os(macOS)
     var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
+    @State private var touchID = false
     @State private var documentCard: CardSlot?
     #endif
     private var cardWidth: CGFloat {
@@ -189,15 +248,17 @@ struct CardSelector: View {
         #if os(macOS)
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
+        let showAction = !wraps && (document != nil || model.canReadIdentityDocument(for: card))
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
+        let showAction = false
         let content = IdentityCardContent(card: card)
         let portrait: Data? = nil
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
-                          inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
+                          reservesDisclosure: showAction, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
                           wrappingWidth: wraps ? cardWidth : nil, portrait: portrait)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
@@ -208,28 +269,62 @@ struct CardSelector: View {
             }
             #if os(macOS)
             .overlay(alignment: .bottomTrailing) {
-                if !wraps, model.canReadIdentityDocument(for: card) || document != nil {
-                    let saved = card.certificate.map { model.hasStoredIdentityPreview(certID: $0.sha1Hex) } == true
-                    let title = L10n.text(document != nil ? .identity_details : (saved ? .identity_preview_open : .identity_title))
+                if showAction, let id = card.certificate?.sha1Hex {
+                    let action = CardDetailsAction(visible: document != nil,
+                                                   savedCopy: model.hasStoredIdentityPreview(certID: id),
+                                                   savedAccess: model.hasStoredIdentityAccess(certID: id))
+                    let title = L10n.text(action.title)
+                    let hint = L10n.text(action.hint)
                     Button {
                         if let presentDocument { presentDocument(card) }
                         else { documentCard = card }
                     } label: {
-                        Image(systemName: "info.circle.fill")
-                            .font(.system(size: cardWidth * 0.055, weight: .medium))
-                            .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.brand)
-                            .frame(width: 34, height: 34).contentShape(Circle())
+                        detailsLabel(action, title: title)
                     }
                     .buttonStyle(.plain).disabled(model.currentStep != nil)
-                    .accessibilityLabel(title).help(title).accessibilityIdentifier("card.identity")
-                    .padding(.trailing, max(0, cardWidth * 0.075 - 17))
-                    .padding(.bottom, max(0, cardHeight * 0.105 - 17))
+                    .accessibilityLabel(title).accessibilityHint(hint)
+                    .help(hint).accessibilityIdentifier("card.identity")
+                    .task(id: action.requiresAuthentication) {
+                        if action.requiresAuthentication { touchID = CardDetailsAction.touchIDAvailable }
+                    }
+                    .padding(.trailing, cardWidth * 0.045)
+                    .padding(.bottom, max(0, cardHeight * 0.132 - 17))
                 }
             }
             #endif
     }
 
     #if os(macOS)
+    private func detailsLabel(_ action: CardDetailsAction, title: String) -> some View {
+        // Align with the signing status. Use a shorter verb before falling back
+        // to the symbol alone. The full action and hint remain available to VoiceOver.
+        let scale = min(1, max(0.84, cardWidth / 400))
+        let icon = Image(systemName: action.symbol(touchID: touchID))
+            .font(.system(size: 15 * scale, weight: .medium))
+        let shape = Capsule(style: .circular)
+        func label(_ text: String) -> some View {
+            HStack(spacing: 5 * scale) {
+                icon
+                Text(text).font(.system(size: 12 * scale, weight: .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, (cardWidth < 360 ? 6 : 10) * scale)
+            .fixedSize()
+        }
+        return ViewThatFits(in: .horizontal) {
+            label(title)
+            label(L10n.text(action.shortTitle))
+            icon.frame(width: 30)
+        }
+        .frame(height: 28 * scale)
+        .foregroundStyle(Theme.brand)
+        .background(Theme.surfaceRaised, in: shape)
+        .overlay(shape.strokeBorder(Theme.brand.opacity(0.35), lineWidth: 1))
+        .clipShape(shape)
+        .frame(minWidth: 34, minHeight: 34)
+        .contentShape(Rectangle())
+        .frame(width: max(34, cardWidth * 0.333), alignment: .trailing)
+    }
+
     private func carouselArrow(_ direction: Int) -> some View {
         let title = L10n.text(direction < 0 ? .ui_previous_card : .ui_next_card)
         return Button { move(direction) } label: {

@@ -22357,9 +22357,63 @@
       "platform": "apple",
       "key": "card_document_saved",
       "translations": {
-        "ro": "Folosește datele de acces salvate în Portchei.",
-        "en": "Use the access details saved in Keychain.",
-        "ru": "Используйте данные из Связки ключей."
+        "ro": "Folosește Touch ID sau parola Mac-ului pentru a citi cipul.",
+        "en": "Use Touch ID or your Mac password to read the chip.",
+        "ru": "Используйте Touch ID или пароль Mac для чтения чипа."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_read_details",
+      "translations": {
+        "ro": "Citește datele",
+        "en": "Read details",
+        "ru": "Считать данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_unlock_read",
+      "translations": {
+        "ro": "Deblochează și citește",
+        "en": "Unlock & read",
+        "ru": "Открыть и считать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_short_read",
+      "translations": {
+        "ro": "Citește",
+        "en": "Read",
+        "ru": "Считать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_short_unlock",
+      "translations": {
+        "ro": "Deblochează",
+        "en": "Unlock",
+        "ru": "Открыть"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_short_view",
+      "translations": {
+        "ro": "Vezi",
+        "en": "View",
+        "ru": "Смотреть"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_view_photo_hint",
+      "translations": {
+        "ro": "Vezi fotografia și datele documentului.",
+        "en": "View the photo and document details.",
+        "ru": "Посмотрите фото и данные документа."
       }
     },
     {

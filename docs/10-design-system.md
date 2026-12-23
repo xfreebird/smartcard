@@ -129,15 +129,21 @@ light pastel paper with guilloche lines, bilingual headings, a portrait frame an
 illustration with fixed colors, a hairline border and a shadow. The face uses the signing certificate for the name,
 issuer and initial validity. It omits the state coat of arms, document number, MRZ and IDNP.
 
-On macOS, the large card on Sign and Card provides an ⓘ button for a local reader. The optional sheet illustrates
-the three lines on the back for photo import or camera scanning. The user may remove the card to show it
-to the camera. The preview keeps printed text readable. The camera stops once the rows pass the checks and
+On macOS, the large reader card on Sign and Card has a labelled button beside the signing status.
+**Read details** with a scan symbol opens setup. **Unlock & read** prepares a chip read using saved access
+details. **Unlock details** opens a saved copy. Both protected actions use the Touch ID symbol when available
+and a lock otherwise. **View details** with an information symbol returns to the current preview.
+The Card tab repeats the same action below the card. Narrow cards use a shorter verb before falling back
+to the symbol alone. VoiceOver keeps the full label. The compact menu keeps its read-only card.
+
+The optional sheet illustrates the three lines on the back for photo import or camera scanning.
+The user may remove the card to show it to the camera. The preview keeps printed text readable. The camera stops once the rows pass the checks and
 match the original holder, then the sheet shows all three fields for review. Capture remains available.
 The same certificate must return to the same reader before the read can start. The manual form
 numbers the document number, birth date and expiry date on a schematic of the front. Each marker focuses
 its matching field. Only the explicit Read card action accesses the travel document. A failed read keeps the
 fields available for correction. After a successful read, the sheet shows the portrait and available document
-details until Done. The ⓘ button reopens these details and offers a clear action. The face, including the menu
+details until Done. Reopening the sheet offers a clear action. The face, including the menu
 bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
 A green status confirms a successful chip read. The blue **Saved copy** label identifies a restored preview.
 The signing certificate expiry has its own row below the document fields. A four-digit birth year from the chip
@@ -147,10 +153,10 @@ confirmation of the field name. **Export photo** opens a save dialog for a full-
 
 After a successful read, **Save photo and details** keeps an optional copy on this Mac. A separate option can
 remember just the document number, birth date and expiry for future chip reads. Each eID has its own choices.
-On a later insertion, the Card tab offers **Unlock details** when a copy exists. Opening it or ⓘ requests
+On a later insertion, choosing **Unlock details** on either screen requests
 Touch ID or the Mac password once. Cancellation leaves an explicit retry and **Read chip instead**.
-Inserting a card alone never requests authentication. With only access details saved, **Read card** unlocks
-the three fields for a new chip read. With an open preview, **View details** returns to that preview.
+Inserting a card alone never requests authentication. With only access details saved, confirm
+**Read card** in the sheet to unlock the three fields for a new chip read.
 
 Switching to Phone hides the preview. Switching back restores it for the same uninterrupted insertion and
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
@@ -158,7 +164,7 @@ the Keychain copy intact. **Delete saved copy** removes just that copy and close
 Settings → Saved cards and PINs lists saved copies even for disconnected cards, identified by a certificate
 suffix if a holder name is unavailable.
 
-On the Mac Card tab, the reader card sits above two action rows. The document action and ⓘ share a sheet
+On the Mac Card tab, the reader card sits above two action rows. The document row and card button share a sheet
 that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
 or **Delete saved PIN**. Setup asks for a second entry for confirmation. The certificate and help expand
 underneath. **Forget card** sits apart from daily actions and removes the saved PIN, access details and copy
