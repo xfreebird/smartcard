@@ -257,17 +257,19 @@ struct CardSelector: View {
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
         let showAction = !wraps && (document != nil || model.canReadIdentityDocument(for: card))
+        let actionWidth = showAction ? cardWidth * 0.333 : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
         let document = card == model.selectedCard ? homeDocument : nil
         let showAction = homeDetails != nil && card == model.selectedCard
+        let actionWidth = showAction ? (homeDetails?.width ?? cardWidth * 0.35) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let portrait = document?.portrait
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
-                          reservesDisclosure: showAction, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
+                          disclosureWidth: actionWidth, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
                           wrappingWidth: wraps ? cardWidth : nil, portrait: portrait)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)

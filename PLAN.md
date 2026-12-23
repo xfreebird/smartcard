@@ -2470,3 +2470,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The date of birth and expiry in document details and copied values use DD MM YYYY. Scan review and manual entry still use their editable date format.
 - The iPhone 11 Pro simulator saved the same fictional portrait to Files and Photos. The 220 × 280 PNGs matched byte for byte. Coverage includes Files dismissal, denied Photos access, the destination chooser and both date rows. The Files picker can present a folder with Back and Save only, so the cancellation test also handles dismissal via the sheet grabber.
 - All 180 Apple tests, localization, iOS simulator, signed iOS and Mac Debug builds passed. The updated app launched on the physical iPhone 11 Pro. Permission prompts and exports were exercised on a disposable simulator only.
+
+### 2026-12-23 — Romanian iPhone card status and NFC app-switcher preview (PR #33)
+
+- The reader status now uses the space left by the measured card action. Pregătit pentru semnare fits beside both Vezi and Citește on the iPhone 11 Pro. Both retain a minimum 44-point touch target. The Mac keeps the same trailing reservation as before.
+- The app switcher can show the already unlocked NFC home card, including the portrait, name and expiry. Only the displayed face is retained for the snapshot. The full copy still clears on backgrounding and the foreground still checks for authentication. Device lock clears the in-memory face. The document details sheet remains masked.
+- Four iPhone 11 Pro simulator checks passed with fictional identities, covering both reader actions and NFC switcher entry directly and after suspension. The portrait and the protected sheet were checked in the captured images. Signed iPhone, simulator and Mac Debug builds and all 180 Apple tests passed.

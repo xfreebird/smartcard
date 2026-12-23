@@ -56,12 +56,14 @@ struct IDCardFace: View {
 
     let card: IdentityCardContent
     var busy = false
-    /// Leave the trailing third of the status line for the Mac details button.
-    var reservesDisclosure = false
+    /// Actual trailing action width, excluding the small gap beside the status.
+    var disclosureWidth: CGFloat = 0
     /// In the expanded list: the status strip says the card is the one used for signing.
     var inUse = false
     var wrappingWidth: CGFloat? = nil
     var portrait: Data? = nil
+    /// Only the unlocked NFC home card opts in to the iOS app switcher.
+    var allowsSwitcherPreview = false
     @State private var decodedPortrait: (data: Data, image: CGImage)?
     @Environment(\.redactionReasons) private var redactionReasons
 
@@ -94,8 +96,9 @@ struct IDCardFace: View {
                     .frame(width: w * 0.10, height: w * 0.075)
                     .offset(x: w * 0.855, y: (h - w * 0.075) / 2)
                 fields(w: w, h: h)
+                let reserved = disclosureWidth > 0 ? disclosureWidth + w * 0.017 : 0
                 status(w: w)
-                    .frame(width: w * (reservesDisclosure ? 0.285 : 0.635), alignment: .leading)
+                    .frame(width: max(0, w * 0.635 - reserved), alignment: .leading)
                     .offset(x: w * 0.32, y: h * 0.835)
             }
         }
@@ -211,7 +214,7 @@ struct IDCardFace: View {
             Text(checked ? card.labels.selected : text)
                 .foregroundStyle(isProblem ? color : checked ? Color(rgb: 0x2350D8) : Self.ink)
                 .font(.system(size: w * 0.033, weight: .medium))
-                .minimumScaleFactor(reservesDisclosure ? 0.72 : 1)
+                .minimumScaleFactor(disclosureWidth > 0 ? 0.72 : 1)
                 .lineLimit(wrappingWidth == nil ? 1 : nil)
                 .fixedSize(horizontal: false, vertical: wrappingWidth != nil)
         }
@@ -228,11 +231,14 @@ struct IDCardFace: View {
 
     private var paper: some View {
         // A reader slot survives a card swap. Never draw the previous thumbnail during the next decode.
-        let image = redactionReasons.isEmpty && decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
+        // SwiftUI sets the privacy reason during a switcher snapshot even for a
+        // non-sensitive Canvas. Only the NFC home preview permits that reason.
+        let visible = redactionReasons.isEmpty || (allowsSwitcherPreview && redactionReasons == .privacy)
+        let image = visible && decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
         return Canvas { context, size in
             Self.drawPaper(context, size, hueShift: card.hueShift, image: image)
         }
-        .privacySensitive(portrait != nil)
+        .privacySensitive(portrait != nil && !allowsSwitcherPreview)
         .task(id: portrait) {
             decodedPortrait = nil
             guard let portrait, !Task.isCancelled else { return }

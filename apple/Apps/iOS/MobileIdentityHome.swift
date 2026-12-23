@@ -9,6 +9,15 @@ struct MobileIdentityHome: View {
     @Environment(MobileIdentityPreview.self) private var preview
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Only the already displayed face survives for the switcher. The full unlocked
+    /// document is still cleared by the scene when it goes into the background.
+    private struct NFCFace: Equatable {
+        let content: IdentityCardContent
+        let portrait: Data
+    }
+
+    @State private var switcherFace: NFCFace?
+    @State private var actionWidth: CGFloat?
     @State private var showingDetails = false
     @State private var source: MobileIdentitySource = .settings
     @State private var visible = false
@@ -37,13 +46,16 @@ struct MobileIdentityHome: View {
 
     var body: some View {
         let result = unlocked
-        let details = disclosure(viewing: result != nil)
+        let liveFace = nfc ? result.map {
+            NFCFace(content: .mobile($0.document, saved: true), portrait: $0.document.portrait)
+        } : nil
+        let face = phase == .active ? liveFace : (nfc && eligible ? switcherFace : nil)
+        let details = disclosure(viewing: face != nil || result != nil)
         ZStack {
             if nfc {
-                if let result {
-                    IDCardFace(card: .mobile(result.document, saved: true), reservesDisclosure: true,
-                               portrait: result.document.portrait)
-                        .privacySensitive()
+                if let face {
+                    IDCardFace(card: face.content, disclosureWidth: details?.width ?? 0,
+                               portrait: face.portrait, allowsSwitcherPreview: true)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(L10n.text(.identity_preview_source))
                         .overlay { details?.onCard }
@@ -68,9 +80,17 @@ struct MobileIdentityHome: View {
             MobileSettingsSheet(destination: .identity, identitySource: source)
         }
         .onAppear { visible = true }
-        .onDisappear { visible = false; preview.cancel() }
+        .onDisappear { visible = false; switcherFace = nil; preview.cancel() }
         .onChange(of: eligible) { _, ready in if !ready { preview.cancel() } }
+        .onChange(of: eligible && nfc ? liveFace : nil, initial: true) { _, face in
+            if phase == .active { switcherFace = face }
+        }
+        .onChange(of: phase) { _, next in
+            // Never use the switcher image to skip authentication on return.
+            if next == .active { switcherFace = eligible ? liveFace : nil }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            switcherFace = nil
             protected = false
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -116,7 +136,7 @@ struct MobileIdentityHome: View {
                 ? .scan : .unlock
         } else if preview.copy != nil || preview.accounts.count > 1 { action = .choose }
         else { action = preview.accounts.isEmpty ? .scan : .unlock }
-        return MobileIdentityDisclosure(action: action, enabled: eligible) {
+        return MobileIdentityDisclosure(action: action, enabled: eligible, width: $actionWidth) {
             if nfc { source = .nfc }
             else if let card = readerCard { source = .reader(card) }
             else { return }
@@ -179,11 +199,15 @@ struct MobileIdentityDisclosure: View {
 
     let action: Action
     let enabled: Bool
+    @Binding var width: CGFloat?
     let open: () -> Void
 
     var onCard: some View {
         GeometryReader { geo in
-            self.frame(width: geo.size.width * 0.35, alignment: .trailing)
+            // Measure before the outer frame so a short localized action gives
+            // unused space back to the status, without reducing the tap target.
+            self.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .frame(width: geo.size.width * 0.35, alignment: .trailing)
                 .position(x: geo.size.width * 0.78, y: geo.size.height * 0.865)
         }
     }
