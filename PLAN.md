@@ -2381,3 +2381,10 @@ Local changes on `feature/pdf-stamp-logs-fixes`. X-17 and X-18 remain intact. X-
 - **Independent verification.** All 43 focused Swift checks passed. Swift, Kotlin and C# produced identical 34,593-byte PDF forms and the same pixels at 12× magnification. The old form occupied 59,504 bytes. Expanding the clipping boundary did not change any pixels.
 - **Signed output.** Two local and six website signings with a simulated card preserved all 25 annotation rectangles across 29 pages. The four unselected pages stayed clear. OpenSSL verified each detached signature without evaluating issuer trust or revocation. Custom and hidden emblem previews in Swift and Kotlin matched the previous versions byte for byte.
 - **Limits.** This simplified tracing can look slightly uneven at high magnification, especially around the olive branch. No fresh device, VM, installer or Acrobat check was run for this artwork. The user guides still show the previous coloured version.
+
+### 2026-12-23 — Two Dependabot updates brought into pull request #33 (#30, #31)
+
+Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull requests are closed afterwards.
+
+- **#31, Website workflow.** `actions/upload-pages-artifact` 5.0.0 to 5.0.1. The new pin `184611a9` is the upstream tag `v5.0.1`. The one conflict kept both sides: the download check of X-18 and the new pin after it.
+- **#30, Android libraries.** `androidx.core:core-ktx` 1.16.0 to 1.20.0 and `androidx.fragment:fragment` 1.9.1 to 1.9.2. Its own CI failed because `android/gradle/verification-metadata.xml` did not know the new files. Refreshed the documented way (docs/14 "Android builds enforce…"): 30 lines added, none changed or removed: core 1.20.0, core-ktx 1.20.0 and fragment 1.9.2 (the `.aar` and the `.module` of each) and two lifecycle 2.10.0 files the new core brings in. `resolveDependencyVerification` passes with the file, the Debug app builds and the unit tests pass on the Mac (core 274, app 289). A build from an empty cache on Linux is the pull request's own CI.
