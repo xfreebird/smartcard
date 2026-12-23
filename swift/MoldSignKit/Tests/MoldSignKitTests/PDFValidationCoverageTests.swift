@@ -3,7 +3,8 @@ import XCTest
 
 /// What `Validator.validatePDF` requires of a signature's `/ByteRange` before it calls the content intact
 /// (docs/05-offline-validation.md): it starts at the beginning of the file, lies inside it, leaves out exactly
-/// the signature's own `/Contents` string, and the signature that reaches furthest ends at the end of the file.
+/// one hexadecimal string that follows a `/Contents` key and holds the signature, and the signature that
+/// reaches furthest ends at the end of the file.
 /// The Kotlin and C# validators had these checks and their tests (`OfflineValidatorTest`, `SigningCoreTests`);
 /// the Swift one hashed the two ranges and asked nothing else.
 final class PDFValidationCoverageTests: XCTestCase {
@@ -34,7 +35,12 @@ final class PDFValidationCoverageTests: XCTestCase {
         let numbers = text[start.upperBound..<end.lowerBound].split(separator: " ").compactMap { Int($0) }
         XCTAssertEqual(numbers.count, 4)
         let changed = change(numbers)
-        let written = "\(changed[0]) " + changed.dropFirst().map { String(format: "%010d", $0) }.joined(separator: " ") + " "
+        // Padded by hand: "%010d" takes 32 bits and would write another number for one above them.
+        let padded: [String] = changed.dropFirst().map { number in
+            let digits = String(number)
+            return String(repeating: "0", count: max(0, 10 - digits.count)) + digits
+        }
+        let written: String = "\(changed[0]) " + padded.joined(separator: " ") + " "
         XCTAssertEqual(written.count, text.distance(from: start.upperBound, to: end.lowerBound), "the file keeps its length")
         return try XCTUnwrap(text.replacingCharacters(in: start.upperBound..<end.lowerBound, with: written).data(using: .isoLatin1))
     }
@@ -94,7 +100,8 @@ final class PDFValidationCoverageTests: XCTestCase {
 
     func testARangeThatDoesNotStartAtTheBeginningIsRefused() throws {
         let signed = try sign(try Fixtures.data("unsigned.pdf"))
-        let moved = try rewritingByteRange(signed) { [1, $0[1] - 1, $0[2], $0[3]] }   // the same end, one byte later
+        let later: ([Int]) -> [Int] = { [1, $0[1] - 1, $0[2], $0[3]] }   // the same end, one byte later
+        let moved = try rewritingByteRange(signed, later)
         let report = try XCTUnwrap(Validator.validatePDF(moved).first)
         XCTAssertFalse(report.contentIntact)
         XCTAssertFalse(report.signatureValid, "nothing of an unreadable signature is called valid")
@@ -104,16 +111,45 @@ final class PDFValidationCoverageTests: XCTestCase {
     func testAGapThatIsNotExactlyTheContentsStringIsRefused() throws {
         let signed = try sign(try Fixtures.data("unsigned.pdf"))
         // One byte before the string's "<" joins the gap; then one byte after its ">".
-        for change in [{ (n: [Int]) in [n[0], n[1] - 1, n[2], n[3]] }, { (n: [Int]) in [n[0], n[1], n[2] + 1, n[3] - 1] }] {
-            let report = try XCTUnwrap(Validator.validatePDF(try rewritingByteRange(signed, change)).first)
+        let earlier: ([Int]) -> [Int] = { [$0[0], $0[1] - 1, $0[2], $0[3]] }
+        let later: ([Int]) -> [Int] = { [$0[0], $0[1], $0[2] + 1, $0[3] - 1] }
+        for change in [earlier, later] {
+            let changed = try rewritingByteRange(signed, change)
+            let report = try XCTUnwrap(Validator.validatePDF(changed).first)
             XCTAssertFalse(report.contentIntact)
             XCTAssertFalse(report.signatureValid)
             XCTAssertTrue(report.details.contains { $0.contains("does not enclose a /Contents string") }, report.summary)
         }
+        // A hexadecimal string that is not the value of a /Contents key.
+        let text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
+        XCTAssertEqual(text.components(separatedBy: "/Contents<").count, 2, "the signer writes the key once, right before the string")
+        let renamed = try XCTUnwrap(text.replacingOccurrences(of: "/Contents<", with: "/Contentz<").data(using: .isoLatin1))
+        let report = try XCTUnwrap(Validator.validatePDF(renamed).first)
+        XCTAssertFalse(report.contentIntact)
+        XCTAssertFalse(report.signatureValid)
+        XCTAssertTrue(report.details.contains { $0.contains("does not enclose a /Contents string") }, report.summary)
+        XCTAssertTrue(Validator.followsContentsKey(Data("<< /Contents \n <30>".utf8), at: 15), "white space, as iText writes it")
+        XCTAssertFalse(Validator.followsContentsKey(Data("<< /Reason <30>".utf8), at: 11))
+        XCTAssertFalse(Validator.followsContentsKey(Data("<30>".utf8), at: 0))
         XCTAssertNil(Validator.signatureBytes(inGap: Data("<30 82 zz>".utf8)))
         XCTAssertNil(Validator.signatureBytes(inGap: Data("<308>".utf8)))
         XCTAssertNil(Validator.signatureBytes(inGap: Data(" <3082>".utf8)))
         XCTAssertEqual(Validator.signatureBytes(inGap: Data("<30 82\n01>".utf8)), Data([0x30, 0x82, 0x01]))
+    }
+
+    /// The string the range leaves out holds the signature and the zeros of the space reserved for it.
+    func testBytesAfterTheSignatureInsideItsStringAreRefused() throws {
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        var text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
+        let close = try XCTUnwrap(text.range(of: "00>", options: .backwards), "the signer pads the string with zeros")
+        text.replaceSubrange(close, with: "41>")   // one byte of the padding, outside every signed range
+        let changed = try XCTUnwrap(text.data(using: .isoLatin1))
+        XCTAssertEqual(changed.count, signed.count)
+        let report = try XCTUnwrap(Validator.validatePDF(changed).first)
+        XCTAssertFalse(report.contentIntact)
+        XCTAssertFalse(report.signatureValid)
+        XCTAssertTrue(report.details.contains { $0.contains("holds more than the signature") }, report.summary)
+        XCTAssertTrue(try XCTUnwrap(Validator.validatePDF(signed).first).contentIntact, "the zeros themselves are what a signer writes")
     }
 
     func testNumbersOutsideTheFileAreRefusedAndNothingIsRead() throws {
@@ -125,16 +161,59 @@ final class PDFValidationCoverageTests: XCTestCase {
             { [$0[0], 0, $0[2], $0[3]] },                      // an empty first range
         ]
         for change in changes {
-            let report = try XCTUnwrap(Validator.validatePDF(try rewritingByteRange(signed, change)).first)
+            let changed = try rewritingByteRange(signed, change)
+            let report = try XCTUnwrap(Validator.validatePDF(changed).first)
             XCTAssertFalse(report.contentIntact)
             XCTAssertFalse(report.signatureValid)
             XCTAssertTrue(report.details.contains { $0.contains("does not fit the file") }, report.summary)
         }
-        // Digits no integer holds: still one report, and it is not a valid one.
+        // Numbers written after the file, in a comment. Each is a report that is not valid, and none of them
+        // becomes "the signature that reaches furthest": the real one still answers for the bytes after it.
         let text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
-        let huge = text + "\n% /ByteRange [0 99999999999999999999999999 5 5]\n"
-        let reports = Validator.validatePDF(try XCTUnwrap(huge.data(using: .isoLatin1)))
-        XCTAssertEqual(reports.count, 2)
-        XCTAssertFalse(reports.contains { $0.contentIntact && $0.signatureValid })
+        let tails: [(String, String)] = [
+            ("\n% /ByteRange [0 99999999999999999999999999 5 5]\n", "cannot be read"),            // no integer holds it
+            ("\n% /ByteRange [0 5 10 9223372036854775807]\n", "does not fit the file"),          // adding it would overflow
+            ("\n% /ByteRange [0 5 9223372036854775807 9223372036854775807]\n", "does not fit the file"),
+        ]
+        for (tail, reason) in tails {
+            let reports = Validator.validatePDF(try XCTUnwrap((text + tail).data(using: .isoLatin1)))
+            XCTAssertEqual(reports.count, 2, tail)
+            XCTAssertFalse(reports[0].contentIntact, "the bytes after the signature are not covered")
+            XCTAssertTrue(reports[0].details.contains { $0.contains("\(tail.utf8.count) bytes after the signed range are not covered") }, reports[0].summary)
+            XCTAssertFalse(reports[1].contentIntact)
+            XCTAssertFalse(reports[1].signatureValid)
+            XCTAssertTrue(reports[1].details.contains { $0.contains(reason) }, reports[1].summary)
+        }
+    }
+
+    /// What every screen and command asks: the service's reports for a file, all of them.
+    func testTheServiceReportsAnExtendedFileAsNotIntact() throws {
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        XCTAssertTrue(SigningService().verify(signed, isPDF: true).allSatisfy(\.contentIntact))
+        let reports = SigningService().verify(signed + Data("\n%%EOF\n".utf8), isPDF: true)
+        XCTAssertEqual(reports.count, 1)
+        XCTAssertFalse(reports.allSatisfy { $0.contentIntact && $0.signatureValid }, "the rule the CLI, the bridge and the apps apply")
+    }
+
+    /// The line the CLI prints and the apps show under "technical details", piece by piece.
+    func testTheSummaryLineKeepsItsForm() {
+        var report = Validator.Report(kind: "PAdES", name: "Signature1", signer: "ION EXEMPLU", contentIntact: true,
+                                      signatureValid: true, chainTrusted: true, signingTime: "22 Dec 2026", timestampTime: nil,
+                                      level: "PAdES-B-B")
+        XCTAssertEqual(report.summary, "Signature1: VALID — ION EXEMPLU, PAdES-B-B, signed 22 Dec 2026, chain trusted")
+        report.timestampTime = "23 Dec 2026"
+        report.level = "PAdES-B-T"
+        report.chainTrusted = false
+        XCTAssertEqual(report.summary, "Signature1: VALID — ION EXEMPLU, PAdES-B-T, signed 22 Dec 2026, tst 23 Dec 2026, chain untrusted")
+        report.contentIntact = false
+        report.signatureValid = false
+        report.details = ["20 bytes after the signed range are not covered", "second"]
+        XCTAssertEqual(report.summary, "Signature1: INVALID — ION EXEMPLU, PAdES-B-T, signed 22 Dec 2026, tst 23 Dec 2026, chain untrusted"
+                       + ", content modified!, bad signature! (20 bytes after the signed range are not covered; second)")
+        report.missingDetachedReferences = ["a.txt"]
+        report.details = []
+        report.signatureValid = true
+        XCTAssertEqual(report.summary, "Signature1: INCOMPLETE — ION EXEMPLU, PAdES-B-T, signed 22 Dec 2026, tst 23 Dec 2026, chain untrusted"
+                       + ", original document unavailable")
     }
 }

@@ -616,6 +616,7 @@ eSemnBun</string>
   <string name="diag_title">Диагностика</string>
   <string name="diag_log">Журнал диагностики</string>
   <string name="diag_log_detail">Записывает технические шаги приложения: тип команд карте и их ответы, длительность, коды ошибок. Никогда не содержит PIN-код, ваше имя, документы, имена файлов и сертификаты. Ничего не отправляется: вы сами решаете, передавать ли файл.</string>
+  <string name="diag_log_failed">Не удалось запустить журнал: его файл нельзя создать. Ничего не записывается.</string>
   <string name="diag_share">Поделиться журналом…</string>
   <string name="diag_save">Сохранить журнал…</string>
   <string name="diag_delete">Удалить журнал</string>

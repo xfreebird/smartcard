@@ -5,6 +5,7 @@ struct MobileSettingsView: View {
     @State private var showingAuthentication = false
     @State private var scanAfterDismissal = false
     @State private var presentedSetting: MobileSettingsDestination?
+    @State private var showsDeviceReport = false
     @AppStorage("appLanguage", store: AppPreferencesStore.defaults) private var language = "system"
     @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var browserStamps = false
     @AppStorage("appTheme", store: AppPreferencesStore.defaults) private var theme = "system"
@@ -35,7 +36,7 @@ struct MobileSettingsView: View {
                 }
                 SignatureReasonSettings()
                 ExperimentalTokenSettings()
-                DiagnosticsSettings()
+                DiagnosticsSettings(showsReport: $showsDeviceReport)
                 Section(L10n.text(.ui_appearance_and_language)) {
                     Picker(L10n.text(.ui_language), selection: languageChoice) {
                         Text(L10n.text(.ui_system)).tag("system")
@@ -89,6 +90,7 @@ struct MobileSettingsView: View {
                 }.appPreferences()
             }
             .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+            .deviceReportSheet(isPresented: $showsDeviceReport)
     }
 
     private func setting(_ destination: MobileSettingsDestination, title: L10n.Key, icon: String, id: String) -> some View {

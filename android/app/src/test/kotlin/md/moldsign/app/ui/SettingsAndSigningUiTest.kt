@@ -2,7 +2,9 @@ package md.moldsign.app.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import md.moldsign.core.DiagnosticLog
 import md.moldsign.core.PdfSignatureReason
@@ -130,6 +132,29 @@ class SettingsAndSigningUiTest : AppUiTest() {
             clickTag("settings.diagnosticLog.delete")
             compose.waitUntil(30_000) { !showsTag("settings.diagnosticLog.share") }
             assertFalse(diagnostics.file.exists())
+        }
+    }
+
+    /** A log that cannot be created: the switch goes back to off and says why. */
+    @Test fun aDiagnosticLogThatCannotBeCreatedLeavesTheSwitchOff() {
+        val blocker = java.io.File(app.filesDir, "diagnostics")
+        blocker.deleteRecursively()
+        blocker.writeText("kept")
+        try {
+            launch("cards", "settings").use {
+                val diagnostics = app.container.diagnostics
+                assertFalse(showsTag("settings.diagnosticLog.failed"))
+                clickTag("settings.diagnosticLog")
+                awaitTag("settings.diagnosticLog.failed")
+                assertTrue(shows(string(R.string.diag_log_failed)))
+                assertFalse(diagnostics.isEnabled)
+                assertFalse(DiagnosticLog.shared.isEnabled)
+                compose.onNodeWithTag("settings.diagnosticLog").assertIsOff()
+                assertFalse("nothing to share", showsTag("settings.diagnosticLog.share"))
+                assertEquals("kept", blocker.readText())
+            }
+        } finally {
+            blocker.delete()
         }
     }
 

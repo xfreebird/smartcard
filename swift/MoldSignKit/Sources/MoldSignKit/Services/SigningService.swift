@@ -182,6 +182,19 @@ public final class SigningService: @unchecked Sendable {
     public func signPDF(_ pdf: Data, pin: String, reader: String? = nil, expectedCertificateSHA1: String? = nil,
                         appearance: PDFStampPlacement? = nil, expectedCertificateSHA256: String? = nil,
                         reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil) throws -> Data {
+        try signPDF(pdf, askingPIN: { pin }, reader: reader, expectedCertificateSHA1: expectedCertificateSHA1,
+                    appearance: appearance, expectedCertificateSHA256: expectedCertificateSHA256, reason: reason,
+                    progress: progress)
+    }
+
+    /// The same for a caller that asks a person for the PIN when it is needed (the CLI). `askingPIN` runs once,
+    /// after the card has authenticated, its certificate was compared and the document was prepared: a missing
+    /// card, a card that refuses or a file that cannot be signed never costs a typed PIN. When it throws, no
+    /// VERIFY is sent. The card authenticates once and the PIN goes to it once.
+    public func signPDF(_ pdf: Data, askingPIN: () throws -> String, reader: String? = nil,
+                        expectedCertificateSHA1: String? = nil, appearance: PDFStampPlacement? = nil,
+                        expectedCertificateSHA256: String? = nil, reason: PDFSignatureReason = .standard,
+                        progress: ((Step) -> Void)? = nil) throws -> Data {
         try withCard(reader: reader, progress: progress) { card in
             try card.selectMF()
             try card.selectGenericADF()
@@ -194,6 +207,7 @@ public final class SigningService: @unchecked Sendable {
                 throw CardError.cardChanged
             }
             let signed = try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { digestInfo in
+                let pin = try askingPIN()
                 try card.selectGenericADF()
                 progress?(.verifyingPIN)
                 try card.verifyPIN(pin)

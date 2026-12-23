@@ -594,9 +594,31 @@ documents.copy(source, target)
      * NFC collects the same consent first, then binds the public certificate before any PIN command.
      * Both methods use the certificate-keyed biometric vault and delete invalid saved PINs.
      */
+    /**
+     * The stamp placed on [source] for every PDF of the queue. It is there at once, as chosen: signing fits a stamp
+     * made on another document itself (`stampFor`), so nothing waits for the files. Then each row gets the pages
+     * its own document has, which is what the row and its editor show; the files are read off the main thread.
+     */
     fun setBatchStamp(source: SignItem, stamp: md.moldsign.core.PdfStampPlacement?) {
         if (_working.value) return
-        _signItems.update { list -> list.map { if (it.format == md.moldsign.core.SignFormat.PadesT) it.copy(stamp = if (it.doc.uri == source.doc.uri) stamp else stamp?.copy(documentSHA256 = null)) else it } }
+        _signItems.update { list -> md.moldsign.app.application.batchStamps(list, source, stamp) { null } }
+        val copied = stamp?.copy(documentSHA256 = null) ?: return
+        val others = _signItems.value.filter { it.format == md.moldsign.core.SignFormat.PadesT && it.doc.uri != source.doc.uri }
+        if (others.isEmpty()) return
+        viewModelScope.launch {
+            val counts = withContext(Dispatchers.IO) {
+                others.associate { item ->
+                    item.doc.uri to runCatching { md.moldsign.core.PdfStampDocument.pageSizes(documentData.document(item.doc).bytes)?.size }.getOrNull()
+                }
+            }
+            // Only a row that still holds this stamp: one edited or removed meanwhile keeps what it was given.
+            _signItems.update { list ->
+                list.map { item ->
+                    val count = counts[item.doc.uri]
+                    if (count != null && item.stamp == copied) item.copy(stamp = copied.fitted(count)) else item
+                }
+            }
+        }
     }
 
     fun setStamp(item: SignItem, stamp: md.moldsign.core.PdfStampPlacement?) {

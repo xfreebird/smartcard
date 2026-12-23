@@ -36,6 +36,22 @@ internal fun stampFor(input: Document, item: SignItem): PdfStampPlacement? {
     return stamp.fitted(pages)
 }
 
+/**
+ * One stamp for every PDF of the queue ("the same stamp for all"). The document the stamp was placed on keeps it,
+ * bound to its bytes. Every other PDF gets it without that binding and on the pages it has, so the queue and the
+ * editor show what [stampFor] signs: pages 5–7 of a long document are the last page of a two-page one. [pageCount]
+ * answers null for a file that is not read (yet, or at all); its stamp keeps the pages chosen until it is.
+ */
+internal fun batchStamps(items: List<SignItem>, source: SignItem, stamp: PdfStampPlacement?,
+                         pageCount: (SignItem) -> Int?): List<SignItem> = items.map { item ->
+    when {
+        item.format != SignFormat.PadesT -> item
+        item.doc.uri == source.doc.uri -> item.copy(stamp = stamp)
+        stamp == null -> item.copy(stamp = null)
+        else -> item.copy(stamp = pageCount(item)?.let { stamp.fitted(it) } ?: stamp.copy(documentSHA256 = null))
+    }
+}
+
 /** Executes on the caller's worker dispatcher; emits results without owning UI state or localized copy. */
 class SignDocuments(
     private val signing: SigningService,

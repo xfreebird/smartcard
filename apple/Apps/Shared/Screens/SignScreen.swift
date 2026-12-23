@@ -243,11 +243,7 @@ struct SignScreen: View {
         .sheet(item: $batchStamp) { source in
             PDFStampEditor(url: source.url, initial: source.stamp, holder: model.signingCertificate?.holder ?? "", save: { value in
                 guard model.currentStep == nil else { return }
-                for index in model.signItems.indices where model.signItems[index].format == .padesT {
-                    var template = value
-                    if model.signItems[index].id != source.id { template?.documentSHA256 = nil }
-                    model.signItems[index].stamp = template
-                }
+                model.signItems.stampEveryPDF(value, placedOn: source.id)
             }, requester: L10n.text(.batch_stamp))
         }
     }

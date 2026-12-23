@@ -645,6 +645,44 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertFalse(h.controller.isSigning)
     }
 
+    /// Requests from agents and from websites keep the standard reason whatever the app's own setting says. The
+    /// stamp they start with has no reason of its own and keeps the picture and the app line chosen last.
+    func testRequestsStartWithoutTheAppsReasonAndWithTheLastLook() {
+        let h = make()
+        var last = PDFStampPlacement()
+        last.reason = .custom("Verificat juridic")
+        last.emblem = PDFStampEmblem.none
+        last.showsAppName = false
+        h.controller.rememberStamp(last)
+        XCTAssertEqual(h.controller.signatureReason, .custom("Verificat juridic"), "the app's own setting")
+        XCTAssertEqual(h.controller.stampMemory.look.reason, .custom("Verificat juridic"), "a stamp made in the app starts from it")
+
+        var results: [Result<Data, Error>] = []
+        h.controller.signAgentPDF(Data("%PDF".utf8), name: "a.pdf", stagingURL: folder.appendingPathComponent("a.pdf"),
+                                  authorized: { true }, willSign: {}, completion: { results.append($0) })
+        XCTAssertEqual(h.stamps.count, 1)
+        guard let agent = h.stamps.last?.item.stamp else { return XCTFail("An agent's request opens the editor with a stamp") }
+        XCTAssertNil(agent.reason, "no reason of its own: the signature is made with the standard one")
+        XCTAssertEqual(agent.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(agent.showsAppName)
+        h.stamps.last?.answer(.cancel)
+        XCTAssertEqual(results.count, 1)
+
+        h.controller.setBridgeEnabled(true)
+        h.controller.setBrowserStampsEnabled(true)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "a.pdf", format: "PAdES", pinIncluded: false)
+        h.bridge.previewPDF?(request, Data("%PDF-1.4".utf8)) { _ in }
+        XCTAssertEqual(h.stamps.count, 2)
+        guard let website = h.stamps.last?.item.stamp else { return XCTFail("A website's request opens the editor with a stamp") }
+        XCTAssertNil(website.reason)
+        XCTAssertEqual(website.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(website.showsAppName)
+        h.stamps.last?.answer(.cancel)
+
+        // Nothing of this changed what the app remembers.
+        XCTAssertEqual(h.controller.signatureReason, .custom("Verificat juridic"))
+    }
+
     func testAgentSigningCancellationsAtEachStep() {
         let h = make()
         var results: [Result<Data, Error>] = []

@@ -40,6 +40,35 @@ class StampForDocumentTest {
         assertEquals(emptyList<Int>(), short.otherPages)
     }
 
+    /** The queue shows what signing does: each PDF gets the pages it has, the source keeps its own stamp. */
+    @Test
+    fun theSameStampForAllIsFittedToEachDocument() {
+        fun row(name: String, format: md.moldsign.core.SignFormat = md.moldsign.core.SignFormat.PadesT) =
+            SignItem(PickedDocument(Uri.parse("test://$name"), name, 10, "application/pdf"), format = format)
+        val long = row("long.pdf"); val short = row("short.pdf"); val unread = row("unread.pdf")
+        val xml = row("other.pdf", md.moldsign.core.SignFormat.XadesT)
+        val pages = mapOf(short.doc.uri to 2, long.doc.uri to 24)
+        val chosen = PdfStampPlacement(page = 4).selecting(listOf(4, 5, 6), preferred = 4).boundTo(pdf(24).bytes)
+
+        val result = batchStamps(listOf(long, short, unread, xml), long, chosen) { pages[it.doc.uri] }
+        assertSame("the document it was placed on keeps it, bound", chosen, result[0].stamp)
+        assertEquals(listOf(1), result[1].stamp!!.stampedPages(2))
+        assertNull(result[1].stamp!!.documentSHA256)
+        assertEquals("a file that is not read keeps the pages chosen", listOf(4, 5, 6), result[2].stamp!!.stampedPages(24))
+        assertNull(result[2].stamp!!.documentSHA256)
+        assertNull("only PDF signatures carry a stamp", result[3].stamp)
+        // What the row shows is what is signed.
+        assertEquals(result[1].stamp, stampFor(pdf(2), result[1]))
+        assertEquals(result[1].stamp, stampFor(pdf(2), result[2]))
+
+        // Pages 1, 2 and 6 with the field on page 6: the two that exist stay.
+        val mixed = PdfStampPlacement(page = 5).selecting(listOf(0, 1, 5), preferred = 5)
+        assertEquals(listOf(0, 1), batchStamps(listOf(long, short), long, mixed) { pages[it.doc.uri] }[1].stamp!!.stampedPages(2))
+        // No stamp is no stamp for every PDF.
+        val stamped = batchStamps(listOf(long, short), long, chosen) { pages[it.doc.uri] }
+        assertEquals(listOf(null, null), batchStamps(stamped, long, null) { pages[it.doc.uri] }.map { it.stamp })
+    }
+
     @Test
     fun aStampMadeOnThisDocumentAndAFileWithoutPagesAreLeftAlone() {
         val document = pdf(2)

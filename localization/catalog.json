@@ -20942,6 +20942,15 @@
     },
     {
       "platform": "apple",
+      "key": "diag_log_failed",
+      "translations": {
+        "ro": "Jurnalul nu a putut fi pornit: fișierul lui nu poate fi creat. Nu se înregistrează nimic.",
+        "en": "The log could not be started: its file cannot be created. Nothing is being recorded.",
+        "ru": "Не удалось запустить журнал: его файл нельзя создать. Ничего не записывается."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "diag_share",
       "translations": {
         "ro": "Trimite jurnalul…",
@@ -21325,6 +21334,15 @@
         "ro": "Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.",
         "en": "Records the app's technical steps: the kind of each card command and its answer, timings, error codes. It never contains your PIN, your name, your documents, file names or certificates. Nothing is sent: you choose whether to share the file.",
         "ru": "Записывает технические шаги приложения: тип команд карте и их ответы, длительность, коды ошибок. Никогда не содержит PIN-код, ваше имя, документы, имена файлов и сертификаты. Ничего не отправляется: вы сами решаете, передавать ли файл."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "diag_log_failed",
+      "translations": {
+        "ro": "Jurnalul nu a putut fi pornit: fișierul lui nu poate fi creat. Nu se înregistrează nimic.",
+        "en": "The log could not be started: its file cannot be created. Nothing is being recorded.",
+        "ru": "Не удалось запустить журнал: его файл нельзя создать. Ничего не записывается."
       }
     },
     {

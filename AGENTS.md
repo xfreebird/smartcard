@@ -237,6 +237,11 @@ The winning recipe (proved on the live portal):
    on one page, all pages or a list like `1, 3, 5-7`; the "Semnat cu eSemnBun" line is optional.
    `spec/pdf/stamp-vectors.json` holds the bytes all three cores must write.
 
+8. **Validating** (docs/05, SEC-10): a signature counts only when its `/ByteRange` starts at byte 0, lies inside the
+   file, leaves out exactly its own `/Contents` string, and (for the signature that reaches furthest) ends at the
+   end of the file. Hashing the two ranges alone calls a file valid that was extended after signing. All three
+   validators have the rule; docs/05 lists where they differ. Keep it when touching `Validator` / `OfflineValidator`.
+
 **How to re-derive the structure if the vendor app changes**: sign a fresh PDF with the vendor
 app, diff it against its unsigned source (`first diff at len(unsigned)` = update start); every
 object/xref/trailer is then byte-readable. Reuse it as a byte template with only `/Contents`

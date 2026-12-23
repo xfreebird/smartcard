@@ -41,6 +41,19 @@ final class CoreDocumentVerifierTests: XCTestCase {
         XCTAssertTrue(unsignedReports.isEmpty)
     }
 
+    /// What the Verify screen is given for a signed file that grew after it was signed.
+    func testASignedPDFWithBytesAddedIsNotIntact() async throws {
+        let signed = try PAdESSigner().signPDF(try unsignedPDF(), certDER: ChainCerts.mdQSign, tsaUnsignedAttr: Data()) { _ in
+            Data(repeating: 0xAB, count: 512)
+        }
+        let url = directory.appendingPathComponent("extended.pdf")
+        try (signed + Data("\n%%EOF\n".utf8)).write(to: url)
+        let reports = await verifier.verify(url)
+        XCTAssertEqual(reports.count, 1)
+        XCTAssertEqual(reports.first?.contentIntact, false)
+        XCTAssertEqual(reports.first?.details.contains { $0.contains("not covered") }, true)
+    }
+
     func testUnreadableFilesAreEmptyForVerifyAndErrorsForInspect() async {
         let missing = directory.appendingPathComponent("missing.xml")
         let reports = await verifier.verify(missing)

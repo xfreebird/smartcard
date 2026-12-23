@@ -60,7 +60,8 @@ had been reached, `ours` = the app closed it); Android `nfc.session` (`result`, 
 per scan) and `probe.failed` (`error`).
 
 **Where:** Settings has "Diagnostic log" (switch), "Share log…" / "Save log…", "Delete log", with one sentence saying
-what the file holds and what it never holds. CLI: `--diagnostic-log <file>` appends this run's events.
+what the file holds and what it never holds. The switch shows whether the log is being written: when its file
+cannot be created or opened, the Apple and Android apps leave the switch off and say so; nothing is removed. CLI: `--diagnostic-log <file>` appends this run's events.
 
 ## 2. Device probe
 

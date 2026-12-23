@@ -51,7 +51,7 @@ Options are checked before the card is touched; a wrong one ends with exit 1 and
 |---|---|
 | `--reason standard\|approved\|endorsed\|<text>` | `/Reason` of the signature and the stamp's reason line. `standard` is `MoldSign Signature` (what the vendor writes); `approved` and `endorsed` are `Aprobat` / `Avizat` in the stamp's language; any other text of at most 80 characters is used as written. |
 | `--stamp <pages>` | A visible stamp on these pages: `all`, `last`, or a list like `1,3,5-7`. Without it the signature is invisible. |
-| `--stamp-at x,y[,width]` | Bottom-left corner in points from the page's bottom-left, and the width (default 240; the height follows). Default: bottom right with a 36 pt margin. |
+| `--stamp-at x,y[,width]` | The stamp's top-left corner and its width as fractions of the page between 0 and 1, measured from the page's top left as a viewer shows it (`0.5,0.1,0.3`: starts at half the width, a tenth down, 30 % of the page wide). The height follows from the stamp's shape (240 : 96). Every field is a number; a stamp that does not fit on the page is refused. Without the option: `0.06,0.72` and width `0.40`, the lower left of an upright page; on a page where that would pass the bottom edge (a 16:9 slide) the stamp is moved up until it fits. |
 | `--stamp-emblem coat-of-arms\|none\|<file.svg>` | The picture at the right of the stamp. Default: the coat of arms of Moldova. An SVG file must use plain shapes, paths and solid fills (`spec/pdf/visible-signature.md`). |
 | `--stamp-language ro\|en\|ru` | Language of the stamp's fixed words. Default: the system's. |
 | `--stamp-no-app-name` | Leaves out the "Semnat cu eSemnBun" line. |
@@ -153,7 +153,10 @@ Never retry automatically after a wrong PIN.
 ## Output
 
 * Human-readable lines on stdout. Errors go to stderr, prefixed with `error:`.
-* `verify` prints one line per signature: `<name>: VALID|INVALID|INCOMPLETE — <signer>, <level>, signed <time>[, tst <time>], chain trusted|untrusted`.
+* `verify` prints one line per signature: `<name>: VALID|INVALID|INCOMPLETE — <signer>, <level>, signed <time>[, tst <time>], chain trusted|untrusted[, content modified!][, bad signature!][ (<details>)]`.
+  The details say why the content is not intact (for a PDF: bytes of the file the signature does not cover) or,
+  for an earlier signature of a counter-signed PDF, which part of the file it covers. `VALID` is about content and
+  signature; the chain is on the same line and does not change the exit code.
 * `sign-hex` prints the signature hex. `cms-for-hash` prints `CMS_CERT:<hex>` and `CMS_HEX:<hex>` (consumed by scripts).
 
 ## Exit codes

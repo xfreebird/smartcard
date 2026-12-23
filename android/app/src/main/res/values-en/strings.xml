@@ -610,6 +610,7 @@ eSemnBun</string>
   <string name="diag_title">Diagnostics</string>
   <string name="diag_log">Diagnostic log</string>
   <string name="diag_log_detail">Records the app\'s technical steps: the kind of each card command and its answer, timings, error codes. It never contains your PIN, your name, your documents, file names or certificates. Nothing is sent: you choose whether to share the file.</string>
+  <string name="diag_log_failed">The log could not be started: its file cannot be created. Nothing is being recorded.</string>
   <string name="diag_share">Share log…</string>
   <string name="diag_save">Save log…</string>
   <string name="diag_delete">Delete log</string>

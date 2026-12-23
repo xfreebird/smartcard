@@ -73,6 +73,46 @@ class MainViewModelTest {
         return uris
     }
 
+    private fun pdf(pages: Int): ByteArray {
+        val kids = (0 until pages).joinToString(" ") { "${3 + it} 0 R" }
+        val text = StringBuilder("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+        text.append("2 0 obj\n<< /Type /Pages /Kids [$kids] /Count $pages >>\nendobj\n")
+        for (page in 0 until pages) text.append("${3 + page} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n")
+        text.append("trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+        return text.toString().toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /** Seen on a phone: pages 5–7 for all, and the two-page file's row and editor showed pages it does not have. */
+    @Test fun theSameStampForAllShowsOnEachRowThePagesItsDocumentHas() {
+        val uris = listOf(documents.add("long.pdf", pdf(24)), documents.add("short.pdf", pdf(2)), documents.add("broken.pdf"))
+        vm.addForSigning(uris)
+        awaitMain { vm.signItems.value.size == 3 }
+        val long = vm.signItems.value.first()
+        val chosen = PdfStampPlacement(page = 4).selecting(listOf(4, 5, 6), preferred = 4).boundTo(pdf(24))
+
+        vm.setBatchStamp(long, chosen)
+        assertEquals("the document it was placed on has it at once", chosen, vm.signItems.value[0].stamp)
+        assertNotNull("and so has every other PDF, for a signature that starts now", vm.signItems.value[1].stamp)
+        awaitMain { vm.signItems.value[1].stamp?.page == 1 }
+        val short = vm.signItems.value[1].stamp!!
+        assertEquals(listOf(1), short.stampedPages(2))
+        assertNull(short.documentSHA256)
+        assertEquals(chosen, vm.signItems.value[0].stamp)
+        assertEquals("a file whose pages cannot be counted keeps the pages chosen", listOf(4, 5, 6), vm.signItems.value[2].stamp!!.stampedPages(24))
+
+        // A row edited while the files were read keeps the edit.
+        vm.setBatchStamp(long, chosen)
+        val edited = PdfStampPlacement(page = 0)
+        vm.setStamp(vm.signItems.value[1], edited)
+        awaitMain { true }
+        Thread.sleep(200)
+        awaitMain { true }
+        assertEquals(edited, vm.signItems.value[1].stamp)
+
+        vm.setBatchStamp(long, null)
+        assertTrue(vm.signItems.value.all { it.stamp == null })
+    }
+
     @Test fun documentQueueEditing() {
         val (pdf, text) = queue("a.pdf", "b.txt")
         vm.addForSigning(listOf(pdf))

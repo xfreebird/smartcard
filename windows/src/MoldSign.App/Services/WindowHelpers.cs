@@ -48,7 +48,8 @@ internal static partial class WindowHelpers
         }
     }
 
-    /// <summary>Keep caption buttons legible when app appearance differs from the system theme.</summary>
+    /// <summary>Keep caption buttons legible when app appearance differs from the system theme. Only for a window
+    /// whose content extends into the title bar: a system-drawn title bar keeps the system's own colours.</summary>
     public static void ApplyCaptionTheme(Window window)
     {
         if (!AppWindowTitleBar.IsCustomizationSupported() || window.Content is not FrameworkElement root) return;

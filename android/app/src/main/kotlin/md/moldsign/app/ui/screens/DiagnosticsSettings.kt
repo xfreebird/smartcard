@@ -59,7 +59,9 @@ import md.moldsign.app.presentation.MainViewModel
 internal fun DiagnosticsSettings(vm: MainViewModel, enabled: Boolean, onReport: () -> Unit) {
     val context = LocalContext.current
     val diagnostics = vm.diagnostics
-    var on by remember { mutableStateOf(diagnostics.isEnabled) }
+    // The switch shows what is so: a log whose file could not be created is off, with the reason below it.
+    var on by remember { mutableStateOf(diagnostics.isRecording) }
+    var failed by remember { mutableStateOf(diagnostics.failedToStart) }
     var hasContent by remember { mutableStateOf(diagnostics.hasContent) }
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -67,12 +69,15 @@ internal fun DiagnosticsSettings(vm: MainViewModel, enabled: Boolean, onReport: 
         supportingContent = { Text(stringResource(R.string.diag_log_detail)) },
         trailingContent = {
             Switch(checked = on, enabled = enabled, modifier = Modifier.testTag("settings.diagnosticLog"), onCheckedChange = { value ->
-                on = value
-                diagnostics.setEnabled(value)
+                failed = !diagnostics.setEnabled(value)
+                on = diagnostics.isRecording
                 hasContent = diagnostics.hasContent
             })
         },
     )
+    if (failed) Text(stringResource(R.string.diag_log_failed), style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag("settings.diagnosticLog.failed"))
     // Only when there is a file to send or remove.
     if (hasContent) FlowRow(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(enabled = enabled, modifier = Modifier.testTag("settings.diagnosticLog.share"), onClick = {
@@ -85,6 +90,8 @@ internal fun DiagnosticsSettings(vm: MainViewModel, enabled: Boolean, onReport: 
         TextButton(enabled = enabled, modifier = Modifier.testTag("settings.diagnosticLog.delete"), onClick = {
             diagnostics.delete()
             hasContent = diagnostics.hasContent
+            on = diagnostics.isRecording
+            failed = diagnostics.failedToStart
         }) {
             Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))

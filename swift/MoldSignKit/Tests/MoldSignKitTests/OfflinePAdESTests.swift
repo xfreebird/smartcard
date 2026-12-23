@@ -117,6 +117,55 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertEqual(connection.disconnects, 3, "the core lets go after each document; the batch keeps the card")
     }
 
+    /// The CLI's `sign`: the PIN is asked when it is needed, once, by a card that authenticated once.
+    func testThePINIsAskedOnceAfterTheCardAnsweredAndTheCardAuthenticatesOnce() throws {
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        let original = try Fixtures.data("unsigned.pdf")
+        var asked = 0
+        var steps: [SigningService.Step] = []
+        let signed = try service.signPDF(original, askingPIN: {
+            asked += 1
+            XCTAssertEqual(state.authentications, 1, "the card has answered before a person is asked")
+            XCTAssertEqual(state.verifyAttempts, 0)
+            XCTAssertEqual(steps, [.connecting, .authenticating, .readingCertificate])
+            return "1234"
+        }, reason: .approved) { steps.append($0) }
+        assertValidSignedPDF(signed, original: original)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(card.authentications, 1, "one mutual authentication for one document")
+        XCTAssertEqual(card.verifyAttempts, 1)
+        XCTAssertEqual(card.signedDigestInfos.count, 1)
+        XCTAssertEqual(steps, [.connecting, .authenticating, .readingCertificate, .verifyingPIN, .signing, .timestamping, .done])
+        let text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
+        XCTAssertTrue(text.contains("/Reason(Approved)"), "the reason asked for is the reason written")
+    }
+
+    func testNoPINMeansNoVerifyAndNoSignature() throws {
+        struct Nothing: Error {}
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        XCTAssertThrowsError(try service.signPDF(try Fixtures.data("unsigned.pdf"), askingPIN: { throw Nothing() })) {
+            XCTAssertTrue($0 is Nothing, "\($0)")
+        }
+        XCTAssertEqual(card.authentications, 1)
+        XCTAssertEqual(card.verifyAttempts, 0, "nothing was sent as a PIN")
+        XCTAssertTrue(card.signedDigestInfos.isEmpty)
+    }
+
+    /// A file that cannot be signed is refused before anyone is asked for a PIN.
+    func testAFileThatCannotBeSignedNeverAsksForThePIN() throws {
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        var asked = 0
+        XCTAssertThrowsError(try service.signPDF(Data("not a PDF".utf8), askingPIN: { asked += 1; return "1234" }))
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(card.verifyAttempts, 0)
+    }
+
     func testDirectCardPDFSigningUsesTheSameSequence() throws {
         let original = try Fixtures.data("unsigned.pdf")
         let cosmo = CosmoXCard(transport: SimulatedCosmoXCard(state: card))

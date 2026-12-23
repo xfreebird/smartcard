@@ -15357,6 +15357,28 @@
         }
       }
     },
+    "diag_log_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jurnalul nu a putut fi pornit: fișierul lui nu poate fi creat. Nu se înregistrează nimic."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The log could not be started: its file cannot be created. Nothing is being recorded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось запустить журнал: его файл нельзя создать. Ничего не записывается."
+          }
+        }
+      }
+    },
     "diag_share": {
       "localizations": {
         "ro": {

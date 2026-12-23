@@ -192,18 +192,8 @@ struct DocumentRow: View {
                             guard let index = model.signItems.firstIndex(where: { $0.id == item.id }) else { return }
                             model.signItems[index].stamp = value
                         }, onBatch: { value in
-                            for index in model.signItems.indices where model.signItems[index].format == .padesT {
-                                var template = value
-                                if model.signItems[index].id != item.id {
-                                    template?.documentSHA256 = nil
-                                    // Another document may have fewer pages than the one the stamp was made on.
-                                    if let data = try? Data(contentsOf: model.signItems[index].url),
-                                       let count = PDFStampDocument.pageSizes(data)?.count {
-                                        template = template?.fitted(pageCount: count)
-                                    }
-                                }
-                                model.signItems[index].stamp = template
-                            }
+                            guard model.currentStep == nil else { return }
+                            model.signItems.stampEveryPDF(value, placedOn: item.id)
                         })
                     }
     }

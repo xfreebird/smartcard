@@ -141,12 +141,22 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
     }
     private class ScriptedSigner(private val scenario: String, private val base: SigningService = DemoSigningService()) : SigningService by base {
         val calls = AtomicInteger()
-        override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?, reader: String?,
-                          expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+        private val silent = Consent { error("Mock must not ask for PIN") }
+        // One script for both ways into the signer: a PDF goes through signPdf, every other format through sign.
+        private fun attempt() {
             val call = calls.incrementAndGet()
             if (call == 1 && scenario == "mixed") throw CardError.Format("Mock document failure")
             if (call == 1 && scenario == "fatal") throw CardError.PinBlocked()
-            return base.sign(input, format, Consent { error("Mock must not ask for PIN") }, requester, reader, expectedCertificateSha1, placement)
+        }
+        override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?, reader: String?,
+                          expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+            attempt()
+            return base.sign(input, format, silent, requester, reader, expectedCertificateSha1, placement)
+        }
+        override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+                             requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult {
+            attempt()
+            return base.signPdf(input, silent, reason, placement, requester, reader, expectedCertificateSha1)
         }
     }
 }

@@ -227,10 +227,12 @@ final class BridgeConsentTests: XCTestCase {
     }
 
     /// Raw request through the core's plain-HTTP client (no proxy, no HSTS), as an allowed browser origin.
+    /// The wait is for a slow test host, not for the bridge: a hosted iPhone simulator that had just started
+    /// stalled for seconds at a time (a test of 4 ms took 3.4 s) and one loopback POST passed 10 s there.
     private func request(_ method: String, _ path: String, body: Data?, port: Int = 28490) throws -> String {
         let raw = try PlainHTTP.sendReturningRaw(method: method, url: "http://127.0.0.1:\(port)\(path)", body: body,
                                                  contentType: body == nil ? nil : "application/json",
-                                                 extraHeaders: ["Origin: https://msign.gov.md"], timeout: 10)
+                                                 extraHeaders: ["Origin: https://msign.gov.md"], timeout: 30)
         return String(decoding: raw, as: UTF8.self)
     }
 }

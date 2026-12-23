@@ -25,15 +25,24 @@ public enum Validator {
         /// Why the content is not intact, or what the signature covers: English, for technical details.
         public var details: [String] = []
 
+        /// Built piece by piece: as one expression it was more than the compilers of CI could type-check
+        /// (Swift 6.2 on Linux, the Xcode before the newest).
         public var summary: String {
             let ok = contentIntact && signatureValid
-            let status = missingDetachedReferences.isEmpty ? (ok ? "VALID" : "INVALID") : "INCOMPLETE"
-            return "\(name): \(status) — \(signer), \(level)" +
-                   ", signed \(signingTime)" + (timestampTime.map { ", tst \($0)" } ?? "") +
-                   ", chain \(chainTrusted ? "trusted" : "untrusted")" +
-                   (missingDetachedReferences.isEmpty ? (contentIntact ? "" : ", content modified!") : ", original document unavailable") +
-                   (signatureValid ? "" : ", bad signature!") +
-                   (details.isEmpty ? "" : " (" + details.joined(separator: "; ") + ")")
+            let complete = missingDetachedReferences.isEmpty
+            let status: String = complete ? (ok ? "VALID" : "INVALID") : "INCOMPLETE"
+            var text: String = "\(name): \(status) — \(signer), \(level)"
+            text += ", signed \(signingTime)"
+            if let timestampTime { text += ", tst \(timestampTime)" }
+            text += chainTrusted ? ", chain trusted" : ", chain untrusted"
+            if !complete {
+                text += ", original document unavailable"
+            } else if !contentIntact {
+                text += ", content modified!"
+            }
+            if !signatureValid { text += ", bad signature!" }
+            if !details.isEmpty { text += " (" + details.joined(separator: "; ") + ")" }
+            return text
         }
     }
 
@@ -176,12 +185,13 @@ public enum Validator {
     // MARK: - PAdES
 
     /// One report for every `/ByteRange` in the file. The content counts as intact only when the range
-    /// starts at the beginning of the file, lies inside it, leaves out exactly the signature's own
-    /// `/Contents` string and, for the signature that reaches furthest, ends at the end of the file:
-    /// hashing the two ranges alone would call a file valid that was extended after signing, or a signed
-    /// file placed inside another one. An earlier signature of a counter-signed file ends before the end;
-    /// it stays intact for the document as it was, and its report says so. The Kotlin and C# validators
-    /// follow the same rule (docs/05-offline-validation.md).
+    /// starts at the beginning of the file, lies inside it, leaves out exactly one hexadecimal string that is
+    /// the value of a `/Contents` key (the signature is read from that string) and, for the signature that
+    /// reaches furthest, ends at the end of the file: hashing the two ranges alone would call a file valid
+    /// that was extended after signing, or a signed file placed inside another one. An earlier signature of
+    /// a counter-signed file ends before the end; it stays intact for the document as it was, and its report
+    /// says so. What this does not look at, and how the Kotlin and C# validators differ:
+    /// docs/05-offline-validation.md.
     public static func validatePDF(_ pdf: Data) -> [Report] {
         let pdf = Data(pdf)   // offsets below start at 0, whatever slice the caller passed
         // Latin-1: one character per byte, so a place in the text is a place in the file.
@@ -205,13 +215,19 @@ public enum Validator {
             guard a == 0 else { unreadable("the ByteRange does not start at the beginning of the file"); continue }
             // The numbers come from the file: compared with its length before anything is added or cut.
             guard b > 0, b < c, c <= length, d <= length - c else { unreadable("the ByteRange does not fit the file"); continue }
-            guard let cms = signatureBytes(inGap: pdf.subdata(in: b..<c)) else {
+            guard followsContentsKey(pdf, at: b), let cms = signatureBytes(inGap: pdf.subdata(in: b..<c)) else {
                 unreadable("the ByteRange does not enclose a /Contents string")
+                continue
+            }
+            // After the signature the string holds only the zeros a signer leaves in the space it reserved.
+            let signature = stripDERPadding(cms)
+            guard !signature.isEmpty, cms.dropFirst(signature.count).allSatisfy({ $0 == 0 }) else {
+                unreadable("the /Contents string holds more than the signature")
                 continue
             }
             var content = pdf.subdata(in: 0..<b)
             content.append(pdf.subdata(in: c..<(c + d)))
-            found.append((validateCMS(cms, content: content, name: name, kind: "PAdES"), c + d))
+            found.append((validateCMS(signature, content: content, name: name, kind: "PAdES"), c + d))
         }
         // The signature that reaches furthest answers for the whole file. Bytes after it are signed by nobody.
         let furthest = found.compactMap(\.end).max()
@@ -225,6 +241,18 @@ public enum Validator {
             }
         }
         return found.map(\.report)
+    }
+
+    /// The string that starts at `offset` is the value of a `/Contents` key: the key stands right before it, with
+    /// at most PDF white space between (iText writes `/Contents <…>`, this repo's signers `/Contents<…>`). This
+    /// looks at the key only; it does not check that the key is in the dictionary that holds the `/ByteRange`.
+    static func followsContentsKey(_ pdf: Data, at offset: Int) -> Bool {
+        let pdf = Data(pdf)
+        let key = Array("/Contents".utf8)
+        var end = min(max(offset, 0), pdf.count)
+        while end > 0, [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20].contains(pdf[end - 1]) { end -= 1 }
+        guard end >= key.count else { return false }
+        return pdf[(end - key.count)..<end].elementsEqual(key)
     }
 
     /// The signature of a gap that is exactly `<`, hexadecimal digits and `>`. White space between the digits

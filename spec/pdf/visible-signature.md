@@ -12,7 +12,7 @@ Stamps are optional. Existing signing stays invisible unless explicitly enabled.
 - Cached batch positions are memory-only and expire after five minutes without use. A different site, certificate or batch gets a separate decision. Stopping/restarting the bridge must not reuse a prior batch's position.
 - Cancelling placement cancels the request. It must not fall back to signing invisibly. Placement does not replace the existing site consent or PIN authorization.
 
-Website requests carrying PDF bytes open placement before PIN authorization. Native Desktop Suite path routes retain their existing rule: authorize access before reading local paths, then preview. The CLI has no interactive PDF preview; its existing behavior remains invisible. The shared signing APIs accept an optional placement.
+Website requests carrying PDF bytes open placement before PIN authorization. Native Desktop Suite path routes retain their existing rule: authorize access before reading local paths, then preview. The CLI has no interactive PDF preview: its signature is invisible unless `--stamp` names the pages, and the place comes from `--stamp-at` or the default (`spec/cli.md`). The shared signing APIs accept an optional placement.
 
 ## Reason, pages, picture (2026-12)
 
@@ -42,7 +42,7 @@ Swift `PDFStampPlacement`, Kotlin/C# `PdfStampPlacement` use zero-based page num
 
 A single-document editor binds placement to SHA-256 of the bytes it previewed. A changed input is rejected. Explicit queue templates omit this binding for the other documents, retaining it for the previewed source. Bridge reuse binds the template to each newly received PDF's bytes.
 
-The placement carries a closed stamp language (`ro`, `en`, `ru`). Native editors capture the app's selected language (including the resolved system language) when opened; queue templates and website batch reuse preserve it. Unsupported languages fall back to Romanian. Shared signing APIs allow an explicit language; no arbitrary label strings come from website requests. The CLI still signs invisibly.
+The placement carries a closed stamp language (`ro`, `en`, `ru`). Native editors capture the app's selected language (including the resolved system language) when opened; queue templates and website batch reuse preserve it. Unsupported languages fall back to Romanian. Shared signing APIs allow an explicit language; no arbitrary label strings come from website requests. The CLI takes the language from `--stamp-language`, else the system's.
 
 The PDF appearance and native preview reuse the same core text renderer. The six lines localize the signer/date/reason/location labels, European Moldova badge and eSemnBun footer. Certificate names, product names and the signature reason value `MoldSign Signature` remain unchanged; the date retains the unambiguous `yyyy.MM.dd HH:mm:ss` pattern and timezone. The localized badge fits inside its outline, and long lines scale to fit.
 

@@ -826,7 +826,9 @@ final class AppController {
             self.isSigning = false; self.readers.refreshSnapshot(); self.changed(); completion(result)
         }
         let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
-        cancelStamp = askStamp(SignItem(url: stagingURL), cert.holder, nil) { [weak self] decision in
+        var staged = SignItem(url: stagingURL)
+        staged.stamp = requestStamp
+        cancelStamp = askStamp(staged, cert.holder, nil) { [weak self] decision in
             guard let self else { return }
             self.cancelStamp = nil
             guard case .proceed(let placement) = decision, authorized() else {
@@ -898,7 +900,9 @@ final class AppController {
         if let device = phone.phones.first?.name {
             details += "\n\n" + localized(.automation_approve_phone, device)
         }
-        cancelStamp = askStamp(SignItem(url: stagingURL), cert.holder, nil) { [weak self] decision in
+        var staged = SignItem(url: stagingURL)
+        staged.stamp = requestStamp
+        cancelStamp = askStamp(staged, cert.holder, nil) { [weak self] decision in
             guard let self else { return }
             self.cancelStamp = nil
             guard case .proceed(let placement) = decision, authorized() else {
@@ -985,6 +989,17 @@ final class AppController {
         guard reason != signatureReason else { return }
         preferences.update { $0.signatureReason = reason.storedValue }
         changed()
+    }
+
+    /// The stamp a request from a website or from an agent starts with. It has no reason of its own, so such a
+    /// request is signed with the standard reason whatever the app's own setting says, unless the person chooses
+    /// another in the editor (spec/pdf/visible-signature.md). The picture and the app line are the ones chosen last.
+    /// An agent's request used to start from the app's setting: a custom reason saved there was written for it.
+    var requestStamp: PDFStampPlacement {
+        var stamp = PDFStampPlacement()
+        StampLook(settings: settings, picture: stampPictures.load()).apply(to: &stamp)
+        stamp.reason = nil
+        return stamp
     }
 
     /// What a new stamp starts from, and where a saved stamp leaves its choices.
@@ -1221,7 +1236,7 @@ final class AppController {
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
                 self.bridgeSigning = true; self.changed()
                 self.presentWindow?()
-                var item = SignItem(url: url); item.stamp = PDFStampPlacement()
+                var item = SignItem(url: url); item.stamp = self.requestStamp
                 self.cancelStamp = ask(item, request.certificateHolder ?? self.certificate?.holder ?? "", request.origin) { answer in
                     self.cancelStamp = nil
                     try? FileManager.default.removeItem(at: folder); completion(answer)

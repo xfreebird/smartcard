@@ -63,6 +63,22 @@ data class StampEditorState(
     fun edit(change: PdfStampPlacement.() -> PdfStampPlacement): StampEditorState = copy(placement = placement.change())
 
     /**
+     * The document is read: [pageCount] pages, bytes with the digest [documentSHA256]. A stamp bound to these bytes
+     * was made on this document and stays as it is. Any other was made elsewhere ("the same stamp for all", or a
+     * file that changed since): it is shown on the pages this document has, as signing would place it, and bound
+     * to this document. A list that named pages 5–7 of a longer file opened as a wrong list with nothing to apply.
+     */
+    fun loaded(pageCount: Int, documentSHA256: String): StampEditorState {
+        if (pageCount <= 0 || placement.documentSHA256 == documentSHA256) {
+            return copy(pageCount = pageCount, placement = placement.copy(documentSHA256 = documentSHA256))
+        }
+        val fitted = placement.fitted(pageCount)
+        val lists = chosen && !fitted.allPages && fitted.otherPages.isNotEmpty()
+        return copy(pageCount = pageCount, placement = fitted.copy(documentSHA256 = documentSHA256), chosen = lists,
+            pagesText = if (lists) PdfStampPages.text(fitted.stampedPages(pageCount)) else "")
+    }
+
+    /**
      * What "Apply" hands over: null without a stamp. With a list, the signature field goes to the page on screen
      * when it is in the list, else to the first listed page.
      */

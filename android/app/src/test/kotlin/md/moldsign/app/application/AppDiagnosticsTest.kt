@@ -72,6 +72,61 @@ class AppDiagnosticsTest {
         assertTrue("turning it off keeps the file for sharing", restarted.hasContent)
     }
 
+    /** The folder of the log cannot be made: something else has its name. */
+    private fun blockTheFolder(): File {
+        val blocker = File(app.filesDir, "diagnostics")
+        blocker.deleteRecursively()
+        blocker.writeText("kept")
+        return blocker
+    }
+
+    @Test fun aLogThatCannotBeCreatedIsNotOn() {
+        val blocker = blockTheFolder()
+        try {
+            val diagnostics = AppDiagnostics(app, log)
+            assertFalse("the switch is told that nothing started", diagnostics.setEnabled(true))
+            assertFalse(log.isEnabled)
+            assertFalse(diagnostics.isRecording)
+            assertFalse("the choice is not kept: the next start does not find a log that is on", diagnostics.isEnabled)
+            assertFalse(AppDiagnostics(app, log).isEnabled)
+            assertFalse(diagnostics.failedToStart)
+            assertFalse(diagnostics.hasContent)
+            assertEquals("nothing is removed to make room for the log", "kept", blocker.readText())
+            // Off is always possible.
+            assertTrue(diagnostics.setEnabled(false))
+        } finally {
+            blocker.delete()
+        }
+        // The folder can be made again: the same switch works.
+        val diagnostics = AppDiagnostics(app, log)
+        assertTrue(diagnostics.setEnabled(true))
+        assertTrue(diagnostics.isRecording)
+        assertFalse(diagnostics.failedToStart)
+    }
+
+    @Test fun aLogLeftOnThatCannotBeOpenedAtTheNextStartShowsAsOffAndKeepsItsFile() {
+        val first = AppDiagnostics(app, log)
+        assertTrue(first.setEnabled(true))
+        log.record("card.connect", "ok" to DiagnosticValue.bool(true))
+        log.stop()
+        val written = file.readText()
+        assertTrue(written.isNotEmpty())
+        // The next start of the app cannot open the file for writing.
+        assertTrue(file.setWritable(false))
+        try {
+            val restarted = AppDiagnostics(app, log)
+            restarted.startIfWanted()
+            if (log.isEnabled) return   // this system lets its owner write a read-only file: nothing to show
+            assertTrue("the choice stays for a later start", restarted.isEnabled)
+            assertFalse("the switch does not say on for a log that is not written", restarted.isRecording)
+            assertTrue(restarted.failedToStart)
+            assertEquals("what was logged stays for the person to share", written, file.readText())
+            assertTrue(restarted.hasContent)
+        } finally {
+            file.setWritable(true)
+        }
+    }
+
     @Test fun shownErrorsAreCodesNeverText() {
         val diagnostics = AppDiagnostics(app, log)
         diagnostics.setEnabled(true)

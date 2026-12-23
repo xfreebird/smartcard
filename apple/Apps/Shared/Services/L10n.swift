@@ -701,6 +701,7 @@ enum L10n {
         case diag_title
         case diag_log
         case diag_log_detail
+        case diag_log_failed
         case diag_share
         case diag_save
         case diag_delete

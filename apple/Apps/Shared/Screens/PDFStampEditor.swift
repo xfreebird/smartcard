@@ -46,6 +46,15 @@ struct PDFStampEditor: View {
         pagesText = PDFStampPages.text(pages)
     }
 
+    /// Brings the page of the stamp into view once the pages are laid out.
+    private func showSavedPage(_ scroll: ScrollViewProxy) {
+        let page = min(max(placement.page, 0), max(pageCount - 1, 0))
+        DispatchQueue.main.async {
+            scroll.scrollTo(page, anchor: .top)
+            visiblePage = page
+        }
+    }
+
     private var canSave: Bool { !enabled || (document != nil && (!listsPages || chosenPages != nil)) }
 
     private func finish() {
@@ -87,22 +96,27 @@ struct PDFStampEditor: View {
                 if let requester { Text(requester).font(.callout).foregroundStyle(.secondary).padding(.horizontal) }
                 if let document, document.pageCount > 0 {
                     GeometryReader { geometry in
-                        ScrollView(.vertical) {
-                            LazyVStack(spacing: 0) {
-                                ForEach(0..<document.pageCount, id: \.self) { index in
-                                    if let page = document.page(at: index) {
-                                        preview(page, pageIndex: index)
-                                            .padding(12)
-                                            .frame(width: geometry.size.width, height: geometry.size.height)
-                                            .id(index)
+                        ScrollViewReader { scroll in
+                            ScrollView(.vertical) {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(0..<document.pageCount, id: \.self) { index in
+                                        if let page = document.page(at: index) {
+                                            preview(page, pageIndex: index)
+                                                .padding(12)
+                                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                                .id(index)
+                                        }
                                     }
-                                }
-                            }.scrollTargetLayout()
-                        }
-                        .scrollTargetBehavior(.paging)
-                        .scrollPosition(id: $visiblePage)
-                        .onChange(of: visiblePage) { _, page in
-                            if let page { placement.page = page }
+                                }.scrollTargetLayout()
+                            }
+                            .scrollTargetBehavior(.paging)
+                            .scrollPosition(id: $visiblePage)
+                            .onChange(of: visiblePage) { _, page in
+                                if let page { placement.page = page }
+                            }
+                            // The list appears at its first page whatever `visiblePage` already says: a stamp
+                            // saved on page 2 opened on page 1, which has no stamp, under the words "Page 2".
+                            .onAppear { showSavedPage(scroll) }
                         }
                     }.background(.gray.opacity(0.06))
                     VStack(spacing: 4) {
@@ -256,7 +270,8 @@ struct PDFStampEditor: View {
                         else { ProgressView().padding(40) }
                     }.padding(16)
                 }.onChange(of: document?.pageCount) { _, _ in
-                    DispatchQueue.main.async { scroll.scrollTo(0, anchor: .top) }
+                    // The page the stamp is on: the first one for a new stamp, the saved one otherwise.
+                    showSavedPage(scroll)
                 }
             }.frame(width: 320).background(.quaternary.opacity(0.4))
             Divider()

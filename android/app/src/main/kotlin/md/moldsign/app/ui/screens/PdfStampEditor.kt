@@ -82,11 +82,14 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
     var showsLook by remember { mutableStateOf(false) }
     var file by remember { mutableStateOf<File?>(null) }
     val count = state.pageCount
-    val startPage = remember(item.doc.uri) { item.stamp?.page ?: 0 }
-    val pager = rememberPagerState(initialPage = startPage, pageCount = { maxOf(count, 1) })
+    val pager = rememberPagerState(initialPage = 0, pageCount = { maxOf(count, 1) })
     val scope = rememberCoroutineScope()
-    // The pager has one page until the document is read: the stamp's own page is shown once it exists.
-    LaunchedEffect(count) { if (count > 0 && startPage in 1 until count) pager.scrollToPage(startPage) }
+    // The pager has one page until the document is read: the stamp's own page is shown once it exists. It is the
+    // page the stamp has on this document (`StampEditorState.loaded`), not the one it had on another.
+    LaunchedEffect(count) {
+        val page = state.placement.page
+        if (count > 0 && page in 1 until count) pager.scrollToPage(page)
+    }
     LaunchedEffect(pager.currentPage, count) {
         if (count > 0) state = state.viewing(pager.currentPage)
     }
@@ -114,7 +117,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                 val digest = java.security.MessageDigest.getInstance("SHA-256").digest(copy.readBytes()).joinToString("") { "%02x".format(it) }
                 Triple(copy, pages, digest)
             }
-            state = state.edit { copy(documentSHA256 = loaded.third) }.copy(pageCount = loaded.second)
+            state = state.loaded(loaded.second, loaded.third)
             file = loaded.first
         } catch (e: CancellationException) { temp?.delete(); throw e }
         catch (e: Exception) { temp?.delete(); error = explain(e) }

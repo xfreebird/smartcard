@@ -27,12 +27,27 @@ class AppDiagnostics(context: Context, private val log: DiagnosticLog = Diagnost
     val file: File get() = File(folder, LOG_NAME)
     private val report: File get() = File(folder, REPORT_NAME)
 
+    /** What the person chose. */
     val isEnabled: Boolean get() = preferences.getBoolean(ENABLED, false)
+    /** What the switch shows: the log was chosen and its file is open. A log that could not be started is off. */
+    val isRecording: Boolean get() = isEnabled && log.isEnabled
+    /** The log was chosen and nothing is written: its file could not be created or opened. */
+    val failedToStart: Boolean get() = isEnabled && !log.isEnabled
     val hasContent: Boolean get() = file.length() > 0
 
-    fun setEnabled(enabled: Boolean) {
-        preferences.edit { putBoolean(ENABLED, enabled) }
-        if (enabled) start() else log.stop()
+    /**
+     * Turns the log on or off. False: it was asked on and its file could not be created or opened. The choice is
+     * then not kept, so the switch never says "on" for a log that is not written. Nothing is removed.
+     */
+    fun setEnabled(enabled: Boolean): Boolean {
+        if (!enabled) {
+            preferences.edit { putBoolean(ENABLED, false) }
+            log.stop()
+            return true
+        }
+        val started = start()
+        preferences.edit { putBoolean(ENABLED, started) }
+        return started
     }
 
     /** At launch: continues the log when it was left on. A report written for sharing in an earlier run goes. */

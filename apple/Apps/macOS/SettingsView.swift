@@ -23,6 +23,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @State private var showsCards = false
+    @State private var showsDeviceReport = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchError: String?
     @State private var launchNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -49,7 +50,7 @@ private struct GeneralSettings: View {
             }
             SignatureReasonSettings()
             ExperimentalTokenSettings()
-            DiagnosticsSettings()
+            DiagnosticsSettings(showsReport: $showsDeviceReport)
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")
@@ -93,6 +94,7 @@ private struct GeneralSettings: View {
             #endif
         }
         .formStyle(.grouped)
+        .deviceReportSheet(isPresented: $showsDeviceReport)
         .sheet(isPresented: $showsCards) {
             NavigationStack {
                 CardScreen()

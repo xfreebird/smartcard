@@ -6,20 +6,26 @@ import MoldSignKit
 /// do not support yet (spec/diagnostics.md). Nothing leaves the device unless the person shares it.
 struct DiagnosticsSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var enabled = AppDiagnostics.isEnabled
+    /// Owned by the settings form, which presents the report (`deviceReportSheet`).
+    @Binding var showsReport: Bool
+    @State private var enabled = AppDiagnostics.isRecording
+    @State private var startFailed = AppDiagnostics.failedToStart
     @State private var hasContent = AppDiagnostics.hasContent
-    @State private var showsReport = false
     #if os(macOS)
     @State private var saving = false
     #endif
 
     var body: some View {
         Section {
+            // The switch shows what is so: a log whose file could not be created is off, with the reason below.
             Toggle(L10n.text(.diag_log), isOn: Binding(get: { enabled }, set: { value in
-                enabled = value
-                AppDiagnostics.setEnabled(value)
-                hasContent = AppDiagnostics.hasContent
+                startFailed = !AppDiagnostics.setEnabled(value)
+                refresh(keepingFailure: true)
             })).accessibilityIdentifier("settings.diagnosticLog")
+            if startFailed {
+                Text(L10n.text(.diag_log_failed)).font(.callout).foregroundStyle(.red)
+                    .accessibilityIdentifier("settings.diagnosticLog.failed")
+            }
             if hasContent {
                 ShareLink(item: AppDiagnostics.file) { Label(L10n.text(.diag_share), systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("settings.diagnosticLog.share")
@@ -31,7 +37,7 @@ struct DiagnosticsSettings: View {
                 #endif
                 Button(role: .destructive) {
                     AppDiagnostics.delete()
-                    hasContent = AppDiagnostics.hasContent
+                    refresh()
                 } label: { Label(L10n.text(.diag_delete), systemImage: "trash") }
                     .accessibilityIdentifier("settings.diagnosticLog.delete")
             }
@@ -44,8 +50,35 @@ struct DiagnosticsSettings: View {
         } footer: {
             Text(L10n.text(.diag_log_detail)).font(.caption).foregroundStyle(.secondary)
         }
-        .onAppear { hasContent = AppDiagnostics.hasContent }
-        .sheet(isPresented: $showsReport) { DeviceReportSheet().environment(model) }
+        .onAppear { refresh() }
+    }
+
+    private func refresh(keepingFailure: Bool = false) {
+        enabled = AppDiagnostics.isRecording
+        hasContent = AppDiagnostics.hasContent
+        if !keepingFailure { startFailed = AppDiagnostics.failedToStart }
+    }
+}
+
+/// The device report, presented by the settings form. On the section, the sheet belonged to each of the
+/// section's rows: on an iPhone and an iPad the report closed as soon as it opened.
+private struct DeviceReportPresenter: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            DeviceReportSheet().environment(model)
+                #if os(iOS)
+                .appPreferences()
+                #endif
+        }
+    }
+}
+
+extension View {
+    func deviceReportSheet(isPresented: Binding<Bool>) -> some View {
+        modifier(DeviceReportPresenter(isPresented: isPresented))
     }
 }
 

@@ -613,6 +613,7 @@ eSemnBun</string>
   <string name="diag_title">Diagnosticare</string>
   <string name="diag_log">Jurnal de diagnosticare</string>
   <string name="diag_log_detail">Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.</string>
+  <string name="diag_log_failed">Jurnalul nu a putut fi pornit: fișierul lui nu poate fi creat. Nu se înregistrează nimic.</string>
   <string name="diag_share">Trimite jurnalul…</string>
   <string name="diag_save">Salvează jurnalul…</string>
   <string name="diag_delete">Șterge jurnalul</string>

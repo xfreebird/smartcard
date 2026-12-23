@@ -223,7 +223,8 @@ func usage() -> Never {
       sign <in.pdf> [<out.pdf>]                PAdES-T signature
            [--reason standard|approved|endorsed|<text>]
            [--stamp <pages|all|last>] [--stamp-at x,y[,width]] [--stamp-emblem coat-of-arms|none|<file.svg>]
-           [--stamp-language ro|en|ru] [--stamp-no-app-name]     visible stamp; pages like 1,3,5-7
+           [--stamp-language ro|en|ru] [--stamp-no-app-name]     visible stamp; pages like 1,3,5-7;
+                                               x, y, width: fractions of the page (0 to 1) from its top left
       xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
       verify [--json] <file.pdf|sig.xml> [<docs_dir>]   offline validation
       server [<port> [<https_port>]]           browser bridge (MoldSign Server protocol)
@@ -239,7 +240,14 @@ func usage() -> Never {
     exit(1)
 }
 
-/// PAdES flow (unchanged since the portal-proven CLI): connect → authenticate → PIN → sign.
+/// A PIN prompt answered with nothing.
+struct NoPINProvided: LocalizedError {
+    var errorDescription: String? { "no PIN provided" }
+}
+
+/// PAdES flow: connect → authenticate → PIN → sign, through the signing service the apps use. The card
+/// authenticates once (this command used to authenticate, ask for the PIN and authenticate again) and the
+/// PIN is asked only once the card has answered and the document was prepared.
 func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptions = .init()) -> Never {
     guard FileManager.default.fileExists(atPath: inputPath) else {
         FileHandle.standardError.write(Data("error: input PDF not found at \(inputPath)\n".utf8))
@@ -250,15 +258,20 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
     let pdfData = FileManager.default.contents(atPath: inputPath)!
     print("PDF size: \(pdfData.count) bytes")
     do {
-        print("\nConnecting to card reader...")
-        let card = try openCard()
-        defer { card.disconnect() }
-        print("Authenticating...")
-        try card.authenticate()
-        let pin = cliPIN()
-        guard !pin.isEmpty else { FileHandle.standardError.write(Data("error: no PIN provided\n".utf8)); exit(1) }
-        print("Signing PDF...")
-        let signedPDF = try card.signPDF(pdfData, pin: pin, appearance: options.stamp, reason: options.reason)
+        let askingPIN: () throws -> String = {
+            let pin = cliPIN()
+            guard !pin.isEmpty else { throw NoPINProvided() }
+            return pin
+        }
+        let signedPDF = try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
+                                                          appearance: options.stamp, reason: options.reason) { step in
+            switch step {
+            case .connecting: print("\nConnecting to card reader...")
+            case .authenticating: print("Authenticating...")
+            case .verifyingPIN: print("Signing PDF...")
+            default: break
+            }
+        }
         FileManager.default.createFile(atPath: outputPath, contents: signedPDF)
         print("\n✅ Signed PDF saved to: \(outputPath)")
         print("Verify at: https://msign.gov.md/#/")

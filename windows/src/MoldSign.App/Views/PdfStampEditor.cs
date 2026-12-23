@@ -127,7 +127,9 @@ internal static class PdfStampEditor
         var windowWidth=Math.Min((int)(1100*scale),work.Width-40);
         var windowHeight=Math.Min((int)(850*scale),work.Height-40);
         editor.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(work.X+(work.Width-windowWidth)/2,work.Y+(work.Height-windowHeight)/2,windowWidth,windowHeight));
-        WindowHelpers.ApplyCaptionTheme(editor);
+        // No WindowHelpers.ApplyCaptionTheme here: it colours the buttons for a title bar the app draws itself (the
+        // main window). This window keeps the system's title bar, which follows the theme of Windows: with a dark
+        // app on a light Windows the buttons came out white on a white bar.
         var owner=GetAncestor(Microsoft.UI.Win32Interop.GetWindowFromWindowId(root.ContentIslandEnvironment.AppWindowId),2);
         SetOwner(WindowHelpers.Handle(editor),-8,owner);
         var ownerWindow=AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(owner));

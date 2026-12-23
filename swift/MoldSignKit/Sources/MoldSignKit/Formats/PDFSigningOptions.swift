@@ -83,7 +83,9 @@ public struct PDFSigningOptions {
             placement = placement.selecting(pages: chosen)
         }
         if let position {
-            let numbers = position.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+            // Every field is a number: "0.1,,0.3" is a mistake, not x and width with the y left out.
+            let fields = position.split(separator: ",", omittingEmptySubsequences: false)
+            let numbers = fields.map { Double($0.trimmingCharacters(in: .whitespaces)) }
             guard (2...3).contains(numbers.count), !numbers.contains(nil) else {
                 throw Invalid(message: "--stamp-at takes x,y or x,y,width as fractions of the page, from its top left")
             }
@@ -91,7 +93,9 @@ public struct PDFSigningOptions {
             placement.y = numbers[1] ?? 0
             if numbers.count == 3 { placement.width = numbers[2] ?? 0 }
         }
-        placement.height = PDFStampDocument.height(forWidth: placement.width, page: sizes[placement.page])
+        let page = sizes[placement.page]
+        placement.height = PDFStampDocument.height(forWidth: placement.width, page: page)
+        if position == nil { placement = Self.insidePage(placement, page: page) }
         switch emblem?.lowercased() {
         case nil, "coat-of-arms"?: placement.emblem = .coatOfArms
         case "none"?: placement.emblem = .none
@@ -106,5 +110,23 @@ public struct PDFSigningOptions {
             throw Invalid(message: "The stamp does not fit on the page: x, y and width are fractions between 0 and 1")
         }
         stamp = placement.bound(to: document)
+    }
+
+    /// The place a stamp takes when none was asked for, on a page it would leave. The default corner is made
+    /// for an upright page; on a wide one (a 16:9 slide) the stamp is a third of the page tall and would pass
+    /// the bottom edge. It is moved up, as far from the bottom as it is from the left side, and on a page
+    /// wider than six times its height it is made narrower too. A place that was asked for is never changed.
+    static func insidePage(_ placement: PDFStampPlacement, page: (width: Double, height: Double)) -> PDFStampPlacement {
+        var fitted = placement
+        guard page.width > 0, page.height > 0, fitted.width > 0, fitted.height > 0 else { return fitted }
+        if fitted.height > 1 {
+            fitted.width /= fitted.height
+            fitted.height = 1
+        }
+        guard fitted.y + fitted.height > 1 else { return fitted }
+        let room = 1 - fitted.height
+        let margin = min(fitted.x * page.width / page.height, room / 2)
+        fitted.y = max(0, room - margin)
+        return fitted
     }
 }

@@ -87,6 +87,47 @@ class StampEditorStateTest {
         assertFalse(editor(pages = 0).canApply)
     }
 
+    /** "The same stamp for all": pages 5–7 chosen on a long document, opened on one of two pages. */
+    @Test fun aStampMadeOnAnotherDocumentOpensOnThePagesThisOneHas() {
+        val copied = PdfStampPlacement(page = 4, otherPages = listOf(5, 6))
+        var state = StampEditorState.start(copied, PdfStampLanguage.RO) { error("unused") }
+        assertEquals("5-7", state.pagesText)
+        state = state.loaded(pageCount = 2, documentSHA256 = "aa")
+        assertEquals(StampEditorState.Mode.OnePage, state.mode)
+        assertEquals(1, state.placement.page)
+        assertEquals(emptyList<Int>(), state.placement.otherPages)
+        assertFalse("no wrong list is shown", state.pagesInvalid)
+        assertTrue("and there is something to apply", state.canApply)
+        assertEquals(listOf(1), state.result()!!.stampedPages(2))
+        assertEquals("aa", state.result()!!.documentSHA256)
+
+        // Some of the pages exist here: those stay, as a list.
+        val mixed = PdfStampPlacement(page = 5, otherPages = listOf(0, 1))
+        state = StampEditorState.start(mixed, PdfStampLanguage.RO) { error("unused") }.loaded(2, "aa")
+        assertEquals(StampEditorState.Mode.ChosenPages, state.mode)
+        assertEquals("1-2", state.pagesText)
+        assertFalse(state.pagesInvalid)
+        assertEquals(listOf(0, 1), state.result()!!.stampedPages(2))
+
+        // All pages stays all pages, with the field on a page that exists.
+        state = StampEditorState.start(PdfStampPlacement(page = 9, allPages = true), PdfStampLanguage.RO) { error("unused") }.loaded(2, "aa")
+        assertEquals(StampEditorState.Mode.AllPages, state.mode)
+        assertEquals(1, state.placement.page)
+    }
+
+    @Test fun aStampMadeOnThisDocumentOpensAsItIs() {
+        val own = PdfStampPlacement(page = 4, otherPages = listOf(5, 6)).copy(documentSHA256 = "aa")
+        val state = StampEditorState.start(own, PdfStampLanguage.RO) { error("unused") }.loaded(9, "aa")
+        assertEquals("only the language of the app is put on it", own.copy(language = PdfStampLanguage.RO), state.placement)
+        assertEquals("5-7", state.pagesText)
+        assertEquals(9, state.pageCount)
+        // A new stamp: nothing to fit, bound to the document that was read.
+        val fresh = StampEditorState.start(null, PdfStampLanguage.RO) { PdfStampPlacement() }.loaded(3, "bb")
+        assertEquals(0, fresh.placement.page)
+        assertEquals("bb", fresh.placement.documentSHA256)
+        assertEquals(StampEditorState.Mode.OnePage, fresh.mode)
+    }
+
     @Test fun touchingAPageAddsItToTheList() {
         var state = editor().select(StampEditorState.Mode.ChosenPages).copy(pagesText = "1, 3")
         state = state.focus(3)

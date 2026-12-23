@@ -217,6 +217,65 @@ final class PDFStampTests: XCTestCase {
         XCTAssertNil(PDFStampDocument.pageSizes(Data("not a pdf".utf8)))
     }
 
+    /// `--stamp-at`: every field is a number, and what was asked for is checked, never moved.
+    func testAStampPositionWithAnEmptyFieldIsRefused() throws {
+        let source = TestPDF.build([(1, "<< /Type /Pages /Kids [10 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),
+                                    (10, "<< /Type /Page /Parent 1 0 R >>"), (20, "<< /Type /Catalog /Pages 1 0 R >>")], root: 20)
+        func stamp(at position: String) throws -> PDFStampPlacement? {
+            var arguments = ["esemnbun", "sign", "in.pdf", "--stamp", "1", "--stamp-at", position]
+            return try PDFSigningOptions(arguments: &arguments, document: source) { _ in Data() }.stamp
+        }
+        for bad in ["0.1,,0.3", ",0.1,0.3", "0.1,0.2,", ",", "0.1,", "0.1,0.2,0.3,0.4", "a,b", "0.1;0.2", " "] {
+            XCTAssertThrowsError(try stamp(at: bad), "\"\(bad)\"") { XCTAssertTrue($0 is PDFSigningOptions.Invalid, "\($0)") }
+        }
+        let placed = try XCTUnwrap(stamp(at: " 0.1 , 0.2 "))
+        XCTAssertEqual([placed.x, placed.y, placed.width], [0.1, 0.2, 0.4])
+        // Asked for and outside the page: refused, not moved.
+        XCTAssertThrowsError(try stamp(at: "0.1,0.95"))
+        XCTAssertThrowsError(try stamp(at: "0.7,0.1"))
+        XCTAssertThrowsError(try stamp(at: "-0.1,0.1"))
+    }
+
+    /// Without `--stamp-at` the stamp has to fit whatever the page: the default place passed the bottom edge of
+    /// a 16:9 page (0.72 + 0.4 × 16/9 × 96/240 > 1) and `sign --stamp last` was refused.
+    func testTheDefaultStampPlaceFitsAWidePage() throws {
+        func stamp(width: Int, height: Int, extra: [String] = []) throws -> PDFStampPlacement {
+            let source = TestPDF.build([(1, "<< /Type /Pages /Kids [10 0 R] /Count 1 /MediaBox [0 0 \(width) \(height)] >>"),
+                                        (10, "<< /Type /Page /Parent 1 0 R >>"), (20, "<< /Type /Catalog /Pages 1 0 R >>")], root: 20)
+            var arguments = ["esemnbun", "sign", "in.pdf", "--stamp", "last"] + extra
+            let options = try PDFSigningOptions(arguments: &arguments, document: source) { _ in Data() }
+            let placement = try XCTUnwrap(options.stamp)
+            XCTAssertNoThrow(try placement.validate(document: source))
+            XCTAssertNoThrow(try PAdESSigner().signPDF(source, certDER: Fixtures.dummySignerCert, tsaUnsignedAttr: Data(),
+                                                       appearance: placement) { _ in Data(repeating: 0xAB, count: 512) },
+                             "\(width)x\(height)")
+            return placement
+        }
+        let upright = try stamp(width: 595, height: 842)
+        XCTAssertEqual([upright.x, upright.y, upright.width], [0.06, 0.72, 0.4], "an upright page keeps the default place")
+        XCTAssertEqual(upright.height, 0.4 * 595 / 842 * 96 / 240, accuracy: 1e-9)
+
+        let slide = try stamp(width: 1920, height: 1080)
+        XCTAssertEqual([slide.x, slide.width], [0.06, 0.4])
+        XCTAssertEqual(slide.height, 0.4 * 16 / 9 * 96 / 240, accuracy: 1e-9)
+        XCTAssertEqual(slide.y, 1 - slide.height - 0.06 * 16 / 9, accuracy: 1e-9, "as far from the bottom as from the left side")
+        XCTAssertLessThanOrEqual(slide.y + slide.height, 1)
+
+        let landscape = try stamp(width: 842, height: 595)
+        XCTAssertLessThanOrEqual(landscape.y + landscape.height, 1)
+        XCTAssertEqual(landscape.y, 0.72, "it fits: nothing moves")
+
+        let banner = try stamp(width: 3000, height: 400)   // taller than the page at the default width
+        XCTAssertEqual(banner.height, 1, accuracy: 1e-9)
+        XCTAssertEqual(banner.y, 0, accuracy: 1e-9)
+        XCTAssertEqual(banner.width, 400.0 / 3000 * 240 / 96, accuracy: 1e-9, "narrower, in the stamp's own shape")
+        XCTAssertLessThanOrEqual(banner.x + banner.width, 1)
+
+        // The same slide with a place asked for: checked as it is.
+        XCTAssertThrowsError(try stamp(width: 1920, height: 1080, extra: ["--stamp-at", "0.06,0.72"]))
+        XCTAssertEqual(try stamp(width: 1920, height: 1080, extra: ["--stamp-at", "0.06,0.5"]).y, 0.5)
+    }
+
     func testInvalidPlacementAndUnsupportedTreesFailBeforeSignature() throws {
         for placement in [PDFStampPlacement(page: 8), .init(x: -.infinity), .init(x: 0.9, width: 0.4), .init(otherPages: [9]), .init(otherPages: [-1])] {
             XCTAssertThrowsError(try stamp(placement))
