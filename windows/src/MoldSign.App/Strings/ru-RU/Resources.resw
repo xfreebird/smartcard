@@ -610,7 +610,7 @@ eSemnBun</value></data>
   <data name="identity_example" xml:space="preserve"><value>Пример · Лицевая сторона карты</value></data>
   <data name="identity_number" xml:space="preserve"><value>Номер документа</value></data>
   <data name="identity_birth" xml:space="preserve"><value>Дата рождения</value></data>
-  <data name="identity_expiry" xml:space="preserve"><value>Дата окончания срока действия</value></data>
+  <data name="identity_expiry" xml:space="preserve"><value>Срок документа</value></data>
   <data name="identity_date_hint" xml:space="preserve"><value>ДД.ММ.ГГГГ</value></data>
   <data name="identity_read" xml:space="preserve"><value>Считать карту</value></data>
   <data name="identity_reading" xml:space="preserve"><value>Идёт чтение чипа. Оставьте карту в считывателе.</value></data>

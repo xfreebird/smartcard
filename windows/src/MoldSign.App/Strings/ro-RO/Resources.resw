@@ -610,7 +610,7 @@ eSemnBun</value></data>
   <data name="identity_example" xml:space="preserve"><value>Exemplu · Fața cardului</value></data>
   <data name="identity_number" xml:space="preserve"><value>Numărul documentului</value></data>
   <data name="identity_birth" xml:space="preserve"><value>Data nașterii</value></data>
-  <data name="identity_expiry" xml:space="preserve"><value>Data expirării documentului</value></data>
+  <data name="identity_expiry" xml:space="preserve"><value>Expirare document</value></data>
   <data name="identity_date_hint" xml:space="preserve"><value>ZZ.LL.AAAA</value></data>
   <data name="identity_read" xml:space="preserve"><value>Citește cardul</value></data>
   <data name="identity_reading" xml:space="preserve"><value>Se citește cipul. Lasă cardul în cititor.</value></data>

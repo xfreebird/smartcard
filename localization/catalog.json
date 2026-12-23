@@ -27271,9 +27271,9 @@
       "platform": "windows",
       "key": "identity_expiry",
       "translations": {
-        "ro": "Data expirării documentului",
+        "ro": "Expirare document",
         "en": "Document expiry",
-        "ru": "Дата окончания срока действия"
+        "ru": "Срок документа"
       }
     },
     {
