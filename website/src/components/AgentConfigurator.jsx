@@ -15,7 +15,10 @@ export default function AgentConfigurator() {
  const errors=validation(settings),config=configuration(settings),client=clients.find(c=>c.id===settings.client);
  function update(key,value) {setSettings(old=>({...old,[key]:value}));setCopied('');}
  function platform(value) {
-  setSettings(old=>({...initialSettings(value),client:old.client,mode:old.mode}));setCopied('');
+  setSettings(old=>{
+   const next=initialSettings(value);
+   return value==='macos'||old.platform==='macos'?next:{...next,client:old.client,mode:old.mode};
+  });setCopied('');
  }
  function field(key,label,hint) {
   return <label className={styles.field}>{label}<input type="text" value={settings[key]} onChange={e=>update(key,e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={!!errors[key]} aria-describedby={errors[key]?`agent-error-${key}`:undefined}/>{hint&&<small>{hint}</small>}{errors[key]&&<span className={styles.error} id={`agent-error-${key}`}>{errors[key]}</span>}</label>;
@@ -24,12 +27,20 @@ export default function AgentConfigurator() {
   try {await navigator.clipboard.writeText(config);setCopied('Configuration copied.');}
   catch {setCopied('Copy is unavailable here. Select the configuration text, or download it.');}
  }
+ const computer=<label className={styles.field}>Computer<select value={settings.platform} onChange={e=>platform(e.target.value)}><option value="macos">macOS</option><option value="windows">Windows</option><option value="linux">Linux</option></select></label>;
+ if(settings.platform==='macos')return <section className={styles.panel} aria-labelledby="agent-configurator-title">
+  <h2 id="agent-configurator-title">Connect an agent on your Mac</h2>
+  {computer}
+  <p>In eSemnBun, open <strong>Settings → General → Local automation → Manage MCP…</strong> and choose a PDF folder. Enable MCP and click <strong>Add Client…</strong></p>
+  <p>Merge the configuration into the private file shown in the app. Never paste the token into a website or chat.</p>
+  <p className={styles.footnote}>The app accepts local connections only at <code>http://127.0.0.1:18481/mcp</code>. You approve each signature in eSemnBun.</p>
+ </section>;
  return <section className={styles.panel} aria-labelledby="agent-configurator-title">
   <h2 id="agent-configurator-title">Build your setup</h2>
   <p>Choose your agent and computer, then adjust the example paths. Your selections stay in this page; nothing is installed or sent to eSemnBun.</p>
   <div className={styles.grid}>
    <label className={styles.field}>AI agent<select value={settings.client} onChange={e=>update('client',e.target.value)}>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-   <label className={styles.field}>Computer<select value={settings.platform} onChange={e=>platform(e.target.value)}><option value="macos">macOS</option><option value="windows">Windows</option><option value="linux">Linux</option></select></label>
+   {computer}
   </div>
   <fieldset className={styles.modes}><legend>What do you want to do?</legend>{[
    ['verify','Verify signatures','Offline checks; no card or PIN needed.'],
@@ -38,7 +49,7 @@ export default function AgentConfigurator() {
   ].map(([value,label,hint])=><label className={styles.mode} key={value}><input type="radio" name="agent-signing-mode" value={value} checked={settings.mode===value} onChange={()=>update('mode',value)}/><span className={styles.modeLabel}>{label}<small>{hint}</small></span></label>)}</fieldset>
   {settings.client==='claude-desktop'&&settings.platform==='linux'&&<p className={styles.notice}>Confirm that your Claude Desktop build supports Linux before using this example. Otherwise choose a supported local client, such as Claude Code.</p>}
   <details className={styles.paths} open><summary>Paths on your computer</summary>
-   {field('command','Installed MCP executable',settings.platform==='macos'?'Apple Silicon Homebrew example. Intel Homebrew commonly uses /usr/local/bin/esemnbun-mcp.':'Use the actual installed executable, not a shell command.')}
+   {field('command','Installed MCP executable','Use the actual installed executable, not a shell command.')}
    {field('root','Folder the agent may read','Replace “me” with your account name. Choose a narrow, existing physical folder.')}
    {settings.mode==='approval'&&field('broker','Private desktop approval directory','Copy the directory shown in the desktop app’s agent settings.')}
   </details>
@@ -46,13 +57,13 @@ export default function AgentConfigurator() {
    <p>This configuration allows signing without a per-document approval dialog. Provision and validate the credential provider independently. Do not enter a PIN here.</p>
    {field('certificate','Signing certificate SHA-256','The exact certificate DER fingerprint: 64 hexadecimal digits.')}
    {field('output','Private output folder','Create this dedicated folder with the permissions described below.')}
-   <label className={styles.field}>Credential provider<select value={settings.provider} onChange={e=>{const provider=e.target.value;setSettings(old=>({...old,provider,reference:providerExample[provider]}));setCopied('');}}>{providers(settings.platform).map(p=><option value={p} key={p}>{{env:'Environment variable',keychain:'macOS Keychain',credential:'Windows Credential Manager','secret-service':'Linux Secret Service',onepassword:'1Password'}[p]}</option>)}</select></label>
+   <label className={styles.field}>Credential provider<select value={settings.provider} onChange={e=>{const provider=e.target.value;setSettings(old=>({...old,provider,reference:providerExample[provider]}));setCopied('');}}>{providers(settings.platform).map(p=><option value={p} key={p}>{{env:'Environment variable',credential:'Windows Credential Manager','secret-service':'Linux Secret Service',onepassword:'1Password'}[p]}</option>)}</select></label>
    {field('reference','Credential reference',`Example: ${providerExample[settings.provider]}. Enter a reference, not the secret value.`)}
    {settings.provider==='onepassword'&&field('op','Installed 1Password CLI executable')}
   </fieldset>}
   <div className={styles.result}>
    <h3>Your installation guide</h3>
-   <p><strong>{client.name} · {{macos:'macOS',windows:'Windows',linux:'Linux'}[settings.platform]}</strong></p>
+   <p><strong>{client.name} · {{windows:'Windows',linux:'Linux'}[settings.platform]}</strong></p>
    <ol className={styles.steps}>{steps(settings).map(step=><li key={step.title}><strong>{step.title}</strong><p>{step.text}{step.title==='Install the CLI and MCP helper'&&<> <Link to="/downloads/">Open Downloads →</Link></>}</p></li>)}</ol>
    <h3>Your MCP configuration</h3>
    {config?<>

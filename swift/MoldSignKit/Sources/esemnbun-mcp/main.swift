@@ -1,11 +1,7 @@
 import Foundation
 import MoldSignKit
 import MoldSignMCP
-#if canImport(Darwin)
-import Darwin
-#else
 import Glibc
-#endif
 
 MSLog.sink = nil
 setbuf(stdout, nil)
@@ -84,11 +80,7 @@ var frame = Data()
 while true {
     var buffer = [UInt8](repeating: 0, count: 4096)
     let count = buffer.withUnsafeMutableBytes { bytes in
-        #if canImport(Darwin)
-        Darwin.read(STDIN_FILENO, bytes.baseAddress!, bytes.count)
-        #else
         Glibc.read(STDIN_FILENO, bytes.baseAddress!, bytes.count)
-        #endif
     }
     if count < 0 && errno == EINTR { continue }
     if count <= 0 { break }

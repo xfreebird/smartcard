@@ -6,9 +6,9 @@ function server(s) {
  const config=JSON.parse(configuration(s));
  return s.client==='opencode'?config.mcp.servers.esemnbun:s.client==='vscode'?config.servers.esemnbun:config.mcpServers.esemnbun;
 }
-test('browser configuration matches shipped exporter for all 30 client/platform pairs',()=>{
+test('Windows and Linux configurations match the shipped exporter',()=>{
  const outputs=[];
- for(const client of clients)for(const platform of ['macos','windows','linux']){
+ for(const client of clients)for(const platform of ['windows','linux']){
   const s={...initialSettings(platform),client:client.id};outputs.push({client:s.client,platform,command:s.command,root:s.root,config:configuration(s)});
  }
  const script=`import sys,json;sys.path.insert(0,'scripts/agents');from export_integrations import render,CLIENTS,SKILL
@@ -23,13 +23,23 @@ print(json.dumps({'skill':SKILL.read_text(),'clients':list(CLIENTS)}))`;
  const actual=JSON.parse(execFileSync('python3',['-c',script],{cwd:new URL('../../',import.meta.url),input:JSON.stringify(outputs),encoding:'utf8'}));
  assert.equal(actual.skill,skill);assert.deepEqual(actual.clients,clients.map(c=>c.id));
 });
+test('macOS never generates a helper configuration, even with stale settings',()=>{
+ assert.deepEqual(initialSettings('macos'),{platform:'macos'});
+ assert.deepEqual(providers('macos'),[]);
+ for(const client of clients)for(const mode of ['verify','approval','unattended']){
+  const stale={...initialSettings('linux'),platform:'macos',client:client.id,mode,certificate:'ab'.repeat(32)};
+  assert.equal(configuration(stale),null);
+  assert.equal(installationGuide(stale),null);
+  assert.deepEqual(steps(stale),[]);
+ }
+});
 test('foreground mode adds only operator-selected broker and Windows mcp subcommand',()=>{
  const s={...initialSettings('windows'),client:'vscode',mode:'approval',broker:'C:\\Private Broker'};
  assert.deepEqual(server(s).args,['mcp','--root','documents=C:\\Users\\me\\Documents\\Signing','--broker-directory','C:\\Private Broker']);
  assert.ok(steps(s).some(x=>x.title==='Enable desktop signing approval'));
 });
 test('unattended mode requires certificate pin and platform-supported secret reference',()=>{
- for(const platform of ['macos','windows','linux']){
+ for(const platform of ['windows','linux']){
   const s={...initialSettings(platform),client:'vscode',mode:'unattended'};
   assert.equal(configuration(s),null);assert.ok(validation(s).certificate);
   s.certificate='ab'.repeat(32);assert.ok(configuration(s));
@@ -50,8 +60,8 @@ test('1Password needs an absolute executable and provider reference',()=>{
  assert.equal(configuration({...s,reference:'123456'}),null);
  assert.equal(configuration({...s,provider:'env',reference:'123456'}),null);
 });
-test('every agent/platform/mode combination has tailored steps and guide',()=>{
- for(const client of clients)for(const platform of ['macos','windows','linux'])for(const mode of ['verify','approval','unattended']){
+test('every Windows and Linux agent and mode has tailored steps and guide',()=>{
+ for(const client of clients)for(const platform of ['windows','linux'])for(const mode of ['verify','approval','unattended']){
   const s={...initialSettings(platform),client:client.id,mode,certificate:'ab'.repeat(32)};
   const guide=installationGuide(s);assert.ok(guide.includes(configuration(s)));assert.ok(guide.includes(client.name));
   assert.equal(steps(s).filter(x=>x.title==='Provision unattended signing').length,mode==='unattended'?1:0);

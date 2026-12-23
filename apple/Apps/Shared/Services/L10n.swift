@@ -442,14 +442,9 @@ enum L10n {
         case discovery_enable
         case discovery_explanation
         case automation_title
-        case automation_enable
-        case automation_hint
-        case automation_approve_title
         case automation_approve
         case automation_reject
-        case automation_approve_details
         case automation_approve_phone
-        case automation_cli
         case automation_mcp_manage
         case automation_mcp_title
         case automation_mcp_demo

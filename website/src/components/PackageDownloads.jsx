@@ -9,7 +9,7 @@ export default function PackageDownloads({platform}){
  const text=(en,ro,ru)=>({en,ro,ru}[currentLocale]||en);
  if (!['macos','windows','linux'].includes(platform)) return null;
  return <div className="package-download-options">
-   {platform === 'macos' && <details><summary>Homebrew <small>{text('CLI & MCP tools','Instrumente CLI și MCP','Инструменты CLI и MCP')}</small></summary>
+   {platform === 'macos' && <details><summary>Homebrew <small>{text('CLI tools','Instrumente CLI','Инструменты CLI')}</small></summary>
     <CodeBlock language="bash">brew install xfreebird/utils/esemnbun-cli</CodeBlock>
     <a href="https://github.com/xfreebird/homebrew-utils">{text('Homebrew repository','Depozit Homebrew','Репозиторий Homebrew')}</a>
    </details>}
@@ -42,7 +42,13 @@ sudo apt install esemnbun-cli`}</CodeBlock>
    </details>
    </>}
   <h3 className="download-group-label">MCP</h3>
+  {platform === 'macos' ? <p>{text(
+   'In eSemnBun, open Settings → General → Local automation → Manage MCP…',
+   'În eSemnBun, deschide Setări → General → Automatizare locală → Gestionează MCP…',
+   'В eSemnBun откройте Настройки → Основные → Локальная автоматизация → Управление MCP…'
+  )}</p> : <>
   <p><a href="/docs/integrations/mcp-agents/">{text('Connect your AI agent: configurations, skills and plugin','Conectează agentul AI: configurări, abilități și plugin','Подключите ИИ-агента: настройки, навыки и плагин')}</a></p>
   <p><a href="/packages/mcp.md">{text('MCP setup and signing policy','Configurarea MCP și politica de semnare','Настройка MCP и правила подписи')}</a></p>
+  </>}
  </div>;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export reviewable MCP config fragments and instructions; never install or start a client."""
+"""Export eSemnBun agent instructions and MCP configuration fragments for Linux and Windows."""
 import argparse
 import json
 from pathlib import Path, PureWindowsPath
@@ -7,6 +7,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / 'distribution/agents/skills/esemnbun-documents/SKILL.md'
+MAC_SETUP = 'On macOS, open Manage MCP… in the eSemnBun app and choose Add Client…'
 CLIENTS = {
     'claude-code': ('Claude Code', '.mcp.json', '.claude/skills/esemnbun-documents/SKILL.md'),
     'claude-desktop': ('Claude Desktop', 'claude_desktop_config.json', 'esemnbun-instructions.md'),
@@ -34,6 +35,8 @@ def absolute(value, platform):
 
 
 def render(client, platform, command, root, broker=None):
+    if platform == 'macos':
+        raise ValueError(MAC_SETUP)
     command = absolute(command, platform)
     root = absolute(root, platform)
     args = ['mcp'] if platform == 'windows' else []
@@ -114,7 +117,6 @@ def write_new(destination, content):
 def examples():
     result = {}
     defaults = {
-        'macos': ('/opt/homebrew/bin/esemnbun-mcp', '/Users/me/Documents/Signing'),
         'linux': ('/usr/bin/esemnbun-mcp', '/home/me/Documents/Signing'),
         'windows': (r'C:\Program Files\eSemnBun\bin\esemnbun.exe', r'C:\Users\me\Documents\Signing'),
     }
@@ -135,15 +137,21 @@ def archive(destination):
             output.writestr(item, value.encode('utf-8'))
 
 
+def export_platform(value):
+    if value == 'macos':
+        raise argparse.ArgumentTypeError(MAC_SETUP)
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--client', choices=CLIENTS)
-    parser.add_argument('--platform', choices=['macos', 'linux', 'windows'])
+    parser.add_argument('--platform', type=export_platform, choices=['linux', 'windows'])
     parser.add_argument('--command')
     parser.add_argument('--root')
     parser.add_argument('--broker-directory')
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--archive', type=Path, help='Build all-platform example ZIP instead of a customized export')
+    parser.add_argument('--archive', type=Path, help='Build the Linux and Windows example ZIP')
     args = parser.parse_args()
     if args.archive:
         if any([args.client, args.platform, args.command, args.root, args.broker_directory, args.output]):

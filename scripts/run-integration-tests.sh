@@ -10,11 +10,15 @@ out=$(cd "$out" && pwd)
 export MSIGN_NETWORK_TESTS=0
 run_swift_contracts() {
     swift build --package-path "$repo/swift/MoldSignKit" --product esemnbun 2>&1 | tee "$out/cli-build.log"
-    swift build --package-path "$repo/swift/MoldSignKit" --product esemnbun-mcp 2>&1 | tee "$out/mcp-build.log"
     local binaries
     binaries=$(swift build --package-path "$repo/swift/MoldSignKit" --show-bin-path)
     python3 "$repo/scripts/test-cli-json.py" "$binaries/esemnbun" --results "$out/cli.json"
-    python3 "$repo/scripts/test-mcp-process.py" "$binaries/esemnbun-mcp" 2>&1 | tee "$out/mcp-process.log"
+    if [[ "$platform" == linux ]]; then
+        swift build --package-path "$repo/swift/MoldSignKit" --product esemnbun-mcp 2>&1 | tee "$out/mcp-build.log"
+        python3 "$repo/scripts/test-mcp-process.py" "$binaries/esemnbun-mcp" 2>&1 | tee "$out/mcp-process.log"
+    else
+        test "$(swift package --package-path "$repo/swift/MoldSignKit" show-executables)" = esemnbun
+    fi
 }
 case "$platform" in
     apple)

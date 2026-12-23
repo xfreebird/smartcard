@@ -9659,72 +9659,6 @@
         }
       }
     },
-    "automation_enable": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Examinează cererile de semnare de la esemnbun-mcp"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review signing requests from esemnbun-mcp"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверять запросы на подписание от esemnbun-mcp"
-          }
-        }
-      }
-    },
-    "automation_hint": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activează opțiunea doar dacă pornești utilitarul cu --broker-directory pentru a aproba fiecare PDF pe Mac. Serverul MCP integrat și verificarea din linia de comandă funcționează și cu opțiunea dezactivată."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn this on only when you start the helper with --broker-directory to approve each PDF on this Mac. The built-in MCP server and command-line verification work with this off."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Включите, только если запускаете утилиту с параметром --broker-directory, чтобы подтверждать подписание каждого PDF на Mac. Встроенный сервер MCP и проверка из командной строки работают и без этой настройки."
-          }
-        }
-      }
-    },
-    "automation_approve_title": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprobă cererea de semnare"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve signing request"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Одобрить запрос на подписание"
-          }
-        }
-      }
-    },
     "automation_approve": {
       "localizations": {
         "ro": {
@@ -9769,28 +9703,6 @@
         }
       }
     },
-    "automation_approve_details": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nPDF-ul semnat va fi returnat clientului solicitant."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed PDF will be returned to the requesting client."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанный PDF будет возвращён запрашивающему клиенту."
-          }
-        }
-      }
-    },
     "automation_approve_phone": {
       "localizations": {
         "ro": {
@@ -9809,28 +9721,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Карта на телефоне: после одобрения подтвердите на %@ и введите PIN там."
-          }
-        }
-      }
-    },
-    "automation_cli": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cereri din linia de comandă"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Command-line requests"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запросы из командной строки"
           }
         }
       }

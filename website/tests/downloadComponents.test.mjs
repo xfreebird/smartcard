@@ -154,6 +154,25 @@ test('download page follows the hash, scroll position and explicit selection', (
   assert.equal(browser.window.count('scroll') + browser.window.count('hashchange') + browser.window.visualViewport.count('resize'), 0);
 });
 
+test('Mac downloads keep MCP in the desktop app and out of both CLI labels', () => {
+  browser = installBrowser();
+  for (const [locale, settings] of Object.entries({en: 'Manage MCP…', ro: 'Gestionează MCP…', ru: 'Управление MCP…'})) {
+    resetSite({locale});
+    const root = render(jsx(DownloadsPage, {}));
+    const mac = root.byId('macos');
+    const elements = root.hosts(mac.children);
+    const homebrew = elements.find(node => node.type === 'summary' && textOf(node).includes('Homebrew'));
+    const cli = elements.find(node => node.type === 'a' && textOf(node).includes('TAR.GZ'));
+    assert.match(textOf(homebrew), /CLI/);
+    assert.match(textOf(cli), /CLI/);
+    assert.doesNotMatch(textOf(homebrew) + textOf(cli), /MCP/);
+    assert.ok(textOf(mac).includes(settings));
+    assert.ok(!elements.some(node => node.props.href === '/packages/mcp.md'));
+    assert.ok(textOf(root.byId('windows')).includes('MCP'));
+    root.unmount();
+  }
+});
+
 test('download page groups standalone apps before command-line tools', () => {
   browser = installBrowser({height: 0});
   resetSite({locale: 'ro'});

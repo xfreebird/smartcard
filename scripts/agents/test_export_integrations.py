@@ -54,7 +54,7 @@ class ExportTests(unittest.TestCase):
         self.assertFalse(json.loads(render('gemini', 'linux', '/bin/helper', '/data'))['mcpServers']['esemnbun']['trust'])
 
     def test_non_absolute_or_control_character_paths_rejected(self):
-        for platform, path in [('linux', '~/Signing'), ('linux', 'relative'), ('macos', '/line\nbreak'), ('windows', r'C:relative'), ('windows', r'\\server\share')]:
+        for platform, path in [('linux', '~/Signing'), ('linux', 'relative'), ('linux', '/line\nbreak'), ('windows', r'C:relative'), ('windows', r'\\server\share')]:
             with self.subTest(platform=platform, path=path), self.assertRaises(ValueError):
                 render('cursor', platform, path, path)
 
@@ -69,13 +69,20 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(config.read_text(), 'keep my other servers')
             self.assertEqual(list(target.iterdir()), [config])
 
-    def test_all_platform_packages_and_plugin_have_consistent_authority(self):
+    def test_mac_configuration_is_created_only_by_the_app(self):
+        for client in CLIENTS:
+            for export in [render, files]:
+                with self.subTest(client=client, export=export.__name__), self.assertRaisesRegex(ValueError, 'Manage MCP'):
+                    export(client, 'macos', '/bin/helper', '/data')
+
+    def test_linux_and_windows_packages_and_plugin_have_consistent_authority(self):
         content = examples()
         for client in CLIENTS:
-            for platform in ['macos', 'linux', 'windows']:
+            for platform in ['linux', 'windows']:
                 prefix = f'{client}/{platform}/'
                 self.assertIn(prefix + CLIENTS[client][1], content)
-                self.assertIn(prefix + CLIENTS[client][2], content)
+                self.assertIn('capabilities', content[prefix + CLIENTS[client][2]])
+                self.assertIn(prefix + 'SETUP.md', content)
                 if client == 'claude-code':
                     self.assertEqual(content[prefix + '.mcp.json'], content[prefix + 'plugin/.mcp.json'])
                     self.assertEqual(json.loads(content[prefix + 'plugin/.claude-plugin/plugin.json'])['name'], 'esemnbun')

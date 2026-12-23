@@ -98,10 +98,6 @@ private struct GeneralSettings: View {
             }.accessibilityIdentifier("settings.background")
             Section(L10n.text(.automation_title)) {
                 MacMCPSettingsRow()
-                #if !APP_STORE
-                SettingsDisclosure(title: .automation_cli) { AgentBrokerSettingsView() }
-                    .accessibilityIdentifier("settings.automation")
-                #endif
             }
             DiagnosticsSettings(showsReport: $showsDeviceReport)
         }

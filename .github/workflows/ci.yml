@@ -88,8 +88,9 @@ jobs:
       - name: Test (Apple frameworks)
         working-directory: swift/MoldSignKit
         run: swift test
-      - name: MCP stdio process contract
-        run: python3 scripts/test-mcp-process.py swift/MoldSignKit/.build/debug/esemnbun-mcp
+      - name: Verify the Mac package exposes only the standard CLI
+        working-directory: swift/MoldSignKit
+        run: test "$(swift package show-executables)" = esemnbun
       - name: "Test (Linux code paths: OpenSSL + POSIX)"
         run: scripts/test-portable-macos.sh
 

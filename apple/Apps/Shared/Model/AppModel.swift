@@ -1942,8 +1942,6 @@ final class AppModel {
     #if os(macOS)
     enum AgentSigningError: Error {
         case busy, noCard, cancelled
-        /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
-        case phone(String)
     }
 
     /// A separate foreground approval is mandatory even when a PIN is saved. The exact
@@ -2048,11 +2046,8 @@ final class AppModel {
         do {
             return try await operation.value
         } catch {
-            switch PhoneSignerAgentFailure(error) {
-            case .cancelled?: throw AgentSigningError.cancelled
-            case .code(let code)?: throw AgentSigningError.phone(code)
-            case nil: throw error
-            }
+            if case .cancelled? = PhoneSignerAgentFailure(error) { throw AgentSigningError.cancelled }
+            throw error
         }
     }
     #endif

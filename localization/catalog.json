@@ -13346,33 +13346,6 @@
     },
     {
       "platform": "apple",
-      "key": "automation_enable",
-      "translations": {
-        "ro": "Examinează cererile de semnare de la esemnbun-mcp",
-        "en": "Review signing requests from esemnbun-mcp",
-        "ru": "Проверять запросы на подписание от esemnbun-mcp"
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "automation_hint",
-      "translations": {
-        "ro": "Activează opțiunea doar dacă pornești utilitarul cu --broker-directory pentru a aproba fiecare PDF pe Mac. Serverul MCP integrat și verificarea din linia de comandă funcționează și cu opțiunea dezactivată.",
-        "en": "Turn this on only when you start the helper with --broker-directory to approve each PDF on this Mac. The built-in MCP server and command-line verification work with this off.",
-        "ru": "Включите, только если запускаете утилиту с параметром --broker-directory, чтобы подтверждать подписание каждого PDF на Mac. Встроенный сервер MCP и проверка из командной строки работают и без этой настройки."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "automation_approve_title",
-      "translations": {
-        "ro": "Aprobă cererea de semnare",
-        "en": "Approve signing request",
-        "ru": "Одобрить запрос на подписание"
-      }
-    },
-    {
-      "platform": "apple",
       "key": "automation_approve",
       "translations": {
         "ro": "Aprobă semnarea",
@@ -13391,29 +13364,11 @@
     },
     {
       "platform": "apple",
-      "key": "automation_approve_details",
-      "translations": {
-        "ro": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nPDF-ul semnat va fi returnat clientului solicitant.",
-        "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed PDF will be returned to the requesting client.",
-        "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанный PDF будет возвращён запрашивающему клиенту."
-      }
-    },
-    {
-      "platform": "apple",
       "key": "automation_approve_phone",
       "translations": {
         "ro": "Cardul este pe telefon: după aprobare, confirmă pe %@ și introdu PIN-ul acolo.",
         "en": "The card is on the phone: after approving, confirm on %@ and enter the PIN there.",
         "ru": "Карта на телефоне: после одобрения подтвердите на %@ и введите PIN там."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "automation_cli",
-      "translations": {
-        "ro": "Cereri din linia de comandă",
-        "en": "Command-line requests",
-        "ru": "Запросы из командной строки"
       }
     },
     {

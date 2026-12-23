@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tarfile
 from unittest.mock import patch
 import zipfile
@@ -181,6 +182,49 @@ def release(version='1.4.2', **extra):
          'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()} for name in names], **extra}
 
 
+class MacDistributionTests(TempCase):
+    def test_both_app_distributions_reject_a_stale_mcp_helper(self):
+        app = self.tmp / 'eSemnBun.app'
+        helper = app / 'Contents/Helpers/esemnbun-mcp'
+        helper.parent.mkdir(parents=True)
+        helper.touch()
+        for variant in ('desktop', 'store'):
+            with self.subTest(variant=variant):
+                result = subprocess.run(['bash', REPO / 'apple/scripts/verify-macos-distribution.sh', variant, app],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Stale standalone MCP executable', result.stderr)
+
+    def test_macos_cli_tarball_excludes_stale_build_products(self):
+        # Stub out Xcode, signing and DMG creation. Exercise the real archive command
+        # with both binaries left in the SwiftPM output directory.
+        copy_into(self.tmp, 'scripts/package-macos.sh', 'apple/scripts/require-siri-sdk.sh')
+        binaries = self.tmp / 'swift/MoldSignKit/release'
+        binaries.mkdir(parents=True)
+        (binaries / 'esemnbun').write_bytes(b'cli')
+        (binaries / 'esemnbun-mcp').write_bytes(b'old helper')
+        tools = self.tmp / 'bin'
+        tools.mkdir()
+
+        def stub(path, body='exit 0'):
+            path.write_text('#!/bin/sh\n' + body + '\n')
+            path.chmod(0o755)
+
+        stub(self.tmp / 'apple/scripts/verify-macos-distribution.sh')
+        stub(tools / 'xcodebuild', 'echo " MARKETING_VERSION = 1.4.2"')
+        stub(tools / 'xcrun', 'case "$1" in --sdk) echo 27.0;; lipo) echo arm64 x86_64;; esac')
+        stub(tools / 'swift', 'case " $* " in *" --product esemnbun "*) echo "$PWD/release";; *) exit 1;; esac')
+        for name in ('sips', 'iconutil', 'codesign', 'dmgbuild'):
+            stub(tools / name)
+        result = subprocess.run(['bash', self.tmp / 'scripts/package-macos.sh'], cwd=self.tmp,
+                                env={'PATH': f'{tools}:/usr/bin:/bin', 'DMGBUILD': 'dmgbuild'},
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.tmp / 'dist/macos/esemnbun-1.4.2-macos-universal.tar.gz') as archive:
+            self.assertEqual(archive.getnames(), ['esemnbun'])
+            self.assertEqual(archive.extractfile('esemnbun').read(), b'cli')
+
+
 class PackageDefinitionTests(TempCase):
     def test_definitions_reference_the_public_mirror_and_release_digests(self):
         data = self.tmp / 'release.json'
@@ -190,10 +234,14 @@ class PackageDefinitionTests(TempCase):
         formula = (self.tmp / 'out/esemnbun-cli.rb').read_text()
         self.assertIn('url "https://esemnbun.md/packages/downloads/v1.4.2/esemnbun-1.4.2-macos-universal.tar.gz"', formula)
         self.assertIn('sha256 "' + hashlib.sha256(b'esemnbun-1.4.2-macos-universal.tar.gz').hexdigest(), formula)
+        for definition in [formula, (REPO / 'distribution/packages/generated/esemnbun-cli.rb').read_text()]:
+            self.assertIn('bin.install "esemnbun"', definition)
+            self.assertNotIn('esemnbun-mcp', definition)
         scoop = json.loads((self.tmp / 'out/bucket/esemnbun-cli.json').read_text())
         self.assertEqual(scoop['architecture']['64bit']['hash'], hashlib.sha256(b'esemnbun-cli-1.4.2-windows-x64.zip').hexdigest())
         self.assertIn('<version>1.4.2</version>', (self.tmp / 'out/chocolatey/esemnbun-cli.nuspec').read_text())
         self.assertIn(hashlib.sha256((REPO / 'LICENSE').read_bytes()).hexdigest(), (self.tmp / 'out/arch/PKGBUILD').read_text())
+        self.assertIn('usr/bin/esemnbun-mcp', (self.tmp / 'out/arch/PKGBUILD').read_text())
 
     def test_untrusted_or_unstable_releases_are_rejected(self):
         data = self.tmp / 'release.json'

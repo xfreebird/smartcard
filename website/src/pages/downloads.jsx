@@ -18,8 +18,11 @@ export default function DownloadsPage() {
  const {navRef, selectedPlatform, selectCard, navigate} = useDownloadNavigation(platforms);
  const text = value => value[currentLocale] || value.en;
  const installerInfo = asset => {
-  if ((asset.platform === 'macos' && asset.format === 'TAR.GZ') ||
-      (asset.platform === 'windows' && asset.format === 'ZIP' && asset.name.startsWith('esemnbun-cli-')) || asset.platform === 'linux-cli') {
+  if (asset.platform === 'macos' && asset.format === 'TAR.GZ') return {
+   label: text({en: 'CLI tools · TAR.GZ', ro: 'Instrumente CLI · TAR.GZ', ru: 'Инструменты CLI · TAR.GZ'}),
+   description: text({en: 'For use in Terminal.', ro: 'Pentru utilizare în Terminal.', ru: 'Для работы в Терминале.'}),
+  };
+  if ((asset.platform === 'windows' && asset.format === 'ZIP' && asset.name.startsWith('esemnbun-cli-')) || asset.platform === 'linux-cli') {
    return {
     label: text({en: `CLI & MCP tools · ${asset.format}`, ro: `Instrumente CLI și MCP · ${asset.format}`, ru: `Инструменты CLI и MCP · ${asset.format}`}),
     description: text({en: 'For terminal use and agent integrations. Contains command-line tools, not the desktop app.', ro: 'Pentru terminal și integrări cu agenți. Conține instrumente în linia de comandă, nu aplicația desktop.', ru: 'Для терминала и интеграции с агентами. Содержит инструменты командной строки, а не настольное приложение.'}),

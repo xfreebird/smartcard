@@ -87,9 +87,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     /// that arrives during a cold launch waits for the menu-bar scene that owns `openWindow`.
     @Published var readerWindowRequested = false
     let model = AppModel()
-    #if !APP_STORE
-    private var approvalBroker: AgentApprovalBroker?
-    #endif
     private let authPanel = AuthPanelController()
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -111,10 +108,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         MacMCPService.shared.start(model: model)
         ESemnBunShortcuts.updateAppShortcutParameters()
         DocumentDiscovery.refresh()
-        #if !APP_STORE
-        approvalBroker = AgentApprovalBroker(model: model)
-        approvalBroker?.start()
-        #endif
         #if !APP_STORE
         AppUpdateChecker.shared.start()
         #endif

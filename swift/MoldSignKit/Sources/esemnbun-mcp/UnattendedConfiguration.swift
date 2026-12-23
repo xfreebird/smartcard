@@ -1,15 +1,7 @@
 import Foundation
 import MoldSignKit
 import MoldSignMCP
-#if os(macOS)
-import Security
-import LocalAuthentication
-#endif
-#if canImport(Darwin)
-import Darwin
-#else
 import Glibc
-#endif
 
 /// The operator, never an MCP request, chooses the credential provider and identity.
 func configuredUnattended(arguments: inout [String], roots: inout [String: TrustedRoot]) throws -> MCPUnattendedTransport? {
@@ -32,12 +24,7 @@ func configuredUnattended(arguments: inout [String], roots: inout [String: Trust
           certificate.count == 64, certificate.allSatisfy({ $0.isASCII && $0.isHexDigit }),
           let outputPath = try take("--signing-output-directory"),
           let source = try take("--pin-source") else { throw MCPFailure.invalidArgument }
-    #if os(Linux)
-    let defaultOnePassword = "/usr/bin/op"
-    #else
-    let defaultOnePassword = "/opt/homebrew/bin/op"
-    #endif
-    let executable = try take("--onepassword-executable") ?? defaultOnePassword
+    let executable = try take("--onepassword-executable") ?? "/usr/bin/op"
     let secretToolOption = try take("--secret-tool-executable")
     let secretTool = secretToolOption ?? "/usr/bin/secret-tool"
     guard source.hasPrefix("secret-service:") || secretToolOption == nil else { throw MCPFailure.invalidArgument }
@@ -50,7 +37,6 @@ func configuredUnattended(arguments: inout [String], roots: inout [String: Trust
 
 private enum AutomationCredentialSource {
     case environment(String)
-    case keychain(service: String, account: String)
     case secretService(service: String, account: String, executable: String)
     case onePassword(reference: String, executable: String)
 
@@ -63,20 +49,12 @@ private enum AutomationCredentialSource {
         } else if configuration.hasPrefix("keychain:") {
             let pieces = configuration.dropFirst(9).split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
             guard pieces.count == 2, pieces.allSatisfy({ !$0.isEmpty && $0.count <= 255 }) else { throw MCPFailure.invalidArgument }
-            #if os(macOS)
-            self = .keychain(service: String(pieces[0]), account: String(pieces[1]))
-            #else
             throw MCPFailure.unsupported
-            #endif
         } else if configuration.hasPrefix("secret-service:") {
-            #if os(Linux)
             let pieces = configuration.dropFirst(15).split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
             guard pieces.count == 2, pieces.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 255 && !$0.contains("\0") && !$0.contains("\n") }),
                   secretTool.hasPrefix("/"), !secretTool.contains("\0") else { throw MCPFailure.invalidArgument }
             self = .secretService(service: String(pieces[0]), account: String(pieces[1]), executable: secretTool)
-            #else
-            throw MCPFailure.unsupported
-            #endif
         } else if configuration.hasPrefix("onepassword:") {
             let reference = String(configuration.dropFirst(12))
             guard reference.hasPrefix("op://"), reference.count <= 2048,
@@ -91,24 +69,6 @@ private enum AutomationCredentialSource {
         case .environment(let name):
             guard let value = ProcessInfo.processInfo.environment[name] else { throw MCPFailure.credentialUnavailable }
             secret = value
-        case .keychain(let service, let account):
-            #if os(macOS)
-            // Do not weaken or migrate the app's biometric vault. Operators provision a
-            // separate item whose ACL permits this executable; UI-protected items fail.
-            let context = LAContext(); context.interactionNotAllowed = true
-            let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service, kSecAttrAccount as String: account,
-                kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne,
-                kSecUseAuthenticationContext as String: context]
-            var result: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-                  let data = result as? Data, data.count <= 32, let value = String(data: data, encoding: .utf8) else {
-                throw MCPFailure.credentialUnavailable
-            }
-            secret = value
-            #else
-            throw MCPFailure.unsupported
-            #endif
         case .secretService(let service, let account, let executable):
             // A separate operator-provisioned item, never the app's stored-PIN record.
             let data = try MCPBoundedCredentialCommand.read(executable: executable,

@@ -14,24 +14,25 @@ const input = (root, label) => root.hosts(field(root, label).children).find(node
 const change = (root, label, value) => root.fire(input(root, label), 'onChange', {target: {value}});
 const mode = (root, value) => root.fire(root.find(node => node.type === 'input' && node.props.value === value), 'onChange');
 
-test('default setup renders the generated configuration and guide', () => {
+test('Mac setup directs users to the app without web configuration or downloads', () => {
   browser = installBrowser();
   const root = render(jsx(AgentConfigurator, {}));
-  assert.equal(root.find('pre').children[0], configuration(initialSettings()));
-  assert.equal(root.find('pre').props['data-language'], 'json');
-  assert.ok(root.text().includes('Claude Code · macOS'));
-  assert.ok(root.findAll('a').some(node => node.props.href === '/downloads/'));
-  assert.equal(input(root, 'Installed MCP executable').props['aria-invalid'], false);
-  assert.ok(textOf(field(root, 'Installed MCP executable')).includes('Apple Silicon Homebrew example'));
-  assert.deepEqual(root.findAll(node => node.props.type === 'radio').map(node => node.props.checked), [true, false, false]);
-  assert.ok(textOf(root.findAll('button').at(-1)).endsWith('skill'));
+  assert.equal(input(root, 'Computer').props.value, 'macos');
+  assert.match(root.text(), /Settings → General → Local automation → Manage MCP…/);
+  assert.ok(root.text().includes('Add Client…'));
+  assert.ok(root.text().includes('http://127.0.0.1:18481/mcp'));
+  assert.doesNotMatch(root.text(), /Homebrew|unattended|esemnbun-mcp|desktop approval directory|clipboard/i);
+  assert.equal(root.findAll('pre').length, 0);
+  assert.equal(root.findAll('input').length, 0);
+  assert.equal(root.findAll('button').length, 0);
+  assert.equal(root.findAll('select').length, 1);
 });
 
 test('platform, client and mode choices update fields, notices and downloads', () => {
   browser = installBrowser();
   const root = render(jsx(AgentConfigurator, {}));
-  change(root, 'AI agent', 'claude-desktop');
   change(root, 'Computer', 'linux');
+  change(root, 'AI agent', 'claude-desktop');
   assert.ok(root.text().includes('Confirm that your Claude Desktop build supports Linux'));
   assert.equal(input(root, 'Installed MCP executable').props.value, '/usr/bin/esemnbun-mcp');
   assert.ok(textOf(root.findAll('button').at(-1)).endsWith('instructions'));
@@ -47,11 +48,18 @@ test('platform, client and mode choices update fields, notices and downloads', (
   assert.equal(root.find('pre').props['data-language'], 'toml');
   assert.ok(root.findAll(node => node.type === 'input' && node.props.value === 'approval')[0].props.checked);
   assert.ok(textOf(field(root, 'Installed MCP executable')).includes('Use the actual installed executable'));
+  change(root, 'Computer', 'macos');
+  assert.equal(root.findAll('input').length, 0);
+  assert.equal(root.findAll('pre').length, 0);
+  assert.equal(root.findAll('button').length, 0);
+  change(root, 'Computer', 'windows');
+  assert.deepEqual(root.findAll(node => node.props.type === 'radio').map(node => node.props.checked), [true, false, false]);
 });
 
 test('unattended signing requires a certificate, provider reference and optional CLI path', () => {
   browser = installBrowser();
   const root = render(jsx(AgentConfigurator, {}));
+  change(root, 'Computer', 'linux');
   mode(root, 'unattended');
   assert.ok(root.text().includes('Unattended signing policy'));
   assert.equal(root.findAll('pre').length, 0);
@@ -67,18 +75,26 @@ test('unattended signing requires a certificate, provider reference and optional
   assert.equal(root.findAll('pre').length, 1);
   change(root, 'Credential reference', '1234');
   assert.equal(input(root, 'Credential reference').props['aria-invalid'], true);
-  assert.deepEqual(root.findAll(node => node.type === 'option' && node.props.value === 'keychain').length, 1);
+  assert.equal(root.findAll(node => node.type === 'option' && node.props.value === 'secret-service').length, 1);
+  change(root, 'Computer', 'macos');
+  assert.doesNotMatch(root.text(), /unattended|Credential reference|Download configuration/i);
 });
 
 test('copy reports success or the manual fallback, and downloads create files', async () => {
   const writes = [];
   browser = installBrowser({clipboard: {writeText: async text => writes.push(text)}});
   const root = render(jsx(AgentConfigurator, {}));
+  change(root, 'Computer', 'linux');
+  assert.equal(root.find('pre').children[0], configuration(initialSettings('linux')));
+  assert.equal(root.find('pre').props['data-language'], 'json');
+  assert.ok(root.text().includes('Claude Code · Linux'));
+  assert.ok(root.findAll('a').some(node => node.props.href === '/downloads/'));
+  assert.equal(input(root, 'Installed MCP executable').props['aria-invalid'], false);
   const button = label => root.find(node => node.type === 'button' && textOf(node).startsWith(label));
   await root.fire(button('Copy configuration'), 'onClick');
-  assert.deepEqual(writes, [configuration(initialSettings())]);
+  assert.deepEqual(writes, [configuration(initialSettings('linux'))]);
   assert.equal(textOf(root.findAll(node => node.props['aria-live'] === 'polite')[0]), 'Configuration copied.');
-  change(root, 'Folder the agent may read', '/Users/me/Other');
+  change(root, 'Folder the agent may read', '/home/me/Other');
   assert.equal(textOf(root.find(node => node.props['aria-live'] === 'polite')), '');
   browser.values.navigator.clipboard.writeText = async () => {
     throw new Error('denied');
@@ -100,7 +116,7 @@ test('copy reports success or the manual fallback, and downloads create files', 
     URL.createObjectURL = original;
   }
   assert.deepEqual(browser.created.map(anchor => [anchor.download, anchor.clicked]),
-    [['.mcp.json', 1], ['esemnbun-claude-code-macos-setup.md', 1], ['SKILL.md', 1]]);
+    [['.mcp.json', 1], ['esemnbun-claude-code-linux-setup.md', 1], ['SKILL.md', 1]]);
   assert.equal(await created[2].text(), skill);
   assert.equal(created[0].type, 'text/plain;charset=utf-8');
 });

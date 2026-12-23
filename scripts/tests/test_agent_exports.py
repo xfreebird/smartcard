@@ -53,14 +53,26 @@ class ExportCommandTests(TempCase):
                 self.assertIn(message, err)
         self.assertFalse((self.tmp / 'out').exists())
 
-    def test_archive_contains_every_client_and_platform(self):
+    def test_macos_redirects_to_the_app_without_writing_files(self):
+        output = self.tmp / 'out'
+        args = ['--client', 'codex', '--platform', 'macos', '--output', output]
+        for extra in ([], ['--command', '/bin/helper', '--root', '/data', '--broker-directory', '/private/example']):
+            with self.subTest(extra=extra):
+                code, error = self.main(*args, *extra)
+                self.assertEqual(code, 2)
+                self.assertIn('Manage MCP', error)
+                self.assertFalse(output.exists())
+
+    def test_archive_contains_every_client_for_linux_and_windows_only(self):
         target = self.tmp / 'nested/examples.zip'
         self.assertEqual(self.main('--archive', target)[0], 0)
         with zipfile.ZipFile(target) as archive:
             names = archive.namelist()
             roo = json.loads(archive.read('roo/windows/.roo/mcp.json'))
         self.assertEqual(len({name.split('/', 2)[0] for name in names}), len(self.exporter.CLIENTS))
-        self.assertIn('claude-code/macos/plugin/.claude-plugin/plugin.json', names)
+        self.assertIn('claude-code/linux/plugin/.claude-plugin/plugin.json', names)
+        self.assertIn('claude-code/windows/plugin/.claude-plugin/plugin.json', names)
+        self.assertEqual({name.split('/', 2)[1] for name in names}, {'linux', 'windows'})
         self.assertEqual(roo['mcpServers']['esemnbun']['args'][0], 'mcp')
         self.assertEqual(roo['mcpServers']['esemnbun']['alwaysAllow'], [])
 
