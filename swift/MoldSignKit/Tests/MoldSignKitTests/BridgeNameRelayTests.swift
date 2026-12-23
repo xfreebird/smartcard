@@ -156,16 +156,28 @@ private final class Client {
     private var pending = Data()
 
     init(port: UInt16) throws {
-        connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        // Use the same direct loopback route as the relay, including on proxied runners.
+        let parameters = NWParameters.tcp
+        parameters.preferNoProxies = true
+        connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: parameters)
         let ready = DispatchSemaphore(value: 0)
         connection.stateUpdateHandler = { state in
             switch state {
-            case .ready, .failed, .waiting: ready.signal()
+            // A waiting path can become ready without a new connection.
+            case .ready, .failed, .cancelled: ready.signal()
             default: break
             }
         }
         connection.start(queue: queue)
-        guard ready.wait(timeout: .now() + 5) == .success, connection.state == .ready else { throw POSIXError(.ECONNREFUSED) }
+        let outcome = ready.wait(timeout: .now() + 5)
+        let state = connection.state
+        guard outcome == .success, state == .ready else {
+            connection.cancel()
+            switch state {
+            case .failed(let error), .waiting(let error): throw error
+            default: throw POSIXError(.ETIMEDOUT)
+            }
+        }
     }
 
     deinit { connection.cancel() }
