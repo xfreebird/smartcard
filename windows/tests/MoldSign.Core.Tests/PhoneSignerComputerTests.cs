@@ -70,6 +70,13 @@ public sealed class PhoneSignerComputerTests : IDisposable
         public void Start() { Starts++; Running = true; }
         public void Stop() { Stops++; Running = false; }
         public void Ignore(string phone, TimeSpan duration) => Ignored.Enqueue((phone, duration));
+        public void ResetBackoff() => Ignored.Clear();
+        public bool Advertise(IPhoneSignerLink link, string phone)
+        {
+            if (!Running || Ignored.Any(entry => entry.Phone == phone)) return false;
+            Offer(link, phone);
+            return true;
+        }
         public void Offer(IPhoneSignerLink link, string phone) => Connected?.Invoke(link, phone);
         public void Report(PhoneSignerAvailability value) => AvailabilityChanged?.Invoke(value);
     }
@@ -503,6 +510,75 @@ public sealed class PhoneSignerComputerTests : IDisposable
             Assert.Equal(("flaky", TimeSpan.FromSeconds(expected)), _central.Ignored.Last());
         }
         Assert.Equal(PhoneConnection.Searching, await _ui.Run(() => computer.Connection));
+    }
+
+    private async Task CompleteFreshPairing(PhoneSignerComputer computer, string address)
+    {
+        var scanned = Scan((await _ui.Run(() => computer.Pairing))!.Url!);
+        var (link, phoneLink) = MemoryLink.Pair();
+        Assert.True(_central.Advertise(link, address));
+        var paired = await PhonePairsAsync(phoneLink, scanned, async () =>
+        {
+            await Eventually(() => computer.Pairing?.Stage == PhonePairingStage.Code, "the new pairing code");
+            return (await _ui.Run(() => computer.Pairing))!.Code;
+        }, null);
+        Assert.True(paired);
+        await Eventually(() => computer.Pairing?.Stage == PhonePairingStage.Connected, "the new pairing");
+        Assert.Empty(_central.Ignored);
+        await _ui.Run(computer.EndPairing);
+    }
+
+    [Fact]
+    public async Task Only_a_new_QR_offer_clears_the_reconnect_backoff()
+    {
+        await PairedEarlierAsync();
+        var computer = await CreateAsync();
+        await _ui.Run(() => computer.SetWanted(true));
+        var (link, phoneLink) = MemoryLink.Pair();
+        _ = new TestPhoneSession(phoneLink, new TestPhone(), [], null);
+        Assert.True(_central.Advertise(link, "reset-phone"));
+        await Eventually(() => !_central.Ignored.IsEmpty, "ordinary reconnect backoff");
+        Assert.Equal(("reset-phone", TimeSpan.FromMinutes(5)), Assert.Single(_central.Ignored));
+        await _ui.Run(() => { computer.SetWanted(false); computer.SetWanted(true); });
+        Assert.False(_central.Advertise(link, "reset-phone"));
+
+        await _ui.Run(computer.BeginPairing);
+        await CompleteFreshPairing(computer, "reset-phone");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_retired_handshake_cannot_suppress_the_new_QR_offer(bool oldOffer)
+    {
+        await PairedEarlierAsync();
+        var computer = await CreateAsync();
+        await _ui.Run(() =>
+        {
+            computer.SetWanted(true);
+            if (oldOffer) computer.BeginPairing();
+        });
+        var (link, phoneLink) = MemoryLink.Pair();
+        Assert.True(_central.Advertise(link, "busy"));
+        await phoneLink.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await _ui.Run(computer.BeginPairing);
+        Assert.False(link.IsOpen);
+        await CompleteFreshPairing(computer, "busy");
+    }
+
+    [Fact]
+    public async Task A_queued_offer_from_the_old_scan_cannot_consume_the_new_QR()
+    {
+        var computer = await CreateAsync();
+        var (stale, _) = MemoryLink.Pair();
+        await _ui.Run(() =>
+        {
+            computer.BeginPairing();
+            _central.Offer(stale, "queued");
+            computer.BeginPairing();
+        });
+        await Eventually(() => !stale.IsOpen, "stale offer discarded");
+        await CompleteFreshPairing(computer, "queued");
     }
 
     [Fact]

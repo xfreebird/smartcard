@@ -77,6 +77,11 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
         lock (_lock) _ignoredUntil[address] = DateTimeOffset.UtcNow + duration;
     }
 
+    public void ResetBackoff()
+    {
+        lock (_lock) _ignoredUntil.Clear();
+    }
+
     // MARK: Scanning
 
     private async Task ScanAsync()
@@ -214,7 +219,11 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
             {
                 // A phone that went out of range between advertisement and connection must not block the others.
                 _ = setup.ContinueWith(late => _ = late.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                lock (_lock) _ignoredUntil[candidate.Address] = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
+                lock (_lock)
+                {
+                    if (ReferenceEquals(_connection, candidate))
+                        _ignoredUntil[candidate.Address] = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
+                }
             }
         }
         catch (Exception)
@@ -226,7 +235,11 @@ internal sealed class PhoneSignerCentral : IPhoneSignerCentral
             Drop(candidate);
             return;
         }
-        Connected?.Invoke(link, candidate.Address.ToString("X", CultureInfo.InvariantCulture));
+        lock (_lock)
+        {
+            if (!_wanted || !ReferenceEquals(_connection, candidate)) return;
+            Connected?.Invoke(link, candidate.Address.ToString("X", CultureInfo.InvariantCulture));
+        }
     }
 
     private async Task<bool> SetUpAsync(Connection candidate, BluetoothAddressType? type)

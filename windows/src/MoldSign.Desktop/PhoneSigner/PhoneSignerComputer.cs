@@ -25,6 +25,9 @@ public interface IPhoneSignerCentral
 
     /// <summary>This phone did not complete the handshake: do not connect to it again before <paramref name="duration"/> passes.</summary>
     void Ignore(string phone, TimeSpan duration);
+
+    /// <summary>Only an explicit new QR offer makes previously ignored phones eligible immediately.</summary>
+    void ResetBackoff();
 }
 
 /// <summary>This computer's long-term key and the phones it is paired with.</summary>
@@ -77,9 +80,10 @@ public sealed class PhoneSignerComputer
     private IPhoneSignerCentral? _central;
     private PhoneSignerComputerSession? _session, _boundPreviewSession;
     private PhoneSignerComputerPairing? _handshake;
-    private IPhoneSignerLink? _pairingLink;
+    private IPhoneSignerLink? _candidate;
+    private volatile object _scan = new();
     private CancellationTokenSource? _expiry;
-    private bool _wanted, _connecting;
+    private bool _wanted;
     private PhoneSignerAvailability _availability = PhoneSignerAvailability.Unknown;
     /// <summary>Links that broke before a phone was recognised, per phone: the next try waits a little longer.</summary>
     private readonly Dictionary<string, int> _misses = [];
@@ -196,8 +200,16 @@ public sealed class PhoneSignerComputer
         var handshake = new PhoneSignerComputerPairing(identity, _computerName);
         _handshake = handshake;
         Pairing = new PhonePairing(handshake.Pairing.Url, PhonePairingStage.Waiting);
-        // The single Bluetooth connection must be free for the phone that scans the code.
+        // The owner may have just reset the phone. End the old scan before clearing its
+        // backoff so a late reconnect cannot suppress the phone for the lifetime of this QR.
+        _central?.Stop();
+        RetireCandidate();
         _session?.Close();
+        _session = null;
+        Stage = null;
+        RestoreCachedCertificate();
+        _misses.Clear();
+        _central?.ResetBackoff();
         var expiry = _expiry = new CancellationTokenSource();
         _ = ExpireAsync(expiry.Token);
         Refresh();
@@ -224,6 +236,7 @@ public sealed class PhoneSignerComputer
         }
         if (cancelled.IsCancellationRequested || Pairing?.Stage != PhonePairingStage.Waiting) return;
         _handshake = null;
+        RetireCandidate();
         Pairing = Pairing with { Stage = PhonePairingStage.Expired };
         Refresh();
     }
@@ -237,10 +250,17 @@ public sealed class PhoneSignerComputer
     private void StopPairing()
     {
         CancelExpiry();
+        if (_handshake is not null) RetireCandidate();
         _handshake = null;
         Pairing = null;
-        _pairingLink?.Close();
-        _pairingLink = null;
+    }
+
+    private void RetireCandidate()
+    {
+        _scan = new object();
+        var previous = _candidate;
+        _candidate = null;
+        previous?.Close();
     }
 
     public void Forget(PhoneSignerPeer phone)
@@ -305,6 +325,7 @@ public sealed class PhoneSignerComputer
         if (!active)
         {
             _central?.Stop();
+            RetireCandidate();
             _session?.Close();
             _session = null;
             RestoreCachedCertificate();
@@ -317,7 +338,11 @@ public sealed class PhoneSignerComputer
         {
             _central = _createCentral();
             _central.AvailabilityChanged += value => _context.Post(_ => AvailabilityChanged(value), null);
-            _central.Connected += (link, phone) => _context.Post(_ => _ = CandidateAsync(link, phone), null);
+            _central.Connected += (link, phone) =>
+            {
+                var scan = _scan;
+                _context.Post(_ => _ = CandidateAsync(link, phone, scan), null);
+            };
         }
         _central.Start();
         if (_session is null) Connection = Idle;
@@ -341,14 +366,14 @@ public sealed class PhoneSignerComputer
     }
 
     /// <summary>A phone offering the service is connected. The handshake decides whether it is ours.</summary>
-    private async Task CandidateAsync(IPhoneSignerLink link, string id)
+    private async Task CandidateAsync(IPhoneSignerLink link, string id, object scan)
     {
-        if (_session is not null || _connecting)
+        if (!ReferenceEquals(_scan, scan) || _session is not null || _candidate is not null)
         {
             link.Close();
             return;
         }
-        _connecting = true;
+        _candidate = link;
         try
         {
             if (_handshake is { } handshake && Pairing?.Stage == PhonePairingStage.Waiting)
@@ -361,51 +386,61 @@ public sealed class PhoneSignerComputer
                 link.Close();
                 return;
             }
-            var known = _phones.ToArray();
-            var refused = 0;
-            foreach (var phone in known)
-            {
-                if (!link.IsOpen) break;
-                try
-                {
-                    var session = await PhoneSignerComputerSession.OpenAsync(link, identity, phone, _computerName, _timeouts);
-                    _misses.Remove(id);
-                    Adopt(session);
-                    return;
-                }
-                catch (PhoneSignerHandshakeException)
-                {
-                    refused++;   // another phone, or one that no longer knows this computer
-                }
-                catch (Exception)
-                {
-                    break;
-                }
-            }
-            link.Close();
-            if (refused == known.Length)
-            {
-                // It answered for every phone this computer knows and is none of them.
-                _central?.Ignore(id, TimeSpan.FromSeconds(300));
-            }
-            else
-            {
-                // The link broke or the phone was not ready (app just opened, Bluetooth hiccup): try again soon,
-                // and more slowly if it keeps happening.
-                var count = _misses.GetValueOrDefault(id);
-                _misses[id] = count + 1;
-                _central?.Ignore(id, TimeSpan.FromSeconds(Math.Min(1.5 * Math.Pow(2, count), 120)));
-            }
+            await ReconnectAsync(link, id, identity);
         }
         finally
         {
-            _connecting = false;
+            if (ReferenceEquals(_candidate, link)) _candidate = null;
+        }
+    }
+
+    private async Task ReconnectAsync(IPhoneSignerLink link, string id, PhoneSignerIdentityKey identity)
+    {
+        var known = _phones.ToArray();
+        var refused = 0;
+        foreach (var phone in known)
+        {
+            if (!ReferenceEquals(_candidate, link) || !link.IsOpen) break;
+            try
+            {
+                var session = await PhoneSignerComputerSession.OpenAsync(link, identity, phone, _computerName, _timeouts);
+                if (!ReferenceEquals(_candidate, link))
+                {
+                    session.Close();
+                    return;
+                }
+                _misses.Remove(id);
+                Adopt(session);
+                return;
+            }
+            catch (PhoneSignerHandshakeException)
+            {
+                refused++;   // another phone, or one that no longer knows this computer
+            }
+            catch (Exception)
+            {
+                break;
+            }
+        }
+        link.Close();
+        if (!ReferenceEquals(_candidate, link)) return;
+        if (refused == known.Length)
+        {
+            // It answered for every phone this computer knows and is none of them.
+            _central?.Ignore(id, TimeSpan.FromSeconds(300));
+        }
+        else
+        {
+            // The link broke or the phone was not ready (app just opened, Bluetooth hiccup): try again soon,
+            // and more slowly if it keeps happening.
+            var count = _misses.GetValueOrDefault(id);
+            _misses[id] = count + 1;
+            _central?.Ignore(id, TimeSpan.FromSeconds(Math.Min(1.5 * Math.Pow(2, count), 120)));
         }
     }
 
     private async Task PairAsync(IPhoneSignerLink link, string id, PhoneSignerComputerPairing handshake)
     {
-        _pairingLink = link;
         try
         {
             var session = await PhoneSignerComputerSession.PairAsync(link, handshake, _computerName, (name, code, attemptsLeft) =>
@@ -413,12 +448,12 @@ public sealed class PhoneSignerComputer
                 var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _context.Post(_ =>
                 {
-                    Show(code, name, attemptsLeft);
+                    if (ReferenceEquals(_handshake, handshake)) Show(code, name, attemptsLeft);
                     shown.TrySetResult();
                 }, null);
                 return shown.Task;
             }, _timeouts);
-            if (Pairing is null)   // cancelled here at the last moment
+            if (Pairing is null || !ReferenceEquals(_handshake, handshake))
             {
                 session.Close();
                 return;
@@ -432,22 +467,19 @@ public sealed class PhoneSignerComputer
         catch (Exception)
         {
             link.Close();
+            if (!ReferenceEquals(_handshake, handshake)) return;
             if (Pairing?.Stage == PhonePairingStage.Waiting)
             {
                 // Not the phone that scanned this code, or not yet: look again in a moment.
                 _central?.Ignore(id, TimeSpan.FromSeconds(3));
             }
-            else if (Pairing is not null && ReferenceEquals(_handshake, handshake))
+            else if (Pairing is not null)
             {
                 // A phone saw the digits and did not finish: this scanned code is spent.
                 _handshake = null;
                 Pairing = Pairing with { Stage = PhonePairingStage.Failed };
                 Refresh();
             }
-        }
-        finally
-        {
-            if (ReferenceEquals(_pairingLink, link)) _pairingLink = null;
         }
     }
 

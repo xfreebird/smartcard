@@ -186,6 +186,27 @@ final class MacCardTests: XCTestCase {
         XCTAssertEqual(CardSelector.Size.large.faceWidth(available: 640, multiple: true), 400)
     }
 
+    func testPairingExplainsBluetoothBeforeShowingTheCode() throws {
+        let model = try wallet()
+        let cases: [(PhoneSignerComputer.Connection, L10n.Key, L10n.Key, String?)] = [
+            (.bluetoothOff, .phone_bluetooth_off, .phone_bluetooth_off_hint,
+             "x-apple.systempreferences:com.apple.BluetoothSettings"),
+            (.bluetoothDenied, .phone_bluetooth_denied, .phone_bluetooth_denied_hint,
+             "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"),
+            (.unsupported, .phone_bluetooth_unsupported, .phone_bluetooth_off_hint, nil)
+        ]
+        for (state, title, hint, destination) in cases {
+            let issue = try XCTUnwrap(PhoneBluetoothIssue(state))
+            XCTAssertEqual(issue.title, title)
+            XCTAssertEqual(issue.hint, hint)
+            XCTAssertEqual(issue.settings?.absoluteString, destination)
+            MacScreenFixture.render(VStack { PhonePairingUnavailable(issue: issue) }, model: model, width: 480)
+        }
+        XCTAssertNil(PhoneBluetoothIssue(.searching))
+        XCTAssertNil(PhoneBluetoothIssue(.connected))
+        XCTAssertNil(PhoneBluetoothIssue(.off))
+    }
+
     func testMCPSettingsAndRequestsStayDisabledInDemo() async throws {
         let model = try wallet()
         let service = MacMCPService.shared

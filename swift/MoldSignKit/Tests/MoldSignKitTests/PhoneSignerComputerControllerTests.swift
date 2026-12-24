@@ -17,6 +17,7 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
         var ignored: [(phone: String, seconds: TimeInterval)] { lock.withLock { log } }
         func start() { lock.withLock { isRunning = true } }
         func stop() { lock.withLock { isRunning = false } }
+        func resetDiscoveryBackoff() { lock.withLock { log.removeAll() } }
         func ignore(_ phone: String, for seconds: TimeInterval) { lock.withLock { log.append((phone, seconds)) } }
     }
 
@@ -257,6 +258,68 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
             XCTAssertEqual(central.ignored.last?.seconds, expected)
         }
         XCTAssertEqual(at { computer.connection }, .searching)
+    }
+
+    func testNewQRCodeImmediatelyWelcomesAPhoneThatRefusedReconnect() async throws {
+        pairedEarlier()
+        let computer = make()
+        at { computer.setWanted(true) }
+        let newKey = PhoneSignerIdentityKey()
+        let (first, remote) = Self.carrier()
+        let declined = Task { [host = host()] in
+            try await PhoneSignerPhoneSession.serve(link: remote, identity: newKey, computers: [], host: host)
+        }
+        central.connected?(first, "nearby")
+        await eventually("reconnect deferred") { self.central.ignored.first?.seconds == 300 }
+        _ = try? await declined.value
+        at { computer.setWanted(false); computer.setWanted(true) }
+        XCTAssertEqual(central.ignored.first?.seconds, 300, "Automatic discovery still respects the delay")
+
+        at { computer.beginPairing() }
+        XCTAssertTrue(central.ignored.isEmpty)
+        let url = try XCTUnwrap(at { computer.pairing?.url })
+        let scanned = try XCTUnwrap(PhoneSignerPairingOffer(url: url))
+        var host = host()
+        host.pairingCode = { [self] _, _ in
+            await eventually("digits") { PhoneSignerPairingView(computer)?.kind == .code }
+            return at { PhoneSignerPairingView(computer)?.code }
+        }
+        let (next, phoneLink) = Self.carrier()
+        let phone = Task { [host] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: newKey, computers: [],
+                                                    pairing: scanned, host: host)
+        }
+        central.connected?(next, "nearby")
+        await eventually("paired") { computer.pairing?.stage == .connected("Telefonul Anei") }
+        XCTAssertEqual(at { computer.phones.map(\.key) }, [newKey.publicKey, phoneKey.publicKey])
+        XCTAssertEqual(store.resets, 0)
+        at { computer.endPairing(); computer.setWanted(false) }
+        phone.cancel()
+    }
+
+    func testFreshOfferCancelsPendingReconnectAndSupersededScans() async throws {
+        pairedEarlier()
+        let computer = make()
+        at { computer.setWanted(true) }
+        let reconnect = Self.carrier()
+        central.connected?(reconnect.computer, "nearby")
+        let first = at { computer.beginPairing(); return computer.pairing?.url }
+        XCTAssertFalse(reconnect.computer.isOpen)
+        let pending = Self.carrier()
+        central.connected?(pending.computer, "nearby")
+        let second = at { computer.beginPairing(); return computer.pairing?.url }
+        XCTAssertFalse(pending.computer.isOpen)
+        XCTAssertNotEqual(first, second)
+        let (next, remote) = Self.carrier()
+        let other = Task { [host = host()] in
+            try await PhoneSignerPhoneSession.serve(link: remote, identity: PhoneSignerIdentityKey(), computers: [], host: host)
+        }
+        central.connected?(next, "other")
+        await eventually("other phone answered") { self.central.ignored.contains { $0.phone == "other" } }
+        XCTAssertFalse(central.ignored.contains { $0.phone == "nearby" })
+        XCTAssertEqual(at { computer.pairing?.stage }, .waiting)
+        _ = try? await other.value
+        at { computer.endPairing(); computer.setWanted(false) }
     }
 
     func testAPhoneWithAnotherCodeIsAskedAgainSoonAndAnAbandonedCodeIsSpent() async throws {

@@ -50,11 +50,16 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
     private var opening = false
     private var wanted = false
     private var adapter: String?
-    private var discovering = false
+    private var discovery: UUID?
     private var devices: [String: Device] = [:]
+    private var backoffRound = UUID()
     private var ignoredUntil: [String: Date] = [:]
-    private var retries: Set<String> = []
+    private var retries: [String: guint] = [:]
+    private var reconsider: Set<String> = []
     private var current: Connection?
+    private var disconnecting = false
+
+    deinit { cancelRetries() }
 
     /// Called on every refresh of the controller: only the first call after `stop()` looks at the system.
     func start() {
@@ -66,8 +71,35 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
 
     func stop() {
         wanted = false
+        cancelRetries()
+        reconsider.removeAll()
         if let current { drop(current) }
         stopDiscovery()
+    }
+
+    func resetDiscoveryBackoff() {
+        // Unlike CoreBluetooth, BlueZ may suppress repeated advertisements.
+        // Reconsider a previously heard phone once, including after an ongoing
+        // disconnect or the next start() if the previous dialog stopped us.
+        backoffRound = UUID()
+        reconsider.formUnion(ignoredUntil.keys)
+        ignoredUntil.removeAll()
+        cancelRetries()
+        guard wanted, current == nil, !disconnecting else { return }
+        if discovery != nil { reconsiderPhones() }
+        else if bus != nil { readObjects() }
+        else { openBus() }
+    }
+
+    private func cancelRetries() {
+        for source in retries.values { g_source_remove(source) }
+        retries.removeAll()
+    }
+
+    private func reconsiderPhones() {
+        while wanted, current == nil, discovery != nil, let path = reconsider.popFirst() {
+            seen(path)
+        }
     }
 
     func ignore(_ phone: String, for seconds: TimeInterval) {
@@ -179,7 +211,7 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
 
     private func powerChanged(_ powered: Bool) {
         guard powered else {
-            discovering = false
+            discovery = nil
             if let current { drop(current) }
             radioChanged?(.poweredOff)
             return
@@ -189,22 +221,24 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
     }
 
     private func startDiscovery() {
-        guard wanted, current == nil, !discovering, let adapter else { return }
-        discovering = true
+        guard wanted, current == nil, !disconnecting, discovery == nil, let adapter else { return }
+        let scan = UUID()
+        discovery = scan
         call(adapter, Self.adapterInterface, "SetDiscoveryFilter", moldsign_bluez_filter(Self.service)) { [weak self] _, _ in
-            guard let self, self.wanted, self.current == nil, self.discovering else { return }
+            guard let self, self.wanted, self.current == nil, self.discovery == scan else { return }
             self.call(adapter, Self.adapterInterface, "StartDiscovery") { [weak self] _, error in
                 // "InProgress": this app's discovery is already running.
-                guard let self, let error, !error.contains("InProgress") else { return }
-                self.discovering = false
+                guard let self, self.discovery == scan else { return }
+                guard let error, !error.contains("InProgress") else { return self.reconsiderPhones() }
+                self.discovery = nil
                 logInfo("phone signer: discovery did not start (\(error))")
             }
         }
     }
 
     private func stopDiscovery() {
-        guard discovering, let adapter else { return }
-        discovering = false
+        guard discovery != nil, let adapter else { return }
+        discovery = nil
         call(adapter, Self.adapterInterface, "StopDiscovery")
     }
 
@@ -243,12 +277,13 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         let path = String(cString: g_variant_get_string(pathValue, nil))
         if path == adapter {
             adapter = nil
-            discovering = false
+            discovery = nil
             if let current { drop(current) }
             if wanted { radioChanged?(.unsupported) }
             return
         }
         devices[path] = nil
+        if let source = retries.removeValue(forKey: path) { g_source_remove(source) }
         if let current, current.device == path { drop(current) }
     }
 
@@ -276,22 +311,38 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
 
     /// A device that advertises the service was just heard.
     private func seen(_ path: String) {
-        guard wanted, current == nil, discovering, devices[path]?.offers == true else { return }
+        guard wanted, current == nil, discovery != nil, devices[path]?.offers == true else { return }
+        reconsider.remove(path)
         if let until = ignoredUntil[path] {
             let wait = until.timeIntervalSinceNow
             if wait > 0 {
                 // Its advertisements may not be reported again: look once more when the pause is over.
-                if retries.insert(path).inserted {
-                    after(milliseconds: UInt32(min(wait, 300) * 1000) + 100) { [weak self] in
-                        self?.retries.remove(path)
-                        self?.seen(path)
-                    }
-                }
+                if retries[path] == nil { scheduleRetry(path, after: wait) }
                 return
             }
             ignoredUntil[path] = nil
         }
+        if let source = retries.removeValue(forKey: path) { g_source_remove(source) }
         connect(path)
+    }
+
+    private func scheduleRetry(_ path: String, after wait: TimeInterval) {
+        // All callbacks and cancellations run on the same GLib context. Keep
+        // the source ID so a new offer removes the old timer and its closure.
+        let retry: () -> Void = { [weak self] in
+            guard let self else { return }
+            self.retries[path] = nil
+            self.seen(path)
+        }
+        let run: GSourceFunc = { data in
+            if let data { Unmanaged<Box<() -> Void>>.fromOpaque(data).takeUnretainedValue().value() }
+            return 0
+        }
+        let release: GDestroyNotify = { data in
+            if let data { Unmanaged<Box<() -> Void>>.fromOpaque(data).release() }
+        }
+        retries[path] = g_timeout_add_full(G_PRIORITY_DEFAULT, UInt32(min(wait, 300) * 1000) + 100,
+                                           run, Unmanaged.passRetained(Box(retry)).toOpaque(), release)
     }
 
     // MARK: Connection
@@ -315,9 +366,10 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
             }
         }
         // A phone that went out of range between advertisement and connection must not block the others.
+        let round = backoffRound
         after(milliseconds: Self.connectTimeout) { [weak self, weak connection] in
             guard let self, let connection, !connection.ready, !connection.dropped else { return }
-            self.ignore(path, for: 5)
+            if self.backoffRound == round { self.ignore(path, for: 5) }
             self.drop(connection)
         }
     }
@@ -479,7 +531,9 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         let path = connection.device
         let keep = devices[path]?.keep ?? true
         let adapter = adapter
+        disconnecting = true
         call(path, Self.deviceInterface, "Disconnect") { [weak self] _, _ in
+            self?.disconnecting = false
             // BlueZ keeps a device it once connected to. Ours was never set up by the owner: take it out of
             // the system's device list again. A device they paired or trusted themselves is left alone.
             if !keep, let adapter { self?.call(adapter, Self.adapterInterface, "RemoveDevice", moldsign_bluez_object(path)) }

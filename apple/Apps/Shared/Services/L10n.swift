@@ -703,6 +703,8 @@ enum L10n {
         case phone_status_connected
         case phone_status_no_card
         case phone_status_no_card_hint
+        case phone_bluetooth_unsupported
+        case phone_bluetooth_advertising_failed
         case phone_bluetooth_off
         case phone_bluetooth_off_hint
         case phone_bluetooth_denied

@@ -53,8 +53,9 @@ let package = Package(
                           "HomeScreenQuickActions.swift", "MobileSettingsView.swift", "MoldSigniOSApp.swift",
                           "MobileSavePINSheet.swift", "MobileIdentityView.swift", "MobileIdentityActions.swift", "MobileIdentityHome.swift", "MobileIdentityCamera.swift", "MobileIdentityEntry.swift", "MobileIdentitySample.swift",
                           "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
-                          "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner"],
-                sources: ["SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
+                          "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner/ComputerSigningViews.swift",
+                          "PhoneSigner/PhoneSignerPeripheral.swift", "PhoneSigner/PhoneSignerPhone.swift"],
+                sources: ["PhoneSigner/PhonePairingLifecycle.swift", "SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

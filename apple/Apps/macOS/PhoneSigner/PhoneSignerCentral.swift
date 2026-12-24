@@ -8,7 +8,9 @@ import MoldSignKit
 final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate, @unchecked Sendable {
     private final class Connection {
         let peripheral: CBPeripheral
+        var service: CBService?
         var toPhone: CBCharacteristic?
+        var toComputer: CBCharacteristic?
         var link: BluetoothRecordLink?
         var writes: [(chunks: [Data], done: CheckedContinuation<Void, Error>)] = []
         var writing = false
@@ -50,6 +52,15 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
     /// This phone did not complete the handshake: do not connect to it again before `seconds` pass.
     func ignore(_ phone: UUID, for seconds: TimeInterval) {
         queue.async { [self] in ignoredUntil[phone] = Date().addingTimeInterval(seconds) }
+    }
+
+    func resetDiscoveryBackoff() {
+        queue.async { [self] in
+            ignoredUntil.removeAll()
+            // The active scan includes duplicate advertisements. The next one
+            // is eligible immediately, without restarting the radio.
+            scanIfIdle()
+        }
     }
 
     // MARK: Scanning and connecting
@@ -101,26 +112,31 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let current = connection, current.peripheral === peripheral else { return }
-        guard let service = peripheral.services?.first(where: { $0.uuid == PhoneSignerBluetooth.service }) else {
+        guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == PhoneSignerBluetooth.service }) else {
+            // A cached advertisement may outlive the phone app going into the background.
+            ignoredUntil[peripheral.identifier] = Date().addingTimeInterval(3)
             return drop(current)
         }
+        current.service = service
         peripheral.discoverCharacteristics([PhoneSignerBluetooth.toPhone, PhoneSignerBluetooth.toComputer], for: service)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        guard let current = connection, current.peripheral === peripheral else { return }
+        guard let current = connection, current.peripheral === peripheral, current.service === service else { return }
         let characteristics = service.characteristics ?? []
-        guard let toPhone = characteristics.first(where: { $0.uuid == PhoneSignerBluetooth.toPhone }),
+        guard error == nil, let toPhone = characteristics.first(where: { $0.uuid == PhoneSignerBluetooth.toPhone }),
               let toComputer = characteristics.first(where: { $0.uuid == PhoneSignerBluetooth.toComputer }) else {
             return drop(current)
         }
         current.toPhone = toPhone
+        current.toComputer = toComputer
         peripheral.setNotifyValue(true, for: toComputer)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
-        guard let current = connection, current.peripheral === peripheral, current.link == nil else { return }
+        guard let current = connection, current.peripheral === peripheral, current.toComputer === characteristic,
+              current.link == nil else { return }
         guard error == nil, characteristic.isNotifying else { return drop(current) }
         let link = BluetoothRecordLink(write: { [weak self, weak current] framed in
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
@@ -144,7 +160,7 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard let current = connection, current.peripheral === peripheral,
-              characteristic.uuid == PhoneSignerBluetooth.toComputer, let value = characteristic.value else { return }
+              current.toComputer === characteristic, let value = characteristic.value else { return }
         current.link?.received(value)
     }
 
@@ -152,9 +168,12 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
     /// service. While still setting up, this Mac was looking at what it remembered from last time:
     /// read the services again instead of starting over.
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
-        guard let current = connection, current.peripheral === peripheral else { return }
+        guard let current = connection, current.peripheral === peripheral,
+              invalidatedServices.contains(where: { $0.uuid == PhoneSignerBluetooth.service }) else { return }
         if current.link == nil {
+            current.service = nil
             current.toPhone = nil
+            current.toComputer = nil
             peripheral.discoverServices([PhoneSignerBluetooth.service])
         } else {
             drop(current)
@@ -176,7 +195,7 @@ final class PhoneSignerCentral: NSObject, CBCentralManagerDelegate, CBPeripheral
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard let current = connection, current.peripheral === peripheral else { return }
+        guard let current = connection, current.peripheral === peripheral, current.toPhone === characteristic else { return }
         current.writing = false
         if error != nil { return drop(current) }
         pump(current)
@@ -208,6 +227,7 @@ final class PhoneSignerScanner: PhoneSignerScanning, @unchecked Sendable {
 
     func start() { central.start() }
     func stop() { central.stop() }
+    func resetDiscoveryBackoff() { central.resetDiscoveryBackoff() }
     func ignore(_ phone: String, for seconds: TimeInterval) {
         guard let id = UUID(uuidString: phone) else { return }
         central.ignore(id, for: seconds)

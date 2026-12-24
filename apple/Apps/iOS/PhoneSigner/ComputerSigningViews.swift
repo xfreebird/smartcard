@@ -56,8 +56,15 @@ struct ComputerSigningScreen: View {
             return Status(symbol: "laptopcomputer.and.iphone", tint: Theme.brand,
                           title: L10n.text(.computer_intro_title), detail: L10n.text(.computer_intro_body))
         }
+        if signer.advertisingFailed {
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_pair_failed), detail: L10n.text(.phone_bluetooth_advertising_failed))
+        }
         switch signer.availability {
-        case .poweredOff, .unsupported:
+        case .unsupported:
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_pair_failed), detail: L10n.text(.phone_bluetooth_unsupported))
+        case .poweredOff:
             return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
                           title: L10n.text(.phone_bluetooth_off), detail: L10n.text(.computer_bluetooth_hint))
         case .unauthorized:
@@ -228,8 +235,10 @@ struct ComputerPairingSheet: View {
 
     /// While waiting, a Bluetooth problem is the one thing the owner can fix here.
     private func waitingDetail(_ name: String) -> String {
+        if signer.advertisingFailed { return L10n.text(.phone_bluetooth_advertising_failed) }
         switch signer.availability {
-        case .poweredOff, .unsupported: return L10n.text(.phone_bluetooth_off) + ". " + L10n.text(.computer_bluetooth_hint)
+        case .unsupported: return L10n.text(.phone_bluetooth_unsupported)
+        case .poweredOff: return L10n.text(.phone_bluetooth_off) + ". " + L10n.text(.computer_bluetooth_hint)
         case .unauthorized: return L10n.text(.phone_bluetooth_denied) + ". " + L10n.text(.computer_bluetooth_denied_hint)
         default: return L10n.text(.computer_pair_waiting_body, name)
         }

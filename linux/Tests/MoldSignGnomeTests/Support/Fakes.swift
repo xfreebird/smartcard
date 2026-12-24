@@ -420,6 +420,7 @@ final class FakePhoneCentral: PhoneSignerScanning {
         scanning = false
     }
 
+    func resetDiscoveryBackoff() { ignored.removeAll() }
     func ignore(_ phone: String, for seconds: TimeInterval) { ignored[phone] = seconds }
 }
 

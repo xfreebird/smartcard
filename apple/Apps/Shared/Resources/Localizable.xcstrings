@@ -15401,6 +15401,50 @@
         }
       }
     },
+    "phone_bluetooth_unsupported": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth nu este disponibil pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth isn’t available on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом устройстве Bluetooth недоступен."
+          }
+        }
+      }
+    },
+    "phone_bluetooth_advertising_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun nu a putut face dispozitivul vizibil prin Bluetooth. Anulează și încearcă să te conectezi din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "eSemnBun couldn’t make this device discoverable over Bluetooth. Cancel and try connecting again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложению eSemnBun не удалось сделать устройство видимым по Bluetooth. Отмените подключение и повторите попытку."
+          }
+        }
+      }
+    },
     "phone_bluetooth_off": {
       "localizations": {
         "ro": {

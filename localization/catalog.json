@@ -19745,6 +19745,24 @@
     },
     {
       "platform": "apple",
+      "key": "phone_bluetooth_unsupported",
+      "translations": {
+        "ro": "Bluetooth nu este disponibil pe acest dispozitiv.",
+        "en": "Bluetooth isn’t available on this device.",
+        "ru": "На этом устройстве Bluetooth недоступен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "phone_bluetooth_advertising_failed",
+      "translations": {
+        "ro": "eSemnBun nu a putut face dispozitivul vizibil prin Bluetooth. Anulează și încearcă să te conectezi din nou.",
+        "en": "eSemnBun couldn’t make this device discoverable over Bluetooth. Cancel and try connecting again.",
+        "ru": "Приложению eSemnBun не удалось сделать устройство видимым по Bluetooth. Отмените подключение и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "phone_bluetooth_off",
       "translations": {
         "ro": "Pornește Bluetooth",
