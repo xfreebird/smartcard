@@ -449,6 +449,7 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 Read [GitHub Actions and publishing operations](docs/14-github-actions.md) for the supported flow matrix, recovery cases and credential inventory before dispatching or changing publishing automation. Use the [CI automation skill](.agents/skills/esemnbun-ci-automation/SKILL.md) for workflow changes and the release skill for actual delivery.
 
 - Validation CI uses changed-platform selection, read-only permissions and no signing/Store secrets; docs-only changes skip native builds. `CI result` is the stable aggregate. Unknown history/paths and manual dispatch select full CI.
+- Sonar coverage builds a platform only when its files changed: each report is kept in the Actions cache under a name made from its files (`scripts/ci/sonar_reports.py`, docs/14 "SonarQube Cloud coverage"). A website change measures the website report alone; a documentation change measures nothing.
 - Both Android editions support the in-app browser and eID login. Huawei AppGallery requires the separately marked APK
   (`-PappGallery=true`, artifact `esemnbun-android-appgallery`). Check it with `scripts/android_edition.py --expect appgallery`
   as described in `android/README.md`. Never upload the standard APK there.

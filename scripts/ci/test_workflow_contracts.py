@@ -109,7 +109,7 @@ class WorkflowContracts(unittest.TestCase):
 
     def test_android_jobs_take_robolectric_from_the_cache_before_gradle(self):
         # Maven Central rate-limits the 151 MB framework jar from CI addresses; Gradle must find it cached.
-        for name, job in [('ci.yml', '\n  android:\n'), ('sonar-coverage.yml', '\n  android-web:\n')]:
+        for name, job in [('ci.yml', '\n  android:\n'), ('sonar-coverage.yml', '\n  android:\n')]:
             text = (ROOT/'.github/workflows'/name).read_text().split(job, 1)[1]
             order = [text.index(step) for step in ['robolectric-cache.sh outputs', 'ROBOLECTRIC_LOCAL_REPOSITORY=',
                                                    'actions/cache/restore@', 'robolectric-cache.sh seed',
@@ -127,7 +127,7 @@ class WorkflowContracts(unittest.TestCase):
     def test_android_jobs_read_maven_central_through_the_mirror_with_a_gradle_cache(self):
         # Maven Central answers CI's shared addresses with HTTP 429; every Android job uses the mirror and the cache.
         mirror = 'MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2'
-        for name, job in [('ci.yml', 'android'), ('sonar-coverage.yml', 'android-web'),
+        for name, job in [('ci.yml', 'android'), ('sonar-coverage.yml', 'android'),
                           ('android-runtime.yml', 'x86-64')]:
             body = (ROOT/'.github/workflows'/name).read_text().split(f'\n  {job}:\n', 1)[1]
             body = re.split(r'\n  [a-z][a-z0-9-]*:\n', body, maxsplit=1)[0]

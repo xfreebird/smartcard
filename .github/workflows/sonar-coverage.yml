@@ -15,11 +15,23 @@ concurrency:
 
 jobs:
   select:
+    name: Select the reports to measure
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     outputs:
-      collect: ${{ steps.mode.outputs.collect }}
-      scan: ${{ steps.mode.outputs.scan }}
+      collect: ${{ steps.plan.outputs.collect }}
+      scan: ${{ steps.plan.outputs.scan }}
+      measured: ${{ steps.plan.outputs.measured }}
+      swift: ${{ steps.plan.outputs.swift }}
+      android: ${{ steps.plan.outputs.android }}
+      website: ${{ steps.plan.outputs.website }}
+      linux: ${{ steps.plan.outputs.linux }}
+      windows: ${{ steps.plan.outputs.windows }}
+      swift-key: ${{ steps.reports.outputs.swift_key }}
+      android-key: ${{ steps.reports.outputs.android_key }}
+      website-key: ${{ steps.reports.outputs.website_key }}
+      linux-key: ${{ steps.reports.outputs.linux_key }}
+      windows-key: ${{ steps.reports.outputs.windows_key }}
     steps:
       - id: mode
         env:
@@ -35,10 +47,98 @@ jobs:
             collect=true
           fi
           printf 'collect=%s\nscan=%s\n' "$collect" "$scan" >> "$GITHUB_OUTPUT"
+      # A report measured from one set of files is the report for the same files in any later run. Each report is
+      # kept in the Actions cache under a name made from its files (scripts/ci/sonar_reports.py), and a platform is
+      # built and measured again only when that name is new: a website or documentation change builds no platform.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.mode.outputs.collect == 'true'
+        with: { fetch-depth: 2, persist-credentials: false }
+      - name: Name each report after the files it is measured from
+        id: reports
+        if: steps.mode.outputs.collect == 'true'
+        env:
+          # The first parent of a pull request's merge commit is its target.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: python3 scripts/ci/sonar_reports.py --base "$BASE"
+      - name: Look for the Swift and Apple reports of these files
+        id: swift
+        if: steps.mode.outputs.collect == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-swift
+          key: ${{ steps.reports.outputs.swift_key }}
+          lookup-only: true
+      - name: Look for the Android reports of these files
+        id: android
+        if: steps.mode.outputs.collect == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-android
+          key: ${{ steps.reports.outputs.android_key }}
+          lookup-only: true
+      - name: Look for the website report of these files
+        id: website
+        if: steps.mode.outputs.collect == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-website
+          key: ${{ steps.reports.outputs.website_key }}
+          lookup-only: true
+      - name: Look for the Linux report of these files
+        id: linux
+        if: steps.mode.outputs.collect == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-linux
+          key: ${{ steps.reports.outputs.linux_key }}
+          lookup-only: true
+      - name: Look for the Windows report of these files
+        id: windows
+        if: steps.mode.outputs.collect == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-windows
+          key: ${{ steps.reports.outputs.windows_key }}
+          lookup-only: true
+      - name: Measure only the reports whose files changed
+        id: plan
+        env:
+          COLLECT: ${{ steps.mode.outputs.collect }}
+          SCAN: ${{ steps.mode.outputs.scan }}
+          CHANGED: ${{ steps.reports.outputs.changed }}
+          # The reports already kept for these files.
+          FOUND: >-
+            swift=${{ steps.swift.outputs.cache-hit }}
+            android=${{ steps.android.outputs.cache-hit }}
+            website=${{ steps.website.outputs.cache-hit }}
+            linux=${{ steps.linux.outputs.cache-hit }}
+            windows=${{ steps.windows.outputs.cache-hit }}
+        run: |
+          collect=${COLLECT:-false}
+          scan=${SCAN:-false}
+          # A pull request that changes nothing the scanner reads has nothing to analyze.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CHANGED" == false ]]; then
+            collect=false
+            scan=false
+          fi
+          measured=false
+          printf '## Coverage reports\n\n' >> "$GITHUB_STEP_SUMMARY"
+          for report in swift android website linux windows; do
+            measure=false
+            # A manual run measures every report again.
+            if [[ "$collect" == true && ( "$GITHUB_EVENT_NAME" == workflow_dispatch || " $FOUND " != *" $report=true "* ) ]]; then
+              measure=true
+              measured=true
+            fi
+            printf '%s=%s\n' "$report" "$measure" >> "$GITHUB_OUTPUT"
+            if [[ "$collect" != true ]]; then state='not needed'; elif [[ "$measure" == true ]]; then state=measure; else state='reuse'; fi
+            printf -- '- %s: %s\n' "$report" "$state" >> "$GITHUB_STEP_SUMMARY"
+          done
+          printf 'collect=%s\nscan=%s\nmeasured=%s\n' "$collect" "$scan" "$measured" >> "$GITHUB_OUTPUT"
 
   swift:
     needs: select
-    if: needs.select.outputs.collect == 'true'
+    if: needs.select.outputs.swift == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
     env:
@@ -66,9 +166,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  android-web:
+  android:
     needs: select
-    if: needs.select.outputs.collect == 'true'
+    if: needs.select.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -125,6 +225,21 @@ jobs:
           for report in "$RUNNER_TEMP/coverage/"android-*.xml; do
             grep -Eq 'ci="[1-9][0-9]*"' "$report"
           done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sonar-android
+          path: ${{ runner.temp }}/coverage/
+          if-no-files-found: error
+          retention-days: 7
+
+  website:
+    needs: select
+    if: needs.select.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -135,6 +250,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Measure website module coverage
         run: |
+          mkdir -p "$RUNNER_TEMP/coverage"
           node --test --experimental-test-coverage --test-coverage-include='website/src/**' \
             --test-reporter=spec --test-reporter=lcov \
             --test-reporter-destination=stdout --test-reporter-destination="$RUNNER_TEMP/coverage/website.lcov" \
@@ -142,14 +258,14 @@ jobs:
           grep -q '^SF:website/src/' "$RUNNER_TEMP/coverage/website.lcov"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sonar-android-web
-          path: ${{ runner.temp }}/coverage/
+          name: sonar-website
+          path: ${{ runner.temp }}/coverage/website.lcov
           if-no-files-found: error
           retention-days: 7
 
   linux:
     needs: select
-    if: needs.select.outputs.collect == 'true'
+    if: needs.select.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     container:
@@ -179,7 +295,7 @@ jobs:
 
   windows:
     needs: select
-    if: needs.select.outputs.collect == 'true'
+    if: needs.select.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -210,9 +326,73 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  reports:
+    name: Keep the measured reports
+    needs: [select, swift, android, website, linux, windows]
+    # A skipped job is a report this run reuses. A failed or cancelled one leaves nothing to keep.
+    if: ${{ !cancelled() && needs.select.outputs.measured == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    # Kept and taken on the same system: a cache written on macOS, Windows or in a container is not always found on Linux.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sonar-*
+          path: sonar-reports
+      - name: Check that every measured report arrived
+        env:
+          SWIFT: ${{ needs.select.outputs.swift }}
+          ANDROID: ${{ needs.select.outputs.android }}
+          WEBSITE: ${{ needs.select.outputs.website }}
+          LINUX: ${{ needs.select.outputs.linux }}
+          WINDOWS: ${{ needs.select.outputs.windows }}
+        run: |
+          arrived() {
+            local report=$1 file
+            for file in "${@:2}"; do
+              test -s "sonar-reports/sonar-$report/$file" || { echo "::error::The $report report has no $file."; exit 1; }
+            done
+          }
+          [[ "$SWIFT" != true ]] || arrived swift apple.xml core.xml
+          [[ "$ANDROID" != true ]] || arrived android android-core.xml android-transport.xml android-app.xml
+          [[ "$WEBSITE" != true ]] || arrived website website.lcov
+          [[ "$LINUX" != true ]] || arrived linux linux.xml
+          [[ "$WINDOWS" != true ]] || arrived windows windows.xml windows-source-root.txt
+      - name: Keep the Swift and Apple reports
+        if: needs.select.outputs.swift == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-swift
+          key: ${{ needs.select.outputs.swift-key }}
+      - name: Keep the Android reports
+        if: needs.select.outputs.android == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-android
+          key: ${{ needs.select.outputs.android-key }}
+      - name: Keep the website report
+        if: needs.select.outputs.website == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-website
+          key: ${{ needs.select.outputs.website-key }}
+      - name: Keep the Linux report
+        if: needs.select.outputs.linux == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-linux
+          key: ${{ needs.select.outputs.linux-key }}
+      - name: Keep the Windows report
+        if: needs.select.outputs.windows == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-windows
+          key: ${{ needs.select.outputs.windows-key }}
+
   analyze:
-    needs: [select, swift, android-web, linux, windows]
-    if: needs.select.outputs.scan == 'true'
+    needs: [select, swift, android, website, linux, windows, reports]
+    # A skipped job is a report this run reuses. A failed or cancelled one leaves the reports incomplete.
+    if: ${{ !cancelled() && needs.select.outputs.scan == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     # The Swift analyzer requires Linux or macOS. Windows still generates its own coverage.
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -221,11 +401,41 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: windows/global.json }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Take the Swift and Apple reports
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          pattern: sonar-*
-          path: ${{ runner.temp }}/coverage
-          merge-multiple: true
+          path: sonar-reports/sonar-swift
+          key: ${{ needs.select.outputs.swift-key }}
+          fail-on-cache-miss: true
+      - name: Take the Android reports
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-android
+          key: ${{ needs.select.outputs.android-key }}
+          fail-on-cache-miss: true
+      - name: Take the website report
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-website
+          key: ${{ needs.select.outputs.website-key }}
+          fail-on-cache-miss: true
+      - name: Take the Linux report
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-linux
+          key: ${{ needs.select.outputs.linux-key }}
+          fail-on-cache-miss: true
+      - name: Take the Windows report
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sonar-reports/sonar-windows
+          key: ${{ needs.select.outputs.windows-key }}
+          fail-on-cache-miss: true
+      - name: Gather the reports outside the analyzed checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/coverage"
+          mv sonar-reports/*/* "$RUNNER_TEMP/coverage/"
+          rm -r sonar-reports
       - name: Match Windows coverage to this checkout
         run: |
           reports="$RUNNER_TEMP/coverage"
