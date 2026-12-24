@@ -28,7 +28,7 @@ if [[ "$FAIL_FIRST" == 1 && "$name" == VerificationJourneyUITests ]]; then exit 
             checks.mkdir(parents=True)
             # The runner pipes each suite's xcresulttool summary into the checker with the expected count.
             (checks / 'check-xctest-result.py').write_text(
-                'import sys\nassert sys.argv[1] in ("1", "2", "3", "4", "5", "6", "7")\n'
+                'import sys\nassert sys.argv[1] in ("1", "2", "3", "4", "5", "6", "8", "18")\n'
                 'assert sys.stdin.read().startswith("summary ")\n')
             binaries = root / 'bin'
             binaries.mkdir()
@@ -51,7 +51,7 @@ if [[ "$FAIL_FIRST" == 1 && "$name" == VerificationJourneyUITests ]]; then exit 
                                     capture_output=True, text=True)
             self.assertEqual(calls.read_text().splitlines(),
                              ['VerificationJourneyUITests', 'MockWorkflowUITests'] +
-                             (['CardCarouselUITests', 'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests', 'SettingsNavigationUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'] if platform == 'ios' else ['MacFloatingActionUITests', 'MacBrowserUITests']))
+                             (['CardCarouselUITests', 'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests', 'SettingsNavigationUITests', 'MobileIdentityUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'] if platform == 'ios' else ['MacFloatingActionUITests', 'MacBrowserUITests']))
             if platform == 'ios':
                 self.assertEqual(installs.read_text().splitlines(), ['simctl install mac /unused/app'])
             else:

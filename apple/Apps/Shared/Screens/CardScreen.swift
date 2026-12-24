@@ -71,7 +71,6 @@ struct CardScreen: View {
             #endif
         }
         #if os(iOS)
-        .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         .sheet(item: $presentedSetting) { destination in
             let source: MobileIdentitySource = model.signingMethod == .nfc ? .nfc
                 : model.selectedCard.map(MobileIdentitySource.reader) ?? .settings

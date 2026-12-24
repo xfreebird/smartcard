@@ -6,11 +6,26 @@ namespace MoldSign.Desktop.Identity;
 
 /// <summary>
 /// The made-up details behind the demo's fictional cards, with a drawn portrait. Nothing is read, unlocked or stored:
-/// the document exists only while the demo shows it. Its numbers cannot belong to anyone (IDNP 0…, document E0000000n).
+/// the document exists only while the demo shows it. Its sample IDNP starts with 0.
 /// </summary>
 public static class DemoIdentity
 {
-    private const string ExpiryDate = "350101";
+    private const string ExpiryDate = "350513";
+
+    /// <summary>Shared by the reader, phone preview and simulated signing results. No real DER or vault account.</summary>
+    public static CertificateSummary Certificate(string? reader = null)
+    {
+        var second = reader?.EndsWith('2') == true;
+        return new CertificateSummary
+        {
+            CommonName = second ? "RUSU ANA" : "POPESCU ION",
+            Surname = second ? "RUSU" : "POPESCU", GivenName = second ? "ANA" : "ION",
+            Subject = "CN=Fictional demonstration card", Issuer = "CN=Demo CA", IssuerName = "DEMO CA",
+            NotBefore = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            NotAfter = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            SerialNumber = second ? "02" : "01", Sha1 = new string(second ? '2' : '1', 40), Der = [],
+        };
+    }
 
     /// <summary>The fictional document's last day (YYMMDD); null for any other certificate.</summary>
     public static string? ExpiryOf(CertificateSummary certificate) => Person(certificate) is null ? null : ExpiryDate;
@@ -25,8 +40,9 @@ public static class DemoIdentity
     public static IdentityDocument? Document(CertificateSummary certificate, byte[] portrait)
     {
         if (Person(certificate) is not { } person) return null;
-        var (sex, birth, place) = person == 1 ? ("M", "19900614", "CHIȘINĂU") : ("F", "19870322", "BĂLȚI");
-        string[] fields = [$"E0000000{person}", certificate.Surname ?? "", certificate.GivenName ?? "", "MDA", "MDA", sex, birth[2..], ExpiryDate,
+        var (sex, place) = person == 1 ? ("M", "CHIȘINĂU") : ("F", "BĂLȚI");
+        const string birth = "19900915";
+        string[] fields = [$"EA00000{person}", certificate.Surname ?? "", certificate.GivenName ?? "", "MDA", "MDA", sex, birth[2..], ExpiryDate,
             place, "", $"000000000000{person}", certificate.CommonName, birth];
         // The layout of a saved copy, made for a certificate of one byte: the demo cards have none.
         byte[] binding = [(byte)person];

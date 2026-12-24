@@ -107,7 +107,6 @@ struct SignScreen: View {
             #endif
         }
         #if os(iOS)
-        .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         // Keep the workspace height stable on short and landscape displays.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(model.signItems.isEmpty ? .hidden : .visible, for: .navigationBar)
@@ -349,7 +348,6 @@ struct SignScreen: View {
                         .padding(12)
                         .background(.background, in: RoundedRectangle(cornerRadius: 12))
                 }
-                if model.demoNotices.simulatedResults { Text(L10n.text(.demo_output_notice)).font(.caption).foregroundStyle(.secondary) }
                 Text(L10n.text(.results_hint)).font(.footnote).foregroundStyle(.secondary)
                 Button(action: onOpenDocuments) {
                     Label(L10n.text(.results_documents), systemImage: "folder")
@@ -374,7 +372,6 @@ struct SignScreen: View {
             .background(Color.green.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.green.opacity(0.18)))
             #else
-            if model.demoNotices.simulatedResults { Text(L10n.text(.demo_output_notice)).font(.callout).foregroundStyle(.secondary) }
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed)).font(.headline)
                 ForEach(model.lastSigned, id: \.self) { url in SignedRow(url: url) }

@@ -34,16 +34,16 @@ if switch().get('checked')=='true':
  tap(switch());settings()
 assert switch().get('checked')=='false'
 snap('01-settings-off');tap(switch());text('Enable demo mode');snap('02-disclaimer-confirmation')
-tap(text('Enable demo mode'));text('DEMO MODE — fictional data. Signatures are not valid.')
-text('DEMO-contract.pdf');snap('03-demo-banner-samples')
-shell('am','force-stop','md.esemnbun.app');launch();text('DEMO MODE — fictional data. Signatures are not valid.');snap('04-cold-launch-persisted')
+text('DEMO MODE — fictional data. Signatures are not valid.');tap(text('Enable demo mode'))
+text('contract.pdf');snap('03-demo-samples')
+shell('am','force-stop','md.esemnbun.app');launch();text('contract.pdf');snap('04-cold-launch-persisted')
 # Compose's floating action is visibly rendered but omitted by this emulator's UIAutomator tree.
 # Use a native touch at the action's verified location in the 1080x2400 phone captures above.
 size=shell('wm','size').decode()
 assert '1080x2400' in size, 'Use the standard 1080x2400 mock phone profile.'
 shell('input','tap','800','2015')
 text('Choose documents');snap('05-preview-complete')
-tap(text('Activity'));text('DEMO-contract-NOT-SIGNED.pdf');text('DEMO-request-NOT-SIGNED.pdf');snap('06-demo-output-activity')
+tap(wait(lambda n:n.get('content-desc')=='Documents'));text('DEMO-contract-NOT-SIGNED.pdf');text('DEMO-request-NOT-SIGNED.pdf');snap('06-demo-output-activity')
 tap(wait(lambda n:n.get('content-desc')=='More actions'));tap(text('Share'));time.sleep(.7);snap('07-native-share')
 shell('input','keyevent','4');time.sleep(.5)
 settings();assert switch().get('checked')=='true';tap(switch());text('Connect the reader');snap('08-demo-disabled')

@@ -17,7 +17,7 @@ public class DemoSessionTests
         Assert.Contains("DEMO-NOT-SIGNED", output);
         Assert.NotEqual(input, output);
         Assert.Equal(before, File.ReadAllBytes(input));
-        Assert.Equal("ISTRATI ELENA", signed.Certificate.CommonName);
+        Assert.Equal("RUSU ANA", signed.Certificate.CommonName);
         Assert.Equal("DEMO", signed.Format);
         Assert.Empty(Validator.ValidatePdf(File.ReadAllBytes(output))); // no real PDF signature
         var report = Assert.Single(demo.Verify(output));

@@ -5105,24 +5105,46 @@
         }
       }
     },
-    "demo_banner": {
+    "demo_browser_title": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mod demonstrativ — date fictive"
+            "value": "Browser indisponibil"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo mode — fictional data"
+            "value": "Browser unavailable"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Демонстрационный режим — вымышленные данные"
+            "value": "Браузер недоступен"
+          }
+        }
+      }
+    },
+    "demo_browser_description": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dezactivează modul demonstrativ în Setări pentru a accesa site-uri."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off demo mode in Settings to visit websites."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключите демонстрационный режим в настройках, чтобы открывать сайты."
           }
         }
       }
@@ -5154,19 +5176,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnarea demonstrativă s-a încheiat"
+            "value": "Exemplu creat"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demo signing completed"
+            "value": "Sample created"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Демонстрационное подписание завершено"
+            "value": "Образец создан"
           }
         }
       }

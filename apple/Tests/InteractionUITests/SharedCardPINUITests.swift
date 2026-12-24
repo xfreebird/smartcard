@@ -21,7 +21,7 @@ final class SharedCardPINUITests: XCTestCase {
         app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         let picker = app.buttons["signing.nfc.card"]
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
-        XCTAssertTrue(picker.label.contains("Mîndru Ștefan"))
+        XCTAssertTrue(picker.label.contains("Rusu Ana"))
         picker.tapWhenReady()
         let first = "14" + String(repeating: "0", count: 38)
         let second = "75" + String(repeating: "0", count: 38)
@@ -43,7 +43,7 @@ final class SharedCardPINUITests: XCTestCase {
         app.buttons["card.pin.delete"].tapWhenReady()
         app.alerts.firstMatch.buttons["Forget card"].tapWhenReady()
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
-        XCTAssertTrue(picker.label.contains("Mîndru Ștefan"))
+        XCTAssertTrue(picker.label.contains("Rusu Ana"))
     }
 
     func testAnotherNFCCardDoesNotBorrowConnectedCardsPIN() {

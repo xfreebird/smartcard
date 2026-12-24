@@ -149,7 +149,13 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     val captureDialog = if (DemoMode.screenshotCapture(captureIntent)) captureIntent?.getStringExtra("capture_dialog") else null
     md.moldsign.app.ui.features.GovernmentDisclosure(forceVisible = captureDialog == "disclosure")
     var confirmDemoEnable by remember { mutableStateOf(false) }
-    var settingsPage by rememberSaveable { mutableStateOf(if (captureDialog == "about") "about" else "settings") }
+    var settingsPage by rememberSaveable {
+        mutableStateOf(when (captureDialog) {
+            "about" -> "about"
+            "saved-cards" -> "pins"
+            else -> "settings"
+        })
+    }
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val navigationReady = backStack != null
@@ -275,7 +281,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 // Saved cards supplies its own title. Reserve the system bar above
-                // the whole destination, including the optional demo banner.
+                // the whole destination.
                 val savedCards = dest == Dest.Settings && settingsPage == "pins"
                 // A short Sign window needs room for the card above the fixed document action.
                 val omitTitle = savedCards || (dest == Dest.Sign && shortLandscape)
@@ -303,11 +309,6 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                     },
                     scrollBehavior = scrollBehavior,
                 )
-                if (vm.demoMode && !DemoMode.screenshotCapture(context.hostActivity()?.intent)) Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text(stringResource(R.string.demo_mode_disclaimer),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.labelLarge)
-                }
                 }
             },
             bottomBar = {

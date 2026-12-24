@@ -36,7 +36,7 @@ class DemoScenarioScreensTest : AppUiTest() {
             awaitTag("sign.identity")
             clickTag("sign.identity")
             awaitTag("demo.identity")
-            awaitText("T00000001")
+            awaitText("EA000001")
             assertTrue(showsDescription(string(R.string.eidui_photo_filename)))
             assertFalse(shows(string(R.string.demo_banner)))
             assertFalse(shows(string(R.string.eidui_export)))
@@ -49,7 +49,7 @@ class DemoScenarioScreensTest : AppUiTest() {
             clickTag("sign.reader")
             awaitTag("reader.cards")
             clickTag("sign.identity")
-            awaitText("T00000001")
+            awaitText("EA000001")
             clickTag("demo.identity.close")
 
             navigate("settings")
@@ -59,9 +59,9 @@ class DemoScenarioScreensTest : AppUiTest() {
                 val tag = "saved_card_${card.sha1Hex}"
                 awaitTag(tag)
                 clickTag(tag)
-                awaitText("T0000000${index + 1}")
-                awaitText(if (index == 0) "15 03 1990" else "23 10 1985")
-                awaitText(if (index == 0) "15 03 2035" else "23 10 2036")
+                awaitText("EA00000${index + 1}")
+                awaitText(if (index == 0) "15 09 1990" else "23 10 1985")
+                awaitText(if (index == 0) "13 05 2035" else "23 10 2036")
                 assertTrue(showsDescription(string(R.string.eidui_photo_filename)))
                 assertFalse(shows(string(R.string.eidui_pin_set)))
                 assertFalse(shows(string(R.string.eidui_export)))
@@ -70,6 +70,20 @@ class DemoScenarioScreensTest : AppUiTest() {
             }
             assertNull(app.container.consentBroker.pending.value)
             assertNull(app.container.nfc.detailPhase.value)
+        }
+    }
+
+    @Test fun demoNfcReadWithoutAReaderShowsOnlyFictionalData() {
+        launch("noreader", "sign").use {
+            clickTag("sign.method")
+            clickTag("sign.nfc")
+            awaitTag("sign.readCard")
+            clickTag("sign.readCard")
+            awaitText("EA000001")
+            assertFalse(showsTag("identity.save"))
+            assertFalse(shows(string(R.string.eidui_export)))
+            assertNull(app.container.nfc.detailPhase.value)
+            clickTag("demo.identity.close")
         }
     }
 

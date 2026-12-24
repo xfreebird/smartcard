@@ -46,7 +46,7 @@ internal sealed partial class PrintedCardGuide : Canvas
         }, 0.07 * w, 0.26 * h);
         foreach (var (x, y, width) in new[] { (0.36, 0.26, 0.32), (0.36, 0.38, 0.25), (0.36, 0.52, 0.055), (0.48, 0.52, 0.11) })
             Add(new Rectangle { Width = width * w, Height = 5, RadiusX = 2.5, RadiusY = 2.5, Fill = Brush(s_ink, 66) }, x * w, y * h);
-        foreach (var (index, example, x, y) in new[] { (0, "E12345678", 0.35, 0.60), (1, "14 06 1990", 0.64, 0.42), (2, "25 11 2035", 0.35, 0.79) })
+        foreach (var (index, example, x, y) in new[] { (0, "EA000001", 0.35, 0.60), (1, "15 09 1990", 0.64, 0.42), (2, "13 05 2035", 0.35, 0.79) })
         {
             var marker = new Border
             {

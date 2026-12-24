@@ -43,7 +43,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
                     check(app.container.activity.signedDocuments.value.size == count) { "Hiding results removed saved documents" }
                 }
                 if (scenario != "success") {
-                    ui.await("failed input retained") { ui.text("DEMO-contract.pdf") != null }
+                    ui.await("failed input retained") { ui.text("contract.pdf") != null }
                 }
                 check(signer.calls.get() == calls) { "Fatal failure retried" }
             }

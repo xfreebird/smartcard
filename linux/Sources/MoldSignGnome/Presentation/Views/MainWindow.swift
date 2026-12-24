@@ -259,9 +259,7 @@ final class MainWindow {
         var title: String?
         var buttonLabel: String?
         bannerAction = nil
-        if controller.isDemo {
-            if !DemoMode.screenshotCapture { title = L10n.text(.ui_demo_data_no_real_card_pin_or_signatures) }
-        } else if controller.settings.bridgeEnabled, controller.bridgeState == .portBusy {
+        if controller.settings.bridgeEnabled, controller.bridgeState == .portBusy {
             title = localized(.linux_bridge_ports_banner, String(MoldSignServer.defaultHTTPPort), String(MoldSignServer.defaultHTTPSPort))
             buttonLabel = L10n.text(.linux_vendor_resolve)
             bannerAction = { [weak self] in self?.resolveBridgeConflict() }

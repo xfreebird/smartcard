@@ -44,11 +44,13 @@ struct DemoScenarioState {
         case .activity:
             activity = [
                 ActivityItem(kind: .signed, title: files.result.lastPathComponent,
-                    subtitle: L10n.text(.ui_demo_result_document_is_unsigned), ok: true, date: now.addingTimeInterval(-120), filePath: files.result.path),
+                    subtitle: DemoMode.screenshotCapture ? "PAdES-B-T" : L10n.text(.ui_demo_result_document_is_unsigned),
+                    ok: true, date: now.addingTimeInterval(-120), filePath: files.result.path),
                 ActivityItem(kind: .verified, title: files.input.lastPathComponent,
                     subtitle: L10n.text(.ui_valid_signature), ok: true, date: now.addingTimeInterval(-300), filePath: files.input.path),
-                ActivityItem(kind: .bridge, title: "msign.gov.md · DEMO",
-                    subtitle: L10n.text(.ui_demo_request_cancelled), ok: false, date: now.addingTimeInterval(-600)),
+                ActivityItem(kind: .bridge, title: DemoMode.screenshotCapture ? "msign.gov.md" : "msign.gov.md · DEMO",
+                    subtitle: L10n.text(DemoMode.screenshotCapture ? .ui_the_card_does_not_respond : .ui_demo_request_cancelled),
+                    ok: false, date: now.addingTimeInterval(-600)),
             ]
             signedDocuments = activity.filter(\.isSignedDocument)
         case .settings, .documents: break

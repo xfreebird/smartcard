@@ -4,7 +4,7 @@ import XCTest
 import MoldSignKit
 @testable import MoldSignGnome
 
-/// Demo-only copy (demo data banner, simulated results, fictional-card notices) belongs to the isolated preview
+/// Demo-only copy (simulated results, fictional-card notices) belongs to the isolated preview
 /// window. The real app's signing, results, documents, preferences, card dialogs and Background portal status
 /// never show it, in any language.
 final class DemoLeakTests: GnomeTestCase {
@@ -74,7 +74,7 @@ final class DemoLeakTests: GnomeTestCase {
         }
     }
 
-    func testThePreviewWindowIsClearlyLabelledAndKeepsTheRealStatus() throws {
+    func testDemoModeIsExplainedInPreferencesWithoutAPersistentBanner() throws {
         try GTKTest.require()
         L10n.language = "en"
         let controller = AppController(vault: FakeVault(), monitor: FakeMonitor(), settingsStore: TestSettings(), bridge: FakeBridge(),
@@ -87,8 +87,8 @@ final class DemoLeakTests: GnomeTestCase {
         GTKTest.pump(until: { controller.cards.count == 2 && controller.certificate != nil }, timeout: 3)
         GTKTest.pump()
         let banner = GTKTest.widgets(main.window.widget, ofType: adw_banner_get_type()).first!
-        XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 1)
-        XCTAssertEqual(String(cString: adw_banner_get_title(banner.opaque)), L10n.text(.ui_demo_data_no_real_card_pin_or_signatures))
+        XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 0)
+        XCTAssertEqual(String(cString: adw_banner_get_title(banner.opaque)), "")
         main.show(page: "settings")
         GTKTest.pump(0.2)
         let preferences = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)

@@ -13,8 +13,8 @@ public sealed class DemoSession : IDocumentSigner, IDocumentVerifier, IDisposabl
     {
         DirectoryPath = Path.Combine(Path.GetTempPath(), "eSemnBun-Demo-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DirectoryPath);
-        var pdf = Path.Combine(DirectoryPath, "demo-contract.pdf");
-        var text = Path.Combine(DirectoryPath, "demo-note.txt");
+        var pdf = Path.Combine(DirectoryPath, "contract.pdf");
+        var text = Path.Combine(DirectoryPath, "note.txt");
         File.WriteAllBytes(pdf, SamplePdf());
         File.WriteAllText(text, "DEMO ONLY. Fictional sample; no real document or digital signature.");
         _owned.Add(pdf); _owned.Add(text);
@@ -35,7 +35,7 @@ public sealed class DemoSession : IDocumentSigner, IDocumentVerifier, IDisposabl
         if (extension == ".pdf") File.WriteAllBytes(output, SamplePdf());
         else File.WriteAllText(output, "<Demonstration simulated=\"true\" legallyValid=\"false\">DEMO ONLY - NOT A DIGITAL SIGNATURE</Demonstration>");
         _owned.Add(output);
-        return new SignResult([output], DemoCertificate(reader), "DEMO");
+        return new SignResult([output], Identity.DemoIdentity.Certificate(reader), "DEMO");
     }
     public IReadOnlyList<VerificationReport> Verify(string file, IReadOnlyList<string>? detachedDocs = null)
     {
@@ -72,17 +72,6 @@ public sealed class DemoSession : IDocumentSigner, IDocumentVerifier, IDisposabl
             TimestampSignatureValidated = true, RevocationValidated = true, Notes = "DEMO ONLY - NOT A DIGITAL SIGNATURE",
         }];
     }
-    private static CertificateSummary DemoCertificate(string? reader) => new()
-    {
-        CommonName = reader?.EndsWith('2') == true ? "ISTRATI ELENA" : "POPESCU ION",
-        Surname = reader?.EndsWith('2') == true ? "ISTRATI" : "POPESCU",
-        GivenName = reader?.EndsWith('2') == true ? "ELENA" : "ION", Subject = "CN=Fictional demo",
-        Issuer = "CN=DEMO CA", IssuerName = "DEMO CA",
-        Sha1 = new string(reader?.EndsWith('2') == true ? '2' : '1', 40),
-        SerialNumber = reader?.EndsWith('2') == true ? "02" : "01", Der = [],
-        NotBefore = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
-        NotAfter = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero),
-    };
     private static byte[] SamplePdf()
     {
         var objects = new[]

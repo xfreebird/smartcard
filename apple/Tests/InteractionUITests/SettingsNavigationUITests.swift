@@ -46,7 +46,9 @@ final class SettingsNavigationUITests: XCTestCase {
         let method = app.buttons["settings.signingMethod"]
         assertSelection("Card reader", in: method)
         capture(app, "settings-top")
-        XCTAssertTrue(app.switches["settings.demoMode"].isHittable || app.descendants(matching: .any)["settings.demoMode"].isHittable)
+        // Isolated screenshot fixtures cannot switch on real hardware.
+        XCTAssertFalse(app.descendants(matching: .any)["settings.demoMode"].exists)
+        XCTAssertTrue(method.isHittable)
         reveal(app.buttons["card.savedPINs"], in: app)
         capture(app, "settings-portrait")
         XCTAssertFalse(app.buttons["signing.method"].exists)
@@ -129,9 +131,9 @@ final class SettingsNavigationUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         selectTab("Sign", in: app)
-        assertSelection("Mîndru Ștefan", in: picker)
+        assertSelection("Rusu Ana", in: picker)
         app.selectSigningMethod("reader")
-        assertSelection("Mîndru Ștefan", in: app.buttons["signing.reader.cards"])
+        assertSelection("Rusu Ana", in: app.buttons["signing.reader.cards"])
     }
 
     func testBrowserUsesSettingsMethodAndUpdatesSigning() {
@@ -150,7 +152,7 @@ final class SettingsNavigationUITests: XCTestCase {
         capture(app, "browser-authentication-selection")
         selectTab("Semnează", in: app)
         assertSelection("NFC", in: app.buttons["signing.method"])
-        assertSelection("Mîndru Ștefan", in: app.buttons["signing.nfc.card"])
+        assertSelection("Rusu Ana", in: app.buttons["signing.nfc.card"])
     }
 
     func testStampSettingsSurviveRelaunch() {

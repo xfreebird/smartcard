@@ -235,7 +235,8 @@ enum L10n {
         case ui_addresses
         case demo_settings_title
         case demo_settings_description
-        case demo_banner
+        case demo_browser_title
+        case demo_browser_description
         case demo_output_notice
         case demo_simulation_complete
         case demo_switch_unavailable

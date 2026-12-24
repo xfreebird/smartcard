@@ -43,26 +43,23 @@ final class DemoModeTests: XCTestCase {
     }
 
     func testNoDemoWordingOutsideDemoMode() {
-        // Real reader/NFC sessions: no banner, tray/status demo text, sample notice or simulated result.
+        // Reader and NFC sessions use the regular result and browser.
         for capture in [false, true] {
             let live = DemoNotices(demoMode: false, screenshotCapture: capture)
-            XCTAssertFalse(live.banner)
             XCTAssertFalse(live.simulatedResults)
             XCTAssertFalse(live.replacesBrowser)
         }
     }
 
-    func testDemoModeLabelsEverySimulatedSurface() {
+    func testInteractiveDemoUsesSampleResultAndOfflineBrowser() {
         let demo = DemoNotices(demoMode: true, screenshotCapture: false)
         XCTAssertEqual(demo, DemoNotices(demoMode: true, screenshotCapture: false))
-        XCTAssertTrue(demo.banner)
         XCTAssertTrue(demo.simulatedResults)
         XCTAssertTrue(demo.replacesBrowser)
-        // Store screenshots hide only the banner chrome; results still say they are samples.
+        // The isolated Debug capture fixture shows the normal status and result labels.
         let capture = DemoNotices(demoMode: true, screenshotCapture: true)
-        XCTAssertFalse(capture.banner)
         XCTAssertFalse(capture.replacesBrowser)
-        XCTAssertTrue(capture.simulatedResults)
+        XCTAssertFalse(capture.simulatedResults)
     }
 
     func testDemoSamplesStayOutsideTheUsersDocuments() throws {

@@ -97,11 +97,29 @@ struct MobileSettingsView: View {
             }
             .navigationTitle(L10n.text(.ui_settings))
             .accessibilityIdentifier("settings.screen")
-            .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+            .sheet(item: $presentedSetting) { sheet in
+                #if DEBUG && targetEnvironment(simulator)
+                if sheet == .identity, model.isScreenshotCapture,
+                   let sample = MobileDemoCard(model.signingCertificate, model: model) {
+                    MobileDemoCardSheet(sample: sample)
+                } else {
+                    MobileSettingsSheet(destination: sheet)
+                }
+                #else
+                MobileSettingsSheet(destination: sheet)
+                #endif
+            }
             .deviceReportSheet(isPresented: $showsDeviceReport)
             #if DEBUG && targetEnvironment(simulator)
             .onAppear {
                 if model.identitySample != nil && !model.demoMode { presentedSetting = .identity }
+                if model.isScreenshotCapture,
+                   let raw = ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"],
+                   let sheet = MobileSettingsDestination(rawValue: raw),
+                   [.details, .pins, .identity, .cards, .help].contains(sheet) {
+                    if sheet == .cards || sheet == .details { model.selectSigningMethod(.reader) }
+                    presentedSetting = sheet
+                }
             }
             #endif
     }

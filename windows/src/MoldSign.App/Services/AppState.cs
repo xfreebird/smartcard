@@ -258,15 +258,12 @@ public sealed class AppState : INotifyPropertyChanged
     public string BridgeSummary => _bridgeNameBlocked ? Loc.Get("BridgeName_Blocked") : _bridgeStatus;
 
     public bool IsDemo => _isDemo;
-    public bool DemoBannerVisible => _isDemo && !DemoMode.ScreenshotCapture;
-    public string DemoDisclaimer => Loc.Get("demo_mode_disclaimer");
-    public Visibility DemoVisibility => _isDemo ? Visibility.Visible : Visibility.Collapsed;
     public void ResetSession(bool demo)
     {
         _wallet.Apply([]); _busy = false; _step = null; _isDemo = demo;
         Activity.Clear(); SignedDocuments.Clear(); RecentDocuments.Clear(); _recentsClearedAt = DateTimeOffset.MinValue;
         BridgeEnabled = false; BridgeStatus = ""; BridgeNameBlocked = false;
-        Refresh(); Raise(nameof(IsDemo)); Raise(nameof(DemoBannerVisible)); Raise(nameof(DemoVisibility));
+        Refresh(); Raise(nameof(IsDemo));
     }
 
     // MARK: - Mutations (UI thread)

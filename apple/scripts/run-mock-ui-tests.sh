@@ -50,7 +50,7 @@ report_failure() {
 }
 suites=(VerificationJourneyUITests MockWorkflowUITests)
 if [[ "$platform" == macos ]]; then suites+=(MacFloatingActionUITests MacBrowserUITests); fi
-if [[ "$platform" == ios ]]; then suites+=(CardCarouselUITests NFCSigningChoiceUITests PINActionsUITests SharedCardPINUITests SettingsNavigationUITests DemoModeUITests ProtectionFlowUITests DocumentsUITests FloatingActionUITests); fi
+if [[ "$platform" == ios ]]; then suites+=(CardCarouselUITests NFCSigningChoiceUITests PINActionsUITests SharedCardPINUITests SettingsNavigationUITests MobileIdentityUITests DemoModeUITests ProtectionFlowUITests DocumentsUITests FloatingActionUITests); fi
 for suite in "${suites[@]}"; do
     result=Journeys.xcresult
     [[ "$platform" != ios ]] || result=GestureProof.xcresult
@@ -64,12 +64,14 @@ for suite in "${suites[@]}"; do
     fi
     case "$suite" in
         VerificationJourneyUITests) expected=5 ;;
-        MockWorkflowUITests) expected=6 ;;
+        MockWorkflowUITests|MacFloatingActionUITests) expected=6 ;;
         CardCarouselUITests|PINActionsUITests) expected=2 ;;
         DocumentsUITests|SharedCardPINUITests) expected=3 ;;
-        NFCSigningChoiceUITests) expected=7 ;;
-        FloatingActionUITests|MacFloatingActionUITests) expected=4 ;;
-        DemoModeUITests|ProtectionFlowUITests|SettingsNavigationUITests|MacBrowserUITests) expected=1 ;;
+        NFCSigningChoiceUITests) expected=8 ;;
+        FloatingActionUITests) expected=4 ;;
+        SettingsNavigationUITests) expected=5 ;;
+        MobileIdentityUITests) expected=18 ;;
+        DemoModeUITests|ProtectionFlowUITests|MacBrowserUITests) expected=1 ;;
     esac
     if ! xcrun xcresulttool get test-results summary --path "$out/$suite/$result" |
             python3 "$repo/scripts/ci/check-xctest-result.py" "$expected"; then

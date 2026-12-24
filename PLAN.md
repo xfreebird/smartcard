@@ -2621,3 +2621,10 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Reproduced a 27-point height change when enabling MCP. While the listener was starting, the sheet briefly displayed the failure message and then removed it. The server now reports a separate startup state. A confirmed startup failure replaces the endpoint caption with recovery instructions in the same space.
 - The standalone Mac build showed no motion in 305 samples during five switch changes on an isolated loopback port, or 310 samples with that port occupied. A native fixture with delayed listener callbacks also kept the switch and buttons still in English, Romanian and Russian. The measurements and captures are indexed in `.local/app-mcp/stability/validation.md`.
 - All 294 Apple package tests passed, including the new immediate listener restart test. Both Mac development builds passed distribution checks. Reopened the Desktop review app at Manage MCP with its saved setting off.
+
+### 2026-12-24 — Prepare 0.2.21 (PR #33)
+
+- Keep one saved identity per card across readers and phones. Reading the portrait and details remains optional. Document signing and approval stay separate from that read.
+- Remove persistent demo banners across the native apps, refresh fictional cards and sample files, and exercise the updated screens through the native UI suites.
+- Limit the reviewed legacy algorithm exceptions to the ICAO BAC operations documented in docs/01-card-protocol.md. Retain the other scanning rules and protocol tests.
+- On GNOME, give browser consent and PIN prompts their own modal window when the main window is inactive. The focused test run passed 78 cases. An isolated Firefox check on Fedora Wayland verified the prompts and keyboard focus with synthetic requests.

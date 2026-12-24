@@ -104,14 +104,9 @@ public partial class DemoPresentationTests
             ["Views/SignPage.xaml.cs"] = ["demo_fixture_only"],
             // Local automation says why it is off; nothing else on that page is shown in a demo.
             ["Views/McpSettingsPanel.cs"] = ["demo_mcp_unavailable"],
-            // The made-up details of a fictional card are called fictional where they are shown.
-            ["Views/CardDetailsDialog.cs"] = ["demo_banner"],
-            ["Views/SavedCardsPanel.cs"] = ["demo_banner"],
             ["Views/VerifyPage.xaml.cs"] = ["demo_fixture_only"],
             ["Presentation/DocumentSelectionProvider.cs"] = ["demo_fixture_only"],
             ["Services/AppServices.cs"] = ["demo_fixture_only"],
-            // Banner text; MainWindow/TrayFlyoutWindow bind it to DemoBannerVisible/DemoVisibility.
-            ["Services/AppState.cs"] = ["demo_mode_disclaimer"],
             // Browser connection status while the bridge is replaced by the demo preview.
             ["Services/BrowserConnectionController.cs"] = ["demo_mode_disclaimer"],
             // The switch itself, its confirmation and its busy message.
@@ -136,13 +131,13 @@ public partial class DemoPresentationTests
             Assert.Empty(keys.Except(allowed, StringComparer.Ordinal));
         }
 
-        var state = File.ReadAllText(Path.Combine(s_app, "Services", "AppState.cs"));
-        Assert.Contains("public bool DemoBannerVisible => _isDemo && !DemoMode.ScreenshotCapture;", state);
-        Assert.Contains("public Visibility DemoVisibility => _isDemo ? Visibility.Visible : Visibility.Collapsed;", state);
-        var main = File.ReadAllText(Path.Combine(s_app, "MainWindow.xaml"));
-        Assert.Contains("IsOpen=\"{x:Bind State.DemoBannerVisible, Mode=OneWay}\"", main);
-        var flyout = File.ReadAllText(Path.Combine(s_app, "Tray", "TrayFlyoutWindow.xaml"));
-        Assert.Contains("Visibility=\"{x:Bind State.DemoVisibility, Mode=OneWay}\"", flyout);
+        // Demo consent and simulated results still identify the sandbox without a permanent banner.
+        foreach (var view in new[] { "MainWindow.xaml", "Tray/TrayFlyoutWindow.xaml" })
+        {
+            var markup = File.ReadAllText(Path.Combine(s_app, view));
+            Assert.DoesNotContain("DemoModeBanner", markup);
+            Assert.DoesNotContain("State.DemoDisclaimer", markup);
+        }
     }
 
     [Fact]

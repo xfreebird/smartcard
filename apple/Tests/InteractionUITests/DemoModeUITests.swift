@@ -24,14 +24,17 @@ final class DemoModeUITests: XCTestCase {
         accept.tapWhenReady()
         waitForValue("1", on: toggle)
         navigate("Sign", in: app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
         let expand = app.buttons["sign.expandBatch"]
-        if expand.exists && !app.buttons["sign.options.Sample-contract.pdf"].exists { expand.tap() }
-        XCTAssertTrue(app.buttons["sign.options.Sample-contract.pdf"].waitForPresence(timeout: 5))
+        if expand.exists && !app.buttons["sign.options.contract.pdf"].exists { expand.tap() }
+        XCTAssertTrue(app.buttons["sign.options.contract.pdf"].waitForPresence(timeout: 5))
         attach(app, "02-demo-ready")
         app.buttons["sign.submit"].tap()
-        XCTAssertTrue(app.staticTexts["Demo signing completed"].firstMatch.waitForPresence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sample created"].firstMatch.waitForPresence(timeout: 10))
         XCTAssertFalse(app.secureTextFields.firstMatch.exists, "Simulation must not request a real PIN")
+        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
+        XCTAssertFalse(app.staticTexts["Sample document — not a valid electronic signature"].exists)
         attach(app, "03-demo-completed")
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.exists)
@@ -44,7 +47,9 @@ final class DemoModeUITests: XCTestCase {
         dismissShareSheet(nativeShare, in: app)
         // XCTest restarts the app on launch, preserving the fixture's preferences.
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.waitForPresence(timeout: 10))
+        XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         attach(app, "05-persisted-demo")
         navigate("Settings", in: app)
         let persisted = demoToggle(in: app)
@@ -59,6 +64,8 @@ final class DemoModeUITests: XCTestCase {
         waitForValue("0", on: persisted)
         navigate("Sign", in: app)
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.exists)
+        XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 5))
+        XCTAssertFalse(app.buttons["sign.submit"].exists)
         assertNoDemoWording(in: app)
         attach(app, "06-return-to-live-mock")
         // The simulated output stayed in the demo library; the live documents never list it.

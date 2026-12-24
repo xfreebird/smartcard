@@ -94,14 +94,10 @@ final class VerificationJourneyUITests: XCTestCase {
             // NFC is the initial method, even when a reader fixture is present.
             app.selectSigningMethod("reader")
             #endif
-            #if os(macOS)
-            // Native cards expose one combined accessibility label on desktop.
+            // The card face exposes a single combined accessibility label on both platforms.
             let label = scenario == "reading" ? "reading" : title
             let state = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", label, label)).firstMatch
             XCTAssertTrue(state.waitForPresence(timeout: 15), scenario)
-            #else
-            XCTAssertTrue(app.staticTexts[title].firstMatch.waitForPresence(timeout: 15), scenario)
-            #endif
             XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         }
     }

@@ -107,7 +107,6 @@ struct MacDemoDocumentSheet: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(saved ? Theme.brandSoft : Theme.successSoft, in: Capsule())
             }
-            if model.showsDemoNotice { DemoModeBanner() }
             MacIdentityValues(certificateExpiry: cert?.notAfter, message: $message) {
                 model.demoMode ? model.demoIdentity.documents[account] : nil
             }

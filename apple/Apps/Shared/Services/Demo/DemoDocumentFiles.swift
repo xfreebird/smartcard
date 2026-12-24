@@ -7,7 +7,7 @@ struct DemoDocumentFiles: DemoDocumentProviding {
 
     func inputs() throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let pdf = directory.appendingPathComponent("Sample-contract.pdf")
+        let pdf = directory.appendingPathComponent("contract.pdf")
         let text = directory.appendingPathComponent("Sample-request.txt")
         try Self.pdf().write(to: pdf, options: .atomic)
         try (notice + "\n\nFictional sample request.\n").write(to: text, atomically: true, encoding: .utf8)

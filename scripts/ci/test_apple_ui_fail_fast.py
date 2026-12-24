@@ -96,16 +96,16 @@ fi
         for family, device, other in [('iPhone', 'phone-id', 'tablet-id'), ('iPad', 'tablet-id', 'phone-id')]:
             result, calls = self.run_fixture('none', family=family)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(sum(line.startswith(f'suite {device} ') for line in calls), 11)
+            self.assertEqual(sum(line.startswith(f'suite {device} ') for line in calls), 12)
             self.assertIn(f'simctl shutdown {device}', calls)
             self.assertNotIn(f'simctl boot {other}', calls)
-            self.assertEqual(sum(line.startswith('suite ') for line in calls), 11)
+            self.assertEqual(sum(line.startswith('suite ') for line in calls), 12)
             self.assertEqual(calls.count(f'host-build {device}'), 1)
 
     def test_ci_reuses_build_step_resources_without_rebuilding(self):
         result, calls = self.run_fixture('none', prepared=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(sum(line.startswith('suite ') for line in calls), 11)
+        self.assertEqual(sum(line.startswith('suite ') for line in calls), 12)
         self.assertFalse(any(line.startswith('host-build ') for line in calls))
 
     def test_harness_build_failure_stops_before_any_ui_suite(self):
@@ -128,7 +128,7 @@ fi
     def test_local_investigation_still_collects_all_failures(self):
         result, calls = self.run_fixture('runner', ci=False)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertEqual(sum(line.startswith('suite ') for line in calls), 11)
+        self.assertEqual(sum(line.startswith('suite ') for line in calls), 12)
 
     def test_native_runners_disable_expensive_system_dumps_but_keep_results(self):
         for name in ('carousel', 'verification'):

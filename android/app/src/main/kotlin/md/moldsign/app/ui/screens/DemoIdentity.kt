@@ -17,16 +17,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import md.moldsign.app.DemoMode
 import md.moldsign.app.R
-import md.moldsign.app.hostActivity
 import md.moldsign.app.infrastructure.demo.DemoFixtures
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.IdentityDocument
@@ -35,10 +32,10 @@ import md.moldsign.core.IdentityDocument
  * No personal data, encoded card image, or certificate bytes are used to create the sample. */
 internal class DemoIdentity private constructor(val certificate: CertificateSummary, private val second: Boolean) {
     val document = IdentityDocument(
-        documentNumber = if (second) "T00000002" else "T00000001",
+        documentNumber = if (second) "EA000002" else "EA000001",
         surname = certificate.nameParts.first, givenNames = certificate.nameParts.second,
         nationality = "MDA", issuingState = "MDA", sex = if (second) "F" else "M",
-        birthDate = if (second) "851023" else "900315", expiryDate = if (second) "361023" else "350315",
+        birthDate = if (second) "851023" else "900915", expiryDate = if (second) "361023" else "350513",
         portrait = byteArrayOf(), personalNumber = if (second) "TEST-02" else "TEST-01",
         birthPlace = if (second) "Bălți" else "Chișinău",
         address = if (second) "Strada Exemplu 2, Bălți" else "Strada Exemplu 1, Chișinău",
@@ -105,7 +102,6 @@ private fun illustration(second: Boolean): Bitmap {
 @Composable
 internal fun DemoIdentityDialog(sample: DemoIdentity, onDismiss: () -> Unit) {
     var expanded by remember(sample) { mutableStateOf(false) }
-    val capture = DemoMode.screenshotCapture(LocalContext.current.hostActivity()?.intent)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         IdentityDialogBars()
         Surface(Modifier.fillMaxSize().testTag("demo.identity")) {
@@ -117,7 +113,6 @@ internal fun DemoIdentityDialog(sample: DemoIdentity, onDismiss: () -> Unit) {
                 }
                 Column(Modifier.widthIn(max = 608.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!capture) Text(stringResource(R.string.demo_banner), style = MaterialTheme.typography.labelLarge)
                     IdentityPreview(sample.document, saved = false, illustration = sample.portrait)
                     Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

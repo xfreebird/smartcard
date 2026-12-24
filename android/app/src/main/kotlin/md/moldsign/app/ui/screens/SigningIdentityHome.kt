@@ -64,7 +64,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var showing by remember { mutableStateOf(false) }
     var requestedId by remember { mutableStateOf<String?>(null) }
-    val canOffer = sample != null || (vm.identityPreviewAvailable && (nfc || id != null))
+    val canOffer = nfc || sample != null || (vm.identityPreviewAvailable && id != null)
     val eligible = canOffer && idle && consent == null && pairing == null && stamp == null && !showing
     // Let incoming files, browser requests, and navigation settle. A declined prompt is
     // never retried on recomposition. The badge remains available for manual unlock.
@@ -122,8 +122,12 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     }
     // Freeze the requested identity while the sheet is open, including while a reader is removed.
     if (showing) {
-        if (sample != null) DemoIdentityDialog(sample) { showing = false }
-        else if (vm.identityPreviewAvailable) IdentityDetailsSheet(vm, requestedId) { showing = false }
+        if (vm.identityPreviewAvailable) IdentityDetailsSheet(vm, requestedId) { showing = false }
+        else {
+            // A demo NFC tap can only open a fictional identity, even with no reader attached.
+            val preview = sample ?: remember { DemoIdentity.sample(md.moldsign.app.infrastructure.demo.DemoFixtures.certificates.first()) }
+            if (preview != null) DemoIdentityDialog(preview) { showing = false }
+        }
     }
 }
 

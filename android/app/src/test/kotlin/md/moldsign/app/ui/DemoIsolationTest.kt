@@ -20,7 +20,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Owner rule: demo-only UI (the demo banner, "not a valid signature" notices, DEMO file names, fictional
+ * Owner rule: demo-only UI ("not a valid signature" notices, DEMO output names, fictional
  * cards) appears only while demo mode is on, never in real NFC/reader signing, results, documents,
  * settings or notifications.
  */
@@ -60,8 +60,8 @@ class DemoIsolationTest : AppUiTest() {
             clickTag("card.savedPins")
             awaitTag("saved_card_${"1".repeat(40)}")
             clickTag("saved_card_${"1".repeat(40)}")
-            awaitText("T00000001")
-            assertTrue(shows(string(R.string.demo_banner)))
+            awaitText("EA000001")
+            assertFalse(shows(string(R.string.demo_banner)))
             assertFalse(showsTag("saved_card_remove"))
             assertFalse(showsTag("identity.save"))
             assertTrue(model.savedDetailIds.value.isEmpty())
@@ -78,13 +78,13 @@ class DemoIsolationTest : AppUiTest() {
         }
     }
 
-    @Test fun demoModeLabelsEveryDestinationAndItsOutputs() {
+    @Test fun demoModeLabelsOutputsWithoutPersistentBanners() {
         assertTrue(app.changeDemoMode(true))
         launch(capture = false).use { scenario ->
-            destinations.forEach { navigate(it); assertTrue("$it lacks the demo banner", shows(string(R.string.demo_mode_disclaimer))) }
+            destinations.forEach { navigate(it); assertFalse("$it shows a persistent demo banner", shows(string(R.string.demo_mode_disclaimer))) }
             navigate("sign")
             val vm = viewModel(scenario)
-            assertTrue(vm.signItems.value.all { it.doc.name.startsWith("DEMO-") })
+            assertEquals(listOf("contract.pdf", "request.pdf"), vm.signItems.value.map { it.doc.name })
             md.moldsign.app.testing.awaitReadyCard(app.container)
             vm.sign()
             awaitMain(30_000) { !vm.working.value && vm.signedResults.value.isNotEmpty() }

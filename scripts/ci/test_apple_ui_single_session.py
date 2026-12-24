@@ -1,5 +1,6 @@
 """One native session must retain every suite and both filesystem postchecks."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,7 +50,7 @@ class AppleUISingleSessionTests(unittest.TestCase):
                 'import os,sys\n'
                 'failure = os.environ["FAILURE"]\n'
                 'reports = " ".join(sys.stdin.read().split())\n'
-                'with open(os.environ["CALLS"], "a") as f: f.write(f"result {sys.argv[1]} <- {reports}\\n")\n'
+                'with open(os.environ["CALLS"], "a") as f: f.write(f"result {chr(32).join(sys.argv[1:])} <- {reports}\\n")\n'
                 'if sys.argv[1] == "--retry-plan": sys.exit(0 if failure.startswith("lost") else 1)\n'
                 'if sys.argv[1] == "--skip-list": print("VerificationJourneyUITests/testA\\nMockWorkflowUITests/testB")\n'
                 'sys.exit(int(failure == "result" or (failure == "lost-combined" and sys.argv[1] == "--combined")))\n')
@@ -77,9 +78,16 @@ class AppleUISingleSessionTests(unittest.TestCase):
         self.assertEqual(set(native[0].split()[2:]), {
             'VerificationJourneyUITests', 'MockWorkflowUITests', 'CardCarouselUITests',
             'NFCSigningChoiceUITests', 'PINActionsUITests', 'SharedCardPINUITests',
-            'SettingsNavigationUITests', 'DemoModeUITests', 'ProtectionFlowUITests',
+            'SettingsNavigationUITests', 'MobileIdentityUITests', 'DemoModeUITests', 'ProtectionFlowUITests',
             'DocumentsUITests', 'FloatingActionUITests'})
-        self.assertEqual(calls[-3:], ['result 35 <- summary:NativeBatch', 'protection verify out', 'documents verify out'])
+        # Keep both the normal and recovered exact-count guards in step with the native tests.
+        suites = native[0].split()[2:]
+        case_count = sum(len(re.findall(r'^\s*func test\w+\(', (ROOT / 'apple/Tests/InteractionUITests' /
+                                                         f'{suite}.swift').read_text(), re.MULTILINE))
+                         for suite in suites)
+        self.assertEqual(case_count, 58)
+        self.assertEqual(calls[-3:], [f'result {case_count} <- summary:NativeBatch',
+                                     'protection verify out', 'documents verify out'])
 
     def test_lost_app_process_reruns_once_on_an_erased_simulator_with_fresh_fixtures(self):
         result, calls = self.run_batch('lost')
@@ -93,7 +101,7 @@ class AppleUISingleSessionTests(unittest.TestCase):
             'protection prepare Rerun', 'documents prepare Rerun',
             'native NativeRerun ' + suites,
             'skip VerificationJourneyUITests/testA MockWorkflowUITests/testB',
-            'result --combined <- tests:NativeBatch summary:NativeRerun tests:NativeRerun',
+            'result --combined 58 <- tests:NativeBatch summary:NativeRerun tests:NativeRerun',
             'protection verify Rerun', 'documents verify Rerun'])
 
     def test_prepare_native_count_rerun_and_postcheck_failures_cannot_turn_green(self):

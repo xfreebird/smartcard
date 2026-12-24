@@ -1,12 +1,12 @@
 #!/bin/bash
-# Keep all 35 required cases in one XCTest session; preserve native file postchecks.
+# Keep all 58 required cases in one XCTest session; preserve native file postchecks.
 set -euo pipefail
 app=${1:?Debug app}; device=${2:?Dedicated simulator}; out=${3:?Prepared output directory}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 for fixture in protection documents; do
     MSIGN_UI_FIXTURE_PHASE=prepare bash "$repo/apple/scripts/run-$fixture-ui-tests.sh" ios "$app" "$device" "$out/$fixture"
 done
-export MSIGN_UI_TEST_SUITES='VerificationJourneyUITests MockWorkflowUITests CardCarouselUITests NFCSigningChoiceUITests PINActionsUITests SharedCardPINUITests SettingsNavigationUITests DemoModeUITests ProtectionFlowUITests DocumentsUITests FloatingActionUITests'
+export MSIGN_UI_TEST_SUITES='VerificationJourneyUITests MockWorkflowUITests CardCarouselUITests NFCSigningChoiceUITests PINActionsUITests SharedCardPINUITests SettingsNavigationUITests MobileIdentityUITests DemoModeUITests ProtectionFlowUITests DocumentsUITests FloatingActionUITests'
 export MSIGN_UI_STOP_ON_FAILURE=1
 check="$repo/scripts/ci/check-xctest-result.py"
 # Print the named xcresulttool reports of one result bundle, for check-xctest-result.py's standard input.
@@ -17,7 +17,7 @@ reports() {
 first="$out/NativeBatch/GestureProof.xcresult"
 fixtures="$out"
 if bash "$repo/apple/scripts/run-carousel-ui-tests.sh" "$app" "$device" "$out/NativeBatch"; then
-    reports "$first" summary | python3 "$check" 35
+    reports "$first" summary | python3 "$check" 58
 else
     # XCTest sometimes loses the app process on a loaded CI simulator. Only then, rerun once on an erased simulator
     # the cases that did not pass and both fixture suites, whose files are seeded again. Any assertion fails here.
@@ -38,7 +38,7 @@ else
         exit 1
     fi
     { reports "$first" tests; reports "$out/NativeRerun/GestureProof.xcresult" summary tests; } |
-        python3 "$check" --combined 35
+        python3 "$check" --combined 58
 fi
 for fixture in protection documents; do
     MSIGN_UI_FIXTURE_PHASE=verify bash "$repo/apple/scripts/run-$fixture-ui-tests.sh" ios "$app" "$device" "$fixtures/$fixture"

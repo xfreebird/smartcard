@@ -1276,10 +1276,8 @@ final class AppModel {
     }
 
     var demoNotices: DemoNotices { DemoNotices(demoMode: demoMode, screenshotCapture: isScreenshotCapture) }
-    var showsDemoNotice: Bool { demoNotices.banner }
 
     var trayLabel: String {
-        if showsDemoNotice { return "eSemnBun · \(L10n.text(.demo_banner))" }
         #if os(macOS)
         if usesPhone {
             if cardConnected, let holder = phoneSigner.certificate?.holder { return L10n.text(.phone_tray_card_value, holder) }
@@ -1298,7 +1296,6 @@ final class AppModel {
 
     /// Text twin of `light` (tooltip, VoiceOver).
     var lightLabel: String {
-        if showsDemoNotice { return L10n.text(.demo_banner) }
         #if os(macOS)
         if usesPhone { return phoneLight.label }
         #endif
@@ -1719,6 +1716,16 @@ final class AppModel {
             }
             vaultRevision += 1
         }
+        #if os(iOS)
+        if isScreenshotCapture {
+            let env = ProcessInfo.processInfo.environment
+            // Preserve an explicit fixture choice when switching from NFC to the reader.
+            if env["MSIGN_DEMO_SELECTED"] != nil, let certificate { setDefaultSigningCard(certificate) }
+            if let method = env["MSIGN_CAPTURE_METHOD"].flatMap(SigningMethod.init(rawValue:)) {
+                selectSigningMethod(method)
+            }
+        }
+        #endif
         applyDemoScenario(ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] ?? "ready")
         if simulatorBridgeCertificates != nil {
             bridgeState = .stopped

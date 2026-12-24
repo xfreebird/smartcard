@@ -81,9 +81,13 @@ function Assert-NoDemoUi([string]$phase){
 function Wait-Demo([bool]$enabled){
  for($i=0;$i -lt 180;$i++){
   if((Read-Prefs).DemoModeEnabled -eq $enabled){
-   $found=@(Elements ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'DemoModeBanner')
-   $visible=@($found|Where-Object {-not $_.Current.IsOffscreen}).Count -gt 0
-   if($visible -eq $enabled){return}
+   $banner=@(Elements ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'DemoModeBanner')
+   if(@($banner|Where-Object {-not $_.Current.IsOffscreen}).Count){throw 'Unexpected permanent demo banner'}
+   foreach($node in (Elements ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'DemoModeToggle')){
+    $pattern=$null
+    if($node.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$pattern) -and
+       ([int]$pattern.Current.ToggleState -eq [int]$enabled)){return}
+   }
   };Start-Sleep -Milliseconds 100
  };throw 'Demo transition did not finish'
 }
@@ -115,7 +119,7 @@ try{
  if(Get-Process eSemnBun -ErrorAction SilentlyContinue){throw 'Close running eSemnBun before this isolated guest test'}
  New-Item -ItemType Directory -Force (Split-Path $prefs)|Out-Null
  @{Language='en-US';BridgeEnabled=$false;DemoModeEnabled=$false;RememberPin=$true;FirstRunDone=$true}|ConvertTo-Json|Set-Content $prefs
- Launch;Wait-Demo $false;Assert-NoDemoUi 'before-demo';Navigate $strings['SettingsPageTitle.Text'];$toggle=Find 'DemoModeToggle'
+ Launch;Navigate $strings['SettingsPageTitle.Text'];Wait-Demo $false;Assert-NoDemoUi 'before-demo';Navigate $strings['SettingsPageTitle.Text'];$toggle=Find 'DemoModeToggle'
  $historyHash=History-Hash
  Toggle $toggle;$null=Find 'DemoModeConfirmation';Capture 'release-demo-confirmation';Invoke (Find 'CloseButton')
  for($i=0;$i -lt 100 -and $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne 0;$i++){Start-Sleep -Milliseconds 100}
@@ -124,23 +128,23 @@ try{
  Capture 'release-demo-settings'
  if(-not (Read-Prefs).RememberPin){throw 'Demo changed real PIN preference'}
  $sandbox=@(Get-ChildItem $env:TEMP -Directory -Filter eSemnBun-Demo-*|Where-Object {$_.FullName -notin $beforeDirs}|Sort-Object LastWriteTime -Descending)[0].FullName
- $originalHash=(Get-FileHash (Join-Path $sandbox 'demo-contract.pdf')).Hash
+ $originalHash=(Get-FileHash (Join-Path $sandbox 'contract.pdf')).Hash
  Navigate $strings['NavSign.Content'];Invoke (Find 'ChooseDocuments');$sign=Find 'SignDocuments'
  for($i=0;$i -lt 100 -and -not $sign.Current.IsEnabled;$i++){Start-Sleep -Milliseconds 100}
  Invoke $sign;$null=Text $strings['demo_sign_success'];Scroll 100;Capture 'release-demo-sign-result'
  $outputs=@(Get-ChildItem $sandbox -File -Filter '*-DEMO-NOT-SIGNED*')
  @{sandbox=$sandbox;outputs=@($outputs|Select-Object -ExpandProperty Name)}|ConvertTo-Json|Set-Content (Join-Path $Output 'mock-output-checkpoint.json')
  if($outputs.Count -ne 2){throw 'Mock batch did not create both clearly marked outputs'}
- if((Get-FileHash (Join-Path $sandbox 'demo-contract.pdf')).Hash -ne $originalHash){throw 'Mock signing altered its input'}
+ if((Get-FileHash (Join-Path $sandbox 'contract.pdf')).Hash -ne $originalHash){throw 'Mock signing altered its input'}
  Navigate $strings['NavVerify.Content'];Invoke (Find 'ChooseDocuments');$null=Text $strings['demo_verify_success'];Capture 'release-demo-verification'
  if((History-Hash) -ne $historyHash){throw 'Demo changed real history'}
- Stop-Owned;Launch;Wait-Demo $true;Navigate $strings['SettingsPageTitle.Text'];Capture 'release-demo-restored'
+ Stop-Owned;Launch;Navigate $strings['SettingsPageTitle.Text'];Wait-Demo $true;Capture 'release-demo-restored'
  Start-Sleep -Milliseconds 500
  $connections=@(Get-NetTCPConnection -OwningProcess $process.Id -ErrorAction SilentlyContinue)
  if($connections.Count -ne 0){throw 'Demo unexpectedly opened a network connection'}
  Scroll 0;Toggle (Find 'DemoModeToggle');Wait-Demo $false;Capture 'release-normal-restored'
  Assert-NoDemoUi 'after-demo'
- Stop-Owned;Launch;Wait-Demo $false;Assert-NoDemoUi 'after-restart'
+ Stop-Owned;Launch;Navigate $strings['SettingsPageTitle.Text'];Wait-Demo $false;Assert-NoDemoUi 'after-restart'
  if(-not (Read-Prefs).RememberPin){throw 'Real-mode preferences changed unexpectedly'}
  @{passed=$true;isolatedDebugApp=$true;appAssemblySha256=(Get-FileHash ([IO.Path]::ChangeExtension($App,'.dll'))).Hash;confirmationCancelPreservedState=$true;persistedAcrossRestart=$true;simulatedBatchOutputs=$outputs.Count;sourceUnchanged=$true;realHistoryUnchanged=$true;demoTcpConnections=$connections.Count;pinVaultImplementation='DemoPinVault';pinEntered=$false;physicalCardUsed=$false;normalModeRestored=$true;normalModeWithoutDemoUi=@('before-demo','after-demo','after-restart')}|
  ConvertTo-Json|Set-Content (Join-Path $Output 'release-demo-validation.json')

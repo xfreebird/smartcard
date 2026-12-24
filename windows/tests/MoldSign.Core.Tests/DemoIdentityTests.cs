@@ -19,10 +19,15 @@ public sealed class DemoIdentityTests
     [InlineData('2', 2)]
     public void Each_fictional_card_has_details_with_a_drawn_portrait(char digit, int person)
     {
-        var document = DemoIdentity.Document(Certificate(digit), Portrait(person));
+        var certificate = DemoIdentity.Certificate($"Demo reader {digit}");
+        var document = DemoIdentity.Document(certificate, Portrait(person));
 
         Assert.NotNull(document);
-        Assert.Equal("POPESCU ION", document.FullName);
+        Assert.Equal(person == 1 ? "POPESCU ION" : "RUSU ANA", document.FullName);
+        Assert.Equal($"EA00000{person}", document.DocumentNumber);
+        Assert.Equal("19900915", document.FullBirthDate);
+        Assert.Equal("350513", document.ExpiryDate);
+        Assert.Equal(2030, certificate.NotAfter.Year);
         Assert.Equal((480, 600), document.PortraitSize);
         Assert.False(document.PortraitIsJpeg2000);
         // The card's face and its details name the same day.

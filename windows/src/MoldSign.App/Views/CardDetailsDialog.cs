@@ -161,7 +161,7 @@ internal sealed class CardDetailsDialog
 
     private ImageSource? Portrait => _target.Saved is not null && !_services.IsDemo ? _localPortrait : _services.PortraitFor(_target.Reader, _target.Certificate);
 
-    private string SourceKey => _services.IsDemo ? DemoMode.ScreenshotCapture ? "identity_preview_source" : "demo_banner" : _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate) is { FromSavedCopy: false } ? "identity_chip" : "identity_preview_source"
+    private string SourceKey => _services.IsDemo ? "identity_preview_source" : _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate) is { FromSavedCopy: false } ? "identity_chip" : "identity_preview_source"
         : _target.Phone is not null && _services.Phone.Preview.Source == PhoneIdentityPreview.Origin.Phone ? "phone_preview_source" : "identity_preview_source";
 
     private void OnWalletChanged(object? sender, EventArgs args)

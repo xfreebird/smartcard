@@ -17,12 +17,12 @@ final class MockWorkflowUITests: XCTestCase {
             let options = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sign.options."))
             wait("\(scenario) completes", in: app) {
                 results.count == outputs && options.count == queued && (queued == 0 ||
-                    app.descendants(matching: .any)["sign.error.Sample-contract.pdf"].firstMatch.exists)
+                    app.descendants(matching: .any)["sign.error.contract.pdf"].firstMatch.exists)
             }
             XCTAssertFalse(app.secureTextFields.firstMatch.exists, "Mock signer must never acquire a real credential")
             if queued > 0 {
-                XCTAssertTrue(app.descendants(matching: .any)["sign.error.Sample-contract.pdf"].firstMatch.exists)
-                XCTAssertTrue(app.descendants(matching: .any)["sign.options.Sample-contract.pdf"].exists)
+                XCTAssertTrue(app.descendants(matching: .any)["sign.error.contract.pdf"].firstMatch.exists)
+                XCTAssertTrue(app.descendants(matching: .any)["sign.options.contract.pdf"].exists)
             }
             if scenario == "sign-mixed" {
                 XCTAssertFalse(app.descendants(matching: .any)["sign.options.Sample-request.txt"].exists)
@@ -35,7 +35,7 @@ final class MockWorkflowUITests: XCTestCase {
         let app = launch("sign-success")
         defer { app.finishMockScenario() }
         expand(app)
-        let options = app.descendants(matching: .any)["sign.options.Sample-contract.pdf"].firstMatch
+        let options = app.descendants(matching: .any)["sign.options.contract.pdf"].firstMatch
         XCTAssertTrue(options.waitForPresence(timeout: 10))
         options.activateControl()
         let remove = app.descendants(matching: .any)["sign.remove"].firstMatch
@@ -58,11 +58,11 @@ final class MockWorkflowUITests: XCTestCase {
             expand(app)
         } else {
             expand(app)
-            app.descendants(matching: .any)["sign.options.Sample-contract.pdf"].firstMatch.activateControl()
+            app.descendants(matching: .any)["sign.options.contract.pdf"].firstMatch.activateControl()
             selectXMLFormat(in: app)
         }
         XCTAssertTrue(app.descendants(matching: .any)["sign.selectedFormat.xadesBES"].firstMatch.waitForPresence(timeout: 5))
-        for name in ["Sample-contract.pdf", "Sample-request.txt"] {
+        for name in ["contract.pdf", "Sample-request.txt"] {
             let options = app.descendants(matching: .any)["sign.options." + name].firstMatch
             XCTAssertTrue(options.exists)
             options.activateControl()
@@ -79,13 +79,13 @@ final class MockWorkflowUITests: XCTestCase {
         let app = launch("sign-success")
         defer { app.finishMockScenario() }
         expand(app)
-        app.descendants(matching: .any)["sign.options.Sample-contract.pdf"].firstMatch.activateControl()
+        app.descendants(matching: .any)["sign.options.contract.pdf"].firstMatch.activateControl()
         let edit = app.descendants(matching: .any)["sign.editStamp"].firstMatch
         XCTAssertTrue(edit.waitForPresence(timeout: 5)); edit.activateControl()
         let cancel = app.buttons["stamp.cancel"].firstMatch
         XCTAssertTrue(cancel.waitForPresence(timeout: 10)); cancel.activateControl()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["sign.options.Sample-contract.pdf"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["sign.options.contract.pdf"].exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sign.result").count, 0)
     }
 

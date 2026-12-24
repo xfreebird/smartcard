@@ -89,7 +89,6 @@ struct VerifyScreen: View {
             .frame(maxWidth: 680).padding(.horizontal, 24).padding(.vertical, 12)
             .frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
         }
-        .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         #endif
         .navigationTitle(L10n.text(.ui_verify))
         #if os(iOS)

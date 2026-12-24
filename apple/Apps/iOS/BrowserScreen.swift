@@ -92,8 +92,8 @@ struct BrowserScreen: View {
     private var content: some View {
         Group {
             if model.demoNotices.replacesBrowser {
-                ContentUnavailableView(L10n.text(.demo_banner), systemImage: "sparkles",
-                                       description: Text(L10n.text(.demo_settings_description)))
+                ContentUnavailableView(L10n.text(.demo_browser_title), systemImage: "globe",
+                                       description: Text(L10n.text(.demo_browser_description)))
             } else if pageOpen {
                 PortalWebView(browser: browser).id(browser.id)
                     // As in Safari: while the address is being edited, a tap on the page ends the editing.
@@ -108,10 +108,7 @@ struct BrowserScreen: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                if supportsAlongside && !model.demoNotices.replacesBrowser { tabletBar }
-                if model.showsDemoNotice { DemoModeBanner() }
-            }
+            if supportsAlongside && !model.demoNotices.replacesBrowser { tabletBar }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !supportsAlongside && !model.demoNotices.replacesBrowser { phoneBar }

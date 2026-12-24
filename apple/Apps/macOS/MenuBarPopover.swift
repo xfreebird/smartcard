@@ -50,7 +50,6 @@ struct MenuBarPopover: View {
                     .accessibilityLabel(L10n.text(.ui_settings))
             }
 
-            if model.showsDemoNotice { DemoModeBanner() }
             if model.cardIsOnPhone {
                 // The code to scan needs the window: connecting continues on Sign.
                 PhoneSignerPanel(cardWidth: 288) {
@@ -406,7 +405,6 @@ struct MainWindowView: View {
         } detail: {
             NavigationStack {
                 VStack(spacing: 0) {
-                    if model.showsDemoNotice { DemoModeBanner() }
                     switch Section(rawValue: stored) ?? .sign {
                     case .sign: SignScreen()
                     case .verify: VerifyScreen()

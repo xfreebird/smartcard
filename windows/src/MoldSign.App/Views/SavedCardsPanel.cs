@@ -174,7 +174,7 @@ internal sealed class SavedCardsPanel : StackPanel
                 : reader is not null ? new CardDetailsTarget(certificate, Reader: reader) : new CardDetailsTarget(certificate, Phone: phone));
             Show();
         };
-        var detail = _services.IsDemo && !DemoMode.ScreenshotCapture ? "demo_banner" : card.HasDetails ? "identity_preview_ready" : button.IsEnabled ? "identity_preview_explain" : "card_insert_same";
+        var detail = card.HasDetails ? "identity_preview_ready" : button.IsEnabled ? "identity_preview_explain" : "card_insert_same";
         return Line(Loc.Get("card_photo_details"), Loc.Get(detail), button);
     }
 

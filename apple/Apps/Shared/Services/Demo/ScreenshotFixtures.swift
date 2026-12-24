@@ -18,16 +18,18 @@ enum ScreenshotFixtures {
         report.signingTime = "2026-11-07T10:15:00+02:00"
         report.timestampTime = "2026-11-07T10:15:03+02:00"
         report.level = report.kind == "PAdES" ? "PAdES-B-T" : "XAdES-T"
-        report.missingDetachedReferences = scenario.contains("incomplete") ? ["Contract.pdf"] : []
+        report.missingDetachedReferences = scenario.contains("incomplete") ? ["contract.pdf"] : []
         report.certificateDetails = ["Subject · Name": "Popescu Ion", "Subject · Country": "MD",
-            "Issuer · Name": "MDQSign", "Serial number": "1298074214877499210738125554536943",
+            "Issuer · Name": "MDQSign", "Serial number": "1298074214877499210738125554536941",
             "Public key": "RSA 4096 bits", "SHA-256 fingerprint": String(repeating: "AB", count: 32),
-            "Valid from": "7 Nov 2026", "Valid until": "7 Nov 2030"]
+            "Valid from": "7 Nov 2026", "Valid until": "29 May 2030"]
         if scenario.contains("multiple") {
             var second = report
             second.name = "Signature2"
             second.signer = "Rusu Ana"
             second.certificateDetails["Subject · Name"] = "Rusu Ana"
+            second.certificateDetails["Serial number"] = "1298074214877499210738125554536942"
+            second.certificateDetails["SHA-256 fingerprint"] = String(repeating: "CD", count: 32)
             return [report, second]
         }
         return [report]

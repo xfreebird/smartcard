@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class CardCarouselUITests: XCTestCase {
     private var app: XCUIApplication!
-    private let holders = ["Popescu Ion", "Mîndru Ștefan", "Rusu Ana"]
+    private let holders = ["Popescu Ion", "Rusu Ana", "Mîndru Ștefan"]
 
     override func setUp() {
         super.setUp()

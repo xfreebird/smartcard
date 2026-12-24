@@ -12,9 +12,9 @@ internal object DemoFixtures {
         ReaderSlot("preview-1", "Demo reader 1", ReaderSlot.State.Card, 1),
         ReaderSlot("preview-2", "Demo reader 2", ReaderSlot.State.Card, 1),
     )
-    val certificates = listOf("POPESCU" to "ION", "MÎNDRU" to "ANA-MARIA").mapIndexed { index, (surname, given) ->
+    val certificates = listOf("POPESCU" to "ION", "RUSU" to "ANA").mapIndexed { index, (surname, given) ->
         CertificateSummary("$surname $given", "CN=Fictional Demo", "CN=DEMO ONLY", "DEMO ONLY",
-            Date(1735689600000L), Date(1893456000000L), "DEMO${index + 1}",
+            Date(1735689600000L), Date(1904904000000L), "DEMO${index + 1}",
             (index + 1).toString().repeat(40), surname, given, der = null)
     }
     val samplePdf = "%PDF-1.7\n% DEMO ONLY - NOT SIGNED\n%%EOF\n".toByteArray()

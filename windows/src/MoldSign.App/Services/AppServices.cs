@@ -411,6 +411,8 @@ public sealed partial class AppServices : IAsyncDisposable
             else if (result.Certificate is { } certificate)
             {
                 State.CompleteRead(card, certificate);
+                // Sample cards start with the same photo visible as an unlocked saved card.
+                if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
                 if (!IsDemo && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
             }

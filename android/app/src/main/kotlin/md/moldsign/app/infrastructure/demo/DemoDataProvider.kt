@@ -7,8 +7,8 @@ import md.moldsign.core.Document
 
 /** Never opens a caller-supplied URI, even if a real document reaches the demo session. */
 class DemoDataProvider : PreviewDataProvider {
-    override fun inputs() = listOf("DEMO-contract.pdf", "DEMO-request.pdf").map(::sample)
-    override fun verificationInput() = sample("DEMO-contract.pdf")
+    override fun inputs() = listOf("contract.pdf", "request.pdf").map(::sample)
+    override fun verificationInput() = sample("contract.pdf")
     override fun document(item: PickedDocument) = Document(item.name, DemoFixtures.samplePdf)
     override fun completedNames() = listOf("Application", "Invoice", "Agreement")
     override fun outputName(inputName: String): String {
@@ -22,8 +22,8 @@ class DemoDataProvider : PreviewDataProvider {
         val certificate = scenario.contains("certificate")
         val suffix = if (certificate) ".asymmetric.p7m" else ".symmetric.p7m"
         return md.moldsign.app.application.ProtectionPreview(
-            sourceName = if (decrypt) "Contract.pdf$suffix" else "Contract.pdf",
-            completionSourceName = if (decrypt) "Contract.txt.symmetric.p7m" else "Contract.txt",
+            sourceName = if (decrypt) "contract.pdf$suffix" else "contract.pdf",
+            completionSourceName = if (decrypt) "contract.txt.symmetric.p7m" else "contract.txt",
             decrypt = decrypt,
             completed = scenario.endsWith("complete"),
             certificate = certificate,
