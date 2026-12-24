@@ -131,10 +131,10 @@ Swift 6 toolchain from [swift.org](https://www.swift.org/install/linux/) or `swi
 
 ```bash
 # Debian / Ubuntu
-sudo apt install libpoppler-glib-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libpcsclite-dev libssl-dev pkg-config \
+sudo apt install libpoppler-glib-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev libpcsclite-dev libssl-dev pkg-config \
                  pcscd libccid gnome-keyring
 # Fedora
-sudo dnf install poppler-glib-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
+sudo dnf install poppler-glib-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel openjpeg-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
 
 sudo systemctl enable --now pcscd.socket     # the reader is reached through pcscd
 
@@ -184,6 +184,10 @@ version `CURL_OPENSSL_4` and Fedora's has no symbol versions, so that automatic 
 `dnf` refuses the package (`nothing provides libcurl.so.4(CURL_OPENSSL_4)(64bit)`), although the loader accepts the
 library and only warns (`no version information available`). `package-linux.sh` fails if an RPM requires it again.
 
+The desktop DEB and RPM packages require OpenJPEG for chip portraits encoded as JPEG 2000.
+Install the headers before building the app. Packaging checks that the GNOME binary includes
+the decoder. The CLI works without OpenJPEG.
+
 ### Flatpak
 
 ```bash
@@ -196,7 +200,9 @@ Runtime `org.gnome.Platform//51` (freedesktop-sdk 26.08) with the `org.freedeskt
 (same branch). pcsc-lite's client library is built as a module (the runtime does not ship it; pcscd is the
 host's). Permissions: `--socket=pcsc` (reader), `--share=network` (TSA/OCSP/CRL and the loopback bridge),
 `--talk-name=org.freedesktop.secrets` (PIN vault), `--filesystem=xdg-documents` (fallback output folder).
-The Background portal needs no permission.
+The Background portal needs no permission. The Flatpak sandbox has no direct webcam access
+and does not include Tesseract. To add a card, enter the printed fields manually or use a paired phone
+to share an existing saved copy.
 
 ### Browser bridge as a user service (LNX-06)
 

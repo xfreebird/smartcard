@@ -77,6 +77,14 @@ PYMETA
 if [[ "${MOLDSIGN_NO_STRIP:-0}" != 1 ]] && have strip; then
   strip --strip-unneeded "$STAGE/usr/bin/esemnbun" "$STAGE/usr/bin/esemnbun-gnome"
 fi
+# portrait.h loads OpenJPEG at runtime, so the ELF dependency scanner cannot
+# tell us whether the staged build actually included the JPEG 2000 decoder.
+if wants deb || wants rpm; then
+  LC_ALL=C grep -aFq 'libopenjp2.so.7' "$STAGE/usr/bin/esemnbun-gnome" || {
+    echo "Missing JPEG 2000 support. Install the OpenJPEG development headers and rebuild the GNOME app." >&2
+    exit 1
+  }
+fi
 "$STAGE/usr/bin/esemnbun" --version
 
 # Metadata checks (when the validators are installed: desktop-file-utils, appstream)

@@ -161,7 +161,7 @@ jobs:
       - name: Install GNOME test dependencies
         run: |
           bash scripts/ci/apt-install.sh gcc pkg-config libpcsclite-dev libssl-dev \
-            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev python3 xvfb xauth dbus-daemon
+            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev python3 xvfb xauth dbus-daemon
       - name: Measure GNOME application test coverage
         # The page, dialog and application tests build real GTK widgets; the portal tests start a private dbus-daemon.
         env:

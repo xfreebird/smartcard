@@ -28,6 +28,7 @@ BuildRequires:  pkgconfig(poppler-glib)
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  pkgconfig(libsecret-1)
+BuildRequires:  pkgconfig(libopenjp2)
 BuildRequires:  cmake curl libcurl-devel
 BuildRequires:  pkgconfig(libpcsclite)
 BuildRequires:  pkgconfig(openssl)
@@ -39,6 +40,7 @@ Requires:       poppler-glib
 Requires:       libadwaita
 Requires:       webkitgtk6.0
 Requires:       libsecret
+Requires:       openjpeg2
 Requires:       openssl-libs
 Requires:       zlib
 Requires:       gdk-pixbuf2

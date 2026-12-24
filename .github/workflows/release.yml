@@ -279,7 +279,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends pkg-config libpcsclite-dev libssl-dev zlib1g-dev \
-            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev \
+            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev \
             dpkg-dev debhelper rpm binutils desktop-file-utils appstream cmake libcurl4-openssl-dev curl ca-certificates
       - name: Packages
         env:
