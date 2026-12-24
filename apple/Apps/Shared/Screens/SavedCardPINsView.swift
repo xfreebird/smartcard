@@ -164,7 +164,7 @@ private extension MobileIdentityPreview {
     }
 }
 
-private struct RegisteredMobileCardView: View {
+struct RegisteredMobileCardView: View {
     let id: String
     @Environment(AppModel.self) private var model
     @Environment(MobileIdentityPreview.self) private var preview

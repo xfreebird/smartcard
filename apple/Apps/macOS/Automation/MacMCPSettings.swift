@@ -43,7 +43,7 @@ private struct MacMCPStatus: View {
     }
 }
 
-private struct MacMCPSettings: View {
+struct MacMCPSettings: View {
     @Environment(\.dismiss) private var dismiss
     private let service = MacMCPService.shared
     @State private var addingClient = false
@@ -237,7 +237,7 @@ private struct MacMCPSettings: View {
     }
 }
 
-private struct MacMCPAddClient: View {
+struct MacMCPAddClient: View {
     @Environment(\.dismiss) private var dismiss
     private let service = MacMCPService.shared
     @State private var customName: String?

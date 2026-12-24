@@ -57,7 +57,7 @@ struct MobileIdentityView: View {
     }
 }
 
-private struct IdentitySession: View {
+struct IdentitySession: View {
     let source: MobileIdentitySource
     @Environment(MobileIdentityPreview.self) private var preview
     @Environment(\.dismiss) private var dismiss
@@ -649,6 +649,19 @@ private struct IdentitySession: View {
     }
     #endif
 }
+
+#if DEBUG && targetEnvironment(simulator)
+extension IdentitySession {
+    /// Start an offline simulator preview at a specific point in the card flow.
+    init(source: MobileIdentitySource, initialResult: MobileIdentityResult, accounts: [String],
+         reading: Bool = false) {
+        self.init(source: source)
+        _result = State(initialValue: initialResult)
+        _accounts = State(initialValue: accounts)
+        _progress = State(initialValue: reading ? .identity_reading : nil)
+    }
+}
+#endif
 
 private extension View {
     func panel() -> some View {

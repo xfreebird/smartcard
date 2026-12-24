@@ -40,7 +40,7 @@ jobs:
     needs: select
     if: needs.select.outputs.collect == 'true'
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
@@ -48,10 +48,15 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '3.12' }
-      - name: Measure Swift core and Apple app policy coverage
+      - name: Exercise Apple screens with mock hardware
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash scripts/ci/test-apple-screens.sh "$RUNNER_TEMP/screen-tests" macOS
+          bash scripts/ci/test-apple-screens.sh "$RUNNER_TEMP/screen-tests" iOS
+      - name: Measure Swift core, CLI and Apple app coverage
         run: |
           bash scripts/ci/sonar-swift-coverage.sh swift/MoldSignKit swift/MoldSignKit/Sources "$RUNNER_TEMP/coverage/core.xml" "$RUNNER_TEMP/core-coverage-build"
-          bash scripts/ci/sonar-swift-coverage.sh apple apple "$RUNNER_TEMP/coverage/apple.xml" "$RUNNER_TEMP/apple-coverage-build"
+          bash scripts/ci/sonar-swift-coverage.sh apple apple "$RUNNER_TEMP/coverage/apple.xml" "$RUNNER_TEMP/apple-coverage-build" "$RUNNER_TEMP/screen-tests"/ScreenTests*.lcov
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonar-swift
