@@ -1,0 +1,470 @@
+#if os(macOS)
+import AppKit
+import MoldSignKit
+import SwiftUI
+import XCTest
+
+/// Exercise the non-demo paths with the repository's synthetic certificate and TD1
+/// fixtures. No connected reader, system credential, camera session or listener.
+@MainActor
+final class MacOfflineTests: XCTestCase {
+    private struct Vector: Decodable {
+        struct Sample: Decodable { let dg1, dg2: Data }
+        let jpeg: Sample
+    }
+
+    private struct Fixture {
+        let model: AppModel
+        let slot: CardSlot
+        let certificate: SigningService.CertificateSummary
+        let document: IdentityDocument
+        let access: MemoryPinVault
+        let previews: MemoryPinVault
+        var id: String { certificate.sha1Hex }
+    }
+
+    private func makeFixture() throws -> Fixture {
+        try MacScreenFixture.prepare(demo: false)
+        let defaults = AppPreferencesStore.defaults
+        for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "phoneSignerPeers", "macLocalMCP.v1"] {
+            defaults.removeObject(forKey: key)
+        }
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+            .appendingPathComponent("spec/vectors")
+        let der = try Data(contentsOf: root.appendingPathComponent("encryption/test-signing-only.der"))
+        let certificate = SigningService.CertificateSummary(der: der)
+        let json = try Data(contentsOf: root.appendingPathComponent("identity-preview.json"))
+        let sample = try JSONDecoder().decode(Vector.self, from: json).jpeg
+        // No DG11 personal number. The fixture certificate and TD1 are independent.
+        let document = try IdentityDocument(dg1: sample.dg1, dg2: sample.dg2, dg11: nil)
+        let access = MemoryPinVault(), previews = MemoryPinVault()
+        let model = AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+                             documentVault: access, previewVault: previews, activityStore: MemoryActivityStore(),
+                             transportFactory: { _ in throw CardError.noReader })
+        guard !model.demoMode, !model.bridgeEnabled, model.phoneSigner.phones.isEmpty else {
+            XCTFail("Offline screen tests require an isolated, unpaired Mac with the bridge disabled.")
+            throw CancellationError()
+        }
+        model.start()
+        let slot = CardSlot(reader: "Fixture reader", generation: 1, certificate: certificate)
+        model.cards = [slot]
+        model.selectCard(slot.reader)
+        model.status = .ready(reader: slot.reader, holder: certificate.holder, validUntil: certificate.notAfter)
+        return Fixture(model: model, slot: slot, certificate: certificate, document: document,
+                       access: access, previews: previews)
+    }
+
+    func testIdentityIntroductionOffersAllThreeMethodsWhileCameraSetupIsBlocked() async throws {
+        let f = try makeFixture()
+        XCTAssertFalse(f.model.hasStoredIdentityPreview(certID: f.id))
+        XCTAssertFalse(f.model.hasStoredIdentityAccess(certID: f.id))
+
+        let started = expectation(description: "Camera setup started")
+        let resume = DispatchSemaphore(value: 0)
+        let setup = Task {
+            await IdentityCameraSetup.perform {
+                started.fulfill()
+                return !Thread.isMainThread && resume.wait(timeout: .now() + 5) == .success
+            }
+        }
+        await fulfillment(of: [started], timeout: 2)
+
+        // Ask SwiftUI to build the in-process accessibility tree even without a
+        // screen reader. Never press Camera or Choose, which could open system UI.
+        let sheet = IdentityDocumentSheet(card: f.slot).environment(\.accessibilityEnabled, true)
+        MacScreenFixture.render(sheet, model: f.model, width: 582) { host in
+            var actions = Set<String>()
+            for child in host.accessibilityChildren() ?? [] {
+                // SwiftUI supplies virtual elements as well as AppKit controls.
+                let element = child as AnyObject
+                guard let id = element.accessibilityIdentifier?(), id.hasPrefix("identity."),
+                      let role = element.accessibilityRole?(), role == .button || role == .link,
+                      element.isAccessibilityEnabled?() == true else { continue }
+                actions.insert(id)
+            }
+            XCTAssertEqual(actions, ["identity.camera", "identity.choose", "identity.method"])
+        }
+        XCTAssertNil(f.model.pinRequest)
+        XCTAssertNil(f.model.identityDocument(for: f.slot))
+        resume.signal()
+        let finished = await setup.value
+        XCTAssertEqual(finished, true, "The sheet must render before camera setup finishes")
+    }
+
+    func testCameraSetupTimesOutAndIgnoresLateResults() async {
+        let resume = DispatchSemaphore(value: 0)
+        let timedOut = await IdentityCameraSetup.perform(timeout: .milliseconds(100)) {
+            _ = resume.wait(timeout: .now() + 3)
+            return "late"
+        }
+        XCTAssertNil(timedOut)
+        resume.signal()
+        let retry = await IdentityCameraSetup.perform { "new" }
+        XCTAssertEqual(retry, "new")
+    }
+
+    func testClosingSheetCancelsCameraSetupWithoutWaitingForService() async {
+        let started = expectation(description: "Camera setup started")
+        let resume = DispatchSemaphore(value: 0)
+        let setup = Task {
+            await IdentityCameraSetup.perform {
+                started.fulfill()
+                return resume.wait(timeout: .now() + 5) == .success
+            }
+        }
+        await fulfillment(of: [started], timeout: 2)
+        setup.cancel()
+        let result = await setup.value
+        XCTAssertNil(result)
+        resume.signal()
+    }
+
+    private final class ProbeToken: CardTransport {
+        let readerName = "Synthetic reader with private serial ABCDEF0123"
+        let atr: Data?
+        private(set) var commands = [Data]()
+        private(set) var disconnected = false
+
+        init(atr: String) { self.atr = Data(hex: atr) }
+        func transmit(_ apdu: Data) throws -> Data {
+            commands.append(apdu)
+            return Data([0x6A, 0x82])
+        }
+        func disconnect() { disconnected = true }
+    }
+
+    func testDiagnosticsRecognizeTokensWithoutEnablingSigningOrLeavingAStaleReport() async throws {
+        let model = try makeFixture().model
+        let session = DeviceReportSession()
+        func renderReport() {
+            MacScreenFixture.render(DeviceReportSheet(session: session), model: model, width: 560, height: 520)
+        }
+        let form = Form { DiagnosticsSettings(showsReport: .constant(false)) }
+            .deviceReportSheet(isPresented: .constant(false))
+        MacScreenFixture.render(form, model: model, width: 540, height: 480)
+        renderReport()
+        XCTAssertNil(session.report)
+        XCTAssertFalse(session.failed)
+        XCTAssertFalse(AppDiagnostics.isRecording)
+
+        for (atr, match) in [("3BD518008131FE7D68BF81AA4547", "exact"),
+                             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked")] {
+            let token = ProbeToken(atr: atr)
+            model.service.transportFactory = { _ in token }
+            await session.read(using: model)
+            XCTAssertFalse(session.reading)
+            XCTAssertFalse(session.failed)
+            let text = try XCTUnwrap(session.report)
+            XCTAssertTrue(text.contains("atr-match " + match))
+            XCTAssertTrue(text.contains("token-signing unsupported"))
+            XCTAssertFalse(text.uppercased().contains("A1B2C3D4"))
+            XCTAssertFalse(text.contains("ABCDEF0123"))
+            XCTAssertFalse(token.commands.isEmpty)
+            XCTAssertTrue(token.commands.allSatisfy(DeviceProbe.allows))
+            XCTAssertTrue(token.disconnected)
+            XCTAssertNil(model.pinRequest)
+            renderReport()
+            let attachment = TextFile(data: Data(text.utf8))
+            XCTAssertEqual(attachment.name, "esemnbun-device-report.txt")
+            XCTAssertEqual(String(decoding: attachment.data, as: UTF8.self), text)
+        }
+
+        model.service.transportFactory = { _ in throw CardError.noReader }
+        await session.read(using: model)
+        XCTAssertTrue(session.failed)
+        XCTAssertFalse(session.reading)
+        XCTAssertNil(session.report, "An unplugged token must not leave its predecessor available to share")
+        renderReport()
+        XCTAssertFalse(AppDiagnostics.isRecording)
+        XCTAssertNil(model.pinRequest)
+    }
+
+    func testOlderScanAndSavedCopyConvergeOnlyAfterSuccessfulUnlock() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        let index = SavedCardIdentityStore(defaults: AppPreferencesStore.defaults)
+        AppPreferencesStore.defaults.set([f.id: f.certificate.der], forKey: "savedPINCardCertificates")
+        let fields = try XCTUnwrap(IdentityAccessFields(document: f.document, certificateDER: f.certificate.der))
+        try f.access.save(fields.encoded(), certID: f.id)
+        MacScreenFixture.render(IdentityDocumentSheet(card: f.slot), model: model, width: 582)
+        let copy = try f.document.savedPreview(certificateDER: f.certificate.der)
+        try f.previews.save(copy.base64EncodedString(), certID: f.id)
+        model.restoreSavedCards()
+        XCTAssertTrue(index.isRegistered(f.certificate.der))
+        XCTAssertEqual(model.registeredCards.count, 1)
+        XCTAssertEqual(model.registeredCards.first?.certificateDER, f.certificate.der)
+        XCTAssertEqual(model.savedAccessAccounts, [f.id])
+        XCTAssertEqual(model.savedPreviewAccounts, [f.id])
+        XCTAssertNil(model.identityDocument(for: f.slot))
+        XCTAssertNil(model.resumableReaderCard)
+        try await model.restoreIdentityPreview(for: f.slot)
+        XCTAssertTrue(model.identityFromSavedPreview)
+        XCTAssertEqual(model.identityDocument(for: f.slot)?.documentReference, f.document.documentReference)
+        XCTAssertTrue(model.savedAccessAccounts.isEmpty)
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+        XCTAssertTrue(model.canLockIdentityDetails)
+        XCTAssertThrowsError(try model.saveIdentityPreview(for: f.slot))
+        MacScreenFixture.render(IdentityDocumentSheet(card: f.slot), model: model, width: 632)
+        MacScreenFixture.render(MacSavedCardsView(), model: model, width: 560, height: 530)
+        model.selectSigningSource(.phone)
+        XCTAssertTrue(model.cardIsOnPhone)
+        XCTAssertNil(model.identityDocument(for: f.slot))
+        XCTAssertNil(model.signingCertificate)
+        model.selectSigningSource(.reader)
+        XCTAssertEqual(model.identityDocument(for: f.slot)?.portrait, f.document.portrait)
+        model.cards = []
+        XCTAssertNil(model.identityDocument(for: f.slot))
+        let reinserted = CardSlot(reader: f.slot.reader, generation: 2, certificate: f.certificate)
+        model.cards = [reinserted]
+        XCTAssertEqual(model.resumableReaderCard, reinserted)
+        await model.resumeReaderPreview(f.slot)
+        XCTAssertNil(model.identityDocument(for: reinserted))
+        await model.resumeReaderPreview(reinserted)
+        XCTAssertEqual(model.identityDocument(for: reinserted)?.documentReference, f.document.documentReference)
+        model.clearCardDetails(reinserted, onPhone: false)
+        XCTAssertNil(model.resumableReaderCard)
+        XCTAssertFalse(model.canLockIdentityDetails)
+        XCTAssertEqual(model.savedPreviewAccounts, [f.id])
+    }
+
+    func testDisconnectedSettingsPreviewDoesNotAuthorizeAReaderOrSurviveLock() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        model.cards = []
+        let bytes = try f.document.savedPreview(certificateDER: f.certificate.der)
+        try f.previews.save(bytes.base64EncodedString(), certID: f.id)
+        XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+        XCTAssertEqual(model.registeredCards.first?.hasPreview, true)
+        let local = try await model.loadRegisteredPreview(certID: f.id)
+        XCTAssertEqual(local.documentReference, f.document.documentReference)
+        XCTAssertNil(model.registeredPreview(for: "other"))
+        XCTAssertEqual(model.registeredPreview(for: f.id)?.portrait, f.document.portrait)
+        XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+        model.cards = [f.slot]
+        XCTAssertNil(model.resumableReaderCard)
+        XCTAssertNil(model.identityDocument(for: f.slot))
+        model.identityUnlockMinutes = 5
+        XCTAssertEqual(model.identityUnlockMinutes, 5)
+        XCTAssertNil(model.registeredPreview(for: f.id))
+        XCTAssertFalse(model.canLockIdentityDetails)
+        model.identityUnlockMinutes = 999
+        XCTAssertEqual(model.identityUnlockMinutes, 15)
+        let bound = try await model.loadRegisteredPreview(certID: f.id)
+        XCTAssertEqual(bound.documentReference, local.documentReference)
+        XCTAssertEqual(model.knownSigningCertificates, [f.certificate])
+        XCTAssertEqual(model.resumableReaderCard, f.slot)
+        model.lockIdentityDetails()
+        XCTAssertNil(model.registeredPreview(for: f.id))
+        XCTAssertNil(model.resumableReaderCard)
+        XCTAssertTrue(model.forgetIdentityPreview(certID: f.id))
+        XCTAssertEqual(model.registeredCards.first?.hasPreview, false)
+        XCTAssertEqual(model.signingCertificate, f.certificate)
+    }
+
+    func testInvalidAndMismatchedCopiesDoNotEraseOldScanOrGrantAccess() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        let fields = try XCTUnwrap(IdentityAccessFields(document: f.document, certificateDER: f.certificate.der))
+        try f.access.save(fields.encoded(), certID: f.id)
+        let wrong = try f.document.savedPreview(certificateDER: Data([1, 2, 3]))
+        for text in ["invalid", wrong.base64EncodedString()] {
+            try f.previews.save(text, certID: f.id)
+            do {
+                try await model.restoreIdentityPreview(for: f.slot)
+                XCTFail("The preview must belong to this certificate")
+            } catch AppModel.CardStorageError.invalidAccess {}
+            XCTAssertNil(model.identityDocument(for: f.slot))
+            XCTAssertNil(model.resumableReaderCard)
+            XCTAssertFalse(model.readingIdentityDocument)
+            XCTAssertTrue(model.hasStoredIdentityAccess(certID: f.id))
+            XCTAssertTrue(model.canChangeSigningMethod)
+        }
+        XCTAssertTrue(model.forgetIdentityPreview(certID: f.id))
+        XCTAssertTrue(model.savedAccessAccounts.isEmpty)
+        XCTAssertTrue(model.savedPreviewAccounts.isEmpty)
+    }
+
+    func testFailedChipRefreshKeepsTheSavedFieldsForAnotherAttempt() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        let fields = try XCTUnwrap(IdentityAccessFields(document: f.document, certificateDER: f.certificate.der))
+        try f.access.save(fields.encoded(), certID: f.id)
+        // The QA transport always refuses to connect. Neither source of the
+        // printed fields may be discarded because this reader is unavailable.
+        for savedCopy in [false, true] {
+            if savedCopy {
+                let bytes = try f.document.savedPreview(certificateDER: f.certificate.der)
+                try f.previews.save(bytes.base64EncodedString(), certID: f.id)
+                try await model.restoreIdentityPreview(for: f.slot)
+            }
+            do {
+                try await model.readUsingSavedAccess(for: f.slot)
+                XCTFail("The offline transport cannot read a chip")
+            } catch TravelDocumentReader.Failure.connectionLost {}
+            XCTAssertEqual(model.hasStoredIdentityAccess(certID: f.id), !savedCopy)
+            XCTAssertEqual(model.hasStoredIdentityPreview(certID: f.id), savedCopy)
+            XCTAssertTrue(model.canReadIdentityDocument(for: f.slot))
+            XCTAssertFalse(model.readingIdentityDocument)
+            XCTAssertNil(model.identityDocument(for: f.slot))
+            XCTAssertNil(model.pinRequest)
+        }
+    }
+
+    func testOfflinePhoneCannotImportOrRegisterACachedCard() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        model.selectSigningSource(.phone)
+        let card = PhoneIdentityPreview.Card(id: UUID(), certificate: f.certificate, supportsImport: true)
+        model.phoneSigner.preview.connect(card)
+        XCTAssertNil(model.livePhoneCard)
+        XCTAssertNil(model.phoneDetailsAction(for: card))
+        XCTAssertFalse(model.registerPhoneCard(card))
+        XCTAssertThrowsError(try model.savePhonePreview(card))
+        for source in [PhoneIdentityPreview.Source.keychain, .phone] {
+            do {
+                try await model.openPhoneDetails(card, from: source)
+                XCTFail("A cached certificate is insufficient without a paired session")
+            } catch is CancellationError {}
+        }
+        MacScreenFixture.render(CardScreen(inSettings: true), model: model, width: 560, height: 530)
+        MacScreenFixture.render(PhoneSignerPanel(placement: .addCard), model: model, width: 400)
+        MacScreenFixture.render(SigningSourcePicker(), model: model, width: 320)
+        XCTAssertTrue(model.registeredCards.isEmpty)
+        XCTAssertNil(model.phoneSigner.preview.document)
+        model.selectSigningSource(.reader)
+        XCTAssertEqual(model.signingCertificate, f.certificate)
+    }
+
+    func testSavePINDoesNotReadPhotoAndForgetRemovesOnlyThisCard() throws {
+        let f = try makeFixture()
+        let model = f.model
+        MacScreenFixture.render(CardScreen(), model: model, width: 640, height: 560)
+        XCTAssertTrue(model.canSaveSigningPIN(for: f.slot))
+        XCTAssertThrowsError(try model.saveSigningPIN("x", for: f.slot))
+        try model.saveSigningPIN(String(Int.random(in: 1000...9999)), for: f.slot)
+        XCTAssertTrue(model.hasStoredPIN)
+        XCTAssertFalse(model.canSaveSigningPIN(for: f.slot))
+        XCTAssertTrue(model.savedPreviewAccounts.isEmpty)
+        XCTAssertEqual(model.registeredCards.map(\.id), [f.id])
+        let other = String(repeating: "b", count: 40)
+        try model.vault.save("fixture-only", certID: other)
+        let copy = try f.document.savedPreview(certificateDER: f.certificate.der)
+        try f.previews.save(copy.base64EncodedString(), certID: f.id)
+        XCTAssertEqual(model.registeredCards.count, 2)
+        MacScreenFixture.render(MacSavedCardsView(), model: model, width: 560, height: 530)
+        XCTAssertTrue(model.forgetCard(certID: f.id))
+        model.restoreSavedCards()
+        XCTAssertFalse(model.hasStoredPIN)
+        XCTAssertTrue(model.savedPreviewAccounts.isEmpty)
+        XCTAssertEqual(model.registeredCards.map(\.id), [other])
+        XCTAssertEqual(model.selectedCard, f.slot)
+        XCTAssertTrue(model.deleteSavedPIN(certID: other))
+        XCTAssertTrue(model.registeredCards.isEmpty)
+    }
+
+    func testMCPClientManagementLeavesListenerDisabledAndInvalidatesOldFolderGrants() throws {
+        let model = try makeFixture().model
+        let service = MacMCPService.shared
+        guard !service.enabled, !service.hasFolder else {
+            XCTFail("Expected an unconfigured service")
+            return
+        }
+        service.start(model: model)
+        defer { service.forgetFolder() }
+        MacScreenFixture.render(MacMCPSettingsRow(), model: model, width: 520)
+        MacScreenFixture.render(MacMCPSettings(), model: model, width: 528)
+        XCTAssertThrowsError(try service.createClient(name: "Test"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let replacement = folder.appendingPathComponent("Replacement", isDirectory: true)
+        try FileManager.default.createDirectory(at: replacement, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try service.chooseFolder(folder)
+        XCTAssertTrue(service.hasFolder)
+        XCTAssertEqual(service.status, .off)
+        MacScreenFixture.render(MacMCPSettings(), model: model, width: 528)
+        MacScreenFixture.render(MacMCPAddClient(), model: model, width: 446)
+        XCTAssertTrue(service.clients.isEmpty, "Opening setup must not issue a credential")
+        let token = try service.createClient(name: "  Example  ")
+        let client = try XCTUnwrap(service.clients.first)
+        XCTAssertTrue(client.accepts(token))
+        XCTAssertEqual(client.name, "Example")
+        XCTAssertNil(service.availableClientName("example"))
+        XCTAssertThrowsError(try service.createClient(name: "Example"))
+        for config in MacMCPConfig.allCases {
+            let snippet = config.snippet(token: token)
+            XCTAssertTrue(snippet.contains("Bearer " + token))
+            if config != .other { XCTAssertTrue(snippet.contains(MacMCPConfig.endpoint)) }
+            XCTAssertFalse(snippet.contains(folder.path))
+            XCTAssertFalse(snippet.contains(model.selectedReaderName ?? "Fixture reader"))
+        }
+        service.revoke(client.id)
+        XCTAssertTrue(service.clients.isEmpty)
+        // The settings sheet should stop growing after three clients. A fourth
+        // should scroll into view without moving the footer or resizing the window.
+        var heights: [CGFloat] = []
+        for format in MacMCPConfig.allCases.prefix(4) {
+            _ = try service.createClient(name: format.title)
+            heights.append(MacScreenFixture.render(MacMCPSettings(), model: model, width: 528).height)
+        }
+        XCTAssertGreaterThan(heights[2], heights[0])
+        XCTAssertEqual(heights[2], heights[3], accuracy: 1)
+        MacScreenFixture.render(MacMCPAddClient(), model: model, width: 446)
+        XCTAssertEqual(service.clients.count, 4)
+        try service.chooseFolder(replacement)
+        XCTAssertTrue(service.clients.isEmpty)
+        XCTAssertFalse(service.enabled)
+        XCTAssertEqual(service.status, .off)
+    }
+
+    func testAgentBatchReviewsOnceAndCancelsOnePINForAllDocuments() async throws {
+        let fixture = try makeFixture()
+        let model = fixture.model
+        let names = ["First.pdf", "Second.pdf", "Third.pdf"]
+        var reviews = 0, prompts = 0
+        var cancel: (() -> Void)?
+        model.presentAuthUI = { [weak model] in
+            prompts += 1
+            XCTAssertEqual(model?.pinRequest?.documentNames, names)
+            XCTAssertEqual(model?.pinRequest?.canRemember, false)
+            if let cancel { cancel() } else { XCTFail("Missing cancellation handler"); model?.cancelPIN() }
+        }
+        defer { model.presentAuthUI = nil }
+        do {
+            try await model.signAgentDocuments(names.map { ($0, Data()) }, approve: { certificate in
+                reviews += 1
+                XCTAssertEqual(certificate, fixture.certificate)
+                XCTAssertFalse(model.canChangeSigningMethod)
+                return .approvedBatch([nil, nil, nil])
+            }, stillAuthorized: { true }, trackPIN: { cancel = $0 }, willSign: {
+                XCTFail("A cancelled PIN request must never start signing")
+            }, signed: { _, _ in XCTFail("No PDF should have been signed") })
+            XCTFail("A cancelled batch must not succeed")
+        } catch AppModel.AgentSigningError.cancelled {}
+        XCTAssertEqual(reviews, 1)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertNil(cancel)
+        XCTAssertNil(model.pinRequest)
+        XCTAssertTrue(model.canChangeSigningMethod)
+    }
+
+    func testAgentCancellationStopsBeforeAnyPINOrCardOperation() async throws {
+        let f = try makeFixture()
+        let model = f.model
+        var reviewed = false
+        do {
+            _ = try await model.signAgentPDF(Data(), name: "Fixture.pdf", approve: { certificate in
+                reviewed = true
+                XCTAssertEqual(certificate, f.certificate)
+                XCTAssertFalse(model.canChangeSigningMethod)
+                XCTAssertFalse(model.forgetCard(certID: f.id))
+                return .rejected
+            }, stillAuthorized: { true }, trackPIN: { _ in XCTFail() }, willSign: { XCTFail() })
+            XCTFail("Rejected review allowed signing")
+        } catch AppModel.AgentSigningError.cancelled {}
+        XCTAssertTrue(reviewed)
+        XCTAssertTrue(model.canChangeSigningMethod)
+        XCTAssertNil(model.pinRequest)
+        XCTAssertNil(model.currentStep)
+    }
+}
+#endif

@@ -74,7 +74,10 @@ internal fun VerdictBadge(outcome: VerifyOutcome) {
         }
     }
     val colors = LocalStatusColors.current
-    val (icon, tint, title, body) = when (outcome.verdict) {
+    val (icon, tint, title, body) = if (outcome.simulated) {
+        Verdict4(Icons.Outlined.Info, MaterialTheme.colorScheme.onSurfaceVariant,
+            R.string.demo_verify_success, R.string.demo_verify_description)
+    } else when (outcome.verdict) {
         Verdict.Valid -> Verdict4(Icons.Outlined.CheckCircle, colors.success, R.string.verdict_valid, R.string.verdict_valid_body)
         Verdict.Invalid -> Verdict4(Icons.Outlined.ErrorOutline, colors.danger, R.string.verdict_invalid, R.string.verdict_invalid_body)
         Verdict.Unconfirmed -> Verdict4(

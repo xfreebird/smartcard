@@ -7,9 +7,10 @@ import md.moldsign.core.Document
 
 /** Never opens a caller-supplied URI, even if a real document reaches the demo session. */
 class DemoDataProvider : PreviewDataProvider {
-    override fun inputs() = listOf("DEMO-contract.pdf", "DEMO-request.pdf").map(::sample)
-    override fun verificationInput() = sample("DEMO-contract.pdf")
-    override fun document(item: PickedDocument) = Document(item.name, DemoFixtures.samplePdf)
+    override fun inputs() = listOf("contract.pdf", "note.txt").map(::sample)
+    override fun verificationInput() = sample("contract.pdf")
+    override fun document(item: PickedDocument) = Document(item.name, sampleBytes(item.name))
+    private fun sampleBytes(name: String) = if (name.endsWith(".txt")) "Sample note".toByteArray() else DemoFixtures.samplePdf
     override fun completedNames() = listOf("Application", "Invoice", "Agreement")
     override fun outputName(inputName: String): String {
         val name = inputName.removePrefix("DEMO-").substringBeforeLast('.')
@@ -22,8 +23,8 @@ class DemoDataProvider : PreviewDataProvider {
         val certificate = scenario.contains("certificate")
         val suffix = if (certificate) ".asymmetric.p7m" else ".symmetric.p7m"
         return md.moldsign.app.application.ProtectionPreview(
-            sourceName = if (decrypt) "Contract.pdf$suffix" else "Contract.pdf",
-            completionSourceName = if (decrypt) "Contract.txt.symmetric.p7m" else "Contract.txt",
+            sourceName = if (decrypt) "contract.pdf$suffix" else "contract.pdf",
+            completionSourceName = if (decrypt) "contract.txt.symmetric.p7m" else "contract.txt",
             decrypt = decrypt,
             completed = scenario.endsWith("complete"),
             certificate = certificate,
@@ -43,6 +44,7 @@ class DemoDataProvider : PreviewDataProvider {
         if (name.endsWith(".xml")) "application/xml" else "application/pdf",
     )
     private fun sample(name: String) = PickedDocument(
-        Uri.parse("demo://sample/$name"), name, DemoFixtures.samplePdf.size.toLong(), "application/pdf",
+        Uri.parse("demo://sample/$name"), name, sampleBytes(name).size.toLong(),
+        if (name.endsWith(".txt")) "text/plain" else "application/pdf",
     )
 }

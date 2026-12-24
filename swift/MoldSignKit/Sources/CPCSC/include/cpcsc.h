@@ -8,6 +8,13 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef __linux__
+#include <zlib.h>
+// rgba must hold side * side * 4 bytes, png must hold *png_length bytes.
+int c_stamp_bitmap(const uint8_t *input, size_t count, int side, uint8_t *rgba,
+                   int *width, int *height, uint8_t *png, size_t *png_length);
+#endif
+
 // ---- PC/SC (macOS PCSC.framework, Linux pcsc-lite; not available on iOS) ----
 // ctx/card are opaque 64-bit slots owned by Swift (pass a pointer to an Int64).
 extern int32_t c_scard_establish(uint32_t scope, void *ctx_out);
@@ -15,6 +22,9 @@ extern int32_t c_scard_list_readers(void *ctx, char *readers, uint32_t *len);
 extern int32_t c_scard_connect(void *ctx, const char *reader, uint32_t share, uint32_t proto, void *card_out, uint32_t *active_proto);
 extern int32_t c_scard_reconnect(void *card, uint32_t share, uint32_t proto, uint32_t disposition, uint32_t *active_proto);
 extern int32_t c_scard_disconnect(void *card, uint32_t disposition);
+/* One program at a time talks to the card between these two (SCardBeginTransaction / SCardEndTransaction). */
+extern int32_t c_scard_begin_transaction(void *card);
+extern int32_t c_scard_end_transaction(void *card, uint32_t disposition);
 extern int32_t c_scard_release(void *ctx);
 extern int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len);
 /// Non-blocking reader state (SCardGetStatusChange, timeout 0). *state_out gets SCARD_STATE_* bits
@@ -25,6 +35,10 @@ extern int32_t c_scard_reader_state(void *ctx, const char *reader, uint32_t *sta
 extern int32_t c_scard_reader_atr(void *ctx, const char *reader, uint8_t *atr, uint32_t *atr_len);
 /// 1 when the PC/SC stack is usable on this platform build.
 extern int32_t c_scard_available(void);
+
+// ICAO 9303 BAC only. Fixed zero IV, input already padded to a multiple of 8. Returns zero on success.
+extern int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
+                              const uint8_t *input, size_t length, uint8_t *output);
 
 // ---- AES-256 (CommonCrypto on Apple, OpenSSL libcrypto on Linux or with MOLDSIGN_OPENSSL) ----
 extern int32_t c_aes256_ecb_encrypt(const uint8_t *key, uint32_t key_len, const uint8_t *in, uint8_t *out);

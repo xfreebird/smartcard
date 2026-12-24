@@ -6,6 +6,50 @@ import MoldSignKit
 
 // `esemnbun` (codename moldsign) — macOS and Linux implementation of spec/cli.md (CLI-02, LNX-*).
 setbuf(stdout, nil)
+// The core's raw traces contain private data, even in debug builds. Only use
+// fixed command names and typed service steps for CLI diagnostics.
+MSLog.sink = nil
+let commands = ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades",
+                "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt",
+                "encryption-certs", "remove-file", "probe"]
+
+enum CLIOutput {
+    case standard, verbose, silent
+
+    static let flags: [String: Self] = [
+        "--debug": .verbose, "--verbose": .verbose, "-v": .verbose,
+        "--silent": .silent, "--quiet": .silent, "-q": .silent,
+    ]
+
+    func start(_ argument: String?, cardFile: Bool = false) {
+        guard self == .verbose else { return }
+        let command: String
+        switch argument {
+        case "-h", "--help": command = "help"
+        case "--version": command = "version"
+        default:
+            if let known = commands.first(where: { $0 == argument }) { command = known }
+            else if argument?.lowercased().hasSuffix(".pdf") == true { command = "sign" }
+            else { command = "unknown" }
+        }
+        let offline = ["capabilities", "help", "version", "verify", "remove-file", "unknown"].contains(command)
+            || (["encrypt", "decrypt"].contains(command) && !cardFile)
+        FileHandle.standardError.write(Data("debug: command=\(command) transport=\(offline ? "offline" : "card-reader")\n".utf8))
+    }
+
+    func step(_ value: SigningService.Step) {
+        if self == .verbose {
+            FileHandle.standardError.write(Data("debug: step=\(value.rawValue.lowercased())\n".utf8))
+        }
+    }
+
+    func finish(_ status: Int32) -> Never {
+        if self == .verbose {
+            FileHandle.standardError.write(Data("debug: exit=\(status)\n".utf8))
+        }
+        exit(status)
+    }
+}
 
 /// Use the validator's own reference interpretation instead of a separate filesystem parser.
 /// Supported XML syntax remains defined by the existing vendor-oriented validator.
@@ -22,45 +66,54 @@ func verifyDetached(_ xml: Data, directory: URL) -> [Validator.Report] {
 
 // This gate runs before option parsing, card discovery or PIN/environment access. JSON is
 // available for capabilities and offline verification; no other command may use this flag.
-let discoveryArguments = Array(CommandLine.arguments.dropFirst())
-let discoveryCommand = discoveryArguments.first { $0 != "--quiet" && $0 != "--json" }
-if discoveryCommand == "verify", discoveryArguments.contains("--json") {
-    MSLog.sink = nil
-    func jsonResult(_ body: [String: Any], exitCode: Int32) -> Never {
-        var envelope = body
-        envelope["schemaVersion"] = 1
-        do {
-            let encoded = try JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys])
-            FileHandle.standardOutput.write(encoded)
-            FileHandle.standardOutput.write(Data([10]))
-        } catch {
-            FileHandle.standardError.write(Data("error: verification output could not be encoded.\n".utf8))
-            exit(1)
-        }
-        exit(exitCode)
+let rawArguments = CommandLine.arguments.dropFirst()
+let modes = rawArguments.compactMap { CLIOutput.flags[$0] }
+let outputMode: CLIOutput = modes.count == 1 ? modes[0] : .standard
+let discoveryArguments = rawArguments.filter { CLIOutput.flags[$0] == nil }
+let discoveryCommand = discoveryArguments.first { $0 != "--json" }
+let json = discoveryArguments.contains("--json")
+
+func jsonResult(_ body: [String: Any], exitCode: Int32) -> Never {
+    var envelope = body
+    envelope["schemaVersion"] = 1
+    do {
+        let encoded = try JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys])
+        FileHandle.standardOutput.write(encoded)
+        FileHandle.standardOutput.write(Data([10]))
+    } catch {
+        FileHandle.standardError.write(Data("error: JSON output could not be encoded.\n".utf8))
+        outputMode.finish(1)
     }
-    func jsonFailure(_ code: String, _ message: String) -> Never {
-        FileHandle.standardError.write(Data("error: \(message)\n".utf8))
-        jsonResult(["ok": false, "error": ["code": code, "retryable": false, "message": message]], exitCode: 1)
-    }
-    let words = discoveryArguments.filter { $0 != "--json" && $0 != "--quiet" }
+    outputMode.finish(exitCode)
+}
+func commandFailure(_ code: String, _ message: String) -> Never {
+    FileHandle.standardError.write(Data("error: \(message)\n".utf8))
+    guard json else { outputMode.finish(1) }
+    jsonResult(["ok": false, "error": ["code": code, "retryable": false, "message": message]], exitCode: 1)
+}
+
+guard modes.count <= 1 else {
+    commandFailure("INVALID_ARGUMENT", "Choose only one output mode, --verbose or --silent.")
+}
+if discoveryCommand == "capabilities" || json { outputMode.start(discoveryCommand) }
+if discoveryCommand == "verify", json {
+    let words = discoveryArguments.filter { $0 != "--json" }
     guard (2...3).contains(words.count), words.first == "verify",
           words.dropFirst().allSatisfy({ !$0.hasPrefix("-") }),
-          discoveryArguments.filter({ $0 == "--json" }).count == 1,
-          discoveryArguments.filter({ $0 == "--quiet" }).count <= 1 else {
-        jsonFailure("INVALID_ARGUMENT", "Use esemnbun verify --json <file.pdf|signature.xml> [documents_directory].")
+          discoveryArguments.filter({ $0 == "--json" }).count == 1 else {
+        commandFailure("INVALID_ARGUMENT", "Use esemnbun verify --json <file.pdf|signature.xml> [documents_directory].")
     }
     let input = URL(fileURLWithPath: words[1])
     guard ["pdf", "xml"].contains(input.pathExtension.lowercased()) else {
-        jsonFailure("UNSUPPORTED", "Structured verification accepts PDF and XML files.")
+        commandFailure("UNSUPPORTED", "Structured verification accepts PDF and XML files.")
     }
     // The command only reads an explicit regular file; a pipe/device cannot hang automation.
     let data: Data
     do { data = try DetachedDocumentAccess.read(input.lastPathComponent, beneath: input.deletingLastPathComponent()) }
-    catch { jsonFailure("INPUT_UNREADABLE", "The input document could not be read as a regular file.") }
+    catch { commandFailure("INPUT_UNREADABLE", "The input document could not be read as a regular file.") }
     let reports: [Validator.Report]
     if input.pathExtension.lowercased() == "pdf" {
-        guard words.count == 2 else { jsonFailure("INVALID_ARGUMENT", "A documents directory is only used with XML signatures.") }
+        guard words.count == 2 else { commandFailure("INVALID_ARGUMENT", "A documents directory is only used with XML signatures.") }
         reports = Validator.validatePDF(data)
     } else {
         let directory = URL(fileURLWithPath: words.count == 3 ? words[2] : FileManager.default.currentDirectoryPath,
@@ -80,80 +133,74 @@ if discoveryCommand == "verify", discoveryArguments.contains("--json") {
                                      "signatureCount": reports.count, "signatures": signatures]],
                exitCode: status == "valid" || status == "unconfirmed" ? 0 : 2)
 }
-if discoveryCommand == "capabilities" || discoveryArguments.contains("--json") {
-    MSLog.sink = nil
-    let json = discoveryArguments.contains("--json")
-    let words = discoveryArguments.filter { $0 != "--quiet" && $0 != "--json" }
-    let valid = words == ["capabilities"] &&
-        discoveryArguments.filter { $0 == "--json" }.count <= 1 &&
-        discoveryArguments.filter { $0 == "--quiet" }.count <= 1
-    if !valid {
-        let unsupported = discoveryCommand.map { $0 != "capabilities" && !$0.hasPrefix("-") } ?? false
-        let code = unsupported ? "UNSUPPORTED" : "INVALID_ARGUMENT"
-        let message = unsupported ? "JSON output is currently supported only for capabilities and verify." :
-            "Use esemnbun capabilities [--json] [--quiet]."
-        if json {
-            let envelope: [String: Any] = ["schemaVersion": 1, "ok": false,
-                "error": ["code": code, "retryable": false, "message": message]]
-            // The envelope contains fixed metadata only, never argument values or secret errors.
-            if let encoded = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) {
-                FileHandle.standardOutput.write(encoded)
-                FileHandle.standardOutput.write(Data([10]))
-            }
+if discoveryCommand == "capabilities" || json {
+    let words = discoveryArguments.filter { $0 != "--json" }
+    guard words == ["capabilities"], discoveryArguments.filter({ $0 == "--json" }).count <= 1 else {
+        if let command = discoveryCommand, command != "capabilities", !command.hasPrefix("-") {
+            commandFailure("UNSUPPORTED", "JSON output is currently supported only for capabilities and verify.")
         }
-        FileHandle.standardError.write(Data("error: \(message)\n".utf8))
-        exit(1)
+        commandFailure("INVALID_ARGUMENT", "Use esemnbun capabilities [--json] [--verbose | --silent].")
     }
     #if os(Linux)
     let platform = "linux"
     #else
     let platform = "macos"
     #endif
-    let commands = ["capabilities", "help", "version", "readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file"]
     if json {
-        let envelope: [String: Any] = ["schemaVersion": 1, "ok": true, "data": [
+        jsonResult(["ok": true, "data": [
             "product": "eSemnBun", "interface": "cli", "platform": platform,
-            "commands": commands, "structuredOutputCommands": ["capabilities", "verify"],
+            "commands": commands, "signingMethods": ["card-reader"], "structuredOutputCommands": ["capabilities", "verify"],
+            "cardDetails": ["requiresPIN": false, "photoExport": true],
             "documentSigning": ["available": true, "formats": ["PAdES-T", "XAdES-BES", "XAdES-T", "XAdES-C"]],
             "verification": ["available": true, "formats": ["PDF", "XAdES"], "requiresCard": false, "json": true],
             "mcpServerAvailable": false, "desktopApprovalBrokerAvailable": false,
-        ]]
-        do {
-            let encoded = try JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys])
-            FileHandle.standardOutput.write(encoded)
-            FileHandle.standardOutput.write(Data([10]))
-        } catch {
-            FileHandle.standardError.write(Data("error: capability output could not be encoded.\n".utf8))
-            exit(1)
-        }
+        ]], exitCode: 0)
     } else {
         print("eSemnBun CLI capabilities (schema 1, \(platform))")
         print("Commands: \(commands.joined(separator: ", "))")
         print("Structured output: capabilities --json, verify --json")
         print("Document signing: PAdES-T, XAdES-BES, XAdES-T, XAdES-C")
         print("Verification: PDF, XAdES; offline, no card required; text and JSON output")
-        print("MCP server: unavailable; desktop approval broker: unavailable")
+        print("Card access: PC/SC reader only")
     }
-    exit(0)
+    outputMode.finish(0)
 }
 
 // MARK: - Global options
 
-var args = CommandLine.arguments
+var args = [CommandLine.arguments[0]] + discoveryArguments
 var pinFromStdin = false
 var readerName: String?
 
-if let i = args.firstIndex(of: "--quiet") {
-    args.remove(at: i)
-    MSLog.sink = nil
-}
 if let i = args.firstIndex(of: "--pin-stdin") {
     args.remove(at: i)
     pinFromStdin = true
 }
-if let i = args.firstIndex(of: "--reader"), i + 1 < args.count {
+if let i = args.firstIndex(of: "--reader") {
+    guard i + 1 < args.count, !args[i + 1].hasPrefix("-"), !args[i + 1].isEmpty else { usage() }
     readerName = args[i + 1]
     args.removeSubrange(i...(i + 1))
+}
+/// Diagnostic log (spec/diagnostics.md): what this run did, without PINs, names, documents or file names.
+if let i = args.firstIndex(of: "--diagnostic-log") {
+    guard i + 1 < args.count else {
+        FileHandle.standardError.write(Data("error: --diagnostic-log needs a file\n".utf8))
+        outputMode.finish(1)
+    }
+    let file = URL(fileURLWithPath: args[i + 1])
+    args.removeSubrange(i...(i + 1))
+    #if os(Linux)
+    let platformCode = "Linux"
+    #else
+    let platformCode = "macOS"
+    #endif
+    let system = ProcessInfo.processInfo.operatingSystemVersion
+    guard DiagnosticLog.shared.start(file: file, app: "esemnbun-cli", version: "-",
+                                     platform: "\(platformCode)-\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
+                                     language: "-") else {
+        FileHandle.standardError.write(Data("error: the diagnostic log cannot be written\n".utf8))
+        outputMode.finish(1)
+    }
 }
 /// Experimental USB token recognition (Phase TOK): `--experimental-tokens` or MSIGN_EXPERIMENTAL_TOKENS=1.
 let experimentalTokens = ExperimentalTokens.enabled(arguments: &args, environment: ProcessInfo.processInfo.environment)
@@ -165,7 +212,8 @@ SigningService.shared.experimentalTokens = experimentalTokens
 func cliPIN() -> String {
     if pinFromStdin { return readLine(strippingNewline: true) ?? "" }
     if let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty { return pin }
-    guard let raw = getpass("PIN QSCD: ") else { return "" }
+    guard outputMode != .silent, let raw = getpass("PIN QSCD: ") else { return "" }
+    defer { memset(raw, 0, strlen(raw)) }
     return String(cString: raw)
 }
 
@@ -177,84 +225,163 @@ func openCard() throws -> CosmoXCard {
 
 /// Exit codes from spec/cli.md.
 func fail(_ error: Error) -> Never {
-    FileHandle.standardError.write(Data("error: \(error.localizedDescription)\n".utf8))
+    // Avoid interpolating filenames or underlying system/card errors in diagnostics.
+    let message: String
     switch error {
-    case CardError.wrongPIN: exit(3)
-    case CardError.pinBlocked: exit(4)
-    case CardError.noReader, CardError.noCard: exit(5)
-    case is TrustServices.NetworkError: exit(6)
-    case CardError.signFailed(let message) where message.hasPrefix("TSA"): exit(6)
-    default: exit(1)
+    case CardError.signFailed(let reason) where reason.hasPrefix("TSA"):
+        message = "Timestamping failed."
+    case is TrustServices.NetworkError: message = "Network request failed."
+    case is CocoaError, is POSIXError: message = "Could not read or write the file."
+    default: message = error.localizedDescription
+    }
+    FileHandle.standardError.write(Data("error: \(message)\n".utf8))
+    switch error {
+    case CardError.wrongPIN: outputMode.finish(3)
+    case CardError.pinBlocked: outputMode.finish(4)
+    case CardError.noReader, CardError.noCard: outputMode.finish(5)
+    case is TrustServices.NetworkError: outputMode.finish(6)
+    case CardError.signFailed(let message) where message.hasPrefix("TSA"): outputMode.finish(6)
+    default: outputMode.finish(1)
     }
 }
 
-func usage() -> Never {
+func usage(_ status: Int32 = 1) -> Never {
+    if status != 0 && outputMode != .standard {
+        FileHandle.standardError.write(Data("error: invalid arguments. Use esemnbun help for usage.\n".utf8))
+        outputMode.finish(status)
+    }
     print("""
     Usage: esemnbun <command> [options]
-      capabilities [--json]                   supported commands and formats; no card/PIN access
+
+    Card reader
+      readers                                  list readers and card presence
+      cert [--out NEW.der]                     show the signing certificate without a PIN
+      card [--mrz-stdin] [--photo-out NEW_FILE]
+                                               show private chip details without a PIN
+                                               prompts are hidden. For --mrz-stdin provide three lines:
+                                               document number, birth date and expiry (DD MM YYYY).
+                                               Photo export preserves the original chip format.
+
+    Sign and verify
+      sign <in.pdf> [<out.pdf>]                PAdES-T signature
+           [--reason standard|approved|endorsed|<text>]
+           [--stamp <pages|all|last>] [--stamp-at x,y[,width]] [--stamp-emblem coat-of-arms|none|<file>]
+           [--stamp-at-page page,x,y[,width]]  repeat for individual pages selected by --stamp
+           [--stamp-language ro|en|ru] [--stamp-no-app-name]
+                                               pages like 1,3,5-7. Coordinates are fractions of the
+                                               page (0 to 1) from its top left. Emblems: SVG, PNG or JPEG.
+      xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
+      Add --signing-certificate SHA256 to sign or xades to require the exact certificate shown by cert.
+      verify [--json] <file.pdf|sig.xml> [<docs_dir>]   offline validation without a reader
+
+    Files
       encrypt <in> <new-out> [--password-stdin | --certificate <DER> | --card <SHA256>]
       decrypt <in> <new-out> [--password-stdin | --card <SHA256>]
       encryption-certs [--card SHA256 --out NEW.cer] [--card-public-key]
       Add --card-public-key to certificate/card encrypt or decrypt for explicit compatibility.
-      remove-file <path> --confirm-removal     best-effort overwrite/removal; not physical erasure
-      readers                                  list readers and card presence
-      cert [--out <file.der>]                  read the signing certificate (no PIN)
-      sign <in.pdf> [<out.pdf>]                PAdES-T signature
-      xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
-      verify [--json] <file.pdf|sig.xml> [<docs_dir>]   offline validation
+      remove-file <path> --confirm-removal     best-effort overwrite/removal, not physical erasure
+
+    Utilities
+      capabilities [--json]                    supported commands and formats
       server [<port> [<https_port>]]           browser bridge (MoldSign Server protocol)
-      sign-hex <digestinfo_hex>                raw card signature (developer)
-      cms-for-hash <sha256_hex>                detached CMS for a content digest (developer)
-    Options: --reader <name>  --quiet  --pin-stdin      PIN: MSIGN_PIN or prompt
-             --experimental-tokens (or MSIGN_EXPERIMENTAL_TOKENS=1): recognize USB tokens (not signing yet)
+      sign-hex <digestinfo_hex>                raw card signature
+      cms-for-hash <sha256_hex>                detached CMS for a content digest
+      probe [--out <file>]                     read-only device report without a PIN
+      version                                  show build information
+
+    Options: --reader <name>  --pin-stdin      PIN: MSIGN_PIN or hidden prompt
+             --verbose, --debug, -v            show command, progress and exit status on stderr
+             --silent, --quiet, -q             no prompts or progress, keep results and errors
+                                               redirect private input with --pin-stdin, --password-stdin
+                                               or --mrz-stdin as required, or use MSIGN_PIN for signing
+             --diagnostic-log <file>           append a diagnostic report without personal data
+             --experimental-tokens             recognize USB tokens (not signing yet)
     """)
-    exit(1)
+    outputMode.finish(status)
 }
 
-/// PAdES flow (unchanged since the portal-proven CLI): connect → authenticate → PIN → sign.
-func signPDF(_ inputPath: String, _ outputPath: String) -> Never {
-    guard FileManager.default.fileExists(atPath: inputPath) else {
-        FileHandle.standardError.write(Data("error: input PDF not found at \(inputPath)\n".utf8))
-        exit(1)
+/// A PIN prompt answered with nothing.
+struct NoPINProvided: LocalizedError {
+    var errorDescription: String? { "no PIN provided" }
+}
+
+/// PAdES flow: connect → authenticate → PIN → sign, through the signing service the apps use. The card
+/// authenticates once (this command used to authenticate, ask for the PIN and authenticate again) and the
+/// PIN is asked only once the card has answered and the document was prepared.
+func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptions = .init(),
+             document: Data? = nil, certificate: String? = nil) -> Never {
+    guard !FileManager.default.fileExists(atPath: outputPath) else { fail(FileProtectionError.outputExists) }
+    guard let pdfData = document ?? FileManager.default.contents(atPath: inputPath) else {
+        FileHandle.standardError.write(Data("error: input PDF not found\n".utf8))
+        outputMode.finish(1)
     }
-    print("Input:  \(inputPath)")
-    print("Output: \(outputPath)")
-    let pdfData = FileManager.default.contents(atPath: inputPath)!
-    print("PDF size: \(pdfData.count) bytes")
+    if outputMode == .standard {
+        print("Input:  \(inputPath)")
+        print("Output: \(outputPath)")
+        print("PDF size: \(pdfData.count) bytes")
+    }
     do {
-        print("\nConnecting to card reader...")
-        let card = try openCard()
-        defer { card.disconnect() }
-        print("Authenticating...")
-        try card.authenticate()
-        let pin = cliPIN()
-        guard !pin.isEmpty else { FileHandle.standardError.write(Data("error: no PIN provided\n".utf8)); exit(1) }
-        print("Signing PDF...")
-        let signedPDF = try card.signPDF(pdfData, pin: pin)
-        FileManager.default.createFile(atPath: outputPath, contents: signedPDF)
-        print("\n✅ Signed PDF saved to: \(outputPath)")
-        print("Verify at: https://msign.gov.md/#/")
+        let askingPIN: () throws -> String = {
+            let pin = cliPIN()
+            guard !pin.isEmpty else { throw NoPINProvided() }
+            return pin
+        }
+        let signedPDF = try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
+                                                          appearance: options.stamp, expectedCertificateSHA256: certificate,
+                                                          reason: options.reason) { step in
+            outputMode.step(step)
+            guard outputMode == .standard else { return }
+            switch step {
+            case .connecting: print("\nConnecting to card reader...")
+            case .authenticating: print("Authenticating...")
+            case .verifyingPIN: print("Signing PDF...")
+            default: break
+            }
+        }
+        try ProtectedFileIO.saveNew(signedPDF, to: URL(fileURLWithPath: outputPath))
+        print("✅ Signed PDF saved to: \(outputPath)")
+        if outputMode == .standard { print("Verify at: https://msign.gov.md/#/") }
     } catch {
         fail(error)
     }
-    exit(0)
+    outputMode.finish(0)
 }
 
 // MARK: - Commands
 
+outputMode.start(args.dropFirst().first, cardFile: args.contains("--card"))
 guard args.count >= 2 else { usage() }
+if outputMode == .silent {
+    if (pinFromStdin || args.contains("--mrz-stdin") || args.contains("--password-stdin")),
+       isatty(STDIN_FILENO) == 1 {
+        FileHandle.standardError.write(Data("error: redirect standard input in silent mode.\n".utf8))
+        outputMode.finish(1)
+    }
+    let needsPIN = ["sign", "sign-hex", "cms-for-hash", "xades"].contains(args[1])
+        || args[1].lowercased().hasSuffix(".pdf") || (args[1] == "decrypt" && args.contains("--card"))
+    if needsPIN && !pinFromStdin && (ProcessInfo.processInfo.environment["MSIGN_PIN"] ?? "").isEmpty {
+        FileHandle.standardError.write(Data("error: provide --pin-stdin or MSIGN_PIN in silent mode.\n".utf8))
+        outputMode.finish(1)
+    }
+}
+var signingCertificate: String?
+if let i = args.firstIndex(of: "--signing-certificate") {
+    guard ["sign", "xades"].contains(args[1]), i + 1 < args.count, args[i + 1].utf8.count == 64,
+          args[i + 1].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
+    signingCertificate = args[i + 1].lowercased()
+    args.removeSubrange(i...(i + 1))
+}
 
-do { if try runFileProtectionCLI(args, reader: readerName, pin: cliPIN) { exit(0) } } catch { fail(error) }
+do { if try runFileProtectionCLI(args, reader: readerName, mode: outputMode, pin: cliPIN) { outputMode.finish(0) } } catch { fail(error) }
 
 switch args[1] {
 case "readers":
+    guard args.count == 2 else { usage() }
     let names = PCSCTransport.readerNames()
     if names.isEmpty {
         FileHandle.standardError.write(Data("error: no card reader found\n".utf8))
-        exit(5)
+        outputMode.finish(5)
     }
-    let saved = MSLog.sink
-    MSLog.sink = nil
     for name in names {
         let state: String
         if let t = try? PCSCTransport(readerName: name) {
@@ -263,10 +390,35 @@ case "readers":
         } else { state = "no card" }
         print("\(name) — \(state)")
     }
-    MSLog.sink = saved
-    exit(0)
+    outputMode.finish(0)
+
+case "probe":
+    guard args.count == 2 || (args.count == 4 && args[2] == "--out" && !args[3].hasPrefix("-")) else { usage() }
+    // No authentication and no PIN: only the commands `DeviceProbe.allows` knows reach the device.
+    do {
+        let transport = try PCSCTransport(readerName: readerName)
+        defer { transport.disconnect() }
+        let report = "app esemnbun-cli\nreader \(DiagnosticLog.readerCode(transport.readerName))\n"
+            + DeviceProbe.run(transport: transport)
+        if let i = args.firstIndex(of: "--out"), i + 1 < args.count {
+            try Data(report.utf8).write(to: URL(fileURLWithPath: args[i + 1]))
+            print("Saved: \(args[i + 1])")
+        } else {
+            print(report, terminator: "")
+        }
+    } catch {
+        fail(error)
+    }
+    outputMode.finish(0)
+
+case "card":
+    do {
+        try IdentityCLI.run(arguments: Array(args.dropFirst(2)), reader: readerName, pinFromStdin: pinFromStdin, mode: outputMode)
+    } catch { fail(error) }
+    outputMode.finish(0)
 
 case "cert":
+    guard args.count == 2 || (args.count == 4 && args[2] == "--out" && !args[3].hasPrefix("-")) else { usage() }
     do {
         let card = try openCard()
         defer { card.disconnect() }
@@ -281,23 +433,43 @@ case "cert":
         print("Serial:   \(s.serialDecimal)")
         if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
         print("SHA-1:    \(s.sha1Hex)")
+        print("SHA-256:  \(der.sha256().hexString)")
         if let i = args.firstIndex(of: "--out"), i + 1 < args.count {
-            try der.write(to: URL(fileURLWithPath: args[i + 1]))
+            try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: args[i + 1]))
             print("Saved:    \(args[i + 1])")
         }
     } catch {
         fail(error)
     }
-    exit(0)
+    outputMode.finish(0)
 
 case "sign":
-    guard args.count >= 3 else { usage() }
+    guard args.count >= 3, !args[2].hasPrefix("--") else { usage() }
+    // The reason and the stamp are checked against the document before the card is touched.
+    var options = PDFSigningOptions()
+    let document: Data
+    do {
+        document = try Data(contentsOf: URL(fileURLWithPath: args[2]))
+        options = try PDFSigningOptions(arguments: &args, document: document) { path in
+            let url = URL(fileURLWithPath: path)
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileReadUnsupportedScheme)
+            }
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            return try file.read(upToCount: 4 * 1024 * 1024 + 1) ?? Data()
+        }
+    } catch {
+        fail(error)
+    }
+    guard args.count <= 4, !args.dropFirst(3).contains(where: { $0.hasPrefix("--") }) else { usage() }
     let output = args.count >= 4 ? args[3] : SigningService.outputURL(for: URL(fileURLWithPath: args[2])).path
-    signPDF(args[2], output)
+    signPDF(args[2], output, options: options, document: document, certificate: signingCertificate)
 
 // sign-hex <digestinfo_hex> — signs a raw DigestInfo, outputs signature hex
 case "sign-hex":
-    guard args.count >= 3 else { usage() }
+    guard args.count == 3, !args[2].isEmpty, args[2].utf8.count.isMultiple(of: 2),
+          args[2].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     let digestInfo = Data(hex: args[2])
     do {
         let card = try openCard()
@@ -305,22 +477,25 @@ case "sign-hex":
         try card.authenticate()
         try card.selectMF()
         try card.selectGenericADF()
-        try card.verifyPIN(cliPIN())
+        let pin = cliPIN()
+        guard !pin.isEmpty else { throw NoPINProvided() }
+        try card.verifyPIN(pin)
         let sig = try card.sign(digestInfo: digestInfo)
         print(sig.hexString)
     } catch {
         fail(error)
     }
-    exit(0)
+    outputMode.finish(0)
 
 // cms-for-hash <content_sha256_hex> — builds full detached CMS for an externally
 // computed PDF content digest, outputs CMS hex (used by the Python PDF template builder)
 case "cms-for-hash":
-    guard args.count >= 3 else { usage() }
+    guard args.count == 3, !args[2].isEmpty, args[2].utf8.count.isMultiple(of: 2),
+          args[2].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     let contentDigest = Data(hex: args[2])
     guard contentDigest.count == 32 else {
         FileHandle.standardError.write(Data("error: expected 64-char SHA-256 hex\n".utf8))
-        exit(1)
+        outputMode.finish(1)
     }
     do {
         let card = try openCard()
@@ -328,7 +503,9 @@ case "cms-for-hash":
         try card.authenticate()
         try card.selectMF()
         try card.selectGenericADF()
-        try card.verifyPIN(cliPIN())
+        let pin = cliPIN()
+        guard !pin.isEmpty else { throw NoPINProvided() }
+        try card.verifyPIN(pin)
         let cert = try card.readCertificate()
         print("CMS_CERT:\(cert.hexString)")
         let signer = PAdESSigner()
@@ -339,7 +516,7 @@ case "cms-for-hash":
     } catch {
         fail(error)
     }
-    exit(0)
+    outputMode.finish(0)
 
 // xades <XAdES-BES|XAdES-T|XAdES-C> <input-file> <output-signature.xml> [--enveloping]
 case "xades":
@@ -351,50 +528,65 @@ case "xades":
     case "XAdES-C": format = .c
     default:
         FileHandle.standardError.write(Data("error: format must be XAdES-BES, XAdES-T or XAdES-C\n".utf8))
-        exit(1)
+        outputMode.finish(1)
     }
     let inPath = args[3]
     let outPath = args[4]
-    let type: XAdESSigner.SigType = args.contains("--enveloping") ? .enveloping : .detached
-    let digestArg = args.firstIndex(of: "--digest").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-    let digest = XAdESSigner.DigestAlgorithm(requested: digestArg)
+    var flags = Array(args.dropFirst(5))
+    var type: XAdESSigner.SigType = .detached
+    if let i = flags.firstIndex(of: "--enveloping") { flags.remove(at: i); type = .enveloping }
+    guard !inPath.hasPrefix("-"), !outPath.hasPrefix("-"),
+          flags.isEmpty || (flags.count == 2 && flags[0] == "--digest" && ["SHA-1", "SHA-256"].contains(flags[1].uppercased()))
+          else { usage() }
+    let digest = XAdESSigner.DigestAlgorithm(requested: flags.last)
+    guard !FileManager.default.fileExists(atPath: outPath) else { fail(FileProtectionError.outputExists) }
     guard FileManager.default.fileExists(atPath: inPath) else {
         FileHandle.standardError.write(Data("error: input file not found\n".utf8))
-        exit(1)
+        outputMode.finish(1)
     }
     do {
-        print("Connecting to card reader...")
+        outputMode.step(.connecting)
+        if outputMode == .standard { print("Connecting to card reader...") }
         let card = try openCard()
         defer { card.disconnect() }
-        print("Authenticating...")
+        outputMode.step(.authenticating)
+        if outputMode == .standard { print("Authenticating...") }
         try card.authenticate()
-        let pin = cliPIN()
-        guard !pin.isEmpty else { FileHandle.standardError.write(Data("error: no PIN provided\n".utf8)); exit(1) }
         try card.selectMF()
         try card.selectGenericADF()
-        try card.verifyPIN(pin)
         let cert = try card.readCertificate()
-        print("Signing (\(args[2]))...")
+        if let signingCertificate, cert.sha256().hexString.lowercased() != signingCertificate {
+            throw CardError.cardChanged
+        }
+        let pin = cliPIN()
+        guard !pin.isEmpty else { throw NoPINProvided() }
+        try card.selectGenericADF()
+        try card.verifyPIN(pin)
+        try card.selectMF()
+        try card.selectGenericADF()
+        outputMode.step(.signing)
+        if outputMode == .standard { print("Signing (\(args[2]))...") }
         let signer = XAdESSigner()
         let sig = try signer.sign(files: [URL(fileURLWithPath: inPath)], format: format, type: type, digest: digest,
                                   certDER: cert, chainDER: [ChainCerts.mdQSign],
                                   signBlock: { canonicalBytes in try card.sign(digestInfo: digest.digestInfo(of: canonicalBytes)) },
                                   tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                   ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
-        try sig.write(to: URL(fileURLWithPath: outPath))
+        try ProtectedFileIO.saveNew(sig, to: URL(fileURLWithPath: outPath))
         print("✅ XAdES signature saved to: \(outPath)")
     } catch {
         fail(error)
     }
-    exit(0)
+    outputMode.finish(0)
 
 // verify <file.pdf|sig.xml> [docs_dir] — offline signature validation report
 case "verify":
-    guard args.count >= 3 else { usage() }
+    guard (3...4).contains(args.count), !args.dropFirst(2).contains(where: { $0.hasPrefix("-") }),
+          args.count == 3 || !args[2].lowercased().hasSuffix(".pdf") else { usage() }
     let path = args[2]
     guard let data = FileManager.default.contents(atPath: path) else {
         FileHandle.standardError.write(Data("error: file not found\n".utf8))
-        exit(1)
+        outputMode.finish(1)
     }
     var reports: [Validator.Report] = []
     if path.lowercased().hasSuffix(".pdf") {
@@ -406,34 +598,47 @@ case "verify":
     }
     if reports.isEmpty {
         print("No signatures found.")
-        exit(2)
+        outputMode.finish(2)
     }
     var anyInvalid = false
     for r in reports {
         print(r.summary)
         if !(r.contentIntact && r.signatureValid) { anyInvalid = true }
     }
-    exit(anyInvalid ? 2 : 0)
+    outputMode.finish(anyInvalid ? 2 : 0)
 
 // server [port] — MoldSign Server protocol replica on 127.0.0.1
 case "server":
+    guard args.count <= 4, args.dropFirst(2).allSatisfy({ (UInt16($0) ?? 0) > 0 }) else { usage() }
     let port: UInt16 = args.count >= 3 ? (UInt16(args[2]) ?? 18480) : 18480
     let tlsPort: UInt16 = args.count >= 4 ? (UInt16(args[3]) ?? 18443) : 18443
     do {
-        try MoldSignServer(httpPort: port, httpsPort: tlsPort).run()
+        let server = MoldSignServer(httpPort: port, httpsPort: tlsPort)
+        if outputMode == .silent {
+            // Prevent the bridge's fallback dialog or tty prompt for unattended requests.
+            server.authorize = { request in
+                if request.pinIncluded { return .allow(pin: nil) }
+                guard let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty else { return .deny }
+                return .allow(pin: pin)
+            }
+        } else if outputMode == .standard {
+            print("Starting the browser bridge. Press Ctrl+C to stop.")
+        }
+        try server.run()
     } catch {
         fail(error)
     }
 
 case "-h", "--help", "help":
-    usage()
+    usage(0)
 
 case "--version", "version":
     print("esemnbun (MoldSignKit) · crypto: \(BuildInfo.cryptoBackend) · smart cards: \(BuildInfo.smartCardStack)")
-    exit(0)
+    outputMode.finish(0)
 
 default:
     // Legacy form: esemnbun <input.pdf> <output.pdf>
-    guard args.count >= 3 else { usage() }
+    guard args.count == 3, !args[1].hasPrefix("-"), args[1].lowercased().hasSuffix(".pdf"),
+          !args[2].hasPrefix("-") else { usage() }
     signPDF(args[1], args[2])
 }

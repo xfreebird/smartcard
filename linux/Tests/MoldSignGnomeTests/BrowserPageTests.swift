@@ -30,7 +30,12 @@ final class BrowserPageTests: GnomeTestCase {
         gtk_menu_button_popup(page.menuButton.opaque)
         let popover = try XCTUnwrap(gtk_menu_button_get_popover(page.menuButton.opaque))
         GTKTest.click(GTKTest.button(popover.widget, labelled: L10n.text(.browser_bookmark_manage)))
-        func visible() throws -> Widget { try XCTUnwrap(GTKTest.visibleDialog(win)).widget }
+        func visible() throws -> Widget {
+            // A fast Save can reach libadwaita 1.5 before an editor has
+            // finished opening, when its close request is still ignored.
+            GTKTest.pump(0.5)
+            return try XCTUnwrap(GTKTest.visibleDialog(win)).widget
+        }
         let manager = try visible()
         GTKTest.click(GTKTest.button(manager, labelled: L10n.text(.browser_bookmark_add)))
         let editor = try visible()

@@ -1,6 +1,6 @@
 {
   "version": "0.2.6",
-  "description": "eSemnBun signing CLI and local MCP server",
+  "description": "eSemnBun card reader CLI",
   "homepage": "https://esemnbun.md",
   "license": "MIT",
   "architecture": {

@@ -33,12 +33,27 @@ class TokenRecognitionTest {
         assertNull(TokenRecognizer.family(null))
     }
 
+    @Test fun diagnosticLogMasksOnlyIdPrimeVariableBytes() {
+        val serial = "3BFF1800008131804380318065B0A1B2C3D412021082900055"
+        val masked = "3BFF0000008131004380318065B00000000012021082900000"
+        val exact = "3BFF9600008131FE4380318065B00000000012917882900069"
+        val ePass = "3B9F958131FE9F006646530501001171DF00000000005A"
+        val other = "3B00"
+        for ((input, expected) in listOf(serial to masked, exact to exact, ePass to ePass, other to other)) {
+            val bytes = input.decodeHex()
+            val line = DiagnosticLog.line("card.session", listOf("atr" to DiagnosticValue.hex(bytes)))
+            assertEquals("\"e\":\"card.session\",\"atr\":\"$expected\"", line)
+            assertEquals(input, bytes.toHex())
+        }
+    }
+
     @Test fun recognizedTokenGetsNoApduWhenEnabled() {
         val token = RecordingTransport(Hex.decode("3B9F958131FE9F006646530500000071DF000000000000"))
         val service = CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
             experimentalTokens = { true })
         val failure = runCatching { service.certificate("token") }.exceptionOrNull()
         assertEquals(TokenFamily.EPASS2003, (failure as? UnsupportedTokenException)?.family)
+        assertEquals("card.unsupported-token", DiagnosticLog.codeFor(requireNotNull(failure)))
         assertTrue("a recognized token must not receive IAS/ECC commands", token.sent.isEmpty())
         assertTrue(token.closed)
     }

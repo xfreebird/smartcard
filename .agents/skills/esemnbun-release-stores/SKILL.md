@@ -31,7 +31,7 @@ Marketing version is shared across Apple project settings, `windows/Directory.Bu
 | `windows-store-credentials.yml` | Read-only OAuth/app-access validation |
 | `android-build.yml` | Build/sign Android; optional artifact-only upload, no track promotion |
 | `android-play-publish.yml` | Reuse exact signed Android-build/Release artifact: upload only, submit one existing closed track, or full production rollout (`expected_version` required) |
-| `huawei-appgallery.yml` | Upload/draft operations; active-review guard applies |
+| `huawei-appgallery.yml` | AppGallery edition, privacy tags and reviewer text in [stores.md](references/stores.md#huawei-appgallery). Check active reviews before uploading. |
 | `website.yml` | Regenerates downloads/update manifests from latest GitHub release, tests/builds/deploys Pages |
 
 `release.yml` store side effects require explicit manual `upload_ios_testflight`, `upload_android_play` or `submit_windows_store` inputs; all default false and tag pushes do not enable them. Windows submission additionally requires all four Store secrets. A platform rerun may replace only its public assets; maintain the others.
@@ -43,7 +43,7 @@ A release for some platforms only (0.2.20 was Windows and Linux): bump only thei
 1. Commit authorized source changes with the requested identity; no tool attribution. Push the exact source to the publishing remote.
 2. Dispatch the narrow workflow with explicit build numbers. Record run IDs and follow to completion. A successful package job is not proof of upload processing or review status.
 3. Inspect artifact identity, signature/notarization and checksums. Public releases exclude IPA, AAB, MSIX and PKG. The notarized standalone macOS CLI archive is published as the Mac App Store automation companion. Verify the release's full asset list after replacement; regenerate checksums rather than retaining old ones.
-4. Refresh `website/src/data/release.json` with `website/scripts/generate-downloads.py` from the actual GitHub release JSON; regenerate desktop feeds using `generate-update-manifests.py`. The Website workflow also does this at deploy time. A replaced DMG may keep the same URL but change size/hash. Replacing a build under the same marketing version will not necessarily trigger clients' version-based update prompts.
+4. Refresh `website/src/data/release.json` with `website/scripts/generate-downloads.py` from the actual GitHub release JSON; regenerate desktop feeds using `generate-update-manifests.py`. The Website workflow also does this at deploy time. The Downloads page links to the release files on GitHub and the site keeps no copy, so never delete a release file that `release.json` still names. A replaced DMG may keep the same URL but change size/hash. Replacing a build under the same marketing version will not necessarily trigger clients' version-based update prompts.
 5. Confirm Pages deployment and public `/downloads/` plus `/updates/{macos,windows,linux}.json`. Commit intended generated metadata and update `PLAN.md`; record store status/evidence under `docs/reports/` when useful.
 6. Report separately: release published, uploaded/processing/valid, waiting for review, draft pending, public rollout. Do not say “released” for an inactive Play artifact or Apple build awaiting review. Include remaining blockers and actions actually taken.
 

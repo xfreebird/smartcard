@@ -6,7 +6,7 @@ sidebar_label: Alternativă la MoldSign
 
 # Semnătură electronică cu cartea de identitate: alternativă la MoldSign
 
-**eSemnBun** este o aplicație gratuită, cu codul sursă deschis, pentru semnarea documentelor cu o carte de identitate electronică acceptată din Republica Moldova. O poți folosi pe calculator sau de pe telefon, cu un cititor USB compatibil și adaptorul potrivit.
+**eSemnBun** este o aplicație gratuită, cu codul sursă deschis, pentru semnarea documentelor cu o carte de identitate electronică acceptată din Republica Moldova. Folosește un cititor USB sau apropie cardul de un telefon compatibil cu NFC. Poți asocia telefonul cu un calculator ca să semnezi și documentele de pe calculator.
 
 Semnătura este creată cu cheia de pe card după autorizarea cu PIN-ul. Cheia privată rămâne pe cartea de identitate.
 
@@ -33,40 +33,30 @@ eSemnBun este creat de Nicolae Ghimbovschi și nu este afiliat cu STISC. Nu emit
 
 ## De ce ai nevoie pentru semnare?
 
-- Carte de identitate electronică acceptată, cu certificat de semnare activ.
-- PIN-ul corect de semnare al cardului.
-- Cititor USB compatibil, de exemplu bit4id miniLector POCKET EVO.
-- Adaptor potrivit pentru calculator, iPhone, iPad sau Android.
-- Conexiune la internet pentru marcarea temporală și serviciile de încredere online.
+Pentru a semna ai nevoie de o carte de identitate electronică din Moldova acceptată, un certificat valabil și PIN-ul corect de semnare. Descarcă [eSemnBun pentru dispozitivul tău](/downloads/) și dezactivează modul demonstrativ. Pentru semnături cu marcă temporală, conectează-te la internet.
 
-Începând cu eSemnBun 0.2.12, poți semna prin NFC pe iPhone și Android compatibile, cu un act electronic fără contact compatibil. Poți folosi și un cititor USB compatibil. Pentru NFC și USB ai nevoie de un certificat de semnare activ și de PIN-ul cardului.
+Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești datele personale. Pentru a verifica un PDF ori XML semnat deschide **Verifică**, fără a conecta cardul.
 
 ## Cum semnezi un PDF cu cartea de identitate
 
-1. Instalează eSemnBun pentru dispozitivul tău și deschide aplicația.
-2. Alege NFC sau un cititor USB în **Semnează**. Pentru NFC, urmează instrucțiunile de scanare după confirmarea PIN-ului. Pentru USB, conectează cititorul, introdu cardul și verifică titularul selectat.
-3. Verifică titularul, valabilitatea și cardul selectat.
-4. Adaugă documentul PDF și alege **PAdES-T** pentru semnătură în interiorul PDF-ului.
-5. Verifică cererea și autorizează semnarea cu PIN-ul.
-6. Salvează sau distribuie fișierul rezultat. În **Verifică**, poți inspecta semnătura documentului.
-
-Poți aproba o listă de documente într-un singur lot. Pentru XAdES detașat, păstrează documentul original împreună cu semnătura XML. Consultă [ghidul de semnare și verificare](./signing.md) pentru alegerea formatului.
+1. Deschide **Semnează**, alege metoda și selectează documentul. Verifică titularul și toate numele de fișiere.
+2. Pentru un PDF, păstrează **PAdES-T** ca să incluzi semnătura în fișier. Adaugă o ștampilă dacă este necesară. Pentru o semnătură XML detașată păstrează originalul nemodificat.
+3. Aprobă doar fișierele verificate. Confirmă PIN-ul de semnare pe dispozitivul care citește cardul. Nu mișca cardul în timpul citirii.
+4. Deschide fișierul semnat în **Documente**. Trimite PDF-ul sau XML-ul împreună cu originalul. [Formate, verificare și rezolvarea erorilor](./signing.md).
 
 ## Semnătură electronică pe macOS, Windows și Linux
 
-Ediția macOS de pe GitHub este semnată și notarizată și se instalează prin DMG. Ediția Mac App Store folosește un flux adaptat restricțiilor sistemului. Pentru Windows este disponibil instalatorul MSI; pentru Linux există aplicația nativă și utilitarul CLI.
+Pe Mac, Windows sau Linux alege **Cititor de carduri** pentru cardul introdus în cititor ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
 
-[Ghidurile pe platforme](/docs/platforms) explică instalarea, salvarea rezultatelor, gestionarea PIN-urilor și configurarea cititorului.
+În aplicația desktop poți conecta browserul, asocia telefonul și verifica [cereri MCP](./integrations/mcp-agents.md). Pachetul separat pentru linia de comandă folosește un cititor local. [Alege platforma](./platforms.md) pentru instalare și capturi de ecran.
 
 ## Pot semna de pe iPhone sau Android?
 
-Da, cu o carte electronică acceptată, un cititor USB și adaptorul potrivit. Aplicațiile pentru iPhone, iPad și Android permit selectarea documentelor și distribuirea fișierelor semnate. Browserul din aplicație ajută la accesarea serviciilor care ascund autentificarea cu cartea de identitate în versiunea mobilă.
-
-Acesta este un flux de semnare cu **cartea de identitate pe telefon**. Nu este serviciul de semnătură mobilă prin SIM al unui operator și nu îl activează.
+Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon.
 
 ## Cum folosești MSign și serviciile compatibile?
 
-Pe calculator, activează conexiunea browser și păstrează aplicația pornită pe același dispozitiv ca browserul. Pe telefon sau în ediția Mac cu restricții de acces, folosește browserul din aplicație conform opțiunilor oferite. Verifică adresa serviciului și cererea înainte de autorizare.
+Deschide browserul integrat unde este disponibil sau activează conexiunea pentru browserul extern. Lasă eSemnBun pornit și verifică site-ul și cererea înainte de aprobare.
 
 Dacă MoldSign Server folosește deja porturile locale, rezolvă conflictul înainte de pornirea conexiunii eSemnBun. Vezi [ghidul pentru servicii web](./browser.md).
 
@@ -74,11 +64,11 @@ Dacă MoldSign Server folosește deja porturile locale, rezolvă conflictul îna
 
 ### Pot semna cu orice carte de identitate?
 
-Nu. Cardul trebuie să fie acceptat, să aibă un certificat de semnare activ și să fie folosit cu PIN-ul și cititorul potrivite. Aplicația nu emite și nu activează carduri.
+Ai nevoie de o [carte de identitate electronică din Moldova compatibilă](/devices/), cu certificat de semnare activ. Dacă ai cardul, dar nu ai PIN-ul de semnare, contactează emitentul.
 
 ### Pot semna fără cititor?
 
-Începând cu eSemnBun 0.2.12, poți semna prin NFC pe iPhone și Android compatibile, cu un act electronic fără contact compatibil. Poți folosi și un cititor USB compatibil. Pentru NFC și USB ai nevoie de un certificat de semnare activ și de PIN-ul cardului.
+Da. Pe un iPhone ori un telefon Android compatibil poți folosi NFC. Pentru un PDF de pe computer, alege **Telefon** în aplicația desktop și apropie cardul de telefonul asociat. Ai nevoie de cardul fizic.
 
 ### Cum verific o semnătură electronică?
 

@@ -36,7 +36,27 @@ class CosmoXCard(
 
     // ---------------------------------------------------------------- raw APDUs
 
-    fun transmit(apdu: ByteArray): ApduResponse = ApduResponse.parse(transport.transmit(apdu))
+    fun transmit(apdu: ByteArray): ApduResponse {
+        val diagnostics = DiagnosticLog.shared
+        if (!diagnostics.isEnabled) return ApduResponse.parse(transport.transmit(apdu))
+        // The diagnostic log gets the kind of command and the answer's status and size, never their bytes.
+        val header = IntArray(4) { if (it < apdu.size) apdu.u8(it) else 0 }
+        val size = apdu.size
+        val started = System.nanoTime()
+        fun elapsed() = DiagnosticValue.int((System.nanoTime() - started) / 1_000_000)
+        try {
+            val response = ApduResponse.parse(transport.transmit(apdu))
+            diagnostics.record("card.exchange", "cla" to DiagnosticValue.int(header[0]), "ins" to DiagnosticValue.int(header[1]),
+                "p1" to DiagnosticValue.int(header[2]), "p2" to DiagnosticValue.int(header[3]),
+                "tx" to DiagnosticValue.int(size), "rx" to DiagnosticValue.int(response.data.size),
+                "sw" to DiagnosticValue.hex(bytesOf(response.sw1, response.sw2)), "ms" to elapsed())
+            return response
+        } catch (error: Exception) {
+            diagnostics.record("card.exchange", "ins" to DiagnosticValue.int(header[1]), "tx" to DiagnosticValue.int(size),
+                "error" to DiagnosticValue.code(DiagnosticLog.codeFor(error)), "ms" to elapsed())
+            throw error
+        }
+    }
 
     /** Transmit with the plain GET RESPONSE loop on `61xx` (Swift `transmitFull`). */
     fun transmitFull(apdu: ByteArray): ApduResponse {
@@ -75,7 +95,35 @@ class CosmoXCard(
 
     // ---------------------------------------------------------------- mutual authentication
 
+    /**
+     * Mutual authentication. A card that an earlier session left in a state it refuses to leave (`6985`,
+     * `6988`, a response that fails its MAC) gets one power cycle and one more attempt where the transport can
+     * switch its power ([CardRecovery], X-06). No PIN has been sent at this point; the second answer is final.
+     */
     fun authenticate() {
+        val diagnostics = DiagnosticLog.shared
+        try {
+            authenticateOnce()
+            diagnostics.record("card.authenticated")
+        } catch (error: Exception) {
+            diagnostics.record("card.authentication", error)
+            if (!CardRecovery.appliesTo(error) || !CardRecovery.begin(transport.readerName)) throw error
+            log("authenticate: refused; power cycle, one more attempt")
+            val cycled = transport.powerCycle()
+            diagnostics.record("card.recovery", "power-cycle" to DiagnosticValue.bool(cycled))
+            if (!cycled) throw error
+            try {
+                authenticateOnce()
+            } catch (second: Exception) {
+                diagnostics.record("card.recovery", second)
+                throw second
+            }
+            diagnostics.record("card.recovered")
+            log("authenticate: card recovered")
+        }
+    }
+
+    private fun authenticateOnce() {
         channel = null
         log("authenticate: SELECT IAS AID")
 
@@ -164,10 +212,16 @@ class CosmoXCard(
         require(pin.size in 4..8 && pin.all { it.code < 0x80 }) { "PIN must be 4-8 ASCII characters" }
         val pinBytes = ByteArray(pin.size) { pin[it].code.toByte() }
         val apdu = bytesOf(0x00, 0x20, 0x00, PIN_REFERENCE, pinBytes.size) + pinBytes
+        val diagnostics = DiagnosticLog.shared
         try {
             val resp = smTransmit(apdu)
-            if (resp.sw1 == 0x63) throw CardError.WrongPin(resp.sw2 and 0x0F)
+            if (resp.sw1 == 0x63) {
+                diagnostics.record("card.pin", "result" to DiagnosticValue.code("wrong"), "left" to DiagnosticValue.int(resp.sw2 and 0x0F))
+                throw CardError.WrongPin(resp.sw2 and 0x0F)
+            }
+            if (resp.sw == 0x6983) diagnostics.record("card.pin", "result" to DiagnosticValue.code("blocked"))
             checkSw(resp.sw, "VERIFY")
+            diagnostics.record("card.pin", "result" to DiagnosticValue.code("accepted"))
         } finally {
             pinBytes.fill(0)
             apdu.fill(0)

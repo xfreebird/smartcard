@@ -7,7 +7,7 @@ sidebar_position: 2
 
 # A MoldSign alternative for your electronic identity card
 
-**eSemnBun** is a free, open-source app for signing documents with a supported Moldovan electronic identity card. It offers a native desktop workflow and a way to use the same card from a phone with a compatible USB reader.
+**eSemnBun** is a free, open-source app for signing documents with a supported Moldovan electronic identity card. Use a USB reader or hold your card near a compatible phone with NFC. You can also pair the phone with your computer to sign documents on the desktop.
 
 In Romanian, this workflow is called **semnătură electronică cu cartea de identitate**. You authorize a signing operation with the card PIN; the private signing key stays on the card.
 
@@ -36,36 +36,28 @@ eSemnBun is developed by Nicolae Ghimbovschi and is not affiliated with STISC. I
 
 ## What you need
 
-- A supported electronic identity card with an active signing certificate.
-- The correct signing PIN for that card.
-- A compatible USB reader, such as the bit4id miniLector POCKET EVO.
-- The appropriate adapter for your computer, iPhone, iPad, or Android device.
-- Internet access for timestamped signing and online trust services.
+To sign, you need a supported Moldovan eID, a valid signing certificate and the correct signing PIN. Download [eSemnBun for your device](/downloads/) and turn off demo mode. For a timestamped signature, connect to the internet.
 
-Starting with eSemnBun 0.2.12, compatible iPhones and Android devices support NFC signing with a compatible contactless electronic ID. You can also use a compatible USB reader. NFC or USB uses an active signing certificate and the card’s PIN.
+You can sign without saving a PIN, taking a photo or reading personal details. To verify a signed PDF or XML, open **Verify** without connecting a card.
 
 ## How to sign a PDF with your identity card
 
-1. Install eSemnBun for your device and open it.
-2. Choose NFC or a USB reader in **Sign**. With NFC, follow the scan prompt after confirming the PIN. With USB, connect the reader, insert the card and check the selected holder.
-3. Check the holder, expiry, and selected card.
-4. Add your PDF and choose **PAdES-T** to embed the signature in the output PDF.
-5. Review the request and authorize using the card PIN.
-6. Save or share the signed output, then use **Verify** to inspect its signature.
-
-You can approve several listed documents as a batch. For detached XAdES, keep the original document with the XML signature. Read the [signing and verification guide](./signing.md) for format choices and failed-document recovery.
+1. Open **Sign**, choose the signing method and select the document. Check the holder and all filenames.
+2. For a PDF, keep **PAdES-T** to embed the signature. Add a visible stamp if requested. For a detached XML signature, keep the original unchanged.
+3. Approve only the files you reviewed. Confirm the signing PIN on the device handling the card. Keep the card in place during the read.
+4. Open the signed file from **Documents**. Send the PDF, or send both the XML and its original. [See formats, verification and recovery](./signing.md).
 
 ## Sign from a computer or a phone
 
-The macOS GitHub edition is signed and notarized and installs through a DMG. The Mac App Store edition uses a sandboxed workflow. Windows has an MSI installer and Linux has native desktop packages and a CLI.
+On Mac, Windows or Linux, choose **Card reader** for an inserted card or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
 
-The iPhone, iPad, and Android apps let you sign using a compatible USB reader and adapter. Their in-app browsers help with services whose identity-card login is hidden in the mobile layout. This is signing with your identity card on a mobile device, not a mobile operator's SIM-signature service.
+Use the desktop app for the browser connection, phone pairing and [MCP requests](./integrations/mcp-agents.md). The separate command-line package uses a local card reader. [Choose a platform](./platforms.md) for installation and screenshots.
 
-Choose your [platform guide](./platforms.md) for installation, USB permissions, file sharing, and browser setup.
+On a compatible iPhone or Android device, choose **NFC** and hold the card near the antenna when prompted. On iPad, use a compatible USB reader. A [USB reader and adapter](/devices/) also work on phones.
 
 ## Use MSign and other supported services
 
-For a desktop browser workflow, enable the local connection and keep the app running on the same computer as the browser. On mobile or in the sandboxed Mac edition, use the offered in-app browser workflow. Check the requesting site and operation before authorizing.
+Open the built-in Browser where available, or enable the browser connection for external sites. Keep eSemnBun running and check the site and request before approving.
 
 Only one local signing server can occupy the expected ports. If MoldSign Server is already running, resolve that conflict before enabling the eSemnBun bridge. See [government services](./browser.md).
 
@@ -73,11 +65,11 @@ Only one local signing server can occupy the expected ports. If MoldSign Server 
 
 ### Can I use any identity card?
 
-No. You need a supported electronic card with an active signing certificate, a compatible reader, and the correct PIN. eSemnBun does not enroll or activate cards.
+You need a [supported Moldovan eID](/devices/) with an active signing certificate. An identity card alone is insufficient. If you have a card but no signing PIN, check with your issuer.
 
 ### Can I sign without a reader?
 
-Starting with eSemnBun 0.2.12, compatible iPhones and Android devices support NFC signing with a compatible contactless electronic ID. You can also use a compatible USB reader. NFC or USB uses an active signing certificate and the card’s PIN.
+Yes. On a compatible iPhone or Android phone, use NFC. To sign a PDF on a computer, select **Phone** in the desktop app and use the card with the paired phone. You still need the physical card.
 
 ### Is a timestamp or a valid certificate enough to verify a file?
 

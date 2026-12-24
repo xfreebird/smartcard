@@ -19,6 +19,8 @@ final class PreviewTests: GnomeTestCase {
 
     func testScenarioStatesDescribeEachScreenWithoutSigning() throws {
         let files = try DemoDocuments()
+        XCTAssertEqual(files.input.lastPathComponent, "contract.pdf")
+        XCTAssertEqual(files.text.lastPathComponent, "note.txt")
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.input.path))
         XCTAssertTrue(try Data(contentsOf: files.result).starts(with: Data("%PDF-1.4".utf8)))
         XCTAssertTrue(try String(contentsOf: files.text, encoding: .utf8).contains("DEMO ONLY"))
@@ -59,6 +61,7 @@ final class PreviewTests: GnomeTestCase {
         XCTAssertFalse(DemoScenario.verifyValid.report().certificateDetails.isEmpty)
         var capture: DemoDocuments? = try DemoDocuments()
         XCTAssertEqual(capture?.input.lastPathComponent, "Contract.pdf")
+        XCTAssertEqual(capture?.text.lastPathComponent, "Declaration.txt")
         let directory = try XCTUnwrap(capture?.directory)
         capture = nil
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path), "Demo documents are removed with the session")
@@ -90,6 +93,7 @@ final class PreviewTests: GnomeTestCase {
         XCTAssertNil(results[1].certificate)
         XCTAssertEqual(results[1].problem, demo.failure)
         XCTAssertEqual(Set(DemoMode("4").certificates.values.map(\.holder)).count, 4)
+        XCTAssertEqual(Set(DemoMode("4").certificates.values.map(\.issuerName)), ["DEMO ONLY"])
         XCTAssertNil(DemoMode.windowSize)
         setenv("MSIGN_DEMO_WINDOW", "420X760", 1)
         XCTAssertEqual(DemoMode.windowSize?.width, 420)
@@ -101,6 +105,8 @@ final class PreviewTests: GnomeTestCase {
         setenv("MSIGN_DEMO_SCENARIO", "activity", 1)
         XCTAssertEqual(DemoMode.page, "activity")
         XCTAssertFalse(DemoMode.screenshotCapture)
+        setenv("MSIGN_SCREENSHOT_CAPTURE", "1", 1)
+        XCTAssertEqual(Set(DemoMode("4").certificates.values.map(\.issuerName)), ["MDQSign"])
     }
 
     func testProtectionPreviewNamesTheFixtureForEachOperation() {

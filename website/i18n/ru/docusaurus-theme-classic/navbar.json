@@ -34,5 +34,11 @@
   },
   "item.label.Developers": {
     "message": "Разработчикам (EN)"
+  },
+  "item.label.MCP overview": {
+    "message": "Обзор MCP"
+  },
+  "item.label.Connect an agent": {
+    "message": "Подключить агента"
   }
 }

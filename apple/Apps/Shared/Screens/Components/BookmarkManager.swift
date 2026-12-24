@@ -60,18 +60,20 @@ struct BookmarkTiles: View {
         if bookmarks.items.isEmpty {
             Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
         } else {
-            let column = GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 120 : 70), spacing: 12)
-            LazyVGrid(columns: [column], alignment: .center, spacing: 22) {
+            // Cells hang from the top of their row: a name on two lines never moves an icon. Every name keeps
+            // room for two lines, so rows stay the same distance apart whatever the names are.
+            let column = GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 120 : 70), spacing: 12, alignment: .top)
+            LazyVGrid(columns: [column], alignment: .center, spacing: typeSize.isAccessibilitySize ? 22 : 14) {
                 ForEach(bookmarks.items) { item in
                     Button { open(item.url) } label: {
                         VStack(spacing: 7) {
                             BookmarkIcon(bookmark: item, size: 64)
                                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
                                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                            Text(item.title).font(.subheadline).multilineTextAlignment(.center)
-                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            let title = Text(item.title).font(.subheadline).multilineTextAlignment(.center)
+                            if typeSize.isAccessibilitySize { title } else { title.lineLimit(2, reservesSpace: true) }
                         }
-                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .top).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(item.title)

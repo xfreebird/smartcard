@@ -48,7 +48,7 @@ struct DemoScenarioState {
         case "success": lastSigned = items.map(\.url); signItems = []
         case "consent", "consent-batch":
             if screenshot {
-                let names = scenario == "consent-batch" ? (1...8).map { "Document-\($0).pdf" } : ["Contract.pdf"]
+                let names = scenario == "consent-batch" ? (1...8).map { "Document-\($0).pdf" } : ["contract.pdf"]
                 consent = ConsentRequest(request: BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
                     documentName: names.first, documentNames: names, contentBytes: 65536, format: "PAdES-T", pinIncluded: false),
                     holder: "Popescu Ion", hasStoredPIN: false)

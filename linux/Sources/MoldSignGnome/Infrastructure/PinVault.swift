@@ -5,7 +5,7 @@ import Foundation
 /// GNOME Keyring on GNOME, KWallet / KeePassXC elsewhere; in Flatpak via `org.freedesktop.secrets`.
 ///
 /// Keyed by the card certificate's SHA-1 (attribute `cert`), so a different card never receives
-/// another card's PIN. Saved only after the card accepted the PIN; deleted on a wrong PIN.
+/// another card's PIN. Saved on explicit request; deleted on a wrong PIN.
 /// Every call blocks on D-Bus: call from a background queue, never the GTK main thread.
 ///
 /// Gate: unlike Touch ID / Windows Hello, the Secret Service has no per-read user-presence check;
@@ -17,12 +17,15 @@ final class PinVault: PINStoring {
 
     private let schema: UnsafeMutablePointer<SecretSchema>
 
-    init() {
+    private let previews: Bool
+
+    init(previews: Bool = false) {
+        self.previews = previews
         // secret_schema_new() is variadic; build the attribute table for secret_schema_newv() instead.
         let types = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, nil)
         // SECRET_SCHEMA_ATTRIBUTE_STRING == 0, i.e. GINT_TO_POINTER(0) == NULL
         g_hash_table_insert(types, g_strdup("cert"), nil)
-        schema = secret_schema_newv(Self.schemaName, SECRET_SCHEMA_NONE, types)
+        schema = secret_schema_newv(previews ? "md.moldsign.identity" : Self.schemaName, SECRET_SCHEMA_NONE, types)
         g_hash_table_unref(types)
     }
 
@@ -30,9 +33,10 @@ final class PinVault: PINStoring {
 
     func save(_ pin: String, certID: String, holder: String) throws {
         var error: UnsafeMutablePointer<GError>?
+        let label = previews ? "eSemnBun • \(certID.suffix(8))" : "eSemnBun PIN QSCD — \(holder)"
         let ok = withAttributes(certID) { attrs in
             // nil collection = the default keyring ("login" on GNOME)
-            secret_password_storev_sync(schema, attrs, nil, "eSemnBun PIN QSCD — \(holder)", pin, nil, &error)
+            secret_password_storev_sync(schema, attrs, nil, label, pin, nil, &error)
         }
         if ok == 0 { throw VaultError(message: takeGError(error) ?? "secret_password_storev_sync failed") }
     }
@@ -47,6 +51,12 @@ final class PinVault: PINStoring {
         guard let secret else { return .missing }
         defer { secret_password_free(secret) }
         return .found(String(cString: secret))
+    }
+
+    func accounts() -> [String]? {
+        guard let ids = moldsign_secret_accounts(schema) else { return nil }
+        defer { g_free(ids) }
+        return String(cString: ids).split(separator: "\n").map(String.init)
     }
 
     func hasPIN(certID: String) -> Bool {

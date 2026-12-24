@@ -1,36 +1,32 @@
 ---
-title: "Configure unattended signing — Linux · Command line (CLI)"
-sidebar_label: "Configure unattended signing"
-description: "Pin the certificate, choose a secret provider and restrict output."
+title: "Use the CLI in scripts — Linux · Command line (CLI)"
+sidebar_label: "Use the CLI in scripts"
+description: "Check the signer, supply private input and handle errors."
 pagination_prev: "platforms/linux-cli/mcp"
 pagination_next: "platforms/linux-cli/service"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Configure unattended signing — Linux · Command line (CLI)
+# Use the CLI in scripts — Linux · Command line (CLI)
 
-[Platform overview](../linux-cli.md) · [Installation and reader setup](./setup.md) · [Connect an agent with MCP](./mcp.md)
+[Platform overview](../linux-cli.md) · [Installation and reader setup](./setup.md)
 
-Pin the certificate, choose a secret provider and restrict output.
+Check the signer, supply private input and handle errors.
 
-## Configure explicit unattended signing
+## Use the CLI in scripts
 
-This advanced opt-in signs without a per-document approval dialog. Provision credentials independently, pin the exact signing-certificate DER SHA-256, and create a dedicated private output directory. Use secret-provider references, never PIN values. The helper checks the card certificate before reading a secret or sending VERIFY. Physical-card/provider behavior needs validation for your installation before production use.
+Use `--signing-certificate` with the expected 64 hexadecimal SHA-256 digits from `cert` on `sign` and `xades`. The command checks the card before asking for a PIN. Feed the signing command from a private pipe. A PIN in a command line, shell history or log can expose your card.
 
-<GuideScreenshot src="/img/guide/linux-cli/en/unattended.svg" alt="7. Configure explicit unattended signing" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 27.4, "text": "Set a narrow input root and private output directory."}, {"x": 3, "y": 80.6, "text": "Pin the exact certificate and choose a secret-provider reference."}]} />
+<GuideScreenshot src="/img/guide/linux-cli/en/unattended.svg" alt="Signing with redirected input" caption="Signing with redirected input" steps={[{"text": "Verify each new output before using it.", "x": 5, "y": 65.1}]} />
 
 ```sh
-esemnbun-mcp \
-  --root documents=/home/me/Documents/Signing \
-  --allow-unattended-signing \
-  --signing-certificate-sha256 <CERTIFICATE_SHA256> \
-  --signing-output-directory /home/me/PrivateOutput \
-  --pin-source env:ESEMNBUN_AUTOMATION_PIN
+esemnbun sign Contract.pdf Signed.pdf --pin-stdin --silent
+esemnbun verify --json Signed.pdf
 ```
 
-macOS: `keychain:service:account`, `env:ESEMNBUN_AUTOMATION_PIN`, or `onepassword:op://Vault/Item/field`. Linux: `secret-service:service:account`, environment or 1Password. Windows: `credential:eSemnBun-Automation`, environment or 1Password with an explicit absolute op.exe path. A separately provisioned Keychain/Credential Manager entry must allow the intended access; the app biometric vault is not weakened. Authenticate 1Password outside MCP.
+`--silent` (`--quiet`, `-q`) skips prompts and progress but keeps results and errors. Pipe private input with `--pin-stdin`, `--password-stdin` or `--mrz-stdin` as appropriate. PIN precedence is `--pin-stdin`, `MSIGN_PIN`, then the hidden prompt in interactive mode. For troubleshooting, use `--verbose` (`--debug`, `-v`) instead. It writes progress to standard error. Choose one mode only.
 
-Replace `<CERTIFICATE_SHA256>` with the exact 64 hexadecimal digits before running. The output folder must already exist; macOS/Linux require ownership by you and mode0700. Windows allows only your account, SYSTEM and Administrators in its ACL.
+For integrations that prepare their own input, `sign-hex` takes a DigestInfo in hexadecimal and prints the raw signature. `cms-for-hash` takes a SHA-256 digest and returns `CMS_CERT` and `CMS_HEX`. Use these commands only if you can check which document produced the digest.
 
-Before signing, the helper creates `.unattended-signing-lock` in the output directory. Wrong PIN, interrupted execution or uncertain failure leaves this durable marker and prevents another automatic attempt. Inspect output and card outcome, reconcile deliberately, then remove the marker and restart only when appropriate. Never write an automatic lock-deletion/retry loop. A cancellation or timeout does not prove no signature was made.
+Stop on failure. Code 3 means wrong PIN, 4 blocked PIN, 5 reader or card unavailable, 6 network failure. Never retry a PIN automatically. If the outcome is unclear, check for a signed file before signing again.

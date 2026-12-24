@@ -44,7 +44,7 @@ windows/
     Package.appxmanifest         single-project MSIX (identity placeholders, startup task)
   installer/
     MoldSign.Installer.wixproj   WiX Toolset v5 MSI project
-    Package.wxs                  eSemnBun MSI: app + CLI on PATH + Start menu + optional start at sign-in
+    Package.wxs                  eSemnBun MSI: app + CLI on PATH + Start menu and desktop shortcuts + optional start at sign-in
     winget/                      winget manifest templates (eSemnBun.eSemnBun.*.yaml)
   scripts/
     package-windows.ps1          builds dist/windows: MSI, MSIX, winget manifests, SHA256SUMS (Windows only)
@@ -78,7 +78,7 @@ dotnet run --project src/MoldSign.Cli -- --help
 dotnet run --project src/MoldSign.Cli -- readers # non-Windows: "error: PC/SC transport is only available on Windows", exit 5
 ```
 
-The MCP roots refuse symlinked path components, and macOS's default `TMPDIR` (`/var/folders/…`) sits under the
+The CLI verification tests reject symlinked path components, and macOS's default `TMPDIR` (`/var/folders/…`) sits under the
 `/var` → `/private/var` link. On macOS run the suite with the resolved directory:
 `TMPDIR="$(realpath "$TMPDIR")/" dotnet test MoldSign.Portable.slnf`.
 
@@ -156,6 +156,43 @@ python3 scripts/make-strings.py
   first; a sign/verify result reopens it. The main window is a normal app window (taskbar, Alt+Tab).
 * **Start at sign-in** (Settings): StartupTask under MSIX; the HKCU Run key unpackaged. If the MSI was configured
   to start for all users, the app explains that this installer setting cannot be changed there.
+* **Show the window when the app starts** (Settings › General, on by default): turned off, an ordinary start (Start
+  menu, desktop shortcut, the executable) stays in the notification area. Sign and Verify from Explorer or the
+  taskbar, the insertion helper's `--open` and a second start of a running app still open the window, and so do the
+  first run and demo mode. A start at sign-in (`--autostart`) stays in the notification area whatever the setting
+  says. The rule is `LaunchWindowPolicy` in `MoldSign.Desktop` (unit-tested); the setting is `ShowWindowAtLaunch` in
+  `settings.json`.
+* **Stamp editor** (`Views/PdfStampEditor.cs`; spec/pdf/visible-signature.md, "Reason, pages, picture"): the stamp
+  goes on the selected page, on all pages or on chosen pages typed like `1, 3, 5-7` (Apply waits while the list
+  cannot be used; working on a page outside the list adds it). Reason: MoldSign signature, Approved, Endorsed or
+  the person's own words (80 characters at most). Picture: the coat of arms, none, or an SVG file (512 KB at most,
+  measured before it is read; a file the stamp cannot draw is refused in the editor). A switch hides the "Semnat cu
+  eSemnBun" line. The stamp on the page is the one-page PDF of the signing code (`PdfStampPlacement.Preview`)
+  rendered by Windows.Data.Pdf, so the picture, the reason and the lines are those of the signed document. The last
+  reason, picture and app-line choice are offered next time (`SignatureReason`, `StampPicture`, `StampHidesAppLine`
+  in `settings.json`; the SVG as the app's own copy `stamp-picture.svg` beside it). "Apply to all queued PDFs" gives
+  every other document the stamp fitted to its own pages (`QueuedStamp`, on `PdfStampPlacement.Fitted`): pages it
+  does not have are left out and a stamp left without a page goes to its last page, so a shorter file is still
+  signed and stamped. While the stamp is on more than one page the switch "Same place on every page" is shown: off,
+  a click, a drag or a handle changes the page worked on and no other, and each page is drawn where its own stamp
+  stands (`PdfStampPlacement.PagePlaces`), and the hint under the switch names the page whose place every page
+  takes when it is turned on (the page worked on last, which can be out of sight). "Selected page only" gives the
+  stamp one place again, with the switch on for pages chosen afterwards. The rules are `StampPreferences`, `StampPageSelection`,
+  `StampEditorModel`, `QueuedStamp` and `SignatureReasonChoice` in `MoldSign.Desktop` (unit-tested); the window
+  draws and reports to them.
+* **Signature reason** (Settings): written into every PDF signature the person makes in the app, with or without a
+  stamp, with a reader or with the phone as the card; a stamp that names its own reason keeps it. Signing on
+  websites and requests from local agents (MCP) keep the standard reason, as on macOS and GNOME; on a website the
+  person can name another in the stamp editor.
+* **A PDF the signer refuses** (protected, damaged, or a stamp picture that cannot be drawn) is said in the app's own
+  two sentences on the document's row (`PdfFailureMessages`; `Error_PdfEncrypted`, `Error_PdfDamaged`,
+  `Error_StampPicture` with their `…Recovery` strings).
+* **Diagnostics** (Settings; spec/diagnostics.md): the diagnostic log is off until its switch is turned on, is
+  written to `%LOCALAPPDATA%\MoldSign\esemnbun-diagnostics.jsonl`, continues at the next start while the switch is
+  on (`DiagnosticLogEnabled`), and leaves the computer only when the person saves or copies it; Delete removes the
+  file. An error shown to the person is logged as its code (`ui.error`), never as text. "Device report…" (hidden in
+  demo mode) runs the read-only probe off the UI thread, shows the report under an `app eSemnBun <version>
+  <platform>` line and offers Save and Copy; it asks for no PIN.
 
 ## Installers (WIN-08, WIN-09)
 
@@ -169,8 +206,8 @@ pwsh windows/scripts/package-windows.ps1 -SelfSignForTesting   # throwaway cert 
 
 | Output | What it is |
 |---|---|
-| `eSemnBun-0.2.0-x64.msi` | WiX v5, per machine: `Program Files\eSemnBun\eSemnBun.exe` (self-contained, no prerequisites), the CLI as `Program Files\eSemnBun\bin\esemnbun.exe` with `bin\` on the system PATH, Start menu entry "eSemnBun", optional start at sign-in for all users (`STARTATLOGIN=1`; new installations default to `0` and remember the installer choice across upgrades), Add/Remove Programs entry. Fixed UpgradeCode + MajorUpgrade: a newer MSI upgrades in place, downgrades are refused. Closes the running tray app before replacing files |
-| `eSemnBun-0.2.0-x64.msix` | Single-project MSIX (`Package.appxmanifest`): DisplayName eSemnBun, startup task, `runFullTrust`, self-contained. Identity placeholders are replaced from environment variables during the build |
+| `eSemnBun-0.2.0-x64.msi` | WiX v5, per machine: `Program Files\eSemnBun\eSemnBun.exe` (self-contained, no prerequisites), the CLI as `Program Files\eSemnBun\bin\esemnbun.exe` with `bin\` on the system PATH, Start menu entry "eSemnBun" and a desktop shortcut "eSemnBun" for all users (`DESKTOPSHORTCUT=0` leaves the desktop one out; an upgrade does not put back a desktop shortcut the user deleted, and remembers the choice), optional start at sign-in for all users (`STARTATLOGIN=1`; new installations default to `0` and remember the installer choice across upgrades), Add/Remove Programs entry. Fixed UpgradeCode + MajorUpgrade: a newer MSI upgrades in place, downgrades are refused. Closes the running tray app before replacing files |
+| `eSemnBun-0.2.0-x64.msix` | Single-project MSIX (`Package.appxmanifest`): DisplayName eSemnBun, startup task, `runFullTrust`, self-contained. Windows adds the Start menu entry itself; the package creates no desktop shortcut, and the app does not drop one at first run. Identity placeholders are replaced from environment variables during the build |
 | `winget/0.2.0/eSemnBun.eSemnBun*.yaml` | winget manifests (MSI installer, machine scope, command `esemnbun`) with the MSI's URL, SHA-256 and ProductCode filled in; `__LICENSE__` / `__HOMEPAGE__` stay to fill before submitting |
 | `SHA256SUMS.txt` | checksums of the MSI/MSIX files |
 
@@ -210,6 +247,7 @@ warns), but an unsigned MSIX does not install (use `-SelfSignForTesting` and tru
 ```powershell
 msiexec /i eSemnBun-0.2.0-x64.msi                         # interactive (UAC prompt)
 msiexec /i eSemnBun-0.2.0-x64.msi /qn STARTATLOGIN=0      # silent, no start at sign-in (Intune, GPO, SCCM)
+msiexec /i eSemnBun-0.2.0-x64.msi /qn DESKTOPSHORTCUT=0   # silent, no desktop shortcut (DESKTOPSHORTCUT=1 with a newer version brings it back)
 msiexec /x eSemnBun-0.2.0-x64.msi /qn                     # uninstall (or Settings › Apps)
 Add-AppxPackage .\eSemnBun-0.2.0-x64.msix                 # signed MSIX (or double-click: App Installer)
 winget install eSemnBun.eSemnBun                          # once the manifest is published (or: winget install --manifest <dir>)
@@ -218,12 +256,11 @@ esemnbun --help                                           # new terminal after i
 
 ## CLI (spec/cli.md)
 
-The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` are real. `sign`, `xades`,
-`verify`, `server`, `cms-for-hash` print `error: not implemented yet (WIN-01)` and exit 1. Global options:
-`--reader <name|substring>` (default: first reader with a card), `--quiet`, `--pin-stdin`. PIN order: `--pin-stdin` →
-`MSIGN_PIN` → prompt without echo (`Console.ReadKey(intercept: true)`); `--pin` is rejected. Exit codes: 0 ok,
-1 usage/unexpected, 2 verify invalid, 3 wrong PIN (remaining attempts on stderr), 4 PIN blocked, 5 no reader/card
-(and non-Windows), 6 network.
+The [`esemnbun` CLI](../spec/cli.md) uses an attached WinSCard reader. Run `capabilities --json` for supported commands and `verify --json` for offline PDF/XML verification. `readers` lists devices, `cert` shows the public certificate and `card` reads optional identity details without a PIN. Use `card --photo-out NEW_FILE` to save the original chip portrait. Enter the printed document information privately.
+
+`sign` creates a PAdES-T PDF with optional stamp placement, per-page overrides and a custom emblem. `xades` supports BES, T and C. Both accept `--signing-certificate SHA256`. Signing never requires the portrait or a saved card. File protection, `probe`, `sign-hex` and `cms-for-hash` are also available. The Windows CLI has no browser server or MCP mode.
+
+Use `--reader NAME` to choose a reader. PIN order is `--pin-stdin`, `MSIGN_PIN`, then a hidden prompt. `--verbose` or `--debug` writes progress metadata to stderr. `--silent` or `--quiet` suppresses prompts and progress while preserving results and errors. See the CLI contract for redirected input and exit codes.
 
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows
@@ -378,15 +415,16 @@ Home, End, Page Up and Page Down. `scripts/test-card-page-scroll.ps1` checks rea
 saved-PIN action/help at 1100 × 720 and 900 × 580, with the second card fully visible and centered after resizing. PIN dialogs use a480px content column and a larger,
 centered input. Portraits use the shared circular-head/short-shoulder geometry; chips contain exactly eight contact regions.
 
-Ordinary launches show the main window, including later manual launches after setup. `--autostart` keeps subsequent
-login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
+Ordinary launches show the main window, including later manual launches after setup, unless the user turned off
+**Show the window when the app starts**. `--autostart` keeps subsequent login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
 accepts PINs or performs signing. Document launches pass only selected file paths into the signing queue. Package builds publish and include the independent helper in MSI/MSIX.
 
 `test-insertion-helper.ps1` drives the Debug helper through an injected reader snapshot source and isolated preference file:
 it waits for the helper's baseline-ready marker, inserts a synthetic reader, closes the resulting mock app, inserts a card,
 and disables both options. `test-first-launch.ps1` runs the ordinary app without mock/force-show switches against a fresh
-isolated Debug profile and verifies first and subsequent manual launches. It requires detached smart-card readers and
-performs no signing actions. `MSIGN_TEST_PREFERENCES` only exists in Debug builds and isolates activity storage too.
+isolated Debug profile and verifies first and subsequent manual launches, then the same profile with
+`ShowWindowAtLaunch` off: an ordinary launch stays in the notification area, a second launch opens the running app's
+window, and `--sign` opens it. It requires detached smart-card readers and performs no signing actions. `MSIGN_TEST_PREFERENCES` only exists in Debug builds and isolates activity storage too.
 
 Native validation details and remaining release gates: [Windows correction report](../docs/reports/windows-platform-corrections-2026-10-31.md).
 
@@ -418,19 +456,16 @@ so the pill beside the title is left out) and hide what belongs to a reader (re-
 re-insert advice). The flyout's Sign button follows `AppState.SourceCanSign`, and the flyout is placed again when
 the panel's size changes. The Card page lives in a dialog, so its "Connect a phone…" raises
 `ConnectPhoneRequested` and Settings opens the connection dialog after closing that one. The preview variables
-above also drive these two surfaces. A local agent's request
-(`McpApprovalBroker`) goes to the phone as well: `AppServices.SignMcpPdfWithPhoneAsync` opens the window (nothing
-looks for the phone behind a closed one), shows the PDF preview, then `PhoneAgentRequest` (Core) sends the digest;
-no consent or PIN dialog opens here. The job is reported as signing once the phone's owner approved and can be
-withdrawn from the phone until then; `PhoneSignerAgentFailure` maps the phone's answers to the broker's codes.
+above also drive these two surfaces.
+
+A local MCP request follows the selected signing method. `AppServices.SignForClientWithPhoneAsync` opens desktop review for the captured PDF. The paired phone asks its owner for approval and handles PIN entry. The agent receives a job status without any device-specific details.
 
 Checked in the Windows 11 ARM64 VM: build, the whole test suite in the desktop session, every preview state, and the
 real connection dialog without an adapter ("This computer has no Bluetooth"). Not yet run against a phone. The
 previews skip `BeginPairing` and the radio, so after changing either press "Connect a phone…" in a real run too.
 PS-13 was checked there as well: the flyout (connected, no phone yet, first opening after start) and the Card page
 (connected, phone away) in the previews; without previews, "Phone" chosen and nothing paired, the Card page's
-"Connect a phone…" closed the cards dialog and opened the connection dialog, and a `prepare_signing` request sent
-through the MCP helper opened the closed window and ended with `NO_CARD`.
+"Connect a phone…" closed the cards dialog and opened the connection dialog. These checks cover the phone UI only.
 
 ## User demo mode
 
@@ -457,7 +492,7 @@ No compiler registration or system-wide installation is required. To build an MS
 
 ## Taskbar actions and signing results
 
-The taskbar jump list offers Sign and Verify, plus up to eight existing signed documents. Store installations use the packaged jump-list API; standalone installations use the Windows Shell API and the MSI shortcut's `md.esemnbun.desktop` identity. Removed entries are respected, and Windows may hide recent documents when document history is disabled. Standalone history stores paths in `%LOCALAPPDATA%\MoldSign\taskbar.json`; demo outputs never enter the real taskbar history.
+The taskbar jump list offers Sign and Verify, plus up to eight existing signed documents. Store installations use the packaged jump-list API; standalone installations use the Windows Shell API and the `md.esemnbun.desktop` identity of the MSI's Start menu and desktop shortcuts. Removed entries are respected, and Windows may hide recent documents when document history is disabled. Standalone history stores paths in `%LOCALAPPDATA%\MoldSign\taskbar.json`; demo outputs never enter the real taskbar history.
 
 Completed outputs remain on the Sign page as links that reveal the file in Explorer. Partial success keeps completed outputs while leaving the failed input queued with its error and retry action. The page uses one vertical scroll area so documents and controls remain reachable in shorter windows.
 
@@ -467,44 +502,21 @@ GitHub Actions can sign only the standalone MSI using `WINDOWS_MSI_CERTIFICATE_P
 
 ## Local MCP interface
 
-The CLI also serves MCP over stdin/stdout: `esemnbun.exe mcp --root documents=C:\Documents\Signing`.
-Configure an absolute executable path in the MCP host and pass `mcp` as its first argument.
-It supports protocol `2026-07-28` and the `2025-11-25` initialize adapter. Discovery and offline
-PDF/XAdES verification never access credentials or a reader. Only explicit root IDs are exposed;
-reparse points, alternate data streams, traversal and Windows device names are rejected.
-Root directory handles prevent replacement while the helper is running. Verification returns
-integrity/trust flags without document text, certificate identities or local paths.
+Open **Settings → Local automation** in the Windows app. Select a dedicated PDF folder, enable MCP and use **Add Client…** to issue a private configuration. The [desktop listener](src/MoldSign.Desktop/Mcp) runs while the app is open and accepts authenticated Streamable HTTP requests at `http://127.0.0.1:18481/mcp`. It rejects browser origins, caller-supplied paths and reparse points.
 
-Unattended PDF signing is listed only with explicit launch options:
+Authorized clients can call the read-only `get_pdf_folder` to obtain the selected absolute path and size limit. MCP provides no directory listing or file transfer. Use the client’s own local permissions to copy one requested attachment under a fresh visible basename without overwriting or deleting files. Compare `input_sha256` from `verify_pdf` with the original digest. Pass that original digest as `expected_sha256` to `prepare_signing` or the corresponding batch item. Stop on any mismatch.
 
-```text
-mcp --root documents=C:\Documents\Signing
---allow-unattended-signing
---signing-certificate-sha256 <64 hex digits>
---signing-output-directory C:\PrivateSigningOutput
---pin-source env:ESEMNBUN_AUTOMATION_PIN
-```
+A client can use `verify_pdf` for offline checks or `prepare_signing` to open native approval with an optional editable stamp. The signer controls the card reader or paired phone. Only the requesting client can call `get_job` or `cancel_job` for its job. Review a completed result using the returned `output_filename`. Cancellation cannot undo a signature. Never retry a signing request automatically.
 
-The output directory must already exist, be owned by the current user, and grant access only
-to that user, SYSTEM or Administrators. Alternative secret references are
-`credential:TARGET` (a separately provisioned generic Windows Credential Manager item containing
-a UTF-16 PIN) or `onepassword:op://Vault/Item/field` with an explicit
-`--onepassword-executable C:\absolute\path\op.exe`. Never put the PIN itself in launch arguments
-or MCP requests. There is no desktop approval broker in this Windows interface.
+For 2–10 PDFs totaling at most 32 MiB, call `prepare_signing_batch` once. Its only argument is an ordered `documents` array. Each item requires a unique `filename` and can include its own `expected_sha256` and `stamp`. All inputs must pass preflight before one job opens for review. The user previews each PDF, edits individual stamps and approves the entire batch once.
 
-The full certificate fingerprint is checked before reading the secret or verifying the PIN.
-Signing uses exclusive PC/SC access and writes a persistent `.unattended-signing-lock` before
-attempting the operation. Success clears it only after saving the output; failures and crashes
-leave it in place across restarts. After inspecting the card and output state, the operator must
-explicitly remove the marker before attempting another job. There is no reset or automatic
-PIN retry tool. A request watchdog exits the helper after 120 seconds with unattended mode
-configured (30 seconds otherwise); a signing timeout has an uncertain outcome.
+Batch results place per-file fields in `documents` in the same order. Each entry has `filename` and `input_sha256`. Check every entry for `output_filename` and `output_sha256` even after `failed` or `cancelled`. Some signed copies may already exist. Never resubmit automatically.
 
-The standalone MSI includes this CLI in `bin`. The Store packaging workflow also includes the
-CLI payload and an `esemnbun.exe` execution alias; Store installation/alias behavior requires
-validation of the resulting signed package. See [`spec/mcp.md`](../spec/mcp.md) for schemas and
-privacy limits. No physical-card, Credential Manager ACL or 1Password authentication validation
-is implied by the simulated-card suite.
+Use `get_job` to obtain the absolute `output_path` for each saved file when available. Verify the signed bytes against `output_sha256` before sharing the file or a local link in the requesting session. If the path is stale or missing, ask the user to check `output_filename` locally. Never sign again to recover a path or automatically forward the file.
+
+The standalone MSI includes the separate CLI under `bin`. Store packaging includes its console execution alias alongside the CLI payload. Neither is required to start MCP. Test the packaged desktop app and CLI independently.
+
+[Client setup](../website/docs/integrations/mcp-agents.md) · [Protocol, limits and errors](../spec/mcp.md)
 
 ## Browser
 
@@ -527,4 +539,6 @@ For native UI automation, run `windows/scripts/test-browser-bookmarks.ps1 -App <
 in a signed-in Windows desktop session. The script uses an isolated profile and exercises both launch
 cancellations and bookmark editing. Add `-WebView` to exercise the navigation bar, HTTPS service startup,
 and saving a local fixture page with the installed WebView2 runtime and bundled bridge identity. The
-fixture does not use a real card or request a signature.
+fixture does not use a real card or request a signature. Its Ctrl+L check sends the key only while the
+keyboard is on the bookmarks button of the tested app (`Test-AppShortcut` in `ui-automation.ps1`): a key
+sent while another window is in front would go to that window.

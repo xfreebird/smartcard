@@ -345,7 +345,8 @@ class WindowsAndroidArtworkTests(TempCase):
         records = json.loads((self.tmp / 'distribution/windows-android-assets.json').read_text())
         self.assertIn('distribution/microsoft/assets/hero-1920x1080.png', {record['file'] for record in records})
         self.assertIn(f'Validated {len(records)} store PNGs', result.stdout)
-        self.assertEqual(Image.open(self.tmp / 'distribution/windows-android-contact-sheet.jpg').format, 'JPEG')
+        with Image.open(self.tmp / 'distribution/windows-android-contact-sheet.jpg') as sheet:
+            self.assertEqual(sheet.format, 'JPEG')
         png(google / 'en/phone/01-sign.png', (1080, 1920))
         with self.assertRaises(AssertionError):
             run(TOOLS + 'validate-windows-android-assets.py', root=self.tmp)

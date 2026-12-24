@@ -5,7 +5,8 @@ struct DocumentActions {
     let controls: Widget
     let reveal: Widget
 
-    init(path: String, parent: @escaping () -> UnsafeMutablePointer<GtkWindow>?, showsFolderLabel: Bool = false) {
+    init(path: String, parent: @escaping () -> UnsafeMutablePointer<GtkWindow>?, showsFolderLabel: Bool = false,
+         signatures: (() -> Void)? = nil) {
         let openWith = button(L10n.text(.ui_open_with)) { DesktopLauncher.openFile(path, parent()) }
         gtk_button_set_child(openWith.cast(), hbox(spacing: 6, [
             image("document-open-symbolic"), label(L10n.text(.ui_open_with))
@@ -19,7 +20,12 @@ struct DocumentActions {
                 image("folder-open-symbolic"), label(L10n.text(.ui_open_folder))
             ]))
         }
-        controls = hbox(classes: ["linked"], [openWith, reveal])
+        var buttons = [openWith, reveal]
+        if let signatures {
+            buttons.insert(iconButton("security-high-symbolic", tooltip: L10n.text(.linux_signatures),
+                                      classes: [], action: signatures), at: 0)
+        }
+        controls = hbox(classes: ["linked"], buttons)
         gtk_widget_set_valign(controls, GTK_ALIGN_CENTER)
     }
 }

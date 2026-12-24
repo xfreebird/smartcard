@@ -15,6 +15,21 @@ struct VerificationDocumentView: View {
     private var displayedReports: [Validator.Report] { checking || unavailable ? [] : (checkedReports ?? reports) }
 
     var body: some View {
+        if model.demoNotices.simulatedResults {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(url.lastPathComponent, systemImage: "doc.text").font(.headline)
+                Text(L10n.text(.demo_verify_success)).font(.headline)
+                Text(L10n.text(.demo_verify_description)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: 12))
+        } else {
+            verification
+        }
+    }
+
+    private var verification: some View {
         VStack(alignment: .leading, spacing: 16) {
             let verdict = Verdict(displayedReports)
             #if os(iOS)

@@ -1,5 +1,111 @@
 import SwiftUI
 import MoldSignKit
+#if os(macOS)
+import LocalAuthentication
+
+/// The card face shows the next step for its current source. Only a saved
+/// document or saved chip access uses owner authentication. A saved PIN is unrelated.
+enum CardDetailsAction {
+    case setup, readWithAccess, unlock, view, importPhone
+
+    init(visible: Bool, savedCopy: Bool, savedAccess: Bool) {
+        if visible { self = .view }
+        else if savedCopy { self = .unlock }
+        else if savedAccess { self = .readWithAccess }
+        else { self = .setup }
+    }
+
+    var title: L10n.Key {
+        switch self {
+        case .importPhone: .phone_preview_get
+        case .setup: .card_read_details
+        case .readWithAccess: .card_unlock_read
+        case .unlock: .identity_preview_open
+        case .view: .card_document_view
+        }
+    }
+
+    var shortTitle: L10n.Key {
+        switch self {
+        case .importPhone: .phone_preview_short
+        case .setup: .card_short_read
+        case .readWithAccess, .unlock: .card_short_unlock
+        case .view: .card_short_view
+        }
+    }
+
+    var hint: L10n.Key {
+        switch self {
+        case .importPhone: .phone_preview_hint
+        case .setup: .card_document_start
+        case .readWithAccess: .card_document_saved
+        case .unlock: .identity_preview_locked
+        case .view: .card_view_photo_hint
+        }
+    }
+
+    var requiresAuthentication: Bool { self == .unlock || self == .readWithAccess }
+
+    static var touchIDAvailable: Bool {
+        let context = LAContext()
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            && context.biometryType == .touchID
+    }
+
+    func symbol(touchID: Bool) -> String {
+        switch self {
+        case .importPhone: "iphone"
+        case .setup: "text.viewfinder"
+        case .readWithAccess, .unlock: touchID ? "touchid" : "lock.fill"
+        case .view: "info.circle"
+        }
+    }
+}
+
+struct CardDetailsLabel: View {
+    let action: CardDetailsAction
+    let cardWidth: CGFloat
+    @State private var touchID = false
+
+    // Both sources reserve the same space, leaving room for the full
+    // Romanian and Russian signing status on the other side of the card.
+    static func width(for cardWidth: CGFloat) -> CGFloat { max(34, cardWidth * 0.28) }
+
+    var body: some View {
+        let title = L10n.text(action.title)
+        // Align with the signing status. Use a shorter verb before falling back
+        // to the symbol alone. The full action and hint remain available to VoiceOver.
+        let scale = min(1, max(0.84, cardWidth / 400))
+        let icon = Image(systemName: action.symbol(touchID: touchID))
+            .font(.system(size: 15 * scale, weight: .medium))
+        let shape = Capsule(style: .circular)
+        func label(_ text: String, short: Bool = false) -> some View {
+            HStack(spacing: 5 * scale) {
+                icon
+                Text(text).font(.system(size: (short ? 11.5 : 12) * scale, weight: .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, (short || cardWidth < 360 ? 6 : 8) * scale)
+            .fixedSize()
+        }
+        return ViewThatFits(in: .horizontal) {
+            label(title)
+            label(L10n.text(action.shortTitle), short: true)
+            icon.frame(width: 30)
+        }
+        .frame(height: 28 * scale)
+        .foregroundStyle(Theme.brand)
+        .background(Theme.surfaceRaised, in: shape)
+        .overlay(shape.strokeBorder(Theme.brand.opacity(0.35), lineWidth: 1))
+        .clipShape(shape)
+        .frame(minWidth: 34, minHeight: 34)
+        .contentShape(Rectangle())
+        .frame(width: Self.width(for: cardWidth), alignment: .trailing)
+        .task(id: action.requiresAuthentication) {
+            if action.requiresAuthentication { touchID = CardDetailsAction.touchIDAvailable }
+        }
+    }
+}
+#endif
 
 /// Horizontally paged identity cards. Selection follows the visible page; dots and VoiceOver
 /// provide the same selection without gestures. All geometry is derived from the card width.
@@ -13,12 +119,22 @@ struct CardSelector: View {
             case .phone: return 400
             }
         }
+        #if os(macOS)
+        func faceWidth(available: CGFloat, multiple: Bool = false) -> CGFloat {
+            // Leave room for the shadow or the carousel arrows.
+            max(120, min(maxWidth ?? .infinity, available - (multiple ? 88 : 8)))
+        }
+        #endif
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var size: Size = .large
     var showsConnectionHelp = true
+    #if os(iOS)
+    var homeDocument: IdentityDocument?
+    var homeDetails: MobileIdentityDisclosure?
+    #endif
     @State private var showGuide = false
     @State private var width: CGFloat = 288
     @State private var visibleReader: String?
@@ -26,13 +142,18 @@ struct CardSelector: View {
     @State private var selectionPending = false
     @State private var selectionCommit: Task<Void, Never>?
     #if os(macOS)
+    var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
+    @State private var documentCard: CardSlot?
+    @Environment(\.controlActiveState) private var controlState
+    private var resumableReader: CardSlot? {
+        guard size != .compact, controlState == .key, documentCard == nil else { return nil }
+        return model.resumableReaderCard
+    }
     #endif
     private var cardWidth: CGFloat {
         #if os(macOS)
-        // Reserve space for hover controls outside the card when several readers exist.
-        let gutters: CGFloat = model.displayedCards.count > 1 ? 88 : 8
-        return max(120, min(size.maxWidth ?? .infinity, width - gutters))
+        return size.faceWidth(available: width, multiple: model.displayedCards.count > 1)
         #else
         return max(120, min(size.maxWidth ?? 400, width - 8))
         #endif
@@ -57,6 +178,10 @@ struct CardSelector: View {
                     // Empty-state text and its action can be taller than an ID card in a narrow pane.
                     .frame(minHeight: cardHeight)
                     .fixedSize(horizontal: false, vertical: true)
+                    #if os(iOS)
+                    // Match the single-card pager's space for the shadow on both edges.
+                    .padding(.vertical, 4)
+                    #endif
             } else {
                 #if os(iOS)
                 TabView(selection: Binding(get: { model.selectedCard?.reader ?? "" }, set: { reader in
@@ -149,7 +274,7 @@ struct CardSelector: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.currentStep != nil)
-                            .accessibilityLabel(IdentityCardContent(card: card).accessibilityLabel)
+                            .accessibilityLabel(IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
                             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
                         }
                     }
@@ -160,6 +285,25 @@ struct CardSelector: View {
         }
         #if os(iOS)
         .sheet(isPresented: $showGuide) { ConnectionGuideView() }
+        #elseif os(macOS)
+        .sheet(item: $documentCard) { card in
+            IdentityDocumentSheet(card: card)
+        }
+        #if DEBUG
+        .task {
+            if model.isScreenshotCapture, size == .large,
+               ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"] == "identity",
+               let selected = model.selectedCard, let id = selected.certificate?.sha1Hex,
+               model.demoIdentity.documents[id] != nil { documentCard = selected }
+        }
+        #endif
+        .onChange(of: resumableReader, initial: true) { _, card in
+            guard let card else { return }
+            Task { @MainActor in
+                guard resumableReader == card else { return }
+                await model.resumeReaderPreview(card)
+            }
+        }
         #endif
         .frame(maxWidth: selectorMaxWidth ?? .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -182,19 +326,60 @@ struct CardSelector: View {
     private func cardFace(_ card: CardSlot) -> some View {
         #if os(macOS)
         let wraps = size == .compact
+        let document = model.identityDocument(for: card)
+        let sample = model.demoMode && card.certificate.map { model.demoIdentity.documents[$0.sha1Hex] != nil } == true
+        let showAction = !wraps && (sample || document != nil || model.canReadIdentityDocument(for: card))
+        let actionWidth = showAction ? CardDetailsLabel.width(for: cardWidth) : 0
+        let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
+        let illustration: CGImage? = nil
+        let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
+        let sample = MobileDemoCard(card.certificate, model: model)
+        let document = sample?.document ?? (card == model.selectedCard ? homeDocument : nil)
+        let showAction = homeDetails != nil && card == model.selectedCard
+        let actionWidth = showAction ? (homeDetails?.width ?? cardWidth * 0.35) : 0
+        let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
+        let illustration = sample?.illustration
+        let portrait = illustration == nil ? document?.portrait : nil
         #endif
-        return IDCardFace(card: .init(card: card), busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
-                          inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
-                          wrappingWidth: wraps ? cardWidth : nil)
+        return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
+                          disclosureWidth: actionWidth, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
+                          wrappingWidth: wraps ? cardWidth : nil, portrait: portrait, illustration: illustration)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(IdentityCardContent(card: card).accessibilityLabel)
+            .accessibilityLabel(content.accessibilityLabel)
             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
             .contextMenu {
                 Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
             }
+            #if os(iOS)
+            .privacySensitive(document != nil)
+            .overlay {
+                if showAction { homeDetails?.onCard }
+            }
+            #elseif os(macOS)
+            .overlay(alignment: .bottomTrailing) {
+                if showAction, let id = card.certificate?.sha1Hex {
+                    let action = CardDetailsAction(visible: document != nil,
+                                                   savedCopy: model.hasStoredIdentityPreview(certID: id),
+                                                   savedAccess: model.hasStoredIdentityAccess(certID: id))
+                    let title = L10n.text(action.title)
+                    let hint = L10n.text(action.hint)
+                    Button {
+                        if let presentDocument { presentDocument(card) }
+                        else { documentCard = card }
+                    } label: {
+                        CardDetailsLabel(action: action, cardWidth: cardWidth)
+                    }
+                    .buttonStyle(.plain).disabled(model.currentStep != nil)
+                    .accessibilityLabel(title).accessibilityHint(hint)
+                    .help(hint).accessibilityIdentifier("card.identity")
+                    .padding(.trailing, cardWidth * 0.045)
+                    .padding(.bottom, max(0, cardHeight * 0.132 - 17))
+                }
+            }
+            #endif
     }
 
     #if os(macOS)

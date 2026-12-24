@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import md.moldsign.core.CardError
+import md.moldsign.core.PdfSigningFailure
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SigningStep
 import md.moldsign.core.StatusLight
@@ -35,7 +36,13 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is CardError.CardStateStuck -> context.appString(R.string.error_card_stuck)
     is CardError.SmOutOfSync -> context.appString(R.string.error_sm_out_of_sync)
     is CardError.Network -> context.appString(R.string.operation_failed_safe)
-    is CardError.Format -> "This document could not be signed. It may be damaged or use an unsupported format."
+    is CardError.Format -> when (e.message) {
+        // The core says why a PDF cannot be signed; any other format failure has no sentence of its own.
+        PdfSigningFailure.ENCRYPTED -> context.withRecovery(R.string.error_pdf_encrypted, R.string.error_pdf_encrypted_recovery)
+        PdfSigningFailure.DAMAGED -> context.withRecovery(R.string.error_pdf_damaged, R.string.error_pdf_damaged_recovery)
+        PdfSigningFailure.EMBLEM -> context.withRecovery(R.string.error_stamp_picture, R.string.error_stamp_picture_recovery)
+        else -> context.appString(R.string.error_sign_failed)
+    }
     is CardError.Cancelled -> ""
     is CardError.CardNotResponding, is CardError.UnexpectedStatus, is CardError.Protocol ->
         context.appString(R.string.error_card_stuck)
@@ -43,6 +50,9 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is md.moldsign.core.UnsupportedTokenException -> context.appString(R.string.token_recognized_unsupported, e.family.displayName)
     else -> context.appString(R.string.operation_failed_safe)
 }
+
+/** What went wrong and what to do about it, as one message. */
+private fun Context.withRecovery(@StringRes what: Int, @StringRes recovery: Int): String = "${appString(what)}. ${appString(recovery)}"
 
 @Composable
 fun errorText(e: Throwable): String = errorText(LocalContext.current, e)

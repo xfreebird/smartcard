@@ -61,6 +61,9 @@ struct RootTabView: View {
     enum TabID: String { case sign, verify, documents, browser; case settings = "card" }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var windowSize
+    @State private var identityPreview = MobileIdentityPreview()
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var tab: TabID = {
         #if DEBUG
@@ -74,22 +77,44 @@ struct RootTabView: View {
         @Bindable var model = model
         TabView(selection: $tab) {
             NavigationStack { SignScreen(onOpenDocuments: { tab = .documents }) }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_sign), systemImage: "signature") }
                 .tag(TabID.sign)
             NavigationStack { VerifyScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_verify), systemImage: "checkmark.seal") }
                 .tag(TabID.verify)
             NavigationStack { ActivityScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.saved_title), systemImage: "folder") }
                 .tag(TabID.documents)
             NavigationStack { BrowserScreen() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_browser), systemImage: "globe") }
                 .tag(TabID.browser)
             NavigationStack { MobileSettingsView() }
+                .environment(\.horizontalSizeClass, windowSize)
                 .tabItem { Label(L10n.text(.ui_settings), systemImage: "gearshape") }
                 .tag(TabID.settings)
         }
-        .modifier(AdaptiveTabNavigation())
+        // Keep all five tabs visible even in a narrow tablet window. The
+        // navigation stacks above retain the actual size for their layouts.
+        .environment(\.horizontalSizeClass, .compact)
+        .environment(identityPreview)
+        .onChange(of: phase) { _, next in
+            if next == .background { identityPreview.clear() }
+        }
+        .onChange(of: model.demoMode) { _, _ in identityPreview.clear() }
+        .onChange(of: model.mobileIdentityRevision) { _, _ in
+            if !model.demoMode && !model.identityOffline { identityPreview.refresh(model.mobileIdentityIndex()) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            identityPreview.clear()
+            model.computerSigner.cancelPreview()
+        }
+        .onChange(of: model.computerSigner.sharingPreview) { _, sharing in
+            if sharing { identityPreview.suppressAutomaticUnlock() }
+        }
         .onContinueUserActivity(DocumentDiscovery.activityType, perform: DocumentDiscovery.resume)
         .onContinueUserActivity(CSSearchableItemActionType, perform: DocumentDiscovery.resume)
         .userActivity(DocumentDiscovery.activityType, isActive: tab == .documents) { activity in
@@ -107,7 +132,7 @@ struct RootTabView: View {
         }
         .tint(Theme.brand)
         .sheet(item: $model.bridgeStampRequest, onDismiss: { model.finishBridgeStampDismissal() }) { stamp in
-            PDFStampEditor(url: stamp.url, initial: .init(), holder: stamp.holder,
+            PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                 save: { model.answerBridgeStamp(.proceed($0), afterDismissal: true) },
                 onCancel: { model.answerBridgeStamp(.cancel, afterDismissal: true) }, requester: stamp.origin)
                 .interactiveDismissDisabled()
@@ -131,6 +156,12 @@ struct RootTabView: View {
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
         }
+        .sheet(item: Binding(get: { model.computerSigner.previewRequest }, set: { _ in })) { request in
+            ComputerPreviewRequestView(request: request, signer: model.computerSigner)
+                .presentationDetents([.fraction(request.accounts.count > 1 ? 0.86 : 0.68), .large])
+                .presentationBackground(Color(uiColor: .systemBackground))
+                .interactiveDismissDisabled()
+        }
         .sheet(item: Binding(get: { model.computerSigner.pairing },
                              set: { if $0 == nil { model.computerSigner.endPairing() } })) { _ in
             // Full height: the confirmation text fits at every text size and the code step has a keyboard.
@@ -138,11 +169,11 @@ struct RootTabView: View {
                 .presentationDetents([.large])
         }
         // Another card on the phone: connected computers must learn it before they ask again.
-        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in model.computerSigner.cardChanged() }
+        .onChange(of: model.signingCertificate?.der) { _, _ in model.computerSigner.cardChanged() }
     }
 
     private var shortcutNavigationBlocked: Bool {
-        model.light == .busy
+        model.light == .busy || model.computerSigner.sharingPreview
     }
 
     private func consumeShortcutNavigation() {
@@ -168,13 +199,5 @@ struct RootTabView: View {
             if let id = request.documentID { shortcutNavigation.selectedDocumentID = id }
             tab = .documents
         }
-    }
-}
-
-/// Native sidebar adaptation keeps every destination reachable in narrow iPad windows.
-private struct AdaptiveTabNavigation: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) { content.tabViewStyle(.sidebarAdaptable) }
-        else { content }
     }
 }

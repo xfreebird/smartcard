@@ -6,9 +6,9 @@ import XCTest
 /// responder answers RFC 3161 requests with the public MDQTSA fixture token.
 final class OfflinePAdESTests: XCTestCase {
     private var card: SimulatedCardState!
-    private var tsa: LoopbackHTTPServer!
+    private var authority: LoopbackTimestampAuthority!
+    private var tsa: LoopbackHTTPServer { authority.server }
     private var savedSink: ((MSLog.Level, String) -> Void)?
-    private var savedTSA = ""
 
     override func setUpWithError() throws {
         savedSink = MSLog.sink
@@ -17,21 +17,11 @@ final class OfflinePAdESTests: XCTestCase {
         let state = card!
         SigningService.shared.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
         SigningService.shared.readersWithCards = { ["Simulated miniLector"] }
-        let token = try Fixtures.data("tstoken.der")
-        tsa = try LoopbackHTTPServer { request in
-            // TimeStampResp { PKIStatusInfo { granted }, timeStampToken }
-            let response = DER.seq(DER.seq(DER.tlv(0x02, Data([0x00]))) + token)
-            return String(decoding: request, as: UTF8.self).hasPrefix("POST /moldsign2/ ")
-                ? LoopbackHTTPServer.response(200, response, contentType: "application/timestamp-reply")
-                : LoopbackHTTPServer.response(404, Data())
-        }
-        savedTSA = PAdESSigner.tsaURL
-        PAdESSigner.tsaURL = "http://127.0.0.1:\(tsa.port)/moldsign2/"
+        authority = try LoopbackTimestampAuthority()
     }
 
     override func tearDown() {
-        PAdESSigner.tsaURL = savedTSA
-        tsa?.stop()
+        authority?.stop()
         MSLog.sink = savedSink
         SigningService.shared.transportFactory = { try CardTransports.connect(reader: $0) }
         SigningService.shared.readersWithCards = { CardTransports.readersWithCards() }
@@ -92,6 +82,80 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertEqual(tsa.requests.count, 1)
     }
 
+    /// An NFC batch keeps one connection for all its documents (IOS NFC batch fix): every document
+    /// authenticates, verifies the PIN and signs again on the card that was never released in between.
+    func testABatchSignsSeveralDocumentsOverOneConnection() throws {
+        final class Held: CardTransport {
+            let base: CardTransport
+            var disconnects = 0
+            init(_ base: CardTransport) { self.base = base }
+            var readerName: String { base.readerName }
+            func transmit(_ apdu: Data) throws -> Data { try base.transmit(apdu) }
+            func disconnect() { disconnects += 1 }
+        }
+        let connection = Held(SimulatedCosmoXCard(state: card))
+        let service = SigningService()
+        service.transportFactory = { _ in connection }
+        let original = try Fixtures.data("unsigned.pdf")
+        for count in 1...3 {
+            let signed = try service.signPDF(original, pin: "1234",
+                                             expectedCertificateSHA1: TestIdentity.shared.certDER.sha1().hexString)
+            assertValidSignedPDF(signed, original: original)
+            XCTAssertEqual(card.verifyAttempts, count, "one VERIFY per document, never repeated")
+            XCTAssertEqual(card.signedDigestInfos.count, count)
+        }
+        XCTAssertEqual(connection.disconnects, 3, "the core lets go after each document; the batch keeps the card")
+    }
+
+    /// The CLI's `sign`: the PIN is asked when it is needed, once, by a card that authenticated once.
+    func testThePINIsAskedOnceAfterTheCardAnsweredAndTheCardAuthenticatesOnce() throws {
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        let original = try Fixtures.data("unsigned.pdf")
+        var asked = 0
+        var steps: [SigningService.Step] = []
+        let signed = try service.signPDF(original, askingPIN: {
+            asked += 1
+            XCTAssertEqual(state.authentications, 1, "the card has answered before a person is asked")
+            XCTAssertEqual(state.verifyAttempts, 0)
+            XCTAssertEqual(steps, [.connecting, .authenticating, .readingCertificate])
+            return "1234"
+        }, reason: .approved) { steps.append($0) }
+        assertValidSignedPDF(signed, original: original)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(card.authentications, 1, "one mutual authentication for one document")
+        XCTAssertEqual(card.verifyAttempts, 1)
+        XCTAssertEqual(card.signedDigestInfos.count, 1)
+        XCTAssertEqual(steps, [.connecting, .authenticating, .readingCertificate, .verifyingPIN, .signing, .timestamping, .done])
+        let text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
+        XCTAssertTrue(text.contains("/Reason(Approved)"), "the reason asked for is the reason written")
+    }
+
+    func testNoPINMeansNoVerifyAndNoSignature() throws {
+        struct Nothing: Error {}
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        XCTAssertThrowsError(try service.signPDF(try Fixtures.data("unsigned.pdf"), askingPIN: { throw Nothing() })) {
+            XCTAssertTrue($0 is Nothing, "\($0)")
+        }
+        XCTAssertEqual(card.authentications, 1)
+        XCTAssertEqual(card.verifyAttempts, 0, "nothing was sent as a PIN")
+        XCTAssertTrue(card.signedDigestInfos.isEmpty)
+    }
+
+    /// A file that cannot be signed is refused before anyone is asked for a PIN.
+    func testAFileThatCannotBeSignedNeverAsksForThePIN() throws {
+        let service = SigningService()
+        let state = card!
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        var asked = 0
+        XCTAssertThrowsError(try service.signPDF(Data("not a PDF".utf8), askingPIN: { asked += 1; return "1234" }))
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(card.verifyAttempts, 0)
+    }
+
     func testDirectCardPDFSigningUsesTheSameSequence() throws {
         let original = try Fixtures.data("unsigned.pdf")
         let cosmo = CosmoXCard(transport: SimulatedCosmoXCard(state: card))
@@ -148,10 +212,11 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testPortalPDFDataIsSignedAfterConsent() throws {
         let server = try makeServer()
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         var requests: [BridgeRequest] = []
         server.authorize = { request in requests.append(request); return .allow(pin: "1234") }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let original = try Fixtures.data("unsigned.pdf")
         let body = try JSONSerialization.data(withJSONObject: ["data": original.base64EncodedString(), "contentType": "Pdf"])
         let created = try bridge(server, "POST", "/sign/data", body: body, headers: ["Origin: https://msign.gov.md"])
@@ -162,13 +227,244 @@ final class OfflinePAdESTests: XCTestCase {
         assertValidSignedPDF(try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"]))), original: original)
         XCTAssertEqual(requests.map(\.format), ["PAdES-T"])
         XCTAssertEqual(requests.first?.documentName, "document.pdf")
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
+    }
+
+    func testForgetDuringImplicitCardSigningDoesNotRestoreThePINOrStamp() throws {
+        let server = try makeServer()
+        let state = card!
+        SigningService.shared.transportFactory = { [weak server] _ in
+            // The page omitted its certificate. Forget while a previously
+            // approved operation is running and the signer is not yet known.
+            server?.forgetCard(certificateSHA1: TestIdentity.shared.certDER.sha1().hexString)
+            return SimulatedCosmoXCard(state: state)
+        }
+        var previews = 0, consents = 0
+        server.previewPDF = { _, _ in previews += 1; return .proceed(nil) }
+        server.authorize = { _ in
+            consents += 1
+            return consents == 1 ? .allow(pin: "1234") : .deny
+        }
+        server.onLocalCardSigned = { _ in XCTFail("completion must not re-register a forgotten card") }
+        try startBridge(server)
+        let original = try Fixtures.data("unsigned.pdf")
+        let origin = ["Origin: https://msign.gov.md"]
+        let body = try JSONSerialization.data(withJSONObject: ["data": original.base64EncodedString(), "contentType": "Pdf"])
+        let first = try bridge(server, "POST", "/sign/data", body: body, headers: origin)
+        let location = try path(ofLocation: first)
+        let session = location.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0]
+        let signed = try bridge(server, "GET", location + "?keep_pin_session=1", headers: origin)
+        XCTAssertTrue(signed.hasPrefix("HTTP/1.1 200"))
+        let second = try bridge(server, "POST", "/sign/data?use_pin_session=\(session)", body: body, headers: origin)
+        let refused = try bridge(server, "GET", try path(ofLocation: second), headers: origin)
+        XCTAssertTrue(refused.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(previews, 2)
+        XCTAssertEqual(consents, 2)
+        XCTAssertEqual(state.verifyAttempts, 1)
+    }
+
+    // MARK: - A place of its own on each page
+
+    private static let topLeft = PDFStampRect(x: 0.05, y: 0.05, width: 0.3, height: 0.1)
+    private static let bottomRight = PDFStampRect(x: 0.65, y: 0.85, width: 0.3, height: 0.1)
+    /// The two places on a page of 600 × 800 points, as the file must name them.
+    private static let topLeftRect = "30.00000 680.00000 210.00000 760.00000"
+    private static let bottomRightRect = "390.00000 40.00000 570.00000 120.00000"
+
+    /// `count` pages of 600 × 800 points; `mark` makes two documents of the same length different files.
+    private func pagesPDF(_ count: Int, mark: String = "") -> Data {
+        let kids = (0..<count).map { "\(10 + $0) 0 R" }.joined(separator: " ")
+        return TestPDF.build([(1, "<< /Type /Pages /Kids [\(kids)] /Count \(count) /MediaBox [0 0 600 800] >>")]
+            + (0..<count).map { (10 + $0, "<< /Type /Page /Parent 1 0 R >>") }
+            + [(20, "<< /Type /Catalog /Pages 1 0 R /Mark (\(mark)) >>")], root: 20)
+    }
+
+    /// What a signed file shows on each page: the kind and the rectangle of every annotation, read back
+    /// from the file itself.
+    private func annotations(_ signed: Data) throws -> [[String]] {
+        let document = try PDFStructure(signed)
+        return try StampPDF.pages(document, catalog: document.catalog()).map { page in
+            let items = try document.resolve(page.dict["/Annots"])?.arrayValue ?? []
+            return try items.map { item in
+                let annotation = try XCTUnwrap(try document.resolve(item)?.dictValue)
+                let numbers = try XCTUnwrap(try document.resolve(annotation["/Rect"])?.arrayValue).compactMap { $0.doubleValue }
+                return "\(annotation["/Subtype"]?.nameValue ?? "") \(numbers.map(StampPDF.num).joined(separator: " "))"
+            }
+        }
+    }
+
+    /// Pages 1 and 3 of one PDF, top left and bottom right, page 2 without a stamp: one signature over the
+    /// whole file, made by the card.
+    func testEachPageKeepsItsOwnPlaceInTheSignedFileUnderOneSignature() throws {
+        let original = pagesPDF(3)
+        let placement = PDFStampPlacement(language: .ro).selecting(pages: [0, 2], preferred: 0)
+            .placing(Self.topLeft, on: 0).placing(Self.bottomRight, on: 2).bound(to: original)
+        let signed = try SigningService.shared.signPDF(
+            original, pin: "1234", expectedCertificateSHA1: TestIdentity.shared.certDER.sha1().hexString, appearance: placement)
+        assertValidSignedPDF(signed, original: original)
+        XCTAssertEqual(try annotations(signed), [["/Widget \(Self.topLeftRect)"], [],
+                                                 ["/Stamp \(Self.bottomRightRect)", "/Link \(Self.bottomRightRect)"]])
+        let update = TestPDF.update(signed, after: original)
+        XCTAssertEqual(update.components(separatedBy: "/ByteRange").count - 1, 1, "one signature")
+        XCTAssertEqual(update.components(separatedBy: "/FT /Sig").count - 1, 1, "one signature field")
+        XCTAssertFalse(update.contains("\n11 0 obj"), "page 2 is not written again")
+        XCTAssertTrue(update.contains("/Dest [10 0 R /FitR \(Self.topLeftRect)]"), "the copy leads to the signature's page")
+        XCTAssertEqual(card.signedDigestInfos.count, 1)
+        XCTAssertEqual(card.verifyAttempts, 1)
+        XCTAssertEqual(tsa.requests.count, 1)
+
+        // The same pages at one place, as before: both stamps where the shared place is.
+        let together = try SigningService.shared.signPDF(
+            original, pin: "1234", expectedCertificateSHA1: TestIdentity.shared.certDER.sha1().hexString,
+            appearance: placement.sharingPlace(of: 2))
+        XCTAssertEqual(try annotations(together), [["/Widget \(Self.bottomRightRect)"], [],
+                                                   ["/Stamp \(Self.bottomRightRect)", "/Link \(Self.bottomRightRect)"]])
+        // The document it was made on, and no other.
+        XCTAssertThrowsError(try SigningService.shared.signPDF(
+            pagesPDF(3, mark: "changed"), pin: "1234", expectedCertificateSHA1: TestIdentity.shared.certDER.sha1().hexString, appearance: placement))
+    }
+
+    /// A website batch: the editor is asked once and its places are used for every document that has the
+    /// pages, with one consent. A document without one of the pages opens the editor again.
+    func testAWebsiteBatchKeepsEachPagesPlaceAndAsksAgainForAShorterDocument() throws {
+        let server = try makeServer()
+        var consents = 0
+        server.authorize = { _ in consents += 1; return .allow(pin: "1234") }
+        let both = PDFStampPlacement(language: .ro).selecting(pages: [0, 2], preferred: 0)
+            .placing(Self.topLeft, on: 0).placing(Self.bottomRight, on: 2)
+        // What the person does in the editor: two places on a document with three pages; on a shorter one,
+        // page 1 where it was and page 2 at the bottom right.
+        let shorter = PDFStampPlacement(language: .ro).selecting(pages: [0, 1], preferred: 0)
+            .placing(Self.topLeft, on: 0).placing(Self.bottomRight, on: 1)
+        var shown: [Int] = []
+        server.previewPDF = { _, data in
+            let count = StampPDF.pageCount(data) ?? 0
+            shown.append(count)
+            return .proceed(count >= 3 ? both : shorter)
+        }
+        try startBridge(server)
+        let origin = ["Origin: https://msign.gov.md"]
+        var session: String?
+        func sign(_ pdf: Data) throws -> Data {
+            let body = try JSONSerialization.data(withJSONObject: ["data": pdf.base64EncodedString(), "contentType": "Pdf"])
+            let created = try bridge(server, "POST", "/sign/data" + (session.map { "?use_pin_session=\($0)" } ?? ""), body: body, headers: origin)
+            XCTAssertTrue(created.hasPrefix("HTTP/1.1 201"), created)
+            let location = try path(ofLocation: created)
+            if session == nil { session = location.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0] }
+            let result = try bridge(server, "GET", location + "?keep_pin_session=1", headers: origin)
+            XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(result.components(separatedBy: "\r\n\r\n").last).utf8)) as? [String: String])
+            let signed = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"])))
+            assertValidSignedPDF(signed, original: pdf)
+            return signed
+        }
+        let twoPlaces = [["/Widget \(Self.topLeftRect)"], [], ["/Stamp \(Self.bottomRightRect)", "/Link \(Self.bottomRightRect)"]]
+        XCTAssertEqual(try annotations(try sign(pagesPDF(3, mark: "first"))), twoPlaces)
+        XCTAssertEqual(shown, [3])
+        // Another document with the pages: the same places, no editor.
+        XCTAssertEqual(try annotations(try sign(pagesPDF(4, mark: "second"))), twoPlaces + [[]])
+        XCTAssertEqual(shown, [3])
+        // A document without page 3: the editor opens again, and its answer is what this document gets.
+        XCTAssertEqual(try annotations(try sign(pagesPDF(2, mark: "third"))),
+                       [["/Widget \(Self.topLeftRect)"], ["/Stamp \(Self.bottomRightRect)", "/Link \(Self.bottomRightRect)"]])
+        XCTAssertEqual(shown, [3, 2])
+        // That answer is the batch's now, and fits the next document.
+        XCTAssertEqual(try annotations(try sign(pagesPDF(3, mark: "fourth"))),
+                       [["/Widget \(Self.topLeftRect)"], ["/Stamp \(Self.bottomRightRect)", "/Link \(Self.bottomRightRect)"], []])
+        XCTAssertEqual(shown, [3, 2])
+        XCTAssertEqual(consents, 1, "one consent and one PIN for the batch")
+        XCTAssertEqual(card.signedDigestInfos.count, 4, "one signature for each document")
+
+        // Cancelling the editor cancels the request: nothing is signed without the stamp instead.
+        server.previewPDF = { _, _ in .cancel }
+        let body = try JSONSerialization.data(withJSONObject: ["data": pagesPDF(1, mark: "fifth").base64EncodedString(), "contentType": "Pdf"])
+        let refused = try bridge(server, "POST", "/sign/data?use_pin_session=\(try XCTUnwrap(session))", body: body, headers: origin)
+        if refused.hasPrefix("HTTP/1.1 201") {
+            let answer = try bridge(server, "GET", try path(ofLocation: refused), headers: origin)
+            XCTAssertFalse(answer.hasPrefix("HTTP/1.1 200"), answer)
+        }
+        XCTAssertEqual(card.signedDigestInfos.count, 4)
+    }
+
+    /// All pages of a five-page PDF, page 1 top left and page 5 bottom right; page 5 was worked on last, so it
+    /// carries the signature. The site then sends two pages and six pages. A stamp on all pages fits any
+    /// document: the editor is not opened again, the short document shows what its pages have, and the long
+    /// one after it has both places again, because what the person chose is kept as it was.
+    func testAWebsiteBatchOnAllPagesFitsEveryDocumentAndAsksOnce() throws {
+        let server = try makeServer()
+        var consents = 0
+        server.authorize = { _ in consents += 1; return .allow(pin: "1234") }
+        var everyPage = PDFStampPlacement(page: 4, allPages: true, language: .ro)
+        everyPage.place = PDFStampRect(x: 0.35, y: 0.45, width: 0.3, height: 0.1)
+        everyPage = everyPage.placing(Self.topLeft, on: 0).placing(Self.bottomRight, on: 4)
+        let chosen = everyPage
+        var shown: [Int] = []
+        server.previewPDF = { _, data in
+            shown.append(StampPDF.pageCount(data) ?? 0)
+            // The first answer is the person's. An editor opened again would answer with a plain stamp.
+            return .proceed(shown.count == 1 ? chosen.bound(to: data) : PDFStampPlacement(allPages: true))
+        }
+        try startBridge(server)
+        let origin = ["Origin: https://msign.gov.md"]
+        var session: String?
+        func sign(_ pdf: Data) throws -> Data {
+            let body = try JSONSerialization.data(withJSONObject: ["data": pdf.base64EncodedString(), "contentType": "Pdf"])
+            let created = try bridge(server, "POST", "/sign/data" + (session.map { "?use_pin_session=\($0)" } ?? ""), body: body, headers: origin)
+            XCTAssertTrue(created.hasPrefix("HTTP/1.1 201"), created)
+            let location = try path(ofLocation: created)
+            if session == nil { session = location.components(separatedBy: "/PKCS11/")[1].components(separatedBy: "/")[0] }
+            let result = try bridge(server, "GET", location + "?keep_pin_session=1", headers: origin)
+            XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(result.components(separatedBy: "\r\n\r\n").last).utf8)) as? [String: String])
+            let signed = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"])))
+            assertValidSignedPDF(signed, original: pdf)
+            return signed
+        }
+        let middleRect = "210.00000 360.00000 390.00000 440.00000"
+        let first = ["/Stamp \(Self.topLeftRect)", "/Link \(Self.topLeftRect)"]
+        let middle = ["/Stamp \(middleRect)", "/Link \(middleRect)"]
+        XCTAssertEqual(try annotations(try sign(pagesPDF(5, mark: "five"))),
+                       [first, middle, middle, middle, ["/Widget \(Self.bottomRightRect)"]])
+        // Two pages: page 1 where it was put, the signature on the last page at the shared place.
+        XCTAssertEqual(try annotations(try sign(pagesPDF(2, mark: "two"))), [first, ["/Widget \(middleRect)"]])
+        // Six pages: page 5 has its place and the signature again, and page 6 stands at the shared place.
+        XCTAssertEqual(try annotations(try sign(pagesPDF(6, mark: "six"))),
+                       [first, middle, middle, middle, ["/Widget \(Self.bottomRightRect)"], middle])
+        XCTAssertEqual(shown, [5], "the editor was opened for the first document only")
+        XCTAssertEqual(consents, 1, "one consent and one PIN for the batch")
+        XCTAssertEqual(card.signedDigestInfos.count, 3, "one signature for each document")
+    }
+
+    /// What is reused for another document of a batch, and when the person is asked again.
+    func testAKeptStampIsFittedToAllPagesAndAsksAgainForAMissingChosenPage() throws {
+        let everyPage = PDFStampPlacement(page: 4, allPages: true)
+            .placing(Self.topLeft, on: 0).placing(Self.bottomRight, on: 4).bound(to: pagesPDF(5))
+        let short = try XCTUnwrap(StampPDF.reusable(everyPage, for: pagesPDF(2)))
+        XCTAssertEqual(short.stampedPages(pageCount: 2), [1, 0], "the signature goes to the last page")
+        XCTAssertEqual(short.pagePlaces, [0: Self.topLeft])
+        XCTAssertTrue(StampPDF.canApply(short, to: pagesPDF(2)))
+        let long = try XCTUnwrap(StampPDF.reusable(everyPage, for: pagesPDF(6)))
+        XCTAssertEqual(long.page, 4, "the page the person worked on, when the document has it")
+        XCTAssertEqual(long.pagePlaces, [0: Self.topLeft, 4: Self.bottomRight])
+        XCTAssertEqual(everyPage.page, 4)
+        XCTAssertEqual(everyPage.pagePlaces.count, 2, "what was kept is not changed")
+
+        // Chosen pages: a document without one of them asks again; one that has them takes the stamp as it is.
+        let chosen = PDFStampPlacement().selecting(pages: [0, 2], preferred: 2).placing(Self.topLeft, on: 0)
+        XCTAssertNil(StampPDF.reusable(chosen, for: pagesPDF(2)))
+        XCTAssertEqual(StampPDF.reusable(chosen, for: pagesPDF(3)), chosen)
+        // One page that the document lacks, a file that is not a PDF, a page before the first: asked again.
+        XCTAssertNil(StampPDF.reusable(PDFStampPlacement(page: 3), for: pagesPDF(2)))
+        XCTAssertNil(StampPDF.reusable(everyPage, for: Data("not a PDF".utf8)))
+        XCTAssertNil(StampPDF.reusable(PDFStampPlacement(page: -1, allPages: true), for: pagesPDF(2)))
     }
 
     func testDesktopPDFPathSigningWritesTheRequestedFile() throws {
         let server = try makeServer()
+        var signedCertificates: [Data] = []
+        server.onLocalCardSigned = { signedCertificates.append($0) }
         server.authorize = { _ in .allow(pin: "1234") }
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -184,6 +480,7 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertTrue(result.hasSuffix(#"{"path":"\#(BridgeWireFormat.jsonEsc(output.path))"}"#), String(result.suffix(300)))
         let signed = try Data(contentsOf: output)
         assertValidSignedPDF(signed, original: original)
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
 
         // The bridge's own verification routes agree, and reject the unsigned original.
         for (file, expected) in [(output, true), (input, false)] {
@@ -193,12 +490,19 @@ final class OfflinePAdESTests: XCTestCase {
             let answer = try bridge(server, "GET", try path(ofLocation: started), headers: ["moldSign: DesktopSuiteClient"])
             XCTAssertTrue(answer.hasSuffix("<verifyPdfResponseModel><valid>\(expected)</valid></verifyPdfResponseModel>"), String(answer.suffix(300)))
         }
+        // Signing can succeed on the card and still fail to deliver the file.
+        let missing = directory.appendingPathComponent("missing/signed.pdf")
+        let badPath = try JSONSerialization.data(withJSONObject: ["originalFile": input.path, "signedFile": missing.path])
+        let failed = try bridge(server, "POST", "/sign/pdf", body: badPath, headers: ["moldSign: DesktopSuiteClient"])
+        let answer = try bridge(server, "GET", try path(ofLocation: failed), headers: ["moldSign: DesktopSuiteClient"])
+        XCTAssertTrue(answer.hasPrefix("HTTP/1.1 400"), answer)
+        XCTAssertEqual(card.signedDigestInfos.count, 2)
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER], "no registration for a failed output write")
     }
 
     func testDetachedXAdESVerificationRouteChecksTheReferencedFile() throws {
         let server = try makeServer()
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -222,8 +526,7 @@ final class OfflinePAdESTests: XCTestCase {
 
     func testPreflightUnknownRoutesAndMalformedRequestLines() throws {
         let server = try makeServer()
-        try server.start()
-        defer { server.stop() }
+        try startBridge(server)
         let preflight = try bridge(server, "OPTIONS", "/sign/data", headers: ["Origin: https://msign.gov.md"])
         XCTAssertTrue(preflight.hasPrefix("HTTP/1.1 200"), preflight)
         XCTAssertTrue(preflight.contains("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"))
@@ -247,16 +550,67 @@ final class OfflinePAdESTests: XCTestCase {
         return MoldSignServer(tlsP12: nil, httpPort: bridgePort, httpsPort: try LoopbackHTTPServer.freePort())
     }
 
+    // NWListener.start queues the bind. A signing POST must never be the readiness probe or be retried.
+    private func startBridge(_ server: MoldSignServer) throws {
+        try server.start()
+        addTeardownBlock { server.stop() }
+        let deadline = DispatchTime.now() + .seconds(3)
+        while true {
+            do {
+                let hello = try bridge(server, "GET", "/hello", headers: ["Origin: https://msign.gov.md"], timeout: 0.5)
+                guard hello.hasPrefix("HTTP/1.1 200 "), hello.hasSuffix("Hello world") else { throw POSIXError(.EPROTO) }
+                return
+            } catch TrustServices.NetworkError.transport where DispatchTime.now() < deadline {
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+    }
+
     private func bridge(_ server: MoldSignServer, _ method: String, _ path: String, body: Data? = nil,
-                        contentType: String = "application/json", headers: [String]) throws -> String {
+                        contentType: String = "application/json", headers: [String], timeout: TimeInterval = 30) throws -> String {
         String(decoding: try PlainHTTP.sendReturningRaw(method: method, url: "http://127.0.0.1:\(bridgePort)\(path)",
-            body: body, contentType: body == nil ? nil : contentType, extraHeaders: headers, timeout: 30), as: UTF8.self)
+            body: body, contentType: body == nil ? nil : contentType, extraHeaders: headers, timeout: timeout), as: UTF8.self)
     }
 
     private func path(ofLocation response: String) throws -> String {
         let line = try XCTUnwrap(response.components(separatedBy: "\r\n").first { $0.hasPrefix("Location:") }, response)
         let url = try XCTUnwrap(URLComponents(string: line.dropFirst("Location:".count).trimmingCharacters(in: .whitespaces)))
         return url.path
+    }
+}
+
+/// An RFC 3161 responder on 127.0.0.1 that answers with the public MDQTSA fixture token (`tstoken.der`), and
+/// the PDF signer pointed at it until `stop()`.
+///
+/// A test that signs a PDF through the simulated card must hold one: without it the signer asks the public
+/// timestamp server, and the test passes or fails with the network.
+final class LoopbackTimestampAuthority {
+    let server: LoopbackHTTPServer
+    private let savedURL: String
+    private var stopped = false
+
+    init() throws {
+        let token = try Fixtures.data("tstoken.der")
+        server = try LoopbackHTTPServer { request in
+            // TimeStampResp { PKIStatusInfo { granted }, timeStampToken }
+            let response = DER.seq(DER.seq(DER.tlv(0x02, Data([0x00]))) + token)
+            return String(decoding: request, as: UTF8.self).hasPrefix("POST /moldsign2/ ")
+                ? LoopbackHTTPServer.response(200, response, contentType: "application/timestamp-reply")
+                : LoopbackHTTPServer.response(404, Data())
+        }
+        savedURL = PAdESSigner.tsaURL
+        PAdESSigner.tsaURL = "http://127.0.0.1:\(server.port)/moldsign2/"
+    }
+
+    /// The requests the signer sent, oldest first.
+    var requests: [Data] { server.requests }
+
+    /// Puts back the address the signer had before and closes the responder. A second call does nothing.
+    func stop() {
+        guard !stopped else { return }
+        stopped = true
+        PAdESSigner.tsaURL = savedURL
+        server.stop()
     }
 }
 #endif

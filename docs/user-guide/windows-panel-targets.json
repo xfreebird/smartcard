@@ -1,6 +1,6 @@
 {
   "card": {
-    "capture": "multiple-card-baseline",
+    "capture": "multiple-settings-card-reader",
     "asset": "card.png"
   },
   "queue": {
@@ -48,11 +48,55 @@
     "asset": "about.png"
   },
   "none": {
-    "capture": "none-card-baseline",
+    "capture": "none-settings-card-reader",
     "asset": "none.png"
   },
   "summary": {
     "capture": "multiple-verify-verify-valid-summary",
     "asset": "summary.png"
+  },
+  "cards-current": {
+    "capture": "multiple-settings-card-reader",
+    "asset": "cards-current.png"
+  },
+  "settings-current": {
+    "capture": "multiple-settings-baseline",
+    "asset": "settings-current.png"
+  },
+  "mcp": {
+    "capture": "multiple-settings-mcp",
+    "asset": "mcp.png"
+  },
+  "stamp-settings": {
+    "capture": "multiple-settings-stamp-settings",
+    "asset": "stamp-settings.png"
+  },
+  "saved-cards": {
+    "capture": "multiple-settings-saved-cards",
+    "asset": "saved-cards.png"
+  },
+  "identity": {
+    "capture": "multiple-sign-identity",
+    "asset": "identity.png"
+  },
+  "protect-password-light": {
+    "capture": "multiple-activity-protect-password",
+    "asset": "protect-password-light.png"
+  },
+  "protect-certificate-light": {
+    "capture": "multiple-activity-protect-certificate",
+    "asset": "protect-certificate-light.png"
+  },
+  "protect-decrypt-light": {
+    "capture": "multiple-activity-protect-decrypt",
+    "asset": "protect-decrypt-light.png"
+  },
+  "protect-rsa-decrypt-light": {
+    "capture": "multiple-activity-protect-certificate-decrypt",
+    "asset": "protect-rsa-decrypt-light.png"
+  },
+  "protect-remove-light": {
+    "capture": "multiple-activity-protect-remove",
+    "asset": "protect-remove-light.png"
   }
 }

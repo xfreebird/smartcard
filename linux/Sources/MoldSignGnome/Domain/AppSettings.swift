@@ -2,7 +2,7 @@ import Foundation
 
 struct AppSettings: Codable, Equatable {
     /// MoldSign Server replica on 127.0.0.1:18480 / localhost.cts.md:18443 (LNX-11).
-    var agentApprovalEnabled = false
+    var mcp = MCPSettings()
     var browserStampsEnabled = false
     var bridgeEnabled = true
     var legacyDesktopClientEnabled = false
@@ -10,6 +10,9 @@ struct AppSettings: Codable, Equatable {
     var runInBackground = true
     var showOnCardInsertion = false
     var launchAtLogin = false
+    /// A plain start shows the main window. Off: it starts in the background, where the app can run and be
+    /// opened again without one (`LaunchWindowPolicy`).
+    var showWindowAtLaunch = true
     /// Phase TOK: recognize USB signing tokens (experimental, off by default).
     var experimentalTokensEnabled = false
     /// First-run onboarding (docs/10 §4.7): shown until any dismissal completes it.
@@ -20,27 +23,40 @@ struct AppSettings: Codable, Equatable {
     var signWithPhone = false
     /// Browser page: launcher addresses open in the default browser, not in the app's own (LNX-17).
     var browserExternal = false
+    /// The last reason, picture and app line chosen for PDF signatures and their stamp (`StampLook`).
+    /// `signatureReason` is `PDFSignatureReason.storedValue`; `stampPicture` is "coat-of-arms", "none", "svg" or "raster".
+    var signatureReason = "standard"
+    var stampPicture = "coat-of-arms"
+    var stampShowsAppName = true
+    /// Preferences › Diagnostics: the log a person turns on to send to the developer (spec/diagnostics.md §1).
+    var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
-        case agentApprovalEnabled, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal
+        case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        agentApprovalEnabled = try values.decodeIfPresent(Bool.self, forKey: .agentApprovalEnabled) ?? false
+        // Legacy spool approval did not grant any folder or network client access.
+        mcp = (try? values.decode(MCPSettings.self, forKey: .mcp)) ?? MCPSettings()
         browserStampsEnabled = try values.decodeIfPresent(Bool.self, forKey: .browserStampsEnabled) ?? false
         bridgeEnabled = try values.decodeIfPresent(Bool.self, forKey: .bridgeEnabled) ?? true
         legacyDesktopClientEnabled = try values.decodeIfPresent(Bool.self, forKey: .legacyDesktopClientEnabled) ?? false
         runInBackground = try values.decodeIfPresent(Bool.self, forKey: .runInBackground) ?? true
         showOnCardInsertion = try values.decodeIfPresent(Bool.self, forKey: .showOnCardInsertion) ?? false
         launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        showWindowAtLaunch = try values.decodeIfPresent(Bool.self, forKey: .showWindowAtLaunch) ?? true
         experimentalTokensEnabled = try values.decodeIfPresent(Bool.self, forKey: .experimentalTokensEnabled) ?? false
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"
         signWithPhone = try values.decodeIfPresent(Bool.self, forKey: .signWithPhone) ?? false
         browserExternal = try values.decodeIfPresent(Bool.self, forKey: .browserExternal) ?? false
+        signatureReason = try values.decodeIfPresent(String.self, forKey: .signatureReason) ?? "standard"
+        stampPicture = try values.decodeIfPresent(String.self, forKey: .stampPicture) ?? "coat-of-arms"
+        stampShowsAppName = try values.decodeIfPresent(Bool.self, forKey: .stampShowsAppName) ?? true
+        diagnosticLogEnabled = try values.decodeIfPresent(Bool.self, forKey: .diagnosticLogEnabled) ?? false
     }
 }

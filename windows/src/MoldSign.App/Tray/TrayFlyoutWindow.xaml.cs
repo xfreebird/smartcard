@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
+using MoldSign.App.Views;
 using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Tray;
@@ -14,6 +15,7 @@ namespace MoldSign.App.Tray;
 public sealed partial class TrayFlyoutWindow : Window
 {
     private DateTime _hiddenByDeactivationAt;
+    private AppServices? _observed;
     /// <summary>Debug screenshots of the phone states (<c>MSIGN_DEMO_PHONE</c>).</summary>
     private readonly PhonePanelState? _phonePreview = PhonePreview.Panel;
 
@@ -41,22 +43,44 @@ public sealed partial class TrayFlyoutWindow : Window
             HideFlyout();
             App.Current.EnsureMainWindow(activate: true).ShowSection("sign");
         };
+        PhoneCard.DetailsRequested += async (_, offer) =>
+        {
+            if (CardDetailsTarget.FromPhone(App.Current.Services, offer) is not { } target) return;
+            HideFlyout();
+            try
+            {
+                // The flyout closes on deactivation, including a Windows Hello prompt.
+                var window = App.Current.EnsureMainWindow(activate: true);
+                if (window.Content is FrameworkElement root) await CardDetailsDialog.ShowAsync(root, target);
+            }
+            catch (Exception error) { AppLog.Error(error); }
+        };
         // The panel has its final height only once it is laid out, and each state of the phone has its own.
         PhoneCard.SizeChanged += (_, _) =>
         {
             if (AppWindow.IsVisible && PhoneCard.Visibility == Visibility.Visible) WindowHelpers.PlaceNearTray(this);
         };
         State.PropertyChanged += OnStatePropertyChanged;
-        Closed += (_, _) => State.PropertyChanged -= OnStatePropertyChanged;
+        Closed += (_, _) =>
+        {
+            State.PropertyChanged -= OnStatePropertyChanged;
+            WatchDetails(null);
+            WindowPrivacy.SetTray(false);
+        };
         UpdateSource();
         UpdateSignButton();
     }
 
-    /// <summary>
-    /// The card area follows the chosen source (PS-13): the readers' wallet, or the phone and its card. The state
-    /// reports every change of the phone through the source's status, so nothing here listens to the phone itself
-    /// (the services, and with them the phone, are replaced when the demo is switched).
-    /// </summary>
+    // Decoding a portrait does not change the signing status. Follow it only while
+    // the flyout is visible and detach when the services change in demo mode.
+    private void WatchDetails(AppServices? services)
+    {
+        if (ReferenceEquals(_observed, services)) return;
+        if (_observed is not null) _observed.DetailsChanged -= UpdateSource;
+        _observed = services;
+        if (_observed is not null) _observed.DetailsChanged += UpdateSource;
+        else PhoneCard.Clear();
+    }
     private void UpdateSource()
     {
         var services = App.Current.Services;
@@ -65,13 +89,15 @@ public sealed partial class TrayFlyoutWindow : Window
         PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
         RereadButton.Visibility = phone ? Visibility.Collapsed : Visibility.Visible; // re-reading is about the readers
         StatusPill.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;   // the panel's own line says it
+        WatchDetails(phone && AppWindow.IsVisible ? services : null);
         if (!phone || !AppWindow.IsVisible) return; // drawn again when the flyout opens
         ShowPhone(services);
         WindowHelpers.PlaceNearTray(this);
     }
 
     private void ShowPhone(AppServices services) =>
-        PhoneCard.Show(_phonePreview ?? PhonePanelState.From(services.Phone), [], State.IsBusy);
+        PhoneCard.Show(_phonePreview ?? PhonePanelState.From(services.Phone), [], State.IsBusy,
+            _phonePreview is null ? "TrayCardDetails" : null);
 
     private void OnCardSelected(object? sender, string reader) => App.Current.Services.SelectCard(reader);
 
@@ -109,17 +135,21 @@ public sealed partial class TrayFlyoutWindow : Window
             WindowHelpers.MaxFlyoutHeight(this) - (WindowHelpers.FlyoutHeight - Wallet.CollapsedHeight));
         WindowHelpers.PlaceNearTray(this, Wallet.ExpandedExtraHeight);
         AppWindow.Show();
+        if (PhoneCard.Visibility == Visibility.Visible) WatchDetails(App.Current.Services);
         Activate();
     }
 
     public void HideFlyout()
     {
+        WindowPrivacy.SetTray(false);
+        WatchDetails(null);
         AppWindow.Hide();
         Wallet.Collapse(); // reopen on the selected card
     }
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
+        WindowPrivacy.SetTray(AppWindow.IsVisible && args.WindowActivationState != WindowActivationState.Deactivated);
         if (args.WindowActivationState != WindowActivationState.Deactivated || !AppWindow.IsVisible) return;
         _hiddenByDeactivationAt = DateTime.UtcNow;
         HideFlyout();

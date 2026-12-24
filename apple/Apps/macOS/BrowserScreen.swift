@@ -49,7 +49,7 @@ struct MacBrowserScreen: View {
     }
 
     private var addressCommand: (() -> Void)? {
-        guard bookmarkSheet == nil, !showBrowserData, !model.showsDemoNotice else { return nil }
+        guard bookmarkSheet == nil, !showBrowserData, !model.demoNotices.replacesBrowser else { return nil }
         return { addressFocus.selectAll() }
     }
 
@@ -59,7 +59,7 @@ struct MacBrowserScreen: View {
         .modifier(BrowserWindowTitle())
         .toolbar { browserToolbar }
         .focusedSceneValue(\.focusBrowserAddress, addressCommand)
-        .disabled(clearingData || model.showsDemoNotice)
+        .disabled(clearingData || model.demoNotices.replacesBrowser)
         .sheet(item: $bookmarkSheet) { BookmarkSheetView(route: $0, bookmarks: bookmarks).appPreferences() }
     }
 
@@ -70,8 +70,8 @@ struct MacBrowserScreen: View {
                     .foregroundStyle(Theme.warning).font(.caption).padding(8)
             }
             if model.demoNotices.replacesBrowser {
-                ContentUnavailableView(L10n.text(.demo_banner), systemImage: "sparkles",
-                                       description: Text(L10n.text(.demo_settings_description)))
+                ContentUnavailableView(L10n.text(.demo_browser_title), systemImage: "globe",
+                                       description: Text(L10n.text(.demo_browser_description)))
             } else if browser.showingHome {
                 launcher
             } else {
@@ -218,7 +218,8 @@ struct MacBrowserScreen: View {
                     if bookmarks.items.isEmpty {
                         Text(L10n.text(.browser_bookmark_empty)).foregroundStyle(.secondary)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 86, maximum: 104), spacing: 14)],
+                        // Top-aligned cells: a name on two lines never moves the icons of its row.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 86, maximum: 104), spacing: 14, alignment: .top)],
                                   alignment: .leading, spacing: 22) {
                             ForEach(bookmarks.items) { item in
                                 Button { openFromLauncher(item.url) } label: {

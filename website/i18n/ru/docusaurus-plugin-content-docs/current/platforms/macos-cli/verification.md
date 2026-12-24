@@ -1,7 +1,7 @@
 ---
 title: "Проверьте подпись — Mac · Командная строка (CLI)"
 sidebar_label: "Проверьте подпись"
-description: "Проверьте PDF или XML, сведения о подписанте и сертификате."
+description: "Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения."
 pagination_prev: "platforms/macos-cli/signing"
 pagination_next: "platforms/macos-cli/mcp"
 ---
@@ -12,24 +12,20 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Все руководства платформы](../macos-cli.md) · [Установка и подключение считывателя](./setup.md)
 
-Проверьте PDF или XML, сведения о подписанте и сертификате.
+Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения.
 
 ## Проверьте документ и результат
 
-Выберите подписанный PDF/XML. Для отделённого XML укажите папку с неизменными оригиналами. Проверка автономная: целостность, подпись и встроенная цепочка не устанавливают текущий статус отзыва. `ok:true` означает успешное выполнение, а не действительность подписи. Отсутствие распознанных подписей не означает успешную проверку подписанного документа.
+Для отделённой подписи XML укажите папку с неизменённым оригиналом. Автономная проверка использует доступные сертификаты и не устанавливает текущий статус отзыва.
 
-<GuideScreenshot src="/img/guide/macos-cli/ru/verify.svg" alt="4. Проверьте документ и результат" caption="Учебный пример команды. Скопируйте команды ниже, заменив пути и имя считывателя." steps={[{"x": 3, "y": 23.8, "text": "Проверьте PDF/XML с папкой оригиналов."}, {"x": 3, "y": 83.2, "text": "Для автоматизации анализируйте status JSON, а не только ok."}]} />
-
-```sh
-esemnbun verify Contract-semnat.pdf
-esemnbun verify Declaration.xml /home/me/Originals
-esemnbun verify --json Contract-semnat.pdf
-```
-
-<GuideScreenshot src="/img/guide/macos-cli/ru/unsigned.svg" alt="руководство командной строки" steps={[{"x": 3, "y": 16.7, "text": "Для автоматизации анализируйте status JSON, а не только ok."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/ru/verify.svg" alt="Автономная проверка" caption="Автономная проверка" steps={[{"text": "Проверьте статус в результате JSON.", "x": 5, "y": 71.3}]} />
 
 ```sh
-esemnbun verify --json unsigned.pdf
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-`valid` и `unconfirmed` дают код0; второй оставляет доверие неподтверждённым. `invalid`, `incomplete`, `no_recognized_signature` дают код2. Отсутствие оригиналов означает неполноту, а не доказанное изменение. Код1: ввод/использование; 3: неверный PIN; 4: PIN заблокирован; 5: нет карты/считывателя; 6: ошибка сети служб доверия. После ошибки PIN остановитесь. Приложение не разблокирует карту.
+<GuideScreenshot src="/img/guide/macos-cli/ru/unsigned.svg" alt="Пример PDF без подписи" caption="Пример PDF без подписи" steps={[{"text": "Подпись не найдена.", "x": 5, "y": 65.1}]} />
+
+Проверьте `data.status`, даже если `ok` равно true. Для `valid` и `unconfirmed` код выхода равен 0. Во втором случае доверие не подтверждено. Для `invalid`, `incomplete` и `no_recognized_signature` код равен 2. При `incomplete` сначала проверьте оригиналы. Код 1 означает ошибку ввода или выполнения.

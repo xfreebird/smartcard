@@ -32,8 +32,9 @@ def workflow(scenario, app, root, process, title):
         wait(lambda: visible_named(app, "Contract-result.pdf"), "cancel retains history", process)
         click("ui_clear_the_list"); click("ui_clear_list")
         wait(lambda: visible_named(app, title("ui_no_activity_yet")), "empty history", process)
-        click("saved_files")
-        wait(lambda: visible_named(app, "Contract-result.pdf"), "saved output retained", process)
+        click("linux_signed_documents")
+        wait(lambda: visible_named(app, title("saved_history")) and visible_named(app, "Contract-result.pdf"),
+             "signed documents reopened with saved output retained", process)
         assert all(path.read_bytes() == data for path, data in outputs.items()), "History clear changed output bytes"
         return "cancel and confirm history clear; retain saved library and output bytes"
     if scenario.startswith("sign-"):

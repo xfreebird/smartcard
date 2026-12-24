@@ -15,7 +15,7 @@ import DeviceVisual from '@site/src/components/DeviceVisual';
 
 Подключите USB-A считыватель через адаптер, подходящий вашему телефону, планшету или компьютеру. Для eSemnBun на iPhone и iPad нужна **iOS / iPadOS 17 или новее**.
 
-<p>Для подписи по NFC на совместимом iPhone или Android приложение eSemnBun 0.2.12 и новее может читать совместимую бесконтактную карту напрямую. Адаптеры ниже нужны для USB-считывателя.</p>
+<p>На совместимом iPhone или телефоне Android можно подписывать документы по NFC или связать телефон с приложением на компьютере. Адаптеры ниже предназначены для USB-считывателей. Для работы в командной строке нужен считыватель карт.</p>
 
 <nav className="devices-jump" aria-label="Выберите подключение"><a href="#usb-c">Устройства USB-C <span aria-hidden="true">↘</span></a><a href="#lightning">Устройства Lightning <span aria-hidden="true">↘</span></a></nav>
 </div>
@@ -82,7 +82,7 @@ import DeviceVisual from '@site/src/components/DeviceVisual';
 [Скачать eSemnBun](/downloads) · [Подключить считыватель и начать подписывать](/docs/start)
 
 </div>
-<figure className="devices-app-preview"><DeviceVisual image="/img/landing/iphone/ready-light.png" alt="eSemnBun — demo"/><figcaption>Демонстрационный экран eSemnBun без реальных личных данных.</figcaption></figure>
+<figure className="devices-app-preview"><DeviceVisual image="/img/guide/iphone/ru/reader-sign.png" alt="Экран подписи на iPhone с выбранным USB-считывателем"/><figcaption>Режим USB-считывателя в eSemnBun с демонстрационными данными.</figcaption></figure>
 </section>
 <footer className="devices-notes">
 

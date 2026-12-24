@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 from unittest.mock import patch
 
 from PIL import Image, ImageDraw
@@ -10,11 +11,22 @@ from PIL import Image, ImageDraw
 from support import REPO, TempCase, completed, load, run
 
 GITHUB = 'https://github.com/xfreebird/smartcard/releases/download/'
+TAGS = 'https://github.com/xfreebird/smartcard/releases/tag/'
 
 
 def asset(tag, name, size=10, identifier=1, digest=None):
-    return {'name': name, 'size': size, 'id': identifier, 'browser_download_url': f'{GITHUB}{tag}/{name}',
+    return {'name': name, 'size': size, 'id': identifier, 'state': 'uploaded', 'browser_download_url': f'{GITHUB}{tag}/{name}',
             'digest': digest or 'sha256:' + hashlib.sha256(b'x' * size).hexdigest()}
+
+
+def kept(tag, name, size=10):
+    """A checked-in entry, as the generator writes one."""
+    return {'name': name, 'url': f'{GITHUB}{tag}/{name}', 'size': size, 'sha256': hashlib.sha256(b'x' * size).hexdigest()}
+
+
+def published(tag, names, **extra):
+    return {'tag_name': tag, 'html_url': TAGS + tag, 'draft': False, 'prerelease': False,
+            'assets': [asset(tag, name, identifier=i) for i, name in enumerate(names)], **extra}
 
 
 class DownloadsTests(TempCase):
@@ -22,115 +34,181 @@ class DownloadsTests(TempCase):
              'md.moldsign.MoldSign-1.5.0-x86_64.flatpak', 'esemnbun_1.5.0_amd64.deb', 'esemnbun-1.5.0-1.aarch64.rpm',
              'esemnbun-1.5.0-macos-universal.tar.gz', 'esemnbun-1.5.0-linux-x86_64.tar.gz', 'esemnbun-cli_1.5.0_amd64.deb',
              'esemnbun-cli-1.5.0-1.x86_64.rpm', 'SHA256SUMS.txt', 'eSemnBun-self-signed.cer', 'notes.txt',
-             'esemnbun-package-repositories.tar.gz']
+             'esemnbun-cli.1.5.0.nupkg', 'esemnbun-package-definitions.zip', 'esemnbun-package-repositories.tar.gz']
 
-    def release(self, tag='v1.5.0', names=None, **extra):
-        return {'tag_name': tag, 'html_url': f'https://github.com/xfreebird/smartcard/releases/tag/{tag}',
-                'assets': [asset(tag, name, identifier=i) for i, name in enumerate(names or self.NAMES)], **extra}
-
-    def generate(self, release, *flags, previous=None):
+    def generate(self, release, *flags, previous=None, earlier=()):
+        """Run the generator. `earlier` are the releases GitHub answers with; a file body is never served."""
         source = self.tmp / 'release.json'
         source.write_text(json.dumps(release))
         out = self.tmp / 'out/release.json'
         if previous is not None:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(previous))
-        return run('website/scripts/generate-downloads.py', source, '--out', out, *flags), out
+        self.asked = []
+        by_tag = earlier if isinstance(earlier, dict) else {item['tag_name']: item for item in earlier}
+        answers = {'repos/xfreebird/smartcard/releases/tags/' + tag: item for tag, item in by_tag.items()}
 
-    def test_assets_are_classified_and_mirrored(self):
+        def gh(command):
+            self.asked.append(command[2])
+            self.assertEqual(command[:2], ['gh', 'api'])
+            if command[2] not in answers:
+                raise subprocess.CalledProcessError(1, command)
+            return json.dumps(answers[command[2]]).encode()
+        with patch('subprocess.check_output', gh), patch('subprocess.run', side_effect=AssertionError('no file may be fetched')):
+            return run('website/scripts/generate-downloads.py', source, '--out', out, *flags), out
+
+    def refused(self, release, previous=None, earlier=()):
+        result, out = self.generate(release, previous=previous or {'assets': []}, earlier=earlier)
+        self.assertEqual(result.code, 2)
+        self.assertEqual(json.loads(out.read_text()), previous or {'assets': []}, 'refused data must not be written')
+        return result.stderr
+
+    def test_every_offered_file_is_its_release_asset_on_github(self):
         previous = {'version': '1.4.0', 'platforms': ['kept'], 'assets': [
-            {'name': 'eSemnBun-1.4.0-arm64.msi', 'url': 'https://esemnbun.md/old.msi', 'size': 1},
-            {'name': 'eSemnBun-1.3.0-arm64.msi', 'url': 'https://esemnbun.md/older.msi', 'size': 1},
-            {'name': 'eSemnBun-1.4.0.dmg', 'url': 'https://esemnbun.md/old.dmg', 'size': 1},
-            {'name': 'readme.txt', 'url': 'https://esemnbun.md/readme.txt', 'size': 1}]}
-        result, out = self.generate(self.release(), previous=previous)
+            kept('v1.4.0', 'eSemnBun-1.4.0-arm64.msi', 7), kept('v1.3.0', 'eSemnBun-1.3.0-arm64.msi'),
+            kept('v1.4.0', 'eSemnBun-1.4.0.dmg'), {'name': 'readme.txt', 'url': 'https://esemnbun.md/readme.txt', 'size': 1}]}
+        older = published('v1.4.0', ['eSemnBun-1.4.0.dmg'])
+        older['assets'].append(asset('v1.4.0', 'eSemnBun-1.4.0-arm64.msi', 7))
+        result, out = self.generate(published('v1.5.0', self.NAMES), previous=previous, earlier=[older])
         self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'Linked 14 release files on GitHub from v1.4.0, v1.5.0; nothing was copied')
         data = json.loads(out.read_text())
-        self.assertEqual((data['version'], data['platforms']), ('1.5.0', ['kept']))
+        self.assertEqual((data['version'], data['url'], data['platforms']), ('1.5.0', TAGS + 'v1.5.0', ['kept']))
         assets = {item['name']: item for item in data['assets']}
-        self.assertNotIn('notes.txt', assets)
-        self.assertNotIn('esemnbun-package-repositories.tar.gz', assets)
+        for name in ('notes.txt', 'esemnbun-cli.1.5.0.nupkg', 'esemnbun-package-definitions.zip', 'esemnbun-package-repositories.tar.gz'):
+            self.assertNotIn(name, assets)
+        # The package feeds on the website are no longer the address of any file, the CLI packages included.
+        self.assertNotIn('esemnbun.md', out.read_text())
+        for name, item in assets.items():
+            tag = 'v1.4.0' if '1.4.0' in name else 'v1.5.0'
+            self.assertEqual(item['url'], f'{GITHUB}{tag}/{name}')
+            self.assertEqual((item['size'], item['sha256']), (7 if 'arm64' in name else 10, hashlib.sha256(b'x' * item['size']).hexdigest()))
         self.assertEqual((assets['eSemnBun-1.5.0.dmg']['platform'], assets['eSemnBun-1.5.0.dmg']['architecture']),
                          ('macos', 'Apple silicon / Intel'))
         self.assertEqual(assets['esemnbun-1.5.0-1.aarch64.rpm']['architecture'], 'ARM64')
         self.assertEqual(assets['esemnbun-1.5.0-linux-x86_64.tar.gz']['platform'], 'linux-cli')
         self.assertEqual(assets['esemnbun-1.5.0-linux-x86_64.tar.gz']['format'], 'TAR.GZ')
+        self.assertEqual(assets['esemnbun-cli_1.5.0_amd64.deb']['platform'], 'linux-cli')
         self.assertEqual(assets['md.moldsign.MoldSign-1.5.0-x86_64.flatpak']['platform'], 'linux')
-        self.assertEqual(assets['esemnbun-cli_1.5.0_amd64.deb']['url'],
-                         'https://esemnbun.md/packages/apt/pool/main/e/esemnbun-cli/esemnbun-cli_1.5.0_amd64.deb')
-        self.assertEqual(assets['esemnbun-cli-1.5.0-1.x86_64.rpm']['url'], 'https://esemnbun.md/packages/rpm/x86_64/esemnbun-cli-1.5.0-1.x86_64.rpm')
-        self.assertTrue(assets['esemnbun-cli-1.5.0-windows-x64.zip']['url'].startswith('https://esemnbun.md/packages/downloads/v1.5.0/'))
-        self.assertNotIn('platform', assets['SHA256SUMS.txt'])
+        self.assertEqual(sorted(assets['SHA256SUMS.txt']), ['name', 'sha256', 'size', 'url'])
         # Only the newest missing ARM64 MSI is carried forward; the replaced macOS package is dropped.
-        self.assertIn('eSemnBun-1.4.0-arm64.msi', assets)
+        self.assertEqual((assets['eSemnBun-1.4.0-arm64.msi']['version'], assets['eSemnBun-1.4.0-arm64.msi']['platform']), ('1.4.0', 'windows'))
         self.assertNotIn('eSemnBun-1.3.0-arm64.msi', assets)
         self.assertNotIn('eSemnBun-1.4.0.dmg', assets)
+        # One question about the earlier release, and nothing but release descriptions was read.
+        self.assertEqual(self.asked, ['repos/xfreebird/smartcard/releases/tags/v1.4.0'])
+
+    def test_checked_in_data_is_confirmed_by_the_releases_it_names(self):
+        target = REPO / 'website/src/data/release.json'
+        checked_in = json.loads(target.read_text())
+        self.assertEqual(checked_in['url'], TAGS + 'v' + checked_in['version'])
+        tags = {}
+        for item in checked_in['assets']:
+            tag = item['url'][len(GITHUB):].split('/')[0]
+            self.assertEqual(item['url'], f'{GITHUB}{tag}/{item["name"]}')
+            self.assertRegex(item['sha256'], r'^[0-9a-f]{64}$')
+            self.assertEqual(item.get('version', tag[1:]), tag[1:])
+            tags.setdefault(tag, []).append({'name': item['name'], 'size': item['size'], 'state': 'uploaded',
+                                             'browser_download_url': item['url'], 'digest': 'sha256:' + item['sha256']})
+        self.assertIn('v' + checked_in['version'], tags)
+        earlier = [{'tag_name': tag, 'html_url': TAGS + tag, 'draft': False, 'prerelease': False, 'assets': assets}
+                   for tag, assets in tags.items()]
+        # The newest release as GitHub lists it reproduces the checked-in file: its own files, and the kept ones.
+        newest = next(item for item in earlier if item['tag_name'] == 'v' + checked_in['version'])
+        result, out = self.generate(newest, previous=checked_in, earlier=earlier)
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(out.read_text(), target.read_text())
+        self.assertEqual(self.asked, ['repos/xfreebird/smartcard/releases/tags/' + tag for tag in tags if tag != newest['tag_name']])
 
     def test_default_output_seeds_from_the_published_snapshot(self):
         source = self.tmp / 'release.json'
-        source.write_text(json.dumps(self.release(names=['eSemnBun-1.5.0.dmg'])))
+        names = [item['name'].replace(item['version'], '9.0.0') if 'version' in item else item['name'] for item in
+                 json.loads((REPO / 'website/src/data/release.json').read_text())['assets']]
+        source.write_text(json.dumps(published('v9.0.0', names)))
         written = {}
         with patch.object(Path, 'write_text', lambda path, text, *a, **k: written.__setitem__(path, text)), \
-                patch.object(Path, 'mkdir'):
+                patch.object(Path, 'mkdir'), patch('subprocess.check_output', side_effect=AssertionError('nothing is kept')):
             result = run('website/scripts/generate-downloads.py', source)
         self.assertEqual(result.code, 0, result.stderr)
         target = REPO / 'website/src/data/release.json'
-        published = json.loads(target.read_text())
         generated = json.loads(written[target])
-        self.assertEqual(generated['platforms'], published['platforms'])
-        self.assertEqual(generated['version'], '1.5.0')
+        self.assertEqual(generated['platforms'], json.loads(target.read_text())['platforms'])
+        self.assertEqual((generated['version'], len(generated['assets'])), ('9.0.0', len(names)))
 
-    def test_unstable_or_foreign_assets_are_rejected(self):
-        unstable = self.generate(self.release(prerelease=True), previous={'assets': []})[0]
-        self.assertEqual(unstable.code, 2)
-        self.assertIn('Expected a published stable x.y.z release', unstable.stderr)
-        foreign = self.release(names=['eSemnBun-1.5.0.apk'])
-        foreign['assets'][0]['browser_download_url'] = 'https://example.invalid/eSemnBun-1.5.0.apk'
-        result = self.generate(foreign, previous={'assets': []})[0]
-        self.assertEqual(result.code, 2)
-        self.assertIn('Unexpected release asset host or tag', result.stderr)
+    def test_unstable_or_foreign_releases_are_rejected(self):
+        for change in ({'prerelease': True}, {'draft': True}, {'draft': None}, {'tag_name': 'v1.5'}, {'tag_name': '1.5.0'},
+                       {'tag_name': 'v1.5.0-rc1'}, {'html_url': 'https://github.com/other/smartcard/releases/tag/v1.5.0'},
+                       {'html_url': TAGS + 'v1.4.0'}):
+            release = published('v1.5.0', ['eSemnBun-1.5.0.apk'], **change)
+            self.assertIn('Expected a published stable x.y.z release', self.refused(release), change)
+        unlisted = published('v1.5.0', ['eSemnBun-1.5.0.apk'])
+        del unlisted['prerelease']
+        self.assertIn('Expected a published stable x.y.z release', self.refused(unlisted))
 
-    def stage(self, releases, payloads, previous=None):
-        downloads = {}
+        name = 'eSemnBun-1.5.0.apk'
+        for url in ('https://example.invalid/' + name, f'https://github.com/other/smartcard/releases/download/v1.5.0/{name}',
+                    f'{GITHUB}v1.4.0/{name}', f'http://github.com/xfreebird/smartcard/releases/download/v1.5.0/{name}',
+                    f'{GITHUB}v1.5.0/{name}?token=1', f'{GITHUB}v1.5.0/other.apk', f'https://esemnbun.md/release-downloads/v1.5.0/{name}'):
+            foreign = published('v1.5.0', [name])
+            foreign['assets'][0]['browser_download_url'] = url
+            self.assertIn('Unexpected release asset host or tag', self.refused(foreign), url)
+        # A file whose name carries another version than its release is not offered under that release.
+        self.assertIn('Unexpected release asset host or tag', self.refused(published('v1.5.0', ['eSemnBun-1.4.0.apk'])))
+        for unsafe in ('../eSemnBun-1.5.0.apk', 'folder/eSemnBun-1.5.0.apk', '.hidden.apk', 'eSemnBun 1.5.0.apk', 'x' * 201 + '.apk'):
+            self.assertIn('Invalid download path for', self.refused(published('v1.5.0', [unsafe])), unsafe)
+        self.assertIn('A release asset is listed twice', self.refused(published('v1.5.0', [name, name])))
 
-        def gh_api(command):
-            tag = command[2].rsplit('/', 1)[1]
-            return json.dumps(releases[tag]).encode()
+    def test_incomplete_asset_descriptions_are_rejected(self):
+        name = 'eSemnBun-1.5.0.apk'
+        for field, value, message in (('size', 0, 'Incomplete release asset'), ('size', True, 'Incomplete release asset'),
+                                      ('size', '10', 'Incomplete release asset'), ('size', 2 * 1024 ** 3 + 1, 'Incomplete release asset'),
+                                      ('state', 'starter', 'Incomplete release asset'), ('digest', None, 'No SHA-256 digest'),
+                                      ('digest', 'sha256:' + 'A' * 64, 'No SHA-256 digest'), ('digest', 'sha1:' + '0' * 40, 'No SHA-256 digest'),
+                                      ('digest', 'sha256:' + '0' * 63, 'No SHA-256 digest')):
+            release = published('v1.5.0', [name])
+            release['assets'][0][field] = value
+            self.assertIn(f'{message} for v1.5.0/{name}' if 'digest' in message else f'{message} v1.5.0/{name}',
+                          self.refused(release), (field, value))
 
-        def gh_download(command, stdout, check):
-            identifier = int(command[2].rsplit('/', 1)[1])
-            stdout.write(payloads[identifier])
-            downloads[identifier] = True
-            return completed(command)
-        with patch('subprocess.check_output', gh_api), patch('subprocess.run', gh_download):
-            result, out = self.generate(releases['v1.5.0'], '--public-dir', self.tmp / 'public', previous=previous or {'assets': []})
-        return result, out, downloads, result.stderr
-
-    def test_public_installers_are_verified_before_staging(self):
-        current = {'tag_name': 'v1.5.0', 'html_url': 'u', 'assets': [asset('v1.5.0', 'eSemnBun-1.5.0.apk', 3, 7)]}
-        older = {'tag_name': 'v1.4.0', 'draft': False, 'prerelease': False,
-                 'assets': [asset('v1.4.0', 'eSemnBun-1.4.0.msi', 4, 8)]}
-        previous = {'assets': [{'name': 'eSemnBun-1.4.0.msi', 'url': 'https://esemnbun.md/release-downloads/v1.4.0/eSemnBun-1.4.0.msi',
-                                'size': 4}, {'name': 'x.deb', 'url': 'https://mirror.example/x.deb', 'size': 1}]}
-        current['draft'] = current['prerelease'] = False
-        result, out, downloads, _ = self.stage({'v1.5.0': current, 'v1.4.0': older}, {7: b'xxx', 8: b'xxxx'}, previous)
+    def test_a_kept_file_must_still_be_what_its_release_publishes(self):
+        current = published('v1.5.0', ['eSemnBun-1.5.0.apk'])
+        name = 'eSemnBun-1.4.0.msi'
+        older = published('v1.4.0', [name])
+        previous = {'assets': [kept('v1.4.0', name), kept('v1.3.0', 'eSemnBun-1.3.0.apk')]}
+        result, out = self.generate(current, previous=previous, earlier=[older])
         self.assertEqual(result.code, 0, result.stderr)
-        self.assertEqual((self.tmp / 'public/v1.5.0/eSemnBun-1.5.0.apk').read_bytes(), b'xxx')
-        self.assertEqual((self.tmp / 'public/v1.4.0/eSemnBun-1.4.0.msi').read_bytes(), b'xxxx')
         assets = {item['name']: item for item in json.loads(out.read_text())['assets']}
-        self.assertEqual(assets['eSemnBun-1.5.0.apk']['url'], 'https://esemnbun.md/release-downloads/v1.5.0/eSemnBun-1.5.0.apk')
-        self.assertEqual(assets['x.deb']['url'], 'https://mirror.example/x.deb')
-        self.assertIn('Staged v1.5.0/eSemnBun-1.5.0.apk (3 bytes, SHA-256 verified)', result.stdout)
+        self.assertEqual(sorted(assets), ['eSemnBun-1.4.0.msi', 'eSemnBun-1.5.0.apk'])
+        self.assertEqual(assets[name], {**kept('v1.4.0', name), 'platform': 'windows', 'version': '1.4.0', 'format': 'MSI', 'architecture': None})
+        # The replaced Android file was never asked about.
+        self.assertEqual(self.asked, ['repos/xfreebird/smartcard/releases/tags/v1.4.0'])
 
-        result, _, _, err = self.stage({'v1.5.0': current}, {7: b'tampered'})
+        def refused(entry, earlier=(older,)):
+            return self.refused(current, {'assets': [entry]}, earlier)
+        self.assertIn(f'No matching stable release asset for v1.4.0/{name}', refused(kept('v1.4.0', name), [dict(older, assets=[])]))
+        self.assertIn('Could not read the published release v1.4.0', refused(kept('v1.4.0', name), []))
+        for change in ({'draft': True}, {'prerelease': True}, {'tag_name': 'v1.4.1'}, {'html_url': TAGS + 'v1.5.0'}):
+            self.assertIn('No stable release v1.4.0', refused(kept('v1.4.0', name), {'v1.4.0': dict(older, **change)}), change)
+        moved = published('v1.4.0', [name])
+        moved['assets'][0]['browser_download_url'] = f'https://example.invalid/v1.4.0/{name}'
+        self.assertIn('Unexpected release asset host or tag', refused(kept('v1.4.0', name), [moved]))
+        for field, value in (('size', 11), ('sha256', '0' * 64), ('sha256', None)):
+            self.assertIn(f'Checked-in size or SHA-256 differs from the published asset v1.4.0/{name}',
+                          refused({**kept('v1.4.0', name), field: value}), (field, value))
+        for url in (f'https://esemnbun.md/release-downloads/v1.4.0/{name}', f'https://esemnbun.md/packages/downloads/v1.4.0/{name}',
+                    f'https://github.com/other/smartcard/releases/download/v1.4.0/{name}', f'{GITHUB}v1.4/{name}',
+                    f'{GITHUB}latest/{name}', f'{GITHUB}v1.4.0/{name}/', f'{GITHUB}v1.4.0/other.msi', None):
+            self.assertIn(f'Invalid download path for {name}', refused({**kept('v1.4.0', name), 'url': url}), url)
+        self.assertEqual(self.asked, [], 'a refused address is never looked up')
+        self.assertIn('Invalid download path for ../x.msi', refused({**kept('v1.4.0', name), 'name': '../x.msi'}))
+
+    def test_installers_can_no_longer_be_staged_for_the_website(self):
+        with patch('sys.stderr', io.StringIO()):
+            result, out = self.generate(published('v1.5.0', ['eSemnBun-1.5.0.apk']), '--public-dir', self.tmp / 'public',
+                                        previous={'assets': []})
         self.assertEqual(result.code, 2)
-        self.assertIn('Published asset verification failed for v1.5.0/eSemnBun-1.5.0.apk', err)
-        missing = dict(older, assets=[])
-        result, _, _, err = self.stage({'v1.5.0': current, 'v1.4.0': missing}, {7: b'xxx'}, previous)
-        self.assertIn('No matching stable release asset for v1.4.0/eSemnBun-1.4.0.msi', err)
-        renamed = {'assets': [{'name': 'other.msi', 'url': 'https://esemnbun.md/release-downloads/v1.4.0/eSemnBun-1.4.0.msi', 'size': 1}]}
-        result, _, _, err = self.stage({'v1.5.0': current}, {7: b'xxx'}, renamed)
-        self.assertIn('Invalid download path for other.msi', err)
+        self.assertFalse((self.tmp / 'public').exists())
+        self.assertNotIn('copyfileobj', (REPO / 'website/scripts/generate-downloads.py').read_text())
 
 
 class UpdateManifestTests(TempCase):
@@ -146,6 +224,8 @@ class UpdateManifestTests(TempCase):
     def test_each_platform_uses_its_newest_installer(self):
         data = self.tmp / 'release.json'
         data.write_text(json.dumps({'assets': [{'name': 'eSemnBun-1.10.0.msi'}, {'name': 'eSemnBun-1.9.3.msi'},
+                                               {'name': 'esemnbun-cli_1.3.0-1_amd64.deb'},
+                                               {'name': 'esemnbun-cli-1.3.0-1.x86_64.rpm'},
                                                {'name': 'esemnbun_1.2.0_amd64.deb'}, {'name': 'notes-1.11.0.txt'}]}))
         run('website/scripts/generate-update-manifests.py', '--version', '2.0.0', '--release-data', data, '--out', self.tmp / 'u')
         self.assertEqual(json.loads((self.tmp / 'u/windows.json').read_text())['version'], '1.10.0')
@@ -208,14 +288,25 @@ class ScreenshotClockTests(TempCase):
             self.clocks.main()
         return out.getvalue()
 
+    def test_native_capture_never_applies_legacy_clock_edits(self):
+        screenshot, manifest = self.fixture()
+        data = json.loads(manifest.read_text())
+        data['images'][0].update(edited=False, sha256='changed')
+        manifest.write_text(json.dumps(data))
+        before = screenshot.read_bytes()
+        with self.assertRaisesRegex(SystemExit, 'changed without clock review'):
+            self.normalize()
+        self.assertEqual(screenshot.read_bytes(), before)
+
     def test_clock_and_status_bar_edits_stay_inside_their_rectangles(self):
         screenshot, manifest = self.fixture(status_bar=True, alpha=True)
-        before = Image.open(screenshot).convert('RGB')
+        with Image.open(screenshot) as original:
+            before = original.convert('RGB')
         self.assertIn('1 images normalized', self.normalize())
-        after = Image.open(screenshot)
-        self.assertEqual(after.mode, 'RGBA')
-        self.assertEqual(after.convert('RGB').getpixel((50, 2)), (1, 2, 3))
-        self.assertEqual(after.convert('RGB').getpixel((59, 29)), before.getpixel((59, 29)))
+        with Image.open(screenshot) as after:
+            self.assertEqual(after.mode, 'RGBA')
+            self.assertEqual(after.convert('RGB').getpixel((50, 2)), (1, 2, 3))
+            self.assertEqual(after.convert('RGB').getpixel((59, 29)), before.getpixel((59, 29)))
         row = json.loads(manifest.read_text())['images'][0]
         self.assertEqual(row['sha256'], self.clocks.sha(screenshot))
         self.assertIn('0 images normalized', self.normalize('--check'))

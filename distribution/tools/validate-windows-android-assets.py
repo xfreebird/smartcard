@@ -6,18 +6,20 @@ import hashlib,json
 R=Path(__file__).resolve().parents[2];records=[]
 for store,root in [('google',R/'distribution/google/assets/android'),('microsoft',R/'distribution/microsoft/assets')]:
  for p in sorted(root.rglob('*.png')):
-  im=Image.open(p);w,h=im.size
-  assert im.mode in ('RGB','RGBA'),(p,im.mode)
+  with Image.open(p) as im:
+   w,h=im.size
+   mode=im.mode
+  assert mode in ('RGB','RGBA'),(p,mode)
   assert p.stat().st_size<50*1024*1024,p
   if store=='google':
-   assert im.mode=='RGB',(p,'no alpha allowed')
+   assert mode=='RGB',(p,'no alpha allowed')
    if p.name=='feature-graphic.png':assert (w,h)==(1024,500),p
    elif p.name=='app-icon-512.png':assert (w,h)==(512,512),p
-   else:assert min(w,h)>=1080 and max(w,h)<=7680 and (abs(w/h-9/16)<.001 or abs(w/h-16/9)<.001),(p,im.size)
+   else:assert min(w,h)>=1080 and max(w,h)<=7680 and (abs(w/h-9/16)<.001 or abs(w/h-16/9)<.001),(p,(w,h))
   elif p.name=='hero-1920x1080.png':assert (w,h)==(1920,1080),p
   elif p.name=='app-tile-300.png':assert (w,h)==(300,300),p
-  else:assert w>=1366 and h>=768,(p,im.size)
-  records.append({'file':str(p.relative_to(R)),'width':w,'height':h,'mode':im.mode,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+  else:assert w>=1366 and h>=768,(p,(w,h))
+  records.append({'file':str(p.relative_to(R)),'width':w,'height':h,'mode':mode,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
 output=R/'distribution/windows-android-assets.json';output.write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n');print(f'Validated {len(records)} store PNGs')
 # Reviewer contact sheet (not uploaded).
 selected=[]

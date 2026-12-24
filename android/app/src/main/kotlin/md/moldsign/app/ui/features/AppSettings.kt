@@ -7,6 +7,14 @@ import md.moldsign.app.hostActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.Icon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -15,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +71,7 @@ fun DocumentSettings(enabled: Boolean) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(stringResource(R.string.widget_show_recents)) },
         supportingContent = { Text(stringResource(R.string.widget_recents_hint)) },
-        trailingContent = { Switch(checked = widgetRecents, enabled = enabled, onCheckedChange = {
+        trailingContent = { Switch(modifier = Modifier.testTag("settings.recents"), checked = widgetRecents, enabled = enabled, onCheckedChange = {
             widgetRecents = it
             context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).edit()
                 .putBoolean(md.moldsign.app.widget.DocumentsWidget.SHOW_RECENTS, it).apply()
@@ -79,13 +88,25 @@ fun BrowserSigningSettings(vm: MainViewModel, enabled: Boolean) {
         headlineContent = { Text(stringResource(R.string.stamp_browser)) },
         supportingContent = { Text(stringResource(R.string.stamp_batch_hint)) },
         trailingContent = {
-            Switch(checked = browserStamps, enabled = enabled, onCheckedChange = {
+            Switch(modifier = Modifier.testTag("settings.browserStamps"), checked = browserStamps, enabled = enabled, onCheckedChange = {
                 browserStamps = it
                 vm.browserStampsEnabled = it
             })
         },
     )
 
+}
+
+/** The reason for PDF signatures made without opening the stamp editor; a stamp carries its own. */
+@Composable
+fun SignatureReasonSettings(vm: MainViewModel, enabled: Boolean) {
+    var reason by remember { mutableStateOf(vm.signatureReason) }
+    SignatureReasonPicker(reason, enabled) {
+        reason = it
+        vm.signatureReason = it
+    }
+    Text(stringResource(R.string.reason_setting_detail), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 }
 
 /** Phase TOK: USB signing tokens, experimental and off by default (recognition only until the drivers land). */
@@ -107,12 +128,13 @@ fun ExperimentalTokenSettings(vm: MainViewModel, enabled: Boolean) {
 }
 
 @Composable
-private fun PreferenceChoice(title: String, value: String, choices: List<Pair<String, String>>, enabled: Boolean, onSelect: (String) -> Unit) {
+internal fun PreferenceChoice(title: String, value: String, choices: List<Pair<String, String>>, enabled: Boolean,
+                              modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
+            modifier = modifier.fillMaxWidth().clickable(enabled = enabled) { expanded = true },
             headlineContent = { Text(title) },
             supportingContent = { Text(choices.firstOrNull { it.first == value }?.second ?: choices.first().second) },
         )
@@ -123,6 +145,57 @@ private fun PreferenceChoice(title: String, value: String, choices: List<Pair<St
                     if (key != value) onSelect(key)
                 })
             }
+        }
+    }
+}
+
+
+/** The current method is an icon, with a spoken name. The menu spells out each choice. */
+@Composable
+internal fun DefaultMethodSettings(vm: MainViewModel, enabled: Boolean) {
+    val method by vm.signingMethod.collectAsStateWithLifecycle()
+    val nfc = method == MainViewModel.SigningMethod.NFC
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        ListItem(
+            modifier = Modifier.testTag("settings.signingMethod")
+                .clickable(enabled = enabled && vm.nfcAvailable) { choosing = true },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { Icon(Icons.Outlined.Draw, null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(stringResource(R.string.home_signing_default_method)) },
+            supportingContent = if (vm.nfcAvailable && !vm.demoMode) ({
+                Text(stringResource(R.string.home_signing_shared_hint))
+            }) else null,
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (nfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard,
+                        stringResource(if (nfc) R.string.browser_nfc_method else R.string.browser_nfc_reader),
+                        tint = MaterialTheme.colorScheme.primary)
+                    if (vm.nfcAvailable) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Outlined.UnfoldMore, null)
+                    }
+                }
+            },
+        )
+        SigningMethodMenu(vm, enabled, choosing, "settings.method") { choosing = false }
+    }
+}
+
+@Composable
+internal fun SigningMethodMenu(vm: MainViewModel, enabled: Boolean, expanded: Boolean, tag: String, close: () -> Unit) {
+    val selected by vm.signingMethod.collectAsStateWithLifecycle()
+    DropdownMenu(expanded = expanded, onDismissRequest = close) {
+        listOf(MainViewModel.SigningMethod.NFC, MainViewModel.SigningMethod.Reader).forEach { method ->
+            val nfc = method == MainViewModel.SigningMethod.NFC
+            DropdownMenuItem(
+                text = { Text(stringResource(if (nfc) R.string.guided_contactless else R.string.guided_reader)) },
+                leadingIcon = { Icon(if (nfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard, null) },
+                trailingIcon = if (selected == method) ({ Icon(Icons.Outlined.Check, null) }) else null,
+                enabled = enabled && (!nfc || vm.nfcAvailable),
+                onClick = { vm.selectSigningMethod(method); close() },
+                modifier = Modifier.testTag(if (nfc) "$tag.nfc" else "$tag.reader"),
+            )
         }
     }
 }

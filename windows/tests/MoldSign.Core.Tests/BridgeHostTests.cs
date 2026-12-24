@@ -176,6 +176,190 @@ public sealed class BridgeHostTests : IAsyncLifetime
         finally { directory.Delete(true); }
     }
 
+    /// <summary>
+    /// A website batch with a place of its own on each page: the editor is asked once and its places are used for
+    /// every document that has the pages, with one consent and one PIN. A document without one of the pages opens
+    /// the editor again, and cancelling the editor cancels the request.
+    /// </summary>
+    [Fact]
+    public async Task AWebsiteBatchKeepsEachPagesPlaceAndAsksAgainForAShorterDocument()
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var sessions = await StartSigningAsync(identity, pki);
+        string? requester = null;
+        _consent = request => { requester = request.Requester; return ConsentResult.WithPin("1234"); }; // simulator only
+
+        var both = new PdfStampPlacement(Language: PdfStampLanguage.Ro).Selecting([0, 2], preferred: 0)
+            .Placing(SigningCoreTests.TopLeft, 0).Placing(SigningCoreTests.BottomRight, 2);
+        // What the person does in the editor: two places on a document with three pages; on a shorter one, page 1
+        // where it was and page 2 at the bottom right.
+        var shorter = new PdfStampPlacement(Language: PdfStampLanguage.Ro).Selecting([0, 1], preferred: 0)
+            .Placing(SigningCoreTests.TopLeft, 0).Placing(SigningCoreTests.BottomRight, 1);
+        var shown = new List<(int Pages, string Origin)>();
+        var cancels = false;
+        _server.PreviewPdfEnabled = () => true;
+        _server.PreviewPdf = (data, _, origin, _) =>
+        {
+            var count = StampPdf.PageCount(data) ?? 0;
+            lock (shown) shown.Add((count, origin));
+            if (cancels) throw new OperationCanceledException("The stamp editor was closed");
+            return Task.FromResult<PdfStampPlacement?>(count >= 3 ? both : shorter);
+        };
+
+        string? session = null;
+        async Task<HttpResponseMessage> RequestAsync(byte[] pdf)
+        {
+            var (result, named) = await BatchRequestAsync(pdf, session);
+            session ??= named;
+            return result;
+        }
+        async Task<string[]> SignAsync(byte[] pdf)
+        {
+            using var result = await RequestAsync(pdf);
+            return await SignedAnnotationsAsync(result, pdf);
+        }
+
+        string topLeft = SigningCoreTests.TopLeftRect, bottomRight = SigningCoreTests.BottomRightRect;
+        string copy = $"/Stamp {bottomRight}; /Link {bottomRight}";
+        var first = await SignAsync(TestPdf.Pages(3, "first"));
+        Assert.Equal([$"/Widget {topLeft}", "", copy], first);   // page 2 shows no stamp
+        Assert.Equal([(3, "https://msign.gov.md")], shown);
+        // Another document with the pages: the same places, no editor.
+        var second = await SignAsync(TestPdf.Pages(4, "second"));
+        Assert.Equal([$"/Widget {topLeft}", "", copy, ""], second);
+        Assert.Single(shown);
+        // A document without page 3: the editor opens again, and its answer is what this document gets.
+        var third = await SignAsync(TestPdf.Pages(2, "third"));
+        Assert.Equal([$"/Widget {topLeft}", copy], third);
+        Assert.Equal([3, 2], shown.Select(asked => asked.Pages));
+        // That answer is the batch's now, and fits the next document.
+        var fourth = await SignAsync(TestPdf.Pages(3, "fourth"));
+        Assert.Equal([$"/Widget {topLeft}", copy, ""], fourth);
+        Assert.Equal(2, shown.Count);
+        Assert.Equal(1, _consents);   // one consent and one PIN entry for the batch
+        Assert.Equal("msign.gov.md", requester);
+        Assert.Equal(4, identity.SignCalls);   // one signature for each document
+        // The PIN the person gave once goes to the card once for each document, never twice.
+        Assert.Equal(4, sessions.Count);
+        Assert.All(sessions, card => Assert.Single(card.Commands, command => command[1] == 0x20));
+        Assert.Equal(4, pki.TimestampRequests);
+
+        // Cancelling the editor cancels the request: nothing is signed without the stamp instead, and the card is
+        // not asked. The same for a request that starts a batch: its consent is never shown.
+        cancels = true;
+        foreach (var starts in (bool[])[false, true])
+        {
+            if (starts) session = null;
+            using var refused = await RequestAsync(TestPdf.Pages(1, starts ? "sixth" : "fifth"));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal("The stamp editor was closed", Assert.Single(refused.Headers.GetValues("error")));
+            Assert.DoesNotContain("base64File", await refused.Content.ReadAsStringAsync());
+        }
+        Assert.Equal([3, 2, 1, 1], shown.Select(asked => asked.Pages));
+        Assert.Equal(4, identity.SignCalls);
+        Assert.Equal(4, sessions.Count);
+        Assert.Equal(1, _consents);
+    }
+
+    /// <summary>
+    /// All pages of a five-page PDF, page 1 top left and page 5 bottom right; page 5 was worked on last, so it
+    /// carries the signature. The site then sends two pages and six pages. A stamp on all pages fits any document:
+    /// the editor is not opened again, the short document shows what its pages have, and the long one after it has
+    /// both places again, because what the person chose is kept as it was.
+    /// </summary>
+    [Fact]
+    public async Task AWebsiteBatchOnAllPagesFitsEveryDocumentAndAsksOnce()
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var sessions = await StartSigningAsync(identity, pki);
+        _consent = _ => ConsentResult.WithPin("1234"); // simulator only
+
+        var chosen = (new PdfStampPlacement(Page: 4, AllPages: true, Language: PdfStampLanguage.Ro) with { Place = new PdfStampRect(.35, .45, .3, .1) })
+            .Placing(SigningCoreTests.TopLeft, 0).Placing(SigningCoreTests.BottomRight, 4);
+        var shown = new List<int>();
+        _server.PreviewPdfEnabled = () => true;
+        _server.PreviewPdf = (data, _, _, _) =>
+        {
+            int asked;
+            lock (shown) { shown.Add(StampPdf.PageCount(data) ?? 0); asked = shown.Count; }
+            // The first answer is the person's. An editor opened again would answer with a plain stamp.
+            return Task.FromResult<PdfStampPlacement?>(asked == 1 ? chosen.BoundTo(data) : new PdfStampPlacement(AllPages: true));
+        };
+
+        string? session = null;
+        async Task<string[]> SignAsync(byte[] pdf)
+        {
+            var (result, named) = await BatchRequestAsync(pdf, session);
+            session ??= named;
+            using (result) return await SignedAnnotationsAsync(result, pdf);
+        }
+
+        const string middleRect = "210.00000 360.00000 390.00000 440.00000";
+        string first = $"/Stamp {SigningCoreTests.TopLeftRect}; /Link {SigningCoreTests.TopLeftRect}", middle = $"/Stamp {middleRect}; /Link {middleRect}";
+        string field = $"/Widget {SigningCoreTests.BottomRightRect}";
+        Assert.Equal([first, middle, middle, middle, field], await SignAsync(TestPdf.Pages(5, "five")));
+        // Two pages: page 1 where it was put, the signature on the last page at the shared place.
+        Assert.Equal([first, $"/Widget {middleRect}"], await SignAsync(TestPdf.Pages(2, "two")));
+        // Six pages: page 5 has its place and the signature again, and page 6 stands at the shared place.
+        Assert.Equal([first, middle, middle, middle, field, middle], await SignAsync(TestPdf.Pages(6, "six")));
+        Assert.Equal([5], shown);   // the editor was opened for the first document only
+        Assert.Equal(1, _consents);   // one consent and one PIN entry for the batch
+        Assert.Equal(3, identity.SignCalls);   // one signature for each document
+        Assert.Equal(3, sessions.Count);
+        Assert.All(sessions, card => Assert.Single(card.Commands, command => command[1] == 0x20));
+        Assert.Equal(3, pki.TimestampRequests);
+    }
+
+    /// <summary>
+    /// The bridge with one simulated card that signs as <paramref name="identity"/>, and timestamps from the test's own
+    /// authority, never from the public one. Returns the card sessions as they are opened.
+    /// </summary>
+    private async Task<List<CosmoXCardTests.SimulatedSmCard>> StartSigningAsync(SigningCoreTests.TestIdentity identity, SigningCoreTests.FakePki pki)
+    {
+        _cards = [new CardEntry("Test reader", CertificateSummary.FromDer(identity.Certificate))];
+        var sessions = new List<CosmoXCardTests.SimulatedSmCard>();
+        _connect = () =>
+        {
+            var sim = IdentityGuardTests.Simulator(identity.Certificate, CosmoXCardTests.SessionAfterAuthentication());
+            sim.InternalAuthenticate = identity.Sign;
+            lock (sessions) sessions.Add(sim);
+            return new IdentityGuardTests.AuthenticatingTransport(sim, "Test reader");
+        };
+        await RestartWithSigningAsync(new SigningService(() => _connect(), pki.Trust));
+        return sessions;
+    }
+
+    /// <summary>
+    /// One document of a site's batch: the POST, with the batch's PIN session once there is one, and its result.
+    /// Also the session the bridge named for this request.
+    /// </summary>
+    private async Task<(HttpResponseMessage Result, string Session)> BatchRequestAsync(byte[] pdf, string? session)
+    {
+        var body = JsonSerializer.Serialize(new { data = Convert.ToBase64String(pdf), contentType = "Pdf" });
+        using var created = await _client.PostAsync("/sign/data" + (session is null ? "" : $"?use_pin_session={session}"),
+            new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var named = Assert.Single(created.Headers.GetValues("sessionId"));
+        // The portal keeps the first PIN session for the rest of its batch.
+        return (await _client.GetAsync(created.Headers.Location + "?keep_pin_session=1"), named);
+    }
+
+    /// <summary>What each page of a result's signed file shows, after checking that one signature covers the whole file.</summary>
+    private static async Task<string[]> SignedAnnotationsAsync(HttpResponseMessage result, byte[] pdf)
+    {
+        Assert.True(result.IsSuccessStatusCode, result.Headers.TryGetValues("error", out var errors) ? string.Join(" ", errors) : "no result");
+        using var json = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        var signed = Convert.FromBase64String(json.RootElement.GetProperty("base64File").GetString()!);
+        Assert.Equal(pdf, signed[..pdf.Length]);
+        // One signature over the whole file, whatever the number of stamps.
+        var report = Assert.Single(Validator.ValidatePdf(signed));
+        Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+        Assert.Equal(1, TestPdf.Count(TestPdf.Update(signed, pdf), "/ByteRange"));
+        return TestPdf.Annotations(signed);
+    }
+
     [Fact]
     public async Task ResultsAreReleasedOnlyToTheCreatingNativeClient()
     {
@@ -248,6 +432,15 @@ public sealed class BridgeHostTests : IAsyncLifetime
         _server = new BridgeHost(BridgeOriginPolicy.Default, () => _identity, () => _cards,
             new SigningService(() => _connect()), request => { Interlocked.Increment(ref _consents); return _consent(request); },
             _httpPort, _client.BaseAddress!.Port, allowsLegacyDesktopClient: true, fileSigner: signer);
+        await _server.StartAsync();
+    }
+
+    /// <summary>The same host around another signing service, for a test that brings its own timestamp authority.</summary>
+    private async Task RestartWithSigningAsync(SigningService signing)
+    {
+        await _server.DisposeAsync();
+        _server = new BridgeHost(BridgeOriginPolicy.Default, () => _identity, () => _cards, signing,
+            request => { Interlocked.Increment(ref _consents); return _consent(request); }, _httpPort, _client.BaseAddress!.Port);
         await _server.StartAsync();
     }
 

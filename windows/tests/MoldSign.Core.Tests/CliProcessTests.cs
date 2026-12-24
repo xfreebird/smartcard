@@ -44,10 +44,10 @@ public sealed class CliProcessTests
     }
 
     [Fact]
-    public void The_entry_point_serves_mcp_until_stdin_closes_and_rejects_pins_in_arguments()
+    public void The_entry_point_rejects_mcp_and_pins_in_arguments()
     {
         var (mcp, output, _) = Esemnbun("", "mcp");
-        Assert.Equal(0, mcp);
+        Assert.Equal(1, mcp);
         Assert.Equal("", output);
 
         var (code, _, error) = Esemnbun("", "sign-hex", "00", "--pin", "1234");

@@ -17,6 +17,7 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
         preferences.edit().putBoolean("nfc", method.value).apply()
     }
     fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate) }
+    fun choose(certificate: CertificateSummary?) { identity.value = certificate }
 
     fun forget(id: String) { identity.update { it?.takeUnless { card -> card.sha1Hex == id } } }
 

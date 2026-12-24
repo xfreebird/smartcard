@@ -18,7 +18,8 @@ struct CoreDocumentSigner: DocumentSigning {
                                                expectedCertificateSHA1: certificateSHA1, progress: progress)
             } else {
                 signed = try service.signPDF(Data(contentsOf: item.url), pin: pin, reader: reader,
-                                             expectedCertificateSHA1: certificateSHA1, appearance: item.stamp, progress: progress)
+                                             expectedCertificateSHA1: certificateSHA1, appearance: item.stamp,
+                                             reason: StampPreferences.reason, progress: progress)
             }
             progress(.writing)
             try Task.checkCancellation()

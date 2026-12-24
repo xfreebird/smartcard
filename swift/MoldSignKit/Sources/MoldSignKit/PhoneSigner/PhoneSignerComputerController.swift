@@ -14,6 +14,8 @@ public protocol PhoneSignerScanning: AnyObject {
     /// Scan and connect to one phone at a time. Bluetooth is used only between `start` and `stop`.
     func start()
     func stop()
+    /// A fresh QR code invites phones that previously declined an automatic reconnect.
+    func resetDiscoveryBackoff()
     /// This phone did not complete the handshake: do not connect to it again before `seconds` pass.
     func ignore(_ phone: String, for seconds: TimeInterval)
 }
@@ -76,13 +78,12 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     private var session: PhoneSignerComputerSession?
     private var handshake: PhoneSignerComputerPairing?
     private var wanted = false
-    private var connecting = false
+    /// Exactly one pending handshake. Late completions must not affect a new scan.
+    private var connectingLink: PhoneSignerCarrierLink?
     private var radio = PhoneSignerRadio.unknown
     private var expiry: Task<Void, Never>?
     /// Counts connection dialogs, so a handshake that outlives its dialog cannot finish the next one.
     private var pairingRound = 0
-    /// The link of the phone that is typing the code; closing it withdraws the pairing.
-    private var pairingLink: PhoneSignerCarrierLink?
     /// Links that broke before a phone was recognised, per phone: the next try waits a little longer.
     private var misses: [String: Int] = [:]
 
@@ -98,7 +99,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         self.pairingLifetime = pairingLifetime
         self.home = home
         phones = store.peers
-        certificate = phones.first?.certificate.map { SigningService.CertificateSummary(der: $0) }
+        restoreCachedCertificate()
     }
 
     /// The owner chose "Phone" on the Sign screen (or left it). Bluetooth is used only while that holds.
@@ -126,14 +127,22 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         let handshake = PhoneSignerComputerPairing(identity: identity, computerName: computerName)
         self.handshake = handshake
         pairing = Pairing(url: handshake.pairing.url, stage: .waiting)
-        // The single Bluetooth connection must be free for the phone that scans the code.
+        // The phone about to scan may have just refused our automatic reconnect.
+        // Only a new offer clears the discovery delay. Code checks still apply.
+        cancelHandshake()
         session?.close()
+        session = nil
+        restoreCachedCertificate()
+        stage = nil
+        misses.removeAll()
+        central?.resetDiscoveryBackoff()
         let round = pairingRound, lifetime = pairingLifetime, home = home
         expiry = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
             guard !Task.isCancelled else { return }
             home {
                 guard let self, self.pairingRound == round, self.pairing?.stage == .waiting else { return }
+                self.cancelHandshake()
                 self.handshake = nil
                 self.pairing?.stage = .expired
                 self.refresh()
@@ -150,10 +159,15 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     private func stopPairing() {
         expiry?.cancel()
         expiry = nil
+        if handshake != nil { cancelHandshake() }
         handshake = nil
         pairing = nil
-        pairingLink?.close()
-        pairingLink = nil
+    }
+
+    private func cancelHandshake() {
+        let link = connectingLink
+        connectingLink = nil
+        link?.close()
     }
 
     public func forget(_ phone: PhoneSignerPeer) {
@@ -165,9 +179,41 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             certificate = nil
         } else {
             store.save(phones)
-            if session == nil { certificate = phones.first?.certificate.map { SigningService.CertificateSummary(der: $0) } }
+            if session == nil { restoreCachedCertificate() }
         }
         refresh()
+    }
+
+    /// Remove this card from every phone's history. Its live announcement can still
+    /// be used for signing until the phone changes cards or disconnects.
+    @discardableResult public func forgetCard(certID: String) -> Bool {
+        let id = certID.lowercased()
+        func removeMatches(from peers: inout [PhoneSignerPeer]) -> Bool {
+            var changed = false
+            for i in peers.indices {
+                guard let der = peers[i].certificate,
+                      SigningService.CertificateSummary(der: der).sha1Hex == id else { continue }
+                peers[i].certificate = nil
+                changed = true
+            }
+            return changed
+        }
+
+        // Scrub the display even if persistence fails. Check storage independently
+        // so a retry still finds a certificate that is already gone from memory.
+        let changed = removeMatches(from: &phones)
+        let stale = certificate?.sha1Hex == id && liveSession == nil
+        if stale { restoreCachedCertificate() }
+        defer { if changed || stale { onChange?() } }
+        var stored = store.peers
+        guard removeMatches(from: &stored) else { return true }
+        store.save(stored)
+        return store.peers == stored
+    }
+
+    private func restoreCachedCertificate() {
+        guard certificate?.der != phone?.certificate else { return }
+        certificate = phone?.certificate.map { SigningService.CertificateSummary(der: $0) }
     }
 
     // MARK: Link
@@ -177,8 +223,10 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         let active = handshake != nil || (wanted && !phones.isEmpty)
         guard active else {
             central?.stop()
+            cancelHandshake()
             session?.close()
             session = nil
+            restoreCachedCertificate()
             stage = nil
             connection = .off
             return
@@ -217,13 +265,13 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
 
     /// A phone offering the service is connected. The handshake decides whether it is ours.
     private func candidate(_ link: PhoneSignerCarrierLink, phone id: String) {
-        guard session == nil, !connecting else { return link.close() }
+        guard session == nil, connectingLink == nil else { return link.close() }
         if let handshake, pairing?.stage == .waiting {
             pair(link, phone: id, handshake: handshake)
             return
         }
-        guard handshake == nil, wanted, let identity = store.identity() else { return link.close() }
-        connecting = true
+        guard handshake == nil, wanted, !phones.isEmpty, let identity = store.identity() else { return link.close() }
+        connectingLink = link
         let known = phones, name = computerName, home = home
         Task { [weak self] in
             var refused = 0
@@ -241,11 +289,11 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             }
             let session = opened, stranger = refused == known.count
             home {
-                guard let self else {
+                guard let self, self.connectingLink === link else {
                     session?.close()
                     return link.close()
                 }
-                self.connecting = false
+                self.connectingLink = nil
                 if let session {
                     // The owner left "Phone" or asked for a connection code while the handshake ran.
                     guard self.wanted, self.handshake == nil, self.session == nil else { return session.close() }
@@ -270,8 +318,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     }
 
     private func pair(_ link: PhoneSignerCarrierLink, phone id: String, handshake: PhoneSignerComputerPairing) {
-        connecting = true
-        pairingLink = link
+        connectingLink = link
         let round = pairingRound, name = computerName, home = home
         Task { [weak self] in
             let outcome: Result<PhoneSignerComputerSession, Error>
@@ -289,12 +336,11 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
                 outcome = .failure(error)
             }
             home {
-                guard let self else {
+                guard let self, self.connectingLink === link else {
                     if case .success(let session) = outcome { session.close() }
                     return link.close()
                 }
-                self.connecting = false
-                if self.pairingLink === link { self.pairingLink = nil }
+                self.connectingLink = nil
                 switch outcome {
                 case .success(let session):
                     // Cancelled here at the last moment, or another code is already on screen.
@@ -344,6 +390,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
             home {
                 guard let self, let session, self.session === session else { return }
                 self.session = nil
+                self.restoreCachedCertificate()
                 self.stage = nil
                 if self.connection == .connected { self.connection = self.idle }
                 self.onChange?()
@@ -352,10 +399,11 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     }
 
     private func identityChanged(_ der: Data?, of session: PhoneSignerComputerSession) {
-        certificate = der.map { SigningService.CertificateSummary(der: $0) }
         var peer = phones.first { $0.key == session.phoneKey } ?? PhoneSignerPeer(key: session.phoneKey, name: session.phoneName)
         peer.name = session.phoneName
-        peer.certificate = der
+        // A repeated announcement on this link must not cache a forgotten card again.
+        if phone?.key != peer.key || certificate?.der != der { peer.certificate = der }
+        certificate = der.map { SigningService.CertificateSummary(der: $0) }
         phones.removeAll { $0.key == peer.key }
         phones.insert(peer, at: 0)
         store.save(phones)

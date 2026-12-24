@@ -4,8 +4,9 @@
   "assets": [
     {
       "name": "esemnbun-0.2.20-1.x86_64.rpm",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-0.2.20-1.x86_64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun-0.2.20-1.x86_64.rpm",
       "size": 23396753,
+      "sha256": "68ccc4e96584d98e90b0cb63cffe2000a7172638b13faca5d07419cbd38a4900",
       "platform": "linux",
       "version": "0.2.20",
       "format": "RPM",
@@ -13,8 +14,9 @@
     },
     {
       "name": "esemnbun-0.2.20-linux-x86_64.tar.gz",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-0.2.20-linux-x86_64.tar.gz",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun-0.2.20-linux-x86_64.tar.gz",
       "size": 44760107,
+      "sha256": "77827f4353de0798d612a00ef67c7fc899643b3cfaadfbecd3fd2349d2c3cb43",
       "platform": "linux-cli",
       "version": "0.2.20",
       "format": "TAR.GZ",
@@ -22,8 +24,9 @@
     },
     {
       "name": "eSemnBun-0.2.20-x64.msi",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-0.2.20-x64.msi",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/eSemnBun-0.2.20-x64.msi",
       "size": 117202944,
+      "sha256": "f1c12a0049e2598ac66daba50c656197d91783cdbdbe3383f20208bdb594febe",
       "platform": "windows",
       "version": "0.2.20",
       "format": "MSI",
@@ -31,8 +34,9 @@
     },
     {
       "name": "eSemnBun-0.2.20.flatpak",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-0.2.20.flatpak",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/eSemnBun-0.2.20.flatpak",
       "size": 19174456,
+      "sha256": "66d152f5a33dfdacd9ded42c5283042f3e925d87b2a7ee2708ebe0395d3ab781",
       "platform": "linux",
       "version": "0.2.20",
       "format": "FLATPAK",
@@ -40,8 +44,9 @@
     },
     {
       "name": "esemnbun-cli-0.2.20-1.x86_64.rpm",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli-0.2.20-1.x86_64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun-cli-0.2.20-1.x86_64.rpm",
       "size": 44521210,
+      "sha256": "62c8ce285aed31be59928d2fa461274cb991f528e5477706c3b1c6cd7b1885a6",
       "platform": "linux-cli",
       "version": "0.2.20",
       "format": "RPM",
@@ -49,8 +54,9 @@
     },
     {
       "name": "esemnbun-cli-0.2.20-windows-x64.zip",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli-0.2.20-windows-x64.zip",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun-cli-0.2.20-windows-x64.zip",
       "size": 3808616,
+      "sha256": "9cddc403522e801644cb8f11a0d5e8eef89256b403fcf92cf80cbdd0b0d339a2",
       "platform": "windows",
       "version": "0.2.20",
       "format": "ZIP",
@@ -58,8 +64,9 @@
     },
     {
       "name": "esemnbun-cli_0.2.20-1_amd64.deb",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun-cli_0.2.20-1_amd64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun-cli_0.2.20-1_amd64.deb",
       "size": 33549016,
+      "sha256": "5353cc4fb8a3991ab5e2a5747d5df7dd0dece7af29572cf0e4aab1ece16fa442",
       "platform": "linux-cli",
       "version": "0.2.20",
       "format": "DEB",
@@ -67,13 +74,15 @@
     },
     {
       "name": "eSemnBun-self-signed.cer",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/eSemnBun-self-signed.cer",
-      "size": 1060
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/eSemnBun-self-signed.cer",
+      "size": 1060,
+      "sha256": "3e5164591f46d88d62fbd4c5807cb813639728ea21f368e3810533586a650a28"
     },
     {
       "name": "esemnbun_0.2.20-1_amd64.deb",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/esemnbun_0.2.20-1_amd64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/esemnbun_0.2.20-1_amd64.deb",
       "size": 17658684,
+      "sha256": "3755945a240b0a03c0d74b1a9bcd62703dfb0a617b218af3cc5b93ad6bd4ee80",
       "platform": "linux",
       "version": "0.2.20",
       "format": "DEB",
@@ -81,13 +90,15 @@
     },
     {
       "name": "SHA256SUMS.txt",
-      "url": "https://esemnbun.md/release-downloads/v0.2.20/SHA256SUMS.txt",
-      "size": 861
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.20/SHA256SUMS.txt",
+      "size": 861,
+      "sha256": "9fcc0703f22eb69ccafdfb1124acf1ef2659e395463c87297d77002f2078e8a0"
     },
     {
       "name": "esemnbun-0.2.19-macos-universal.tar.gz",
-      "url": "https://esemnbun.md/packages/downloads/v0.2.19/esemnbun-0.2.19-macos-universal.tar.gz",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.19/esemnbun-0.2.19-macos-universal.tar.gz",
       "size": 3142273,
+      "sha256": "6a555f7990588f678472b174490f5bf40d1932e64e6c1e0a8492327cc1cc9fba",
       "platform": "macos",
       "version": "0.2.19",
       "format": "TAR.GZ",
@@ -95,8 +106,9 @@
     },
     {
       "name": "eSemnBun-0.2.19.apk",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/eSemnBun-0.2.19.apk",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.19/eSemnBun-0.2.19.apk",
       "size": 3470210,
+      "sha256": "69e6fb693a4c5f02818ef997ced5a84a95d5939a5faa093e292b9920b74e1e9a",
       "platform": "android",
       "version": "0.2.19",
       "format": "APK",
@@ -104,8 +116,9 @@
     },
     {
       "name": "eSemnBun-0.2.19.dmg",
-      "url": "https://esemnbun.md/release-downloads/v0.2.19/eSemnBun-0.2.19.dmg",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.19/eSemnBun-0.2.19.dmg",
       "size": 7798475,
+      "sha256": "16512783aa4edecc91f97b068c4fd473d825a3b00ffc20903f87d1244fd9b094",
       "platform": "macos",
       "version": "0.2.19",
       "format": "DMG",

@@ -24,29 +24,38 @@ def text(value):return wait(lambda n:n.get('text')==value)
 def snap(name):
  (out/(name+'.png')).write_bytes(call('exec-out','screencap','-p'))
  (out/(name+'.xml')).write_bytes(E.tostring(tree()))
-def settings():tap(wait(lambda n:n.get('content-desc')=='Settings'))
+def nav(n,description,label):
+ return n.get('package')=='md.esemnbun.app' and (n.get('content-desc')==description or n.get('text')==label)
+def settings():tap(wait(lambda n:nav(n,'Settings','Settings')))
+def assert_banner_hidden():
+ assert 'demo mode' not in E.tostring(tree(),encoding='unicode').lower(), 'Persistent demo banner still shown.'
+def verify_sample_inputs():
+ first=wait(lambda n:n.get('text') in ('contract.pdf','Show files'))
+ if first.get('text')=='Show files':tap(first)
+ text('contract.pdf');text('note.txt');assert_banner_hidden()
 def switch():return wait(lambda n:n.get('checkable')=='true')
 def launch():shell('am','start','-W','-n','md.esemnbun.app/md.moldsign.app.MainActivity')
 debuggable=b'DEBUGGABLE' in shell('dumpsys','package','md.esemnbun.app')
 if not debuggable and not args.allow_release:raise SystemExit('Use --allow-release for the explicitly installed local Release validation APK.')
-shell('am','force-stop','md.esemnbun.app');launch();settings()
+shell('am','force-stop','md.esemnbun.app');launch()
+initial=wait(lambda n:nav(n,'Settings','Settings') or n.get('text')=='Independent app · official sources')
+if initial.get('text')=='Independent app · official sources':tap(text('Continue'))
+settings()
 if switch().get('checked')=='true':
  tap(switch());settings()
 assert switch().get('checked')=='false'
 snap('01-settings-off');tap(switch());text('Enable demo mode');snap('02-disclaimer-confirmation')
-tap(text('Enable demo mode'));text('DEMO MODE — fictional data. Signatures are not valid.')
-text('DEMO-contract.pdf');snap('03-demo-banner-samples')
-shell('am','force-stop','md.esemnbun.app');launch();text('DEMO MODE — fictional data. Signatures are not valid.');snap('04-cold-launch-persisted')
-# Compose's floating action is visibly rendered but omitted by this emulator's UIAutomator tree.
-# Use a native touch at the action's verified location in the 1080x2400 phone captures above.
-size=shell('wm','size').decode()
-assert '1080x2400' in size, 'Use the standard 1080x2400 mock phone profile.'
-shell('input','tap','800','2015')
-text('Choose documents');snap('05-preview-complete')
-tap(text('Activity'));text('DEMO-contract-NOT-SIGNED.pdf');text('DEMO-request-NOT-SIGNED.pdf');snap('06-demo-output-activity')
-tap(wait(lambda n:n.get('content-desc')=='More actions'));tap(text('Share'));time.sleep(.7);snap('07-native-share')
+text('DEMO MODE — fictional data. Signatures are not valid.');tap(text('Enable demo mode'))
+verify_sample_inputs();snap('03-demo-samples')
+shell('am','force-stop','md.esemnbun.app');launch();verify_sample_inputs();snap('04-cold-launch-persisted')
+# Drive the visible action and verify the simulated outputs before opening Documents.
+tap(text('Continue'));text('DEMO-contract-NOT-SIGNED.pdf');text('Choose a document');snap('05-preview-complete')
+tap(wait(lambda n:nav(n,'Documents','Files')));text('DEMO-contract-NOT-SIGNED.pdf');text('DEMO-note-NOT-SIGNED.pdf');snap('06-demo-output-activity')
+tap(wait(lambda n:n.get('content-desc')=='Share'))
+wait(lambda n:n.get('package') in ('android','com.android.intentresolver') and 'DEMO-' in n.get('text',''))
+snap('07-native-share')
 shell('input','keyevent','4');time.sleep(.5)
-settings();assert switch().get('checked')=='true';tap(switch());text('Connect the reader');snap('08-demo-disabled')
+settings();assert switch().get('checked')=='true';tap(switch());text('Choose a document');assert_banner_hidden();snap('08-demo-disabled')
 settings();assert switch().get('checked')=='false';shell('input','keyevent','4')
 apk_path=shell('pm','path','md.esemnbun.app').decode().strip().removeprefix('package:')
 installed_hash=hashlib.sha256(call('exec-out','cat',apk_path)).hexdigest()

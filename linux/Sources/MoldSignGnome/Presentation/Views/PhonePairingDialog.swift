@@ -204,19 +204,34 @@ func presentPhoneSettings(parent: Widget, controller: AppController) {
     adw_preferences_dialog_add(dialog.cast(), page.cast())
 
     var key: String?
+    var previous: PhoneCardSelection?
     let render = {
         let paired = controller.phone.phones
-        let next = paired.map { "\($0.id)\($0.name)" }.joined(separator: "|") + "\(controller.isSigning)"
-        guard next != key else { return }
+        let live = PhoneCardSelection(controller)
+        let busy = controller.isSigning || controller.bridgeSigning || controller.identityCards.busy || controller.phone.stage != nil
+        let next = paired.map { "\($0.id)\($0.name)" }.joined(separator: "|") + "\(busy)"
+        guard next != key || previous != live else { return }
+        previous = live
         key = next
+        setSensitive(connect, !busy)
         clearList(list)
         for phone in paired {
             let forget = iconButton("user-trash-symbolic", tooltip: localized(.phone_menu_forget, phone.name), classes: ["flat", "error"]) {
                 controller.forgetPhone(phone)
             }
-            gtk_widget_set_sensitive(forget, controller.isSigning ? 0 : 1)
+            setSensitive(forget, !busy)
             gtk_list_box_append(list.opaque, actionRow(title: phone.name,
                 subtitle: localized(.phone_settings_paired, Format.longDate(phone.pairedAt)), icon: "phone-symbolic", suffix: [forget]))
+            if let live, live.session.phoneKey == phone.key {
+                let suffix = live.action.map { action in
+                    button(action.fullTitle) { showPhoneDetails(parent: parent, controller: controller, selection: live) }
+                }
+                let row = actionRow(title: live.certificate.holder,
+                    subtitle: live.action == nil ? L10n.text(.card_phone_no_import) : L10n.text(.identity_title),
+                    icon: "auth-smartcard-symbolic", suffix: suffix.map { [$0] } ?? [])
+                setSensitive(row, !busy)
+                gtk_list_box_append(list.opaque, row)
+            }
         }
         if paired.isEmpty {
             gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.phone_settings_none), icon: "phone-symbolic"))

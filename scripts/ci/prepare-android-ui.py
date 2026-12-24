@@ -13,8 +13,14 @@ def inspect_hierarchy(xml):
     nodes = list(ET.fromstring(xml).iter('node'))
     system_errors = {"System UI isn't responding": "system-ui", "Process system isn't responding": "system-process"}
     system_error = next((system_errors[node.get('text')] for node in nodes if node.get('text') in system_errors), None)
+    # On the API 36 AOSP image Quickstep is the home launcher. Only accept the
+    # Android system dialog, never an app view containing a similar message.
+    if any(node.get('package') == 'android' and node.get('resource-id') == 'android:id/alertTitle'
+           and node.get('text') == "Quickstep isn't responding" for node in nodes):
+        system_error = 'quickstep'
     if system_error:
-        wait = next((node for node in nodes if node.get('resource-id') == 'android:id/aerr_wait'), None)
+        wait = next((node for node in nodes if node.get('resource-id') == 'android:id/aerr_wait'
+                     and (system_error != 'quickstep' or node.get('package') == 'android')), None)
         if wait is None:
             raise RuntimeError('Android framework boot dialog has no native Wait action')
         bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', wait.get('bounds', ''))
@@ -37,7 +43,8 @@ def prepare(serial, output, adb='adb'):
     def command(*args):
         return subprocess.check_output([adb, '-s', serial, *args], timeout=20)
     command('shell', 'wm', 'dismiss-keyguard')
-    command('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    # A fresh image launches Home itself. Injecting a key before the launcher
+    # has a focused window can cause an input dispatch timeout.
     deadline = time.monotonic() + 90
     recovered_at = None
     recovered_state = None
@@ -69,7 +76,7 @@ def prepare(serial, output, adb='adb'):
                 # Boot completion precedes the first accessible window on cold images.
                 state, point = 'waiting-accessibility', None
             events.append(state)
-            if state in ('system-ui', 'system-process'):
+            if state in ('system-ui', 'system-process', 'quickstep'):
                 if recovered_at is None:
                     (output / 'boot-dialog.png').write_bytes(command('exec-out', 'screencap', '-p'))
                     command('shell', 'input', 'tap', str(point[0]), str(point[1]))
@@ -77,7 +84,6 @@ def prepare(serial, output, adb='adb'):
                     recovered_state = state
                     stable = 0
                     command('shell', 'wm', 'dismiss-keyguard')
-                    command('shell', 'input', 'keyevent', 'KEYCODE_HOME')
                     print('Acknowledged one Android framework cold-boot dialog before app installation.', flush=True)
                 elif state != recovered_state or stable or time.monotonic() - recovered_at > 15:
                     raise RuntimeError('Android framework did not recover; application tests were not started')

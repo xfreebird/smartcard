@@ -11,7 +11,7 @@ Start with the smallest layer that can reproduce the change. Most tests use synt
 | --- | --- | --- |
 | Golden vectors | Exact KDF, CMAC, padding, APDU and session bytes agree | USB drivers or screen behavior |
 | Simulated card | Authentication, identity guard, PIN errors and signing sequence | A physical card/reader works on an OS |
-| Format / contract integration | Real parsers, generated signatures, CLI JSON or MCP process exchanges | Store signing or native file-picker behavior |
+| Format / contract integration | Real parsers, generated signatures, CLI process output and desktop MCP requests | Store signing or native file-picker behavior |
 | Application tests | Batch policy, state changes, persistence through injected services | Native layout or gestures |
 | Native UI journeys | Actual controls, queue behavior, navigation and fixture outputs | Real signing when the service is mocked |
 | Hardware / live PKI | A named card/reader/OS combination and live service response | Every device, every network or future availability |
@@ -55,7 +55,7 @@ bash scripts/run-integration-tests.sh android dist/checks/android-001
 bash scripts/run-integration-tests.sh windows-portable dist/checks/windows-001
 ```
 
-Apple/Linux batches run core/application tests, build CLI/MCP executables and run process-contract checks. Android runs unit tests and assembles app/instrumentation APKs; **it does not run emulator journeys**. The Windows portable batch runs the core test project. On native Windows, `windows/scripts/test-integration.ps1 -Output ...` provides the PowerShell entry point.
+Apple/Linux batches run core and application tests, build the reader-only CLI and run its process checks. Android runs unit tests and assembles app/instrumentation APKs; **it does not run emulator journeys**. The Windows portable batch runs the core test project. On native Windows, `windows/scripts/test-integration.ps1 -Output ...` provides the PowerShell entry point.
 
 Do not reuse an evidence directory from an earlier run. Record source revision, toolchain, target and exit status alongside logs; an old passing report is not proof for edited source.
 
@@ -126,14 +126,21 @@ cd website
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 ```
 
-The production build checks Docusaurus links across locales. The SEO verifier checks rendered metadata and discovery/Markdown consistency. Inspect the architecture/sequence diagrams at desktop and phone widths, both appearances, and open the full-size images. Technical prose still needs source review: a passing build cannot tell whether an APDU description is true.
+The production build checks Docusaurus links across locales. The SEO verifier checks rendered metadata and discovery/Markdown consistency. The download verifier checks that every file on the built Downloads pages is a link to its release file on GitHub and that the output holds no installer copy. Inspect the architecture/sequence diagrams at desktop and phone widths, both appearances, and open the full-size images. Technical prose still needs source review: a passing build cannot tell whether an APDU description is true.
+
+## Desktop automation checks
+
+Run `scripts/test-cli-json.py` with a built `esemnbun` executable. It checks structured output, mode conflicts, non-interactive inputs and a synthetic password round trip. The Apple core coverage script runs it with detached XML fixtures from the simulated card test and combines CLI profiles with SwiftPM coverage.
+
+Desktop MCP tests live in `apple/Tests/MacMCPTests`, `linux/Tests/MoldSignGnomeTests/MCP*Tests.swift` and `windows/tests/MoldSign.Core.Tests/AppMcp*Tests.cs`. Exercise folder confinement, authorization, job ownership, cancellation, page ranges and per-page stamp placement. Use a synthetic PDF to check native review and decline it without signing. Never include a bearer token in a test report.
 
 ## Real-card validation
 
 Use synthetic documents, explicit reader selection and the owner's per-session authorization. Obtain the PIN through secure runtime input, never a script, test fixture, log or command argument. Stop at the first wrong-PIN, blocked-card or stuck-state error. Do not use failed PIN attempts as test cases on a real card.
 
-For NFC, cover selecting the method with USB connected, another-card selection, single presentation per document, cancellation and connection loss. Verify the signed PDF and timestamp separately. Simulator and emulator coverage exercises method selection and shared PIN handling with fictional cards. It takes a physical test to establish radio behavior. The Debug-only diagnostics collectors are `apple/scripts/collect-nfc-diagnostics.sh` and `android/scripts/collect-nfc-diagnostics.sh`. Store their output privately. These reports contain session metadata and no PINs or raw APDU payloads.
+For NFC, cover selecting the method with USB connected, another-card selection, a single presentation for an entire batch, cancellation and connection loss. Verify the signed PDF and timestamp separately. Simulator and emulator coverage exercises method selection and shared PIN handling with fictional cards. It takes a physical test to establish radio behavior. The Debug-only diagnostics collectors are `apple/scripts/collect-nfc-diagnostics.sh` and `android/scripts/collect-nfc-diagnostics.sh`. Store their output privately. These reports contain session metadata and no PINs or raw APDU payloads.
 
 Record the transport, reader/card model, OS, app commit/configuration, input/output hashes and independent verification result with personal data removed. A screenshot of the ready card proves display state; a signature checked by a separate verifier proves a different and stronger property. Keep private captures out of the public website.

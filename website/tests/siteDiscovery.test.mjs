@@ -16,7 +16,8 @@ const site = 'https://esemnbun.md';
 const locales = ['en', 'ro', 'ru'];
 const prefix = locale => locale === 'en' ? '' : `${locale}/`;
 const absolute = (locale, route = '') => new URL(`${prefix(locale)}${route}`, `${site}/`).href;
-const routes = ['', 'docs/moldsign/', 'docs/platforms/windows/', 'docs/platforms/macos/', 'docs/platforms/linux/', 'docs/mcp-moldsign/'];
+const routes = ['', 'docs/moldsign/', 'docs/platforms/windows/', 'docs/platforms/macos/', 'docs/platforms/linux/', 'docs/mcp-moldsign/', 'docs/integrations/mcp-agents/',
+  'docs/platforms/ios/', 'docs/platforms/ipad/', 'docs/platforms/android/', 'docs/platforms/android-tablet/'];
 const i18n = locale => ({currentLocale: locale, defaultLocale: 'en', locales,
   localeConfigs: Object.fromEntries(locales.map(item => [item, {url: site, baseUrl: `/${prefix(item)}`}]))});
 
@@ -91,12 +92,33 @@ test('the SEO verifier rejects a page without its canonical URL', async t => {
   assert.match(result.stderr, /ru\/docs\/mcp-moldsign\/: expected one canonical/);
 });
 
+test('the SEO verifier rejects obsolete standalone MCP discovery', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'esemnbun-seo-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  await buildSite(root);
+  const file = path.join(root, 'ro/discovery.json');
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  manifest.mcp.transport = 'stdio';
+  await writeFile(file, JSON.stringify(manifest));
+  const result = verifyInChild(root);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /stdio/);
+  assert.match(result.stderr, /streamable-http/);
+});
+
 test('discovery files describe every localized document and pass the SEO verifier', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'esemnbun-seo-'));
   t.after(() => rm(root, {recursive: true, force: true}));
   await buildSite(root);
   const manifest = JSON.parse(await readFile(path.join(root, 'ro/discovery.json'), 'utf8'));
   assert.equal(manifest.description, catalog.seoDescription.ro);
+  assert.deepEqual(manifest.mcp.tools, ['get_pdf_folder', 'verify_pdf', 'prepare_signing', 'prepare_signing_batch', 'get_job', 'cancel_job']);
+  assert.equal(manifest.mcp.setup, absolute('ro', 'docs/integrations/mcp-agents/'));
+  for (const locale of locales) {
+    const guide = await readFile(path.join(root, prefix(locale), 'markdown/integrations/mcp-agents.md'), 'utf8');
+    assert.doesNotMatch(guide, /<AgentConfigurator|<GuideScreenshot|^import |esemnbun-mcp|verify_document/m);
+    assert.ok(guide.includes('http://127.0.0.1:18481/mcp'));
+  }
   assert.deepEqual(manifest.documentation.map(doc => doc.id), discovery.documents);
   assert.equal(manifest.documentation[0].url, `${site}/ro/docs/moldsign/`);
   const platform = await readFile(path.join(root, 'markdown/platforms/windows.md'), 'utf8');
@@ -138,6 +160,8 @@ test('site configuration and sidebars expose every guide platform', async () => 
   assert.deepEqual(config.i18n.locales, ['en', 'ro', 'ru']);
   assert.deepEqual(config.plugins, ['./plugins/search-discovery.cjs']);
   assert.ok(config.themeConfig.navbar.items.some(item => item.to === '/downloads'));
+  const mcp = config.themeConfig.navbar.items.find(item => item.label === 'MCP');
+  assert.deepEqual(mcp.items.map(item => item.to), ['/docs/mcp-moldsign', '/docs/integrations/mcp-agents']);
   const {default: sidebars} = await import('../sidebars.js');
   const navigation = JSON.parse(await readFile(new URL('../src/data/guide-navigation.json', import.meta.url), 'utf8'));
   const platforms = JSON.stringify(sidebars.guide);

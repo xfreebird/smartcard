@@ -1,6 +1,6 @@
 """Contract tests for coverage import and publisher dependency evidence."""
 
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 import hashlib
 import io
 import json
@@ -130,7 +130,7 @@ class ReportToolsTests(unittest.TestCase):
         old_directory = Path.cwd()
         os.chdir(output)
         try:
-            image = SimpleNamespace(open=lambda _: SimpleNamespace(size=(1179, 2556)))
+            image = SimpleNamespace(open=lambda _: nullcontext(SimpleNamespace(size=(1179, 2556))))
             with patch.dict('sys.modules', {'PIL': SimpleNamespace(Image=image)}), \
                     patch('subprocess.check_output', side_effect=native_fixture), patch('subprocess.run'), \
                     patch('time.sleep'):

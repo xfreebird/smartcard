@@ -17,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -140,13 +142,14 @@ fun CardWallet(
     modifier: Modifier = Modifier,
     large: Boolean = false,
     selectionEnabled: Boolean = true,
+    selectedAction: (@Composable BoxWithConstraintsScope.() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
 ) {
     val cards = wallet.cards
     val maxCard = if (large) 480.dp else 420.dp
     if (cards.isEmpty()) {
         BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(min(maxWidth - 2 * Tokens.S6, maxCard))) { EmptyWalletCard(wallet.empty, onAllowUsb) }
+            Box(Modifier.width(min(maxWidth - 2 * Tokens.S4, maxCard)).padding(RING_PAD)) { EmptyWalletCard(wallet.empty, onAllowUsb) }
         }
         return
     }
@@ -157,7 +160,7 @@ fun CardWallet(
     val pager = rememberPagerState(initialPage = selectedIndex, pageCount = { cards.size })
     // A swipe commits the card only after settling, never midway through an interrupted gesture.
     LaunchedEffect(pager, cards.map { it.readerId }) {
-        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { page ->
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().drop(1).collect { page ->
             cards.getOrNull(page)?.let { if (it.readerId != currentSelectedId) onSelect(it.readerId) }
         }
     }
@@ -183,6 +186,7 @@ fun CardWallet(
                 onTap = { if (selectionEnabled) { if (i != selectedIndex) onSelect(card.readerId) else onOpen?.invoke() } },
                 onPick = { index -> if (selectionEnabled) cards.getOrNull(index)?.let { onSelect(it.readerId) } },
                 onToggle = {}, onReread = onReread,
+                action = selectedAction.takeIf { card.readerId == wallet.selectedId && card.hasIdentity && card.problem == null },
             )
         }
         }
@@ -225,12 +229,13 @@ private fun WalletCardItem(
     onPick: (Int) -> Unit,
     onToggle: () -> Unit,
     onReread: () -> Unit,
+    action: (@Composable BoxWithConstraintsScope.() -> Unit)?,
 ) {
     var contextMenu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val multi = cards.size > 1
     val ring by animateColorAsState(
-        if (expanded && selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        if (multi && expanded && selected) MaterialTheme.colorScheme.primary else Color.Transparent,
         tween(MOTION_MS),
         label = "ring",
     )
@@ -261,8 +266,8 @@ private fun WalletCardItem(
         IdCardFace(
             card = card,
             showReader = w >= 330.dp,
-            reserveDisclosure = false,
-            usedForSigning = expanded && selected,
+            reserveDisclosure = action != null,
+            usedForSigning = multi && expanded && selected,
             modifier = Modifier
                 .clearAndSetSemantics {
                     contentDescription = description
@@ -292,6 +297,7 @@ private fun WalletCardItem(
                 }
                 .combinedClickable(onClick = onTap, onLongClick = openMenu),
         )
+        action?.invoke(this)
         if (multi && selected && !expanded) {
             DisclosureButton(
                 expanded = expanded,

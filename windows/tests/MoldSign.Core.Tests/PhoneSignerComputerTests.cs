@@ -70,6 +70,13 @@ public sealed class PhoneSignerComputerTests : IDisposable
         public void Start() { Starts++; Running = true; }
         public void Stop() { Stops++; Running = false; }
         public void Ignore(string phone, TimeSpan duration) => Ignored.Enqueue((phone, duration));
+        public void ResetBackoff() => Ignored.Clear();
+        public bool Advertise(IPhoneSignerLink link, string phone)
+        {
+            if (!Running || Ignored.Any(entry => entry.Phone == phone)) return false;
+            Offer(link, phone);
+            return true;
+        }
         public void Offer(IPhoneSignerLink link, string phone) => Connected?.Invoke(link, phone);
         public void Report(PhoneSignerAvailability value) => AvailabilityChanged?.Invoke(value);
     }
@@ -77,11 +84,15 @@ public sealed class PhoneSignerComputerTests : IDisposable
     private sealed class MemoryStore : IPhoneSignerStore
     {
         private PhoneSignerIdentityKey? _identity;
-        public IReadOnlyList<PhoneSignerPeer> Peers { get; private set; } = [];
-        public bool Broken;
+        public IReadOnlyList<PhoneSignerPeer> Peers { get; set; } = [];
+        public bool Broken, RefusesWrites;
         public int Resets;
 
-        public void Save(IReadOnlyList<PhoneSignerPeer> peers) => Peers = [.. peers];
+        public void Save(IReadOnlyList<PhoneSignerPeer> peers)
+        {
+            if (!RefusesWrites) Peers = [.. peers];
+        }
+
         public PhoneSignerIdentityKey? Identity() => Broken ? null : _identity ??= new PhoneSignerIdentityKey();
         public void Reset() { Resets++; _identity = null; Peers = []; }
     }
@@ -343,6 +354,136 @@ public sealed class PhoneSignerComputerTests : IDisposable
         Assert.Empty(_central.Ignored);
     }
 
+    private const string Holder = "0000000000001";
+
+    /// <summary>A certificate naming a fictional holder, and the preview the phone saved for it.</summary>
+    private static (TestCard Card, byte[] Preview) PreviewCard()
+    {
+        var card = new TestCard($"CN=EXEMPLU ANA, OID.2.5.4.5={Holder}");
+        var document = IdentityFixtures.Parse(IdentityFixtures.Dg1(IdentityFixtures.Zone.Replace("UTO", "MDA")),
+            details: IdentityFixtures.Tlv(0x6B, IdentityFixtures.Tlv(0x5F10, IdentityFixtures.Utf8(Holder))));
+        return (card, document.SavedPreview(card.Certificate));
+    }
+
+    [Fact]
+    public async Task A_preview_is_asked_for_only_on_request_and_ends_with_the_connection()
+    {
+        await PairedEarlierAsync();
+        var identity = _store.Identity()!.PublicKey;
+        var (card, preview) = PreviewCard();
+        using var _ = card;
+        var computer = await CreateAsync();
+        await _ui.Run(() => computer.SetWanted(true));
+        Assert.Null(await _ui.Run(() => computer.Preview.Selected));   // a remembered card is not a live one
+
+        var (link, phoneLink) = MemoryLink.Pair();
+        var served = new TestPhoneSession(phoneLink, _phone, [identity], card.Certificate, supportsPreview: true);
+        var asked = 0;
+        served.OnMessage = async (message, phone) =>
+        {
+            var request = Assert.IsType<PhoneSignerMessage.PreviewRequest>(message);
+            asked++;
+            await phone.SendAsync(new PhoneSignerMessage.PreviewChunk(request.Id, request.CertificateSha256, 0, preview.Length, preview));
+        };
+        _central.Offer(link, "phone-1");
+        await Eventually(() => computer.Preview.Selected is not null, "a live card");
+        var selected = (await _ui.Run(() => computer.Preview.Selected))!;
+        Assert.True(selected.SupportsImport);
+        var session = await _ui.Run(() => computer.SessionFor(selected));
+        Assert.NotNull(session);
+        Assert.Equal(0, asked);
+        await await _ui.Run(() => computer.ImportPreviewAsync(selected));
+        Assert.Equal(1, asked);
+        Assert.Equal(Holder, await _ui.Run(() => computer.Preview.Document!.PersonalNumber));
+        Assert.Equal(MoldSign.Desktop.Identity.PhoneIdentityPreview.Origin.Phone, await _ui.Run(() => computer.Preview.Source));
+
+        // The same card announced again keeps it; another card ends it.
+        await served.SendAsync(new PhoneSignerMessage.Identity(card.Certificate, "Telefonul Anei", true));
+        await served.SendAsync(new PhoneSignerMessage.Identity(card.Certificate, "Renamed", true));
+        await Eventually(() => computer.Phone!.Name == "Renamed", "renamed");
+        Assert.NotNull(await _ui.Run(() => computer.Preview.Document));
+        Assert.Same(session, await _ui.Run(() => computer.SessionFor(selected)));
+        await served.SendAsync(new PhoneSignerMessage.Identity(_card.Certificate, "Renamed", true));
+        await Eventually(() => computer.Certificate?.CommonName == "POPESCU ION", "another card");
+        Assert.Null(await _ui.Run(() => computer.Preview.Document));
+        Assert.Null(await _ui.Run(() => computer.SessionFor(selected)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await await _ui.Run(() => computer.ImportPreviewAsync(selected)));
+        Assert.Equal(1, asked);
+
+        served.Drop();
+        await Eventually(() => computer.Connection == PhoneConnection.Searching, "disconnected");
+        Assert.Null(await _ui.Run(() => computer.Preview.Selected));
+        Assert.Null(await _ui.Run(() => computer.SessionFor(selected)));
+    }
+
+    [Fact]
+    public async Task Forgetting_a_card_does_not_match_a_damaged_peer_by_a_certificate_prefix()
+    {
+        await PairedEarlierAsync();
+        byte[] damaged = [.. _card.Certificate, 0];
+        _store.Peers = [.. _store.Peers, new PhoneSignerPeer(new PhoneSignerIdentityKey().PublicKey,
+            "B", DateTimeOffset.UnixEpoch, damaged)];
+        var computer = await CreateAsync();
+        var id = CertificateSummary.FromDer(_card.Certificate).Sha1;
+        Assert.True(await _ui.Run(() => computer.ForgetCard(id)));
+        Assert.Null(_store.Peers[0].Certificate);
+        Assert.Equal(damaged, _store.Peers[1].Certificate);
+    }
+
+    [Fact]
+    public async Task Forgetting_a_card_clears_every_cache_and_keeps_the_pairings()
+    {
+        await PairedEarlierAsync();
+        using var other = new TestCard("CN=ALTUL");
+        PhoneSignerPeer Peer(string name, byte[] certificate) =>
+            new(new PhoneSignerIdentityKey().PublicKey, name, DateTimeOffset.UnixEpoch, certificate);
+        _store.Peers = [.. _store.Peers, Peer("B", other.Certificate), Peer("C", _card.Certificate)];
+        var computer = await CreateAsync();
+        var id = (await _ui.Run(() => computer.Certificate))!.Sha1;
+        // A refused write is reported, and a retry still finds the stored copy.
+        _store.RefusesWrites = true;
+        Assert.False(await _ui.Run(() => computer.ForgetCard(id)));
+        Assert.Null(await _ui.Run(() => computer.Certificate));
+        Assert.Equal(_card.Certificate, _store.Peers[0].Certificate);
+        _store.RefusesWrites = false;
+        Assert.True(await _ui.Run(() => computer.ForgetCard(id.ToLowerInvariant())));
+        Assert.Equal([null, other.Certificate, null], _store.Peers.Select(peer => peer.Certificate));
+        Assert.Equal([null, other.Certificate, null], (await _ui.Run(() => computer.Phones)).Select(peer => peer.Certificate));
+        Assert.Equal(0, _store.Resets);
+        var restarted = await CreateAsync();
+        Assert.Null(await _ui.Run(() => restarted.Certificate));
+        Assert.True(await _ui.Run(() => restarted.ForgetCard(id)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_forgotten_live_card_signs_only_until_the_phone_leaves(bool leavePhone)
+    {
+        await PairedEarlierAsync();
+        var computer = await CreateAsync();
+        await _ui.Run(() => computer.SetWanted(true));
+        var (link, phoneLink) = MemoryLink.Pair();
+        var served = new TestPhoneSession(phoneLink, _phone, [_store.Identity()!.PublicKey], _card.Certificate);
+        _central.Offer(link, "phone-1");
+        await Eventually(() => computer.CanSign, "connected");
+        var id = (await _ui.Run(() => computer.Certificate))!.Sha1;
+        Assert.True(await _ui.Run(() => computer.ForgetCard(id)));
+        Assert.Null(_store.Peers[0].Certificate);
+        Assert.True(await _ui.Run(() => computer.CanSign));
+
+        // A repeated announcement on this link must not cache it again.
+        await served.SendAsync(new PhoneSignerMessage.Identity(_card.Certificate, "Renamed"));
+        await Eventually(() => computer.Phone!.Name == "Renamed", "announced again");
+        Assert.Null(_store.Peers[0].Certificate);
+        if (leavePhone) await _ui.Run(() => computer.SetWanted(false));
+        else served.Drop();
+        await Eventually(() => computer.Connection == (leavePhone ? PhoneConnection.Off : PhoneConnection.Searching), "disconnected");
+        Assert.Null(await _ui.Run(() => PhonePanelState.From(computer).Certificate));
+        Assert.False(await _ui.Run(() => computer.CanSign));
+        Assert.Single(_store.Peers);
+    }
+
     [Fact]
     public async Task Strangers_are_left_alone_and_broken_links_are_retried_more_slowly()
     {
@@ -369,6 +510,75 @@ public sealed class PhoneSignerComputerTests : IDisposable
             Assert.Equal(("flaky", TimeSpan.FromSeconds(expected)), _central.Ignored.Last());
         }
         Assert.Equal(PhoneConnection.Searching, await _ui.Run(() => computer.Connection));
+    }
+
+    private async Task CompleteFreshPairing(PhoneSignerComputer computer, string address)
+    {
+        var scanned = Scan((await _ui.Run(() => computer.Pairing))!.Url!);
+        var (link, phoneLink) = MemoryLink.Pair();
+        Assert.True(_central.Advertise(link, address));
+        var paired = await PhonePairsAsync(phoneLink, scanned, async () =>
+        {
+            await Eventually(() => computer.Pairing?.Stage == PhonePairingStage.Code, "the new pairing code");
+            return (await _ui.Run(() => computer.Pairing))!.Code;
+        }, null);
+        Assert.True(paired);
+        await Eventually(() => computer.Pairing?.Stage == PhonePairingStage.Connected, "the new pairing");
+        Assert.Empty(_central.Ignored);
+        await _ui.Run(computer.EndPairing);
+    }
+
+    [Fact]
+    public async Task Only_a_new_QR_offer_clears_the_reconnect_backoff()
+    {
+        await PairedEarlierAsync();
+        var computer = await CreateAsync();
+        await _ui.Run(() => computer.SetWanted(true));
+        var (link, phoneLink) = MemoryLink.Pair();
+        _ = new TestPhoneSession(phoneLink, new TestPhone(), [], null);
+        Assert.True(_central.Advertise(link, "reset-phone"));
+        await Eventually(() => !_central.Ignored.IsEmpty, "ordinary reconnect backoff");
+        Assert.Equal(("reset-phone", TimeSpan.FromMinutes(5)), Assert.Single(_central.Ignored));
+        await _ui.Run(() => { computer.SetWanted(false); computer.SetWanted(true); });
+        Assert.False(_central.Advertise(link, "reset-phone"));
+
+        await _ui.Run(computer.BeginPairing);
+        await CompleteFreshPairing(computer, "reset-phone");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_retired_handshake_cannot_suppress_the_new_QR_offer(bool oldOffer)
+    {
+        await PairedEarlierAsync();
+        var computer = await CreateAsync();
+        await _ui.Run(() =>
+        {
+            computer.SetWanted(true);
+            if (oldOffer) computer.BeginPairing();
+        });
+        var (link, phoneLink) = MemoryLink.Pair();
+        Assert.True(_central.Advertise(link, "busy"));
+        await phoneLink.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await _ui.Run(computer.BeginPairing);
+        Assert.False(link.IsOpen);
+        await CompleteFreshPairing(computer, "busy");
+    }
+
+    [Fact]
+    public async Task A_queued_offer_from_the_old_scan_cannot_consume_the_new_QR()
+    {
+        var computer = await CreateAsync();
+        var (stale, _) = MemoryLink.Pair();
+        await _ui.Run(() =>
+        {
+            computer.BeginPairing();
+            _central.Offer(stale, "queued");
+            computer.BeginPairing();
+        });
+        await Eventually(() => !stale.IsOpen, "stale offer discarded");
+        await CompleteFreshPairing(computer, "queued");
     }
 
     [Fact]

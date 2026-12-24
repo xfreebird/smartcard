@@ -19,6 +19,7 @@ Open the local URL printed by Docusaurus. The developer entry is `/docs/develope
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 npm run serve
 ```
 
@@ -29,6 +30,8 @@ npm run serve
 | Content | Location |
 | --- | --- |
 | Developer handbook | `website/docs/developers/` |
+| Desktop MCP guides | `website/docs/mcp-moldsign.md`, `website/docs/integrations/mcp-agents.md` and the Romanian and Russian translations |
+| MCP client selector | `website/src/components/AgentConfigurator.jsx` and the website text catalog |
 | User guides | `website/docs/platforms/` and localized copies under `website/i18n/` |
 | Sidebar structure | `website/sidebars.js` |
 | Navigation and site configuration | `website/docusaurus.config.js` |
@@ -66,7 +69,7 @@ Keep SVG titles/descriptions, meaningful Markdown alternative text, a full-size 
 
 Existing product references require real translations. The English developer handbook has a separate `englishDocuments` list. Its full text is exported in the English catalog, and every language's index links to the English developer entry. Localized HTML may show the English fallback; it is not advertised as a translated technical reference.
 
-Update the document list when adding a chapter. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
+Keep MCP examples consistent with `spec/mcp.md` and the desktop presets. Use fictional file names and never include a real token. Update the document list when adding a chapter. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
 
 ## Run the content verification batch
 
@@ -79,6 +82,7 @@ cd website
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 ```
 
 Review the rendered pages, sidebar, navigation, code-block copying, links and diagrams. Broken-link failure is enabled. The SEO check also compares the export catalog and plain-text bodies with their rendered pages. A successful build validates rendering/link structure, not the factual accuracy of a protocol claim.
@@ -96,7 +100,7 @@ GH_HOST=github.com gh run watch RUN_ID -R xfreebird/smartcard --exit-status
 
 The deployment job requires `ENABLE_PAGES_DEPLOYMENT=true` and uses the `github-pages` environment. It uploads `website/pages` as a Pages artifact and deploys through GitHub's Pages action. Domain configuration is separate; an ordinary documentation update does not require DNS changes. See [GitHub's publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for the hosting mechanism.
 
-On non-PR runs, the workflow reads the latest stable GitHub release and regenerates download metadata and update feeds. It checks release asset SHA-256 digests and stages the installers under the public `/release-downloads/` directory. The signed package feeds are staged at `/packages/`. Both directories are shared by the three website locales. The latest available installer is selected per package and architecture, so an omitted platform can keep its previously published version. It uses Node 22 and Python 3.12+. The public website must contain only deliberately selected public content even when the source repository is private; do not export the internal `docs/`, `re/` or reports directory wholesale.
+On non-PR runs, the workflow reads the latest stable GitHub release and regenerates download metadata and update feeds. The Downloads page links every file to its release file on GitHub (`https://github.com/xfreebird/smartcard/releases/download/v<version>/<name>`); the workflow downloads no installer and the site carries no copy of one. Only the release description is read: repository, tag, file name, address, size and SHA-256 digest are checked before a link is written. The signed package feeds are staged at `/packages/`, shared by the three website locales, because installed package managers read them there. The latest available installer is selected per package and architecture, so an omitted platform keeps its previously published version, after the release that holds it has confirmed the file. After the build, `npm run verify:downloads` checks the built pages in the three languages and refuses an installer copy in the output. It uses Node 22 and Python 3.12+. The public website must contain only deliberately selected public content even when the source repository is private; do not export the internal `docs/`, `re/` or reports directory wholesale.
 
 ## Refresh native screenshots
 
@@ -116,8 +120,10 @@ python3 website/scripts/generate-update-manifests.py \
 
 Review generated changes. Do not invent store availability or assume a store version equals a standalone version. Replacing an installer under the same URL changes its bytes/hash and may not trigger clients that compare only marketing versions.
 
+The generator asks GitHub about each earlier release whose file the page keeps (`gh api …/releases/tags/<tag>`), so run it with `gh` signed in. It stops when a kept file is gone from its release or its size or SHA-256 changed. Because the page links to GitHub, a release file that the page offers must not be deleted: check `website/src/data/release.json` before pruning the files of an old release.
+
 ## Confirm publication and recover
 
-Check the final **deployment** job, then open the live developer entry, both diagrams, the agent page, `llms.txt`, a developer Markdown export, downloads and affected `/updates/` feeds over HTTPS. Confirm content matches the intended revision. Repeat relevant checks under `/ro/` and `/ru/` for translated navigation and English handbook fallback. Fetch installer links without GitHub authentication and compare their hashes with the corresponding release assets.
+Check the final **deployment** job, then open the live developer entry, the architecture, NFC and release diagrams, the agent page, `llms.txt`, a developer Markdown export, downloads and affected `/updates/` feeds over HTTPS. Confirm content matches the intended revision. Repeat relevant checks under `/ro/` and `/ru/` for translated navigation and English handbook fallback. Fetch installer links without GitHub authentication, following the redirect from `github.com`, and compare their hashes with the `sha256` values in `website/src/data/release.json`.
 
 If a build fails, fix its reported source/link/generator error and rerun from the intended revision. If deployment is skipped, inspect the repository variable/event condition. If hosting is unavailable, distinguish a local successful build from a deployed page. To roll back content, revert the specific website change through the normal reviewed source workflow and deploy that revision; avoid resetting unrelated release metadata or app source.

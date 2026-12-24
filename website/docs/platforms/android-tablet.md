@@ -1,5 +1,6 @@
 ---
-title: "Android tablet guides"
+title: "eSemnBun for Android tablets"
+description: "Sign on your Android tablet using NFC or USB. Save your eID photo, choose a stamp, check signatures and sign on supported websites."
 sidebar_label: "Android tablet"
 hide_table_of_contents: true
 pagination_prev: null
@@ -9,7 +10,7 @@ pagination_next: "platforms/android-tablet/setup"
 import GuideDirectory from '@site/src/components/GuideDirectory';
 import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
-# Android tablet guides
+# eSemnBun for Android tablets
 
 Choose what you want to do. Each task has its own short illustrated guide.
 
@@ -18,7 +19,7 @@ Choose what you want to do. Each task has its own short illustrated guide.
 
 ## Before you begin
 
-Starting with eSemnBun 0.2.12, compatible iPhones and Android devices can sign with a compatible contactless card over NFC. A compatible USB reader remains available. Use an active Moldovan electronic identity card with a valid signing certificate and its signing PIN. Install or update through your device’s channel on [Downloads](/downloads).
+Choose NFC on a compatible device or connect a USB card reader. To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.
 
 Numbered circles point to the controls used in each journey. Tap an image to enlarge it.
 

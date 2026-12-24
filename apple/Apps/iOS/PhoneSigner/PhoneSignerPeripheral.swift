@@ -19,26 +19,27 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
     private let queue = DispatchQueue(label: "md.esemnbun.phone-signer.peripheral")
     private var manager: CBPeripheralManager?
     private var wanted = false
-    private var published = false
+    private var publication = PhoneAdvertisingCycle()
+    private var service: CBMutableService?
     private var toComputer: CBMutableCharacteristic?
     private var computers: [UUID: Computer] = [:]
     private var outgoing: [(computer: Computer, link: BluetoothRecordLink?, chunks: [Data], done: CheckedContinuation<Void, Error>)] = []
-    private let availabilityChanged: @Sendable (PhoneSignerBluetooth.Availability) -> Void
+    private let availabilityChanged: @Sendable (PhoneSignerBluetooth.Availability, Bool) -> Void
     private let accepted: @Sendable (BluetoothRecordLink) -> Void
 
     /// `accepted` receives each new conversation; nothing about the computer is trusted yet.
-    init(availabilityChanged: @escaping @Sendable (PhoneSignerBluetooth.Availability) -> Void,
+    init(availabilityChanged: @escaping @Sendable (PhoneSignerBluetooth.Availability, Bool) -> Void,
          accepted: @escaping @Sendable (BluetoothRecordLink) -> Void) {
         self.availabilityChanged = availabilityChanged
         self.accepted = accepted
     }
 
     /// Creating the manager is what makes iOS ask for Bluetooth access, so it happens on first use.
-    func start() {
+    func start(retryFailure: Bool = false) {
         queue.async { [self] in
             wanted = true
             if manager == nil { manager = CBPeripheralManager(delegate: self, queue: queue) }
-            publish()
+            publish(retryFailure: retryFailure)
         }
     }
 
@@ -53,7 +54,7 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
     /// Ends every conversation; computers reconnect and learn the phone's current card.
     func restart() {
         queue.async { [self] in
-            guard published else { return }
+            guard wanted else { return }
             withdraw()
             publish()
         }
@@ -61,8 +62,11 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
 
     // MARK: Service
 
-    private func publish() {
-        guard wanted, !published, let manager, manager.state == .poweredOn else { return }
+    private func publish(retryFailure: Bool = false) {
+        guard wanted, let manager, manager.state == .poweredOn else { return }
+        if publication.phase == .live && !manager.isAdvertising { withdraw() }
+        guard publication.begin(retryFailure: retryFailure) else { return }
+        availabilityChanged(.unknown, false)
         let toPhone = CBMutableCharacteristic(type: PhoneSignerBluetooth.toPhone, properties: [.write], value: nil,
                                               permissions: [.writeable])
         let toComputer = CBMutableCharacteristic(type: PhoneSignerBluetooth.toComputer, properties: [.notify], value: nil,
@@ -70,12 +74,20 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
         let service = CBMutableService(type: PhoneSignerBluetooth.service, primary: true)
         service.characteristics = [toPhone, toComputer]
         self.toComputer = toComputer
-        published = true
+        self.service = service
         manager.add(service)
+        // Neither a missing didAdd nor a missing advertising callback should leave the
+        // phone looking for the computer until the entire pairing request times out.
+        queue.asyncAfter(deadline: .now() + 5) { [weak self, weak service] in
+            guard let self, let service, self.wanted, self.service === service,
+                  self.publication.phase == .adding || self.publication.phase == .starting else { return }
+            self.publicationFailed()
+        }
     }
 
-    private func withdraw() {
-        published = false
+    private func withdraw(reset: Bool = true) {
+        if reset { publication = PhoneAdvertisingCycle() }
+        service = nil
         toComputer = nil
         if let manager, manager.state == .poweredOn {
             manager.stopAdvertising()
@@ -90,14 +102,37 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
     }
 
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-        availabilityChanged(PhoneSignerBluetooth.availability(peripheral.state))
-        if peripheral.state == .poweredOn { publish() } else { withdraw() }
+        if peripheral.state == .poweredOn {
+            publish()
+        } else {
+            withdraw()
+            availabilityChanged(PhoneSignerBluetooth.availability(peripheral.state), false)
+        }
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        guard published, error == nil else { published = false; return }
+        // A callback queued before leaving for Camera may belong to the previous service.
+        guard wanted, self.service === service, publication.phase == .adding else { return }
+        guard error == nil else { return publicationFailed() }
+        publication.serviceAdded()
         // No device name in the advertisement: the service alone is enough for a paired computer.
         peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [PhoneSignerBluetooth.service]])
+    }
+
+    func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
+        guard wanted, publication.phase == .starting, peripheral.state == .poweredOn else { return }
+        guard error == nil, peripheral.isAdvertising else { return publicationFailed() }
+        publication.advertised()
+        availabilityChanged(.ready, false)
+    }
+
+    private func publicationFailed() {
+        withdraw(reset: false)
+        guard let token = publication.failed() else { return availabilityChanged(.unknown, true) }
+        queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.wanted, self.publication.retry(token) else { return }
+            self.publish()
+        }
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral,
@@ -117,7 +152,7 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         guard let first = requests.first else { return }
-        guard requests.allSatisfy({ $0.characteristic.uuid == PhoneSignerBluetooth.toPhone }) else {
+        guard service != nil, requests.allSatisfy({ $0.characteristic.uuid == PhoneSignerBluetooth.toPhone }) else {
             return peripheral.respond(to: first, withResult: .requestNotSupported)
         }
         peripheral.respond(to: first, withResult: .success)
@@ -145,7 +180,7 @@ final class PhoneSignerPeripheral: NSObject, CBPeripheralManagerDelegate, @unche
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
                 guard let self else { return done.resume(throwing: PhoneSignerLinkFailure.closed) }
                 self.queue.async {
-                    guard let computer, self.published, self.computers[computer.central.identifier] === computer,
+                    guard let computer, self.service != nil, self.computers[computer.central.identifier] === computer,
                           let link = box.link, computer.link === link else {
                         return done.resume(throwing: PhoneSignerLinkFailure.closed)
                     }

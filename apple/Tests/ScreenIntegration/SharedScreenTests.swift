@@ -1,0 +1,264 @@
+import MoldSignKit
+import PDFKit
+import SwiftUI
+import XCTest
+
+/// Exercise the same view trees used by the Apple apps with a local, two-card wallet.
+final class SharedScreenTests: XCTestCase {
+    @MainActor private func wallet() throws -> AppModel {
+        let env = ProcessInfo.processInfo.environment
+        guard env["MSIGN_QA_NO_HARDWARE"] == "1", env["MSIGN_DEMO_CARDS"] == "2",
+              env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true else {
+            throw XCTSkip("Requires the isolated two-card screen test environment.")
+        }
+        guard AppPreferencesStore.defaults !== UserDefaults.standard else {
+            XCTFail("Refusing to run screen tests with the standard preferences store")
+            throw CancellationError()
+        }
+        #if os(macOS)
+        _ = NSApplication.shared
+        #endif
+        let model = AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+                             documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
+                             transportFactory: { _ in
+                                 XCTFail("A demo screen attempted to access a reader")
+                                 throw CardError.noReader
+                             })
+        guard model.demoMode else { throw XCTSkip("Requires a DEBUG demo build") }
+        model.start()
+        XCTAssertEqual(model.cards.count, 2)
+        #if os(iOS)
+        model.selectSigningMethod(.reader)
+        #else
+        model.selectSigningSource(.reader)
+        #endif
+        return model
+    }
+
+    /// Keep the view mounted across model changes and async PDF/artwork loading.
+    @MainActor private func host<Content: View>(
+        _ content: Content, model: AppModel, size: CGSize, exercise: () async throws -> Void = {}
+    ) async throws {
+        let root = content.environment(model).appPreferences()
+        let bounds = CGRect(origin: .zero, size: size)
+        #if os(macOS)
+        let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: root)
+        view.sizingOptions = []
+        window.contentView = view
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        @MainActor func layout() { view.layoutSubtreeIfNeeded() }
+        #else
+        let controller = UIHostingController(rootView: root)
+        let view = try XCTUnwrap(controller.view)
+        view.frame = bounds
+        controller.beginAppearanceTransition(true, animated: false)
+        controller.endAppearanceTransition()
+        defer {
+            controller.beginAppearanceTransition(false, animated: false)
+            controller.endAppearanceTransition()
+        }
+        @MainActor func layout() { view.layoutIfNeeded() }
+        #endif
+        layout()
+        try await exercise()
+        layout()
+        XCTAssertEqual(view.bounds.size, size)
+    }
+
+    @MainActor func testReaderChoiceAndDocumentExpiryOnCardFace() async throws {
+        let model = try wallet()
+        let first = try XCTUnwrap(model.cards.first)
+        let second = try XCTUnwrap(model.cards.last)
+        XCTAssertNotEqual(first.reader, second.reader)
+        XCTAssertEqual([first.certificate?.holder, second.certificate?.holder], ["Popescu Ion", "Rusu Ana"])
+        XCTAssertEqual(first.certificate?.issuerName, "DEMO ONLY")
+        XCTAssertNotEqual(first.certificate?.sha1Hex.suffix(8), second.certificate?.sha1Hex.suffix(8))
+        model.selectCard(first.reader)
+        #if os(macOS)
+        let screen = CardScreen(inSettings: true)
+        #else
+        let screen = NavigationStack { CardScreen() }
+        #endif
+        try await host(screen, model: model, size: CGSize(width: 560, height: 720)) {
+            XCTAssertEqual(model.selectedCard, first)
+            model.selectCard(second.reader)
+            await Task.yield()
+            XCTAssertEqual(model.selectedCard, second)
+            XCTAssertEqual(model.signingCertificate?.sha1Hex, second.certificate?.sha1Hex)
+            XCTAssertTrue(model.status.canSign)
+        }
+
+        let certificate = IdentityCardContent(card: second)
+        let document = IdentityCardContent(card: second, documentExpiry: "351213")
+        XCTAssertNotEqual(certificate.labels.validUntil, document.labels.validUntil)
+        XCTAssertEqual(document.validUntil, "13 12 2035")
+        XCTAssertTrue(document.accessibilityLabel.contains("13 12 2035"))
+        let width: CGFloat = 320
+        let face = IDCardFace(card: document, disclosureWidth: 72, inUse: true)
+        let image = try XCTUnwrap(ImageRenderer(content: face.frame(width: width)).cgImage)
+        XCTAssertEqual(CGFloat(image.width), width, accuracy: 1)
+        XCTAssertEqual(CGFloat(image.height), width / IDCardFace.ratio, accuracy: 1)
+        let wrapped = IDCardFace(card: document, busy: true, wrappingWidth: width)
+        let larger = try XCTUnwrap(ImageRenderer(content: wrapped.dynamicTypeSize(.accessibility1)).cgImage)
+        XCTAssertGreaterThanOrEqual(larger.height, image.height - 1)
+    }
+
+    @MainActor func testSettingsStampDefaultsStaySeparateFromWebsiteReason() async throws {
+        let model = try wallet()
+        let previous = (StampPreferences.reason, StampPreferences.emblem, StampPreferences.showsAppName)
+        defer {
+            StampPreferences.reason = previous.0
+            StampPreferences.emblem = previous.1
+            StampPreferences.showsAppName = previous.2
+        }
+        #if os(macOS)
+        let selection = SettingsSelection.shared
+        let original = selection.tab
+        defer { selection.tab = original }
+        selection.tab = .general
+        try await host(SettingsView(), model: model, size: CGSize(width: 560, height: 530)) {
+            selection.tab = .stamp
+            await Task.yield()
+        }
+        #else
+        try await host(NavigationStack { MobileSettingsView() }, model: model, size: CGSize(width: 375, height: 812))
+        #endif
+        try await host(Form { StampSettings() }, model: model, size: CGSize(width: 500, height: 620)) {
+            StampPreferences.remember(PDFStampPlacement(reason: .custom("Internal approval"), emblem: .none,
+                                                       showsAppName: false))
+            await Task.yield()
+            var local = PDFStampPlacement()
+            StampPreferences.apply(to: &local)
+            XCTAssertEqual(local.reason, .custom("Internal approval"))
+            let remote = StampPreferences.requestStamp
+            XCTAssertNil(remote.reason)
+            XCTAssertEqual(remote.emblem, PDFStampEmblem.none)
+            XCTAssertFalse(remote.showsAppName)
+        }
+    }
+
+    @MainActor private func pages(_ sizes: [CGSize]) throws -> Data {
+        let pdf = PDFDocument()
+        for size in sizes {
+            let page = PDFPage()
+            page.setBounds(CGRect(origin: .zero, size: size), for: .mediaBox)
+            pdf.insert(page, at: pdf.pageCount)
+        }
+        return try XCTUnwrap(pdf.dataRepresentation())
+    }
+
+    @MainActor func testDemoVerificationReplacesInputAndNeverRecordsAVerdict() async throws {
+        let model = try wallet()
+        let external = FileManager.default.temporaryDirectory.appendingPathComponent("private.pdf")
+        await model.verify(external)
+        XCTAssertEqual(model.verifyFile?.lastPathComponent, "contract.pdf")
+        XCTAssertEqual(model.verifiedDocuments.count, 1)
+        XCTAssertTrue(try XCTUnwrap(model.verifyReports).isEmpty)
+        XCTAssertEqual(model.activity.first?.title, "contract.pdf")
+        XCTAssertEqual(model.activity.first?.subtitle, L10n.text(.demo_verify_success))
+        XCTAssertNil(model.activity.first?.fileURL)
+        XCTAssertTrue(model.savedDocuments.isEmpty)
+        model.clearVerification()
+        XCTAssertTrue(model.verifiedDocuments.isEmpty)
+        XCTAssertNil(model.verifyFile)
+    }
+
+    @MainActor func testSignQueueAndMixedOrientationStampEditor() async throws {
+        let model = try wallet()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mixed = folder.appendingPathComponent("Mixed.pdf")
+        let single = folder.appendingPathComponent("Single.pdf")
+        let portrait = CGSize(width: 600, height: 840)
+        let data = try pages([portrait, CGSize(width: 840, height: 600)])
+        try data.write(to: mixed)
+        try pages([portrait]).write(to: single)
+        let sizes = try XCTUnwrap(PDFStampDocument.pageSizes(data))
+        XCTAssertEqual(sizes.count, 2)
+        let holder = try XCTUnwrap(model.certificate?.holder)
+        #if os(macOS)
+        let compact = CGSize(width: 820, height: 620)
+        #else
+        let compact = CGSize(width: 375, height: 812)
+        #endif
+        try await host(SignScreen(), model: model, size: compact) {
+            XCTAssertTrue(model.signItems.isEmpty)
+            model.addFiles([mixed, single])
+            XCTAssertTrue(model.signItems.isEmpty)
+            XCTAssertEqual(model.lastError?.message, L10n.text(.demo_fixture_only))
+            model.addDemoInputs()
+            await Task.yield()
+            model.addDemoInputs()
+            XCTAssertEqual(model.signItems.map { $0.url.lastPathComponent }, ["contract.pdf", "note.txt"])
+            // Only the test harness can inject these synthetic, mixed-layout PDFs into the editor.
+            model.signItems = [mixed, single].map(SignItem.init)
+            XCTAssertEqual(model.signItems.map(\.url), [mixed, single])
+        }
+        var editing = StampEditing(PDFStampPlacement(page: 1, otherPages: [0]))
+        editing.placement.preservesArtworkAspectRatio = true
+        editing.setSamePlace(false, pageInView: 1)
+        let moved = editing.place(on: 1).moved(toX: 0.35, y: 0.85)
+        editing.set(moved, on: 1)
+        XCTAssertNotEqual(editing.place(on: 0), moved)
+        let stamp = editing.saved(listed: [0, 1]).bound(to: data)
+        let bitmap = try XCTUnwrap(StampPreview.bitmap(stamp, holder: holder)?.image)
+        for (index, size) in sizes.enumerated() {
+            let box = stamp.place(on: index, displayedSize: size)
+            XCTAssertEqual(box.width * size.width / (box.height * size.height),
+                           Double(bitmap.width) / Double(bitmap.height), accuracy: 0.001)
+            XCTAssertLessThanOrEqual(box.y + box.height, 1.000001)
+        }
+        let editor = PDFStampEditor(url: mixed, initial: stamp, holder: holder,
+                                   save: { _ in XCTFail("Opening the editor must not apply a stamp") },
+                                   onBatch: { _ in XCTFail("No batch action was requested") })
+        try await host(editor, model: model, size: compact) {
+            await Task.yield()
+            XCTAssertTrue(model.signItems.allSatisfy { $0.stamp == nil })
+        }
+        let source = try XCTUnwrap(model.signItems.first)
+        model.signItems.stampEveryPDF(stamp, placedOn: source.id)
+        try await host(SignScreen(), model: model, size: CGSize(width: 1024, height: 720)) {
+            XCTAssertEqual(model.signItems.first?.stamp, stamp)
+            let other = try XCTUnwrap(model.signItems.last?.stamp)
+            XCTAssertNil(other.documentSHA256)
+            XCTAssertEqual(other.stampedPages(pageCount: 1), [0])
+            model.remove(source)
+            await Task.yield()
+            XCTAssertEqual(model.signItems.map(\.url), [single])
+        }
+        XCTAssertEqual(try Data(contentsOf: mixed), data)
+    }
+
+    #if os(macOS)
+    @MainActor func testReviewRequiresRenderedArtworkAndPreservesSuggestedPages() async throws {
+        let model = try wallet()
+        let data = try pages([CGSize(width: 600, height: 840), CGSize(width: 840, height: 600)])
+        let suggestion = PDFStampPlacement(page: 1, otherPages: [0], emblem: .none)
+        var approved: PDFStampPlacement?
+        var readiness: [Bool] = []
+        let editor = PDFStampEditor(reviewData: data, filename: "Review.pdf", initial: suggestion,
+                                    holder: try XCTUnwrap(model.certificate?.holder)) { ready, stamp in
+            readiness.append(ready)
+            if ready { approved = stamp } else { XCTAssertNil(stamp) }
+        }
+        try await host(editor, model: model, size: CGSize(width: 900, height: 680)) {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while approved == nil, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            XCTAssertEqual(readiness.first, false)
+            let result = try XCTUnwrap(approved)
+            XCTAssertEqual(result.stampedPages(pageCount: 2), [1, 0])
+            XCTAssertEqual(result.documentSHA256, suggestion.bound(to: data).documentSHA256)
+            XCTAssertEqual(result.emblem, PDFStampEmblem.none)
+            XCTAssertTrue(result.preservesArtworkAspectRatio)
+        }
+    }
+    #endif
+}

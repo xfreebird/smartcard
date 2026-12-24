@@ -3,7 +3,7 @@ title: "Get started — Android phone"
 sidebar_label: "Get started"
 description: "Install the app and set up NFC or a USB card reader."
 pagination_prev: "platforms/android"
-pagination_next: "platforms/android/signing"
+pagination_next: "platforms/android/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -14,22 +14,22 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 Install the app and set up NFC or a USB card reader.
 
-## Connect the reader and card
+## Use NFC or a USB reader
 
-Use an active Moldovan electronic identity card with a valid signing certificate and its signing PIN.
+Install [eSemnBun](/downloads/) and open **Sign**. You can choose how to sign before selecting a document.
 
-### Sign over NFC
+In **Sign**, choose **NFC** to sign with a contactless card. Choose the document first. Review the files and confirm the PIN, then hold the card still against the device when prompted. One scan covers the batch. **Read card** opens the optional photo and details workflow.
 
-Starting with eSemnBun 0.2.12, compatible iPhones and Android devices can sign with a compatible contactless card over NFC. A compatible USB reader remains available. Choose **With your phone · NFC** in **Sign** and add your document. Tap **Continue**, review the request and confirm your signing PIN. Hold the card near the device’s NFC antenna until the app reports completion. Android devices need NFC enabled.
-
-<GuideScreenshot src="/img/guide/android-phone/en/nfc-sign.png" alt="The Sign screen with NFC selected" steps={[{"text": "The Sign screen with NFC selected", "x": 29, "y": 53}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/nfc-sign.png" alt="Signing over NFC" caption="Signing over NFC" steps={[{"text": "Choose a document to start signing.", "x": 48, "y": 84}]} />
 
 ### Sign with a USB card reader
 
 For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
 
-<GuideScreenshot src="/img/guide/android-phone/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "The Sign screen with a USB card reader selected", "x": 29, "y": 53}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "Check the cardholder and use View to open saved details.", "x": 78, "y": 32}]} />
 
 ## Inspect or refresh the card
 
-Open **Settings → Cards and readers** to inspect a connected card. On the Sign screen, the top-right information button opens card details. Use **Settings → Saved cards and PINs** to manage stored PINs. The same remembered card and PIN are used for NFC and USB.
+Select a card in [**Settings → Signing → Saved cards**](../android/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+
+<GuideScreenshot src="/img/guide/android-phone/en/card.png" alt="Signing certificate" caption="Signing certificate" steps={[{"text": "Check the certificate expiry.", "x": 16, "y": 80}]} />

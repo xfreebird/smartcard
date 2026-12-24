@@ -7,9 +7,9 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Linux — ghid desktop ilustrat
 
-Urmează capturile numerotate pentru eSemnBun 0.2.13 pe Linux. Atinge imaginea pentru mărire și alege Mărime originală pentru detalii.
+Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.
 
-Instalează pachetul desktop pentru distribuția și arhitectura ta din [Descărcări](/downloads/), apoi deschide eSemnBun din meniul de aplicații. Pachetele desktop DEB/RPM/Flatpak deschid aplicația grafică; depozitele și arhivele CLI instalează instrumentele de terminal. Consultă [ghidul CLI Linux](./linux-cli.md) pentru terminal și MCP. Ubuntu 24.04/Fedora sunt platforme desktop acceptate; verifică cerințele pachetului. Ai nevoie de un act electronic acceptat și activ, PIN-ul corect pentru semnare, un cititor USB compatibil și adaptorul necesar. NFC nu este disponibil. Cheia privată rămâne pe card.
+Instalează pachetul desktop pentru distribuția și arhitectura ta din [Descărcări](/downloads/), apoi deschide eSemnBun din meniul de aplicații. Pachetele desktop DEB/RPM/Flatpak deschid aplicația grafică; depozitele și arhivele CLI instalează instrumentele de terminal. Consultă [ghidul CLI Linux](./linux-cli.md) pentru comenzile din terminal. Ubuntu 24.04/Fedora sunt platforme desktop acceptate; verifică cerințele pachetului. Folosește un cititor USB compatibil sau un [telefon asociat](./linux/signing.md) cu NFC. Cheia privată rămâne pe card.
 
 Sistemul necesită PC/SC și un driver CCID. Ubuntu: `sudo apt install pcscd libccid`. Fedora: `sudo dnf install pcsc-lite pcsc-lite-ccid`. Activează socketul cu `sudo systemctl enable --now pcscd.socket`. Rulează aplicația în sesiunea grafică; politica de acces prin SSH poate fi diferită.
 
@@ -17,145 +17,163 @@ Sistemul necesită PC/SC și un driver CCID. Ubuntu: `sudo apt install pcscd lib
 
 Conectează cititorul direct sau prin adaptorul USB potrivit. Detectarea cititorului și citirea certificatului nu cer PIN. O eroare a serviciului PC/SC diferă de un cititor deconectat.
 
-<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cititorul" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 3}, {"text": "Conectează cititorul USB și citește mesajul.", "x": 50, "y": 23}]} />
+<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cititorul" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 4}, {"text": "Conectează cititorul USB și citește mesajul.", "x": 50, "y": 27}]} />
 
 ## 2. Introdu cardul
 
 Introdu actul electronic și așteaptă citirea certificatului. Verifică titularul și expirarea înainte de semnare. Nu reconecta repetat în timpul unei operații.
 
-<GuideScreenshot src="/img/guide/linux/ro/empty.png" alt="Introdu cardul" steps={[{"text": "Introdu cardul și așteaptă titularul și expirarea.", "x": 50, "y": 26}]} />
+<GuideScreenshot src="/img/guide/linux/ro/empty.png" alt="Introdu cardul" steps={[{"text": "Introdu cardul și așteaptă titularul și expirarea.", "x": 50, "y": 27}]} />
 
 ## 3. Alege identitatea corectă
 
-Dacă sunt mai multe carduri, selectează identitatea dorită în carusel. Ilustrația folosește datele certificatului și un avatar neutru, nu fotografia din act. Folosește reîmprospătarea pentru recitire când este necesar.
+Dacă ai conectat mai multe carduri, alege titularul corect din carusel. Verifică valabilitatea certificatului de semnare. Fotografia apare după ce o citești sau o deblochezi. Poți semna și fără fotografie.
 
-<GuideScreenshot src="/img/guide/linux/ro/cards-current.png" alt="Deschide Preferințe din meniul aplicației, apoi Carduri și cititoare." steps={[{"text": "Deschide Preferințe din meniul aplicației, apoi Carduri și cititoare.", "x": 50, "y": 27}, {"text": "Alege cardul dorit din carusel.", "x": 50, "y": 43}, {"text": "Derulează pentru a vedea certificatul și cititorul conectat.", "x": 47, "y": 76}]} />
+<GuideScreenshot src="/img/guide/linux/ro/cards-current.png" alt="Deschide Preferințe din meniul aplicației, apoi Carduri și cititoare." steps={[{"text": "Alege Cititor de carduri pentru a folosi cardul conectat.", "x": 50, "y": 18}, {"text": "Alege cardul dorit din carusel.", "x": 50, "y": 34}, {"text": "Derulează pentru a vedea certificatul și cititorul conectat.", "x": 47, "y": 74}]} />
 
 ## 4. Adaugă documentele lotului
 
 Alege sau trage toate documentele în Semnează. Poți selecta mai multe fișiere. Verifică numele și elimină intrările nedorite înainte de autorizare. Tragerea depinde de managerul de fișiere; selectorul rămâne disponibil.
 
-<GuideScreenshot src="/img/guide/linux/ro/sign.png" alt="Adaugă documentele lotului" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 3}, {"text": "Alege fișierele sau trage-le în zona punctată.", "x": 50, "y": 76}, {"text": "Elimină un fișier nedorit din meniul rândului.", "x": 73, "y": 49}, {"text": "Alege Semnează după verificarea întregului lot.", "x": 91, "y": 95}]} />
+<GuideScreenshot src="/img/guide/linux/ro/sign.png" alt="Adaugă documentele lotului" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 4}, {"text": "Alege fișierele sau trage-le în zona punctată.", "x": 50, "y": 68}, {"text": "Elimină un fișier nedorit din meniul rândului.", "x": 73, "y": 44}, {"text": "Alege Semnează după verificarea întregului lot.", "x": 91, "y": 96}]} />
 
 ## 5. Alege formatul semnăturii
 
 Semnătura PDF este PAdES-T și rămâne în PDF. Semnătura XML este XAdES-BES; XML cu marcă temporală este XAdES-T; XML cu date de validare este XAdES-C. Formatele cu marcă temporală/date de stare necesită serviciile de rețea corespunzătoare. Păstrează XML-ul detașat cu originalul nemodificat.
 
-<GuideScreenshot src="/img/guide/linux/ro/format.png" alt="Alege formatul semnăturii" steps={[{"text": "Deschide meniul cu trei puncte.", "x": 70, "y": 49}, {"text": "Alege formatul cerut de destinatar.", "x": 70, "y": 66}, {"text": "Elimină un fișier nedorit din același meniu.", "x": 73, "y": 87}]} />
+<GuideScreenshot src="/img/guide/linux/ro/format.png" alt="Alege formatul semnăturii" steps={[{"text": "Deschide meniul cu trei puncte.", "x": 70, "y": 44}, {"text": "Alege formatul cerut de destinatar.", "x": 70, "y": 60}, {"text": "Elimină un fișier nedorit din același meniu.", "x": 73, "y": 76}]} />
 
 ## 6. Plasează o ștampilă PDF opțională
 
 Deschide meniul fișierului și alege Adaugă ștampilă. Ștampila vizibilă este opțională și nu înlocuiește semnătura criptografică. Nu acoperi conținutul important. PDF-ul exemplu este marcat explicit ca nesemnat.
 
-<GuideScreenshot src="/img/guide/linux/ro/stamp.png" alt="Plasează o ștampilă PDF opțională" steps={[{"text": "Activează ștampila și alege paginile.", "x": 79, "y": 23}, {"text": "Trage/redimensionează ștampila în previzualizare.", "x": 22, "y": 53}, {"text": "Aplică plasarea sau anulează modificarea.", "x": 80, "y": 83}]} />
+<GuideScreenshot src="/img/guide/linux/ro/stamp.png" alt="Plasează o ștampilă PDF opțională" steps={[{"text": "Activează ștampila și alege paginile.", "x": 79, "y": 19}, {"text": "Trage/redimensionează ștampila în previzualizare.", "x": 22, "y": 44}, {"text": "Aplică plasarea sau anulează modificarea.", "x": 80, "y": 85}]} />
+
+### Pagini de dimensiuni diferite
+
+Alege o pagină, toate paginile sau un interval. Dacă PDF-ul conține pagini verticale și orizontale, verifică fiecare pagină selectată în previzualizare. Mută ștampila de pe text și redimensioneaz-o din colț. Imaginea își păstrează proporțiile. [Alege o imagine proprie](./linux/preferences.md) în setări. Ștampila vizibilă singură nu dovedește cine a semnat.
+
+Ca să muți ștampila pe o singură pagină din cele selectate, dezactivează **Același loc pe fiecare pagină**. Deschide pagina și mută ștampila. Lasă opțiunea activată dacă vrei să muți toate ștampilele împreună.
 
 ## 7. Verifică și autorizează lotul
 
 Folosește PIN-ul de semnare al cardului selectat, nu parola Linux. Verifică titularul și întregul lot. Un lot nou cere altă aprobare. Oprește-te după un PIN incorect și confirmă-l; încercările repetate pot bloca cardul. Dialogul de exemplu nu accesează seiful real și dezactivează memorarea.
 
-<GuideScreenshot src="/img/guide/linux/ro/pin.png" alt="Verifică și autorizează lotul" steps={[{"text": "Verifică titularul și numele documentelor.", "x": 50, "y": 36}, {"text": "Introdu PIN-ul în câmpul protejat.", "x": 50, "y": 48}, {"text": "Alege Semnează; anulează o cerere neașteptată.", "x": 59, "y": 64}]} />
+<GuideScreenshot src="/img/guide/linux/ro/pin.png" alt="Verifică și autorizează lotul" steps={[{"text": "Verifică titularul și numele documentelor.", "x": 50, "y": 38}, {"text": "Introdu PIN-ul în câmpul protejat.", "x": 50, "y": 53}, {"text": "Alege Semnează; anulează o cerere neașteptată.", "x": 59, "y": 64}]} />
 
 ## 8. Așteaptă semnarea și marca temporală
 
 Lasă cititorul conectat până la rezultat. Marca temporală necesită rețea. Eroarea de rețea diferă de PIN incorect; citește mesajul înaintea altei cereri deliberate.
 
-<GuideScreenshot src="/img/guide/linux/ro/progress.png" alt="Așteaptă semnarea și marca temporală" steps={[{"text": "Așteaptă etapele curente și rezultatul final.", "x": 50, "y": 90}]} />
+<GuideScreenshot src="/img/guide/linux/ro/progress.png" alt="Așteaptă semnarea și marca temporală" steps={[{"text": "Așteaptă etapele curente și rezultatul final.", "x": 50, "y": 75}]} />
 
 ## 9. Găsește fișierul rezultat
 
 Aplicația creează un rezultat separat, păstrând intrarea. Folosește rândul finalizat pentru deschidere/localizare. Păstrează originalul cu XML-ul detașat.
 
-<GuideScreenshot src="/img/guide/linux/ro/success.png" alt="Găsește fișierul rezultat" steps={[{"text": "Deschide fișierul direct din rândul său.", "x": 72, "y": 52}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 80, "y": 52}]} />
+<GuideScreenshot src="/img/guide/linux/ro/success.png" alt="Găsește fișierul rezultat" steps={[{"text": "Deschide fișierul direct din rândul său.", "x": 72, "y": 40}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 80, "y": 40}]} />
 
 ## 10. Rezolvă eroarea unui document
 
 Un lot poate conține rezultate și erori. Păstrează rezultatele finalizate, citește eroarea și corectează cauza înaintea unei noi cereri. PIN-ul nu este reîncercat automat, iar un fișier defect nu este reparat automat.
 
-<GuideScreenshot src="/img/guide/linux/ro/failure.png" alt="Rezolvă eroarea unui document" steps={[{"text": "Citește eroarea fișierului înaintea altei cereri.", "x": 36, "y": 50}]} />
+<GuideScreenshot src="/img/guide/linux/ro/failure.png" alt="Rezolvă eroarea unui document" steps={[{"text": "Citește eroarea fișierului înaintea altei cereri.", "x": 36, "y": 48}]} />
 
 ## 11. Verifică un PDF
 
 Verificarea nu cere card sau PIN. Deschide Verifică și alege/trage PDF-ul sau XML-ul semnat. Sunt acceptate selecții multiple. Citește fiecare semnătură; numele și ștampila nu sunt dovezi. Verificarea offline nu stabilește revocarea curentă a certificatului.
 
-<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un PDF" steps={[{"text": "Deschide Verifică și alege fișierul semnat.", "x": 50, "y": 4}, {"text": "Citește verdictul și numărul semnăturilor.", "x": 50, "y": 28}, {"text": "Inspectează autorul, integritatea și încrederea.", "x": 27, "y": 47}]} />
+<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un PDF" steps={[{"text": "Deschide Verifică și alege fișierul semnat.", "x": 50, "y": 3}, {"text": "Citește verdictul și numărul semnăturilor.", "x": 50, "y": 24}, {"text": "Inspectează autorul, integritatea și încrederea.", "x": 27, "y": 68}]} />
 
 ## 12. Inspectează certificatul și detaliile tehnice
 
 Derulează rezultatul și extinde Detalii certificat și Detalii tehnice. Integritatea, semnătura criptografică, încrederea și marca temporală sunt verificări distincte. Datele organizației emitente nu sunt identificatorul personal al semnatarului.
 
-<GuideScreenshot src="/img/guide/linux/ro/certificate.png" alt="Inspectează certificatul și detaliile tehnice" steps={[{"text": "Extinde detaliile tehnice pentru a vedea formatul și identificatorul semnăturii.", "x": 29, "y": 61}, {"text": "Consultă câmpurile semnăturii. Selectează din nou titlul pentru a restrânge detaliile.", "x": 29, "y": 76}]} />
+<GuideScreenshot src="/img/guide/linux/ro/certificate.png" alt="Inspectează certificatul și detaliile tehnice" steps={[{"text": "Deschide detaliile certificatului și verifică emitentul și valabilitatea.", "x": 29, "y": 37}, {"text": "Consultă câmpurile semnăturii. Selectează din nou titlul pentru a restrânge detaliile.", "x": 29, "y": 55}]} />
 
 ## 13. Recunoaște un document modificat
 
 Un rezultat invalid poate însemna că documentul nu mai corespunde conținutului semnat. Cere expeditorului copia intactă și verific-o. Redenumirea sau o ștampilă nouă nu repară semnătura.
 
-<GuideScreenshot src="/img/guide/linux/ro/invalid.png" alt="Recunoaște un document modificat" steps={[{"text": "Citește verdictul invalid.", "x": 49, "y": 25}, {"text": "Inspectează verificarea nereușită.", "x": 47, "y": 70}]} />
+<GuideScreenshot src="/img/guide/linux/ro/invalid.png" alt="Recunoaște un document modificat" steps={[{"text": "Citește verdictul invalid.", "x": 49, "y": 22}, {"text": "Inspectează verificarea nereușită.", "x": 47, "y": 63}]} />
 
 ## 14. Deosebește încrederea neconfirmată
 
 Un lanț necunoscut/neconfirmat diferă de modificarea dovedită. Verifică separat integritatea și semnătura și aplică politica destinatarului pentru certificate.
 
-<GuideScreenshot src="/img/guide/linux/ro/untrusted.png" alt="Deosebește încrederea neconfirmată" steps={[{"text": "Citește verdictul neconfirmat.", "x": 48, "y": 25}, {"text": "Inspectează separat lanțul de încredere.", "x": 70, "y": 86}]} />
+<GuideScreenshot src="/img/guide/linux/ro/untrusted.png" alt="Deosebește încrederea neconfirmată" steps={[{"text": "Citește verdictul neconfirmat.", "x": 48, "y": 22}, {"text": "Inspectează separat lanțul de încredere.", "x": 70, "y": 75}]} />
 
 ## 15. Recunoaște un fișier nesemnat
 
 Lipsa unei semnături recunoscute înseamnă că acest fișier nu are o semnătură verificabilă de aplicație. O imagine scanată sau o ștampilă nu o înlocuiește. Cere rezultatul electronic semnat.
 
-<GuideScreenshot src="/img/guide/linux/ro/unsigned.png" alt="Recunoaște un fișier nesemnat" steps={[{"text": "Citește lipsa semnăturii înainte de a trimite fișierul ca semnat.", "x": 49, "y": 25}]} />
+<GuideScreenshot src="/img/guide/linux/ro/unsigned.png" alt="Recunoaște un fișier nesemnat" steps={[{"text": "Citește lipsa semnăturii înainte de a trimite fișierul ca semnat.", "x": 49, "y": 22}]} />
 
 ## 16. Verifică XML detașat cu originalul
 
 Pentru XAdES detașat, pune originalul exact și nemodificat lângă XML, cu numele referit de semnătură, apoi alege XML-ul din nou în Verifică. Această versiune Linux nu are selector integrat pentru originale: relația este rezolvată din dosarul XML-ului. Lipsa originalului împiedică o concluzie completă asupra integrității.
 
-<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică XML detașat cu originalul" steps={[{"text": "Păstrează XML-ul și originalul împreună, apoi verifică XML-ul din nou.", "x": 50, "y": 4}]} />
+<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică XML detașat cu originalul" steps={[{"text": "Păstrează XML-ul și originalul împreună, apoi verifică XML-ul din nou.", "x": 50, "y": 3}]} />
 
 ## 17. Găsește documentele semnate
 
-Documente salvate conține rezultate semnate, criptate și decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Un fișier criptat oferă decriptarea; conținutul criptat nu este trimis la verificarea semnăturii. Fișierele decriptate își păstrează tipul rezultatului și pot fi deschise sau exportate.
+În **Documente semnate** găsești și fișiere criptate sau decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Un fișier criptat oferă decriptarea; conținutul criptat nu este trimis la verificarea semnăturii. Fișierele decriptate își păstrează tipul rezultatului și pot fi deschise sau exportate.
 
 Documente conține colecția rezultatelor semnate și un Istoric separat al operațiilor. Intrările trimit la fișiere și nu înlocuiesc o copie de rezervă. Un fișier mutat trebuie selectat din nou la noua locație.
 
-<GuideScreenshot src="/img/guide/linux/ro/documents.png" alt="Găsește documentele semnate" steps={[{"text": "Selectează numele fișierului pentru a-i examina semnăturile.", "x": 28, "y": 30}, {"text": "Deschide fișierul direct din rândul său.", "x": 67, "y": 30}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 76, "y": 30}]} />
+<GuideScreenshot src="/img/guide/linux/ro/documents.png" alt="Găsește documentele semnate" steps={[{"text": "Selectează numele fișierului pentru a-i examina semnăturile.", "x": 28, "y": 23}, {"text": "Deschide fișierul direct din rândul său.", "x": 67, "y": 23}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 76, "y": 23}]} />
 
 ## 18. Deschide detaliile semnării
 
 Selectează numele unui fișier salvat pentru a-i verifica conținutul actual în fereastra de detalii. Exemplul folosește un semnatar fictiv și un certificat autosemnat, astfel că lanțul de încredere nu este confirmat. Poți deschide documentul sau dosarul său din partea de jos a ferestrei.
 
-<GuideScreenshot src="/img/guide/linux/ro/details.png" alt="Deschide detaliile semnării" steps={[{"text": "Citește rezultatul verificării și verifică semnatarul.", "x": 37, "y": 34}, {"text": "Deschide documentul sau afișează-l în dosarul său.", "x": 65, "y": 79}]} />
+<GuideScreenshot src="/img/guide/linux/ro/details.png" alt="Deschide detaliile semnării" steps={[{"text": "Citește rezultatul verificării și verifică semnatarul.", "x": 37, "y": 36}, {"text": "Deschide documentul sau afișează-l în dosarul său.", "x": 65, "y": 72}]} />
 
 ## 19. Golește istoricul păstrând documentele
 
 Treci la Istoric, alege Golește lista și citește confirmarea. Eliminarea istoricului nu șterge fișierele sau colecția separată de documente semnate. Revino apoi la colecție.
 
-<GuideScreenshot src="/img/guide/linux/ro/history.png" alt="Golește istoricul păstrând documentele" steps={[{"text": "Citește Istoric; Documente salvate revine la colecție.", "x": 14, "y": 11}, {"text": "Golește lista și confirmă eliminarea doar a istoricului.", "x": 73, "y": 20}]} />
+<GuideScreenshot src="/img/guide/linux/ro/history.png" alt="Golește istoricul păstrând documentele" steps={[{"text": "Alege Istoric pentru a vedea operațiunile recente.", "x": 14, "y": 10}, {"text": "Golește lista și confirmă eliminarea doar a istoricului.", "x": 73, "y": 18}]} />
 
-<GuideScreenshot src="/img/guide/linux/ro/history-confirm.png" alt="Golește istoricul păstrând documentele" start={3} steps={[{"x": 57, "y": 57, "text": "Citește confirmarea pentru istoric, apoi alege Golește lista sau Anulează. Documentele semnate rămân disponibile."}]} />
+<GuideScreenshot src="/img/guide/linux/ro/history-confirm.png" alt="Golește istoricul păstrând documentele" start={3} steps={[{"x": 57, "y": 55, "text": "Citește confirmarea pentru istoric, apoi alege Golește lista sau Anulează. Documentele semnate rămân disponibile."}]} />
 
 ## 20. Alege limba și aspectul
 
-Deschide Preferințe din meniul aplicației. Modul demonstrativ este sus. Consultă cardurile în Carduri și cititoare și gestionează copiile PIN în PIN-uri salvate.
+Alege un card în [**Preferințe → Semnare → Carduri salvate**](./linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
 
-Deschide meniul aplicației → Preferințe. Alege aspectul Sistem, Deschis sau Întunecat și limba Sistem, Română, English sau Русский. Modificările se aplică interfeței. Capturile folosesc traducerile native.
+În **Preferințe → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Revino la fereastra inițială pentru a semna cu propriul card.
 
-<GuideScreenshot src="/img/guide/linux/ro/settings-current.png" alt="Alege limba și aspectul" steps={[{"text": "Alege aspectul interfeței.", "x": 68, "y": 17}, {"text": "Alege limba interfeței.", "x": 68, "y": 54}]} />
+<GuideScreenshot src="/img/guide/linux/ro/settings-current.png" alt="Setări de semnare" caption="Setări de semnare" steps={[{"text": "Alege metoda de semnare și deschide Carduri salvate.", "x": 24, "y": 47}]} />
+
+### Personalizează ștampila
+
+Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără imagine sau o imagine personalizată. Selectează un fișier PNG, JPEG ori SVG simplu și verifică previzualizarea. Alege motivul semnării și dacă apare numele aplicației. Cererile de pe site-uri folosesc motivul standard.
+
+<GuideScreenshot src="/img/guide/linux/ro/stamp-settings.png" alt="Setările ștampilei" caption="Setările ștampilei" steps={[{"text": "Selectează imaginea pentru ștampilă.", "x": 74, "y": 40}]} />
+
+### Verifică cititorul
+
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+
+Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
 ## 21. Gestionează PIN-urile și accesul site-urilor
 
-PIN-urile sunt păstrate prin Secret Service/seiful sistemului. Dacă semnarea obișnuită oferă memorarea, salvează intenționat și deblochează seiful când se solicită. Dacă acesta este indisponibil/blocat, introdu PIN-ul pentru operația curentă. Ștergerea copiilor salvate nu schimbă și nu deblochează PIN-ul fizic. Activează conexiunea browser numai pentru fluxul dorit.
+Deblochează portcheiul sistemului când ți se cere. Salvează PIN-ul doar în contul propriu. Pentru semnarea pe site-uri verifică conexiunea pentru browser în Preferințe și lasă aplicația deschisă.
 
-<GuideScreenshot src="/img/guide/linux/ro/saved-pins.png" alt="Deschide PIN-uri salvate în Preferințe pentru a gestiona copiile stocate pe acest dispozitiv." steps={[{"text": "Deschide PIN-uri salvate în Preferințe pentru a gestiona copiile stocate pe acest dispozitiv.", "x": 51, "y": 38}]} />
+<GuideScreenshot src="/img/guide/linux/ro/settings.png" alt="Preferințe" caption="Preferințe" steps={[{"text": "Deschide raportul dispozitivului din Diagnosticare.", "x": 16, "y": 46}]} />
 
 ## 22. Păstrează aplicația disponibilă în fundal
 
 Derulează în Preferințe la opțiunile de fundal și pornire. Rularea în fundal păstrează conexiunea browser după închiderea ferestrei. Pornirea la autentificare activează detectarea în fundal. Afișarea la introducerea cardului funcționează cât aplicația rulează; nu este un serviciu separat permanent.
 
-<GuideScreenshot src="/img/guide/linux/ro/background.png" alt="Păstrează aplicația disponibilă în fundal" steps={[{"text": "Alege rularea în fundal și pornirea dacă sunt necesare.", "x": 68, "y": 75}, {"text": "Alege dacă introducerea cardului deschide aplicația pornită.", "x": 68, "y": 89}]} />
+<GuideScreenshot src="/img/guide/linux/ro/background.png" alt="Păstrează aplicația disponibilă în fundal" steps={[{"text": "Alege rularea în fundal și pornirea dacă sunt necesare.", "x": 68, "y": 42}, {"text": "Alege dacă introducerea cardului deschide aplicația pornită.", "x": 68, "y": 61}]} />
 
 ## 23. Găsește versiunea și actualizează sigur
 
 Deschide meniul aplicației → Despre eSemnBun pentru versiune și site. Folosește verificarea actualizărilor când este disponibilă ori canalul original al pachetului. Instalează un pachet compatibil; verificarea nu înlocuiește aplicația automat. Pentru suport oferă versiunile și cititorul, niciodată PIN-ul.
 
-<GuideScreenshot src="/img/guide/linux/ro/about.png" alt="Găsește versiunea și actualizează sigur" steps={[{"text": "Deschide Despre eSemnBun.", "x": 58, "y": 7}, {"text": "Citește versiunea și site-ul înainte de suport.", "x": 50, "y": 27}]} />
+<GuideScreenshot src="/img/guide/linux/ro/about.png" alt="Găsește versiunea și actualizează sigur" steps={[{"text": "Deschide Despre eSemnBun.", "x": 58, "y": 49}, {"text": "Citește versiunea și site-ul înainte de suport.", "x": 50, "y": 56}]} />
 
 ## 24. Deschide ajutorul și comenzile aplicației
 
@@ -165,10 +183,25 @@ Meniul aplicației oferă Preferințe, Despre, Verifică actualizările și Ieș
 
 ## 25. Aprobă o cerere locală de semnare MCP
 
-În Preferințe, activează cererile locale de semnare doar dacă intenționezi să folosești un client MCP. Copiază dosarul privat afișat în configurarea helperului. Păstrează aplicația desktop pornită. Fiecare cerere deschide PDF-ul pregătit pentru examinare: verifică documentul, cardul și operația, aprobă explicit, apoi introdu PIN-ul în dialogul nativ. Un PIN salvat nu înlocuiește aprobarea. Anulează cererile neașteptate.
+Folosește aplicația desktop cu modul demonstrativ oprit. Las-o deschisă cât timp clientul este conectat.
 
-<GuideScreenshot src="/img/guide/linux/ro/settings.png" alt="Aprobă o cerere locală de semnare MCP" steps={[{"x": 68, "y": 84, "text": "Activează cererile locale de semnare în aplicația desktop; fiecare PDF necesită verificare și aprobare."}, {"x": 43, "y": 86, "text": "Copiază dosarul privat afișat de propria instalare în configurarea de pornire MCP."}]} />
+1. Deschide **Preferințe → General → Automatizare locală → Server MCP local**. Alege un dosar dedicat. Clienții autorizați pot afla calea absolută a dosarului prin `get_pdf_folder` și pot verifica un PDF după nume prin `verify_pdf` fără altă confirmare. MCP nu listează fișierele.
+2. Pune `Contract.pdf` direct în dosar. Folosește un PDF de cel mult 32 MiB. Activează MCP și așteaptă să pornească serverul.
+3. Adaugă un client. Alege aplicația și dă-i un nume pe care îl vei recunoaște. Lista include Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode și Zed.
+4. Creează și copiază configurarea. Adaugă intrarea eSemnBun în setările private ale clientului. Pentru alt client Streamable HTTP, folosește `http://127.0.0.1:18481/mcp` și lipește valoarea copiată, inclusiv `Bearer`, în antetul `Authorization`.
+5. Lipește configurarea imediat. Aplicația șterge copia din clipboard după 60 de secunde. Nu trimite secretul prin chat. Dacă l-ai pierdut, revocă accesul clientului și adaugă-l din nou.
 
+<GuideScreenshot src="/img/guide/linux/ro/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Alege un dosar dedicat înainte să activezi MCP.", "x": 19, "y": 46}]} />
+
+### Verifică o cerere de semnare prin MCP
+
+1. Încearcă mai întâi `verify_pdf` cu `Contract.pdf`. Pentru semnare, alege în eSemnBun un cititor de carduri sau un telefon asociat. Cere clientului să pregătească semnarea prin `prepare_signing`. Indică numele exact al fișierului, fără calea dosarului.
+   Pentru 2–10 PDF-uri de cel mult 32 MiB în total, cere clientului să apeleze `prepare_signing_batch` o singură dată. Verifică fiecare PDF și ajustează ștampila separat. O singură aprobare acoperă întreaga listă.
+2. Ai cinci minute să verifici numele clientului, documentul, paginile și semnatarul. Dacă a fost propusă o ștampilă, îi poți schimba paginile, dimensiunea sau poziția. Refuză orice cerere neașteptată.
+3. Aprobă în eSemnBun. Dacă folosești telefonul, confirmă pe telefon. Nu da PIN-ul clientului.
+4. Verifică în `get_job` numele fiecărei copii salvate (`output_filename`). Dacă primește `output_path`, agentul trebuie să verifice amprenta fișierului folosind `output_sha256` înainte să ți-l ofere. Chiar dacă semnarea a eșuat sau a fost anulată, unele copii pot fi deja semnate. Verifică dosarul și nu retrimite automat cererea.
+
+Poți revoca accesul fiecărui client în parte. Dacă schimbi sau elimini dosarul din setări, toți clienții pierd accesul. Fișierele rămân în dosar.
 
 ## Folosește site-urile în browserul tău
 
@@ -180,7 +213,6 @@ Fără cititor: verifică PC/SC, CCID, cablul și adaptorul. Cititor gol: introd
 
 <!-- file-protection-guides -->
 
-
 ## Criptează un fișier cu parolă
 
 Deschide meniul principal din antetul ferestrei, apoi **Protejează fișiere → Criptează**, **Decriptează** sau **Elimină fișierul**. Alege un fișier accesibil; derulează formularul la nevoie.
@@ -189,14 +221,13 @@ Nu ai nevoie de card. Creează o parolă pentru fișier și transmite-o destinat
 
 Alege **Parolă** și selectează AES-128, AES-192 sau AES-256. Opțiunea implicită este AES-256. Pentru a cripta pentru un destinatar, alege **Certificat RSA** și selectează certificatul său public de criptare (.cer sau .der). Implicit, folosește un certificat destinat criptării. **Compatibilitate cu cheia publică a cardului** permite explicit cheia RSA publică a cardului. Exportul sau criptarea reușită nu dovedesc că acel card poate decripta; cardul corespunzător trebuie să permită operația necesară cu cheia privată.
 
-<GuideScreenshot src="/img/guide/linux/ro/protect-password-light.png" alt="Criptează un fișier cu parolă" steps={[{"text": "Alege fișierul de criptat.", "x": 50, "y": 29}, {"text": "Selectează AES-128, AES-192 sau AES-256. Opțiunea implicită este AES-256.", "x": 45, "y": 56}, {"text": "Introdu și confirmă o parolă nouă pentru fișier.", "x": 31, "y": 68}, {"text": "Alege Criptează, apoi salvează copia criptată.", "x": 50, "y": 91}]} />
+<GuideScreenshot src="/img/guide/linux/ro/protect-password-light.png" alt="Criptează un fișier cu parolă" steps={[{"text": "Alege fișierul de criptat.", "x": 50, "y": 31}, {"text": "Selectează AES-128, AES-192 sau AES-256. Opțiunea implicită este AES-256.", "x": 45, "y": 52}, {"text": "Introdu și confirmă o parolă nouă pentru fișier.", "x": 31, "y": 64}, {"text": "Alege Criptează, apoi salvează copia criptată.", "x": 50, "y": 85}]} />
 
-<GuideScreenshot src="/img/guide/linux/ro/protect-certificate-light.png" alt="Criptează pentru un destinatar RSA" steps={[{"text": "Alege Certificat RSA.", "x": 40.1, "y": 44.3}, {"text": "Alege certificatul public de criptare al destinatarului.", "x": 50.0, "y": 58.6}, {"text": "Pentru a cripta pentru propriul card, conectează cititorul și citește certificatul său de criptare.", "x": 50.0, "y": 64.0}, {"text": "Folosește Compatibilitate cu cheia publică a cardului doar când fluxul cere cheia RSA publică a cardului.", "x": 40.6, "y": 53.4}]} />
+<GuideScreenshot src="/img/guide/linux/ro/protect-certificate-light.png" alt="Criptează pentru un destinatar RSA" steps={[{"text": "Alege Certificat RSA.", "x": 40.1, "y": 44}, {"text": "Alege certificatul public de criptare al destinatarului.", "x": 50.0, "y": 58}, {"text": "Pentru a cripta pentru propriul card, conectează cititorul și citește certificatul său de criptare.", "x": 50.0, "y": 63}, {"text": "Folosește Compatibilitate cu cheia publică a cardului doar când fluxul cere cheia RSA publică a cardului.", "x": 40.6, "y": 53}]} />
 
-Alege **Criptează** sau **Decriptează**, apoi **Salvează o copie** și alege un loc nou pentru rezultat. După salvare, fișierul apare în **Documente → Documente salvate**. Folosește butonul de închidere din antetul ferestrei la final. Originalul este păstrat.
+Alege **Criptează** sau **Decriptează**, apoi **Salvează o copie** și alege un loc nou pentru rezultat. După salvare, fișierul apare în **Documente → Documente semnate**. Folosește butonul de închidere din antetul ferestrei la final. Originalul este păstrat.
 
-Documente salvate include fișiere semnate, criptate și decriptate. Identifică rezultatul după numele fișierului și eticheta operațiunii. Criptarea nu creează o semnătură digitală; fișierele criptate trebuie decriptate înainte de deschiderea sau verificarea conținutului.
-
+Lista **Documente semnate** include și fișiere criptate sau decriptate. Identifică rezultatul după numele fișierului și eticheta operațiunii. Criptarea nu creează o semnătură digitală; fișierele criptate trebuie decriptate înainte de deschiderea sau verificarea conținutului.
 
 ## Decriptează un fișier primit
 
@@ -204,16 +235,15 @@ Deschide meniul principal din antetul ferestrei, apoi **Protejează fișiere →
 
 Pentru un fișier criptat cu parolă, cere parola expeditorului printr-un canal de încredere separat. Fișierul specifică dimensiunea cheii AES. Pentru fișierele RSA, conectează cardul care conține cheia de criptare a destinatarului, citește cardul și autorizează decriptarea cu PIN-ul său.
 
-<GuideScreenshot src="/img/guide/linux/ro/protect-decrypt-light.png" alt="Decriptează un fișier primit" steps={[{"text": "Alege fișierul criptat. Conținutul său determină metoda de decriptare.", "x": 50, "y": 29}, {"text": "Pentru un fișier criptat cu parolă, introdu parola primită de la expeditor.", "x": 30, "y": 61}, {"text": "Alege Decriptează și salvează rezultatul într-un fișier nou.", "x": 50, "y": 91}]} />
+<GuideScreenshot src="/img/guide/linux/ro/protect-decrypt-light.png" alt="Decriptează un fișier primit" steps={[{"text": "Alege fișierul criptat. Conținutul său determină metoda de decriptare.", "x": 50, "y": 31}, {"text": "Pentru un fișier criptat cu parolă, introdu parola primită de la expeditor.", "x": 30, "y": 55}, {"text": "Alege Decriptează și salvează rezultatul într-un fișier nou.", "x": 50, "y": 85}]} />
 
-<GuideScreenshot src="/img/guide/linux/ro/protect-rsa-decrypt-light.png" alt="Pentru un fișier RSA, conectează cititorul și cardul destinatarului, apoi alege Citește cardul meu. Autorizează cu PIN-ul cardului." steps={[{"text": "Pentru un fișier RSA, conectează cititorul și cardul destinatarului, apoi alege Citește cardul meu. Autorizează cu PIN-ul cardului.", "x": 50.0, "y": 60.7}]} />
+<GuideScreenshot src="/img/guide/linux/ro/protect-rsa-decrypt-light.png" alt="Pentru un fișier RSA, conectează cititorul și cardul destinatarului, apoi alege Citește cardul meu. Autorizează cu PIN-ul cardului." steps={[{"text": "Pentru un fișier RSA, conectează cititorul și cardul destinatarului, apoi alege Citește cardul meu. Autorizează cu PIN-ul cardului.", "x": 50.0, "y": 60}]} />
 
 Deschide și verifică rezultatul salvat înainte de utilizare. Criptarea compatibilă MoldSign nu autentifică conținutul: decriptarea reușită nu dovedește singură integritatea sau parola corectă.
 
-Alege **Criptează** sau **Decriptează**, apoi **Salvează o copie** și alege un loc nou pentru rezultat. După salvare, fișierul apare în **Documente → Documente salvate**. Folosește butonul de închidere din antetul ferestrei la final. Originalul este păstrat.
+Alege **Criptează** sau **Decriptează**, apoi **Salvează o copie** și alege un loc nou pentru rezultat. După salvare, fișierul apare în **Documente → Documente semnate**. Folosește butonul de închidere din antetul ferestrei la final. Originalul este păstrat.
 
-Documente salvate include fișiere semnate, criptate și decriptate. Identifică rezultatul după numele fișierului și eticheta operațiunii. Criptarea nu creează o semnătură digitală; fișierele criptate trebuie decriptate înainte de deschiderea sau verificarea conținutului.
-
+Lista **Documente semnate** include și fișiere criptate sau decriptate. Identifică rezultatul după numele fișierului și eticheta operațiunii. Criptarea nu creează o semnătură digitală; fișierele criptate trebuie decriptate înainte de deschiderea sau verificarea conținutului.
 
 ## Elimină un fișier local
 
@@ -221,12 +251,11 @@ Deschide meniul principal din antetul ferestrei, apoi **Protejează fișiere →
 
 Doar pe desktop. Operațiunea elimină definitiv un fișier local obișnuit acceptat, după confirmare. Nu garantează ștergerea de pe SSD, din instantanee, copii de rezervă sau alte copii. Locațiile neacceptate și legăturile sunt refuzate. Furnizorii de documente mobili nu acceptă operațiunea.
 
-<GuideScreenshot src="/img/guide/linux/ro/protect-remove-light.png" alt="Elimină un fișier local" steps={[{"text": "Alege fișierul și citește numele acestuia și avertismentul de ștergere.", "x": 50, "y": 29}, {"text": "Confirmă ștergerea doar după ce ai verificat fișierul selectat.", "x": 36, "y": 85}, {"text": "Alege Elimină fișierul pentru a finaliza operația.", "x": 50, "y": 91}]} />
-
+<GuideScreenshot src="/img/guide/linux/ro/protect-remove-light.png" alt="Elimină un fișier local" steps={[{"text": "Alege fișierul și citește numele acestuia și avertismentul de ștergere.", "x": 50, "y": 31}, {"text": "Confirmă ștergerea doar după ce ai verificat fișierul selectat.", "x": 36, "y": 80}, {"text": "Alege Elimină fișierul pentru a finaliza operația.", "x": 50, "y": 85}]} />
 
 ## Semnează cu cardul de la telefon
 
-Folosește această metodă când computerul nu are cititor de carduri. Un telefon conectat de tine ține cardul și trimite semnătura prin Bluetooth. Documentele rămân pe computer. PIN-ul se tastează doar pe telefon: computerul nu îl cere, nu îl afișează și nu îl păstrează. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează alegerea **Cititor de carduri / Telefon** în ecranul Semnează.
+Dacă nu ai un cititor pe computer, citește cardul cu telefonul asociat. Acesta trimite semnătura prin Bluetooth. Documentele rămân pe computer. Introdu PIN-ul de semnare doar pe telefon.
 
 Ai nevoie de Bluetooth pe ambele dispozitive și de eSemnBun pe un telefon care poate semna cu cardul tău: un iPhone sau un telefon Android cu NFC ori cu cititor USB.
 
@@ -241,3 +270,39 @@ Telefonul răspunde doar cât eSemnBun este deschis pe ecranul lui. Dacă este b
 Cât timp este ales **Telefon**, site-urile care semnează prin eSemnBun primesc cardul de pe telefon, și numai pe acesta: în **Browser** și în alt browser de pe acest computer. Cererea apare pe telefon cu site-ul lângă numele computerului. Aprob-o și tastează PIN-ul acolo; pe computer nu se cere nimic. Pentru mai multe documente de pe același site telefonul întreabă o singură dată, apoi cere cardul o dată pentru fiecare document. Ține fereastra eSemnBun deschisă pe computer: cu fereastra închisă telefonul nu este căutat. O cerere locală de automatizare (MCP) urmează aceeași alegere: verifică și aprobă PDF-ul pe computer, apoi confirmă pe telefon și tastează PIN-ul acolo. Decriptarea fișierelor are nevoie în continuare de un cititor de carduri la acest computer.
 
 Pentru a elimina un telefon, folosește **Opțiuni pentru telefon** de lângă alegere sau **Preferințe → Telefon pentru semnare**, apoi **Uită ‹telefon›**. Pe telefon, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul acestui computer. Când uiți ultimul telefon, se șterge și cheia de conectare a acestui computer.
+
+<GuideScreenshot src="/img/guide/linux/ro/phone.png" alt="Conectarea telefonului" caption="Conectarea telefonului" steps={[{"text": "Alege Telefon pentru a semna de pe dispozitivul asociat.", "x": 12, "y": 4}]} />
+
+## Cardul, fotografia și PIN-ul
+
+Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a datelor personale nu ai nevoie de PIN-ul de semnare.
+
+Deschide **Preferințe → Semnare → Carduri salvate**. Alege un card cu care ai semnat sau selectează **Adaugă un card** cu cardul introdus în cititor. Verifică numele și certificatul înainte să continui.
+
+<GuideScreenshot src="/img/guide/linux/ro/saved-pins.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege Vezi detaliile pentru a debloca fotografia salvată.", "x": 18, "y": 28}]} />
+
+### Adaugă fotografia și datele
+
+Deschide fotografia și datele cardului. Alege cititorul pentru a citi cipul.
+
+Scanează toate cele trei rânduri din partea de jos a versoului. Poți alege și o fotografie sau introduce manual cele trei valori de pe fața cardului. Verifică numărul documentului, data nașterii și **data expirării documentului**. Certificatul de semnare poate expira la altă dată.
+
+Dacă aplicația solicită recunoașterea textului, instalează Tesseract 5 cu datele pentru limba engleză. Poți introduce valorile manual și fără Tesseract.
+
+Pune același card înapoi în cititor. Pornește citirea, verifică fotografia și decide dacă salvezi copia. Pentru a folosi telefonul asociat, alege cardul pe telefon, solicită datele salvate și aprobă transferul pe telefon.
+
+<GuideScreenshot src="/img/guide/linux/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Compară data expirării documentului cu data de pe card.", "x": 79, "y": 74}]} />
+
+### Salvează PIN-ul de semnare
+
+Lasă cardul în cititor și alege **Setează PIN-ul**. Introdu PIN-ul de semnare existent și deblochează portcheiul sistemului dacă ți se cere. Salvarea nu modifică PIN-ul de pe card. Cardul îl verifică la semnare.
+
+După actualizare, caută mai întâi cardul în listă. Dacă vezi doar un PIN salvat sau o copie mai veche, introdu același card în cititor pentru ca aplicația să-i poată identifica certificatul de semnare. Verifică titularul înainte de a face modificări.
+
+### Vezi sau elimină un card
+
+Poți debloca o copie fără card. Copiază valorile pe rând sau exportă fotografia într-un fișier. Sub listă alege durata deblocării ori blochează datele imediat după consultare. PIN-ul de semnare este protejat separat. Pentru a-l salva pe computer, introdu cardul corespunzător, alege opțiunea PIN și introdu PIN-ul existent.
+
+Dacă ștergi PIN-ul salvat, păstrezi cardul și fotografia. Ștergerea copiei salvate elimină fotografia și datele personale. Dacă elimini cardul, ștergi și PIN-ul salvat și toate datele asociate de pe dispozitiv. Documentele semnate și fotografiile exportate rămân unde le-ai salvat.
+
+Deschide meniul cardului preferat și setează-l ca implicit. Dacă portcheiul sistemului este blocat, deblochează-l înainte să salvezi PIN-ul.

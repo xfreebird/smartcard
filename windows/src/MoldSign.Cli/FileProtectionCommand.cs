@@ -6,7 +6,7 @@ namespace MoldSign.Cli;
 internal static class FileProtectionCommand
 {
     internal static bool Handles(string? command)=>command is "encrypt" or "decrypt" or "encryption-certs" or "remove-file";
-    internal static int Run(IReadOnlyList<string> arguments,CliHost host)
+    internal static int Run(IReadOnlyList<string> arguments,CliHost host,CliMode mode)
     {
         try {
             var command=arguments[0];var args=arguments.Skip(1).ToList();
@@ -15,7 +15,7 @@ internal static class FileProtectionCommand
             var exportPath=Take("--out");if(exportPath!=null && command!="encryption-certs")throw new UsageException("--out is only supported by encryption-certs.");
             var reader=Take("--reader");var certPath=Take("--certificate");var fingerprint=Take("--card");
             if(fingerprint!=null && (fingerprint.Length!=64 || !fingerprint.All(Uri.IsHexDigit)))throw new UsageException("Expected a full certificate SHA-256 fingerprint.");
-            var stdin=Flag("--password-stdin");var pinStdin=Flag("--pin-stdin");var confirmed=Flag("--confirm-removal");Flag("--quiet");
+            var stdin=Flag("--password-stdin");var pinStdin=Flag("--pin-stdin");var confirmed=Flag("--confirm-removal");
             var cardPublicKey=Flag("--card-public-key");
             var policy=cardPublicKey?CertificateRecipientPolicy.CardPublicKey:CertificateRecipientPolicy.EncryptionCertificate;
             if(args.Any(a=>a.StartsWith("--",StringComparison.Ordinal)))throw new UsageException("Unsupported option. Secrets are never accepted as command arguments.");
@@ -38,6 +38,9 @@ internal static class FileProtectionCommand
                 ProtectedFileIO.OverwriteAndRemove(args[0]);host.Out.WriteLine("Removed. Other copies and physical remnants may remain.");return 0;
             }
             if(args.Count!=2 || confirmed || (certPath!=null && fingerprint!=null) || (stdin && (certPath!=null || fingerprint!=null)) || (command=="decrypt" && certPath!=null) || (pinStdin && (fingerprint==null || command!="decrypt")))throw new UsageException("Use encrypt|decrypt INPUT NEW-OUTPUT [--password-stdin | --card SHA256]; encryption also accepts --certificate DER.");
+            if(command=="decrypt" && fingerprint!=null) PinSource.CheckSilentInput(host,mode,pinStdin);
+            if(mode==CliMode.Silent && certPath==null && fingerprint==null && (!stdin || !host.IsInputRedirected()))
+                throw new UsageException("Pipe the file password with --password-stdin.");
             if(File.Exists(args[1]))throw new IOException("Destination exists; choose a new filename.");
             var input=ProtectedFileIO.Read(args[0]);byte[] output;
             if(certPath!=null) {
@@ -48,7 +51,7 @@ internal static class FileProtectionCommand
                 if(command=="encrypt") {using var cert=X509CertificateLoader.LoadCertificate(identity.Certificate);output=CertificateFileProtection.Encrypt(input,cert,identity.RecipientPolicy);}
                 else {
                     var pin=pinStdin?host.In.ReadLine():host.GetEnvironmentVariable("MSIGN_PIN");
-                    if(string.IsNullOrEmpty(pin)) {if(host.IsInputRedirected())throw new UsageException("Use --pin-stdin for unattended input.");pin=host.PromptHidden("Card PIN: ");}
+                    if(string.IsNullOrEmpty(pin)) {if(mode==CliMode.Silent || host.IsInputRedirected())throw new UsageException("Use --pin-stdin for unattended input.");pin=host.PromptHidden("Card PIN: ");}
                     if(string.IsNullOrEmpty(pin))throw new UsageException("Card authorization cancelled.");
                     try{output=service.DecryptFile(input,identity,pin,reader);}finally{pin="";}
                 }

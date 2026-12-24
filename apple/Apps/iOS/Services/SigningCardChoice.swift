@@ -8,31 +8,31 @@ struct SigningCardChoice: View {
     var compact = false
     var signing = false
     var inlineReaderCards = false
+    var homeIdle = false
+    var shortWorkspace = false
     @State private var showsGuide = false
     @State private var showsReaderGuide = false
     @State private var showsReaderCards = false
-    private var nfc: Bool { model.signingMethod == .nfc }
+    private var nfc: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // Present the phone’s default artwork in the offline preview without enabling NFC.
+        if signing && !compact, let sample = model.identitySample,
+           ["home", "home-empty", "home-locked", "home-multiple"].contains(sample) { return true }
+        #endif
+        return model.signingMethod == .nfc
+    }
     private var readerHero: Bool { signing && !compact && !nfc }
 
     var body: some View {
-        VStack(spacing: compact ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
+        VStack(spacing: compact || shortWorkspace ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
             if !compact {
                 if signing {
-                    // Both methods occupy the same space, including the reader's carousel dots.
-                    ZStack {
-                        SigningCardIllustration(nfc: nfc)
-                            .opacity(readerHero ? 0 : 1)
-                            CardSelector(size: sizeClass == .compact ? .phone : .large)
-                                .frame(maxWidth: 400)
-                                .opacity(readerHero ? 1 : 0)
-                                .allowsHitTesting(readerHero)
-                                .accessibilityHidden(!readerHero)
-                                .accessibilityIdentifier("signing.reader.cards")
-                    }
+                    MobileIdentityHome(nfc: nfc, idle: homeIdle && !showsGuide && !showsReaderGuide)
+                        .frame(maxWidth: shortWorkspace ? 336 : .infinity)
                 }
                 VStack(spacing: 10) {
                     Text(L10n.text(signing ? .guided_start : .guided_card_title))
-                        .font(signing && sizeClass == .compact ? .title2.bold() : .largeTitle.bold())
+                        .font(signing && (sizeClass == .compact || shortWorkspace) ? .title2.bold() : .largeTitle.bold())
                         .multilineTextAlignment(.center)
                     Text(L10n.text(signing ? .guided_start_body : .guided_card_body))
                         .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -152,6 +152,35 @@ struct NFCGuideView: View {
     }
 }
 
+struct CardHelpSection: View {
+    @Environment(AppModel.self) private var model
+    let usesReader: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(L10n.text(.ui_card_problems))
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("signing.help.cardProblems")
+            CardTroubleshooting(usesReader: usesReader)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.signingCertificate != nil {
+                NavigationLink {
+                    CardScreen(detailsOnly: true)
+                } label: {
+                    Label(L10n.text(.card_details_title), systemImage: "person.text.rectangle")
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.brand)
+                .accessibilityIdentifier("help.cardDetails")
+            }
+        }
+    }
+}
+
 struct NFCGuideContent: View {
     var body: some View {
             ScrollView {
@@ -162,6 +191,8 @@ struct NFCGuideContent: View {
                     step(3, .nfc_guide_tap, .nfc_guide_tap_ios)
                     Label(L10n.text(.nfc_guide_result), systemImage: "checkmark.circle")
                         .font(.subheadline).foregroundStyle(.secondary)
+                    Divider()
+                    CardHelpSection(usesReader: false)
                 }.padding(24).frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
             }

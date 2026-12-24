@@ -30,6 +30,44 @@ public enum CardError: Error, LocalizedError {
     }
 }
 
+/// When a refused mutual authentication is answered with a power cycle and a second attempt (X-06).
+///
+/// A reader leaves the card powered between sessions, so the card keeps what the last program left: a secure
+/// session that was never closed, or a challenge that another program's command cancelled. The card then
+/// answers 6985 (or 6988) until it loses power. Removing the card did that; the reader can do it too.
+public enum CardRecovery {
+    /// Refusals that a power cycle clears. A wrong cryptogram (63xx) is not one: repeating it costs the
+    /// key's counter. A transport failure is not one either: the card may be gone.
+    public static func applies(to error: Error) -> Bool {
+        switch error {
+        case CardError.apduError(0x6985), CardError.apduError(0x6988), CardError.macVerificationFailed: return true
+        default: return false
+        }
+    }
+
+    /// One recovery per reader in this many seconds. A power cycle makes reader monitors read the card
+    /// again: without the limit a card that stays refused would be power-cycled without end.
+    public static let interval: TimeInterval = 30
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var last: [String: Date] = [:]
+    /// Tests move the clock.
+    nonisolated(unsafe) static var now: () -> Date = { Date() }
+
+    /// True when a recovery may start on `reader` now; the attempt is counted from this call.
+    static func begin(reader: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        let time = now()
+        if let previous = last[reader], time.timeIntervalSince(previous) < interval, time >= previous { return false }
+        last[reader] = time
+        return true
+    }
+
+    static func forget() {
+        lock.lock(); last = [:]; lock.unlock()
+    }
+}
+
 /// CosmoX ID-A card driver — implements the full IAS/ECC protocol over any `CardTransport`.
 public final class CosmoXCard {
     // MARK: - Constants
@@ -71,11 +109,29 @@ public final class CosmoXCard {
 
     func transmit(_ apdu: Data) throws -> (data: Data, sw: Data) {
         guard let transport else { throw CardError.noCard }
-        let response = try transport.transmit(apdu)
-        guard response.count >= 2 else { throw CardError.cardNotResponding }
-        let sw = response.suffix(2)
-        let data = response.dropLast(2)
-        return (Data(data), Data(sw))
+        let log = DiagnosticLog.shared
+        guard log.isEnabled else {
+            let response = try transport.transmit(apdu)
+            guard response.count >= 2 else { throw CardError.cardNotResponding }
+            return (Data(response.dropLast(2)), Data(response.suffix(2)))
+        }
+        // The diagnostic log gets the kind of command and the answer's status and size, never their bytes.
+        let header = [UInt8](apdu.prefix(4)) + [0, 0, 0, 0]
+        let started = Date()
+        do {
+            let response = try transport.transmit(apdu)
+            guard response.count >= 2 else { throw CardError.cardNotResponding }
+            log.record("card.exchange", ["cla": .int(Int(header[0])), "ins": .int(Int(header[1])), "p1": .int(Int(header[2])),
+                                         "p2": .int(Int(header[3])), "tx": .int(apdu.count), "rx": .int(response.count - 2),
+                                         "sw": .hex(Data(response.suffix(2))),
+                                         "ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            return (Data(response.dropLast(2)), Data(response.suffix(2)))
+        } catch {
+            log.record("card.exchange", ["ins": .int(Int(header[1])), "tx": .int(apdu.count),
+                                         "error": .code(DiagnosticLog.code(for: error)),
+                                         "ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            throw error
+        }
     }
 
     func transmitFull(_ apdu: Data) throws -> (data: Data, sw: Data) {
@@ -133,7 +189,34 @@ public final class CosmoXCard {
 
     // MARK: - Mutual Authentication
 
+    /// Mutual authentication. When the card refuses it in the way that removing and inserting the card
+    /// clears, the reader takes the card's power away and gives it back, and the card is asked once more
+    /// (`CardRecovery`, X-06). No PIN has been sent at this point; the second answer is final.
     public func authenticate() throws {
+        let log = DiagnosticLog.shared
+        do {
+            try authenticateOnce()
+            log.record("card.authenticated")
+        } catch let error where CardRecovery.applies(to: error) {
+            log.record("card.authentication", error: error)
+            guard let transport, CardRecovery.begin(reader: transport.readerName) else { throw error }
+            MSLog.info("Authentication refused (\(error.localizedDescription)); power cycle, one more attempt")
+            let cycled = transport.powerCycle()
+            log.record("card.recovery", ["power-cycle": .bool(cycled)])
+            guard cycled else { throw error }
+            do { try authenticateOnce() } catch let second {
+                log.record("card.recovery", error: second)
+                throw second
+            }
+            log.record("card.recovered")
+            MSLog.info("Card recovered")
+        } catch {
+            log.record("card.authentication", error: error)
+            throw error
+        }
+    }
+
+    private func authenticateOnce() throws {
         channel = nil
         func checked(_ command: Data) throws -> Data {
             let (data, status) = try transmitFull(command)
@@ -264,12 +347,15 @@ public final class CosmoXCard {
 
         guard sw.count == 2 else { throw CardError.signFailed("Bad VERIFY response") }
         if sw[0] == 0x63 {
+            DiagnosticLog.shared.record("card.pin", ["result": .code("wrong"), "left": .int(Int(sw[1] & 0x0F))])
             throw CardError.wrongPIN(remaining: Int(sw[1] & 0x0F))
         }
         if sw[0] == 0x69 && sw[1] == 0x83 {
+            DiagnosticLog.shared.record("card.pin", ["result": .code("blocked")])
             throw CardError.pinBlocked
         }
         try checkSW(sw)
+        DiagnosticLog.shared.record("card.pin", ["result": .code("accepted")])
     }
 
     public func sign(digestInfo: Data) throws -> Data {
@@ -313,9 +399,14 @@ public final class CosmoXCard {
     /// The certificate is read before the PIN goes out, so a swapped card never receives another card's PIN.
     @discardableResult
     public func prepareForSigning(pin: String, expectedCertificateSHA1: String?) throws -> Data {
+        try prepareForSigning(pin: pin, expectedCertificateSHA1: expectedCertificateSHA1, expectedCertificateDER: nil)
+    }
+
+    func prepareForSigning(pin: String, expectedCertificateSHA1: String?, expectedCertificateDER: Data?) throws -> Data {
         try selectMF()
         try selectGenericADF()
         let cert = try readCertificate()
+        if let expectedCertificateDER, cert != expectedCertificateDER { throw CardError.cardChanged }
         if let expected = expectedCertificateSHA1, cert.sha1().hexString.lowercased() != expected.lowercased() {
             throw CardError.cardChanged
         }
@@ -325,7 +416,8 @@ public final class CosmoXCard {
     }
 
     /// Full signing flow
-    public func signPDF(_ pdfData: Data, pin: String) throws -> Data {
+    public func signPDF(_ pdfData: Data, pin: String, appearance: PDFStampPlacement? = nil,
+                        reason: PDFSignatureReason = .standard) throws -> Data {
         try authenticate()
         try selectMF()
         try selectGenericADF()
@@ -335,7 +427,7 @@ public final class CosmoXCard {
 
         let pades = PAdESSigner()
         MSLog.debug("  [PAdES: starting signPDF...]")
-        let result = try pades.signPDF(pdfData, certDER: certDER) { digestInfo in
+        let result = try pades.signPDF(pdfData, certDER: certDER, appearance: appearance, reason: reason) { digestInfo in
             MSLog.debug("  [CLOSURE: signing with card, digestInfo=\(digestInfo.count)B]")
             try selectGenericADF()
             try verifyPIN(pin)

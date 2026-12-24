@@ -1,5 +1,6 @@
 using MoldSign.Core;
 using MoldSign.Core.PhoneSigner;
+using MoldSign.Desktop.Identity;
 
 namespace MoldSign.Desktop.PhoneSigner;
 
@@ -24,6 +25,9 @@ public interface IPhoneSignerCentral
 
     /// <summary>This phone did not complete the handshake: do not connect to it again before <paramref name="duration"/> passes.</summary>
     void Ignore(string phone, TimeSpan duration);
+
+    /// <summary>Only an explicit new QR offer makes previously ignored phones eligible immediately.</summary>
+    void ResetBackoff();
 }
 
 /// <summary>This computer's long-term key and the phones it is paired with.</summary>
@@ -74,11 +78,12 @@ public sealed class PhoneSignerComputer
     private readonly TimeSpan _pairingLifetime;
     private List<PhoneSignerPeer> _phones;
     private IPhoneSignerCentral? _central;
-    private PhoneSignerComputerSession? _session;
+    private PhoneSignerComputerSession? _session, _boundPreviewSession;
     private PhoneSignerComputerPairing? _handshake;
-    private IPhoneSignerLink? _pairingLink;
+    private IPhoneSignerLink? _candidate;
+    private volatile object _scan = new();
     private CancellationTokenSource? _expiry;
-    private bool _wanted, _connecting;
+    private bool _wanted;
     private PhoneSignerAvailability _availability = PhoneSignerAvailability.Unknown;
     /// <summary>Links that broke before a phone was recognised, per phone: the next try waits a little longer.</summary>
     private readonly Dictionary<string, int> _misses = [];
@@ -95,10 +100,16 @@ public sealed class PhoneSignerComputer
         _timeouts = timeouts ?? PhoneSignerTimeouts.Default;
         _pairingLifetime = pairingLifetime ?? PhoneSignerPairingOffer.Lifetime;
         _phones = [.. store.Peers];
-        Certificate = Summary(_phones.FirstOrDefault()?.Certificate);
+        RestoreCachedCertificate();
     }
 
     public event Action? Changed;
+
+    private void Notify()
+    {
+        BindPreview();
+        Changed?.Invoke();
+    }
 
     /// <summary>Most recently used first.</summary>
     public IReadOnlyList<PhoneSignerPeer> Phones => _phones;
@@ -114,6 +125,51 @@ public sealed class PhoneSignerComputer
     /// <summary>The authenticated link, for the document signer.</summary>
     public PhoneSignerComputerSession? LiveSession => Connection == PhoneConnection.Connected ? _session : null;
 
+    /// <summary>Portrait and details of the live card, never requested by signing or pairing.</summary>
+    public PhoneIdentityPreview Preview { get; } = new();
+
+    /// <summary>The live session behind <paramref name="card"/>, or null when that selection is over.</summary>
+    public PhoneSignerComputerSession? SessionFor(PhoneIdentityPreview.Card card) =>
+        ReferenceEquals(Preview.Selected, card) && EligiblePreviewSession is { } session && ReferenceEquals(session, _boundPreviewSession)
+        && session.Certificate.AsSpan().SequenceEqual(card.Certificate.Der) ? session : null;
+
+    // Eligibility is checked against the live link, separately from the session bound to the displayed preview.
+    private PhoneSignerComputerSession? EligiblePreviewSession =>
+        LiveSession is { IsOpen: true } session && Pairing is null && Phone?.Is(session.PhoneKey) == true ? session : null;
+
+    /// <summary>A preview belongs to one connection and one card: anything else ends it before the change is announced.</summary>
+    private void BindPreview()
+    {
+        var session = EligiblePreviewSession;
+        if (session is null || Certificate is not { } certificate || !session.Certificate.AsSpan().SequenceEqual(certificate.Der))
+        {
+            _boundPreviewSession = null;
+            Preview.Connect(null);
+            return;
+        }
+        if (ReferenceEquals(session, _boundPreviewSession) && Preview.Selected is { } current && current.SupportsImport == session.SupportsPreview
+            && current.Certificate.Der.AsSpan().SequenceEqual(certificate.Der)) return;
+        _boundPreviewSession = session;
+        Preview.Connect(new PhoneIdentityPreview.Card(certificate, session.SupportsPreview));
+    }
+
+    /// <summary>
+    /// The user asked to see the portrait and details saved on the phone: its owner approves there, separately from any
+    /// signature. The result appears in <see cref="Preview"/>.
+    /// </summary>
+    /// <exception cref="PhoneSignerException"/>
+    /// <exception cref="IdentityDocumentException"/>
+    /// <exception cref="OperationCanceledException"/>
+    public Task ImportPreviewAsync(PhoneIdentityPreview.Card card, CancellationToken cancellation = default) =>
+        Preview.LoadAsync(card, PhoneIdentityPreview.Origin.Phone, async cancelled =>
+        {
+            var session = SessionFor(card) ?? throw new OperationCanceledException();
+            var bytes = await session.RequestPreviewAsync(card.Certificate.Der, cancelled);
+            if (ReferenceEquals(SessionFor(card), session)) return bytes;
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
+            throw new OperationCanceledException();
+        }, cancellation);
+
     /// <summary>The owner chose "Phone" on the Sign screen (or left it). Bluetooth is used only while that holds.</summary>
     public void SetWanted(bool wanted)
     {
@@ -125,7 +181,7 @@ public sealed class PhoneSignerComputer
     {
         if (Stage == stage) return;
         Stage = stage;
-        Changed?.Invoke();
+        Notify();
     }
 
     // MARK: Pairing
@@ -144,8 +200,16 @@ public sealed class PhoneSignerComputer
         var handshake = new PhoneSignerComputerPairing(identity, _computerName);
         _handshake = handshake;
         Pairing = new PhonePairing(handshake.Pairing.Url, PhonePairingStage.Waiting);
-        // The single Bluetooth connection must be free for the phone that scans the code.
+        // The owner may have just reset the phone. End the old scan before clearing its
+        // backoff so a late reconnect cannot suppress the phone for the lifetime of this QR.
+        _central?.Stop();
+        RetireCandidate();
         _session?.Close();
+        _session = null;
+        Stage = null;
+        RestoreCachedCertificate();
+        _misses.Clear();
+        _central?.ResetBackoff();
         var expiry = _expiry = new CancellationTokenSource();
         _ = ExpireAsync(expiry.Token);
         Refresh();
@@ -172,6 +236,7 @@ public sealed class PhoneSignerComputer
         }
         if (cancelled.IsCancellationRequested || Pairing?.Stage != PhonePairingStage.Waiting) return;
         _handshake = null;
+        RetireCandidate();
         Pairing = Pairing with { Stage = PhonePairingStage.Expired };
         Refresh();
     }
@@ -185,10 +250,17 @@ public sealed class PhoneSignerComputer
     private void StopPairing()
     {
         CancelExpiry();
+        if (_handshake is not null) RetireCandidate();
         _handshake = null;
         Pairing = null;
-        _pairingLink?.Close();
-        _pairingLink = null;
+    }
+
+    private void RetireCandidate()
+    {
+        _scan = new object();
+        var previous = _candidate;
+        _candidate = null;
+        previous?.Close();
     }
 
     public void Forget(PhoneSignerPeer phone)
@@ -204,9 +276,45 @@ public sealed class PhoneSignerComputer
         else
         {
             _store.Save(_phones);
-            if (_session is null) Certificate = Summary(_phones[0].Certificate);
+            if (_session is null) RestoreCachedCertificate();
         }
         Refresh();
+    }
+
+    /// <summary>
+    /// Removes a card from every phone's history, keeping the pairings. Its live announcement can still be used for
+    /// signing until the phone changes cards or disconnects. False: the stored list could not be rewritten; call again.
+    /// </summary>
+    /// <param name="certificateSha1">Hex, either case (<see cref="CertificateSummary.Sha1"/>).</param>
+    public bool ForgetCard(string certificateSha1)
+    {
+        bool Matches(PhoneSignerPeer peer) => peer.Certificate is { } der && SavedCards.CertificateId(der) is { } id
+            && string.Equals(id, certificateSha1, StringComparison.OrdinalIgnoreCase);
+        PhoneSignerPeer Scrubbed(PhoneSignerPeer peer) => Matches(peer) ? peer with { Certificate = null } : peer;
+
+        // Scrub the display even if persistence fails. Check storage independently, so a retry still finds a
+        // certificate that is already gone from memory.
+        var changed = _phones.Any(Matches);
+        if (changed) _phones = [.. _phones.Select(Scrubbed)];
+        var stale = LiveSession is null && string.Equals(Certificate?.Sha1, certificateSha1, StringComparison.OrdinalIgnoreCase);
+        if (stale) RestoreCachedCertificate();
+        var stored = _store.Peers;
+        var saved = true;
+        if (stored.Any(Matches))
+        {
+            _store.Save([.. stored.Select(Scrubbed)]);
+            saved = !_store.Peers.Any(Matches);
+        }
+        if (changed || stale) Notify();
+        return saved;
+    }
+
+    /// <summary>What is shown while no phone is connected: the card the most recent phone announced last.</summary>
+    private void RestoreCachedCertificate()
+    {
+        var cached = Phone?.Certificate;
+        if (Certificate is { } shown && cached.AsSpan().SequenceEqual(shown.Der)) return;
+        Certificate = Summary(cached);
     }
 
     // MARK: Link
@@ -217,22 +325,28 @@ public sealed class PhoneSignerComputer
         if (!active)
         {
             _central?.Stop();
+            RetireCandidate();
             _session?.Close();
             _session = null;
+            RestoreCachedCertificate();
             Stage = null;
             Connection = PhoneConnection.Off;
-            Changed?.Invoke();
+            Notify();
             return;
         }
         if (_central is null)
         {
             _central = _createCentral();
             _central.AvailabilityChanged += value => _context.Post(_ => AvailabilityChanged(value), null);
-            _central.Connected += (link, phone) => _context.Post(_ => _ = CandidateAsync(link, phone), null);
+            _central.Connected += (link, phone) =>
+            {
+                var scan = _scan;
+                _context.Post(_ => _ = CandidateAsync(link, phone, scan), null);
+            };
         }
         _central.Start();
         if (_session is null) Connection = Idle;
-        Changed?.Invoke();
+        Notify();
     }
 
     private PhoneConnection Idle => _availability switch
@@ -248,18 +362,18 @@ public sealed class PhoneSignerComputer
         _availability = value;
         if (_session is not null || Connection == PhoneConnection.Off) return;
         Connection = Idle;
-        Changed?.Invoke();
+        Notify();
     }
 
     /// <summary>A phone offering the service is connected. The handshake decides whether it is ours.</summary>
-    private async Task CandidateAsync(IPhoneSignerLink link, string id)
+    private async Task CandidateAsync(IPhoneSignerLink link, string id, object scan)
     {
-        if (_session is not null || _connecting)
+        if (!ReferenceEquals(_scan, scan) || _session is not null || _candidate is not null)
         {
             link.Close();
             return;
         }
-        _connecting = true;
+        _candidate = link;
         try
         {
             if (_handshake is { } handshake && Pairing?.Stage == PhonePairingStage.Waiting)
@@ -272,51 +386,61 @@ public sealed class PhoneSignerComputer
                 link.Close();
                 return;
             }
-            var known = _phones.ToArray();
-            var refused = 0;
-            foreach (var phone in known)
-            {
-                if (!link.IsOpen) break;
-                try
-                {
-                    var session = await PhoneSignerComputerSession.OpenAsync(link, identity, phone, _computerName, _timeouts);
-                    _misses.Remove(id);
-                    Adopt(session);
-                    return;
-                }
-                catch (PhoneSignerHandshakeException)
-                {
-                    refused++;   // another phone, or one that no longer knows this computer
-                }
-                catch (Exception)
-                {
-                    break;
-                }
-            }
-            link.Close();
-            if (refused == known.Length)
-            {
-                // It answered for every phone this computer knows and is none of them.
-                _central?.Ignore(id, TimeSpan.FromSeconds(300));
-            }
-            else
-            {
-                // The link broke or the phone was not ready (app just opened, Bluetooth hiccup): try again soon,
-                // and more slowly if it keeps happening.
-                var count = _misses.GetValueOrDefault(id);
-                _misses[id] = count + 1;
-                _central?.Ignore(id, TimeSpan.FromSeconds(Math.Min(1.5 * Math.Pow(2, count), 120)));
-            }
+            await ReconnectAsync(link, id, identity);
         }
         finally
         {
-            _connecting = false;
+            if (ReferenceEquals(_candidate, link)) _candidate = null;
+        }
+    }
+
+    private async Task ReconnectAsync(IPhoneSignerLink link, string id, PhoneSignerIdentityKey identity)
+    {
+        var known = _phones.ToArray();
+        var refused = 0;
+        foreach (var phone in known)
+        {
+            if (!ReferenceEquals(_candidate, link) || !link.IsOpen) break;
+            try
+            {
+                var session = await PhoneSignerComputerSession.OpenAsync(link, identity, phone, _computerName, _timeouts);
+                if (!ReferenceEquals(_candidate, link))
+                {
+                    session.Close();
+                    return;
+                }
+                _misses.Remove(id);
+                Adopt(session);
+                return;
+            }
+            catch (PhoneSignerHandshakeException)
+            {
+                refused++;   // another phone, or one that no longer knows this computer
+            }
+            catch (Exception)
+            {
+                break;
+            }
+        }
+        link.Close();
+        if (!ReferenceEquals(_candidate, link)) return;
+        if (refused == known.Length)
+        {
+            // It answered for every phone this computer knows and is none of them.
+            _central?.Ignore(id, TimeSpan.FromSeconds(300));
+        }
+        else
+        {
+            // The link broke or the phone was not ready (app just opened, Bluetooth hiccup): try again soon,
+            // and more slowly if it keeps happening.
+            var count = _misses.GetValueOrDefault(id);
+            _misses[id] = count + 1;
+            _central?.Ignore(id, TimeSpan.FromSeconds(Math.Min(1.5 * Math.Pow(2, count), 120)));
         }
     }
 
     private async Task PairAsync(IPhoneSignerLink link, string id, PhoneSignerComputerPairing handshake)
     {
-        _pairingLink = link;
         try
         {
             var session = await PhoneSignerComputerSession.PairAsync(link, handshake, _computerName, (name, code, attemptsLeft) =>
@@ -324,12 +448,12 @@ public sealed class PhoneSignerComputer
                 var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _context.Post(_ =>
                 {
-                    Show(code, name, attemptsLeft);
+                    if (ReferenceEquals(_handshake, handshake)) Show(code, name, attemptsLeft);
                     shown.TrySetResult();
                 }, null);
                 return shown.Task;
             }, _timeouts);
-            if (Pairing is null)   // cancelled here at the last moment
+            if (Pairing is null || !ReferenceEquals(_handshake, handshake))
             {
                 session.Close();
                 return;
@@ -343,22 +467,19 @@ public sealed class PhoneSignerComputer
         catch (Exception)
         {
             link.Close();
+            if (!ReferenceEquals(_handshake, handshake)) return;
             if (Pairing?.Stage == PhonePairingStage.Waiting)
             {
                 // Not the phone that scanned this code, or not yet: look again in a moment.
                 _central?.Ignore(id, TimeSpan.FromSeconds(3));
             }
-            else if (Pairing is not null && ReferenceEquals(_handshake, handshake))
+            else if (Pairing is not null)
             {
                 // A phone saw the digits and did not finish: this scanned code is spent.
                 _handshake = null;
                 Pairing = Pairing with { Stage = PhonePairingStage.Failed };
                 Refresh();
             }
-        }
-        finally
-        {
-            if (ReferenceEquals(_pairingLink, link)) _pairingLink = null;
         }
     }
 
@@ -367,7 +488,7 @@ public sealed class PhoneSignerComputer
     {
         if (Pairing is null || _handshake is null) return;
         Pairing = Pairing with { Stage = PhonePairingStage.Code, Phone = phone, Code = code, AttemptsLeft = attemptsLeft };
-        Changed?.Invoke();
+        Notify();
     }
 
     private void Adopt(PhoneSignerComputerSession session)
@@ -384,24 +505,27 @@ public sealed class PhoneSignerComputer
             {
                 if (!ReferenceEquals(_session, session)) return;
                 _session = null;
+                RestoreCachedCertificate();
                 Stage = null;
                 if (Connection == PhoneConnection.Connected) Connection = Idle;
-                Changed?.Invoke();
+                Notify();
             }, null));
     }
 
     private void IdentityChanged(byte[]? der, PhoneSignerComputerSession session)
     {
-        Certificate = Summary(der);
         var known = _phones.FirstOrDefault(peer => peer.Is(session.PhoneKey));
+        // A repeated announcement on this link must not cache a forgotten card again.
+        var repeated = known is not null && Phone?.Is(session.PhoneKey) == true && (Certificate?.Der).AsSpan().SequenceEqual(der);
         var peer = (known ?? new PhoneSignerPeer(session.PhoneKey, session.PhoneName, DateTimeOffset.UtcNow)) with
         {
-            Name = session.PhoneName, Certificate = der,
+            Name = session.PhoneName, Certificate = repeated ? known!.Certificate : der,
         };
+        Certificate = Summary(der);
         _phones.RemoveAll(other => other.Is(peer.Key));
         _phones.Insert(0, peer);
         _store.Save(_phones);
-        Changed?.Invoke();
+        Notify();
     }
 
     private static CertificateSummary? Summary(byte[]? der)

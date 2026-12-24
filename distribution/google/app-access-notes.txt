@@ -1,5 +1,7 @@
-Local signing and verification do not require an eSemnBun account. Real signing requires a compatible USB reader via OTG, an active Moldovan electronic identity card and the card owner's authorization. NFC is not supported.
+Local signing and verification require no eSemnBun account. Use NFC on a supported Android device or a compatible USB reader via OTG. Real signing needs a Moldovan electronic identity card with an active signing certificate and the owner’s approval. Open Sign, choose a PDF, select the method and continue. The owner enters the PIN on the device. No shared identity account or test PIN is available.
 
-For hardware-free interface review, open Settings, enable Demo mode and confirm. Fictional cards and synthetic documents are visibly labelled; demo outputs are not real signatures. Disable Demo mode before connecting real hardware.
+To explore without hardware, enable Demo mode in Settings and confirm. The cards and documents are fictional. Demo results have no valid signatures. Turn off Demo mode before connecting real hardware.
 
-The embedded browser opens third-party public-service websites that have their own login requirements. No shared identity account or card PIN is provided. Background signing requests use a foreground notification to request user interaction. The owner must finalize app-access, Data Safety, government-app and content-rating declarations for the submitted release.
+Settings → Saved cards manages card identities. Adding a photo and details is optional. Settings → Sign on a computer pairs the device with a desktop installation over Bluetooth. The phone owner must approve each transfer of a saved copy separately.
+
+The embedded browser opens third-party public-service websites with their own login requirements. Background browser requests use a foreground notification to request user interaction.

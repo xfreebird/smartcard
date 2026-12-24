@@ -12,4 +12,25 @@ public interface ICardTransport : IDisposable
     byte[]? Atr => null;
 
     byte[] Transmit(byte[] apdu);
+
+    /// <summary>
+    /// Takes the card's power away and gives it back, so the card forgets what the last session left
+    /// (<see cref="CardRecovery"/>, spec/diagnostics.md §3). False where the transport cannot or the card did not
+    /// come back. Never called after a PIN was sent.
+    /// </summary>
+    bool PowerCycle() => false;
+
+    /// <summary>
+    /// Keeps other programs' commands away from the card until <see cref="EndExclusive"/>: mutual authentication
+    /// is refused (6985) when a foreign command lands between its two steps. Held only for those few commands.
+    /// </summary>
+    void BeginExclusive() { }
+
+    /// <summary>
+    /// With <paramref name="required"/>, shared transports must throw if they cannot isolate the commands.
+    /// Transports that already isolate their connection use the ordinary transaction hooks.
+    /// </summary>
+    void BeginExclusive(bool required) => BeginExclusive();
+
+    void EndExclusive() { }
 }

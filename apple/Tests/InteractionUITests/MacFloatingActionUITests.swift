@@ -22,7 +22,7 @@ final class MacFloatingActionUITests: XCTestCase {
             let position = sign.frame
             let workspace = app.scrollViews["signing.workspace"].firstMatch
             XCTAssertTrue(workspace.exists)
-            let lastFile = app.descendants(matching: .any)["sign.options.Sample-request.txt"].firstMatch
+            let lastFile = app.descendants(matching: .any)["sign.options.note.txt"].firstMatch
             XCTAssertTrue(lastFile.exists)
             let filePosition = lastFile.frame.minY
             workspace.scroll(byDeltaX: 0, deltaY: -600)
@@ -80,6 +80,30 @@ final class MacFloatingActionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sign.submit"].exists)
     }
 
+    func testSignResultOpensSignatureInspector() {
+        let app = launch(scenario: "success", files: "fixture-single")
+        defer { app.terminate() }
+        let shortcut = app.buttons["document.signatures"].firstMatch
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["sign.revealResult"].firstMatch.exists)
+        shortcut.click()
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.buttons["verify.disclosure.signature"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(sheet.buttons["document.signatures"].firstMatch.exists)
+    }
+
+    func testDocumentsOffersSignaturesOnlyOnSignedFiles() {
+        let app = launch(scenario: "documents-protection", files: ":", section: "activity")
+        defer { app.terminate() }
+        let shortcuts = app.buttons.matching(identifier: "document.signatures")
+        wait("Three signing results and two protection outputs", in: app) {
+            app.buttons.matching(identifier: "documents.openDetails").count == 5 && shortcuts.count == 3
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["Signed documents"].firstMatch.exists)
+        shortcuts.firstMatch.click()
+        XCTAssertTrue(app.sheets.firstMatch.buttons["verify.disclosure.signature"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     private func assertFloating(_ button: XCUIElement, in window: XCUIElement, enabled: Bool = true) {
         XCTAssertTrue(button.waitForExistence(timeout: 15))
         XCTAssertEqual(window.buttons.matching(identifier: "sign.submit").count, 1)
@@ -121,14 +145,14 @@ final class MacFloatingActionUITests: XCTestCase {
     }
 
     private func launch(scenario: String = "ready", files: String = "fixture", language: String = "en",
-                        theme: String = "light") -> XCUIApplication {
+                        theme: String = "light", section: String = "sign") -> XCUIApplication {
         let app = makeMacTestApplication()
         app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
             "MSIGN_DEMO_PREVIEW": "0", "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_FILES": files,
             "MSIGN_DEMO_SCENARIO": scenario, "MSIGN_UI_TEST_SCENARIO": "sign-success",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.mac-floating.\(UUID().uuidString)"]
         app.launchArguments = ["-appLanguage", language, "-AppleLanguages", "(\(language))", "-appTheme", theme,
-            "-bridgeEnabled", "NO", "-mainSection", "sign", "--show-main-window"]
+            "-bridgeEnabled", "NO", "-mainSection", section, "--show-main-window"]
         app.launch()
         return app
     }

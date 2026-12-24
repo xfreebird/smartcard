@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build release APK + AAB into dist/android/ as eSemnBun-<version>.apk / .aab  (AND-10, UX-12)
-# (public name eSemnBun; the codename / applicationId md.moldsign.app stays in the code).
-# The AppGallery edition, which has no in-app browser (D-20), goes to dist/android/appgallery/ as
+# The standard and Huawei APKs share application ID md.esemnbun.app and the embedded browser.
+# The separately marked AppGallery edition goes to dist/android/appgallery/ as
 # eSemnBun-<version>-appgallery.apk: same application ID, version code and signing key, for Huawei only.
 #
 # Signing (optional, all four together) — the upload key never goes into the repo:
@@ -31,8 +31,7 @@ GALLERY="$OUT/appgallery"
 mkdir -p "$GALLERY/optimization"
 # Fail before signing if the actual AAB lacks the selected AGP/R8 optimization.
 python3 "$ROOT/scripts/ci/android_build_policy.py" --aab "$AAB_IN"
-# Fail before signing if an edition is not what its name says: the in-app browser must be in the standard
-# packages and must not be in the AppGallery one.
+# Check the destination marker, browser code and eID resources before signing either edition.
 python3 "$ROOT/scripts/android_edition.py" --expect standard "$APK_IN"
 python3 "$ROOT/scripts/android_edition.py" --expect standard "$AAB_IN"
 python3 "$ROOT/scripts/android_edition.py" --expect appgallery "$GALLERY_IN"
@@ -66,6 +65,7 @@ mkdir -p "$OUT/optimization"
 cp app/build/outputs/mapping/release/mapping.txt "$OUT/optimization/"
 cp app/build/outputs/mapping/release/configuration.txt "$OUT/optimization/"
 FINAL_AAB=("$OUT"/*.aab)
+python3 "$ROOT/scripts/android_edition.py" --expect standard "${FINAL_AAB[0]}"
 python3 "$ROOT/scripts/ci/android_build_policy.py" --aab "${FINAL_AAB[0]}" > "$OUT/optimization/build-policy.json"
 cat "$OUT/optimization/build-policy.json"
 # The AppGallery edition is optimized on its own, so its stack traces need its own mapping.

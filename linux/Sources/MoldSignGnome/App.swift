@@ -18,21 +18,30 @@ final class MoldSignApp {
     }
     private let updates: UpdateChecker
     private var updateTimer: Task<Void, Never>?
-    /// Status light → Quick Settings "Background Apps" (UX-01); created at startup (needs the D-Bus connection).
-    private var portal: BackgroundPortal?
     private var held = false
     private var notifiedBackground = false
     /// `--background`: start with the bridge only, no window (XDG autostart / Background portal, LNX-12).
     private var startHidden: Bool
+    /// The first activation is the start of the app. Later ones, and opened files, ask for the window.
+    private var activated = false
     private let activation: ActivationPolicy
+    /// The session bus's one instance: starting the app again activates this process.
+    private let unique: Bool
+    private let reopenable: Bool?
+    /// The Background portal's `RequestBackground`, set at startup (the portal needs the D-Bus connection). With
+    /// an answer block, the answer says whether the sandbox lets the app stay without a window.
+    var requestBackground: ((_ reason: String, _ autostart: Bool, _ answer: ((Bool) -> Void)?) -> Void)?
 
     /// `nonUnique`: run as a separate local instance (demo previews, tests) instead of the session-bus singleton.
+    /// `reopenable`: whether starting the app again reaches a hidden one (tests; nil asks the session bus).
     init(startHidden: Bool, launchState: any LaunchStateStoring = JSONLaunchStateStore(),
-         controller: AppController = AppController(), updates: UpdateChecker = UpdateChecker(), nonUnique: Bool = false) {
+         controller: AppController = AppController(), updates: UpdateChecker = UpdateChecker(), nonUnique: Bool = false,
+         reopenable: Bool? = nil) {
         activation = ActivationPolicy(store: launchState)
         self.controller = controller
         self.updates = updates
         self.startHidden = startHidden
+        self.reopenable = reopenable
         // G_APPLICATION_HANDLES_OPEN (1 << 2). Recent GLib marks GApplicationFlags as a flag enum, which
         // renames its constants in Swift; the raw value imports the same on every GLib version.
         // Allow isolated Debug onboarding previews alongside the installed instance.
@@ -41,7 +50,8 @@ final class MoldSignApp {
         #else
         let preview = false
         #endif
-        app = adw_application_new(Self.id, GApplicationFlags(rawValue: (1 << 2) | ((preview || nonUnique || controller.isDemo) ? (1 << 5) : 0)))!
+        unique = !(preview || nonUnique || controller.isDemo)
+        app = adw_application_new(Self.id, GApplicationFlags(rawValue: (1 << 2) | (unique ? 0 : (1 << 5))))!
         onSignal(app, "startup") { [unowned self] in startup() }
         onSignal(app, "activate") { [unowned self] in activate() }
         onOpenFiles(app) { [unowned self] paths in open(paths) }
@@ -81,10 +91,15 @@ final class MoldSignApp {
         withCStringArray(["<Control>w"]) { gtk_application_set_accels_for_action(app.cast(), "window.close", $0) }
 
         let window = mainWindow
-        controller.askStamp = { item, holder, origin, done in
-            return presentPDFStampEditor(parent: window.window, item: item, holder: holder, requester: origin, cancelled: { done(.cancel) }) {
+        controller.askStamp = { [unowned self] item, holder, origin, done in
+            return presentPDFStampEditor(parent: window.window, item: item, holder: holder, requester: origin,
+                                         memory: controller.stampMemory, cancelled: { done(.cancel) }) {
                 done(.proceed($0))
             }
+        }
+        controller.askAgentBatch = { [unowned self] items, holder, requester, details, done in
+            presentStampReview(parent: window.window, items: items, holder: holder, requester: requester, details: details,
+                               memory: controller.stampMemory, cancelled: { done(nil) }) { done($0) }
         }
         controller.askPIN = { request, done in
             presentPINDialog(parent: window.window.widget, request: request, completion: done)
@@ -118,8 +133,10 @@ final class MoldSignApp {
                 catch { self.controller.toast?(L10n.text(.ui_demo_data_could_not_be_prepared)) }
             }
         }
+        // Status light → Quick Settings "Background Apps" (UX-01).
         let portal = BackgroundPortal(application: app)
-        self.portal = portal
+        requestBackground = { portal.requestBackground(reason: $0, autostart: $1, completion: $2) }
+        controller.canReopenWhenHidden = reopenable ?? (unique && g_application_get_dbus_connection(app.cast()) != nil)
         controller.configureLoginStartup = { enabled, done in
             LoginStartup.configure(enabled, portal: portal, completion: done)
         }
@@ -147,7 +164,8 @@ final class MoldSignApp {
                 ]
                 if ProcessInfo.processInfo.environment["MSIGN_QA_STAMP_PREVIEW"] == "1", ProcessInfo.processInfo.environment["MSIGN_QA_FILE_OPTIONS"] != "1", let item = model.signItems.first {
                     let sample = ProcessInfo.processInfo.environment["MSIGN_QA_STAMP_FILE"].map { SignItem(url: URL(fileURLWithPath: $0)) } ?? item
-                    presentPDFStampEditor(parent: window.window, item: sample, holder: model.certificate?.holder ?? "", applyQueue: { _ in }) { _ in }
+                    presentPDFStampEditor(parent: window.window, item: sample, holder: model.certificate?.holder ?? "",
+                                          memory: model.stampMemory, applyQueue: { _ in }) { _ in }
                 }
                 if let data = try? JSONSerialization.data(withJSONObject: marker, options: [.sortedKeys]) {
                     wroteReady = (try? data.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil
@@ -189,11 +207,17 @@ final class MoldSignApp {
     }
 
     private func activate() {
-        let destination = activation.destination(backgroundRequested: startHidden,
-                                                 backgroundAllowed: controller.shouldRunInBackground)
+        // G_APPLICATION_IS_SERVICE (1 << 0), set by `--gapplication-service`: every activation comes from outside.
+        let service = (g_application_get_flags(app.cast()).rawValue & 1) != 0
+        let kind = LaunchWindowPolicy.activation(first: !activated, backgroundArgument: startHidden, service: service)
+        activated = true
         startHidden = false
+        let background = LaunchWindowPolicy.asksForBackground(kind, showWindowAtLaunch: controller.settings.showWindowAtLaunch,
+                                                              canReopen: controller.canReopenWhenHidden)
+        let destination = activation.destination(backgroundRequested: background,
+                                                 backgroundAllowed: controller.shouldRunInBackground)
         if destination == .background {
-            goBackground()
+            goBackground(launch: kind == .launch)
             return
         }
         presentWindow()
@@ -203,6 +227,7 @@ final class MoldSignApp {
 
     /// Files from the file manager ("Deschide cu eSemnBun") or the command line go to "Semnează".
     private func open(_ paths: [String]) {
+        activated = true
         startHidden = false
         presentWindow()
         presentOnboardingIfNeeded()
@@ -254,16 +279,28 @@ final class MoldSignApp {
 
     /// Window hidden, bridge still listening: hold the application so it outlives its window, and tell the
     /// Background portal (Flatpak keeps it alive; GNOME lists it under Background Apps with the status text).
-    private func goBackground() {
+    /// `launch`: a plain start that shows no window (the choice in Preferences). In the sandbox the portal has to
+    /// agree first: a hidden app it refused would be stopped, so the window comes after all.
+    private func goBackground(launch: Bool = false) {
         _ = mainWindow   // dialogs for bridge requests need a (hidden) window to attach to
         if !held {
             held = true
             g_application_hold(app.cast())
         }
-        if LoginStartup.sandboxed {
-            portal?.requestBackground(reason: L10n.text(.ui_esemnbun_monitors_cards_and_signing_requests_in_the_background),
-                                      autostart: controller.settings.launchAtLogin)
+        let reason = L10n.text(.ui_esemnbun_monitors_cards_and_signing_requests_in_the_background)
+        if LoginStartup.sandboxed && launch {
+            requestBackground?(reason, controller.settings.launchAtLogin) { [weak self] granted in
+                guard let self, self.held else { return }
+                if granted { self.notifyBackground() } else { self.presentWindow() }
+            }
+            return
         }
+        if LoginStartup.sandboxed { requestBackground?(reason, controller.settings.launchAtLogin, nil) }
+        notifyBackground()
+    }
+
+    /// Once per run: the app is still there, and how to open it.
+    private func notifyBackground() {
         #if os(Linux)
         if !notifiedBackground {
             notifiedBackground = true

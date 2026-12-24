@@ -104,6 +104,21 @@ enum Style {
     button.card-disclosure:hover { background-color: alpha(white, 0.95); }
     button.card-disclosure:active { background-color: white; }
 
+    .identity-portrait { border-radius: 6px; }
+    /* The paper stays light in either theme. Keep text and symbolic icons dark on it. */
+    button.identity-details, button.identity-details label, button.identity-details image {
+        color: #183ea9;
+    }
+    button.identity-details {
+        background: white; border-radius: 999px;
+        box-shadow: 0 0 0 1px alpha(#183ea9, 0.48), 0 1px 2px alpha(black, 0.1);
+        padding: 0 8px; min-height: 28px; min-width: 14px;
+        -gtk-icon-size: 14px;
+    }
+    button.identity-details.compact { min-height: 24px; padding: 0 5px; }
+    button.identity-details:hover { background: #edf3ff; }
+    button.identity-details:active { background: #d6e4ff; }
+
     button.wallet-dot { min-width: 20px; min-height: 20px; padding: 0; }
 
     .wallet-placeholder .placeholder-title { font-weight: bold; font-size: 1.1em; }

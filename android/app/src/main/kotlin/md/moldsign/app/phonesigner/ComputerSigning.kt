@@ -59,6 +59,7 @@ class ComputerSigning(
     /** The card refused the PIN of this certificate: a saved copy of it is wrong. */
     private val wrongPin: (certificateSha1: String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val rememberCard: (CertificateSummary) -> Unit = {},
 ) {
     /** The card chosen on screen, or null. Set by the screen's model. */
     @Volatile var card: () -> ComputerSigningCard? = { null }
@@ -127,6 +128,7 @@ class ComputerSigning(
                     throw reported(error)
                 }
                 keep(key, pin)
+                rememberCard(certificate)
                 signed(name, computer.name)
                 signature
             } finally {

@@ -18,7 +18,7 @@ Each lane passes through several outcomes. Report them separately; a green workf
 | Outcome | Evidence |
 | --- | --- |
 | Built | The workflow job succeeded and its artifact has a recorded SHA-256 |
-| Published download | The file is on the GitHub Release, listed in `SHA256SUMS.txt` and served by the website |
+| Published download | The file is on the GitHub Release, listed in `SHA256SUMS.txt` and linked from the website's Downloads page |
 | Uploaded to a store | TestFlight build `VALID`, Play bundle uploaded, Huawei draft attached |
 | Submitted for review | App Store `WAITING_FOR_REVIEW`, Play track submitted, Huawei state Reviewing, Microsoft certification |
 | Available to users | The store approved and released the version |
@@ -64,7 +64,7 @@ GH_HOST=github.com gh workflow run apple-testflight.yml -R xfreebird/smartcard \
 GH_HOST=github.com gh workflow run android-build.yml -R xfreebird/smartcard -f upload_play=false
 ```
 
-`only=desktop` keeps store builds out of Release. The Apple store packages come from Apple TestFlight. Android is built once by Android build, so Google Play and the website serve the same APK and bundle. The same run also builds the AppGallery edition for Huawei: the same version code and signing key, without the in-app browser, in the artifact `esemnbun-android-appgallery`. `only=all` also builds iOS and Android inside Release. Google Play accepts such a Release run as its source, but the Huawei workflow accepts only an Android build run.
+`only=desktop` keeps store builds out of Release. The Apple store packages come from Apple TestFlight. Android is built once by Android build, so Google Play and the website serve the same APK and bundle. The same run produces the separately marked Huawei APK in `esemnbun-android-appgallery`. It shares the version code, signing key and browser features with the standard edition. `only=all` also builds iOS and Android inside Release. Google Play accepts such a Release run as its source, but the Huawei workflow accepts only an Android build run.
 
 Identify each run by its workflow, inputs and head commit, and keep the Android build's run ID: the store steps reuse its artifact.
 
@@ -85,7 +85,7 @@ The Release workflow runs these jobs:
 When Release succeeds, two workflows start on their own:
 
 - **CLI package repositories** (`cli-packages.yml`) waits until the latest stable release has every CLI file. It then builds the signed APT and RPM repositories, the Scoop and Homebrew definitions and a tested Chocolatey package, uploads them to the release and refreshes `SHA256SUMS.txt`. It also runs weekly and on demand.
-- **Website** (`website.yml`) regenerates the download metadata and the macOS, Windows and Linux update feeds from the latest release. It verifies the listed digests and deploys GitHub Pages. It runs again after the package feeds succeed.
+- **Website** (`website.yml`) regenerates the download links and the macOS, Windows and Linux update feeds from the latest release. The Downloads page links to the release files on GitHub; the workflow checks each file's listed address, size and digest, copies no installer, verifies and stages the signed package feeds, and deploys GitHub Pages. It runs again after the package feeds succeed.
 
 ## 4. Attach the Android APK
 
@@ -108,7 +108,7 @@ Check the APK's package name, version code and upload certificate (`apksigner ve
 The Release MSI carries the project's self-signed certificate. Public releases replace the MSI and the CLI ZIP with copies signed by the Certum code-signing certificate. Its key is a cloud key reached only through Certum SimplySign Desktop, so this step runs on an owner-controlled Mac with SimplySign and Jsign, not in Actions:
 
 1. Download the released MSI and CLI ZIP and record their hashes.
-2. Sign `esemnbun.exe` and rebuild a copy of the ZIP with only that file replaced. Keep entry names, order, timestamps and attributes. Signing `esemnbun.exe` covers both its CLI and MCP modes.
+2. Sign `esemnbun.exe` and rebuild a copy of the ZIP with only that file replaced. Keep entry names, order, timestamps and attributes. This signs the reader-only CLI. The desktop package contains the MCP listener.
 3. Sign a copy of the MSI with an RFC 3161 timestamp. The MSI signature covers the installer; it does not add signatures to files inside it.
 4. Verify both with `osslsigncode verify`. Ideally also verify on Windows with `signtool verify /pa /all /v` and `Get-AuthenticodeSignature`.
 5. Upload both with `--clobber`, regenerate `SHA256SUMS.txt` as in step 4, then dispatch `cli-packages.yml`. The Chocolatey package, the Scoop definition and the repository archive then carry the signed executable, and the website redeploys after it.
@@ -151,7 +151,7 @@ The publisher checks the APK identity and upload certificate, then uploads the b
 - `deferred_review`: an existing review was preserved and nothing was submitted.
 - `submitted`: sent for Google review. The Play Console's Publishing overview shows the approval.
 
-**Huawei AppGallery.** Huawei gets the AppGallery edition, which opens every site in the phone's browser. Stage that APK from the same run as a draft, then submit it for review with the owner's API credentials:
+**Huawei AppGallery.** Stage the AppGallery APK as a draft. Check the version code and signing certificate, the localized descriptions and release notes, the reviewer remarks and both privacy scenarios before submitting the new build.
 
 ```sh
 GH_HOST=github.com gh workflow run huawei-appgallery.yml -R xfreebird/smartcard -f android_run_id=ANDROID_RUN
@@ -159,7 +159,7 @@ GH_HOST=github.com gh run download ANDROID_RUN -R xfreebird/smartcard --name ese
 python3 scripts/appgallery.py --apk appgallery/eSemnBun-X.Y.Z-appgallery.apk --version-code CODE   # HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON set
 ```
 
-Both steps refuse a package that has the in-app browser.
+Both steps require the AppGallery edition marker, embedded browser code and browser connection resources. The APK upload preserves the existing store text and privacy tags. For browser sign-in and signing, disclose **Name**, **ID card** and **Phone number** under **App functionality** and **Disclosure to third parties**. Explain that the developer does not collect those certificate fields. While the browser connection is on, an allowed website can request a certificate containing these fields before PIN entry.
 
 The draft workflow defers without changes while an older review is active. The script reports when the build is already uploaded or superseded.
 

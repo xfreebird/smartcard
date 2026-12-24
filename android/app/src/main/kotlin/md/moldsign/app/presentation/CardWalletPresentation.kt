@@ -21,7 +21,7 @@ fun WalletState.toCardWalletContent(): CardWalletContent {
             problem != null -> stringResource(R.string.wallet_problem_description, card.readerName, problem, index + 1, cards.size)
             cert == null -> stringResource(R.string.wallet_reading_description, card.readerName, index + 1, cards.size)
             else -> stringResource(R.string.wallet_card_description, cert.commonName,
-                SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(cert.notAfter), index + 1, cards.size)
+                SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(cert.notAfter), index + 1, cards.size)
         }
         IdentityCardContent(card.readerId, card.readerName, cert?.commonName ?: card.readerName,
             surname, given, cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty(),

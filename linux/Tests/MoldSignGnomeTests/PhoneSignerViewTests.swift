@@ -111,7 +111,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
         h.phoneCentral.connected?(link, "phone-1")
         XCTAssertTrue(h.settle(until: { h.controller.phonePairing?.kind == .code }, timeout: 5))
         let shown = try XCTUnwrap(h.controller.phonePairing)
-        XCTAssertTrue(GTKTest.contains(dialog.cast(), text: shown.spacedCode))
+        XCTAssertTrue(h.settle(until: { GTKTest.contains(dialog.cast(), text: shown.spacedCode) }, timeout: 3),
+                      "The dialog must render the new code before the phone answers")
         XCTAssertTrue(GTKTest.contains(dialog.cast(), text: localized(.phone_pair_code_title, "Telefonul Anei")))
 
         typed.value = shown.code
@@ -274,6 +275,236 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertEqual(second.controller.phonePanel.kind, .intro)
     }
 
+    func testPreviewEndsWithItsOwnSourceEvenWhenTheOtherSourceHasTheSameCard() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        connect(h, phoneKey: phoneKey)
+        let session = try XCTUnwrap(h.controller.identitySession)
+        let cert = try XCTUnwrap(h.controller.phone.certificate)
+        let document = try XCTUnwrap(DemoMode("1").identities.first?.document)
+        let cards = h.controller.identityCards
+        cards.setDuration(-1)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.insert(1, generation: 2)
+        let slot = try XCTUnwrap(h.controller.cards.first)
+        XCTAssertEqual(slot.certificate?.der, cert.der)
+        cards.reveal(.init(document: document, certificate: cert, source: .reader(slot.key)))
+        h.insert(0)
+        XCTAssertFalse(cards.hasDetails(for: cert.sha1Hex))
+        XCTAssertTrue(session === h.controller.identitySession)
+
+        h.insert(1, generation: 3)
+        cards.reveal(.init(document: document, certificate: cert, source: .phone(session)))
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        // Disconnect before the dialog's first frame. libadwaita 1.5 reports
+        // the dialog as visible before the underlying sheet has opened.
+        XCTAssertNotNil(GTKTest.visibleDialog(window))
+        session.close()
+        XCTAssertTrue(h.settle(until: { !cards.hasDetails(for: cert.sha1Hex) }, timeout: 3),
+                      "The phone preview must be evicted despite the reader's matching card")
+        XCTAssertTrue(h.settle(until: { GTKTest.visibleDialog(self.window) == nil }, timeout: 3),
+                      "A disconnect during presentation must dismiss the details dialog")
+        XCTAssertEqual(h.controller.phone.certificate?.der, cert.der, "The cached certificate remains for reconnect")
+        XCTAssertEqual(h.controller.cards.first?.certificate?.der, cert.der)
+        XCTAssertNil(h.controller.identitySession)
+    }
+
+    /// Same fictional subject serial and minimal public fields as the Mac phone-preview tests.
+    private func previewCertificate(_ holder: String) -> Data {
+        func tlv(_ tag: UInt8, _ value: Data) -> Data { Data([tag, UInt8(value.count)]) + value }
+        let empty = tlv(0x30, Data())
+        let attribute = tlv(0x06, Data([0x55, 4, 5])) + tlv(0x0C, Data(holder.utf8))
+        let subject = tlv(0x30, tlv(0x31, tlv(0x30, attribute)))
+        let key = tlv(0x30, empty + tlv(0x03, Data([0, 1])))
+        let fields = tlv(0x02, Data([1])) + empty + empty + empty + subject + key
+        return tlv(0x30, tlv(0x30, fields))
+    }
+
+    func testApprovedPhonePortraitSurvivesClosingUntilSavedAndUnlockIsLocal() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone")])
+        let panel = PhonePanel(controller: h.controller)
+        adw_application_window_set_content(window.cast(), panel.root)
+        let holder = "0000000000000", requests = Locked(0)
+        let der = previewCertificate(holder)
+        let document = try Fixtures.sampleDocument(holderID: holder)
+        XCTAssertTrue(document.matchesSigningCertificate(der))
+        let bytes = try document.savedPreview(certificateDER: der)
+        var host = phoneHost()
+        host.certificate = { der }
+        host.sharePreview = { _, _ in requests.value += 1; return bytes }
+        connect(h, phoneKey: phoneKey, host: host)
+        let cards = h.controller.identityCards
+        let choice = try XCTUnwrap(PhoneCardSelection(h.controller))
+        let id = choice.certificate.sha1Hex
+        func click(_ key: L10n.Key) throws {
+            let button = try XCTUnwrap(GTKTest.buttons(panel.root, tooltip: L10n.text(key)).first)
+            XCTAssertNotEqual(gtk_widget_get_visible(button), 0)
+            GTKTest.click(button)
+            GTKTest.pump(0.4)
+        }
+        GTKTest.pump()
+        XCTAssertEqual(choice.action, .importPhone)
+        XCTAssertEqual(requests.value, 0)
+        try click(.phone_preview_hint)
+        let first = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(first.widget, text: L10n.text(.phone_preview_source)) }))
+        XCTAssertNotNil(GTKTest.button(first.widget, labelled: L10n.text(.identity_export)))
+        XCTAssertFalse(GTKTest.buttons(first.widget, tooltip: localized(.identity_copy_value, L10n.text(.identity_number))).isEmpty)
+        XCTAssertEqual(cards.shared(on: choice.session)?.document.portrait, document.portrait)
+        XCTAssertFalse(cards.hasSaved(for: id))
+        XCTAssertNil(cards.portrait(for: id), "A temporary phone grant does not populate the reader")
+        GTKTest.dismissDialogs(window)
+        XCTAssertTrue(GTKTest.widgets(panel.root, ofType: gtk_picture_get_type()).contains {
+            gtk_widget_get_visible($0) != 0 && gtk_picture_get_paintable($0.opaque) != nil
+        })
+        XCTAssertFalse(choice.canOpen(h.controller), "The old Import button must be stale after consent")
+        try click(.linux_cards_show)
+        let again = try XCTUnwrap(dialog)
+        GTKTest.click(GTKTest.button(again.widget, labelled: L10n.text(.linux_cards_save)))
+        XCTAssertTrue(GTKTest.pump(until: { cards.hasSaved(for: id) && !cards.busy }))
+        XCTAssertEqual(h.previewVault.saves.count, 1)
+        XCTAssertNil(cards.shared(on: choice.session))
+        cards.lock()
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == nil }))
+        XCTAssertEqual(PhoneCardSelection(h.controller)?.action, .unlock)
+        try click(.identity_preview_open)
+        XCTAssertTrue(GTKTest.pump(until: { cards.portrait(for: id) == document.portrait }))
+        let reopened = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(reopened.widget, text: L10n.text(.identity_preview_source)))
+        XCTAssertEqual(requests.value, 1, "View and Unlock must not send another request")
+        XCTAssertTrue(h.vault.saves.isEmpty && h.pinRequests.isEmpty && h.signer.signed.isEmpty)
+    }
+
+    func testChangingThePhoneCardWithdrawsThePhotoAndInvalidatesTheOldAction() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Phone")])
+        let holder = "0000000000000"
+        let announced = Locked(previewCertificate(holder))
+        let updates = AsyncStream<Void>.makeStream()
+        defer { updates.continuation.finish() }
+        let bytes = try Fixtures.sampleDocument(holderID: holder).savedPreview(certificateDER: announced.value)
+        let requests = Locked(0)
+        var host = phoneHost()
+        host.certificate = { announced.value }
+        host.identityChanges = { updates.stream }
+        host.sharePreview = { _, _ in requests.value += 1; return bytes }
+        connect(h, phoneKey: key, host: host)
+        let first = try XCTUnwrap(PhoneCardSelection(h.controller))
+        showPhoneDetails(parent: window.widget, controller: h.controller, selection: first)
+        let cards = h.controller.identityCards
+        XCTAssertTrue(GTKTest.pump(until: { cards.shared(on: first.session) != nil }))
+        let view = try XCTUnwrap(PhoneCardSelection(h.controller))
+        XCTAssertEqual(view.action, .view)
+        // A reader with the same eID has a separate grant and lifetime.
+        let same = view.certificate
+        h.cardData.certificates[Fixtures.readers[0]] = same
+        h.insert(1)
+        let slot = try XCTUnwrap(h.controller.cards.first)
+        cards.reveal(.init(document: try Fixtures.sampleDocument(), certificate: same, source: .reader(slot.key)))
+        h.insert(0)
+        XCTAssertFalse(cards.hasDetails(for: same.sha1Hex))
+        XCTAssertNotNil(cards.shared(on: first.session))
+        announced.value = previewCertificate("0000000000001")
+        updates.continuation.yield(())
+        XCTAssertTrue(h.settle(until: {
+            h.controller.phone.certificate?.der == announced.value && !cards.unlocked &&
+                GTKTest.visibleDialog(self.window) == nil
+        }, timeout: 3))
+        XCTAssertEqual(PhoneCardSelection(h.controller)?.action, .importPhone)
+        XCTAssertFalse(first.canOpen(h.controller))
+        showPhoneDetails(parent: window.widget, controller: h.controller, selection: view)
+        GTKTest.pump()
+        XCTAssertEqual(requests.value, 1)
+        XCTAssertNil(GTKTest.visibleDialog(window))
+        XCTAssertTrue(h.previewVault.saves.isEmpty && h.vault.saves.isEmpty && h.pinRequests.isEmpty)
+    }
+
+    func testPhoneWithNoSharingCapabilityCanRegisterButNeverRequestsAPhoto() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Phone")])
+        connect(h, phoneKey: key)
+        let selected = try XCTUnwrap(PhoneCardSelection(h.controller))
+        XCTAssertNil(selected.action)
+        presentCardSettings(parent: window.widget, controller: h.controller)
+        GTKTest.pump(0.4)
+        let settings = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(settings.widget, text: L10n.text(.card_phone_no_import)))
+        XCTAssertTrue(GTKTest.buttons(settings.widget, tooltip: L10n.text(.phone_preview_hint)).isEmpty)
+        GTKTest.dismissDialogs(window)
+        showSavedCards(parent: window.widget, controller: h.controller)
+        GTKTest.pump(0.4)
+        let saved = try XCTUnwrap(dialog)
+        GTKTest.click(GTKTest.button(saved.widget, labelled: L10n.text(.linux_cards_add)))
+        GTKTest.pump(0.4)
+        let add = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(add.widget, text: L10n.text(.card_phone_add_hint)))
+        XCTAssertTrue(GTKTest.buttons(add.widget, labelled: L10n.text(.phone_preview_get)).isEmpty)
+        GTKTest.click(GTKTest.button(add.widget, labelled: L10n.text(.linux_cards_add)))
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == saved }))
+        XCTAssertEqual(h.controller.identityCards.index.cards, [.init(id: selected.certificate.sha1Hex)])
+        XCTAssertTrue(h.previewVault.saves.isEmpty && h.vault.saves.isEmpty && h.pinRequests.isEmpty)
+    }
+
+    func testPhonePreviewExplainsTheFailureWithoutRequestingAPIN() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        let refusal = Locked<PhoneSignerFailureCode>(.declined)
+        var host = phoneHost()
+        host.sharePreview = { _, _ in throw PhoneSignerFailure(refusal.value) }
+        connect(h, phoneKey: phoneKey, host: host)
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        let sheet = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let cases: [(PhoneSignerFailureCode, L10n.Key)] = [
+            (.declined, .phone_preview_declined), (.busy, .phone_preview_busy),
+            (.cancelled, .phone_preview_cancelled), (.noCard, .phone_preview_missing),
+            (.cardChanged, .phone_preview_mismatch), (.unsupported, .phone_error_update),
+            (.connectionLost, .phone_error_connection), (.invalidRequest, .phone_preview_failed)
+        ]
+        for (code, key) in cases {
+            refusal.value = code
+            if code != .declined { // Clicking Import starts the first request, retries are explicit.
+                GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet, labelled: L10n.text(.phone_preview_get)).last))
+            }
+            XCTAssertTrue(h.settle(until: {
+                !h.controller.identityCards.busy && GTKTest.contains(sheet, text: L10n.text(key))
+            }, timeout: 3), code.rawValue)
+        }
+        XCTAssertFalse(h.controller.identityCards.unlocked)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+    }
+
+    func testLockWithdrawsPendingPhonePreviewWithoutSavingOrSigning() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
+        let started = Locked(false), cancelled = Locked(false)
+        let wait = AsyncStream<Void>.makeStream()
+        defer { wait.continuation.finish() }
+        var host = phoneHost()
+        host.sharePreview = { _, _ in
+            started.value = true
+            for await _ in wait.stream { break }
+            cancelled.value = Task.isCancelled
+            throw CancellationError()
+        }
+        connect(h, phoneKey: phoneKey, host: host)
+        let cards = h.controller.identityCards
+        let id = try XCTUnwrap(h.controller.phone.certificate?.sha1Hex)
+        showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
+        let sheet = try XCTUnwrap(dialog)
+        XCTAssertTrue(h.settle(until: { started.value && cards.busy }, timeout: 3))
+        XCTAssertTrue(GTKTest.contains(sheet.widget, text: L10n.text(.phone_preview_wait)))
+        cards.lock()
+        XCTAssertTrue(h.settle(until: {
+            cancelled.value && !cards.busy && GTKTest.visibleDialog(self.window) == nil
+        }, timeout: 3))
+        XCTAssertFalse(cards.hasDetails(for: id))
+        XCTAssertFalse(cards.hasSaved(for: id))
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+    }
+
     // MARK: - Signing through the phone
 
     /// The batch the phone producer is handed to, scripted per test. Runs on the controller's phone queue.
@@ -420,6 +651,47 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertFalse(h.controller.canCancelSigning)
     }
 
+    func testAgentBatchAsksPhoneForWholeListAndStopsOnFirstInvalidSignature() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Telefon", certificate: card)])
+        let directory = TestEnvironment.directory()
+        let bytes = try Data(contentsOf: Fixtures.pdf(in: directory))
+        let documents = ["first.pdf", "second.pdf"].map {
+            MCPDocument(filename: $0, hash: bytes.sha256().hexString, stamp: nil, bytes: bytes)
+        }
+        let asked = Locked<[PhoneSignerSignRequest]>([])
+        var host = phoneHost()
+        host.sign = { request, _, progress in
+            asked.value.append(request)
+            progress(.waitingForCard)
+            return Data(repeating: 0x5A, count: 512)
+        }
+        connect(h, phoneKey: key, host: host)
+        var review: (([PDFStampPlacement?]?) -> Void)?
+        h.controller.askAgentBatch = { _, _, _, details, answer in
+            XCTAssertTrue(details.allSatisfy { $0.contains("Telefon") })
+            review = answer
+            return { answer(nil) }
+        }
+        var started = 0
+        var finished = false
+        h.controller.signAgentBatch(documents, folder: directory, client: "Editor", authorized: { true },
+                                    willSign: { started += 1 }, mayStart: { true },
+                                    save: { _, _ in XCTFail("Expected invalid signature") }) { error in
+            XCTAssertNotNil(error)
+            finished = true
+        }
+        XCTAssertTrue(asked.value.isEmpty)
+        review?([nil, nil])
+        XCTAssertTrue(h.settle(until: { finished }, timeout: 10))
+        XCTAssertEqual(started, 1)
+        XCTAssertEqual(asked.value.count, 1)
+        XCTAssertEqual(asked.value.first?.documents, documents.map(\.filename))
+        XCTAssertEqual(asked.value.first?.index, 0)
+        XCTAssertTrue(h.pinRequests.isEmpty && h.approvals.isEmpty)
+        XCTAssertFalse(h.controller.isSigning)
+    }
+
     /// PS-13: a local agent's request follows the chosen source. The document is reviewed and approved here,
     /// then the phone asks its owner; this computer asks for no PIN.
     func testAnAgentsRequestIsReviewedHereAndThenSentToThePhone() throws {
@@ -490,5 +762,70 @@ final class PhoneSignerViewTests: GnomeTestCase {
 
         XCTAssertTrue(h.pinRequests.isEmpty, "The PIN of the phone's card is typed on the phone only")
         XCTAssertTrue(h.consents.isEmpty)
+    }
+
+    /// The stamp an agent's document was given in the editor, with a place of its own on single pages, is the
+    /// one its signature is built with. The core builds the stamped document before it asks for the card's
+    /// signature: with places that fit, the phone is asked; with a place outside its page the request stops
+    /// at the document and the phone never hears of it.
+    func testAnAgentsStampWithItsOwnPlacesIsTheOneTheDocumentIsBuiltWith() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Telefonul Anei", certificate: card)])
+        let staged = try Fixtures.pdf(pages: 3, in: TestEnvironment.directory(), name: "agent.pdf")
+        let pdf = try Data(contentsOf: staged)
+        var results: [Result<Data, Error>] = []
+        var started = 0
+        let asked = Locked(0)
+        var host = phoneHost()
+        host.sign = { _, _, progress in
+            asked.value += 1
+            progress(.waitingForCard)
+            return Data(repeating: 0x5A, count: 512)
+        }
+        connect(h, phoneKey: phoneKey, host: host)
+        /// The request number `number`: the editor answers with `stamp`, and the document is approved.
+        func request(_ stamp: PDFStampPlacement, number: Int) {
+            h.controller.signAgentPDF(pdf, name: "agent.pdf", stagingURL: staged, authorized: { true },
+                                      willSign: { started += 1 }, completion: { results.append($0) })
+            XCTAssertEqual(h.stamps.count, number)
+            guard h.stamps.count == number else { return }
+            XCTAssertEqual(h.stamps[number - 1].item.stamp?.pagePlaces, [:], "The editor starts with one place for every page")
+            h.stamps[number - 1].answer(.proceed(stamp))
+            XCTAssertEqual(h.approvals.count, number)
+            guard h.approvals.count == number else { return }
+            h.approvals[number - 1].answer(true)
+        }
+
+        // Top left on page 1, bottom right on page 3, nothing on page 2.
+        let placed = PDFStampPlacement(page: 2, otherPages: [0], pagePlaces: [
+            0: PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113),
+            2: PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113),
+        ]).bound(to: pdf)
+        request(placed, number: 1)
+        XCTAssertTrue(h.settle(until: { results.count == 1 }, timeout: 10))
+        XCTAssertEqual(asked.value, 1, "The document was built with both places, then the phone was asked")
+        XCTAssertEqual(started, 1)
+        // The fake phone has no card key: what it returns is refused, as for any stamp.
+        if case .failure(AppController.AgentSigningError.phone(let code))? = results.first {
+            XCTAssertEqual(code, "OUTCOME_UNKNOWN")
+        } else {
+            XCTFail("Expected the phone's answer")
+        }
+
+        // The same stamp with page 1's place reaching beyond the page.
+        var beyond = placed
+        beyond.pagePlaces[0] = PDFStampRect(x: 0.90, y: 0, width: 0.40, height: 0.113)
+        request(beyond, number: 2)
+        XCTAssertTrue(h.settle(until: { results.count == 2 }, timeout: 10))
+        XCTAssertEqual(asked.value, 1, "A place that does not fit its page stops the request before the phone")
+        XCTAssertEqual(started, 1)
+        if case .failure(CardError.signFailed(let message))? = results.last {
+            XCTAssertEqual(message, "The signature stamp must fit inside the page")
+        } else {
+            XCTFail("Expected the document to be refused")
+        }
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.controller.phone.canSign, "The link stays")
+        XCTAssertTrue(h.pinRequests.isEmpty)
     }
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Apply reviewed native 09:41 clock crops and optional status-bar strips.
+"""Verify native 09:41 captures or apply a previously reviewed legacy crop.
 
-Requires Pillow. The manifest records original and resulting SHA-256 hashes, source
-crops and exact edit rectangles. Repeated runs skip already-normalized images.
+Native captures use the simulator or emulator clock. Only legacy records with
+explicit crop coordinates support edits. Repeated runs skip unchanged images.
 """
 import argparse
 import hashlib
@@ -30,7 +30,7 @@ def main():
         current = sha(path)
         if current == row.get('sha256'):
             continue
-        if args.check:
+        if args.check or row.get('edited') is False:
             raise SystemExit(f'Screenshot changed without clock review: {path}')
         if current != row['originalSha256']:
             raise SystemExit(f'Unexpected source screenshot: {path}')
@@ -78,7 +78,7 @@ def main():
         image.save(path, optimize=True)
         row['sha256'] = sha(path)
         changed += 1
-    if not args.check:
+    if changed:
         MANIFEST.write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'{len(manifest["images"])} clock records verified; {changed} images normalized')
 

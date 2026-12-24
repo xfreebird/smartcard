@@ -154,6 +154,30 @@ test('download page follows the hash, scroll position and explicit selection', (
   assert.equal(browser.window.count('scroll') + browser.window.count('hashchange') + browser.window.visualViewport.count('resize'), 0);
 });
 
+test('Mac downloads keep MCP in the desktop app and out of both CLI labels', () => {
+  browser = installBrowser();
+  for (const [locale, settings] of Object.entries({en: 'Manage MCP…', ro: 'Gestionează MCP…', ru: 'Управление MCP…'})) {
+    resetSite({locale});
+    const root = render(jsx(DownloadsPage, {}));
+    const mac = root.byId('macos');
+    const elements = root.hosts(mac.children);
+    const homebrew = elements.find(node => node.type === 'summary' && textOf(node).includes('Homebrew'));
+    const cli = elements.find(node => node.type === 'a' && textOf(node).includes('TAR.GZ'));
+    assert.match(textOf(homebrew), /CLI/);
+    assert.match(textOf(cli), /CLI/);
+    assert.doesNotMatch(textOf(homebrew) + textOf(cli), /MCP/);
+    assert.ok(textOf(mac).includes(settings));
+    assert.ok(!elements.some(node => node.props.href === '/packages/mcp.md'));
+    for (const id of ['windows', 'linux']) {
+      const section = root.byId(id);
+      assert.ok(textOf(section).includes('MCP'));
+      const elements = root.hosts(section.children).filter(node => ['summary', 'a'].includes(node.type));
+      for (const item of elements) assert.doesNotMatch(textOf(item), /MCP/i);
+    }
+    root.unmount();
+  }
+});
+
 test('download page groups standalone apps before command-line tools', () => {
   browser = installBrowser({height: 0});
   resetSite({locale: 'ro'});
@@ -164,7 +188,7 @@ test('download page groups standalone apps before command-line tools', () => {
   const installers = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer'));
   assert.equal(installers[0].props.className, 'download-installer download-installer-primary');
   assert.ok(textOf(installers[0]).startsWith('Aplicație desktop · '));
-  assert.ok(installers.some(node => textOf(node).startsWith('Instrumente CLI și MCP · ')));
+  assert.ok(installers.some(node => textOf(node).startsWith('Instrumente CLI · ')));
   const mac = textOf(root.byId('macos'));
   assert.ok(mac.includes('Aplicație desktop · DMG') && !mac.includes('Mac App Store nu are'));
   const windows = textOf(root.byId('windows'));

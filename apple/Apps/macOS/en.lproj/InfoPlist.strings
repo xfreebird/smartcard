@@ -1,1 +1,2 @@
-"NSBluetoothAlwaysUsageDescription" = "Connects your phone, so you can sign here with the card you hold to it.";
+"NSBluetoothAlwaysUsageDescription" = "Connect your phone to sign or, with your approval, receive a saved card photo and details.";
+"NSCameraUsageDescription" = "eSemnBun uses the camera to read the three lines on the back of your ID card. The image is processed on this Mac and isn’t saved.";

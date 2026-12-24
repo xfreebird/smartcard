@@ -55,12 +55,15 @@ final class FakeVault: PINStoring {
 }
 
 final class FakeBridge: BridgeHosting {
+    private(set) var forgotten = [String]()
+    func forgetCard(certificateSHA1: String) { forgotten.append(certificateSHA1) }
     var allowsLegacyDesktopClient = false
     var state: BridgeState = .stopped { didSet { onStateChange?() } }
     var previewPDFEnabled: (() -> Bool)?
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)?
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)?
     var onSignResult: ((BridgeRequest, Error?) -> Void)?
+    var onLocalCardSigned: ((Data) -> Void)?
     var remoteCard: (() throws -> MoldSignServer.RemoteCard?)?
     var onStateChange: (() -> Void)?
     var stateOnStart: BridgeState = .running
@@ -97,11 +100,16 @@ final class FakeSigner: DocumentSigning {
     var failures: [String: Error] = [:]
     var outputDirectory: URL?
     private(set) var signed: [(file: String, pin: String, reader: String)] = []
+    /// The reason each document was given, in the order they were signed.
+    private(set) var reasons: [PDFSignatureReason] = []
+    /// The stamp each document was signed with, by file name.
+    private(set) var placements: [String: PDFStampPlacement] = [:]
     private let lock = NSLock()
 
     func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
-        lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); lock.unlock()
+        lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); reasons.append(item.reason)
+        placements[item.url.lastPathComponent] = item.stamp; lock.unlock()
         progress(.signing)
         progress(.timestamping)
         if let failure = failures[item.url.lastPathComponent] { throw failure }
@@ -155,6 +163,19 @@ final class TestActivityStore: ActivityStoring {
 
 /// The four fictional demo certificates as real parsed X.509 summaries, plus a minimal explicit one.
 enum Fixtures {
+    static func sampleDocument(holderID: String? = nil) throws -> IdentityDocument {
+        // ICAO TD1 sample adapted to MDA, with optional DG11. The DG2 is the
+        // same four greyscale pixels as the core IdentityDocument tests.
+        let zone = "I<MDAD231458907<<<<<<<<<<<<<<<7408122F1204159MDA<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
+        let dg1 = Data([0x61, 93, 0x5F, 0x1F, 90]) + Data(zone.utf8)
+        let dg2 = try XCTUnwrap(Data(base64Encoded: "dYHvf2GB6wIBAX9ggeShC4EBAocCAQGIAgAIXy6B00ZBQwAwMTAAAAAA0wABAAAAxQAAAAAAAAAAAAAAAAAAAAABAAACAAIAAAAAAAD/2P/gABBKRklGAAEBAAABAAEAAP/bAEMAAwICAgICAwICAgMDAwMEBgQEBAQECAYGBQYJCAoKCQgJCQoMDwwKCw4LCQkNEQ0ODxAQERAKDBITEhATDxAQEP/AAAsIAAIAAgEBEQD/xAAUAAEAAAAAAAAAAAAAAAAAAAAJ/8QAFxABAAMAAAAAAAAAAAAAAAAAAQARMf/aAAgBAQAAPwAsQKwn/9k="))
+        let dg11 = holderID.map { value in
+            let length = UInt8(value.utf8.count)
+            return Data([0x6B, length + 3, 0x5F, 0x10, length]) + Data(value.utf8)
+        }
+        return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: dg11)
+    }
+
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11", notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000)) -> SigningService.CertificateSummary {
         .init(der: Data(holder.utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
               serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter)
@@ -198,6 +219,33 @@ enum Fixtures {
         return url
     }
 
+    /// An unsigned PDF with `pages` empty A4 pages.
+    static func pdf(pages: Int, in folder: URL, name: String = "pages.pdf") throws -> URL {
+        var objects = ["<< /Type /Catalog /Pages 2 0 R >>"]
+        let kids = (0..<pages).map { "\($0 + 3) 0 R" }.joined(separator: " ")
+        objects.append("<< /Type /Pages /Kids [\(kids)] /Count \(pages) >>")
+        for _ in 0..<pages { objects.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>") }
+        var out = "%PDF-1.7\n"
+        var offsets: [Int] = []
+        for (index, body) in objects.enumerated() {
+            offsets.append(out.utf8.count)
+            out += "\(index + 1) 0 obj\n\(body)\nendobj\n"
+        }
+        let table = out.utf8.count
+        out += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        for offset in offsets {
+            let text = String(offset)
+            out += String(repeating: "0", count: 10 - text.count) + text + " 00000 n \n"
+        }
+        out += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+        let url = folder.appendingPathComponent(name)
+        try Data(out.utf8).write(to: url)
+        return url
+    }
+
+    /// A picture the stamp can draw: one filled rectangle.
+    static let svg = Data("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 20'><rect width='10' height='20' fill='#003399'/></svg>".utf8)
+
     static func file(in folder: URL, name: String, contents: String = "text") throws -> URL {
         let url = folder.appendingPathComponent(name)
         try Data(contents.utf8).write(to: url)
@@ -217,11 +265,29 @@ final class FakeNames: @unchecked Sendable {
     static let dropped = [BridgeNameCheck.controlHost: ["185.108.181.18"]]
 }
 
+/// A device that knows no file and no application: it answers "not found" to every command and records
+/// what it was asked. Stands in for a token the app does not drive yet (spec/diagnostics.md §2).
+final class ScriptedToken: CardTransport {
+    let readerName = "Scripted token"
+    private let lock = NSLock()
+    private var commands: [Data] = []
+    var sent: [Data] { lock.lock(); defer { lock.unlock() }; return commands }
+    private(set) var disconnects = 0
+
+    func transmit(_ apdu: Data) throws -> Data {
+        lock.lock(); commands.append(apdu); lock.unlock()
+        return Data([0x6A, 0x82])
+    }
+
+    func disconnect() { disconnects += 1 }
+}
+
 /// AppController wired to fakes, with every UI hook recorded.
 final class ControllerHarness {
     let names = FakeNames()
     let monitor = FakeMonitor()
     let vault = FakeVault()
+    let previewVault = FakeVault()
     let bridge = FakeBridge()
     let cardData: FakeCardData
     let signer = FakeSigner()
@@ -230,6 +296,10 @@ final class ControllerHarness {
     let activity = TestActivityStore()
     let phoneStore: MemoryPhoneStore
     let phoneCentral = FakePhoneCentral()
+    /// The stamp's own picture and the diagnostic log, in memory and in the test's folder: never the app's.
+    let pictures = MemoryStampPictureStore()
+    let diagnosticLog = DiagnosticLog()
+    let diagnostics: AppDiagnostics
     let controller: AppController
     var toasts: [String] = []
     var actionToasts: [(text: String, button: String, action: () -> Void)] = []
@@ -246,6 +316,7 @@ final class ControllerHarness {
     init(cards: Int = 1, settings: AppSettings = TestSettings.defaults, service: SigningService = SigningService(),
          activity seed: [ActivityItem] = [], documents: [ActivityItem] = [], vaultProblem: String? = nil,
          hooks: Bool = true, start: Bool = true, phones: [PhoneSignerPeer] = [],
+         diagnosticsFile: URL? = nil,
          transport: @escaping (String?) throws -> CardTransport = { _ in throw CardError.noReader }) {
         cardData = Fixtures.cardData(max(cards, 1))
         phoneStore = MemoryPhoneStore(phones)
@@ -254,12 +325,15 @@ final class ControllerHarness {
         activity.activity = seed
         activity.documents = documents
         vault.problem = vaultProblem
-        controller = AppController(service: service, vault: vault, monitor: monitor, transportFactory: transport,
+        let logFile = diagnosticsFile ?? TestEnvironment.directory().appendingPathComponent("log/esemnbun-diagnostics.jsonl")
+        diagnostics = AppDiagnostics(file: logFile, log: diagnosticLog)
+        controller = AppController(service: service, vault: vault, previewVault: previewVault, monitor: monitor, transportFactory: transport,
                                    batchSigner: BatchSigningService(signer: signer, vault: vault),
                                    documentVerifier: verifier, cardData: cardData, activityStore: activity,
                                    settingsStore: self.settings, bridge: bridge,
                                    phoneStore: phoneStore, phoneCentral: { central.created += 1; return central },
-                                   bridgeNameResolver: { [names] in names.answers[$0] })
+                                   bridgeNameResolver: { [names] in names.answers[$0] },
+                                   stampPictures: pictures, diagnostics: diagnostics)
         if hooks { installHooks() }
         guard start else { return }
         controller.start()
@@ -346,6 +420,7 @@ final class FakePhoneCentral: PhoneSignerScanning {
         scanning = false
     }
 
+    func resetDiscoveryBackoff() { ignored.removeAll() }
     func ignore(_ phone: String, for seconds: TimeInterval) { ignored[phone] = seconds }
 }
 

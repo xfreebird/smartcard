@@ -25,7 +25,7 @@ final class PINCoordinator {
         }
         if let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
-            guard let stored = await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
+            guard let stored = try? await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
             return (stored, false)
         }
         return await pinDecision.request(fallback: nil, present: {

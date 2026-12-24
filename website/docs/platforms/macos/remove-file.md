@@ -20,4 +20,4 @@ In **Documents**, select **Protect files** in the toolbar. Choose **Remove file*
 
 Desktop only. This permanently removes one supported regular local file after confirmation. It cannot guarantee erasure from SSDs, snapshots, backups or other copies. Unsupported locations and links are refused. Mobile document providers do not support this operation.
 
-<GuideScreenshot src="/img/guide/macos/en/protect-remove-light.png" alt="Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal." steps={[{"text": "Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal.", "x": 50, "y": 86}]} />
+<GuideScreenshot src="/img/guide/macos/en/protect-remove-light.png" alt="Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal." steps={[{"text": "Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal.", "x": 50, "y": 95}]} />

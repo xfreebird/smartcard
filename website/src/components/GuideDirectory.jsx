@@ -9,7 +9,7 @@ const copy = {
   ru: {search:'Найдите задачу',hint:'Ищите PDF, PIN, браузер или Siri…',device:'Устройство',all:'Все устройства и интерфейсы',results:'Результаты',empty:'Задача не найдена. Попробуйте другое слово или устройство.',app:'Руководства приложения',cli:'Командная строка (CLI)',reference:'Справочник приложения'},
 };
 const fold = text => text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/пин/g,'pin');
-const aliases = {signing:'PDF XML XAdES PAdES stamp ștampilă штамп',preferences:'PIN theme language limbă temă язык тема',automation:'Siri Spotlight Handoff Shortcuts Scurtături команды',unattended:'1Password Keychain env PIN credential',documents:'history istoric история files fișiere файлы',browser:'browser bookmark cookie site browser marcaje браузер закладки cookies'};
+const aliases = {signing:'PDF XML XAdES PAdES stamp ștampilă штамп',preferences:'PIN theme language limbă temă язык тема',automation:'Siri Spotlight Handoff Shortcuts Scurtături команды','saved-cards':'identity ID card PIN photo portrait default NFC fotografie date card implicit фото данные карта по умолчанию',mcp:'agent local desktop client HTTP',documents:'history istoric история files fișiere файлы',browser:'browser bookmark cookie site browser marcaje браузер закладки cookies'};
 
 export default function GuideDirectory({platform}) {
   const {i18n} = useDocusaurusContext();
@@ -38,7 +38,7 @@ export default function GuideDirectory({platform}) {
       {group.platforms.map(id=>{
         const item=navigation.platforms.find(candidate=>candidate.id===id);
         const label=group.platforms.length===1 ? labels.app : item.kind==='cli' ? labels.cli : item.kind==='reference' ? labels.reference : item.labels[locale];
-        const shortcuts=['setup','signing','verification'].map(topic=>item.topics.find(candidate=>candidate.id===topic)).filter(Boolean);
+        const shortcuts=['setup','saved-cards','signing','verification'].map(topic=>item.topics.find(candidate=>candidate.id===topic)).filter(Boolean);
         return <div key={id} className="guide-device-option">
           <Link className="guide-device-overview" to={`/docs/platforms/${id}/`}>{label} →</Link>
           <ul>{shortcuts.map(topic=><li key={topic.id}><Link to={`/docs/platforms/${id}/${topic.id}/`}>{topic.labels[locale]}</Link></li>)}</ul>

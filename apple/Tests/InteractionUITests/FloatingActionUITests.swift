@@ -78,9 +78,27 @@ final class FloatingActionUITests: XCTestCase {
         if wide { XCTAssertLessThan(field.frame.midY, tile.frame.minY) }
         else { XCTAssertGreaterThan(field.frame.midY, tile.frame.maxY) }
         attach(name: "browser-native-launcher")
+        let invalid = app.staticTexts["Enter a valid web address (https://)."]
+        // Go on an empty address ends the editing without a message.
+        field.tapWhenReady()
+        XCTAssertTrue(field.waitForKeyboardFocus(true))
+        field.typeText("\n")
+        XCTAssertTrue(field.waitForKeyboardFocus(false), "Go on an empty address must release the keyboard")
+        XCTAssertFalse(invalid.exists, "An empty address is not an invalid one")
         field.tapWhenReady()
         field.typeText("ftp://example.org\n")
-        XCTAssertTrue(app.staticTexts["Enter a valid web address (https://)."].waitForPresence(timeout: 5))
+        XCTAssertTrue(invalid.waitForPresence(timeout: 5))
+        // The keyboard stays for a correction; a phone's own control and a tap on the launcher put it away.
+        XCTAssertTrue(field.waitForKeyboardFocus(true))
+        attach(name: "browser-native-invalid-address")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.buttons["browser.hideKeyboard"].firstMatch.tapWhenReady()
+            XCTAssertTrue(field.waitForKeyboardFocus(false), "The keyboard control must release the keyboard")
+            field.tapWhenReady()
+            XCTAssertTrue(field.waitForKeyboardFocus(true))
+        }
+        app.staticTexts["Favorites"].firstMatch.tap()
+        XCTAssertTrue(field.waitForKeyboardFocus(false), "A tap on the launcher must release the keyboard")
         field.tapWhenReady()
         app.buttons["browser.clearAddress"].firstMatch.tapWhenReady()
         field.typeText(url + "?first=1\n")
@@ -111,9 +129,18 @@ final class FloatingActionUITests: XCTestCase {
         if !wide { XCTAssertTrue(app.buttons["Forward"].firstMatch.exists) }
         app.buttons["browser.home"].firstMatch.tapWhenReady()
         XCTAssertTrue(field.waitForPresence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-                                                       "browser.tile.", "Bookmark fixture")).firstMatch.exists)
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                     "browser.tile.", "Bookmark fixture")).firstMatch
+        XCTAssertTrue(saved.exists)
+        // The saved name takes two lines. Beside a one-line name its tile still starts at the same height.
+        if saved.frame.minX > tile.frame.minX {
+            XCTAssertEqual(saved.frame.minY, tile.frame.minY, accuracy: 1, "A long name must not move its tile's icon")
+        }
+        attach(name: "browser-native-long-name")
         XCTAssertFalse(app.webViews.firstMatch.exists)
+        // The launcher's own tap handling leaves a tile its action.
+        saved.tapWhenReady()
+        XCTAssertTrue(page.waitForPresence(timeout: 15), "A tile must still open its site")
     }
 
     private func assertFloating(_ button: XCUIElement, in app: XCUIApplication, hittable: Bool = true) {
@@ -176,5 +203,19 @@ final class FloatingActionUITests: XCTestCase {
         }
         app.launch()
         return app
+    }
+}
+
+private extension XCUIElement {
+    /// The field's own focus: the simulator shows no software keyboard while a hardware one is connected.
+    @MainActor
+    func waitForKeyboardFocus(_ focused: Bool, timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "hasKeyboardFocus == %@", NSNumber(value: focused))
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if predicate.evaluate(with: self) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        } while Date() < deadline
+        return false
     }
 }

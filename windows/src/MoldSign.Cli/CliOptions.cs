@@ -3,29 +3,76 @@ namespace MoldSign.Cli;
 /// <summary>Bad command line; exit code 1.</summary>
 internal sealed class UsageException(string message) : Exception(message);
 
+internal enum CliMode { Normal, Silent, Verbose }
+
 /// <summary>Parsed command line (hand-rolled: no reflection, NativeAOT-friendly).</summary>
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "sign", "xades", "verify", "server", "sign-hex", "cms-for-hash", "help"];
+        ["readers", "cert", "card", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
     public string Command { get; init; } = "help";
     public IReadOnlyList<string> Arguments { get; init; } = [];
     public string? Reader { get; init; }
-    public bool Quiet { get; init; }
+    public CliMode Mode { get; init; }
     public bool PinStdin { get; init; }
     public string? Out { get; init; }
     public bool Enveloping { get; init; }
+    public bool MrzStdin { get; init; }
+    public string? PhotoOut { get; init; }
+    public string? Digest { get; init; }
+    public string? SigningCertificate { get; init; }
+    public string? Reason { get; init; }
+    public string? Stamp { get; init; }
+    public string? StampAt { get; init; }
+    public IReadOnlyList<string> StampAtPage { get; init; } = [];
+    public string? StampLanguage { get; init; }
+    public string? StampEmblem { get; init; }
+    public bool StampNoAppName { get; init; }
     /// <summary>Phase TOK: recognize USB tokens and stop at them before any APDU (also MSIGN_EXPERIMENTAL_TOKENS=1).</summary>
     public bool ExperimentalTokens { get; init; }
+    /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
+    public string? DiagnosticLog { get; init; }
+
+    // Discovery, JSON and file protection have their own argument grammars. Strip the
+    // shared mode once, before dispatch, without treating a filename after -- as a flag.
+    internal static (IReadOnlyList<string> Arguments, CliMode Mode) SplitMode(IReadOnlyList<string> args)
+    {
+        var mode = CliMode.Normal;
+        var words = new List<string>(args.Count);
+        var positional = false;
+        foreach (var arg in args)
+        {
+            if (arg == "--") positional = true;
+            var flag = positional ? CliMode.Normal : arg switch
+            {
+                "--silent" or "--quiet" or "-q" => CliMode.Silent,
+                "--verbose" or "--debug" or "-v" => CliMode.Verbose,
+                _ => CliMode.Normal,
+            };
+            if (flag == CliMode.Normal) words.Add(arg);
+            else if (mode != CliMode.Normal) throw new UsageException("Choose only one output mode: --verbose or --silent.");
+            else mode = flag;
+        }
+        return (words, mode);
+    }
 
     public static CliOptions Parse(IReadOnlyList<string> args)
     {
+        var (words, mode) = SplitMode(args);
+        return Parse(words, mode);
+    }
+
+    internal static CliOptions Parse(IReadOnlyList<string> args, CliMode mode)
+    {
         var positionals = new List<string>();
-        string? reader = null, output = null;
-        bool quiet = false, pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
+        var values = new Dictionary<string, string>();
+        var overrides = new List<string>();
+        bool mrzStdin = false, noAppName = false;
+        string? reader = null, output = null, diagnosticLog = null;
+        bool pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
         for (var i = 0; i < args.Count; i++)
         {
@@ -45,11 +92,25 @@ internal sealed record CliOptions
                 case "--help" or "-h" or "-?":
                     help = true;
                     break;
-                case "--quiet" or "-q":
-                    quiet = true;
-                    break;
                 case "--pin-stdin":
                     pinStdin = true;
+                    break;
+                case "--version" when args.Count == 1:
+                    return new CliOptions { Command = "version", Mode = mode };
+                case "--mrz-stdin" when inlineValue is null && !mrzStdin:
+                    mrzStdin = true;
+                    break;
+                case "--stamp-no-app-name" when inlineValue is null && !noAppName:
+                    noAppName = true;
+                    break;
+                case "--stamp-at-page":
+                    overrides.Add(inlineValue ?? Next(args, ref i, name));
+                    break;
+                case "--digest" or "--signing-certificate" or "--reason" or "--stamp" or "--stamp-at"
+                    or "--stamp-emblem" or "--stamp-language" or "--photo-out":
+                    var value = inlineValue ?? Next(args, ref i, name);
+                    if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(name, value))
+                        throw new UsageException($"{name} needs a single value");
                     break;
                 case "--enveloping":
                     enveloping = true;
@@ -63,16 +124,19 @@ internal sealed record CliOptions
                 case "--out":
                     output = inlineValue ?? Next(args, ref i, name);
                     break;
+                case "--diagnostic-log":
+                    diagnosticLog = inlineValue ?? Next(args, ref i, name);
+                    break;
                 case "--pin" or "-p":
                     throw new UsageException(
                         "the PIN is never accepted on the command line; use --pin-stdin or the MSIGN_PIN variable");
                 default:
-                    throw new UsageException($"unknown option '{arg}'");
+                    throw new UsageException($"unknown option '{name}'");
             }
         }
 
         if (help || positionals.Count == 0)
-            return new CliOptions { Command = "help", Quiet = quiet };
+            return new CliOptions { Command = "help", Mode = mode };
 
         string command;
         IReadOnlyList<string> rest;
@@ -96,11 +160,23 @@ internal sealed record CliOptions
             Command = command,
             Arguments = rest,
             Reader = reader,
-            Quiet = quiet,
+            Mode = mode,
             PinStdin = pinStdin,
             Out = output,
             Enveloping = enveloping,
+            MrzStdin = mrzStdin,
+            PhotoOut = values.GetValueOrDefault("--photo-out"),
+            Digest = values.GetValueOrDefault("--digest")?.ToUpperInvariant(),
+            SigningCertificate = values.GetValueOrDefault("--signing-certificate"),
+            Reason = values.GetValueOrDefault("--reason"),
+            Stamp = values.GetValueOrDefault("--stamp"),
+            StampAt = values.GetValueOrDefault("--stamp-at"),
+            StampAtPage = overrides,
+            StampLanguage = values.GetValueOrDefault("--stamp-language"),
+            StampEmblem = values.GetValueOrDefault("--stamp-emblem"),
+            StampNoAppName = noAppName,
             ExperimentalTokens = experimentalTokens,
+            DiagnosticLog = diagnosticLog,
         };
         options.Validate();
         return options;
@@ -110,25 +186,32 @@ internal sealed record CliOptions
     {
         var (min, max) = Command switch
         {
-            "readers" or "cert" or "help" => (0, 0),
+            "readers" or "cert" or "card" or "probe" or "help" or "version" => (0, 0),
             "sign" => (1, 2),
             "xades" => (3, 3),
             "verify" => (1, 2),
-            "server" => (0, 1),
             "sign-hex" or "cms-for-hash" => (1, 1),
             _ => (0, int.MaxValue),
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
-        if (Out is not null && Command != "cert")
-            throw new UsageException("--out only applies to 'cert'");
+        if (Out is not null && Command is not ("cert" or "probe"))
+            throw new UsageException("--out only applies to 'cert' and 'probe'");
         if (Enveloping && Command != "xades")
             throw new UsageException("--enveloping only applies to 'xades'");
         if (Command == "xades" && !XadesFormats.Contains(Arguments[0], StringComparer.Ordinal))
             throw new UsageException($"format must be one of {string.Join(", ", XadesFormats)}");
-        if (Command == "server" && Arguments.Count == 1 &&
-            (!int.TryParse(Arguments[0], out var port) || port is < 1 or > 65535))
-            throw new UsageException("port must be 1-65535");
+        if (Command != "card" && (PhotoOut != null || MrzStdin) || Command == "card" && PinStdin)
+            throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
+        if (SigningCertificate is not null &&
+            (Command is not ("sign" or "xades") || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
+            throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for sign or xades.");
+        if (Digest is not null && (Command != "xades" || Digest is not ("SHA-1" or "SHA-256")))
+            throw new UsageException("Use --digest SHA-1 or SHA-256 with xades.");
+        if (Stamp == null && (StampAt != null || StampAtPage.Count != 0 || StampLanguage != null || StampEmblem != null || StampNoAppName))
+            throw new UsageException("The --stamp-… options need --stamp <pages>.");
+        if (Command != "sign" && (Stamp != null || Reason != null))
+            throw new UsageException("Use --stamp and --reason with sign.");
     }
 
     private static (string Name, string? Value) SplitOption(string arg)
@@ -139,7 +222,7 @@ internal sealed record CliOptions
 
     private static string Next(IReadOnlyList<string> args, ref int i, string name)
     {
-        if (i + 1 >= args.Count) throw new UsageException($"{name} needs a value");
+        if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new UsageException($"{name} needs a value");
         return args[++i];
     }
 }

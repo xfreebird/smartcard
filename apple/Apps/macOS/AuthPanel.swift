@@ -40,6 +40,8 @@ final class AuthPanelController: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if model?.bridgeStampRequest != nil { model?.answerBridgeStamp(.cancel); hide(); return false }
+        if model?.consentRequest != nil { model?.answerConsent(approved: false, trust: false); hide(); return false }
+        if model?.pinRequest != nil { model?.cancelPIN(); hide(); return false }
         return true
     }
 
@@ -68,7 +70,7 @@ private struct AuthPanelContent: View {
     var body: some View {
         Group {
             if let stamp = model.bridgeStampRequest {
-                PDFStampEditor(url: stamp.url, initial: .init(), holder: stamp.holder,
+                PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                     save: { model.answerBridgeStamp(.proceed($0)); onFinish() },
                     onCancel: { model.answerBridgeStamp(.cancel); onFinish() }, requester: stamp.origin)
             } else if let consent = model.consentRequest {

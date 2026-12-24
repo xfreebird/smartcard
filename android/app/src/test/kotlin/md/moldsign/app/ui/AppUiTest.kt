@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -47,8 +48,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp", shadows = [ShadowPdfDocument::class])
-abstract class AppUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
+abstract class AppUiTest(@get:Rule val compose: ComposeTestRule = createEmptyComposeRule()) {
     protected val app: MoldSignApp get() = ApplicationProvider.getApplicationContext()
     private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
@@ -67,6 +67,8 @@ abstract class AppUiTest {
     @After fun closeEverything() {
         scenarios.forEach { runCatching { it.close() } }
         runCatching { app.container.stop() }
+        // A test that turned the diagnostic log on leaves no open file to the next one.
+        md.moldsign.core.DiagnosticLog.shared.stop()
     }
 
     /** Launches MainActivity; [scenario] is a debug DemoMode fixture, [capture] the screenshot (store) variant. */

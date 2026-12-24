@@ -5,6 +5,22 @@ import XCTest
 
 /// The ID-card face and the placeholder cards, painted into off-screen cairo surfaces (no display needed).
 final class CardArtTests: GnomeTestCase {
+    #if os(Linux)
+    func testJPEG2000PortraitDecodesInMemory() throws {
+        // Six grey swatches, encoded with opj_compress -n 1. No document data.
+        let fixture = try XCTUnwrap(Data(base64Encoded:
+            "AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAAgAAAAMAAQcH" +
+            "AAAAAAAPY29scgEAAAAAABEAAACBanAyY/9P/1EAKQAAAAAAAwAAAAIAAAAAAAAAAAAAAAMAAAACAAAA" +
+            "AAAAAAAAAQcBAf9SAAwAAAABAAAEBAAB/1wABEBA/2QAHAABZVNlbW5CdW4gM3gyIHRlc3Qgc3dhdGNo" +
+            "/5AACgAAAAAAGAAB/5PfgDgHjSH9ghQ//9k="))
+        let texture = try XCTUnwrap(identityTexture(fixture))
+        defer { g_object_unref(texture.raw) }
+        XCTAssertEqual(gdk_paintable_get_intrinsic_width(texture), 3)
+        XCTAssertEqual(gdk_paintable_get_intrinsic_height(texture), 2)
+        XCTAssertNil(identityTexture(Data(fixture.prefix(20))))
+    }
+    #endif
+
     private func render(width: Int32 = CardArt.large.width, height: Int32 = CardArt.large.height,
                         _ draw: (OpaquePointer) -> Void) -> (opaque: Int, distinct: Int) {
         let surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height)!

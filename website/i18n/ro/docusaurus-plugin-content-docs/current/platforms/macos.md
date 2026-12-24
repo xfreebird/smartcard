@@ -1,6 +1,6 @@
 ---
 title: "Alternativă MoldSign pentru Mac — semnătură electronică pe macOS"
-description: "Semnează PDF-uri pe Mac cu eSemnBun și cartea de identitate din Moldova. Ghiduri pentru DMG, Mac App Store, verificarea semnăturii și CLI/MCP."
+description: "Folosește cartea de identitate din Moldova cu eSemnBun pentru Mac. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP."
 sidebar_label: "Mac"
 hide_table_of_contents: true
 pagination_prev: null
@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Alternativă MoldSign pentru Mac — semnătură electronică pe macOS
 
-**eSemnBun este o alternativă independentă la MoldSign pentru Mac (macOS).** Folosește o carte de identitate electronică acceptată din Moldova și un cititor USB pentru semnare PDF, semnături XAdES și verificarea documentelor. Atât ediția DMG, cât și ediția Mac App Store detectează cititoare USB și carduri compatibile și permit browserul integrat și browserele externe compatibile. [Instrumentele CLI și MCP](./macos-cli.md) se instalează separat; pachetul CLI din Homebrew nu este aplicația desktop. eSemnBun nu este afiliat cu STISC.
+**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/signing.md). În [Carduri salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC.
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
@@ -21,4 +21,4 @@ Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 ## Înainte de a începe
 
-Pentru eSemnBun 0.2.12 pe macOS 15 sau mai nou. Urmează câte un obiectiv; numerele din imagini corespund instrucțiunilor de sub ele. Apasă imaginea pentru captura la dimensiune completă.
+macOS 15+. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.

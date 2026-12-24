@@ -1,0 +1,1 @@
+Dezvoltatorul nu colectează date din certificate. Cu serviciul browserului activ, site-urile permise și aplicațiile locale pot cere certificate publice eID pentru autentificare sau semnare înainte de PIN. Ele conțin numele și pot include IDNP-ul și numărul de telefon. PIN-ul și poza rămân private.

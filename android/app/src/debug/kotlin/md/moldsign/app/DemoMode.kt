@@ -24,7 +24,7 @@ import java.util.TimeZone
 
 /**
  * DEBUG-ONLY demo mode: fake readers and cards so the wallet can be screenshotted on an emulator without
- * hardware. This file is in `src/debug`; release builds compile `src/release/.../DemoMode.kt`, a no-op, so
+ * hardware. This file is in `src/debug`; release builds compile `src/release/.../ReleaseDemoMode.kt`, a no-op, so
  * neither the fake cards nor the intent extra exist there.
  *
  * ```
@@ -44,8 +44,8 @@ internal object DemoMode {
         intent?.hasExtra(EXTRA) == true && intent.getBooleanExtra("store_capture", false)
 
     // Fictional holders (no real person, no real certificate): SN / GN set like a real MDQSign certificate.
-    private val ionPopescu = certificate("ION POPESCU", "POPESCU", "ION", "1A4C9E21B07D33F0A1C2E5D6B7F8091A2B3C4D5E", notAfterYear = 2030, month = 3)
-    private val anaMindru = certificate("ANA-MARIA MÎNDRU", "MÎNDRU", "ANA-MARIA", "E47B02C9D1F0A3B5C6D7E8F9012345678ABCDEF0", notAfterYear = 2029, month = 11)
+    private val ionPopescu = certificate("ION POPESCU", "POPESCU", "ION", "1A4C9E21B07D33F0A1C2E5D6B7F8091A2B3C4D5E", notAfterYear = 2030, month = 5)
+    private val anaRusu = certificate("ANA RUSU", "RUSU", "ANA", "E47B02C9D1F0A3B5C6D7E8F9012345678ABCDEF0", notAfterYear = 2030, month = 11)
     private var fakePinJob: Job? = null
     private var fakePinRequest: PinRequest? = null
 
@@ -62,7 +62,7 @@ internal object DemoMode {
         val r1 = ReaderSlot("demo-1", "miniLector EVO", ReaderSlot.State.Card, generation = 1)
         val r2 = ReaderSlot("demo-2", "miniLector EVO #2", ReaderSlot.State.Card, generation = 2)
         val c1 = WalletCard(r1.id, r1.name, r1.generation, ionPopescu)
-        val c2 = WalletCard(r2.id, r2.name, r2.generation, anaMindru)
+        val c2 = WalletCard(r2.id, r2.name, r2.generation, anaRusu)
         val state = when (scenario) {
             "one" -> WalletState(listOf(r1), listOf(c1), r1.id)
             "reading" -> WalletState(listOf(r1), listOf(c1.copy(certificate = null)), r1.id)
@@ -74,7 +74,16 @@ internal object DemoMode {
         }
         container.showDemo(state) { card ->
             Thread.sleep(1_200)
-            if (card.readerId == r2.id) anaMindru else ionPopescu
+            if (card.readerId == r2.id) anaRusu else ionPopescu
+        }
+        if (screenshotCapture(intent)) {
+            if (intent?.getStringExtra("capture_dialog") == "browser-authentication") {
+                viewModel.browserNfc.choose(ionPopescu)
+            }
+            when (intent?.getStringExtra("capture_method")) {
+                "nfc" -> viewModel.selectSigningMethod(MainViewModel.SigningMethod.NFC)
+                "reader" -> viewModel.selectSigningMethod(MainViewModel.SigningMethod.Reader)
+            }
         }
         seedActivity(container, longNames = scenario == "history-review")
         viewModel.clearVerifyResults()
@@ -90,11 +99,11 @@ internal object DemoMode {
                     level = if (scenario.contains("xml")) "XAdES-T" else "PAdES-B-T",
                     integrityOk = scenario != "verify-invalid" && scenario != "verify-xml-missing",
                     signatureOk = true, chainOk = scenario != "verify-unconfirmed",
-                    missingDocuments = if (scenario == "verify-xml-missing") listOf("Contract.pdf") else emptyList(),
+                    missingDocuments = if (scenario == "verify-xml-missing") listOf("contract.pdf") else emptyList(),
                     certificateDetails = linkedMapOf("Subject · Name" to "ION POPESCU", "Issuer · Name" to "Example Signing CA", "Serial number" to "12345", "Public key" to "RSA 4096 bits", "SHA-256 fingerprint" to "A1B2C3D4 E5F60718 293A4B5C 6D7E8F90 A1B2C3D4 E5F60718 293A4B5C 6D7E8F90"),
                     details = listOf("Offline verification", "Document digest checked", "Certificate chain checked"),
                 )
-                viewModel.previewVerification(if (scenario == "verify-review") "Municipal-library-renovation-agreement-final-signed.pdf" else if (scenario.contains("xml")) "Contract-semnat.xml" else "Contract-semnat.pdf", if (scenario == "verify-none") emptyList() else listOf(report))
+                viewModel.previewVerification(if (scenario == "verify-review") "Municipal-library-renovation-agreement-final-signed.pdf" else if (scenario.contains("xml")) "contract-semnat.xml" else "contract-semnat.pdf", if (scenario == "verify-none") emptyList() else listOf(report))
             }
             "documents" -> seedSigningDocuments(container, viewModel, batch = false)
             "batch" -> seedSigningDocuments(container, viewModel, batch = true)
@@ -115,7 +124,7 @@ internal object DemoMode {
         val previous = cancelFakePin(container)
         val request = PinRequest(
             requester = null,
-            documentNames = listOf("demo-contract.pdf", "demo-cerere.txt", "demo-invoice.pdf"),
+            documentNames = listOf("contract.pdf", "request.txt", "invoice.pdf"),
             format = "PAdES-T / XAdES-T",
             certificate = ionPopescu,
             attemptsLeft = attemptsLeft,
@@ -150,12 +159,12 @@ internal object DemoMode {
         fun file(name: String, body: String) = File(dir, name).apply { writeText(body) }
         val uris = if (batch) {
             listOf(
-                Uri.fromFile(file("demo-contract.pdf", "%PDF-1.7\n% fictional demo document\n%%EOF\n")),
-                Uri.fromFile(file("demo-cerere.txt", "Document fictiv pentru testarea lotului.\n")),
-                Uri.fromFile(file("demo-invoice.pdf", "%PDF-1.7\n% fictional demo invoice\n%%EOF\n")),
+                Uri.fromFile(file("contract.pdf", "%PDF-1.7\n% fictional demo document\n%%EOF\n")),
+                Uri.fromFile(file("request.txt", "Document fictiv pentru testarea lotului.\n")),
+                Uri.fromFile(file("invoice.pdf", "%PDF-1.7\n% fictional demo invoice\n%%EOF\n")),
             )
         } else {
-            listOf(Uri.fromFile(file("demo-contract.pdf", "%PDF-1.7\n% fictional demo document\n%%EOF\n")))
+            listOf(Uri.fromFile(file("contract.pdf", "%PDF-1.7\n% fictional demo document\n%%EOF\n")))
         }
         // Renderable fictional pages exercise the native placement editor too.
         uris.filter { it.path?.endsWith(".pdf") == true }.forEach { uri ->

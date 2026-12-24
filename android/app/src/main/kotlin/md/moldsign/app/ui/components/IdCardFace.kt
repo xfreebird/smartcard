@@ -23,7 +23,11 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -48,9 +52,8 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /*
- * docs/10 §0.2b (UX-09): the card drawn as a stylized illustration of the Moldovan identity card. It shows only
- * certificate data: NO photo, NO state coat of arms (a neutral shield outline instead), NO document number,
- * NO MRZ, NO IDNP. Fixed colors in light and dark (a physical object, like a Wallet pass) with a hairline border
+ * Stylized identity card. The unlocked home preview may supply a portrait and document expiry.
+ * Other uses show only certificate data. Fixed colors in light and dark (a physical object, like a Wallet pass) with a hairline border
  * and a shadow. All positions and sizes are fractions of the card width W (H = W / 1.618034).
  */
 
@@ -80,22 +83,19 @@ private const val HEAD_RO = "REPUBLICA MOLDOVA"
 private const val HEAD_EN = "REPUBLIC OF MOLDOVA"
 private const val DOC_RO = "CARTE DE IDENTITATE"
 private const val DOC_EN = "IDENTITY CARD"
-private const val L_VALID = "Valabil până la/Valid until"
 private const val L_ISSUER = "Emitent/Issuer"
 
 /** Corner radius 0.045 W, expressed as a percent of the shorter side (H) for RoundedCornerShape. */
 val IdCardShape = RoundedCornerShape(percent = 7)
 
 /** What the status strip says (docs/10 §0.2b). [Used] = "✓ Folosit pentru semnare" on the selected card of the list. */
-private enum class Strip { Ready, Used, Reading, Problem }
+private enum class Strip { Ready, Used, Reading, Problem, Saved }
 
 /**
  * One card face. [usedForSigning] marks the selected card of the expanded wallet list: a ready card's strip then
  * reads "✓ Folosit pentru semnare" in brand blue instead of "● Pregătit pentru semnare" (no separate badge; a card
  * still reading or in error keeps that line). [showReader] adds the reader name under the status line (large
- * sizes); [reserveDisclosure]
- * stops the field values at 0.88 W so they never run under the disclosure button the wallet overlays at
- * (0.935 W, 0.50 H) (docs/10 §0.2b, UX-10 revised).
+ * sizes). [reserveDisclosure] leaves the bottom right clear for the details action.
  */
 @Composable
 fun IdCardFace(
@@ -110,10 +110,12 @@ fun IdCardFace(
     val strip = when {
         problem != null -> Strip.Problem
         !card.hasIdentity -> Strip.Reading
+        card.savedCopy -> Strip.Saved
         usedForSigning -> Strip.Used
         else -> Strip.Ready
     }
     val statusText = when (strip) {
+        Strip.Saved -> stringResource(R.string.home_identity_preview_source)
         Strip.Ready -> stringResource(R.string.card_ready_to_sign)
         Strip.Used -> stringResource(R.string.wallet_used_for_signing)
         Strip.Reading -> stringResource(R.string.status_reading)
@@ -123,6 +125,8 @@ fun IdCardFace(
     val given = card.givenNames
     val surnameLabel = stringResource(R.string.card_surname)
     val givenNamesLabel = stringResource(R.string.card_given_names)
+    val expiryLabel = stringResource(if (card.documentExpiry) R.string.home_identity_expiry else R.string.home_identity_certificate)
+    val issuerLabel = if (card.savedCopy) stringResource(R.string.home_identity_state) else L_ISSUER
     val validUntil = card.validUntil
     val issuer = card.issuer
     val hueShift = card.hueShift
@@ -145,9 +149,9 @@ fun IdCardFace(
             .drawWithCache {
                 val face = layoutFace(
                     measurer, surname.uppercase(), given.uppercase(), validUntil, issuer.uppercase(), statusText,
-                    card.readerName.takeIf { showReader }, reserveDisclosure, hueShift, surnameLabel, givenNamesLabel,
+                    card.readerName.takeIf { showReader }, reserveDisclosure, hueShift, surnameLabel, givenNamesLabel, expiryLabel, issuerLabel,
                 )
-                onDrawBehind { drawFace(face, strip, !card.hasIdentity, pulse) }
+                onDrawBehind { drawFace(face, strip, !card.hasIdentity, pulse, card.portrait) }
             },
     )
 }
@@ -198,6 +202,8 @@ private fun CacheDrawScope.layoutFace(
     hueShift: Float,
     surnameLabel: String,
     givenNamesLabel: String,
+    expiryLabel: String,
+    issuerLabel: String,
 ): FaceLayout {
     val w = size.width
     val h = size.height
@@ -256,7 +262,9 @@ private fun CacheDrawScope.layoutFace(
     val values = mutableListOf<Pair<TextLayoutResult, Offset>>()
     val bars = mutableListOf<Pair<Offset, Size>>()
     fun field(label: String, value: String, x: Float, y: Float, maxW: Float, barW: Float) {
-        val l = measurer.measure(label, labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = maxW.toInt()))
+        val naturalLabel = measurer.measure(label, labelStyle, maxLines = 1)
+        val l = if (naturalLabel.size.width <= maxW) naturalLabel else measurer.measure(label,
+            labelStyle.copy(fontSize = (0.023f * w * maxW / naturalLabel.size.width).toSp()), maxLines = 1)
         labels += l to Offset(x, y)
         val vy = y + l.size.height + 0.004f * h
         if (value.isEmpty()) {
@@ -278,15 +286,18 @@ private fun CacheDrawScope.layoutFace(
     val reading = surname.isEmpty() && given.isEmpty()
     field(surnameLabel, if (reading) "" else surname.ifEmpty { "—" }, x0, rows[0], fullW, 0.36f * w)
     field(givenNamesLabel, if (reading) "" else given.ifEmpty { "—" }, x0, rows[1], fullW, 0.28f * w)
-    field(L_VALID, validUntil, x0, rows[2], x1 - x0 - gap, 0.22f * w)
+    field(expiryLabel, validUntil, x0, rows[2], x1 - x0 - gap, 0.22f * w)
     // The chip is above this row; use the remaining right margin for the issuer.
-    field(L_ISSUER, if (reading) "" else issuer, x1, rows[2], w - margin - x1, 0.18f * w)
+    field(issuerLabel, if (reading) "" else issuer, x1, rows[2], w - margin - x1, 0.18f * w)
 
     // Status strip: x from 0.32 W, y 0.80–0.95 H; dot + one line (+ reader caption on large sizes).
     val dotRadius = 0.011f * w
     val textX = x0 + dotRadius * 2 + 0.015f * w
-    val rightLimit = w - margin
-    val statusStyle = TextStyle(fontSize = (0.03f * w).toSp(), fontWeight = FontWeight.Medium)
+    val rightLimit = if (reserveDisclosure) 0.68f * w else w - margin
+    val naturalStatus = measurer.measure(statusText, TextStyle(fontSize = (0.03f * w).toSp(),
+        fontWeight = FontWeight.Medium), maxLines = 1)
+    val fit = ((rightLimit - textX) / naturalStatus.size.width.coerceAtLeast(1)).coerceIn(.72f, 1f)
+    val statusStyle = TextStyle(fontSize = (0.03f * w * fit).toSp(), fontWeight = FontWeight.Medium)
     val status = measurer.measure(statusText, statusStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1f, rightLimit - textX).toInt()))
     val readerLayout = reader?.let {
         measurer.measure(it, TextStyle(color = LABEL, fontSize = (0.022f * w).toSp()), maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1f, rightLimit - textX).toInt()))
@@ -302,7 +313,7 @@ private fun CacheDrawScope.layoutFace(
     )
 }
 
-private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolean, barAlpha: Float) {
+private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolean, barAlpha: Float, portrait: ImageBitmap?) {
     val w = f.w
     val h = f.h
     drawRect(Brush.linearGradient(PAPER, Offset.Zero, Offset(w, h)))
@@ -331,7 +342,7 @@ private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolea
     headBlock(f.headRight, f.headRightX, BURGUNDY)
     drawShield(Offset(f.emblemX, f.headTop + (f.headBlockH - 0.07f * w) / 2), Size(f.emblemW, 0.07f * w))
     drawChip(Offset(0.855f * w, 0.5f * h - 0.05f * w / 1.618034f), Size(0.10f * w, 0.10f * w / 1.618034f))
-    drawPortrait(Offset(0.045f * w, 0.30f * h), Size(0.20f * w, 0.20f * w * 5f / 3f), 0.02f * w)
+    drawPortrait(Offset(0.045f * w, 0.30f * h), Size(0.20f * w, 0.20f * w * 5f / 3f), 0.02f * w, portrait)
 
     f.labels.forEach { (t, at) -> drawText(t, topLeft = at) }
     f.values.forEach { (t, at) -> drawText(t, topLeft = at) }
@@ -341,7 +352,7 @@ private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolea
 
     val color = when (strip) {
         Strip.Ready -> READY
-        Strip.Used -> USED
+        Strip.Used, Strip.Saved -> USED
         Strip.Reading -> READING
         Strip.Problem -> PROBLEM
     }
@@ -400,10 +411,19 @@ private fun DrawScope.drawChip(at: Offset, size: Size) {
     l(0.32f, 0.5f, 0.68f, 0.5f)
 }
 
-/** Grey portrait frame with a neutral head-and-shoulders silhouette (never a photo). */
-private fun DrawScope.drawPortrait(at: Offset, size: Size, radius: Float) {
+/** Preserve the chip photo’s proportions and crop only the margins outside the portrait frame. */
+private fun DrawScope.drawPortrait(at: Offset, size: Size, radius: Float, photo: ImageBitmap?) {
     val frame = Path().apply { addRoundRect(RoundRect(at.x, at.y, at.x + size.width, at.y + size.height, CornerRadius(radius))) }
     clipPath(frame) {
+        if (photo != null) {
+            val scale = max(size.width / photo.width, size.height / photo.height)
+            val width = kotlin.math.ceil(photo.width * scale).toInt()
+            val height = kotlin.math.ceil(photo.height * scale).toInt()
+            drawImage(photo, dstOffset = IntOffset((at.x + (size.width - width) / 2).toInt(),
+                (at.y + (size.height - height) / 2).toInt()), dstSize = IntSize(width, height),
+                filterQuality = FilterQuality.Medium)
+            return@clipPath
+        }
         drawRect(Brush.verticalGradient(PORTRAIT, at.y, at.y + size.height), at, size)
         val cx = at.x + size.width / 2
         val unit = size.width

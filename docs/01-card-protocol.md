@@ -18,6 +18,51 @@ The protocol is the same IAS/ECC family used by the Italian CIE middleware
 (`cie-middleware-linux`, still at `re/` history / public GitHub), but with
 STISC-specific AIDs and templates extracted from runtime traces.
 
+## Optional photo and document details
+
+Reading the travel application is a separate operation from signing. The user
+supplies the document number, date of birth and document expiry by scanning
+the printed card or entering them manually. This step requires no signing PIN.
+Document expiry and signing certificate expiry can differ.
+
+### BAC interoperability exception
+
+[ICAO Doc 9303, Part 11, Appendix D](https://www.icao.int/publications/documents/9303_p11_cons_en.pdf#page=87)
+specifies SHA-1 for deriving Basic Access Control keys, two-key TDEA for
+encryption and an ISO 9797-1 algorithm 3 MAC. These legacy algorithms are
+required to communicate with the tested card. Substituting a different
+algorithm on the reader alone would make the chip reject the exchange.
+Printed access data has limited entropy. Treat it as sensitive.
+
+The reviewed exceptions cover only the BAC key derivation, cipher and MAC
+calls in `TravelDocumentReader.swift`, `travel_document.c`, `BacSession.kt`
+and `BacSession.cs`. They do not extend to document signing, saved card
+storage, phone pairing or other new protocols. Revisit the exception when
+adding a card profile with a different access protocol.
+
+The Swift and Windows `TravelDocumentReaderTests` and the Android
+`TravelDocumentReaderTest` exercise the exchange with simulated chips.
+Keep interoperability checks and rejection of altered protected replies
+in each implementation.
+
+### Existing Swift compatibility exceptions
+
+Six CodeQL findings for `swift/weak-sensitive-data-hashing` occur on both
+the release base `a0407b32` and PR #33. They were reviewed separately from
+BAC for 0.2.21. Each decision applies only to the listed use.
+
+| Alerts | Use | Compatibility constraint |
+|---|---|---|
+| 15, 20 | `SavedCardIdentityStore.account` and `SigningService.CertificateSummary` | Published clients address saved cards and PIN accounts by the SHA-1 fingerprint of the public certificate. Changing the lookup key requires a migration. |
+| 14, 16 | `SigningService.signPDF` and `Server.withCertificate` | Existing callers identify the selected card using the same fingerprint. Preserve the additional SHA-256 check when supplied and exact certificate comparisons for approved sessions. |
+| 17, 19 | `XAdESSigner.DigestAlgorithm.digestInfo` and `hash` | The legacy XML/Text portal request can explicitly select SHA-1. Its digest, signature method and signed references must agree. SHA-256 remains the default. |
+
+The legacy fingerprint alone is insufficient for proving identity. Keep
+new credential bindings on full certificate bytes or SHA-256. Retire the
+lookup exceptions after migrating existing accounts and callers, and the XML
+exceptions when the portal no longer requires that format. Keep the card
+swap, SHA-256 mismatch and portal batch cases in `BridgeEndToEndTests`.
+
 ## Connection rules
 
 1. `SCardEstablishContext` → `SCardConnect(SCARD_SHARE_SHARED)`.
@@ -81,6 +126,13 @@ T=+37369448913, C=MD`; issuer: MDQSign (CN), mdtrustca root above it.
 | `6A82` | file/AID not found | wrong AID bytes (trailing 00 was ISO padding, not AID) |
 | `6985` | conditions not satisfied / counter stuck | **physically re-insert card**, never blind-probe auth (retry counter) |
 | `63Cx` | PIN wrong, x tries left | — |
+
+**What the cores do on their own (X-06, [spec/diagnostics.md](../spec/diagnostics.md) §3).** A reader keeps the card
+powered between sessions, so one program's half-finished exchange is the next session's refusal. When mutual
+authentication is refused with `6985`, `6988` or a bad MAC, the reader power-cycles the card once and authentication
+runs once more; a session is also held in a PC/SC transaction so another program cannot interleave. Never after a
+PIN was sent, never for `63xx`, never over NFC, at most once per reader in 30 seconds. If the card still refuses,
+the person is told to take it out and put it back, as before.
 
 ## If the vendor firmware/middleware changes
 

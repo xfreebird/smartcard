@@ -69,7 +69,30 @@ public sealed class CosmoXCard
     // MARK: - Raw APDU
 
     /// <summary>One raw exchange, split into data and SW.</summary>
-    public ApduResponse Transmit(byte[] apdu) => ApduResponse.FromRaw(_transport.Transmit(apdu));
+    public ApduResponse Transmit(byte[] apdu)
+    {
+        var log = DiagnosticLog.Shared;
+        if (!log.IsEnabled) return ApduResponse.FromRaw(_transport.Transmit(apdu));
+        // The diagnostic log gets the kind of command and the answer's status and size, never their bytes.
+        int Header(int index) => index < apdu.Length ? apdu[index] : 0;
+        int cla = Header(0), ins = Header(1), p1 = Header(2), p2 = Header(3), size = apdu.Length;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        DiagnosticValue Elapsed() => DiagnosticValue.Int((long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        try
+        {
+            var response = ApduResponse.FromRaw(_transport.Transmit(apdu));
+            log.Record("card.exchange", ("cla", DiagnosticValue.Int(cla)), ("ins", DiagnosticValue.Int(ins)),
+                ("p1", DiagnosticValue.Int(p1)), ("p2", DiagnosticValue.Int(p2)), ("tx", DiagnosticValue.Int(size)),
+                ("rx", DiagnosticValue.Int(response.Data.Length)), ("sw", DiagnosticValue.Hex(response.Sw)), ("ms", Elapsed()));
+            return response;
+        }
+        catch (Exception error)
+        {
+            log.Record("card.exchange", ("ins", DiagnosticValue.Int(ins)), ("tx", DiagnosticValue.Int(size)),
+                ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(error))), ("ms", Elapsed()));
+            throw;
+        }
+    }
 
     /// <summary>Transmit, then GET RESPONSE (<c>00 C0 00 00 xx</c>) while the card answers <c>61xx</c>.</summary>
     public ApduResponse TransmitFull(byte[] apdu)
@@ -133,8 +156,56 @@ public sealed class CosmoXCard
 
     // MARK: - Mutual authentication
 
-    /// <summary>IAS/ECC device authentication; on success the SM session is live.</summary>
+    /// <summary>
+    /// IAS/ECC device authentication; on success the SM session is live. A card that an earlier session left in a
+    /// state it refuses to leave (<c>6985</c>, <c>6988</c>, a response that fails its MAC) gets one power cycle and
+    /// one more attempt where the transport can switch its power (<see cref="CardRecovery"/>, X-06). No PIN has
+    /// been sent at this point; the second answer is final.
+    /// </summary>
     public void Authenticate()
+    {
+        var log = DiagnosticLog.Shared;
+        try
+        {
+            AuthenticateExclusively();
+            log.Record("card.authenticated");
+        }
+        catch (Exception error)
+        {
+            log.Record("card.authentication", error);
+            if (!CardRecovery.AppliesTo(error) || !CardRecovery.Begin(_transport.ReaderName)) throw;
+            _trace?.Invoke("Authentication refused; power cycle, one more attempt");
+            var cycled = _transport.PowerCycle();
+            log.Record("card.recovery", ("power-cycle", DiagnosticValue.Bool(cycled)));
+            if (!cycled) throw;
+            try
+            {
+                AuthenticateExclusively();
+            }
+            catch (Exception second)
+            {
+                log.Record("card.recovery", second);
+                throw;
+            }
+            log.Record("card.recovered");
+            _trace?.Invoke("Card recovered");
+        }
+    }
+
+    private void AuthenticateExclusively()
+    {
+        _transport.BeginExclusive();
+        try
+        {
+            AuthenticateOnce();
+        }
+        finally
+        {
+            _transport.EndExclusive();
+        }
+    }
+
+    private void AuthenticateOnce()
     {
         Channel = null;
 
@@ -247,7 +318,13 @@ public sealed class CosmoXCard
             var response = SmTransmit(apdu);
             if (response.Sw.Length != 2)
                 throw new CardException(CardErrorKind.UnexpectedResponse, "Bad VERIFY response");
+            var log = DiagnosticLog.Shared;
+            if (response.Sw[0] == 0x63)
+                log.Record("card.pin", ("result", DiagnosticValue.Code("wrong")), ("left", DiagnosticValue.Int(response.Sw[1] & 0x0F)));
+            else if (response.StatusWord == 0x6983)
+                log.Record("card.pin", ("result", DiagnosticValue.Code("blocked")));
             CheckSw(response, "VERIFY"); // 63Cx → WrongPin(x), 6983 → PinBlocked
+            log.Record("card.pin", ("result", DiagnosticValue.Code("accepted")));
         }
         finally
         {

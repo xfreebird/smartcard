@@ -6,14 +6,15 @@ import MoldSignKit
 struct ComputerSigningScreen: View {
     @Environment(AppModel.self) private var model
     @State private var forgetting: PhoneSignerPeer?
+    @State private var readingCard = false
     private var signer: PhoneSignerPhone { model.computerSigner }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
                 status
+                group { cardRow }
                 if !signer.computers.isEmpty {
-                    group { cardRow }
                     group {
                         ForEach(Array(signer.computers.enumerated()), id: \.element.id) { index, computer in
                             if index > 0 { Divider().padding(.leading, 56) }
@@ -29,6 +30,9 @@ struct ComputerSigningScreen: View {
         .navigationTitle(L10n.text(.computer_title))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("settings.computer.page")
+        .sheet(isPresented: $readingCard) {
+            MobileSettingsSheet(destination: .identity, identitySource: .computer)
+        }
         .confirmationDialog(forgetting.map { L10n.text(.phone_menu_forget, $0.name) } ?? "",
                             isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
                             titleVisibility: .visible) {
@@ -52,8 +56,15 @@ struct ComputerSigningScreen: View {
             return Status(symbol: "laptopcomputer.and.iphone", tint: Theme.brand,
                           title: L10n.text(.computer_intro_title), detail: L10n.text(.computer_intro_body))
         }
+        if signer.advertisingFailed {
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_pair_failed), detail: L10n.text(.phone_bluetooth_advertising_failed))
+        }
         switch signer.availability {
-        case .poweredOff, .unsupported:
+        case .unsupported:
+            return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
+                          title: L10n.text(.phone_pair_failed), detail: L10n.text(.phone_bluetooth_unsupported))
+        case .poweredOff:
             return Status(symbol: "antenna.radiowaves.left.and.right.slash", tint: Theme.warning,
                           title: L10n.text(.phone_bluetooth_off), detail: L10n.text(.computer_bluetooth_hint))
         case .unauthorized:
@@ -94,26 +105,25 @@ struct ComputerSigningScreen: View {
 
     // MARK: Card and computers
 
-    @ViewBuilder private var cardRow: some View {
-        if let certificate = model.signingCertificate {
-            row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card), title: certificate.holder)
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
+    private var cardRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let certificate = model.signingCertificate {
+                row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
+                    title: certificate.holder, padded: false)
+            } else {
                 row(icon: "person.crop.circle.badge.questionmark", caption: L10n.text(.computer_section_card),
                     title: L10n.text(.computer_card_none), padded: false)
                 Text(L10n.text(model.signingMethod == .nfc ? .computer_card_none_hint : .ui_insert_the_card))
                     .font(.footnote).foregroundStyle(.secondary)
-                if model.signingMethod == .nfc {
-                    Button { Task { await model.identifyNFCCard() } } label: {
-                        Label(L10n.text(.computer_card_read), systemImage: "wave.3.right")
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .nativeButtonStyle(.prominent).tint(Theme.brand)
-                    .disabled(!model.canChangeSigningMethod)
-                    .accessibilityIdentifier("computer.readCard")
-                }
-            }.padding(16)
-        }
+            }
+            Button { readingCard = true } label: {
+                Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .nativeButtonStyle(.prominent).tint(Theme.brand)
+            .disabled(!model.canReadCardDetails || model.demoMode)
+            .accessibilityIdentifier("computer.readCard")
+        }.padding(16)
     }
 
     private func computerRow(_ computer: PhoneSignerPeer) -> some View {
@@ -225,8 +235,10 @@ struct ComputerPairingSheet: View {
 
     /// While waiting, a Bluetooth problem is the one thing the owner can fix here.
     private func waitingDetail(_ name: String) -> String {
+        if signer.advertisingFailed { return L10n.text(.phone_bluetooth_advertising_failed) }
         switch signer.availability {
-        case .poweredOff, .unsupported: return L10n.text(.phone_bluetooth_off) + ". " + L10n.text(.computer_bluetooth_hint)
+        case .unsupported: return L10n.text(.phone_bluetooth_unsupported)
+        case .poweredOff: return L10n.text(.phone_bluetooth_off) + ". " + L10n.text(.computer_bluetooth_hint)
         case .unauthorized: return L10n.text(.phone_bluetooth_denied) + ". " + L10n.text(.computer_bluetooth_denied_hint)
         default: return L10n.text(.computer_pair_waiting_body, name)
         }
@@ -336,6 +348,93 @@ private struct PairingCodeField: View {
             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(current ? Theme.brand : Color.primary.opacity(0.10), lineWidth: current ? 2 : 1))
+    }
+}
+
+/// No signing action or PIN belongs to this request. Each choice refers to one locked
+/// copy by the same short reference shown in Settings › Cards.
+struct ComputerPreviewRequestView: View {
+    let request: MobileIdentityShare
+    let signer: PhoneSignerPhone
+    @State private var selected: String?
+
+    private var account: String? { request.accounts.count == 1 ? request.accounts.first : selected }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image(systemName: "laptopcomputer.and.iphone")
+                        .font(.system(size: 32, weight: .medium)).foregroundStyle(Theme.brand)
+                        .frame(width: 72, height: 72).background(Theme.brand.opacity(0.10), in: Circle())
+                        .accessibilityHidden(true)
+                    Text(L10n.text(.computer_preview_title)).font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text(L10n.text(.computer_preview_body, request.computer))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("computer.preview.recipient")
+                    if request.accounts.count > 1 { choices }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 12)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 12) {
+                Button {
+                    guard let account else { return }
+                    signer.answerPreview(request.id, account: account)
+                } label: {
+                    if signer.unlockingPreview {
+                        ProgressView().accessibilityLabel(L10n.text(.identity_preview_progress)).frame(maxWidth: .infinity, minHeight: 32)
+                    } else {
+                        Label(L10n.text(.computer_preview_share), systemImage: MobileIdentityDisclosure.Action.unlock.symbol)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .disabled(account == nil || signer.unlockingPreview)
+                .accessibilityIdentifier("computer.preview.share")
+                Button(role: .cancel) {
+                    signer.answerPreview(request.id, account: nil)
+                } label: {
+                    Text(L10n.text(signer.unlockingPreview ? .ui_cancel : .ui_refuse)).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.automatic)
+                .accessibilityIdentifier("computer.preview.decline")
+            }
+            .multilineTextAlignment(.center)
+            .controlSize(.large)
+            .frame(maxWidth: 520).padding(.horizontal, 24).padding(.vertical, 12)
+        }
+        .accessibilityIdentifier("computer.preview")
+        .onDisappear {
+            if signer.previewRequest?.id == request.id { signer.cancelPreview() }
+        }
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.text(.nfc_choose_card)).font(.headline)
+            ForEach(Array(request.accounts.enumerated()), id: \.element) { index, account in
+                if index > 0 { Divider() }
+                Button { selected = account } label: {
+                    HStack {
+                        Image(systemName: selected == account ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(Theme.brand).accessibilityHidden(true)
+                        Text(L10n.text(.mobile_identity_card, String(account.suffix(6)).uppercased()))
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == account ? .isSelected : [])
+                .accessibilityIdentifier("computer.preview.card.\(index)")
+            }
+        }
+        .padding(16).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+        .disabled(signer.unlockingPreview)
     }
 }
 

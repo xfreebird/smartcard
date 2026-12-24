@@ -16,6 +16,13 @@ if ($runningApps.Count -gt 0) { throw "Close eSemnBun before the isolated suite.
 $names = @('MSIGN_TEST_PREFERENCES','MSIGN_DEMO_CARDS','MSIGN_DEMO_PAGE','MSIGN_SCREENSHOT_CAPTURE','MSIGN_UI_TEST_SCENARIO','MSIGN_DEMO_PIN_ONLY')
 $before = @{}; foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
 $results = @()
+[xml]$resources = Get-Content (Join-Path $PSScriptRoot '../src/MoldSign.App/Strings/en-US/Resources.resw') -Raw -Encoding UTF8
+$strings = @{}; foreach ($entry in $resources.root.data) { $strings[$entry.name] = [string]$entry.value }
+# What a row says when its PDF was refused: the app's own two sentences for the signer's known refusals.
+$wording = @{
+    'sign-mixed'=@('Error_SignFailed'); 'sign-encrypted'=@('Error_PdfEncrypted','Error_PdfEncryptedRecovery')
+    'sign-damaged'=@('Error_PdfDamaged','Error_PdfDamagedRecovery'); 'sign-picture'=@('Error_StampPicture','Error_StampPictureRecovery')
+}
 function Elements($id, $process) {
     $condition = [System.Windows.Automation.AndCondition]::new(
         [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id),
@@ -46,7 +53,7 @@ function Click($id, $process) {
     else { throw "No supported native action: $id" }
 }
 try {
-    foreach ($scenario in @('sign-success','sign-mixed','sign-fatal','remove-input','change-format','cancel-stamp','history-clear','cancel-pin')) {
+    foreach ($scenario in @('sign-success','sign-mixed','sign-fatal','sign-encrypted','sign-damaged','sign-picture','remove-input','change-format','cancel-stamp','history-clear','cancel-pin')) {
         $work = Join-Path $Output $scenario; New-Item -ItemType Directory $work | Out-Null
         $env:MSIGN_TEST_PREFERENCES = Join-Path $work 'settings.json'
         @{Language='en-US';BridgeEnabled=$false;DemoModeEnabled=$true} | ConvertTo-Json | Set-Content $env:MSIGN_TEST_PREFERENCES
@@ -83,13 +90,19 @@ try {
                 Wait-State 'selected format retained' $process { $toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On }
             } else {
                 Click 'SignDocuments' $process
-                $expected = @{ 'sign-success'=2; 'sign-mixed'=1; 'sign-fatal'=0; 'history-clear'=2 }[$scenario]
+                $expected = @{ 'sign-success'=2; 'sign-mixed'=1; 'sign-fatal'=0; 'sign-encrypted'=1; 'sign-damaged'=1; 'sign-picture'=1; 'history-clear'=2 }[$scenario]
                 Wait-State 'completed batch' $process {
                     @(Elements 'SignedOutput' $process).Count -eq $expected -and
                     @(Elements 'SignFileOptions' $process).Count -eq (2-$expected) -and
                     ($expected -eq 2 -or @((Elements 'SignFileError' $process) | Where-Object { $_.Current.Name.Length -gt 0 }).Count -gt 0)
                 }
                 if (@(Elements 'SigningPin' $process).Count -ne 0) { throw 'Mock signer requested a credential' }
+                if ($wording.ContainsKey($scenario)) {
+                    $keys = $wording[$scenario]
+                    $text = (@($keys | ForEach-Object { $strings[$_] }) -join '. ') + $(if ($keys.Count -eq 1) { '.' } else { '' })
+                    $shown = @((Elements 'SignFileError' $process) | ForEach-Object { $_.Current.Name } | Where-Object { $_.Length -gt 0 })
+                    if ($shown -notcontains $text) { throw "Unexpected failure wording: $($shown -join ' | ')" }
+                }
                 if ($scenario -eq 'history-clear') {
                     Click 'NavDocuments' $process
                     Wait-State 'saved output library' $process { @(Elements 'SavedDocumentName' $process).Count -ge 2 }

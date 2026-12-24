@@ -2,7 +2,44 @@ import Foundation
 import MoldSignKit
 
 enum UserFacingError {
+    /// The document itself cannot be signed as it is (protected, damaged, or its stamp picture is refused):
+    /// its row says what to do about it, because the batch goes on without a message of its own.
+    static func isDocumentFailure(_ error: Error) -> Bool {
+        guard case CardError.signFailed(let message) = error else { return false }
+        return [PDFSigningFailure.encrypted, PDFSigningFailure.damaged, PDFSigningFailure.emblem].contains(message)
+    }
+
+    /// One line for a document's row in the Sign list.
+    static func documentLine(_ error: Error, describe: (Error) -> (message: String, recovery: String)) -> String {
+        let text = describe(error)
+        guard isDocumentFailure(error), !text.recovery.isEmpty else { return text.message }
+        return text.message + ". " + text.recovery
+    }
+
     // MARK: - Errors (docs/09 §3.3)
+
+    /// A photo transfer never signs or asks for a PIN. Only a missing saved
+    /// preview calls for saving the details on the phone.
+    static func identityRead(_ error: Error, phone: Bool) -> L10n.Key {
+        switch error {
+        case TravelDocumentReader.Failure.wrongCard, CardError.cardChanged:
+            return phone ? .phone_preview_mismatch : .identity_mismatch
+        case TravelDocumentReader.Failure.authenticationFailed where !phone:
+            return .identity_auth_failed
+        case let failure as PhoneSignerFailure where phone:
+            switch failure.code {
+            case .declined: return .phone_preview_declined
+            case .cancelled: return .phone_preview_cancelled
+            case .busy: return .phone_preview_busy
+            case .noCard: return .phone_preview_missing
+            case .cardChanged: return .phone_preview_mismatch
+            case .unsupported: return .phone_error_update
+            case .connectionLost: return .phone_error_connection
+            default: return .phone_preview_failed
+            }
+        default: return phone ? .phone_preview_failed : .identity_failed
+        }
+    }
 
     /// A request answered by a paired phone (PS-12). Card errors keep their usual copy; nothing here suggests
     /// typing a PIN on this computer.
@@ -43,10 +80,16 @@ enum UserFacingError {
             return (L10n.text(.ui_the_card_is_in_an_invalid_state), L10n.text(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6988), CardError.macVerificationFailed:
             return (L10n.text(.ui_the_secure_session_was_interrupted), L10n.text(.ui_try_again))
+        case CardError.signFailed(PDFSigningFailure.encrypted):
+            return (L10n.text(.error_pdf_encrypted), L10n.text(.error_pdf_encrypted_recovery))
+        case CardError.signFailed(PDFSigningFailure.damaged):
+            return (L10n.text(.error_pdf_damaged), L10n.text(.error_pdf_damaged_recovery))
+        case CardError.signFailed(PDFSigningFailure.emblem):
+            return (L10n.text(.error_stamp_picture), L10n.text(.error_stamp_picture_recovery))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return (L10n.text(.ui_the_timestamp_service_is_not_responding), L10n.text(.ui_check_the_connection_and_try_again))
         case CardError.signFailed:
-            return ("This document could not be signed. It may be damaged or use an unsupported format.", "")
+            return (L10n.text(.error_sign_failed), L10n.text(.ui_try_again))
         case is TrustServices.NetworkError:
             return (L10n.text(.ui_pki_services_are_not_responding), L10n.text(.ui_check_the_connection_and_try_again))
         case let token as UnsupportedTokenError:

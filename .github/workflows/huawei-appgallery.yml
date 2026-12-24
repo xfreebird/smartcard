@@ -40,12 +40,13 @@ jobs:
           [[ "$run_state" == $'completed\tmain\tAndroid build + Play testing' ]] || {
             echo '::error::Selected run must be a completed Android build on main'; exit 1;
           }
-          # Huawei takes the edition without the in-app browser, which the build keeps in an artifact of its own.
+          # Huawei takes only the separately marked and signed AppGallery APK.
           gh run download "$SOURCE_RUN" --name esemnbun-android-appgallery --dir "$RUNNER_TEMP/appgallery"
           mapfile -t apks < <(find "$RUNNER_TEMP/appgallery" -type f -name '*.apk')
           [[ "${#apks[@]}" == 1 ]] || { echo '::error::Expected exactly one APK'; exit 1; }
           aapt_bin="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          badging="$($aapt_bin dump badging "${apks[0]}")"
+          "$(dirname "$aapt_bin")/apksigner" verify "${apks[0]}"
+          badging="$("$aapt_bin" dump badging "${apks[0]}")"
           package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")"
           version_code="$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")"
           [[ "$package" == md.esemnbun.app && "$version_code" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Unexpected APK identity'; exit 1; }

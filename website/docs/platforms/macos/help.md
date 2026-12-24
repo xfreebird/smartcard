@@ -27,6 +27,6 @@ Resolve reader, PIN, document and connection problems safely.
 | Store edition cannot write beside input | Use its Export/Share destination controls. |
 | No Spotlight result | Check opt-in, app ownership, file readability and indexing time. |
 
-For terminal automation, package-manager installation and unattended policy, continue with the [macOS CLI guide](../macos-cli.md).
+For signing with a reader and verifying from Terminal, see the [macOS CLI guide](../macos-cli.md).
 
 <!-- file-protection-guides -->

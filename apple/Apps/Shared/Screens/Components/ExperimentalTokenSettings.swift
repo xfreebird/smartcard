@@ -7,11 +7,10 @@ struct ExperimentalTokenSettings: View {
 
     var body: some View {
         @Bindable var model = model
-        Section {
-            Toggle(L10n.text(.token_experimental_title), isOn: $model.experimentalTokens)
-                .accessibilityIdentifier("settings.experimentalTokens")
-        } footer: {
+        Toggle(isOn: $model.experimentalTokens) {
+            Text(L10n.text(.token_experimental_title))
             Text(L10n.text(.token_experimental_detail)).font(.caption).foregroundStyle(.secondary)
         }
+        .accessibilityIdentifier("settings.experimentalTokens")
     }
 }

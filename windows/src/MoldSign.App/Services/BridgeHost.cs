@@ -80,9 +80,13 @@ public sealed class BridgeHost(
         foreach (var key in _stamps.Where(e => DateTimeOffset.UtcNow - e.Value.Created > TimeSpan.FromMinutes(5)).Select(e => e.Key).ToArray()) _stamps.TryRemove(key, out _);
         var batch = job.Batch ?? job.Id;
         PdfStampPlacement? placement;
-        if (_stamps.TryGetValue(batch, out var cached) && cached.Origin == job.Origin && cached.Certificate == job.Card.Certificate.Sha1 && (cached.Placement is null || cached.Placement.CanApplyTo(data)))
+        // What the person chose is kept as it was given. Each document gets a copy that fits its pages (all pages),
+        // or the editor again when it lacks a chosen page.
+        var kept = _stamps.TryGetValue(batch, out var cached) && cached.Origin == job.Origin && cached.Certificate == job.Card.Certificate.Sha1 ? cached : null;
+        var reused = kept?.Placement?.ReusedFor(data);
+        if (kept is not null && (kept.Placement is null || reused is not null))
         {
-            placement = cached.Placement; _stamps[batch] = cached with { Created = DateTimeOffset.UtcNow };
+            placement = reused; _stamps[batch] = kept with { Created = DateTimeOffset.UtcNow };
         }
         else
         {

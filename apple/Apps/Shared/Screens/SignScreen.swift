@@ -14,17 +14,29 @@ struct SignScreen: View {
     @State private var shortcutNavigation = ShortcutNavigation.shared
     @State private var dropTargeted = false
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.horizontalSizeClass) private var windowSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var stackExpanded = false
+    @State private var batchExpansion: Bool?
+    @State private var hasVerticalRoom = false
+    private var stackExpanded: Bool { batchExpansion ?? (windowSize == .regular && hasVerticalRoom) }
     @State private var batchStamp: SignItem?
     @State private var presentedSetting: MobileSettingsDestination?
-    private var groupedFiles: Bool { sizeClass == .compact && model.signItems.count > 1 }
+    @State private var signedCertificate: Data?
+    @State private var addDetailsFor: CardRecord?
+    private var groupedFiles: Bool { model.signItems.count > 1 }
     #else
     private var groupedFiles: Bool { false }
     #endif
+
+    private func chooseDocuments() {
+        if model.demoNotices.simulatedResults {
+            model.addDemoInputs()
+        } else {
+            shortcutPDFOnly = false
+            importing = true
+        }
+    }
 
     var body: some View {
         Group {
@@ -33,7 +45,12 @@ struct SignScreen: View {
                 VStack(alignment: .leading, spacing: 24) {
                     resultContent
                     if model.signItems.isEmpty {
-                        if model.lastSigned.isEmpty { SigningCardChoice(signing: true).frame(maxWidth: .infinity) }
+                        if model.lastSigned.isEmpty {
+                            SigningCardChoice(signing: true, homeIdle: !importing && presentedSetting == nil &&
+                                               shortcutNavigation.pendingPDFSelection == nil && shortcutNavigation.request == nil,
+                                              shortWorkspace: windowSize == .regular && !hasVerticalRoom)
+                                .frame(maxWidth: .infinity)
+                        }
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(L10n.text(.guided_ready)).font(.largeTitle.bold())
@@ -46,12 +63,17 @@ struct SignScreen: View {
                 .frame(maxWidth: 560).padding(24).frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            .modifier(SignWorkspaceAlignment(centered: windowSize == .regular &&
+                model.signItems.isEmpty && model.lastSigned.isEmpty))
+            // A wide, short window (including Duo opened sideways) still needs
+            // room for the method and card above the sticky Continue button.
+            .onGeometryChange(for: Bool.self) { $0.size.height >= 720 } action: { hasVerticalRoom = $0 }
             .accessibilityIdentifier("signing.compactWorkspace")
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.signItems.isEmpty)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 10) {
                     if model.signItems.isEmpty {
-                        Button { shortcutPDFOnly = false; importing = true } label: {
+                        Button { chooseDocuments() } label: {
                             Text(L10n.text(.guided_choose)).font(.headline).frame(maxWidth: .infinity, minHeight: 32)
                         }.buttonStyle(.borderedProminent).accessibilityIdentifier("sign.pickFiles")
                     } else {
@@ -94,24 +116,29 @@ struct SignScreen: View {
             #endif
         }
         #if os(iOS)
-        .safeAreaInset(edge: .top, spacing: 0) { if model.showsDemoNotice { DemoModeBanner() } }
         // Keep the workspace height stable on short and landscape displays.
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(model.signItems.isEmpty ? .hidden : .visible, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { presentedSetting = .details } label: {
-                    Image(systemName: "info.circle")
+            if !model.signItems.isEmpty, model.signingCertificate != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { presentedSetting = .details } label: {
+                        Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal")
+                    }
+                    .accessibilityLabel(L10n.text(.card_details_title))
+                    .accessibilityIdentifier("sign.cardDetails")
                 }
-                .accessibilityLabel(L10n.text(.card_details_title))
-                .accessibilityIdentifier("sign.cardDetails")
-                .disabled(model.signingCertificate == nil)
             }
         }
-        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+        .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0, identitySource: .nfc) }
+        .sheet(item: $addDetailsFor) { card in
+            MobileSettingsSheet(destination: .identity, identitySource: .read(expected: card.id))
+        }
         #else
         .navigationTitle(L10n.text(.ui_sign))
         #endif
         .onDrop(of: [.fileURL, .pdf, .xml, .data, .item], isTargeted: $dropTargeted) { providers in
+            guard !model.demoMode else { model.rejectDemoInput(); return false }
             Task { model.addFiles(await DroppedDocumentLoader.load(providers)) }
             return !providers.isEmpty
         }
@@ -168,7 +195,7 @@ struct SignScreen: View {
         guard model.currentStep == nil else { return }
         batchStamp = nil
         model.signItems.removeAll()
-        stackExpanded = false
+        batchExpansion = nil
     }
 
     private var fileStackHeader: some View {
@@ -184,7 +211,7 @@ struct SignScreen: View {
 
     private var fileStackContent: some View {
         HStack(spacing: 12) {
-            Button { withAnimation { stackExpanded.toggle() } } label: {
+            Button { withAnimation { batchExpansion = !stackExpanded } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "doc.on.doc").font(.title2)
                     VStack(alignment: .leading, spacing: 4) {
@@ -202,7 +229,7 @@ struct SignScreen: View {
             .accessibilityLabel(L10n.text(stackExpanded ? .batch_collapse : .batch_expand))
             .accessibilityIdentifier("sign.expandBatch")
             Menu {
-                Button { shortcutPDFOnly = false; importing = true } label: {
+                Button { chooseDocuments() } label: {
                     Label(L10n.text(.guided_add), systemImage: "plus")
                 }.accessibilityIdentifier("sign.addFiles")
                 Divider()
@@ -243,11 +270,7 @@ struct SignScreen: View {
         .sheet(item: $batchStamp) { source in
             PDFStampEditor(url: source.url, initial: source.stamp, holder: model.signingCertificate?.holder ?? "", save: { value in
                 guard model.currentStep == nil else { return }
-                for index in model.signItems.indices where model.signItems[index].format == .padesT {
-                    var template = value
-                    if model.signItems[index].id != source.id { template?.documentSHA256 = nil }
-                    model.signItems[index].stamp = template
-                }
+                model.signItems.stampEveryPDF(value, placedOn: source.id)
             }, requester: L10n.text(.batch_stamp))
         }
     }
@@ -268,7 +291,7 @@ struct SignScreen: View {
                     ForEach(visibleFiles) { item in
                         #if os(iOS)
                         SwipeFileRow(onRemove: { if model.currentStep == nil { model.remove(item) } }) {
-                            DocumentRow(item: item, onAddDocument: { shortcutPDFOnly = false; importing = true }).padding(12)
+                            DocumentRow(item: item, onAddDocument: { chooseDocuments() }).padding(12)
                         }
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.22), lineWidth: 1))
@@ -282,7 +305,7 @@ struct SignScreen: View {
                 }
             }
             #if os(macOS)
-            DropZone(compact: !model.signItems.isEmpty || shortViewport, short: shortViewport, targeted: dropTargeted) { shortcutPDFOnly = false; importing = true }
+            DropZone(compact: !model.signItems.isEmpty || shortViewport, short: shortViewport, targeted: dropTargeted) { chooseDocuments() }
             #endif
             #if os(macOS)
             if !model.signItems.isEmpty {
@@ -311,7 +334,10 @@ struct SignScreen: View {
                     Label(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed), systemImage: "checkmark.circle.fill")
                         .font(.headline).foregroundStyle(.green)
                     Spacer(minLength: 8)
-                    Button { model.lastSigned = [] } label: {
+                    Button {
+                        signedCertificate = nil
+                        model.lastSigned = []
+                    } label: {
                         #if os(iOS)
                         Image(systemName: "xmark").nativeButtonIconFrame()
                         #else
@@ -332,18 +358,30 @@ struct SignScreen: View {
                         .padding(12)
                         .background(.background, in: RoundedRectangle(cornerRadius: 12))
                 }
-                if model.demoNotices.simulatedResults { Text(L10n.text(.demo_output_notice)).font(.caption).foregroundStyle(.secondary) }
                 Text(L10n.text(.results_hint)).font(.footnote).foregroundStyle(.secondary)
                 Button(action: onOpenDocuments) {
                     Label(L10n.text(.results_documents), systemImage: "folder")
                         .frame(maxWidth: .infinity, minHeight: 32)
                 }.nativeButtonStyle()
+                if let card = signedCardWithoutDetails {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(L10n.text(.mobile_signed_card_hint))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button { addDetailsFor = card } label: {
+                            Text(L10n.text(.mobile_signed_card_add))
+                                .font(.subheadline.weight(.medium))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("sign.addCardDetails")
+                    }
+                }
             }
             .padding(16)
             .background(Color.green.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.green.opacity(0.18)))
             #else
-            if model.demoNotices.simulatedResults { Text(L10n.text(.demo_output_notice)).font(.callout).foregroundStyle(.secondary) }
             VStack(alignment: .leading, spacing: 12) {
                 Text(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed)).font(.headline)
                 ForEach(model.lastSigned, id: \.self) { url in SignedRow(url: url) }
@@ -354,12 +392,41 @@ struct SignScreen: View {
 
     private var canSign: Bool { model.canSignDocuments }
 
+    #if os(iOS)
+    private var signedCardWithoutDetails: CardRecord? {
+        guard let signedCertificate, !model.demoMode, !model.identityOffline,
+              model.signingCertificate?.der == signedCertificate,
+              model.signItems.isEmpty, model.lastError == nil, model.canChangeSigningMethod else { return nil }
+        return model.registeredCards.first { $0.certificateDER == signedCertificate && $0.documentAccounts.isEmpty }
+    }
+    #endif
+
     private var signActionTitle: String {
         model.signItems.count > 1 ? L10n.text(.ui_sign_count_documents, model.signItems.count) : L10n.text(.ui_sign)
     }
 
     @ViewBuilder private var signButton: some View {
-        let button = Button { Task { await model.signAll() } } label: {
+        let button = Button {
+            Task {
+                #if os(iOS)
+                signedCertificate = nil
+                let requestedCount = canSign && !model.demoMode ? model.signItems.count : 0
+                let method = model.signingMethod
+                let selectedCertificate = model.signingCertificate?.der
+                #endif
+                await model.signAll()
+                #if os(iOS)
+                // NFC may identify a new card while signing. A reader can instead
+                // switch to another card when pending device changes are applied.
+                if requestedCount > 0, model.lastSigned.count == requestedCount,
+                   model.signItems.isEmpty, model.lastError == nil, model.signingMethod == method,
+                   let certificate = model.signingCertificate?.der,
+                   method == .nfc || selectedCertificate == certificate {
+                    signedCertificate = certificate
+                }
+                #endif
+            }
+        } label: {
             #if os(iOS)
             Label(L10n.text(.guided_continue), systemImage: "arrow.right")
                 .labelStyle(.titleAndIcon)
@@ -389,3 +456,20 @@ struct SignScreen: View {
             .help(Text(L10n.text(.ui_sign_the_documents_with_the_selected_card)))
     }
 }
+
+
+#if os(iOS)
+/// Center the starting card in tall windows. Keep the top of a long form
+/// reachable when the user resizes the window or increases the text size.
+private struct SignWorkspaceAlignment: ViewModifier {
+    let centered: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.defaultScrollAnchor(centered ? .center : .top, for: .alignment)
+        } else {
+            content
+        }
+    }
+}
+#endif

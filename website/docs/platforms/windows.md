@@ -1,6 +1,6 @@
 ---
 title: "MoldSign alternative for Windows — electronic signatures"
-description: "Use eSemnBun on Windows to sign PDFs with a Moldovan electronic ID, verify signatures, connect MSign and configure local MCP agents."
+description: "Use a Moldovan eID with eSemnBun for Windows. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests."
 sidebar_label: "Windows"
 hide_table_of_contents: true
 pagination_prev: null
@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # MoldSign alternative for Windows — electronic signatures
 
-**eSemnBun is an independent MoldSign alternative for Windows.** Sign PDFs with a supported Moldovan electronic identity card and USB reader, verify files, and connect compatible websites through the local browser bridge. Choose the desktop installer for the graphical app or the separate [Windows CLI and MCP tools](./windows-cli.md) for terminal and agent setup. eSemnBun is not affiliated with STISC.
+**eSemnBun is an independent MoldSign alternative for Windows.** Sign using a card reader or a [paired phone](./windows/signing.md). [Manage saved cards](./windows/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Windows CLI](./windows-cli.md) for terminal commands. eSemnBun is independent of STISC.
 
 Choose what you want to do. Each task has its own short illustrated guide.
 
@@ -21,4 +21,4 @@ Choose what you want to do. Each task has its own short illustrated guide.
 
 ## Before you begin
 
-Applies to **eSemnBun 0.2.13**, Windows 10 **1809 or later**, and Windows 11. See the [Windows CLI guide](/docs/platforms/windows-cli/) for PowerShell and automation workflows.
+Use Windows 10 version 1809 or later or Windows 11. To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.

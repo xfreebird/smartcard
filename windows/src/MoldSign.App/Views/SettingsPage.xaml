@@ -44,10 +44,10 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="pins" AutomationProperties.AutomationId="SettingsPins" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                    <Button Tag="cards" AutomationProperties.AutomationId="SettingsSavedCards" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE72E;" FontSize="20" />
-                            <TextBlock x:Name="PinsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="CardsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -55,6 +55,13 @@
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE8EA;" FontSize="20" />
                             <TextBlock x:Name="PhoneSettingsLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
+                    <Button Tag="stamp" AutomationProperties.AutomationId="SettingsStamp" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7A8;" FontSize="20" />
+                            <TextBlock x:Name="StampCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -72,10 +79,17 @@
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="advanced" AutomationProperties.AutomationId="SettingsAdvanced" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                    <Button Tag="automation" AutomationProperties.AutomationId="SettingsAutomation" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE115;" FontSize="20" />
-                            <TextBlock x:Name="AdvancedCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Glyph="&#xE99A;" FontSize="20" />
+                            <TextBlock x:Name="AutomationCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
+                    <Button Tag="diagnostics" AutomationProperties.AutomationId="SettingsDiagnostics" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE9D9;" FontSize="20" />
+                            <TextBlock x:Name="DiagnosticsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
@@ -100,6 +114,15 @@
                 Style="{StaticResource MsCaptionTextStyle}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
+            <!-- A plain start opens the main window, or stays in the notification area (LaunchWindowPolicy). -->
+            <ToggleSwitch
+                x:Name="ShowWindowAtLaunchToggle"
+                AutomationProperties.AutomationId="SettingsShowWindowAtLaunch"
+                Toggled="OnShowWindowAtLaunchToggled" />
+            <TextBlock
+                x:Name="ShowWindowAtLaunchDetail"
+                Style="{StaticResource MsCaptionTextStyle}"
+                TextWrapping="Wrap" />
             <ToggleSwitch
                 x:Name="ToastsToggle"
                 x:Uid="SettingsReaderToasts"
@@ -122,22 +145,20 @@
                 <ComboBoxItem x:Uid="SettingsThemeDark" Content="Întunecat" Tag="dark" />
             </ComboBox>
               </StackPanel>
-<StackPanel x:Name="PinsSection" Spacing="16" Visibility="Collapsed">
+<!-- Saved cards, the stamp and local automation are filled in code each time they are opened. -->
+<StackPanel x:Name="CardsSection" Spacing="16" Visibility="Collapsed">
+            <StackPanel x:Name="CardsHost" />
             <ToggleSwitch x:Name="RememberPinToggle" x:Uid="SettingsRememberPin" Header="Permite salvarea PIN-urilor"
-                Toggled="OnRememberPinToggled" />
-            <TextBlock x:Name="NoSavedPins" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
-            <StackPanel x:Name="SavedPinsList" Spacing="8" />
-            <Button x:Name="DeleteAllPinsButton" Click="OnDeletePinsClick">
-                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="DeleteAllPinsLabel" /></StackPanel>
-            </Button>
-            <TextBlock x:Name="PinsStatus" Style="{StaticResource MsCaptionTextStyle}" />
-
+                AutomationProperties.AutomationId="RememberPin" Toggled="OnRememberPinToggled" />
               </StackPanel>
+<StackPanel x:Name="StampSection" MaxWidth="560" HorizontalAlignment="Left" Visibility="Collapsed" />
+<StackPanel x:Name="AutomationSection" Visibility="Collapsed" />
 <StackPanel x:Name="BrowserSection" Spacing="16" Visibility="Collapsed">
             <ToggleSwitch
                 x:Name="BridgeToggle"
                 x:Uid="SettingsBridgeToggle"
                 Header="Conexiune browser (compatibilă MoldSign Server)"
+                IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}"
                 IsOn="{x:Bind State.BridgeEnabled, Mode=OneWay}"
                 Toggled="OnBridgeToggled" />
             <TextBlock Style="{StaticResource MsCaptionTextStyle}" Text="{x:Bind State.BridgeStatus, Mode=OneWay}" />
@@ -166,9 +187,8 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-            <ToggleSwitch x:Name="BrowserStampsToggle" Toggled="OnBrowserStampsToggled" />
-            <TextBlock x:Name="StampBatchHint" TextWrapping="Wrap" />
-            <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}">
                 <StackPanel Spacing="16">
             <ToggleSwitch x:Name="LegacyClientToggle" Toggled="OnLegacyClientToggled" />
             <TextBlock x:Name="LegacyClientDescription" TextWrapping="Wrap" />
@@ -188,14 +208,31 @@
             </Expander>
 
               </StackPanel>
-<StackPanel x:Name="AdvancedSection" Spacing="16" Visibility="Collapsed">
-            <ToggleSwitch x:Name="ExperimentalTokensToggle" Toggled="OnExperimentalTokensToggled" />
-            <TextBlock x:Name="ExperimentalTokensDescription" TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="McpApprovalToggle" Toggled="OnMcpApprovalToggled" />
-            <TextBlock x:Name="McpApprovalDescription" TextWrapping="Wrap" />
-            <TextBlock x:Name="McpApprovalDirectory" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-            <TextBlock x:Name="McpApprovalStatus" TextWrapping="Wrap" />
-            <!-- TODO(WIN-04): diagnostics export (no PIN, no session keys: SEC-04) and reset. -->
+<!-- spec/diagnostics.md: off until the person turns it on; the file stays on this computer until they save a copy. -->
+<StackPanel x:Name="DiagnosticsSection" Spacing="16" Visibility="Collapsed">
+            <TextBlock x:Name="DiagnosticLogHeading" Style="{StaticResource MsSectionHeaderTextStyle}" />
+            <ToggleSwitch x:Name="DiagnosticLogToggle" AutomationProperties.AutomationId="SettingsDiagnosticLog" Toggled="OnDiagnosticLogToggled" />
+            <TextBlock x:Name="DiagnosticLogDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <StackPanel x:Name="DiagnosticLogActions" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="DiagnosticSaveButton" AutomationProperties.AutomationId="SettingsDiagnosticSave" Click="OnDiagnosticSaveClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74E;" FontSize="16"/><TextBlock x:Name="DiagnosticSaveLabel" /></StackPanel>
+                </Button>
+                <Button x:Name="DiagnosticCopyButton" AutomationProperties.AutomationId="SettingsDiagnosticCopy" Click="OnDiagnosticCopyClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8C8;" FontSize="16"/><TextBlock x:Name="DiagnosticCopyLabel" /></StackPanel>
+                </Button>
+                <Button x:Name="DiagnosticDeleteButton" AutomationProperties.AutomationId="SettingsDiagnosticDelete" Click="OnDiagnosticDeleteClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="DiagnosticDeleteLabel" /></StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="DiagnosticEmpty" AutomationProperties.AutomationId="SettingsDiagnosticEmpty" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="DiagnosticStatus" AutomationProperties.AutomationId="SettingsDiagnosticStatus" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
+            <TextBlock x:Name="DiagnosticDeviceHeading" Style="{StaticResource MsSectionHeaderTextStyle}" Margin="0,16,0,0" />
+            <!-- Read-only report about a device we do not support yet. Fictional cards have no device to read. -->
+            <Button x:Name="DeviceReportButton" AutomationProperties.AutomationId="SettingsDeviceReport" Click="OnDeviceReportClick">
+                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9F9;" FontSize="16"/><TextBlock x:Name="DeviceReportLabel" /></StackPanel>
+            </Button>
+            <ToggleSwitch x:Name="ExperimentalTokensToggle" AutomationProperties.AutomationId="SettingsExperimentalTokens" Toggled="OnExperimentalTokensToggled" />
+            <TextBlock x:Name="ExperimentalTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
               </StackPanel>
 <StackPanel x:Name="AboutContent" MaxWidth="720"
                 HorizontalAlignment="Stretch" Spacing="16" Visibility="Collapsed">

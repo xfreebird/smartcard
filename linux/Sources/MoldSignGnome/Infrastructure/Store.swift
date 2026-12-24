@@ -55,6 +55,24 @@ enum Store {
         URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/localhost.p12")
     }
 
+    /// The SVG file chosen last as the stamp's picture (`StampLook`).
+    static var stampPictureURL: URL {
+        URL(fileURLWithPath: userDataDir).appendingPathComponent("moldsign/stamp-picture.svg")
+    }
+
+    /// The diagnostic log a person turns on in Preferences (`$XDG_STATE_HOME/moldsign`, spec/diagnostics.md §1).
+    static var diagnosticLogURL: URL {
+        URL(fileURLWithPath: userStateDir).appendingPathComponent("moldsign/esemnbun-diagnostics.jsonl")
+    }
+
+    private static var cardIndexURL: URL {
+        settingsURL.deletingLastPathComponent().appendingPathComponent("cards.json")
+    }
+
+    static func loadCards() -> SavedCardIndex { load(SavedCardIndex.self, from: cardIndexURL) ?? SavedCardIndex() }
+
+    static func saveCards(_ index: SavedCardIndex) -> Bool { write(index, to: cardIndexURL) }
+
     static let activityLimit = 100
 
     static func loadSettings() -> AppSettings {

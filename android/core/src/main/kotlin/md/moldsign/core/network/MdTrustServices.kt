@@ -47,6 +47,29 @@ class MdTrustServices(
      * 502/503/504 (seen on the OCSP responder: a 13 s 502, then ~20 ms), or drop the connection.
      */
     private fun http(method: String, url: String, body: ByteArray?, contentType: String?): ByteArray {
+        val diagnostics = DiagnosticLog.shared
+        if (!diagnostics.isEnabled) return httpWithRetry(method, url, body, contentType)
+        // The diagnostic log names the kind of service, never the address.
+        val service = when {
+            url.contains("tsp.") -> "timestamp"
+            url.contains("ocsp") -> "ocsp"
+            url.endsWith(".crl") -> "crl"
+            else -> "other"
+        }
+        val started = System.nanoTime()
+        fun elapsed() = DiagnosticValue.int((System.nanoTime() - started) / 1_000_000)
+        try {
+            val answer = httpWithRetry(method, url, body, contentType)
+            diagnostics.record("net.request", "service" to DiagnosticValue.code(service), "bytes" to DiagnosticValue.int(answer.size), "ms" to elapsed())
+            return answer
+        } catch (e: IOException) {
+            val code = if (e is HttpStatusException) "net.http.${e.status}" else "net.transport"
+            diagnostics.record("net.request", "service" to DiagnosticValue.code(service), "error" to DiagnosticValue.code(code), "ms" to elapsed())
+            throw e
+        }
+    }
+
+    private fun httpWithRetry(method: String, url: String, body: ByteArray?, contentType: String?): ByteArray {
         try {
             return httpOnce(method, url, body, contentType)
         } catch (e: IOException) {

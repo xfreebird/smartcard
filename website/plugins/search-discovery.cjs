@@ -9,7 +9,7 @@ function markdownBody(source, documentId, root) {
   return source
     .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
     .replace(/^import .+;?\r?\n/gm, '')
-    .replace(/^<(?:GuideDirectory|GuideAnchorRedirect)\b[^\n]*\/>\s*$/gm, '')
+    .replace(/^<(?:GuideDirectory|GuideAnchorRedirect|AgentConfigurator|GuideScreenshot)\b[^\n]*\/>\s*$/gm, '')
     // Only remove a leading document heading; shell comments inside fences are content.
     .replace(/^\s*# [^\n]+\n/, '')
     .replace(/\]\(([^\s)]+)\)/g, (match, href) => {
@@ -89,7 +89,14 @@ module.exports = function searchDiscovery({i18n, siteDir}) {
         description: catalog.seoDescription[locale],
         downloads: new URL('downloads/', root).href,
         documentation: records, languages,
-        mcp: {transport: 'stdio', remoteEndpoint: null, documentation: new URL('docs/mcp-moldsign/', root).href},
+        mcp: {
+          transport: 'streamable-http', remoteEndpoint: null,
+          localEndpoint: 'http://127.0.0.1:18481/mcp',
+          authentication: 'bearer', signingApproval: 'desktop-app',
+          tools: ['get_pdf_folder', 'verify_pdf', 'prepare_signing', 'prepare_signing_batch', 'get_job', 'cancel_job'],
+          documentation: new URL('docs/mcp-moldsign/', root).href,
+          setup: new URL('docs/integrations/mcp-agents/', root).href,
+        },
       };
       await fs.writeFile(path.join(outDir, 'llms.txt'), index);
       await fs.writeFile(path.join(outDir, 'llms-full.txt'), `${introduction}\n${markdown.join('\n---\n\n')}`);

@@ -74,6 +74,7 @@ final class MainWindow {
         }
 
         let documentStack = stack
+        signPage.onShowSignatures = { [weak activityPage] path in activityPage?.presentDetails(path) }
         activityPage.onVerify = { path in
             adw_view_stack_set_visible_child_name(documentStack, "verify")
             controller.verify(paths: [path])
@@ -210,6 +211,20 @@ final class MainWindow {
     }
 
     func show(page: String) {
+        #if MOLDSIGN_DEMO
+        if controller.isDemo, DemoMode.screenshotCapture, page == "saved-cards" || page == "details" {
+            after(milliseconds: 800) { [weak self] in
+                guard let self else { return }
+                if page == "saved-cards" {
+                    showSavedCards(parent: self.window.widget, controller: self.controller)
+                } else {
+                    showIdentityDetails(parent: self.window.widget, controller: self.controller,
+                                        usingPhone: self.controller.usesPhone)
+                }
+            }
+            return
+        }
+        #endif
         if page == "card" {
             presentCardSettings(parent: window.cast(), controller: controller)
         } else if page == "settings" {
@@ -244,9 +259,7 @@ final class MainWindow {
         var title: String?
         var buttonLabel: String?
         bannerAction = nil
-        if controller.isDemo {
-            if !DemoMode.screenshotCapture { title = L10n.text(.ui_demo_data_no_real_card_pin_or_signatures) }
-        } else if controller.settings.bridgeEnabled, controller.bridgeState == .portBusy {
+        if controller.settings.bridgeEnabled, controller.bridgeState == .portBusy {
             title = localized(.linux_bridge_ports_banner, String(MoldSignServer.defaultHTTPPort), String(MoldSignServer.defaultHTTPSPort))
             buttonLabel = L10n.text(.linux_vendor_resolve)
             bannerAction = { [weak self] in self?.resolveBridgeConflict() }

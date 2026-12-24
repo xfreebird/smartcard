@@ -5,120 +5,63 @@ import java.time.Clock
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * PAdES-T as the MoldSign / iText app writes it (docs/02), ported from Swift `PAdESSigner`: an incremental update
- * appended after the last `%%EOF` (signature dictionary with a fixed-width `/Contents` placeholder, AcroForm, field
- * and widget, the original catalog updated), then a detached CAdES CMS with the signing-certificate-v2 attribute,
- * the CA chain and an RFC 3161 token as unsigned attribute.
+ * appended after the file (signature dictionary with a fixed-width `/Contents` placeholder, AcroForm, field and
+ * widget, the original catalog updated), then a detached CAdES CMS with the signing-certificate-v2 attribute, the
+ * CA chain and an RFC 3161 token as unsigned attribute.
  *
- * The PDF is scanned as ISO-8859-1 text so one character is one byte and offsets stay exact.
+ * The file's objects are found through [PdfStructure] (cross-reference tables and streams, object streams,
+ * linearized files), never by searching its text, and the update is written by [PdfIncrement] in the form the file
+ * already uses. A file that cannot be signed fails with one of the [PdfSigningFailure] messages before the card is
+ * asked for anything.
  */
 class PadesCmsSigner(
     private val trust: TrustServices,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : PadesSigner {
 
-    override fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner): ByteArray = signPdf(pdf, certificateDer, chainDer, signer, null)
+    override fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner): ByteArray =
+        signPdf(pdf, certificateDer, chainDer, signer, null, PdfSignatureReason.Standard)
 
-    override fun signVisible(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement): ByteArray = signPdf(pdf, certificateDer, chainDer, signer, placement)
+    override fun signVisible(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement): ByteArray =
+        signPdf(pdf, certificateDer, chainDer, signer, placement, PdfSignatureReason.Standard)
 
-    private fun signPdf(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement?): ByteArray {
-        if (placement?.documentSHA256 != null && !placement.documentSHA256.equals(Sha.sha256(pdf).toHex(), ignoreCase = true))
-            throw CardError.Format("The PDF changed after stamp placement. Open the preview again")
+    override fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, reason: PdfSignatureReason, placement: PdfStampPlacement?): ByteArray =
+        signPdf(pdf, certificateDer, chainDer, signer, placement, reason)
+
+    /** Appends one signature to [pdf]. The original bytes are never changed. */
+    private fun signPdf(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement?, reason: PdfSignatureReason): ByteArray {
+        placement?.validate(pdf)
         val signingDate = ZonedDateTime.now(clock)
-        val text = String(pdf, ISO_8859_1)
-
-        // --- trailer info ---
-        val eof = text.lastIndexOf("%%EOF")
-        val startxref = text.lastIndexOf("startxref")
-        if (eof < 0 || startxref < 0 || startxref > eof) throw CardError.Format("Cannot find the PDF trailer")
-        val previousXref = text.substring(startxref + "startxref".length, eof).trim().toIntOrNull()
-            ?: throw CardError.Format("Bad startxref")
-        val trailerTail = text.takeLast(2048)
-        val rootNum = Regex("""/Root (\d+) 0 R""").find(trailerTail)?.groupValues?.get(1)?.toIntOrNull()
-            ?: throw CardError.Format("No /Root in the PDF trailer")
-        val id = Regex("""/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>""").find(trailerTail)?.groupValues
-
-        // --- original catalog (plain-text search of its latest version) ---
-        val catalog = findObjectDict(text, rootNum) ?: throw CardError.Format("PDF catalog object not found")
-        // counter-signing: reuse the existing AcroForm and append our field to /Fields
-        val existingAcro = Regex("""/AcroForm\s+(\d+)\s+0\s+R\b""").find(catalog)?.groupValues?.get(1)?.toIntOrNull()
-
-        // anchored with (?<!\d): a bare (\d+) is quadratic over the 37,960-zero /Contents of an earlier signature
-        val scannedMax = Regex("""(?<!\d)(\d+) 0 obj""").findAll(text).maxOfOrNull { it.groupValues[1].toIntOrNull() ?: 0 } ?: 0
-        val declaredMax = Regex("""/Size\s+(\d+)\b""").findAll(text).maxOfOrNull { it.groupValues[1].toIntOrNull() ?: 1 } ?: 1
-        val maxObj = maxOf(scannedMax, declaredMax - 1)
-        val sigNum = maxObj + 1
-        val acroNum = maxObj + 2
-        val fieldNum = maxObj + 3
-        val pageNum = findFirstPage(text)
-
-        // --- appended objects (ByteRange and Contents use fixed-width placeholders) ---
-        val byteRangeDummy = "/ByteRange [0 0000000000 0000000000 0000000000 ]"
-        val contents = "/Contents<" + "0".repeat(PLACEHOLDER_HEX_LENGTH) + ">"
-        val sigDict = "\n$sigNum 0 obj\n<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached $byteRangeDummy " +
-            "$contents /M(${signingDate.format(PDF_DATE).replace(":00", "'00'")}) /Reason(MoldSign Signature) /Location(Moldova) /ContactInfo() " +
-            "/Prop_Build<</App<</Name/>>>>>>\nendobj\n"
-        val pageRef = pageNum?.let { "/P $it 0 R" } ?: ""
-        // next free field name: highest existing "/T (SignatureN)" + 1 (iText writes a space after /T)
-        val lastSignature = Regex("""/T\s*\(\s*Signature(\d+)""").findAll(text).maxOfOrNull { it.groupValues[1].toIntOrNull() ?: 0 } ?: 0
-        val sigField = "$fieldNum 0 obj\n<</FT/Sig /T(Signature${lastSignature + 1}) /Type/Annot /Subtype/Widget " +
-            "/Rect[0 0 0 0] /F 0 $pageRef /V $sigNum 0 R>>\nendobj\n"
-
-        var chunks: List<String>
-        val acroDict = existingAcro?.let { findObjectDict(text, it) }
-        if (existingAcro != null) {
-            if (acroDict == null) throw CardError.Format("AcroForm object not found")
-            var newAcro = StampPdf.appendSignatureField(text, acroDict, fieldNum)
-            if (!newAcro.contains("/SigFlags")) newAcro = dictInserting(newAcro, "/SigFlags 3")
-            chunks = listOf(sigDict, sigField, "$existingAcro 0 obj\n$newAcro\nendobj\n")
-        } else {
-            val acroForm = "$acroNum 0 obj\n<</Fields[$fieldNum 0 R]/SigFlags 3>>\nendobj\n"
-            val extensions = "/Extensions<</ESIC<</BaseVersion/1.7/ExtensionLevel 2>>>>"
-            val catalogUpdated = "$rootNum 0 obj\n${dictInserting(catalog, "/AcroForm $acroNum 0 R $extensions")}\nendobj\n"
-            chunks = listOf(sigDict, acroForm, sigField, catalogUpdated)
+        val update = try {
+            prepare(pdf, certificateDer, placement, reason, signingDate)
+        } catch (error: RuntimeException) {
+            // Reading went wrong in a way no rule foresaw: the file is not one this signer supports.
+            throw CardError.Format(PdfSigningFailure.DAMAGED, error)
+        } catch (error: OutOfMemoryError) {
+            // A small file can unpack into more cross-reference data than a phone has memory for.
+            throw CardError.Format(PdfSigningFailure.DAMAGED)
+        } catch (error: StackOverflowError) {
+            // The reader bounds its own depth; this is for a thread with a small stack, so the app never ends here.
+            throw CardError.Format(PdfSigningFailure.DAMAGED)
         }
-
-        var nextObject = maxObj + 4
-        if (placement != null) {
-            val visible = StampPdf.appearance(text, catalog, fieldNum, sigNum, nextObject, "Signature${lastSignature + 1}",
-                placement, CertificateSummary.parse(certificateDer).commonName, signingDate)
-            chunks = chunks.map { if (it == sigField) visible.field else it } + visible.chunks
-            nextObject = visible.next
-        }
-
-        // --- xref (one subsection per object, iText style); offsets are absolute in the final file ---
-        val appendOffset = pdf.size
-        var position = appendOffset
-        val offsets = ArrayList<Pair<Int, Int>>()
-        for (chunk in chunks) {
-            val num = chunk.dropWhile { !it.isDigit() }.takeWhile { it.isDigit() }.toInt()
-            offsets += num to (position + if (chunk.startsWith("\n")) 1 else 0)
-            position += chunk.length
-        }
-        val body = chunks.joinToString("")
-        val xrefPosition = appendOffset + body.length
-        val xref = StringBuilder("xref\n0 1\n0000000000 65535 f \n")
-        for ((num, offset) in offsets.sortedBy { it.first }) xref.append("$num 1\n${pad10(offset)} 00000 n \n")
-        val trailer = StringBuilder("trailer\n<</Size ${nextObject} /Root $rootNum 0 R /Prev $previousXref")
-        if (id != null) trailer.append(" /ID [<${id[1]}><${id[2]}>]")
-        trailer.append(">>\nstartxref\n$xrefPosition\n%%EOF\n")
-
-        var appended = body + xref + trailer
-        val total = appendOffset + appended.length
+        val signed = pdf + update.bytes
 
         // --- ByteRange around the /Contents hex (the angle brackets are excluded too) ---
-        val marker = "/Contents<"
-        val markerAt = appended.lastIndexOf(marker)
-        if (markerAt < 0) throw CardError.Format("Signature placeholder not found")
-        val hexStart = appendOffset + markerAt + marker.length // first hex character
+        val appendOffset = pdf.size
+        val hexStart = appendOffset + update.contentsAt + CONTENTS_MARKER.length // first hex character
         val hexEnd = hexStart + PLACEHOLDER_HEX_LENGTH // byte after the last hex character
-        val byteRange = "/ByteRange [0 ${pad10(hexStart - 1)} ${pad10(hexEnd + 1)} ${pad10(total - hexEnd - 1)} ]"
-        appended = appended.replaceFirst(byteRangeDummy, byteRange)
-        check(appendOffset + appended.length == total) { "ByteRange patch changed the update size" }
+        val total = signed.size
+        val byteRange = "/ByteRange [0 ${pad10(hexStart - 1)} ${pad10(hexEnd + 1)} ${pad10(total - hexEnd - 1)} ]".toByteArray(ISO_8859_1)
+        val rangeStart = appendOffset + update.rangeAt
+        val dummy = BYTE_RANGE_DUMMY.toByteArray(ISO_8859_1)
+        if (byteRange.size != dummy.size || !signed.copyOfRange(rangeStart, rangeStart + dummy.size).contentEquals(dummy) ||
+            signed[hexStart - 1] != '<'.code.toByte() || signed[hexEnd] != '>'.code.toByte()) throw CardError.Format("Signature placeholder not found")
+        System.arraycopy(byteRange, 0, signed, rangeStart, byteRange.size)
 
-        val signed = pdf + appended.toByteArray(ISO_8859_1)
         val contentDigest = Sha.sha256(signed.copyOfRange(0, hexStart - 1), signed.copyOfRange(hexEnd + 1, total))
 
         // --- CMS, then hex into the placeholder ---
@@ -127,6 +70,93 @@ class PadesCmsSigner(
         if (cmsHex.length > PLACEHOLDER_HEX_LENGTH) throw CardError.Format("CMS does not fit the signature placeholder")
         System.arraycopy(cmsHex.toByteArray(ISO_8859_1), 0, signed, hexStart, cmsHex.length)
         return signed
+    }
+
+    /** The bytes to append, and where the two placeholders of the signature dictionary are inside them. */
+    private class Update(val bytes: ByteArray, val contentsAt: Int, val rangeAt: Int)
+
+    private fun prepare(pdf: ByteArray, certificateDer: ByteArray, placement: PdfStampPlacement?, reason: PdfSignatureReason, signingDate: ZonedDateTime): Update {
+        val document = PdfStructure(pdf)
+        if (document.isEncrypted) throw CardError.Format(PdfSigningFailure.ENCRYPTED)
+        val root = document.root()
+        var catalog = document.catalog()
+        DiagnosticLog.shared.record("pdf.sign", "bytes" to DiagnosticValue.int(pdf.size),
+            "xref" to DiagnosticValue.code(if (document.usesXRefStream) "stream" else "table"),
+            "rebuilt" to DiagnosticValue.bool(document.rebuilt), "before-header" to DiagnosticValue.int(document.origin),
+            "stamp" to DiagnosticValue.bool(placement != null))
+
+        val update = PdfIncrement(document)
+        val sigNum = update.allocate()
+        val acroNum = update.allocate()
+        val fieldNum = update.allocate()
+        val language = placement?.language ?: PdfStampLanguage.fromLocale(Locale.getDefault())
+        // A stamp that names its own reason overrides the call's.
+        val reasonText = (placement?.reason ?: reason).text(language)
+
+        // --- signature dictionary (ByteRange and Contents use fixed-width placeholders) ---
+        val sigDict = "<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached $BYTE_RANGE_DUMMY " +
+            "$CONTENTS_MARKER${"0".repeat(PLACEHOLDER_HEX_LENGTH)}> /M(${signingDate.format(PDF_DATE).replace(":00", "'00'")}) " +
+            "/Reason${PdfValue.text(reasonText).serialized} /Location(Moldova) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
+
+        // --- form: a new one, or the existing one with our field appended (counter-signature) ---
+        var existingFields: List<PdfValue> = emptyList()
+        fun extended(form: PdfDict): PdfDict {
+            existingFields = when (val fields = document.resolve(form["/Fields"])) {
+                is PdfValue.Arr -> fields.items
+                null, PdfValue.Null -> emptyList()
+                else -> throw CardError.Format("Cannot resolve AcroForm /Fields safely")
+            }
+            val flags = document.resolve(form["/SigFlags"])?.intValue ?: 0
+            return form.with("/Fields", PdfValue.Arr(existingFields + PdfValue.Ref(fieldNum, 0)))
+                .with("/SigFlags", PdfValue.Num((flags or 3).toString()))
+        }
+        // (object number, body) written after the signature dictionary and the field
+        val formObject: Pair<Long, String>
+        var newForm: String? = null
+        when (val form = catalog["/AcroForm"]) {
+            is PdfValue.Ref -> {
+                // counter-sign: the catalog keeps pointing at the form, which gets a new version
+                val existing = document.obj(form.number).dictValue ?: throw CardError.Format("AcroForm object not found")
+                formObject = form.number to extended(existing).serialized
+            }
+            is PdfValue.Dict -> {
+                catalog = catalog.with("/AcroForm", PdfValue.Dict(extended(form.dict)))
+                formObject = root.number to addingEsic(catalog).serialized
+            }
+            null, PdfValue.Null -> {
+                newForm = "<</Fields[$fieldNum 0 R]/SigFlags 3>>"
+                catalog = catalog.with("/AcroForm", PdfValue.Ref(acroNum, 0))
+                formObject = root.number to addingEsic(catalog).serialized
+            }
+            else -> throw PdfStructure.damaged()
+        }
+        val highest = highestSignatureIndex(document, existingFields)
+        // A field named with the largest number leaves no next name (the Swift core would stop the program here).
+        if (highest == Long.MAX_VALUE) throw PdfStructure.damaged()
+        val name = "Signature${highest + 1}"
+
+        val field: String
+        var extra: List<Pair<Long, String>> = emptyList()
+        if (placement != null) {
+            val visible = StampPdf.appearance(document, catalog, update, fieldNum, sigNum, name, placement, reasonText,
+                CertificateSummary.parse(certificateDer).commonName, signingDate)
+            field = visible.field
+            extra = visible.chunks
+        } else {
+            // first page for the widget's /P (optional)
+            val page = firstPage(document, catalog)?.let { "/P ${it.number} ${it.generation} R" } ?: ""
+            field = "<</FT/Sig /T($name) /Type/Annot /Subtype/Widget /Rect[0 0 0 0] /F 0 $page /V $sigNum 0 R>>"
+        }
+        update.put(sigNum, sigDict)
+        newForm?.let { update.put(acroNum, it) }
+        update.put(fieldNum, field)
+        for ((number, body) in listOf(formObject) + extra) update.put(number, body)
+
+        // --- cross-reference section in the form the file already uses; offsets count from the %PDF- header ---
+        val contentsAt = update.position(CONTENTS_MARKER, sigNum)
+        val rangeAt = update.position(BYTE_RANGE_DUMMY, sigNum)
+        if (contentsAt == null || rangeAt == null) throw CardError.Format("Signature placeholder not found")
+        return Update(update.finish(pdf.size - document.origin), contentsAt, rangeAt)
     }
 
     /** CAdES CMS: signed attributes, the card's RSA signature over them, the chain and the RFC 3161 token. */
@@ -176,52 +206,58 @@ class PadesCmsSigner(
         return fields[first + 2].encoded to fields[first].encoded // issuer, serial (signature algorithm sits between)
     }
 
-    private fun utcTime(): String = UTC_TIME.format(clock.instant())
-
-    /** `D:yyyyMMddHHmmss+03'00'` (the colon of the offset becomes `'00'`). */
-    private fun pdfDate(): String = ZonedDateTime.now(clock).format(PDF_DATE).replace(":00", "'00'")
-
     private fun pad10(value: Int) = value.toString().padStart(10, '0')
 
-    /** Inserts [entries] before the final `>>` of a `<< ... >>` dictionary. */
-    private fun dictInserting(dict: String, entries: String): String {
-        val at = dict.lastIndexOf(">>")
-        return if (at < 0) dict else dict.substring(0, at) + entries + dict.substring(at)
-    }
-
-    /** The `<< ... >>` dictionary of the LATEST version of object [num] (plain-text objects only). */
-    private fun findObjectDict(text: String, num: Int): String? {
-        val last = Regex("""(?<!\d)$num 0 obj""").findAll(text).lastOrNull() ?: return null
-        val start = text.indexOf("<<", last.range.last + 1)
-        if (start < 0) return null
-        var depth = 0
-        var i = start
-        while (i < text.length) {
-            when {
-                text.startsWith("<<", i) -> { depth++; i += 2 }
-                text.startsWith(">>", i) -> {
-                    depth--
-                    i += 2
-                    if (depth == 0) return text.substring(start, i)
-                }
-                else -> i++
-            }
-        }
-        return null
-    }
-
-    /** First `/Type/Page` object (not `/Pages`), for the widget's optional `/P`. */
-    private fun findFirstPage(text: String): Int? {
-        for (m in Regex("""(?<!\d)(\d+) 0 obj""").findAll(text)) {
-            val slice = text.substring(m.range.last + 1, minOf(text.length, m.range.last + 301))
-            if (slice.contains("/Type/Page") && !slice.contains("/Type/Pages")) return m.groupValues[1].toIntOrNull()
-        }
-        return null
-    }
-
-    private companion object {
+    internal companion object {
         /** Same reserve as the MoldSign Java app: the offsets never move, whatever the CMS size. */
         const val PLACEHOLDER_HEX_LENGTH = 37960
+        private const val BYTE_RANGE_DUMMY = "/ByteRange [0 0000000000 0000000000 0000000000 ]"
+        private const val CONTENTS_MARKER = "/Contents<"
+
+        /** PAdES needs the ESIC extension level in the catalog. An /Extensions entry kept in another object is left alone. */
+        fun addingEsic(catalog: PdfDict): PdfDict {
+            val esic = PdfValue.Dict(PdfDict(listOf("/BaseVersion" to PdfValue.Name("/1.7"), "/ExtensionLevel" to PdfValue.Num("2"))))
+            return when (val extensions = catalog["/Extensions"]) {
+                null, PdfValue.Null -> catalog.with("/Extensions", PdfValue.Dict(PdfDict(listOf("/ESIC" to esic))))
+                is PdfValue.Dict -> if (extensions.dict["/ESIC"] == null) catalog.with("/Extensions", PdfValue.Dict(extensions.dict.with("/ESIC", esic))) else catalog
+                else -> catalog
+            }
+        }
+
+        /** The highest N among fields named "SignatureN", whatever object or object stream holds them. */
+        fun highestSignatureIndex(document: PdfStructure, fields: List<PdfValue>): Long {
+            var highest = 0L
+            val visited = HashSet<Long>()
+            val pending = ArrayList(fields)
+            var steps = 0
+            while (pending.isNotEmpty() && steps < 50_000) {
+                val item = pending.removeAt(pending.size - 1)
+                steps++
+                if (item is PdfValue.Ref && !visited.add(item.number)) continue
+                val field = document.resolveOrNull(item)?.dictValue ?: continue
+                document.resolveOrNull(field["/T"])?.textValue?.let { title ->
+                    // iText writes "/T (Signature1)" and some writers pad the name.
+                    val trimmed = title.trimStart(' ')
+                    if (trimmed.startsWith("Signature")) {
+                        trimmed.substring(9).takeWhile { it in '0'..'9' }.toLongOrNull()?.let { highest = maxOf(highest, it) }
+                    }
+                }
+                document.resolveOrNull(field["/Kids"])?.arrayValue?.let { pending += it }
+            }
+            return highest
+        }
+
+        /** The first leaf of the page tree. */
+        fun firstPage(document: PdfStructure, catalog: PdfDict): PdfValue.Ref? {
+            var node = catalog["/Pages"]
+            repeat(64) {
+                val reference = node as? PdfValue.Ref ?: return null
+                val dict = document.objOrNull(reference.number)?.dictValue ?: return null
+                val kids = document.resolveOrNull(dict["/Kids"])?.arrayValue ?: return reference
+                node = kids.firstOrNull()
+            }
+            return null
+        }
 
         val UTC_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyMMddHHmmss'Z'").withZone(ZoneOffset.UTC)
         val PDF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("'D:'yyyyMMddHHmmssXXX")

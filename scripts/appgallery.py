@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import time
 import zipfile
+import zlib
 
 import requests
 from cryptography.hazmat.primitives import hashes, serialization
@@ -76,14 +77,13 @@ def main():
         parser.error('--apk and --version-code are required for publishing')
     if args.defer_if_reviewing and not args.draft:
         parser.error('--defer-if-reviewing requires --draft')
-    # AppGallery takes the edition without the in-app browser only (PLAN.md D-20); a package that cannot be read
-    # is refused as well.
+    # Both builds support the browser. Only the separately marked Huawei APK may be attached.
     try:
-        in_app_browser = android_edition.has_in_app_browser(args.apk)
-    except (OSError, zipfile.BadZipFile) as error:
+        edition = android_edition.edition(args.apk)
+    except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         raise RuntimeError(f'cannot read {args.apk.name}: {error}') from error
-    if in_app_browser:
-        raise RuntimeError(f'{args.apk.name} has the in-app browser. Upload the AppGallery edition '
+    if edition != 'appgallery':
+        raise RuntimeError(f'{args.apk.name} is the {edition} edition. Upload the AppGallery edition '
                            '(eSemnBun-<version>-appgallery.apk from scripts/package-android.sh).')
     current = int(app.get('versionCode') or 0)
     state = str(app.get('releaseState'))

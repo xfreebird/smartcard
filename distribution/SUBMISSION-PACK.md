@@ -8,7 +8,7 @@ Prepared locally, not uploaded or submitted.
 - metadata — localized listing texts, review instructions and platform-specific fields.
 - website-drafts — unpublished support/privacy/terms source.
 
-There are no demo-data banners in the submission screenshots. Fictional data is isolated from hardware. Normal in-app demo mode remains labelled.
+The submission screenshots show fictional cards and documents. Demo mode is controlled in Settings and uses simulated results. It has no persistent banner.
 
 Read SUBMISSION-METADATA.md and STORE-ASSET-GUIDELINES.md before upload. All listing URLs deliberately use esemnbun.md paths; publish and verify these pages before submission. The Google account still needs its first app created. Store questionnaires and declarations need owner review. Windows Store package version must have a nonzero first component; current marketing 0.2.0 requires a compliant package/release version before upload.
 

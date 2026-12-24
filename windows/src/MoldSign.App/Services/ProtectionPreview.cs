@@ -17,7 +17,7 @@ internal sealed record ProtectionPreview(FileProtectionOperation Operation, stri
                     scenario.Contains("decrypt") ? FileProtectionOperation.Decrypt : FileProtectionOperation.Encrypt;
                 var recipient = scenario.Contains("certificate");
                 return new(operation, operation == FileProtectionOperation.Decrypt ?
-                    (recipient ? "Contract.pdf.asymmetric.p7m" : "Contract.pdf.symmetric.p7m") : "Contract.pdf", recipient);
+                    (recipient ? "contract.pdf.asymmetric.p7m" : "contract.pdf.symmetric.p7m") : "contract.pdf", recipient);
             }
 #endif
             return null;

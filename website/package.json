@@ -6,6 +6,7 @@
     "start": "docusaurus start",
     "build": "docusaurus build --out-dir pages",
     "verify:seo": "node scripts/verify-seo.mjs",
+    "verify:downloads": "node scripts/verify-downloads.mjs",
     "serve": "docusaurus serve --dir pages",
     "clear": "docusaurus clear"
   },

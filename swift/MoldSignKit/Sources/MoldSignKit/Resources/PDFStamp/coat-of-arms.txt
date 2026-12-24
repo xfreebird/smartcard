@@ -1,0 +1,38 @@
+coat-of-arms.svg: the coat of arms of the Republic of Moldova as a line drawing in one ink, drawn on the
+signature stamp. Lines only: nothing is filled, so the page shows through it.
+
+Made on 2026-12-23 for this project from Wikimedia Commons, "Coat of arms of Moldova.svg"
+https://commons.wikimedia.org/wiki/File:Coat_of_arms_of_Moldova.svg (fetched 2026-12-22). That coloured file
+was the stamp's picture for one day and is in this repository's history at this path.
+
+Public domain. Law of the Republic of Moldova on copyright and neighbouring rights no. 139 of 2 July 2010,
+article 8: copyright does not extend to state emblems and official signs (flags, armorial bearings,
+decorations, monetary signs). Commons marks the source PD-MD-exempt. The tracing below adds nothing of its
+own to the emblem; as a file it is part of this repository. It is a simplified drawing for a small stamp,
+not the official drawing of the state emblem.
+
+How it was made (a one-off script outside the repository; rsvg-convert and ImageMagick for the raster):
+
+1. The source draws every outline as a black band with the coloured shapes set into it. It was rendered at
+   4 pixels per unit without anti-aliasing, with white paper around it.
+2. Each black pixel was given to the nearest coloured area or to the paper (straight-line distance). Where
+   two areas meet runs the middle of the black band between them: that is the line. A black stroke inside
+   one area (the bars on the neck, the brows, the curls on the wings, the nostrils of the aurochs) gives a
+   line along its own middle.
+3. Left out, because it does not read at the stamp's size: the yellow rim of the shield and the yellow strip
+   along the olive twig (each is one line now), specks under about 60 square units, the fingers (each foot
+   is one outline), the faces of the sceptre's head (one outline), side twigs shorter than 6 units, and the
+   points that the source's outlines grow past sharp corners (the star, the crescent, the crest, the tips of
+   the wings, the tail and the legs).
+4. The lines are cubic curves fitted to within 0.3 units (least squares, after Schneider, Graphics Gems,
+   1990), corners kept, coordinates with one decimal.
+
+What the file holds: two paths, black strokes with round ends and joins, fill "none". The eagle's outline
+against the paper and the shield are 4 units wide, everything else 2.8 (0.52 and 0.36 points on the stamp,
+where the picture is 64 x 82 points). The box is 492 x 606 units with 8 units clear on every side, so no
+line is cut at the edge of the box. Only M, L, C and Z commands: no arcs, which the three cores could
+print with different last digits.
+
+Replace it only with a file that still converts in every core and is still lines only: the stamp vectors
+(spec/pdf/stamp-vectors.json, "coatOfArms") record the size and digest of its conversion, and each core
+has a test that refuses a fill, a second ink or a line nearer than 8 units to the edge of the box.

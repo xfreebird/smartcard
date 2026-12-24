@@ -1,6 +1,5 @@
 using Windows.Security.Credentials;
 using MoldSign.Desktop;
-using Windows.Security.Credentials.UI;
 
 namespace MoldSign.App.Services;
 
@@ -50,16 +49,8 @@ public sealed class PinVault(Func<nint> ownerWindow, bool isolated = false) : IP
     {
         if (!Contains(certSha1)) return null;
 
-        var availability = await UserConsentVerifier.CheckAvailabilityAsync();
-        if (availability != UserConsentVerifierAvailability.Available) return null;
-
         // In an unpackaged Win32 app the prompt must be owned by our window, or it can open behind it.
-        var hwnd = ownerWindow();
-        var result = hwnd != 0
-            ? await UserConsentVerifierInterop.RequestVerificationForWindowAsync(hwnd, reason)
-            : await UserConsentVerifier.RequestVerificationAsync(reason);
-        if (result == UserConsentVerificationResult.Canceled) throw new OperationCanceledException();
-        if (result != UserConsentVerificationResult.Verified) return null;
+        if (!await WindowsHello.ConfirmAsync(ownerWindow(), reason)) return null;
 
         try
         {

@@ -8,7 +8,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import md.moldsign.app.phonesigner.PhoneSignerPhone.Pairing
+import md.moldsign.app.pin.IdentityHolderMismatch
+import md.moldsign.app.pin.IdentityRecord
+import md.moldsign.core.CertificateSummary
 import md.moldsign.core.DigestInfo
+import md.moldsign.core.IdentityDocument
 import md.moldsign.core.TestEidCard
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
@@ -32,6 +36,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The phone's model of "sign on a computer" with a computer that follows the contract on the other end of an
@@ -79,6 +88,133 @@ class PhoneSignerPhoneTest {
     }
 
     private suspend fun closed(link: PhoneSignerRecordLink): Boolean = try { link.receive(); false } catch (_: PhoneSignerLinkClosed) { true }
+
+    private fun sampleDocument(holder: String) = IdentityDocument(
+        "AA1111111", "TEST", "ANA", "MDA", "MDA", "F", "990301", "330901",
+        // Synthetic 1 × 1 JPEG frame and scan.
+        intArrayOf(255, 216, 255, 192, 0, 11, 8, 0, 1, 0, 1, 1, 1, 17, 0,
+            255, 218, 0, 8, 1, 1, 0, 0, 63, 0, 0, 255, 217).map { it.toByte() }.toByteArray(),
+        personalNumber = holder, fullBirthDate = "19990301")
+
+    @Test
+    fun previewNeedsFreshConsentForEachRequestAndNeverUsesSigning() = runTest {
+        store.identity()
+        store.save(listOf(computer.peer()))
+        val holder = "0000000000001"
+        val der = TestEidCard(subjectSerial = holder).certificate
+        val phone = phone()
+        phone.certificate = { der }
+        phone.setForeground(true)
+        val (side, identity) = session()
+        assertTrue(identity.supportsPreview)
+        val request = PhoneSignerMessage.PreviewRequest("preview", PhoneSignerDigestPolicy.certificateHash(der))
+        phone.previewAvailable = { false }
+        side.send(request)
+        assertEquals(PhoneSignerFailureCode.NoCard, (side.next() as PhoneSignerMessage.Failure).failure.code)
+        assertNull(phone.preview.value)
+
+        phone.previewAvailable = { it.contentEquals(der) }
+        side.send(PhoneSignerMessage.Hello("Another computer", 1))
+        side.next()
+        side.send(request)
+        runCurrent()
+        val first = requireNotNull(phone.preview.value)
+        assertEquals(name, first.computer)
+        assertArrayEquals(der, first.certificate)
+        phone.declinePreview(first)
+        assertEquals(PhoneSignerFailureCode.Declined, (side.next() as PhoneSignerMessage.Failure).failure.code)
+        assertNull(phone.preview.value)
+
+        side.send(request)
+        runCurrent()
+        val second = requireNotNull(phone.preview.value)
+        phone.unlockComputerPreview(first) { error("Stale approval must not unlock anything") }
+
+        // Exercise the actual vault record and wire encoder. Only hardware authentication uses a stand-in.
+        val document = sampleDocument(holder)
+        val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
+        val encrypt = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+        val record = IdentityRecord.encrypt(encrypt, CertificateSummary.parse(der), document)
+        phone.unlockComputerPreview(second) { selected ->
+            assertArrayEquals(der, selected)
+            IdentityRecord.decrypt(Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, record, 0, 12))
+            }, CertificateSummary.parse(selected), record)
+        }
+        val message = side.next() as PhoneSignerMessage.PreviewChunk
+        assertEquals(request.certificateSHA256, message.certificateSHA256)
+        assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(der), message.chunk.copyOfRange(4, 36))
+        assertArrayEquals(document.savedPreview(der), message.chunk)
+        assertFalse(document.mobilePreview().contentEquals(message.chunk))
+        assertNull(phone.preview.value)
+    }
+
+    @Test
+    fun failedOrRevokedUnlockNeverReportsExplicitRefusalOrSendsAPreview() = runTest {
+        store.identity()
+        store.save(listOf(computer.peer()))
+        val holder = "0000000000001"
+        val der = TestEidCard(subjectSerial = holder).certificate
+        val replacement = TestEidCard(subjectSerial = holder).certificate
+        val phone = phone()
+        phone.certificate = { der }
+        phone.previewAvailable = { it.contentEquals(der) }
+        phone.setForeground(true)
+        val side = session().first
+        val request = PhoneSignerMessage.PreviewRequest("preview", PhoneSignerDigestPolicy.certificateHash(der))
+        suspend fun attempt(expected: PhoneSignerFailureCode, load: suspend (ByteArray) -> IdentityDocument?) {
+            side.send(request)
+            runCurrent()
+            val prompt = requireNotNull(phone.preview.value)
+            phone.unlockComputerPreview(prompt, load)
+            assertEquals(expected, (side.next() as PhoneSignerMessage.Failure).failure.code)
+            assertNull(phone.preview.value)
+        }
+        attempt(PhoneSignerFailureCode.Cancelled) { null }
+        attempt(PhoneSignerFailureCode.Cancelled) {
+            phone.cancelPreview(requireNotNull(phone.preview.value))
+            sampleDocument(holder)
+        }
+        attempt(PhoneSignerFailureCode.CardError) { throw IOException() }
+        attempt(PhoneSignerFailureCode.CardChanged) { throw IdentityHolderMismatch() }
+        attempt(PhoneSignerFailureCode.CardChanged) { sampleDocument("0000000000002") }
+        // Unlock has returned, but the waiting sender has not yet consumed its result.
+        side.send(request)
+        runCurrent()
+        val pending = requireNotNull(phone.preview.value)
+        phone.unlockComputerPreview(pending) { sampleDocument(holder) }
+        phone.cancelPreview(pending)
+        assertEquals(PhoneSignerFailureCode.Cancelled, (side.next() as PhoneSignerMessage.Failure).failure.code)
+        attempt(PhoneSignerFailureCode.CardChanged) {
+            phone.certificate = { replacement }
+            sampleDocument(holder)
+        }
+    }
+
+    @Test
+    fun previewIsWithdrawnOnBackgroundAndOtherLinksCannotPromptWhilePending() = runTest {
+        store.identity()
+        store.save(listOf(computer.peer()))
+        val der = TestEidCard().certificate
+        val phone = phone()
+        phone.certificate = { der }
+        phone.previewAvailable = { true }
+        phone.setForeground(true)
+        val first = session().first
+        val second = session().first
+        val request = PhoneSignerMessage.PreviewRequest("p", PhoneSignerDigestPolicy.certificateHash(der))
+        first.send(request)
+        runCurrent()
+        val prompt = requireNotNull(phone.preview.value)
+        second.send(request)
+        assertEquals(PhoneSignerFailureCode.Busy, (second.next() as PhoneSignerMessage.Failure).failure.code)
+        assertTrue(prompt === phone.preview.value)
+        phone.setForeground(false)
+        phone.unlockComputerPreview(prompt) { error("Background request must stay cancelled") }
+        runCurrent()
+        assertNull(phone.preview.value)
+        assertTrue(closed(first.link))
+    }
 
     @Test
     fun scanningConfirmingAndTypingTheCodeConnectsAComputer() = runTest {

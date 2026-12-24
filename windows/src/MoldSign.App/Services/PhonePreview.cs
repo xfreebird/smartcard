@@ -39,14 +39,7 @@ internal static class PhonePreview
         _ => null,
     };
 
-    private static CertificateSummary Card => new()
-    {
-        CommonName = "POPESCU ION", Surname = "POPESCU", GivenName = "ION",
-        Subject = "CN=Fictional demonstration card", Issuer = "CN=Demo CA", IssuerName = "DEMO CA",
-        NotBefore = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
-        NotAfter = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero),
-        SerialNumber = "01", Sha1 = new string('1', 40), Der = [],
-    };
+    private static CertificateSummary Card => MoldSign.Desktop.Identity.DemoIdentity.Certificate();
 #else
     public static PhonePanelState? Panel => null;
     public static PhonePairingView? Pairing => null;

@@ -75,7 +75,7 @@ final class BridgeNameWatch {
 /// Which Settings tab to show: lets the menu bar open Settings at the browser connection.
 @MainActor @Observable
 final class SettingsSelection {
-    enum Tab: Hashable { case general, pins, browser, about }
+    enum Tab: Hashable { case general, pins, stamp, browser, about }
     static let shared = SettingsSelection()
     var tab: Tab = .general
 }

@@ -54,12 +54,73 @@ public sealed partial class SigningCoreTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("12 0 obj << /Other [] >> endobj")]
-    [InlineData("12 0 obj [13 0 R")]
-    public void Unresolvable_field_arrays_are_rejected(string body)
+    [InlineData("12 0 R", "<< /Other [] >>", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("12 0 R", "[13 0 R", PdfSigningFailure.Damaged)]
+    [InlineData("12 0 R", "(text)", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("(text)", "null", "Cannot resolve AcroForm /Fields safely")]
+    [InlineData("5", "null", "Cannot resolve AcroForm /Fields safely")]
+    public void Unresolvable_field_arrays_are_rejected(string fields, string other, string message)
     {
-        Assert.Throws<CardException>(() => StampPdf.AppendSignatureField(body, "<< /Fields 12 0 R >>", 20));
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = TestPdf.Build([(1, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),
+            (3, "<< /Type /Page /Parent 1 0 R >>"), (12, other),
+            (2, $"<< /Type /Catalog /Pages 1 0 R /AcroForm << /Fields {fields} >> >>")], root: 2);
+        var error = Assert.Throws<CardException>(() => new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign));
+        Assert.Equal(CardErrorKind.Format, error.Kind);
+        Assert.Equal(message, error.Message);
+        Assert.Equal(0, identity.SignCalls);
+    }
+
+    [Theory]
+    [InlineData("/Fields 12 0 R", "null")]
+    [InlineData("/Fields 13 0 R", "null")]
+    [InlineData("/Fields null", "null")]
+    [InlineData("/DA (x)", "null")]
+    [InlineData("/Fields 12 0 R /SigFlags 14 0 R", "[]")]
+    public void A_form_without_a_field_list_gets_one(string form, string other)
+    {
+        // A reference to an object the file does not define is the null object (ISO 32000-1, 7.3.10).
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = TestPdf.Build([(1, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>"),
+            (3, "<< /Type /Page /Parent 1 0 R >>"), (12, other), (14, "1"),
+            (2, $"<< /Type /Catalog /Pages 1 0 R /AcroForm << {form} >> >>")], root: 2);
+        var signed = new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign);
+        var update = TestPdf.Update(signed, pdf);
+        Assert.Contains("/Fields[17 0 R]", update);
+        Assert.Contains("/SigFlags 3", update);
+        var report = Assert.Single(Validator.ValidatePdf(signed));
+        Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+    }
+
+    [Fact]
+    public void Reason_is_written_to_the_signature_and_the_stamp()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var pdf = MinimalPdf();
+        string Signed(PdfSignatureReason? reason, PdfStampPlacement? placement)
+        {
+            var signed = new PadesSigner(pki.Trust).Sign(pdf, identity.Certificate, identity.Sign, placement, reason);
+            var report = Assert.Single(Validator.ValidatePdf(signed));
+            Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+            return TestPdf.Update(signed, pdf);
+        }
+        Assert.Contains("/Reason(MoldSign Signature) /Location(Moldova)", Signed(null, null));
+        Assert.Contains("/Reason(MoldSign Signature) /Location(Moldova)", Signed(PdfSignatureReason.Standard, null));
+        Assert.Contains("/Reason(Verificat \\(juridic\\)) /Location(Moldova)", Signed(PdfSignatureReason.Custom("Verificat (juridic)"), null));
+        // Text outside ASCII is written as UTF-16 with a byte order mark, which every reader understands.
+        var russian = Signed(PdfSignatureReason.Endorsed, new PdfStampPlacement(Language: PdfStampLanguage.Ru));
+        Assert.Contains("/Reason<FEFF0421043E0433043B04300441043E04320430043D043E> /Location(Moldova)", russian);
+        Assert.Contains("Причина: Согласовано", TestPdf.StampText(russian));
+        // A stamp that names its own reason wins over the call's.
+        var own = Signed(PdfSignatureReason.Standard, new PdfStampPlacement(Language: PdfStampLanguage.Ro, Reason: PdfSignatureReason.Approved));
+        Assert.Contains("/Reason(Aprobat)", own);
+        Assert.Contains("Motiv: Aprobat", TestPdf.StampText(own));
+        Assert.Contains("Semnat digital de TEST SIGNER", TestPdf.StampText(own));
+        // Characters outside the Basic Multilingual Plane go in as surrogate pairs.
+        Assert.Contains("/Reason<FEFF0061D83DDE00>", Signed(PdfSignatureReason.Custom("a\uD83D\uDE00"), null));
     }
 
     [Fact]
@@ -157,6 +218,89 @@ public sealed partial class SigningCoreTests
             Assert.True(report.SignatureValid, report.Notes);
         });
         Assert.Contains("/AP << /N ", Encoding.Latin1.GetString(second));
+    }
+
+    // A place of its own on each page (spec/pdf/visible-signature.md): two places, and what a file names them on a
+    // page of 600 x 800 points.
+    internal static readonly PdfStampRect TopLeft = new(.05, .05, .3, .1);
+    internal static readonly PdfStampRect BottomRight = new(.65, .85, .3, .1);
+    internal const string TopLeftRect = "30.00000 680.00000 210.00000 760.00000";
+    internal const string BottomRightRect = "390.00000 40.00000 570.00000 120.00000";
+
+    /// <summary>
+    /// Pages 1 and 3 of one PDF, top left and bottom right, page 2 without a stamp: one signature over the whole
+    /// file, made by the card, with the rectangles read back from the signed file.
+    /// </summary>
+    [Fact]
+    public void Each_page_keeps_its_own_place_in_the_signed_file_under_one_signature()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        var original = TestPdf.Pages(3);
+        var input = files.Write("three.pdf", original);
+        var simulations = new List<CosmoXCardTests.SimulatedSmCard>();
+        var service = new SigningService(reader =>
+        {
+            var sim = IdentityGuardTests.Simulator(identity.Certificate, CosmoXCardTests.SessionAfterAuthentication());
+            sim.InternalAuthenticate = identity.Sign;
+            simulations.Add(sim);
+            return new IdentityGuardTests.AuthenticatingTransport(sim, reader ?? "fixture reader");
+        }, pki.Trust);
+        var consents = 0;
+        ConsentResult Consent(ConsentRequest _)
+        {
+            consents++;
+            return ConsentResult.WithPin("0000"); // simulator only
+        }
+        var expected = Convert.ToHexString(SHA1.HashData(identity.Certificate));
+        var placement = new PdfStampPlacement(Language: PdfStampLanguage.Ro).Selecting([0, 2], preferred: 0)
+            .Placing(TopLeft, 0).Placing(BottomRight, 2).BoundTo(original);
+        byte[] Sign(string source, string name, PdfStampPlacement stamp)
+        {
+            var output = Path.Combine(files.DirectoryPath, name);
+            service.SignPdf(source, output, Consent, reader: "fixture reader", expectedCertificateSha1: expected, placement: stamp);
+            return File.ReadAllBytes(output);
+        }
+
+        var signed = Sign(input, "places.pdf", placement);
+        Assert.Equal(original, signed[..original.Length]);
+        var report = Assert.Single(Validator.ValidatePdf(signed));
+        Assert.True(report.ContentIntact && report.SignatureValid && report.TimestampImprintValid == true, report.Notes);
+        Assert.Equal([$"/Widget {TopLeftRect}", "", $"/Stamp {BottomRightRect}; /Link {BottomRightRect}"], TestPdf.Annotations(signed));
+        var update = TestPdf.Update(signed, original);
+        Assert.Equal(1, TestPdf.Count(update, "/ByteRange"));   // one signature
+        Assert.Equal(1, TestPdf.Count(update, "/FT /Sig"));   // one signature field
+        Assert.Equal(1, TestPdf.Count(update, "/Subtype /Widget"));
+        Assert.DoesNotContain("\n11 0 obj", update);   // page 2 is not written again
+        Assert.Contains($"/Dest [10 0 R /FitR {TopLeftRect}]", update);   // the copy leads to the signature's page
+        Assert.Contains("Semnat digital de TEST SIGNER", TestPdf.StampText(update));
+        Assert.Equal(1, identity.SignCalls);
+        Assert.Equal(1, consents);
+        Assert.Single(Assert.Single(simulations).Commands, command => command[1] == 0x20);
+        Assert.Equal(1, pki.TimestampRequests);
+        // A change to the file after signing is seen: the one signature covers both stamps.
+        const string copy = "/Subtype /Stamp /P 12 0 R /Rect [";
+        var at = Encoding.Latin1.GetString(signed).IndexOf(copy + BottomRightRect, StringComparison.Ordinal);
+        Assert.True(at > original.Length);
+        var tampered = (byte[])signed.Clone();
+        tampered[at + copy.Length] ^= 1;
+        Assert.False(Assert.Single(Validator.ValidatePdf(tampered)).ContentIntact);
+
+        // The same pages at one place, as before: both stamps where the shared place is.
+        var together = Sign(input, "together.pdf", placement.SharingPlaceOf(2));
+        Assert.Equal([$"/Widget {BottomRightRect}", "", $"/Stamp {BottomRightRect}; /Link {BottomRightRect}"], TestPdf.Annotations(together));
+        Assert.True(Assert.Single(Validator.ValidatePdf(together)).SignatureValid);
+        // The card at a paired phone builds the same file: the places travel with the placement.
+        var remote = service.SignPdfRemote(original, identity.Certificate, identity.Sign, placement);
+        Assert.Equal(TestPdf.Annotations(signed), TestPdf.Annotations(remote));
+        Assert.True(Assert.Single(Validator.ValidatePdf(remote)).SignatureValid);
+        // The document it was made on, and no other.
+        var changed = files.Write("changed.pdf", TestPdf.Pages(3, mark: "changed"));
+        var signCalls = identity.SignCalls;
+        Assert.Equal(CardErrorKind.Format, Assert.Throws<CardException>(() => Sign(changed, "changed-signed.pdf", placement)).Kind);
+        Assert.Equal(signCalls, identity.SignCalls);
+        Assert.False(File.Exists(Path.Combine(files.DirectoryPath, "changed-signed.pdf")));
     }
 
     [Fact]

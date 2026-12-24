@@ -3,7 +3,7 @@ title: "Get started — Windows"
 sidebar_label: "Get started"
 description: "Install, connect a reader and choose your card."
 pagination_prev: "platforms/windows"
-pagination_next: "platforms/windows/signing"
+pagination_next: "platforms/windows/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -23,10 +23,8 @@ Use the **MSI** from [GitHub Releases](https://github.com/xfreebird/smartcard/re
 3. Connect the reader. The miniLector uses the Windows CCID driver and Smart Card service.
 4. Insert the card and wait for its certificate. Check the holder and expiry before signing.
 
-
-
-Multiple cards appear in the horizontal carousel. Select the centred card you intend to sign with. The artwork uses certificate information and a neutral avatar, rather than your ID photograph.
+With several cards connected, select the correct holder in the carousel. Check the signing certificate’s expiry. The card can show your portrait once you read or unlock it. You can sign while the placeholder is visible.
 
 ### Choose and inspect your card
 
-<GuideScreenshot src="/img/guide/windows/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 49, "y": 42}, {"text": "Use the card carousel to choose the intended holder before signing."}]} />
+<GuideScreenshot src="/img/guide/windows/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 49, "y": 40}, {"text": "Use the card carousel to choose the intended holder before signing.", "x": 30, "y": 56}]} />

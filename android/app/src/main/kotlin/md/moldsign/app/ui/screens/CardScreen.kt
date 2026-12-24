@@ -1,71 +1,55 @@
 package md.moldsign.app.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.R
+import md.moldsign.app.presentation.MainViewModel
+import md.moldsign.app.ui.components.ConnectionGuide
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Help is shared between Sign and Settings and never requests an identity read. */
 @Composable
-fun CardScreen(vm: MainViewModel, padding: PaddingValues) {
+internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
     val status by vm.status.collectAsStateWithLifecycle()
-    val method by vm.signingMethod.collectAsStateWithLifecycle()
-    val nfcIdentity by vm.nfcIdentity.collectAsStateWithLifecycle()
-    var details by remember { mutableStateOf(false) }
-    val certificate = if (method == MainViewModel.SigningMethod.NFC) nfcIdentity else status.wallet.selectedCard?.certificate
-    if (details) CardDetailsSheet(vm) { details = false }
-    Box(Modifier.fillMaxWidth().padding(padding), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 608.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            SigningMethodPicker(vm, compact = true, inlineReaderCards = true)
-            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Column {
-                    if (certificate != null) {
-                        ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.card_details_title), onClick = { details = true }, modifier = Modifier.testTag("card.details"))
-                    }
-                }
+    val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val reader = if (nfc) null else status.wallet.selectedCard
+    val certificate = if (nfc) identity else reader?.certificate
+    var details by remember(certificate?.sha1Hex) { mutableStateOf(false) }
+
+    if (nfc) NfcHelpContent() else ConnectionGuide()
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(stringResource(R.string.home_card_problems), style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("signing.help.cardProblems"))
+        if (nfc) CardHelpTip(Icons.Outlined.Nfc, R.string.home_nfc_one_card)
+        else CardHelpTip(Icons.Outlined.Refresh, R.string.home_reinsert)
+        CardHelpTip(Icons.Outlined.Lock, R.string.home_pin_lock)
+        CardHelpTip(Icons.Outlined.AccountBalance, R.string.home_pin_unblock)
+        if (certificate != null) {
+            TextButton(onClick = { details = true }, modifier = Modifier.testTag("help.cardDetails")) {
+                Icon(Icons.Outlined.Badge, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.card_details_title))
+            }
+            if (details) FocusedTaskSheet(stringResource(R.string.card_details_title), onDismiss = { details = false }) {
+                CardDetails(certificate, readerName = reader?.readerName)
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardDetailsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
-    val status by vm.status.collectAsStateWithLifecycle()
-    val method by vm.signingMethod.collectAsStateWithLifecycle()
-    val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
-    val ids by vm.savedPinIds.collectAsStateWithLifecycle()
-    val known by vm.knownCards.collectAsStateWithLifecycle()
-    val working by vm.working.collectAsStateWithLifecycle()
-    val cert = if (method == MainViewModel.SigningMethod.NFC) identity else status.wallet.selectedCard?.certificate
-    FocusedTaskSheet(stringResource(R.string.card_details_title), onDismiss = onDismiss) {
-        cert?.let {
-            CardDetails(it, readerName = if (method == MainViewModel.SigningMethod.Reader) status.wallet.selectedCard?.readerName else null)
-            if (!vm.demoMode) {
-                val enabled = !working && !status.busy
-                if (it.sha1Hex in ids || known.any { card -> card.sha1Hex == it.sha1Hex }) {
-                    ForgetCardButton(it.commonName, enabled) { vm.forgetCard(it.sha1Hex) }
-                } else if (vm.nfcAvailable && method == MainViewModel.SigningMethod.Reader && it.der != null) {
-                    TextButton(enabled = enabled, onClick = { vm.useReaderCardForNfc(it.sha1Hex); onDismiss() }) {
-                        Text(stringResource(R.string.card_use_nfc))
-                    }
-                }
-            }
-        }
+private fun CardHelpTip(icon: ImageVector, text: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

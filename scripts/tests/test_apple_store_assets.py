@@ -46,7 +46,8 @@ class FrameTestCase(TempCase):
         """Skip the pure-Python flood fill for full-size bezels; ProductFrameTests covers it directly."""
         def frame_resource(family):
             item = json.loads((self.frames.CACHE / 'frames.json').read_text())[family]
-            frame = Image.open(self.frames.CACHE / item['file']).convert('RGBA')
+            with Image.open(self.frames.CACHE / item['file']) as source:
+                frame = source.convert('RGBA')
             x, y, w, h = item['screen']
             opening = Image.new('L', frame.size)
             ImageDraw.Draw(opening).rectangle((x - 1, y - 1, x + w, y + h), fill=255)
@@ -105,8 +106,8 @@ class RenderTests(FrameTestCase):
         self.assertEqual([(item['locale'], item['family']) for item in official], [('ro', 'macos'), ('en', 'iphone')])
         self.assertEqual(official[0]['sourceRuntime'], '26.1')
         self.assertEqual(image_size(self.tmp / 'shots/ro/macos/01-sign.png'), (2880, 1800))
-        phone = Image.open(self.tmp / 'shots/en/iphone/02-reader.png')
-        self.assertEqual((phone.size, phone.mode), ((1320, 2868), 'RGB'))
+        with Image.open(self.tmp / 'shots/en/iphone/02-reader.png') as phone:
+            self.assertEqual((phone.size, phone.mode), ((1320, 2868), 'RGB'))
         supplemental = json.loads((self.tmp / 'duo/manifest.json').read_text())
         self.assertEqual(supplemental['assets'][0]['path'], 'ru/duo-compact/05-card.png')
         self.assertTrue((self.tmp / 'duo/ru/duo-compact/05-card.png').is_file())

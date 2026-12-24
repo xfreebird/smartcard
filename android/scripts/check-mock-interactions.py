@@ -23,17 +23,17 @@ def start(scenario,page='sign'):
 # The installed app must expose isolated Debug fixtures; never operate a production app.
 if b'DEBUGGABLE' not in shell('dumpsys','package','md.esemnbun.app'): raise SystemExit('Install the Debug mock APK first.')
 # Real horizontal drag, not programmatic selection.
-shell('wm','size','2560x1600');shell('wm','density','240');start('cards','card')
+shell('wm','size','2560x1600');shell('wm','density','240');start('cards','sign')
 before=tree()
 first=next(n for n in before.iter('node') if n.get('content-desc')=='Sign with ION POPESCU');b=rect(first)
 screenshot(root/'tablet-landscape/swipe-before.png')
 x=(b[0]+b[2])//2;y=(b[1]+b[3])//2
 shell('input','swipe',str(x+250),str(y),str(x-350),str(y),'500');time.sleep(1)
 after=tree()
-second=next(n for n in after.iter('node') if n.get('content-desc')=='Sign with ANA-MARIA MÎNDRU');a=rect(second)
+second=next(n for n in after.iter('node') if n.get('content-desc')=='Sign with ANA RUSU');a=rect(second)
 assert abs((a[0]+a[2])-(b[0]+b[2]))<=4,(a,b)
 screenshot(root/'tablet-landscape/swipe-selected-second.png')
-(root/'tablet-landscape/swipe-validation.json').write_text(json.dumps({'passed':True,'gesture':'native input swipe','beforeHolder':'ION POPESCU','afterHolder':'ANA-MARIA MÎNDRU','beforeBounds':b,'afterBounds':a},indent=2)+'\n')
+(root/'tablet-landscape/swipe-validation.json').write_text(json.dumps({'passed':True,'gesture':'native input swipe','beforeHolder':'ION POPESCU','afterHolder':'ANA RUSU','beforeBounds':b,'afterBounds':a},indent=2)+'\n')
 # Resize with a focused, empty PIN dialog, then cancel through its actual native button.
 shell('wm','size','1080x2400');shell('wm','density','420');start('pin')
 subprocess.run(['python3',str(verify),serial,str(root/'phone/resize-before-layout.json')],check=True)

@@ -27,18 +27,29 @@ internal object SigningWorkflowIntegration {
             val demo = DemoSigningService()
             var calls = 0
             val signing = object : SigningService by demo {
-                override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?,
-                                  reader: String?, expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+                // One count for both ways into the signer: the workflow signs a PDF through signPdf, with the
+                // reason from Settings, and every other format through sign.
+                private fun attempt(reader: String?, expectedCertificateSha1: String?) {
                     check(reader == "selected-reader" && expectedCertificateSha1 == "selected-certificate")
                     if (++calls == 1) throw failure
+                }
+                override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?,
+                                  reader: String?, expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+                    attempt(reader, expectedCertificateSha1)
                     return demo.sign(input, format, consent, requester, reader, expectedCertificateSha1, placement)
+                }
+                override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+                                     requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult {
+                    check(reason == PdfSignatureReason.Approved) { "the reason from Settings reaches the signer" }
+                    attempt(reader, expectedCertificateSha1)
+                    return demo.signPdf(input, consent, reason, placement, requester, reader, expectedCertificateSha1)
                 }
             }
             var saves = 0
             val events = mutableListOf<SignDocuments.Event>()
             val workflow = SignDocuments(signing, data, DocumentOutputStore { _, _, _ ->
                 saves++; Uri.parse("demo://output/$saves")
-            })
+            }, reason = { PdfSignatureReason.Approved })
             val thrown = runCatching { workflow.execute(inputs, "selected-reader", "selected-certificate",
                 Consent { error("Unexpected PIN request") }, events::add) }.exceptionOrNull()
             if (recoverable) {

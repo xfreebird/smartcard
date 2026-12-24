@@ -90,6 +90,10 @@ Do not confuse a valid self-signed Windows MSI signature with public CA trust; S
 
 The release publisher filters store-only inputs from public download assets: IPA, AAB, MSIX and PKG are not public desktop downloads. Follow its current artifact rules instead of uploading every file from `dist/`.
 
+## Desktop automation and CLI
+
+Check the packaged desktop app’s **Local automation** settings and verify a synthetic PDF through a disposable local client. Revoke the test client afterwards. Test the separate CLI with `capabilities --json` and `verify --json`. Its only signing method should be `card-reader`. The Swift packages additionally expose the browser bridge command `server`.
+
 ## Mobile NFC review
 
 Check `TAG` on the signed iOS application, its localized usage text, and the App Groups on the relevant bundles. Check that the signed Android manifest declares optional NFC support. On iPhone and Android, order localized store screenshots so people can see both NFC and USB reader signing. iPad screenshots describe the reader flow.
@@ -100,4 +104,4 @@ Tell reviewers how to open Demo mode and how to perform a physical test using a 
 
 Inspect the final release's complete asset list and SHA-256 checksums, then verify downloaded bytes and relevant platform signatures. Check Apple processing/TestFlight state, Google review/tester availability, Huawei draft/review state and Windows certification/availability independently for the operations performed.
 
-After release metadata changes, follow [website publishing](website.md) to refresh downloads, package mirrors and desktop update feeds. A green build job alone proves neither successful Pages deployment nor store availability. Record exact evidence and pending work without including credentials or personal-card data.
+After release metadata changes, follow [website publishing](website.md) to refresh download links, package feeds and desktop update feeds. The Downloads page links to the release files themselves, so a file that is replaced or removed on the release changes what the page delivers at once. A green build job alone proves neither successful Pages deployment nor store availability. Record exact evidence and pending work without including credentials or personal-card data.

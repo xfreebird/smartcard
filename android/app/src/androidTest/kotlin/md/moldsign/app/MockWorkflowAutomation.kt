@@ -23,7 +23,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
                 check(app.container.consentBroker.pending.value == null)
                 check((app.container.activity.signedDocuments.value.map { it.id }.toSet() - before).size == successes)
                 if (successes > 0) {
-                    val output = if (scenario == "success") "DEMO-contract-NOT-SIGNED.pdf" else "DEMO-request-NOT-SIGNED.pdf"
+                    val output = if (scenario == "success") "DEMO-contract-NOT-SIGNED.pdf" else "DEMO-note-NOT-SIGNED.pdf"
                     ui.await("saved output on screen") { ui.text(output) != null }
                     val saved = app.container.activity.signedDocuments.value.filter { it.title.contains("NOT-SIGNED") }
                     check(saved.size >= successes)
@@ -43,7 +43,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
                     check(app.container.activity.signedDocuments.value.size == count) { "Hiding results removed saved documents" }
                 }
                 if (scenario != "success") {
-                    ui.await("failed input retained") { ui.text("DEMO-contract.pdf") != null }
+                    ui.await("failed input retained") { ui.text("contract.pdf") != null }
                 }
                 check(signer.calls.get() == calls) { "Fatal failure retried" }
             }
@@ -129,7 +129,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
     }
 
     private fun install(signer: SigningService) {
-        runner.runOnMainSync { app.installTestContainer(AppContainer(app, userDemoMode = true, demoSigningFactory = { signer })) }
+        runner.checkedOnMain { app.installTestContainer(AppContainer(app, userDemoMode = true, demoSigningFactory = { signer })) }
     }
     private fun withActivity(page: String = "sign", scenario: String = "documents", action: (Activity) -> Unit) {
         val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
@@ -137,16 +137,26 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
             .putExtra("demo", scenario).putExtra("demo_page", page).putExtra("store_capture", true)
             .putExtra("capture_expand", "none"))
         try { action(activity) }
-        finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+        finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
     }
     private class ScriptedSigner(private val scenario: String, private val base: SigningService = DemoSigningService()) : SigningService by base {
         val calls = AtomicInteger()
-        override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?, reader: String?,
-                          expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+        private val silent = Consent { error("Mock must not ask for PIN") }
+        // One script for both ways into the signer: a PDF goes through signPdf, every other format through sign.
+        private fun attempt() {
             val call = calls.incrementAndGet()
             if (call == 1 && scenario == "mixed") throw CardError.Format("Mock document failure")
             if (call == 1 && scenario == "fatal") throw CardError.PinBlocked()
-            return base.sign(input, format, Consent { error("Mock must not ask for PIN") }, requester, reader, expectedCertificateSha1, placement)
+        }
+        override fun sign(input: Document, format: SignFormat, consent: Consent, requester: String?, reader: String?,
+                          expectedCertificateSha1: String?, placement: PdfStampPlacement?): SignResult {
+            attempt()
+            return base.sign(input, format, silent, requester, reader, expectedCertificateSha1, placement)
+        }
+        override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+                             requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult {
+            attempt()
+            return base.signPdf(input, silent, reason, placement, requester, reader, expectedCertificateSha1)
         }
     }
 }

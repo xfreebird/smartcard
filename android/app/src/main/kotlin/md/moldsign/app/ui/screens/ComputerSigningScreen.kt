@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -36,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +62,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
+import md.moldsign.app.hostActivity
 import md.moldsign.app.phonesigner.PhoneSignerAvailability
 import md.moldsign.app.phonesigner.PhoneSignerBluetoothAccess
 import md.moldsign.app.phonesigner.PhoneSignerPhone
@@ -76,12 +81,14 @@ import java.util.Date
  * with, the computers that may ask, and the way to connect another one.
  */
 @Composable
-fun ComputerSigningScreen(vm: MainViewModel) {
+fun ComputerSigningScreen(vm: MainViewModel, onReadCard: () -> Unit) {
     val phone = vm.phoneSigner
     val computers by phone.computers.collectAsStateWithLifecycle()
     val connected by phone.connected.collectAsStateWithLifecycle()
     val availability by phone.availability.collectAsStateWithLifecycle()
     val card by vm.computerCard.collectAsStateWithLifecycle()
+    val busy by vm.working.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     var scanning by rememberSaveable { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf<PhoneSignerPeer?>(null) }
@@ -107,13 +114,14 @@ fun ComputerSigningScreen(vm: MainViewModel) {
                 Text(holder ?: stringResource(R.string.computer_card_none), style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium, modifier = Modifier.testTag("computer.card"))
                 if (holder == null) {
-                    Text(stringResource(R.string.computer_card_none_hint), style = MaterialTheme.typography.bodyMedium,
+                    val hint = if (method == MainViewModel.SigningMethod.NFC) R.string.computer_card_none_hint
+                        else R.string.eidui_no_reader
+                    Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (method == MainViewModel.SigningMethod.NFC && vm.nfcAvailable) {
-                    TextButton(onClick = vm::identifyNfcCard, enabled = vm.computerSigningAvailable, modifier = Modifier.testTag("computer.readCard")) {
-                        Text(stringResource(R.string.computer_card_read))
-                    }
+                Button(onClick = onReadCard, enabled = vm.computerSigningAvailable && !busy && !status.busy,
+                    modifier = Modifier.fillMaxWidth().testTag("computer.readCard")) {
+                    Text(stringResource(R.string.computer_card_read))
                 }
             }
         }
@@ -172,6 +180,41 @@ fun ComputerSigningScreen(vm: MainViewModel) {
             },
             dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.action_cancel)) } })
     }
+}
+
+/** An explicit, single-use decision before a fresh device unlock, independent of signature approval. */
+@Composable
+fun ComputerPreviewSheet(vm: MainViewModel) {
+    val phone = vm.phoneSigner
+    val request = phone.preview.collectAsStateWithLifecycle().value ?: return
+    val activity = LocalContext.current.hostActivity() as? FragmentActivity
+    var unlocking by remember(request) { mutableStateOf(false) }
+    val decline = { phone.declinePreview(request) }
+    DisposableEffect(request) { onDispose { phone.cancelPreview(request) } }
+    if (unlocking || activity == null) {
+        LaunchedEffect(request) {
+            if (activity == null) phone.cancelPreview(request)
+            else phone.unlockComputerPreview(request) { der -> vm.loadComputerDocument(activity, der) }
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = { phone.cancelPreview(request) },
+        properties = DialogProperties(dismissOnClickOutside = false),
+        modifier = Modifier.testTag("computer.preview"),
+        icon = { Icon(Icons.Outlined.Computer, null) },
+        title = { Text(stringResource(R.string.computer_preview_title), textAlign = TextAlign.Center) },
+        text = {
+            Text(stringResource(R.string.computer_preview_body, request.computer),
+                modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = {
+            Button(onClick = { unlocking = true }, modifier = Modifier.testTag("computer.preview.share")) {
+                Text(stringResource(R.string.computer_preview_share))
+            }
+        },
+        dismissButton = { TextButton(onClick = decline) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

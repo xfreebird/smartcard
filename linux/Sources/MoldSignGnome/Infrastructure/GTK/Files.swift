@@ -49,6 +49,28 @@ func chooseFiles(parent: UnsafeMutablePointer<GtkWindow>?, title: String, multip
     }
 }
 
+/// Asks where to save a new file named `name`; `completion` gets the chosen path, nil when dismissed.
+/// The chooser itself asks before a file of that name is replaced.
+func chooseSaveLocation(parent: UnsafeMutablePointer<GtkWindow>?, title: String, name: String,
+                        completion: @escaping (String?) -> Void) {
+    let dialog = gtk_file_dialog_new()
+    gtk_file_dialog_set_title(dialog, title)
+    gtk_file_dialog_set_modal(dialog, 1)
+    gtk_file_dialog_set_initial_name(dialog, name)
+    let (callback, data) = asyncReady { result in
+        var error: UnsafeMutablePointer<GError>?
+        var path: String?
+        if let file = gtk_file_dialog_save_finish(dialog, result, &error) {
+            path = filePath(file)
+            g_object_unref(file.raw)
+        }
+        _ = takeError(error)   // dismissed by the user: nothing to report
+        g_object_unref(dialog?.raw)
+        completion(path)
+    }
+    gtk_file_dialog_save(dialog, parent, nil, callback, data)
+}
+
 /// Hands a file to the desktop ("Open folder", "Open with"). The app uses the GTK launchers below; tests replace
 /// them, because a test run must never start the file manager or another application.
 enum DesktopLauncher {

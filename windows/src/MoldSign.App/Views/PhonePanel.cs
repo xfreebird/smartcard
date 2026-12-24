@@ -35,18 +35,31 @@ public sealed partial class PhonePanel : UserControl
     public event EventHandler? ConnectRequested;
     public event EventHandler<PhoneSignerPeer>? ForgetRequested;
 
-    public void Show(PhonePanelState state, IReadOnlyList<PhoneSignerPeer> phones, bool busy)
+    internal event EventHandler<PhoneDetailsOffer>? DetailsRequested;
+
+    internal void Clear() => _root.Children.Clear();
+
+    internal void Show(PhonePanelState state, IReadOnlyList<PhoneSignerPeer> phones, bool busy, string? detailsId = null)
     {
         _root.Children.Clear();
+        var offer = state.CanSign && detailsId is not null ? App.Current.Services.PhoneOffer(state.Certificate) : null;
         var caption = (Style)Application.Current.Resources["MsCaptionTextStyle"];
 
         if (state.Certificate is { } card)
         {
             // The card the phone signs with; dimmed while the phone is away, so it does not read as ready.
-            _root.Children.Add(new IdCardFace(CardWalletContentMapper.FromPhone(card, state.Phone, state.CanSign), CardWidth)
+            var face = CardWalletContentMapper.FromPhone(card, state.Phone, state.CanSign);
+            var overlay = new Grid { HorizontalAlignment = HorizontalAlignment.Center, Opacity = state.CanSign ? 1 : 0.55 };
+            var action = offer is { Action: not PhoneDetailsAction.Unavailable }
+                ? Disclosure(offer, detailsId!, busy || !App.Current.Services.CanOpenPhoneDetails) : null;
+            if (action is not null)
             {
-                HorizontalAlignment = HorizontalAlignment.Center, Opacity = state.CanSign ? 1 : 0.55,
-            });
+                action.Measure(new Windows.Foundation.Size(CardWidth, 36));
+                face = face with { DisclosureWidth = action.DesiredSize.Width + 8, StatusText = Loc.Get("Wallet_StatusReady") };
+            }
+            overlay.Children.Add(new IdCardFace(face, CardWidth));
+            if (action is not null) overlay.Children.Add(action);
+            _root.Children.Add(overlay);
         }
         else
         {
@@ -72,6 +85,11 @@ public sealed partial class PhonePanel : UserControl
             PhonePanelKind.BluetoothDenied => (Loc.Get("phone_bluetooth_denied"), Loc.Get("phone_bluetooth_denied_hint")),
             _ => (Loc.Get("phone_bluetooth_missing"), Loc.Get("phone_bluetooth_missing_hint")),
         };
+
+        if (offer is { Action: PhoneDetailsAction.Unavailable }) hint = Loc.Get("card_phone_no_import");
+        else if (offer is { Busy: true } && !CardDetailsDialog.IsOpen)
+            hint = Loc.Get(offer.Action == PhoneDetailsAction.Unlock ? "identity_preview_progress" : "phone_preview_wait");
+        else if (offer is { Action: PhoneDetailsAction.Import, Busy: false }) hint = Loc.Get("phone_preview_hint");
 
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         if (state.Kind == PhonePanelKind.Searching)
@@ -126,6 +144,34 @@ public sealed partial class PhonePanel : UserControl
             settings.Click += async (_, _) => await Windows.System.Launcher.LaunchUriAsync(new Uri(page));
             _root.Children.Add(settings);
         }
+    }
+
+    private Button Disclosure(PhoneDetailsOffer offer, string id, bool busy)
+    {
+        var (label, name, glyph) = offer.Action switch
+        {
+            PhoneDetailsAction.View => ("card_view_short", "card_document_view", "\uE946"),
+            PhoneDetailsAction.Unlock => ("card_unlock_short", "identity_preview_open", "\uE72E"),
+            _ => ("phone_preview_short", "phone_preview_get", PhoneGlyph),
+        };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        if (offer.Busy && !CardDetailsDialog.IsOpen)
+            content.Children.Add(new ProgressRing { Width = 14, Height = 14, IsActive = true });
+        else content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13 });
+        content.Children.Add(new TextBlock { Text = Loc.Get(label), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var button = new Button
+        {
+            Content = content, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Background = WindowHelpers.ThemeBrush("SurfaceRaisedBrush"), Foreground = WindowHelpers.ThemeBrush("BrandBrush"),
+            BorderBrush = WindowHelpers.ThemeBrush("BrandBrush"), CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(9, 2, 9, 2), Margin = new Thickness(0, 0, CardWidth * 0.045, 5),
+            MinHeight = 26, IsEnabled = !busy && !offer.Busy,
+        };
+        AutomationProperties.SetAutomationId(button, id);
+        AutomationProperties.SetName(button, Loc.Get(name));
+        ToolTipService.SetToolTip(button, Loc.Get(name));
+        button.Click += (_, _) => DetailsRequested?.Invoke(this, offer);
+        return button;
     }
 
     private Button Options(IReadOnlyList<PhoneSignerPeer> phones, bool busy)

@@ -24,27 +24,38 @@ final class DemoModeUITests: XCTestCase {
         accept.tapWhenReady()
         waitForValue("1", on: toggle)
         navigate("Sign", in: app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.waitForPresence(timeout: 5))
+        XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
         let expand = app.buttons["sign.expandBatch"]
-        if expand.exists { expand.tap() }
-        XCTAssertTrue(app.buttons["sign.options.Sample-contract.pdf"].waitForPresence(timeout: 5))
+        if expand.exists && !app.buttons["sign.options.contract.pdf"].exists { expand.tap() }
+        XCTAssertTrue(app.buttons["sign.options.contract.pdf"].waitForPresence(timeout: 5))
         attach(app, "02-demo-ready")
         app.buttons["sign.submit"].tap()
-        XCTAssertTrue(app.staticTexts["Demo signing completed"].firstMatch.waitForPresence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sample created"].firstMatch.waitForPresence(timeout: 10))
         XCTAssertFalse(app.secureTextFields.firstMatch.exists, "Simulation must not request a real PIN")
+        XCTAssertFalse(app.staticTexts["Sample document — not a valid electronic signature"].exists)
         attach(app, "03-demo-completed")
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.exists)
         share.tap()
-        let nativeShare = app.otherElements["ActivityListView"]
-        let shareVisible = nativeShare.waitForPresence(timeout: 8) || app.buttons["Copy"].exists || app.buttons["Save to Files"].exists
-        XCTAssertTrue(shareVisible, "The native share sheet must actually appear before capturing it")
+        let nativeShare = app.otherElements["ActivityListView"].firstMatch
+        let shareList = nativeShare.waitForPresence(timeout: 8)
+        let shareMarker = shareList ? nativeShare : app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Copy", "Save to Files"])).firstMatch
+        XCTAssertTrue(shareMarker.exists, "The native share sheet must actually appear before capturing it")
         attach(app, "04-share-sample")
         // Relaunching under the remote share sheet stalled XCTest's termination of the app on CI.
-        dismissShareSheet(nativeShare, in: app)
+        dismissShareSheet(shareMarker, in: app)
+        navigate("Verify", in: app)
+        app.buttons["verify.sample"].tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Demo verification — simulated result"].waitForPresence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["No document or signature was verified."].exists)
+        navigate("Browser", in: app)
+        let offline = NSPredicate(format: "label CONTAINS %@", "Browser unavailable")
+        XCTAssertTrue(app.descendants(matching: .any).matching(offline).firstMatch.waitForPresence(timeout: 8))
         // XCTest restarts the app on launch, preserving the fixture's preferences.
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.waitForPresence(timeout: 10))
+        XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         attach(app, "05-persisted-demo")
         navigate("Settings", in: app)
         let persisted = demoToggle(in: app)
@@ -58,59 +69,55 @@ final class DemoModeUITests: XCTestCase {
         }
         waitForValue("0", on: persisted)
         navigate("Sign", in: app)
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.exists)
+        XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 5))
+        XCTAssertFalse(app.buttons["sign.submit"].exists)
         assertNoDemoWording(in: app)
         attach(app, "06-return-to-live-mock")
+        navigate("Verify", in: app)
+        XCTAssertTrue(app.buttons["verify.pickFiles"].waitForPresence(timeout: 8))
+        assertNoDemoWording(in: app)
+        navigate("Browser", in: app)
+        assertNoDemoWording(in: app)
         // The simulated output stayed in the demo library; the live documents never list it.
         navigate("Documents", in: app)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'DEMO-result'")).firstMatch
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'DEMO-result'")).firstMatch
             .waitForPresence(timeout: 2))
         assertNoDemoWording(in: app)
         attach(app, "07-live-documents")
     }
 
-    /// Wide phone and tablet layouts present the share sheet in a popover; compact phones present a sheet.
-    private func dismissShareSheet(_ sheet: XCUIElement, in app: XCUIApplication) {
-        let outside = app.otherElements["PopoverDismissRegion"]
-        let close = app.buttons["Close"].firstMatch
-        if outside.waitForPresence(timeout: 3) {
-            // Tap the system's dismissal region where the popover does not cover it.
-            let region = outside.frame
-            let offsets = [CGVector(dx: 0.5, dy: 0.97), CGVector(dx: 0.5, dy: 0.03),
-                           CGVector(dx: 0.03, dy: 0.5), CGVector(dx: 0.97, dy: 0.5)]
-            let uncovered = offsets.first { offset in
-                !sheet.frame.contains(CGPoint(x: region.minX + region.width * offset.dx,
-                                              y: region.minY + region.height * offset.dy))
-            } ?? offsets[0]
-            outside.coordinate(withNormalizedOffset: uncovered).tap()
-        } else if close.exists {
+    private func dismissShareSheet(_ marker: XCUIElement, in app: XCUIApplication) {
+        // A compact share sheet can expose both Close and PopoverDismissRegion.
+        // Its thin uncovered strip may be entirely inside the system status bar.
+        let closeButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Close"))
+        if let close = closeButtons.allElementsBoundByIndex.first(where: { $0.isHittable }) {
             close.tapWhenReady()
         } else {
-            sheet.swipeDown()
+            let sheet = app.otherElements["ActivityListView"].firstMatch
+            let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+            if sheet.exists, outside.exists {
+                let region = outside.frame
+                let panel = sheet.frame.insetBy(dx: -12, dy: -12)
+                let safe = app.frame.insetBy(dx: 24, dy: 76)
+                let offsets = [CGVector(dx: 0.10, dy: 0.5), CGVector(dx: 0.90, dy: 0.5),
+                               CGVector(dx: 0.5, dy: 0.16), CGVector(dx: 0.5, dy: 0.84)]
+                if let point = offsets.first(where: { offset in
+                    let target = CGPoint(x: region.minX + region.width * offset.dx,
+                                         y: region.minY + region.height * offset.dy)
+                    return safe.contains(target) && !panel.contains(target)
+                }) {
+                    outside.coordinate(withNormalizedOffset: point).tap()
+                }
+            }
+            if !marker.waitForNonExistence(timeout: 2), sheet.exists { sheet.swipeDown() }
         }
-        let closed = NSPredicate { _, _ in !sheet.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: closed, object: nil)], timeout: 10),
-                       .completed, "The share sheet must close before the app relaunches")
+        XCTAssertTrue(marker.waitForNonExistence(timeout: 10), "The native share sheet must close before navigating")
     }
 
-    /// Demo banner text, sample-output notice, simulated completion and fictional-data wording are demo-only.
+    /// Simulated results and the offline browser must disappear on returning to live mode.
     private func assertNoDemoWording(in app: XCUIApplication) {
-        let demoOnly = NSPredicate(format: "label CONTAINS[c] 'fictional' OR label CONTAINS[c] 'Sample document' OR label CONTAINS[c] 'Demo signing' OR label CONTAINS[c] 'Demo mode'")
-        XCTAssertFalse(app.staticTexts.containing(demoOnly).firstMatch.exists, app.debugDescription)
-    }
-
-    private func waitForValue(_ value: String, on element: XCUIElement) {
-        let expected = NSPredicate(format: "value == %@", value)
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: expected, object: element)], timeout: 10), .completed)
-    }
-
-    private func tapSwitch(_ element: XCUIElement) {
-        guard element.waitUntilReady() else { return }
-        // SwiftUI exposes the entire row. Target the thumb in its current position,
-        // after navigation has settled, rather than the track between its two states.
-        let inset: CGFloat = element.value as? String == "1" ? 35 : 65
-        element.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-            .withOffset(CGVector(dx: -inset, dy: 0)).tap()
+        let demoOnly = NSPredicate(format: "label CONTAINS[c] 'fictional' OR label CONTAINS[c] 'Sample document' OR label CONTAINS[c] 'Demo signing' OR label CONTAINS[c] 'Demo mode' OR label CONTAINS[c] 'Sample created' OR label CONTAINS[c] 'Browser unavailable' OR label CONTAINS[c] 'Demo verification'")
+        XCTAssertFalse(app.descendants(matching: .any).matching(demoOnly).firstMatch.exists, app.debugDescription)
     }
 
     private func navigate(_ title: String, in app: XCUIApplication) {

@@ -63,8 +63,10 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
   position. Card management keeps the actual card artwork and carousel, puts the selected card's PIN
   status before its certificate, and folds troubleshooting into a disclosure. Saved PINs shows connected
   identities with individual trash actions plus the existing confirmed delete-all action; deleting another
-  card's saved PIN does not change the signing selection. Appearance and background behavior remain inline;
-  browser compatibility and HTTPS identity import are under Technical details. About opens the native dialog.
+  card's saved PIN does not change the signing selection. Signature reason follows (the text written into PDF
+  signatures made in the app). Appearance and background behavior remain inline; browser compatibility and
+  HTTPS identity import are under Technical details. Diagnostics (the log switch, "Save log…", "Delete log",
+  "Device report…") comes before About, which opens the native dialog.
 
 ### Browser and bookmarks
 
@@ -129,10 +131,10 @@ Swift 6 toolchain from [swift.org](https://www.swift.org/install/linux/) or `swi
 
 ```bash
 # Debian / Ubuntu
-sudo apt install libpoppler-glib-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libpcsclite-dev libssl-dev pkg-config \
+sudo apt install libpoppler-glib-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev libpcsclite-dev libssl-dev pkg-config \
                  pcscd libccid gnome-keyring
 # Fedora
-sudo dnf install poppler-glib-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
+sudo dnf install poppler-glib-devel libadwaita-devel webkitgtk6.0-devel libsecret-devel openjpeg-devel pcsc-lite-devel openssl-devel pcsc-lite pcsc-lite-ccid
 
 sudo systemctl enable --now pcscd.socket     # the reader is reached through pcscd
 
@@ -142,8 +144,7 @@ swift build                                  # debug
 swift build -c release --static-swift-stdlib # self-contained binary
 ```
 
-The `esemnbun` CLI (sign / verify / server from a terminal, spec/cli.md) is built from the core package:
-`cd ../swift/MoldSignKit && swift build`. On Linux the core uses OpenSSL and POSIX sockets automatically.
+Build the [`esemnbun` CLI](../spec/cli.md) with `cd ../swift/MoldSignKit && swift build --product esemnbun`. The CLI uses an attached PC/SC reader for `sign`, `xades` and optional `card` reads. `verify --json` checks PDF/XML signatures offline. `server` hosts the browser bridge. The GNU/Linux backend uses OpenSSL, POSIX sockets and zlib. Install GdkPixbuf for PNG and JPEG stamps.
 
 Install a local build into `~/.local` (same layout as the packages; the GNOME app needs both release builds
 only for `all`):
@@ -183,6 +184,10 @@ version `CURL_OPENSSL_4` and Fedora's has no symbol versions, so that automatic 
 `dnf` refuses the package (`nothing provides libcurl.so.4(CURL_OPENSSL_4)(64bit)`), although the loader accepts the
 library and only warns (`no version information available`). `package-linux.sh` fails if an RPM requires it again.
 
+The desktop DEB and RPM packages require OpenJPEG for chip portraits encoded as JPEG 2000.
+Install the headers before building the app. Packaging checks that the GNOME binary includes
+the decoder. The CLI works without OpenJPEG.
+
 ### Flatpak
 
 ```bash
@@ -195,7 +200,9 @@ Runtime `org.gnome.Platform//51` (freedesktop-sdk 26.08) with the `org.freedeskt
 (same branch). pcsc-lite's client library is built as a module (the runtime does not ship it; pcscd is the
 host's). Permissions: `--socket=pcsc` (reader), `--share=network` (TSA/OCSP/CRL and the loopback bridge),
 `--talk-name=org.freedesktop.secrets` (PIN vault), `--filesystem=xdg-documents` (fallback output folder).
-The Background portal needs no permission.
+The Background portal needs no permission. The Flatpak sandbox has no direct webcam access
+and does not include Tesseract. To add a card, enter the printed fields manually or use a paired phone
+to share an existing saved copy.
 
 ### Browser bridge as a user service (LNX-06)
 
@@ -284,11 +291,18 @@ Sources/MoldSignGnome/
     BatchSigningService.swift frozen identity/PIN, stop-on-first-error, one vault-save attempt
     SettingsCoordinator.swift preference invariants and SettingsStoring persistence
     ActivationPolicy.swift   first presentation before background activation
+    LaunchWindowPolicy.swift whether a start shows the window ("Show the window when the app starts")
+    StampPreferences.swift   the stamp's remembered look (reason, picture, app line), the SVG picture check,
+                             which pages a stamp covers (one, all, a list like 1, 3, 5-7), and what each
+                             gesture of the editor does to the stamp's place (`StampEditing`)
   Domain/                    card, signing, verification, activity value types
   Infrastructure/            PC/SC, Secret Service, JSON settings/launch state, portal/login adapters
     BridgeHost.swift         HTTPS listener lifetime and worker/main-loop boundary
     DocumentSigner.swift     core signing and output-file persistence
     DocumentVerifier.swift   signature validation and detached-file resolution
+    StampPictureStore.swift  the SVG file chosen last for the stamp ($XDG_DATA_HOME/moldsign/stamp-picture.svg)
+    AppDiagnostics.swift     the diagnostic log's file ($XDG_STATE_HOME/moldsign/esemnbun-diagnostics.jsonl)
+                             and the `app eSemnBun <version> <platform>` line of a device report
     GTK/                     thin C API helpers and native file dialogs
     Localization/            generated typed catalog keys and format helper
   Presentation/
@@ -371,11 +385,21 @@ hardware first: that connecting to an iPhone raises no Bluetooth pairing request
 battery may read protected characteristics on their own; if so, they must be kept away from this device), the
 negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
 
-A local agent's request (`AgentApprovalBroker`) follows the choice (PS-13): `AppController.signAgentPDF` opens the
-window, looks for the phone while the PDF is reviewed and approved here, then sends the digest to the phone, which
-asks its owner again and takes the PIN. No PIN dialog opens on this computer. The job is reported as signing once
-the phone's owner approved; until then `cancelAgentPreview` withdraws it from the phone. The core's
-`PhoneSignerAgentFailure` maps the phone's answers to the broker's codes (a lost link is `OUTCOME_UNKNOWN`).
+### Local MCP server
+
+Open **Preferences → General → Local automation → Local MCP server**. Select a dedicated PDF folder, enable MCP and use **Add Client…** to copy a private configuration. Keep the GNOME app running. The listener in [Infrastructure/MCP](Sources/MoldSignGnome/Infrastructure/MCP) accepts authenticated Streamable HTTP requests at `http://127.0.0.1:18481/mcp`. No CLI helper is involved.
+
+Authorized clients can call the read-only `get_pdf_folder` to obtain the selected absolute path and size limit. MCP provides no directory listing or file transfer. Use the client’s own local permissions to copy one requested attachment under a fresh visible basename without overwriting or deleting files. Compare `input_sha256` from `verify_pdf` with the original digest. Pass that original digest as `expected_sha256` to `prepare_signing` or the corresponding batch item. Stop on any mismatch.
+
+`verify_pdf` returns an offline verdict. `prepare_signing` opens the captured PDF for native review with an optional editable stamp suggestion. `AppController.signAgentPDF` follows the selected reader or paired phone. In phone mode, authorization and PIN entry take place on the phone after desktop review. The app keeps the signing method private. Use `get_job` after `cancel_job` to check the final outcome. Never retry a signing request automatically.
+
+For 2–10 PDFs totaling at most 32 MiB, call `prepare_signing_batch` once. Its only argument is an ordered `documents` array. Each item requires a unique `filename` and can include its own `expected_sha256` and `stamp`. All inputs must pass preflight before one job opens for review. The user previews each PDF, edits individual stamps and approves the entire batch once.
+
+Batch results place per-file fields in `documents` in the same order. Each entry has `filename` and `input_sha256`. Check every entry for `output_filename` and `output_sha256` even after `failed` or `cancelled`. Some signed copies may already exist. Never resubmit automatically.
+
+Use `get_job` to obtain the absolute `output_path` for each saved file when available. Verify the signed bytes against `output_sha256` before sharing the file or a local link in the requesting session. If the path is stale or missing, ask the user to check `output_filename` locally. Never sign again to recover a path or automatically forward the file.
+
+[Setup and client presets](../website/docs/integrations/mcp-agents.md) · [MCP contract](../spec/mcp.md)
 
 ## Known gaps / TODO
 
@@ -407,12 +431,74 @@ and the Background portal inside Flatpak. A denied portal request leaves the opt
 removes only this app's login registration. The app never runs a privileged daemon or stores a PIN in
 the startup entry. Enabling login startup also enables background mode.
 
+**Show the window when the app starts** (on by default) decides what a plain start does. Off, the app starts
+in the background, with the same notification as after closing the window, and starting it again shows the
+window. Turning it off also enables background mode. The window still comes at a start when nothing keeps the
+app running without one (background mode off, or no browser connection, automation, login startup or card
+watch), on the first run, and where a hidden app could not be opened again: without a session bus a second
+start is a second process, so the row is disabled there and says so. In Flatpak the start asks the Background
+portal first and shows the window if it refuses. Opened files, a second start of the running app and
+`--background` behave as before. The decision is `LaunchWindowPolicy` (`Application/`), ahead of
+`ActivationPolicy`.
+
+### Visible stamp, signature reason and diagnostics
+
+**Stamp editor** (`Views/PDFStampEditor.swift`, spec/pdf/visible-signature.md). "Apply to" chooses the selected
+page, all pages or chosen pages; chosen pages are typed as a list like `1, 3, 5-7` (`PDFStampPages`). A list that
+names no page of this document shows why under the field and cannot be saved. Working on a page that is not in
+the list adds it, and that page carries the signature field. Below: the reason (standard, Approved, Endorsed, or
+the person's own words, 80 characters at most), the picture (the coat of arms, none, or an SVG file of at most
+512 KiB that `PDFStampEmblem.canUse` accepts; a refused file changes nothing and says so) and the switch for the
+"Semnat cu eSemnBun" line. The stamp on the page previews is the real one: the core's `placement.preview(holder:)`
+PDF, painted once by Poppler (`StampArtwork`) and drawn at the stamp's place on every page that shows it. The
+Sign list's tag names the pages ("Stamp: pages 1, 3, 5-7").
+
+**A place of its own on each page.** While the stamp is on more than one page (all pages of a document with
+more than one, or a list of more than one) the editor shows the switch "Same place on every page", on at first.
+Off: moving, resizing ("+" and "−" on the focused preview too) or clicking changes the stamp of that page alone,
+and a page that was never touched stays at the shared place; the saved placement carries those places
+(`pagePlaces`). On again: every page takes the place of the page worked on last, the one that carries the
+signature field (all previews are in view at once here, so that page stands for "the page in view"). That page
+can be out of sight, so while the switch is off a line under the hint names it before the switch is turned on
+("Turn this on to use the place the stamp has on page 3."). A stamp saved with places opens with the switch off. "Selected page" gives the stamp one place again, the one it has on
+that page; a list keeps its places while it is being typed, and the pages that are not chosen lose theirs when
+the stamp is saved. `StampEditing` (`Application/StampPreferences.swift`) decides all of this without GTK;
+the window measures the pointer in fractions of the page and draws `place(on:)` for each preview. "Apply to
+all queued PDFs" (`AppController.setStampForQueue`) copies the places of the pages each document has. Requests
+from websites and agents open the same editor, and the placement they answer with is passed on unchanged.
+
+A new stamp starts from the last reason, picture and app-line choice (`StampLook` in the settings file; the SVG
+itself in `stamp-picture.svg` beside the app's data). The place and the pages are never remembered: they belong
+to one document. A stamp asked for by a website starts from the standard look and names a reason only when the
+person chooses one in the editor.
+
+**Signature reason** (Preferences, `Views/SignatureReasonRows.swift`, the same rows as in the editor). It is
+written into every PDF signature made in the app, with or without a stamp: the batch takes it once when it starts
+(`SignItem.reason` → `signPDF(reason:)`), for the card and for a phone. Saving a stamp with another reason changes
+it. Signing for websites (the bridge) and for agents keeps the standard reason.
+
+**PDF errors.** A PDF the core refuses (`PDFSigningFailure.encrypted`, `.damaged`, `.emblem`) is described in the
+app's language with what to do (`UserFacingError`), on the document's row as well: the batch goes on, so the row
+is where the person reads it. Any other signing failure reads "The document could not be signed".
+
+**Diagnostics** (Preferences, `Views/DiagnosticsSettings.swift`, spec/diagnostics.md). "Diagnostic log" is off by
+default. On, `DiagnosticLog.shared` writes to `$XDG_STATE_HOME/moldsign/esemnbun-diagnostics.jsonl` (mode 0600)
+and continues that file at the next start; off, it stops and the file stays until "Delete log". A log that
+cannot be written leaves the switch off. "Save log…" writes a copy where the person chooses; nothing is sent.
+The log's API takes numbers, booleans, card bytes and code words only: never add a text field to it.
+"Device report…" opens a dialog with the explanation and "Read the device": `SigningService.probeDevice` runs
+off the main thread with read-only commands (no PIN, no authentication), the report appears in a monospaced
+selectable view under an `app eSemnBun <version> <platform>` line (`Linux-<kernel>+<distribution>-<version>`,
+`+flatpak` in the sandbox), and "Save report…" and "Copy" hand it over. The demo has no reader: it keeps a log
+of its own in the temporary folder and does not offer the device report.
+
 Multiple cards use one horizontal scrollable row; click another card to select it, or use Left/Right,
 Home/End. The selected card has an accent outline. The card illustration uses golden-ratio proportions and the portrait frame uses a 3:5 width-to-height
 ratio, with an unstretched silhouette. The chip is centered vertically on the right margin.
 
 `AppController` accepts a signing service, `CardMonitoring`, `PINStoring`, a card transport factory,
-`BatchSigning`, `DocumentVerifying`, `SettingsStoring`, and `BridgeHosting`. `MoldSignApp` accepts a
+`BatchSigning`, `DocumentVerifying`, `SettingsStoring`, `BridgeHosting`, a `StampPictureStoring` and the
+`AppDiagnostics` file. `MoldSignApp` accepts a
 `LaunchStateStoring` adapter. Run `swift test` inside `linux/` for hardware-free application tests.
 
 ### Tests
@@ -435,7 +521,8 @@ xvfb-run -a env MSIGN_REQUIRE_DISPLAY=1 GDK_BACKEND=x11 \
 
 On a fresh profile, `--background` still presents the main window. Only after GTK maps it does the app
 persist `$XDG_CONFIG_HOME/moldsign/launch-state.json`; subsequent background activation may hide the window
-when the configured background features are available. A normal launch always presents it.
+when the configured background features are available. A normal launch presents it, unless **Show the window
+when the app starts** is off (see Desktop preferences above).
 
 Localization uses generated `L10n.Key` values, including formatted and accessibility text. Views and GTK
 helpers render already-localized strings; certificate names, file paths and external diagnostic details

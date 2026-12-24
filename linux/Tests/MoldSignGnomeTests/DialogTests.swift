@@ -42,6 +42,10 @@ final class DialogTests: GnomeTestCase {
         XCTAssertTrue(GTKTest.contains(pin.cast(), text: localized(.ui_attempts_remaining_value, "2")))
         XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
         let entry = passwordEntry(pin)
+        // respond() closes and may immediately destroy the dialog and its
+        // children. Keep this one field alive for the post-dismissal check.
+        _ = g_object_ref(entry.raw)
+        defer { g_object_unref(entry.raw) }
         GTKTest.setText(entry, "12a3-45678901")
         XCTAssertEqual(String(cString: gtk_editable_get_text(entry.opaque)), "12345678")
         XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 1)
@@ -76,6 +80,60 @@ final class DialogTests: GnomeTestCase {
 
     // MARK: - Consent
 
+    private func browserDialog() throws -> UnsafeMutablePointer<AdwDialog> {
+        // libadwaita 1.5 ignores closing a dialog that is still opening.
+        GTKTest.pump(0.5)
+        if let sheet = GTKTest.visibleDialog(window) { return sheet }
+        let prompt = try XCTUnwrap(GTKTest.toplevels().first {
+            gtk_window_get_transient_for($0.cast()) == window
+        })
+        XCTAssertNotEqual(gtk_window_get_modal(prompt.cast()), 0)
+        XCTAssertEqual(gtk_window_get_application(prompt.cast()), gtk_window_get_application(window))
+        return try XCTUnwrap(GTKTest.widgets(prompt, ofType: adw_alert_dialog_get_type()).first).cast()
+    }
+
+    func testBackgroundBrowserPINHasItsOwnModalWindowAndClosingDenies() throws {
+        gtk_widget_set_visible(window.widget, 0)
+        GTKTest.pump()
+        var cancelled = 0
+        let request = PinRequest(holder: "ION", purpose: "example.org · test.pdf", attemptsLeft: nil,
+                                 canRemember: false, vaultProblem: nil, fromBrowser: true)
+        presentPINDialog(parent: window.widget, request: request) { entry in
+            XCTAssertNil(entry)
+            cancelled += 1
+        }
+        let pin = try browserDialog()
+        let prompt = try XCTUnwrap(gtk_widget_get_root(pin.widget)?.cast(GtkWindow.self))
+        XCTAssertNotEqual(prompt, window)
+        XCTAssertNotEqual(gtk_widget_get_mapped(prompt.widget), 0)
+        let entry = passwordEntry(pin)
+        let focus = try XCTUnwrap(gtk_window_get_focus(prompt))
+        // GtkPasswordEntry delegates keyboard focus to its editable child.
+        XCTAssertTrue(focus == entry || gtk_widget_is_ancestor(focus, entry) != 0)
+        gtk_window_close(prompt)
+        GTKTest.pump(until: { cancelled > 0 }, timeout: 2)
+        XCTAssertEqual(cancelled, 1)
+    }
+
+    func testClosingBackgroundConsentDeniesEvenWithTrustSelected() throws {
+        gtk_widget_set_visible(window.widget, 0)
+        GTKTest.pump()
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
+                                    documentName: "contract.pdf", format: "PAdES-T", pinIncluded: false)
+        var answers: [(Bool, Bool)] = []
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) {
+            answers.append(($0, $1))
+        }
+        let consent = try browserDialog()
+        let prompt = try XCTUnwrap(gtk_widget_get_root(consent.widget)?.cast(GtkWindow.self))
+        XCTAssertNotEqual(prompt, window)
+        GTKTest.setActive(GTKTest.row(consent.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)), true)
+        gtk_window_close(prompt)
+        GTKTest.pump(until: { !answers.isEmpty }, timeout: 2)
+        XCTAssertEqual(answers.map(\.0), [false])
+        XCTAssertEqual(answers.map(\.1), [false])
+    }
+
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
         var answers: [(Bool, Bool)] = []
         for (operation, text) in [(BridgeRequest.Operation.signPDF, L10n.text(.linux_sign_pdf_operation)),
@@ -86,7 +144,7 @@ final class DialogTests: GnomeTestCase {
             presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "POPESCU ION", hasStoredPIN: false)) {
                 answers.append(($0, $1))
             }
-            let consent = try XCTUnwrap(dialog)
+            let consent = try browserDialog()
             let body = adw_alert_dialog_get_body(consent.cast()).map { String(cString: $0) }
             XCTAssertEqual(body, text)
             XCTAssertTrue(String(cString: adw_alert_dialog_get_heading(consent.cast())).contains("msign.gov.md"))
@@ -170,8 +228,8 @@ final class DialogTests: GnomeTestCase {
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         GTKTest.setActive(row(.legacy_client_title), true)
         XCTAssertTrue(h.controller.settings.legacyDesktopClientEnabled)
-        GTKTest.setActive(row(.automation_enable), true)
-        XCTAssertTrue(h.controller.settings.agentApprovalEnabled)
+        XCTAssertNotNil(row(.automation_mcp_title))
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
         GTKTest.setActive(row(.ui_run_in_the_background), false)
         XCTAssertFalse(h.controller.settings.runInBackground)
         GTKTest.setActive(row(.ui_start_at_sign_in), true)
@@ -188,58 +246,157 @@ final class DialogTests: GnomeTestCase {
         GTKTest.pump()
         GTKTest.click(GTKTest.button(preferences, labelled: L10n.text(.ui_restart)))
         XCTAssertEqual(h.bridge.starts, 4)
-        // Theme and language combo rows.
-        let combos = GTKTest.widgets(preferences, ofType: adw_combo_row_get_type())
-        XCTAssertEqual(combos.count, 2)
-        adw_combo_row_set_selected(combos[0].cast(), 2)
+        // Check each expected picker by title, independent of its position.
+        let pickers = GTKTest.widgets(preferences, ofType: adw_combo_row_get_type())
+        for key: L10n.Key in [.phone_source_label, .stamp_reason, .stamp_picture, .ui_theme, .ui_language] {
+            XCTAssertTrue(pickers.contains(try XCTUnwrap(row(key))), key.rawValue)
+        }
+        let source = try XCTUnwrap(row(.phone_source_label))
+        GTKTest.select(source, 1)
+        XCTAssertTrue(h.controller.usesPhone)
+        XCTAssertTrue(h.controller.settings.signWithPhone)
+        h.controller.setSigningSource(phone: false)
+        GTKTest.pump()
+        XCTAssertEqual(GTKTest.selected(source), 0)
+        let theme = try XCTUnwrap(row(.ui_theme))
+        let language = try XCTUnwrap(row(.ui_language))
+        adw_combo_row_set_selected(theme.cast(), 2)
         GTKTest.pump()
         XCTAssertEqual(h.controller.settings.theme, "dark")
-        adw_combo_row_set_selected(combos[0].cast(), 0)
-        adw_combo_row_set_selected(combos[1].cast(), 2)
+        adw_combo_row_set_selected(theme.cast(), 0)
+        adw_combo_row_set_selected(language.cast(), 2)
         GTKTest.pump()
         XCTAssertEqual(h.controller.settings.language, "en")
-        adw_combo_row_set_selected(combos[1].cast(), 0)
+        adw_combo_row_set_selected(language.cast(), 0)
         GTKTest.pump()
         L10n.language = "en"
         // The import button opens a PKCS#12 chooser; cancelling it keeps the identity.
         GTKTest.click(GTKTest.button(preferences, labelled: L10n.text(.ui_import)))
         GTKTest.answerFileChooser(nil)
         // Turning everything off again.
-        for key: L10n.Key in [.ui_browser_connection, .stamp_browser, .legacy_client_title, .automation_enable] {
+        for key: L10n.Key in [.ui_browser_connection, .stamp_browser, .legacy_client_title] {
             GTKTest.setActive(row(key), false)
         }
         XCTAssertFalse(h.controller.settings.bridgeEnabled)
-        XCTAssertFalse(h.controller.settings.agentApprovalEnabled)
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
+    }
+
+    func testMCPPreferencesRequireChoosingAFolderBeforeEnablingOrAddingClients() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        presentMCPSettings(parent: window.widget, controller: h.controller)
+        let page = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let enabled = try XCTUnwrap(GTKTest.rows(page, titled: L10n.text(.automation_mcp_enable)).first)
+        XCTAssertEqual(gtk_widget_get_sensitive(enabled), 0)
+        let add = try XCTUnwrap(GTKTest.button(page, labelled: L10n.text(.automation_mcp_add)))
+        XCTAssertEqual(gtk_widget_get_sensitive(add), 0)
+        XCTAssertFalse(h.controller.settings.mcp.enabled)
+        XCTAssertFalse(h.controller.mcp.running)
+    }
+
+    func testShowWindowAtLaunchRowKeepsTheChoiceAndSaysWhyTheWindowStillComes() throws {
+        var settings = TestSettings.defaults
+        settings.runInBackground = false
+        let h = ControllerHarness(cards: 1, settings: settings)
+        harness = h
+        presentPreferences(parent: window.widget, controller: h.controller)
+        let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let row = try XCTUnwrap(GTKTest.row(preferences, titled: L10n.text(.startup_show_main_window)))
+        let backgroundRow = try XCTUnwrap(GTKTest.row(preferences, titled: L10n.text(.ui_run_in_the_background)))
+        func subtitle() -> String? { adw_action_row_get_subtitle(row.cast()).map { String(cString: $0) } }
+        XCTAssertEqual(adw_switch_row_get_active(row.opaque), 1, "The window is shown at launch unless the owner says otherwise")
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        // Off: the background comes with it, as for the other background choices. Nothing runs there yet.
+        GTKTest.setActive(row, false)
+        XCTAssertFalse(h.settings.value.showWindowAtLaunch)
+        XCTAssertTrue(h.settings.value.runInBackground)
+        XCTAssertEqual(adw_switch_row_get_active(backgroundRow.opaque), 1)
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_needs_background))
+        // Background work makes the choice effective.
+        h.controller.setShowOnCardInsertion(true)
+        GTKTest.pump()
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        GTKTest.setActive(backgroundRow, false)
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_needs_background))
+        XCTAssertFalse(h.settings.value.showWindowAtLaunch, "The choice is kept while it cannot apply")
+        XCTAssertNotEqual(gtk_widget_get_sensitive(row), 0)
+        // Where a hidden app could not be opened again, the row says so and cannot be changed.
+        h.controller.canReopenWhenHidden = false
+        GTKTest.pump()
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_unavailable))
+        XCTAssertEqual(gtk_widget_get_sensitive(row), 0)
+        h.controller.canReopenWhenHidden = true
+        GTKTest.setActive(row, true)
+        XCTAssertTrue(h.settings.value.showWindowAtLaunch)
+        XCTAssertFalse(h.settings.value.runInBackground, "Showing the window does not turn the background on")
+        XCTAssertEqual(subtitle(), L10n.text(.startup_show_main_window_detail))
+        XCTAssertNotEqual(gtk_widget_get_sensitive(row), 0)
+        // Romanian, English and Russian each have their own wording.
+        let keys: [L10n.Key] = [.startup_show_main_window, .startup_show_main_window_detail,
+                                .startup_show_main_window_needs_background, .startup_show_main_window_unavailable]
+        for key in keys {
+            var wordings = Set<String>()
+            for language in ["ro", "en", "ru"] {
+                L10n.language = language
+                wordings.insert(L10n.text(key))
+            }
+            XCTAssertEqual(wordings.count, 3, key.rawValue)
+        }
+        L10n.language = "en"
+    }
+
+    func testAddingAnIdentityKeepsTheSigningMethodAndRequiresNoPIN() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        showSavedCards(parent: window.widget, controller: h.controller)
+        let saved = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        GTKTest.pump(0.4)
+        GTKTest.click(GTKTest.button(saved, labelled: L10n.text(.linux_cards_add)))
+        GTKTest.pump(0.4)
+        let read = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        XCTAssertEqual(GTKTest.widgets(read, ofType: adw_entry_row_get_type()).count, 3)
+        XCTAssertTrue(GTKTest.contains(read, text: L10n.text(.identity_example)))
+        GTKTest.click(GTKTest.button(read, labelled: L10n.text(.identity_read)))
+        XCTAssertTrue(GTKTest.contains(read, text: L10n.text(.identity_invalid)))
+        GTKTest.click(GTKTest.button(read, labelled: L10n.text(.phone_source_phone)))
+        XCTAssertFalse(h.controller.usesPhone)
+        XCTAssertFalse(h.controller.settings.signWithPhone)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
     }
 
     func testPreferencesOpenCardsSavedPINsAndAbout() throws {
         let h = ControllerHarness(cards: 2)
         harness = h
-        h.vault.stored = ["cert0": "1234"]
-        h.cardData.stored = ["cert0"]
+        let first = String(repeating: "a", count: 40)
+        let second = String(repeating: "b", count: 40)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate(sha1: first)
+        h.cardData.certificates[Fixtures.readers[1]] = Fixtures.certificate("CIOBANU MARIA", sha1: second)
+        h.vault.stored = [first: "1234"]
+        h.cardData.stored = [first]
         h.controller.rereadCards()
+        h.controller.identityCards.register(second)
         GTKTest.pump()
         presentPreferences(parent: window.widget, controller: h.controller)
         let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
-        GTKTest.activateRow(GTKTest.row(preferences, titled: L10n.text(.ui_saved_pins)))
-        GTKTest.pump(0.2)
+        GTKTest.activateRow(GTKTest.row(preferences, titled: L10n.text(.linux_saved_cards)))
+        GTKTest.pump(0.4)
         let saved = try XCTUnwrap(GTKTest.visibleDialog(window)).cast(GtkWidget.self)
         XCTAssertTrue(GTKTest.contains(saved, text: "POPESCU ION"))
         XCTAssertTrue(GTKTest.contains(saved, text: "CIOBANU MARIA"))
         XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)))
         let trash = GTKTest.buttons(saved, tooltip: L10n.text(.ui_delete_the_saved_pin))
-        XCTAssertEqual(trash.count, 2)
-        XCTAssertEqual(gtk_widget_get_sensitive(trash[1]), 0, "No saved PIN: nothing to delete")
-        GTKTest.click(trash[0])
-        XCTAssertTrue(GTKTest.pump(until: { h.vault.deleted == ["cert0"] }))
-        var confirmed: ((Bool) -> Void)?
-        h.controller.askConfirm = { _, _, _, answer in confirmed = answer }
-        GTKTest.click(GTKTest.buttons(saved, tooltip: L10n.text(.ui_delete_all_pins)).first)
-        confirmed?(true)
-        XCTAssertTrue(GTKTest.pump(until: { h.vault.deletedAll == 1 }))
+        XCTAssertEqual(trash.count, 1)
+        XCTAssertEqual(GTKTest.buttons(saved, labelled: L10n.text(.linux_cards_set_pin)).count, 1)
+        GTKTest.click(try XCTUnwrap(trash.first))
+        GTKTest.pump(0.4)
+        GTKTest.respond(dialog, "ok")
+        XCTAssertTrue(GTKTest.pump(until: { h.vault.deleted == [first] }))
         h.monitor.emit(ReaderSnapshot())
         GTKTest.pump()
-        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.ui_no_card_connected)))
+        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.linux_cards_connect)))
+        XCTAssertEqual(h.controller.identityCards.index.cards.count, 2, "Unplugging a reader never removes a registration")
         GTKTest.dismissDialogs(window)
         presentPreferences(parent: window.widget, controller: h.controller)
         let again = try XCTUnwrap(dialog).cast(GtkWidget.self)

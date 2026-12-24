@@ -49,7 +49,8 @@ Rules:
 | Validation | `Validator` | `Validator` | `Validator` |
 | Bridge | `MoldSignServer` + `BridgeOriginPolicy` | `BridgeServer` | `BridgeServer` (Kestrel) |
 | Facade | `SigningService` | `SigningService` | `SigningService` |
-| CLI | `esemnbun` (macOS **and Linux**, spec/cli.md) | — | `MoldSign.Cli` (Windows only) |
+| Reader-only CLI | `esemnbun` (macOS and Linux, [contract](../spec/cli.md)) | — | `MoldSign.Cli` (Windows) |
+| Desktop MCP | `apple/Apps/macOS/Automation` and `linux/Sources/MoldSignGnome/Infrastructure/MCP` | — | `windows/src/MoldSign.Desktop/Mcp` |
 | Apps | `apple/eSemnBun.xcodeproj` → `Apps/{Shared,macOS,iOS}`; `linux/` GNOME (GTK4/libadwaita C API) | `android/app` | `windows/src/MoldSign.App` |
 | Linux backends | `MOLDSIGN_PORTABLE`: OpenSSL (AES/CMAC/SHA/RSA/TLS), POSIX sockets, pcsc-lite | — | — |
 
@@ -145,10 +146,10 @@ The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests
 | `noCard` | reader empty / connect fails | "Introdu cardul" (`error.noCard`) |
 | `wrongPin(remaining)` | `63Cx` | delete stored PIN, show remaining, **never auto-retry** |
 | `pinBlocked` | `6983` | stop, explain PUK/unblock at CEV |
-| `cardStateStuck` | `6985` | "Scoate și reintrodu cardul". Do not retry auth |
-| `smOutOfSync` | `6988` / MAC failure | drop session, reconnect once |
+| `cardStateStuck` | `6985` | During mutual authentication: one power cycle by the reader and one more attempt (`CardRecovery`, spec/diagnostics.md §3). Otherwise and after that: "Scoate și reintrodu cardul". No further retry |
+| `smOutOfSync` | `6988` / MAC failure | the same single recovery during mutual authentication; otherwise drop the session |
 | `network(service)` | TSA/OCSP/CRL failure | retry button; PAdES-B fallback is **not** offered (portal requires T) |
-| `format(message)` | PDF/XML parse errors | show file name + message |
+| `format(message)` | PDF/XML parse errors | show file name + message; the fixed `PDFSigningFailure` sentences (encrypted, damaged, stamp picture) are shown in the app's language |
 | `cancelled` | user dismissed PIN/consent | silent |
 
 ### 3.4 SigningService (app-facing facade)
@@ -169,19 +170,99 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 ### 3.5 PinVault
 
 * Keyed by **card certificate SHA-1** (a different card never receives another card's PIN).
-* iOS reader and NFC share that exact account key. A deduplicated certificate list supplies NFC selection;
-  the scanned DER must match before VERIFY. Card/Settings manage the same saved PIN, even when disconnected.
-  `SavedCardIdentityStore` keeps only public certificate metadata for saved accounts in app preferences;
-  it never stores PIN values and removes persisted metadata when the account is deleted.
+* iOS reader and NFC share that exact account key. A deduplicated certificate list supplies NFC selection.
+  The scanned certificate DER must match before VERIFY. Deleting the PIN affects both methods.
 * `save(pin, certId)`, `load(certId, reason) → pin?` (biometric/passcode gated), `delete(certId)`.
 * Delete on `wrongPin`. Never persisted unencrypted; never logged.
 
 | Platform | Storage | Gate |
 |---|---|---|
-| macOS | Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` before every read; `SecAccessControl(.userPresence)` when the data-protection keychain is available (signed builds) |
+| macOS | Data Protection Keychain generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `SecAccessControl(.userPresence)` on the item. Authenticate for each PIN or legacy access lookup. A saved document copy supports timed unlock. |
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
+
+#### Saved cards on iOS and macOS
+
+The app registers the public signing certificate locally after a successful signature, explicit NFC
+identification or a requested read of the photo and details with a matching certificate. Registration
+is independent of saving a PIN or document copy. Signing never reads the portrait or document fields.
+The [iPhone viewer](16-ios-nfc.md#card-photo-and-details-on-iphone-december-2026-review) tries to read
+the public certificate on the same NFC tag only after checking the travel document.
+
+`SavedCardIdentityStore` keeps public DER in `registeredCardCertificates.v2` independently of PINs.
+On upgrade, import a valid entry from `savedPINCardCertificates` only when its PIN or another matching
+Keychain item still exists. An old certificate alone cannot restore a forgotten card. A failed lookup
+leaves the original entry intact. Opening Saved cards retries these metadata lookups without
+prompting for a PIN or changing the selected signer. `CardRecord` combines registrations with the existing Keychain indexes
+without unlocking or moving PINs, Mac access details, Mac previews or protected iPhone copies. Older
+accounts without a public certificate remain manageable.
+
+On iPhone and iPad, each protected copy appears in Saved cards even without a certificate. The v1
+copy account is the SHA-256 digest of the signing certificate. A v2 account identifies the document.
+Upgrades preserve both account formats and reuse confirmed links. Unlocking a v1 copy can recover the
+certificate link for a v2 copy of the exact same document. A verified read of that document can also add
+the certificate digest to its device-only index entry. A name or holder identifier alone cannot establish
+a link. Deleting a PIN preserves the registration.
+**Forget card** removes that card's entry from both preference keys and deletes its linked items locally.
+It clears the card's in-memory browser PIN, remote signing batch and stamp choices. A Mac also clears
+the corresponding cached certificate from each paired phone without unpairing it. An inserted or live
+card can still identify itself for a future operation. Signed documents, their history and exported files stay intact.
+
+On macOS, the app can save two Data Protection Keychain items per card. Each service uses the
+signing certificate account for lookup. A separate device-only index per service stores just those account
+identifiers. Settings can therefore list and remove items on disconnected cards without opening them.
+Debug builds use development services and need a provisioned app identity for real Keychain tests.
+
+* Saving a signing PIN from Card performs no card operation. A rejected PIN is removed, and a failed removal
+  blocks reuse of that saved PIN until it is deleted or replaced.
+* A saved copy contains the displayed document fields and original portrait from a chip read on the Mac
+  or from a copy the user explicitly sent from a paired iPhone.
+  The versioned record is limited to 263,168 bytes before Base64 encoding. It excludes raw data groups
+  and the scanned image of the back. **Read from chip** can reuse the document number, birth date and
+  expiry date from the authenticated copy for that exact card. **Preview** never starts a chip read.
+
+Some earlier review builds stored the three fields separately. The app can still unlock that record
+to read the same card. It never saves the photo automatically or writes a new three-field record.
+After a successful authenticated preview or save with the matching certificate and valid fields, the app
+removes any duplicate record for that card. If cleanup fails, the next authenticated open can retry.
+**Delete saved details** removes a standalone record. **Delete saved copy** also removes any such
+record for the same card. Both actions preserve its signing PIN.
+
+The copy and any older access record carry a SHA-256 digest of the signing certificate. In reader mode, after local authentication
+the app rechecks the selected reader, insertion generation, exact certificate and vault revision before use.
+Restoring a copy skips the travel document session and makes no new claim about chip integrity or freshness.
+Signing still requires the normal card, certificate and PIN checks.
+
+Only the Mac's saved photo and details can reuse a successful unlock. `IdentityUnlockSession` keeps an
+authenticated `LAContext` per exact signing certificate in memory. If the Mac still has a protected
+copy but no public certificate, **Settings → Saved cards → Preview** can open that local copy after
+authentication. That authorization applies only to the selected Keychain account in Settings. A
+reader or paired phone cannot reuse it. Removing the card or disconnecting the phone discards the
+corresponding decrypted preview. Reconnecting with the same certificate can
+reopen the protected Keychain item without a prompt. Reuse never extends the original deadline.
+Expiry closes the matching saved preview. Clearing the preview or forgetting the card revokes that
+card's authorization. All authorizations end on **Lock now**, a duration change, screen lock, sleep,
+user switch or quit. Signing and iPhone transfer approval remain independent of this authorization.
+
+In Phone mode, unlocking a Mac copy requires local authentication and the matching certificate from the
+current authenticated session. A cached certificate while reconnecting cannot unlock or display a copy.
+An NFC selection on the phone can be remembered, so a match does not establish physical card presence.
+
+The user can separately request a copy from a paired iPhone over the
+[encrypted Bluetooth connection](../spec/phone-signer.md). With the app in the foreground, the iPhone
+shows the receiving Mac’s name and requires approval and fresh device-owner authentication. Both devices
+check that the saved IDNP matches the selected signing certificate. The transferred fields include the
+document number, birth date and expiry alongside the other details and portrait. The transfer never
+supplies a PIN.
+The Mac keeps the result in memory unless the user explicitly saves it in this Mac’s Keychain.
+
+Selecting Phone hides the reader preview while the reader monitor continues to check the insertion and
+certificate. Removing the card clears its reader preview. A phone preview ends when the session or selected
+certificate changes. Clearing the preview leaves the saved copy in Keychain.
+An explicit copy writes one displayed value to this Mac’s pasteboard. Export photo decodes the full image after
+the user chooses a destination, rechecks the binding and saves a PNG without source metadata. Clearing the
+preview leaves exported files and the clipboard alone.
 
 ### 3.6 Bridge (MoldSign Server protocol)
 
@@ -191,7 +272,7 @@ Protocol details: [04-server-replica.md](04-server-replica.md). Additions every 
    the file has a duplicate `gov` key, and Java keeps only the last one, but `*.gov.md` covers it anyway.
    Convert each value to a regex the way the vendor does (`.` → `\.`, `?` → `.?`, `*` → `.*`) and require a
    full match of the `Origin` header. Accept `moldSign: DesktopSuiteClient` **only when `Origin`
-   is absent**. Anything else gets `403` and no CORS headers.
+   is absent**. Swift hosts may separately opt into the [legacy native route policy](04-server-replica.md). Reject disallowed browser origins with `403` and no CORS headers.
 2. **Consent (SEC-02)** before any operation that touches the private key. `GET /certificates`
    is allowed without consent (it only reads the public certificate).
 3. **Loopback only (SEC-03):** bind `127.0.0.1`; cap request bodies (64 MB); one signing at a time.
@@ -212,6 +293,22 @@ Per-platform hosting:
 | iOS | `NWListener` | only while foreground (in-app browser, Split View), R-01 |
 | Android | `ServerSocket` / `SSLServerSocket` (PKCS12 `KeyManagerFactory`) | foreground service `connectedDevice` while the reader is attached or the bridge toggle is on |
 | Windows | Kestrel (`ListenLocalhost`, `UseHttps(pfx)`) | tray app lifetime |
+
+### Desktop MCP and terminal commands
+
+Each desktop app hosts its own optional [MCP listener](../spec/mcp.md) on `http://127.0.0.1:18481/mcp`. The user selects one folder for visible PDFs and issues a separate token per client. The app checks the token on each request and restricts job status and cancellation to the originating client. Replacing the folder revokes the existing clients.
+
+The read-only `get_pdf_folder` discloses the selected absolute path and size limit to authorized clients. MCP cannot list files, accept arbitrary paths or grant filesystem access. A client with its own local permissions can copy a user-selected attachment under a fresh visible basename, then compare the offline `verify_pdf` digest with the source. For that workflow, pass the original digest as `expected_sha256` to `prepare_signing`. The app compares it with the captured PDF before review. A mismatch stops the request with `PDF_MISMATCH`.
+
+`prepare_signing_batch` accepts one ordered `documents` array of 2–10 PDFs, each with a distinct `filename` and its own optional `expected_sha256` and `stamp`. The 32 MiB limit covers all inputs together. All documents must pass preflight before the app creates one job. One review lets the user preview each PDF and edit each stamp. One approval covers the entire batch.
+
+Review and signing use the same captured bytes. A client can suggest pages and placement. The user can edit or remove the stamp before approving. The app privately uses its selected reader or paired phone. `get_job` and `cancel_job` keep the PIN, certificate, device and PDF contents private.
+
+For batches, the ordered `documents` response replaces the single-file fields. Every item contains `filename` and `input_sha256`. Check each item for `output_filename`, `output_sha256` and any available `output_path` from `get_job`, even on `failed` or `cancelled`. Earlier files can remain signed. Never resubmit the batch automatically.
+
+A signed copy receives a new filename in the same folder. For a completed job, `get_job` can return the absolute `output_path` to the requesting client. Verify the actual signed bytes against `output_sha256` before presenting a local link or file in the session. An unavailable path leaves the completed state, filename and digest intact. Ask the user to check the folder. Never automatically sign again or forward the file.
+
+The native [CLI](../spec/cli.md) is a separate process with no MCP entry point or desktop approval dependency. It supports reader-based signing, file protection, a PIN-free optional card details read and offline PDF/XML verification. Only the Swift CLI also offers `server` for the browser bridge.
 
 ### 3.7 ReaderMonitor
 
@@ -240,8 +337,7 @@ Considered and rejected for now (D-01):
 
 * **Swift everywhere** (Swift SDK for Android, Swift on Windows): keeps one core, but the Android
   side would need JNI glue and the toolchains are young. Debugging smart-card I/O across FFI is painful.
-  (Swift *is* used on Linux, for the CLI only, where it is native and the core ports with modest
-  `#if` work: LNX-01…05.)
+  The GNOME app and CLI both use the Swift core on Linux, with conditional adapters for the native libraries.
 * **Rust core with UniFFI:** one core and good bindings, but it means rewriting the proven
   Swift code and throwing away the reference implementation.
 * **Kotlin Multiplatform:** good for Android and iOS, awkward for a native Windows tray app.

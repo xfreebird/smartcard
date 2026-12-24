@@ -30,7 +30,7 @@ Get-ChildItem (Join-Path $PSScriptRoot '..\src\MoldSign.App\Strings\*\Resources.
     if($null -ne $node) {$labels += $node.InnerText}
 }
 $original=@{}
-foreach($name in 'MSIGN_TEST_PREFERENCES','MSIGN_DEMO_CARDS','MSIGN_DEMO_PAGE','MSIGN_DEMO_PIN_ONLY','MSIGN_DEMO_READY_FILE','MSIGN_DEMO_SELECTED','MSIGN_DEMO_DARK','MSIGN_UI_TEST_SCENARIO','MSIGN_SCREENSHOT_CAPTURE') {
+foreach($name in 'MSIGN_TEST_PREFERENCES','MSIGN_DEMO_CARDS','MSIGN_DEMO_PAGE','MSIGN_DEMO_PIN_ONLY','MSIGN_DEMO_READY_FILE','MSIGN_DEMO_SELECTED','MSIGN_DEMO_DARK','MSIGN_UI_TEST_SCENARIO','MSIGN_SCREENSHOT_CAPTURE','MSIGN_UI_DIAGNOSTICS') {
     $original[$name]=[Environment]::GetEnvironmentVariable($name)
     Set-TestEnvironmentVariable $name $null
 }
@@ -41,6 +41,16 @@ $preferences=Join-Path $testProfile 'settings.json'
 '{"BridgeEnabled":false}' | Set-Content $preferences -Encoding UTF8
 $env:MSIGN_TEST_PREFERENCES=$preferences
 $process=$null
+$second=$null
+function Wait-MainWindow([System.Diagnostics.Process]$started) {
+    for($i=0;$i -lt 150;$i++) {
+        $started.Refresh()
+        if($started.HasExited) {return $false}
+        if($started.MainWindowHandle -ne 0) {return $true}
+        Start-Sleep -Milliseconds 200
+    }
+    return $false
+}
 try {
     for($launch=0;$launch -lt 2;$launch++) {
         $process=Start-Process -FilePath $App -PassThru
@@ -108,10 +118,47 @@ try {
         Stop-Process -Id $process.Id -Force
         $process.WaitForExit(3000) | Out-Null
     }
+    # Settings > General > "Show the window when the app starts", turned off: an ordinary start stays in the
+    # notification area, a second start opens the running app's window, and Sign from the taskbar still opens it.
+    $state=Get-Content $preferences -Raw | ConvertFrom-Json
+    $state | Add-Member -NotePropertyName ShowWindowAtLaunch -NotePropertyValue $false -Force
+    $state | ConvertTo-Json | Set-Content $preferences -Encoding UTF8
+    # The startup trace names what the start decided, once its notification-area icon exists.
+    $stages=Join-Path ([IO.Path]::GetTempPath()) 'esemnbun-ui-startup.log'
+    Remove-Item $stages -ErrorAction SilentlyContinue
+    $env:MSIGN_UI_DIAGNOSTICS='1'
+    $process=Start-Process -FilePath $App -PassThru
+    $decision=$null
+    for($i=0;$i -lt 150 -and $null -eq $decision;$i++) {
+        Start-Sleep -Milliseconds 200
+        $process.Refresh()
+        if($process.HasExited) {throw 'The app exited instead of staying in the notification area.'}
+        if(Test-Path $stages) {$decision=@(Get-Content $stages) -match ' launch (opens the window|stays in the notification area)$' | Select-Object -First 1}
+    }
+    if($null -eq $decision) {throw 'The app did not finish starting.'}
+    Start-Sleep -Seconds 1
+    $process.Refresh()
+    if($process.HasExited) {throw 'The app exited instead of staying in the notification area.'}
+    if($decision -notmatch 'stays in the notification area$' -or $process.MainWindowHandle -ne 0 -or
+       (@(Get-Content $stages) -match ' before main window$')) {
+        throw 'An ordinary start opened the window although the setting is off.'
+    }
+    $second=Start-Process -FilePath $App -PassThru
+    if(-not $second.WaitForExit(30000)) {throw 'A second start did not hand over to the running app.'}
+    if(-not (Wait-MainWindow $process)) {throw 'A second start did not open the window of the running app.'}
+    Stop-Process -Id $process.Id -Force
+    $process.WaitForExit(3000) | Out-Null
+    $process=Start-Process -FilePath $App -ArgumentList '--sign' -PassThru
+    if(-not (Wait-MainWindow $process)) {throw 'Sign from the taskbar did not open the window while the setting is off.'}
+    Stop-Process -Id $process.Id -Force
+    $process.WaitForExit(3000) | Out-Null
     @{FreshProfileShowsWindow=$true;SubsequentOrdinaryLaunchShowsWindow=$true;NoForcedUiArguments=$true;
-      NoDemoOrPinPreviewFlags=$true;IsolatedStorage=$true;SigningOrPinActions=$false} |
+      NoDemoOrPinPreviewFlags=$true;IsolatedStorage=$true;SigningOrPinActions=$false;
+      TurnedOffOrdinaryLaunchStaysInNotificationArea=$true;TurnedOffSecondLaunchOpensWindow=$true;
+      TurnedOffSignLaunchOpensWindow=$true} |
         ConvertTo-Json | Set-Content (Join-Path $Output 'ordinary-first-launch-proof.json') -Encoding UTF8
 } finally {
+    if($null -ne $second -and -not $second.HasExited) {Stop-Process -Id $second.Id -Force}
     if($null -ne $process -and -not $process.HasExited) {Stop-Process -Id $process.Id -Force}
     foreach($name in $original.Keys) {Set-TestEnvironmentVariable $name $original[$name]}
     Remove-Item -Recurse -Force $testProfile -ErrorAction SilentlyContinue

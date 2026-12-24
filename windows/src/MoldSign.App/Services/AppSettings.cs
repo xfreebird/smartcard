@@ -5,9 +5,10 @@ namespace MoldSign.App.Services;
 /// <summary>UI preference adapter; persistence is shared with the independent insertion helper.</summary>
 public sealed class AppSettings : DesktopPreferences
 {
-    public bool McpApprovalEnabled { get; set; }
     public bool BrowserOpenExternal { get; set; }
     public bool BrowserStampsEnabled { get; set; }
+    /// <summary>How long one confirmation keeps a card's saved details open: minutes, 0 = never, -1 = until the computer locks.</summary>
+    public int DetailsUnlockMinutes { get; set; } = 15;
     public bool LegacyDesktopClientEnabled { get; set; }
     /// <summary>The Sign page's "Phone" choice (spec/phone-signer.md): the card is on a paired phone.</summary>
     public bool SignWithPhone { get; set; }
@@ -25,6 +26,12 @@ public sealed class AppSettings : DesktopPreferences
         }
     }
     internal static string ActivityPath => Path.Combine(Path.GetDirectoryName(PreferencesPath)!, "activity.json");
+    /// <summary>
+    /// Where the app keeps its own files beside the settings (the stamp's picture, the diagnostic log). A preview
+    /// scenario that saves no settings keeps them apart from the person's.
+    /// </summary>
+    internal static string DataFolder => DemoMode.PreviewScenario is not null && !IsolatedTestPreferences
+        ? Path.Combine(Path.GetTempPath(), "esemnbun-preview") : Path.GetDirectoryName(PreferencesPath)!;
     internal static bool IsolatedTestPreferences
     {
         get

@@ -3,304 +3,503 @@
     {
       "locale": "en",
       "platform": "macos",
-      "panels": 21,
-      "assets": 21
+      "panels": 43,
+      "assets": 42
     },
     {
       "locale": "en",
       "platform": "ios",
-      "panels": 23,
-      "assets": 22
+      "panels": 36,
+      "assets": 35
     },
     {
       "locale": "en",
       "platform": "ipad",
-      "panels": 23,
-      "assets": 22
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "en",
       "platform": "android",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "en",
       "platform": "android-tablet",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "en",
       "platform": "linux",
-      "panels": 26,
-      "assets": 23
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "en",
       "platform": "windows",
-      "panels": 16,
-      "assets": 14
+      "panels": 24,
+      "assets": 23
     },
     {
       "locale": "en",
       "platform": "macos-cli",
-      "panels": 10,
-      "assets": 10
+      "panels": 15,
+      "assets": 15
     },
     {
       "locale": "en",
       "platform": "linux-cli",
-      "panels": 8,
-      "assets": 8
+      "panels": 12,
+      "assets": 12
     },
     {
       "locale": "en",
       "platform": "windows-cli",
-      "panels": 5,
-      "assets": 5
+      "panels": 11,
+      "assets": 11
     },
     {
       "locale": "ro",
       "platform": "macos",
-      "panels": 21,
-      "assets": 21
+      "panels": 43,
+      "assets": 42
     },
     {
       "locale": "ro",
       "platform": "ios",
-      "panels": 23,
-      "assets": 22
+      "panels": 36,
+      "assets": 35
     },
     {
       "locale": "ro",
       "platform": "ipad",
-      "panels": 23,
-      "assets": 22
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "ro",
       "platform": "android",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "ro",
       "platform": "android-tablet",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "ro",
       "platform": "linux",
-      "panels": 26,
-      "assets": 23
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "ro",
       "platform": "windows",
-      "panels": 16,
-      "assets": 14
+      "panels": 24,
+      "assets": 23
     },
     {
       "locale": "ro",
       "platform": "macos-cli",
-      "panels": 10,
-      "assets": 10
+      "panels": 15,
+      "assets": 15
     },
     {
       "locale": "ro",
       "platform": "linux-cli",
-      "panels": 8,
-      "assets": 8
+      "panels": 12,
+      "assets": 12
     },
     {
       "locale": "ro",
       "platform": "windows-cli",
-      "panels": 5,
-      "assets": 5
+      "panels": 11,
+      "assets": 11
     },
     {
       "locale": "ru",
       "platform": "macos",
-      "panels": 21,
-      "assets": 21
+      "panels": 43,
+      "assets": 42
     },
     {
       "locale": "ru",
       "platform": "ios",
-      "panels": 23,
-      "assets": 22
+      "panels": 36,
+      "assets": 35
     },
     {
       "locale": "ru",
       "platform": "ipad",
-      "panels": 23,
-      "assets": 22
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "ru",
       "platform": "android",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "ru",
       "platform": "android-tablet",
-      "panels": 25,
-      "assets": 25
+      "panels": 38,
+      "assets": 37
     },
     {
       "locale": "ru",
       "platform": "linux",
-      "panels": 26,
-      "assets": 23
+      "panels": 35,
+      "assets": 34
     },
     {
       "locale": "ru",
       "platform": "windows",
-      "panels": 16,
-      "assets": 14
+      "panels": 24,
+      "assets": 23
     },
     {
       "locale": "ru",
       "platform": "macos-cli",
-      "panels": 10,
-      "assets": 10
+      "panels": 15,
+      "assets": 15
     },
     {
       "locale": "ru",
       "platform": "linux-cli",
-      "panels": 8,
-      "assets": 8
+      "panels": 12,
+      "assets": 12
     },
     {
       "locale": "ru",
       "platform": "windows-cli",
-      "panels": 5,
-      "assets": 5
+      "panels": 11,
+      "assets": 11
     }
   ],
   "guideCount": 30,
-  "panelCount": 546,
+  "taskPageCount": 351,
+  "panelCount": 861,
   "errors": [],
-  "date": "2026-11-08",
-  "nativeScreenshots": 411,
-  "terminalIllustrations": 63,
-  "websiteUnitTests": {
-    "passed": 18,
-    "failed": 0
+  "date": "2026-12-24",
+  "referencedAssets": {
+    "png": 726,
+    "svg": 114
   },
-  "productionBuild": {
-    "host": "second Mac",
-    "locales": [
-      "en",
-      "ro",
-      "ru"
-    ],
-    "result": "passed",
-    "brokenLinks": "none",
-    "seo": "passed"
-  },
-  "browserReview": [
-    "Desktop documentation and numbered callouts",
-    "400 CSS pixel viewport",
-    "Fit and actual-size screenshot viewing",
-    "iPad workspace callout positions"
-  ],
-  "contentReview": "Three major design findings corrected and rechecked",
   "validationLimits": [
-    "App screenshots use isolated fictional data, not real signing.",
-    "CLI panels are labelled instructional examples except captured read-only outputs.",
-    "Physical card, live Siri, Spotlight and cross-device Handoff were not exercised."
+    "The guide validator checks page coverage, illustration references, locale paths and numbered targets.",
+    "Screens show fictional data. CLI illustrations are examples. The guide checks do not run hardware signing, user authentication or online services."
   ],
-  "networkRetryChecks": {
-    "casesPassed": 5,
-    "cases": [
-      "immediate success",
-      "transient recovery",
-      "compiler failure preserved",
-      "test failure preserved",
-      "retry exhaustion preserves exit status"
-    ],
-    "windowsPowerShellSyntax": "passed"
-  },
-  "calloutRevision": {
-    "numberPlacement": "outside native screenshot in reserved gutters",
-    "pointerStyle": "thin outline-only leaders and targets",
-    "panelsChecked": 483,
-    "widthsChecked": "288px, 368px, 760px and native image size",
-    "browserReviewed": [
-      "desktop fit",
-      "320px phone fit",
-      "320px phone actual size",
-      "short CLI panels"
-    ],
-    "nativeScreenshotPixelsChanged": false
-  },
-  "navigationRevision": {
-    "overviews": 30,
-    "taskPages": 231,
-    "preservedPanels": 546,
-    "localizedBookmarkTargets": 498,
-    "locales": [
-      "en",
-      "ro",
-      "ru"
-    ],
-    "websiteTestsPassed": 19,
-    "allLocaleProductionBuild": "passed",
-    "seoChecks": "passed",
-    "browserReviewed": [
-      "desktop device directory and sidebar",
-      "320px task search",
-      "old section bookmark redirect"
-    ]
-  },
-  "windowsIllustrationRevision": {
-    "nativeScreenshots": 42,
-    "desktopPanels": 45,
-    "addedCliPanels": 3,
-    "locales": [
-      "en",
-      "ro",
-      "ru"
-    ],
-    "windowsTasksWithIllustrations": 33,
-    "limits": "Native simulated captures; no physical signing or credential validation.",
-    "nativeBuild": "passed: Debug self-contained win-x64, displayed version 0.2.6.0",
-    "websiteTestsPassed": 19,
-    "allLocaleProductionBuild": "passed",
-    "seo": "passed",
-    "browserReviewed": [
-      "desktop signing walkthrough and enlarged numbered screenshot",
-      "Windows MCP verification numbered example and copyable command/input"
-    ]
-  },
-  "taskPageCount": 231,
-  "screenshotRefresh": {
-    "date": "2026-11-08",
-    "nativeCaptures": 54,
-    "changedPngAssets": 48,
-    "locales": [
-      "en",
-      "ro",
-      "ru"
-    ],
-    "platforms": [
-      "macos",
-      "iphone",
-      "ipad",
-      "android-phone",
-      "android-tablet",
-      "linux",
-      "windows"
-    ],
-    "nativeDebugBuilds": "passed on all five OS targets",
-    "websiteTestsPassed": 19,
-    "guideValidation": "passed",
-    "allLocaleProductionBuild": "passed",
-    "seo": "passed",
-    "limits": "Fictional UI fixtures. No real MCP authorization, PIN retrieval or physical signing; full native regression tests not run."
+  "previousReports": {
+    "2026-11-08": {
+      "guides": [
+        {
+          "locale": "en",
+          "platform": "macos",
+          "panels": 21,
+          "assets": 21
+        },
+        {
+          "locale": "en",
+          "platform": "ios",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "en",
+          "platform": "ipad",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "en",
+          "platform": "android",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "en",
+          "platform": "android-tablet",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "en",
+          "platform": "linux",
+          "panels": 26,
+          "assets": 23
+        },
+        {
+          "locale": "en",
+          "platform": "windows",
+          "panels": 16,
+          "assets": 14
+        },
+        {
+          "locale": "en",
+          "platform": "macos-cli",
+          "panels": 10,
+          "assets": 10
+        },
+        {
+          "locale": "en",
+          "platform": "linux-cli",
+          "panels": 8,
+          "assets": 8
+        },
+        {
+          "locale": "en",
+          "platform": "windows-cli",
+          "panels": 5,
+          "assets": 5
+        },
+        {
+          "locale": "ro",
+          "platform": "macos",
+          "panels": 21,
+          "assets": 21
+        },
+        {
+          "locale": "ro",
+          "platform": "ios",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "ro",
+          "platform": "ipad",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "ro",
+          "platform": "android",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "ro",
+          "platform": "android-tablet",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "ro",
+          "platform": "linux",
+          "panels": 26,
+          "assets": 23
+        },
+        {
+          "locale": "ro",
+          "platform": "windows",
+          "panels": 16,
+          "assets": 14
+        },
+        {
+          "locale": "ro",
+          "platform": "macos-cli",
+          "panels": 10,
+          "assets": 10
+        },
+        {
+          "locale": "ro",
+          "platform": "linux-cli",
+          "panels": 8,
+          "assets": 8
+        },
+        {
+          "locale": "ro",
+          "platform": "windows-cli",
+          "panels": 5,
+          "assets": 5
+        },
+        {
+          "locale": "ru",
+          "platform": "macos",
+          "panels": 21,
+          "assets": 21
+        },
+        {
+          "locale": "ru",
+          "platform": "ios",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "ru",
+          "platform": "ipad",
+          "panels": 23,
+          "assets": 22
+        },
+        {
+          "locale": "ru",
+          "platform": "android",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "ru",
+          "platform": "android-tablet",
+          "panels": 25,
+          "assets": 25
+        },
+        {
+          "locale": "ru",
+          "platform": "linux",
+          "panels": 26,
+          "assets": 23
+        },
+        {
+          "locale": "ru",
+          "platform": "windows",
+          "panels": 16,
+          "assets": 14
+        },
+        {
+          "locale": "ru",
+          "platform": "macos-cli",
+          "panels": 10,
+          "assets": 10
+        },
+        {
+          "locale": "ru",
+          "platform": "linux-cli",
+          "panels": 8,
+          "assets": 8
+        },
+        {
+          "locale": "ru",
+          "platform": "windows-cli",
+          "panels": 5,
+          "assets": 5
+        }
+      ],
+      "guideCount": 30,
+      "panelCount": 546,
+      "errors": [],
+      "date": "2026-11-08",
+      "nativeScreenshots": 411,
+      "terminalIllustrations": 63,
+      "websiteUnitTests": {
+        "passed": 18,
+        "failed": 0
+      },
+      "productionBuild": {
+        "host": "second Mac",
+        "locales": [
+          "en",
+          "ro",
+          "ru"
+        ],
+        "result": "passed",
+        "brokenLinks": "none",
+        "seo": "passed"
+      },
+      "browserReview": [
+        "Desktop documentation and numbered callouts",
+        "400 CSS pixel viewport",
+        "Fit and actual-size screenshot viewing",
+        "iPad workspace callout positions"
+      ],
+      "contentReview": "Three major design findings corrected and rechecked",
+      "validationLimits": [
+        "App screenshots use isolated fictional data, not real signing.",
+        "CLI panels are labelled instructional examples except captured read-only outputs.",
+        "Physical card, live Siri, Spotlight and cross-device Handoff were not exercised."
+      ],
+      "networkRetryChecks": {
+        "casesPassed": 5,
+        "cases": [
+          "immediate success",
+          "transient recovery",
+          "compiler failure preserved",
+          "test failure preserved",
+          "retry exhaustion preserves exit status"
+        ],
+        "windowsPowerShellSyntax": "passed"
+      },
+      "calloutRevision": {
+        "numberPlacement": "outside native screenshot in reserved gutters",
+        "pointerStyle": "thin outline-only leaders and targets",
+        "panelsChecked": 483,
+        "widthsChecked": "288px, 368px, 760px and native image size",
+        "browserReviewed": [
+          "desktop fit",
+          "320px phone fit",
+          "320px phone actual size",
+          "short CLI panels"
+        ],
+        "nativeScreenshotPixelsChanged": false
+      },
+      "navigationRevision": {
+        "overviews": 30,
+        "taskPages": 231,
+        "preservedPanels": 546,
+        "localizedBookmarkTargets": 498,
+        "locales": [
+          "en",
+          "ro",
+          "ru"
+        ],
+        "websiteTestsPassed": 19,
+        "allLocaleProductionBuild": "passed",
+        "seoChecks": "passed",
+        "browserReviewed": [
+          "desktop device directory and sidebar",
+          "320px task search",
+          "old section bookmark redirect"
+        ]
+      },
+      "windowsIllustrationRevision": {
+        "nativeScreenshots": 42,
+        "desktopPanels": 45,
+        "addedCliPanels": 3,
+        "locales": [
+          "en",
+          "ro",
+          "ru"
+        ],
+        "windowsTasksWithIllustrations": 33,
+        "limits": "Native simulated captures; no physical signing or credential validation.",
+        "nativeBuild": "passed: Debug self-contained win-x64, displayed version 0.2.6.0",
+        "websiteTestsPassed": 19,
+        "allLocaleProductionBuild": "passed",
+        "seo": "passed",
+        "browserReviewed": [
+          "desktop signing walkthrough and enlarged numbered screenshot",
+          "Windows MCP verification numbered example and copyable command/input"
+        ]
+      },
+      "taskPageCount": 231,
+      "screenshotRefresh": {
+        "date": "2026-11-08",
+        "nativeCaptures": 54,
+        "changedPngAssets": 48,
+        "locales": [
+          "en",
+          "ro",
+          "ru"
+        ],
+        "platforms": [
+          "macos",
+          "iphone",
+          "ipad",
+          "android-phone",
+          "android-tablet",
+          "linux",
+          "windows"
+        ],
+        "nativeDebugBuilds": "passed on all five OS targets",
+        "websiteTestsPassed": 19,
+        "guideValidation": "passed",
+        "allLocaleProductionBuild": "passed",
+        "seo": "passed",
+        "limits": "Fictional UI fixtures. No real MCP authorization, PIN retrieval or physical signing; full native regression tests not run."
+      }
+    }
   }
 }

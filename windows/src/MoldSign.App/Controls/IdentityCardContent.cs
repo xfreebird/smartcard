@@ -10,10 +10,13 @@ public sealed record IdentityCardContent
     public string? GivenNames { get; init; }
     public string? ValidUntil { get; init; }
     public string? Issuer { get; init; }
+    /// <summary>The card's photo while its details are open; otherwise a silhouette is drawn.</summary>
+    public Microsoft.UI.Xaml.Media.ImageSource? Portrait { get; init; }
     public double HueOffset { get; init; }
     public CardStatusTone Tone { get; init; }
     public string StatusText { get; init; } = "";
     public bool IsSelected { get; init; }
+    public double DisclosureWidth { get; init; }
     public bool UsedForSigning { get; init; }
     public string AccessibilityLabel { get; init; } = "";
     public string PlaceholderGlyph { get; init; } = "";

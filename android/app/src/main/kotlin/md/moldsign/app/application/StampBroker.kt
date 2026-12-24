@@ -30,7 +30,7 @@ class StampBroker(private val app: Application) {
         var prompt: Pending? = null
         try {
             file.writeBytes(document.bytes)
-            prompt = Pending(SignItem(PickedDocument(Uri.fromFile(file), document.name, file.length(), "application/pdf"), stamp = PdfStampPlacement()), certificate.commonName, requester, answer)
+            prompt = Pending(SignItem(PickedDocument(Uri.fromFile(file), document.name, file.length(), "application/pdf"), stamp = StampPreferences(app).requestStamp()), certificate.commonName, requester, answer)
             if (!state.compareAndSet(null, prompt)) return PdfStampDecision.Cancel
             return runBlocking { withTimeoutOrNull(120_000) { answer.await() } ?: PdfStampDecision.Cancel }
         } finally {

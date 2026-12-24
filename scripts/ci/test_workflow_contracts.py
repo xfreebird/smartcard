@@ -1,6 +1,8 @@
 """Detect credential-documentation drift and CI privilege regressions without reading secret values."""
 from pathlib import Path
 import re
+import subprocess
+import textwrap
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -54,6 +56,30 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn("needs.tag.result == 'success'",publish)
         self.assertIn('TAG: ${{ needs.tag.outputs.tag }}',publish)
         self.assertNotIn('git/refs',publish)
+
+    def test_release_can_hold_assets_for_local_signing(self):
+        release = (ROOT / '.github/workflows/release.yml').read_text()
+        dispatch, jobs = release.split('\njobs:\n', 1)
+        hold = dispatch.split('      hold_publication:\n', 1)[1].split('      tag:', 1)[0]
+        self.assertIn('type: boolean', hold)
+        self.assertIn('default: false', hold)
+        builds, publish = jobs.split('\n  release:\n', 1)
+        self.assertNotIn('hold_publication', builds)
+        self.assertIn("needs.tag.result == 'success' && !inputs.hold_publication", publish.split('    steps:')[0])
+
+    def test_held_release_does_not_republish_the_previous_cli(self):
+        flows = ROOT / '.github/workflows'
+        packages = (flows / 'cli-packages.yml').read_text()
+        select = packages.split('      - name: Select complete stable release', 1)[1]
+        self.assertIn('RELEASE_RUN: ${{ github.event.workflow_run.id }}', select)
+        guard = textwrap.dedent(select.split('        run: |\n', 1)[1].split('          gh api "repos/$GITHUB_REPOSITORY/releases/latest"', 1)[0])
+        job_name = (flows / 'release.yml').read_text().split('\n  release:\n', 1)[1].split('    name: ', 1)[1].splitlines()[0]
+        self.assertIn(f'.name == "{job_name}"', guard)
+        for run, status, expected in [('42', 'skipped', 'ready=false'), ('42', 'success', 'latest'), ('', '', 'latest')]:
+            with self.subTest(run=run, status=status):
+                script = 'set -eu\nGITHUB_OUTPUT=/dev/stdout\nGITHUB_REPOSITORY=owner/app\nRELEASE_RUN=$1\nresult=$2\ngh() { echo "$result"; }\n'
+                output = subprocess.check_output(['bash', '-c', script + guard + 'echo latest', 'test', run, status], text=True)
+                self.assertEqual(expected, output.splitlines()[0])
 
     def test_windows_checksum_file_keeps_unix_line_endings(self):
         packages=(ROOT/'.github/workflows/cli-packages.yml').read_text()
@@ -115,7 +141,7 @@ class WorkflowContracts(unittest.TestCase):
             self.assertLess(block.index('"GITHUB_ACTIONS"'), block.index('mavenCentral()'))
             self.assertIn('"https://maven-central.storage-download.googleapis.com/maven2"', block)
 
-    def test_huawei_gets_only_the_edition_without_the_in_app_browser(self):
+    def test_huawei_gets_only_the_separate_browser_enabled_appgallery_edition(self):
         flows = ROOT/'.github/workflows'
         package = (ROOT/'scripts/package-android.sh').read_text()
         self.assertIn('-PappGallery=true :app:assembleRelease', package)
@@ -139,27 +165,43 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn('gh run download "$SOURCE_RUN" --name esemnbun-android --dir',
                       (flows/'android-play-publish.yml').read_text())
         ci = (flows/'ci.yml').read_text()
-        self.assertIn("-PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' "
-                      ":app:assembleRelease", ci)
+        gallery_step = ci.split('-PappGallery=true :app:testDebugUnitTest', 1)[1].split(':app:assembleRelease', 1)[0]
+        for check in ('ui.BrowserAndLayoutUiTest', 'ui.DesktopLoginUiTest', 'infrastructure.DesktopLoginPolicyTest'):
+            self.assertIn(f"--tests 'md.moldsign.app.{check}'", gallery_step)
         for edition, package in (('standard', 'outputs/apk/release/app-release-unsigned.apk'),
                                  ('standard', 'outputs/bundle/release/app-release.aab'),
                                  ('appgallery', 'appgallery/outputs/apk/release/app-release-unsigned.apk')):
             self.assertIn(f'python3 scripts/android_edition.py --expect {edition} android/app/build/{package}\n', ci)
         gradle = (ROOT/'android/app/build.gradle.kts').read_text()
-        self.assertIn('if (!appGallery) implementation(libs.androidx.webkit)', gradle)
-        self.assertNotRegex(gradle, r'(?m)^\s*implementation\(libs\.androidx\.webkit\)')
+        self.assertRegex(gradle, r'(?m)^\s*implementation\(libs\.androidx\.webkit\)')
+        self.assertIn('getByName("main").kotlin.srcDir("src/embeddedBrowser/kotlin")', gradle)
+        self.assertNotIn('src/externalBrowser', gradle)
+        self.assertIn('if (appGallery) "src/appgallery/assets" else "src/standard/assets"', gradle)
+        for edition in ('standard', 'appgallery'):
+            marker = ROOT / 'android/app/src' / edition / 'assets/esemnbun-edition.txt'
+            self.assertEqual(marker.read_bytes(), (edition + '\n').encode('ascii'))
+        upload = huawei.index('python scripts/appgallery.py --apk')
+        for gate in ('/apksigner" verify', '"$package" == md.esemnbun.app', '"$version_code" =~ ^[1-9][0-9]*$'):
+            self.assertLess(huawei.index(gate), upload)
 
     def test_sonar_analyzes_only_shipped_runtime_code(self):
         settings = dict(line.split('=', 1) for line in (ROOT/'.sonarcloud.properties').read_text().splitlines()
                         if line.startswith('sonar.'))
         runtime = ('swift/MoldSignKit/Sources/', 'apple/Apps/', 'apple/Helpers/', 'apple/ShareExtension/',
                    'apple/WidgetExtension/', 'linux/Sources/', 'android/core/src/main/', 'android/transport-usb/src/main/',
-                   'android/app/src/main/', 'android/app/src/embeddedBrowser/', 'android/app/src/externalBrowser/',
+                   'android/app/src/main/', 'android/app/src/embeddedBrowser/',
                    'android/app/src/release/', 'windows/src/', 'website/src/')
         inclusions = settings['sonar.inclusions'].split(',')
         self.assertEqual(sorted(entry.removesuffix('**') for entry in inclusions), sorted(runtime))
         for entry in inclusions:
             self.assertTrue((ROOT/entry.removesuffix('/**')).is_dir(), entry)
+        # The .NET scanner can only include Swift and Kotlin roots MSBuild passes to it.
+        targets = (ROOT/'windows/Directory.Build.targets').read_text()
+        for entry in runtime:
+            if entry.startswith(('apple/', 'android/')):
+                root = 'android/*/src/main/' if entry.endswith('/src/main/') else entry
+                suffix = 'swift' if entry.startswith('apple/') else 'kt'
+                self.assertIn(f'$(MoldSignRepoRoot)/{root}**/*.{suffix}', targets)
         self.assertEqual(settings['sonar.test.exclusions'], '**/*')
         self.assertNotIn('sonar.tests', settings)
         workflow = (ROOT/'.github/workflows/sonar-coverage.yml').read_text()
@@ -172,6 +214,17 @@ class WorkflowContracts(unittest.TestCase):
         # Only runtime code is measured: no automation coverage report, website coverage of its pages only.
         self.assertNotIn('python.coverage', workflow)
         self.assertNotIn("--test-coverage-include='website/scripts", workflow)
+
+    def test_android_debug_coverage_cannot_match_release_only_sources(self):
+        # JaCoCo identifies Kotlin files by package and basename, without the source set.
+        def source_keys(variant):
+            keys = set()
+            for path in (ROOT/'android/app/src'/variant).rglob('*.kt'):
+                package = re.search(r'(?m)^\s*package\s+([\w.]+)', path.read_text())
+                keys.add((package[1] if package else '', path.name))
+            return keys
+
+        self.assertFalse(source_keys('debug') & source_keys('release'))
 
     def test_every_native_job_runs_mock_ui_and_remains_required(self):
         ci = (ROOT/'.github/workflows/ci.yml').read_text()
@@ -189,9 +242,13 @@ class WorkflowContracts(unittest.TestCase):
             self.assertIn(command, body, job)
             self.assertNotIn('continue-on-error:', body, job)
             if job in ('apple-apps', 'ios-app'):
-                # Apple UI journeys are paused unless the repository variable enables them.
                 step = body.split(command, 1)[0].rsplit('\n      - ', 1)[1]
-                self.assertIn("if: vars.APPLE_UI_TESTS == 'true'", step, job)
+                condition = "if: vars.APPLE_UI_TESTS == 'true'"
+                if job == 'ios-app':
+                    condition += " && vars.IOS_UI_TESTS != 'false'"
+                else:
+                    self.assertNotIn("IOS_UI_TESTS", body)
+                self.assertIn(condition, step, job)
             self.assertIn('if: always()', body, job)
             self.assertIn(job, re.search(r'needs: \[([^\]]+)\]', aggregate).group(1))
         self.assertIn('windows/scripts/test-verification-journeys.ps1', ci)
@@ -234,7 +291,10 @@ class WorkflowContracts(unittest.TestCase):
             self.assertEqual(limit, expected, name)
         build = ios.split('- name: Prepare the UI test harness and fixtures', 1)[1].split('- name: Native iOS mock UI journeys', 1)[0]
         self.assertIn('prepare-ios-ui-resources.sh', build)
-        self.assertIn("if: vars.APPLE_UI_TESTS == 'true'", build)
+        gate = "vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'"
+        self.assertIn('if: ' + gate, build)
+        self.assertIn(gate, ios.split('steps:', 1)[0])
+        self.assertEqual(ios.count('vars.IOS_UI_TESTS'), 3)
         self.assertIn('MSIGN_UI_RESOURCES_DIR=', ios)
         # Unit tests run on both families even while the UI journeys are paused.
         unit = ios.split('- name: Swift core and app policy unit tests on the simulator\n', 1)[1].split('\n      - ', 1)[0]

@@ -44,8 +44,21 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
     var verification: List<ValidationReport> = listOf(ValidationReport("TEST HOLDER", null, null, "PAdES-B-T", true, true, true))
     val signed = mutableListOf<String>()
     var certificateReads = 0
+    /** The reason of every PDF signature asked for, and the stamp that came with it. */
+    val reasons = mutableListOf<PdfSignatureReason>()
+    val stamps = mutableListOf<PdfStampPlacement?>()
+    /** What the device in the reader answers to a probe; null: no device. */
+    var deviceReport: String? = null
+    val probedReaders = mutableListOf<String?>()
 
-    override fun certificate(reader: String?): CertificateSummary { certificateReads++; return certificate }
+    /** Readers whose device is no card the app knows (a USB token it does not support). */
+    var unreadable = emptySet<String>()
+
+    override fun certificate(reader: String?): CertificateSummary {
+        certificateReads++
+        if (reader in unreadable) throw CardError.Protocol("unknown device")
+        return certificate
+    }
 
     private fun sign(name: String, consent: Consent, requester: String?, format: String): SignResult {
         failure?.let { throw it }
@@ -63,6 +76,16 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
         sign(input.name, consent, requester, "PAdES-T")
     override fun signPdfVisible(input: Document, consent: Consent, placement: PdfStampPlacement, requester: String?, reader: String?, expectedCertificateSha1: String?) =
         sign(input.name, consent, requester, "PAdES-T")
+    override fun signPdf(input: Document, consent: Consent, reason: PdfSignatureReason, placement: PdfStampPlacement?,
+                         requester: String?, reader: String?, expectedCertificateSha1: String?): SignResult {
+        reasons += reason
+        stamps += placement
+        return super.signPdf(input, consent, reason, placement, requester, reader, expectedCertificateSha1)
+    }
+    override fun probeDevice(reader: String?): String {
+        probedReaders += reader
+        return deviceReport ?: throw CardError.NoReader()
+    }
     override fun signXades(files: List<Document>, level: XadesLevel, packaging: XadesPackaging, consent: Consent, requester: String?,
                            reader: String?, expectedCertificateSha1: String?, digest: XadesDigest) =
         sign(files.first().name, consent, requester, "XAdES-${level.name}")
@@ -89,7 +112,30 @@ class FakeDocumentAccess : DocumentAccess {
         val (name, bytes) = files[uri] ?: throw java.io.FileNotFoundException(uri.toString())
         return PickedDocument(uri, name, bytes.size.toLong(), if (name.endsWith(".pdf")) "application/pdf" else "text/plain")
     }
-    override fun readBytes(uri: Uri): ByteArray = files[uri]?.second ?: throw java.io.FileNotFoundException(uri.toString())
+    /** Set while [holdingReads] runs: [readBytes] waits on it. */
+    @Volatile private var readGate: java.util.concurrent.CountDownLatch? = null
+
+    /**
+     * Runs [block] with every [readBytes] held back, and lets the reads go when it ends, also when it throws: what
+     * the screen shows before any file was read can be looked at for certain. Without it a short read on another
+     * thread can be over before the caller has even suspended, and its result is then applied at once.
+     * A held read gives up after half a minute, so a mistake fails one test and cannot hang the run.
+     */
+    fun <T> holdingReads(block: () -> T): T {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        readGate = gate
+        try {
+            return block()
+        } finally {
+            readGate = null
+            gate.countDown()
+        }
+    }
+
+    override fun readBytes(uri: Uri): ByteArray {
+        readGate?.let { gate -> check(gate.await(30, java.util.concurrent.TimeUnit.SECONDS)) { "document reads were never let go" } }
+        return files[uri]?.second ?: throw java.io.FileNotFoundException(uri.toString())
+    }
     override fun copyToCache(uri: Uri): Uri? = uri.takeIf { it in files }
     override fun delete(uri: Uri): Boolean = files.remove(uri) != null || deletable.remove(uri)
     override fun copy(source: Uri, target: Uri): Boolean { copies += source to target; return copyResult }

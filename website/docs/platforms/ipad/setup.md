@@ -3,7 +3,7 @@ title: "Get started — iPad"
 sidebar_label: "Get started"
 description: "Install, connect a reader and choose your card."
 pagination_prev: "platforms/ipad"
-pagination_next: "platforms/ipad/signing"
+pagination_next: "platforms/ipad/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -22,17 +22,17 @@ Use an active Moldovan electronic identity card with a valid signing certificate
 
 For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
 
-<GuideScreenshot src="/img/guide/ipad/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "The Sign screen with a USB card reader selected", "x": 40, "y": 39}]} />
+<GuideScreenshot src="/img/guide/ipad/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "Check that the cardholder’s name appears after you insert the card.", "x": 43, "y": 35}]} />
 
 ## Choose the identity that will sign
 
-Open **Settings → Cards and readers** to inspect a connected card. On the Sign screen, the top-right information button opens card details. Use **Settings → Saved cards and PINs** to manage stored PINs.
+If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Signing → Saved cards** and tap a registered card. Viewing a card keeps your signing selection unchanged.
 
-<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Inspect the selected identity before signing." steps={[{"text": "Inspect the selected identity before signing.", "x": 15, "y": 25}]} />
+<GuideScreenshot src="/img/guide/ipad/en/cards-current.png" alt="Select a connected card for signing" caption="Select a connected card for signing" steps={[{"text": "Check the signing card before continuing.", "x": 44, "y": 35}]} />
 
-<GuideScreenshot src="/img/guide/ipad/en/batch-current.png" alt="Review the selected document before tapping Continue." steps={[{"text": "Review the selected document before tapping Continue.", "x": 38, "y": 19}]} />
+<GuideScreenshot src="/img/guide/ipad/en/batch-current.png" alt="Review the selected document before tapping Continue." steps={[{"text": "Review the selected document before tapping Continue.", "x": 37, "y": 18}]} />
 
-<GuideScreenshot src="/img/guide/ipad/en/consent-current.png" alt="Review and approve the request in the PIN sheet." steps={[{"text": "Review and approve the request in the PIN sheet.", "x": 50, "y": 27}]} />
+<GuideScreenshot src="/img/guide/ipad/en/consent-current.png" alt="Check the cardholder and website before approving a signature." steps={[{"text": "Check the cardholder and website before approving a signature.", "x": 34, "y": 62}]} />
 
 ## Use iPad windows and Files alongside signing
 

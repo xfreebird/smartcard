@@ -7,6 +7,20 @@ import XCTest
 final class GTKHarnessTests: GnomeTestCase {
     override func setUpWithError() throws { try GTKTest.require() }
 
+    func testPumpObservesConditionWhileIdleWorkKeepsArriving() {
+        var callbacks = 0
+        func enqueue() {
+            onMain {
+                callbacks += 1
+                if callbacks < 20 { enqueue() }
+            }
+        }
+        enqueue()
+        XCTAssertTrue(GTKTest.pump(until: { callbacks >= 2 }))
+        XCTAssertLessThan(callbacks, 20, "The predicate must run before the idle queue empties")
+        XCTAssertTrue(GTKTest.pump(until: { callbacks == 20 }))
+    }
+
     func testBuildersSetTextClassesAndSignals() {
         var clicks = 0
         let b = button("Go", classes: ["pill"]) { clicks += 1 }

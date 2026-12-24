@@ -1,8 +1,51 @@
+import ImageIO
 import SwiftUI
 
-/// One card drawn as the Moldovan identity card (docs/10 §0.2b): an illustration of the user's own card with
-/// certificate data only (no photo, coat of arms, document number or IDNP). Fixed colors in light and dark, like a
-/// Wallet pass. Every length is relative to the card width so it scales from the popover to a phone.
+#if os(macOS)
+import AppKit
+import Combine
+
+/// A sheet or menu can become key while the main window's controls turn inactive.
+/// A nonactivating menu also owns focus while its particular window is visible and key.
+@MainActor @Observable
+final class IdentityDisplayPrivacy {
+    static let shared = IdentityDisplayPrivacy()
+    private(set) var isActive = NSApp?.isActive == true
+    @ObservationIgnored private weak var menuWindow: NSWindow?
+    @ObservationIgnored private var events: AnyCancellable?
+
+    private init() {
+        let changes = [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
+                       NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                       NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification]
+        events = Publishers.MergeMany(changes.map { NotificationCenter.default.publisher(for: $0) })
+            .sink { [weak self] note in
+                guard let self else { return }
+                if let window = note.object as? NSWindow, window !== self.menuWindow { return }
+                self.refresh(closing: note.name == NSWindow.willCloseNotification)
+            }
+    }
+
+    func trackMenuWindow(_ window: NSWindow?) {
+        menuWindow = window
+        refresh()
+    }
+
+    private func refresh(closing: Bool = false) {
+        let active = Self.isFocused(appActive: NSApp?.isActive == true,
+                                    menuVisible: !closing && menuWindow?.isVisible == true,
+                                    menuKey: menuWindow?.isKeyWindow == true)
+        if isActive != active { isActive = active }
+    }
+
+    nonisolated static func isFocused(appActive: Bool, menuVisible: Bool, menuKey: Bool) -> Bool {
+        appActive || (menuVisible && menuKey)
+    }
+}
+#endif
+
+/// The card starts with certificate data. An optional chip portrait replaces the silhouette
+/// for this card only. Every length scales with the card width, from the popover to a phone.
 struct IDCardFace: View {
     static let ratio: CGFloat = (1 + sqrt(5)) / 2
     static let cornerRatio: CGFloat = 0.045
@@ -13,11 +56,17 @@ struct IDCardFace: View {
 
     let card: IdentityCardContent
     var busy = false
-    /// Field values stop at 0.88 W so they never run under the disclosure button.
-    var reservesDisclosure = false
+    /// Actual trailing action width, excluding the small gap beside the status.
+    var disclosureWidth: CGFloat = 0
     /// In the expanded list: the status strip says the card is the one used for signing.
     var inUse = false
     var wrappingWidth: CGFloat? = nil
+    var portrait: Data? = nil
+    var illustration: CGImage? = nil
+    /// Only the unlocked NFC home card opts in to the iOS app switcher.
+    var allowsSwitcherPreview = false
+    @State private var decodedPortrait: (data: Data, image: CGImage)?
+    @Environment(\.redactionReasons) private var redactionReasons
 
     var body: some View {
         Group {
@@ -37,7 +86,7 @@ struct IDCardFace: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack(alignment: .topLeading) {
-                Canvas { context, size in Self.drawPaper(context, size, hueShift: hueShift) }
+                paper
                 heading("REPUBLICA MOLDOVA", "REPUBLIC OF MOLDOVA", color: Self.navy, w: w)
                     .frame(width: w * 0.32, alignment: .leading)
                     .offset(x: w * 0.045, y: h * 0.055)
@@ -48,8 +97,9 @@ struct IDCardFace: View {
                     .frame(width: w * 0.10, height: w * 0.075)
                     .offset(x: w * 0.855, y: (h - w * 0.075) / 2)
                 fields(w: w, h: h)
+                let reserved = disclosureWidth > 0 ? disclosureWidth + w * 0.017 : 0
                 status(w: w)
-                    .frame(width: w * 0.635, alignment: .leading)
+                    .frame(width: max(0, w * 0.635 - reserved), alignment: .leading)
                     .offset(x: w * 0.32, y: h * 0.835)
             }
         }
@@ -92,9 +142,7 @@ struct IDCardFace: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: w, alignment: .leading)
         .frame(minHeight: h)
-        .background {
-            Canvas { context, size in Self.drawPaper(context, size, hueShift: hueShift) }
-        }
+        .background { paper }
         .overlay(alignment: .topTrailing) {
             Chip()
                 .frame(width: w * 0.10, height: w * 0.075)
@@ -167,6 +215,7 @@ struct IDCardFace: View {
             Text(checked ? card.labels.selected : text)
                 .foregroundStyle(isProblem ? color : checked ? Color(rgb: 0x2350D8) : Self.ink)
                 .font(.system(size: w * 0.033, weight: .medium))
+                .minimumScaleFactor(disclosureWidth > 0 ? 0.72 : 1)
                 .lineLimit(wrappingWidth == nil ? 1 : nil)
                 .fixedSize(horizontal: false, vertical: wrappingWidth != nil)
         }
@@ -181,9 +230,49 @@ struct IDCardFace: View {
 
     // MARK: Drawing
 
-    private var hueShift: Double { card.hueShift }
+    private var paper: some View {
+        // A reader slot survives a card swap. Never draw the previous thumbnail during the next decode.
+        // SwiftUI sets the privacy reason during a switcher snapshot even for a
+        // non-sensitive Canvas. Only the NFC home preview permits that reason.
+        let visible = redactionReasons.isEmpty || (allowsSwitcherPreview && redactionReasons == .privacy)
+        let decoded = decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
+        let image = visible ? (portrait == nil ? illustration : decoded) : nil
+        return Canvas { context, size in
+            Self.drawPaper(context, size, hueShift: card.hueShift, image: image)
+        }
+        .privacySensitive(portrait != nil && !allowsSwitcherPreview)
+        .task(id: portrait) {
+            decodedPortrait = nil
+            guard let portrait, !Task.isCancelled else { return }
+            let thumbnail = await Task.detached(priority: .userInitiated) { Self.thumbnail(portrait) }.value
+            guard let thumbnail, !Task.isCancelled else { return }
+            decodedPortrait = (portrait, thumbnail)
+        }
+        .onDisappear { decodedPortrait = nil }
+    }
 
-    private static func drawPaper(_ context: GraphicsContext, _ size: CGSize, hueShift: Double) {
+    nonisolated static func thumbnail(_ bytes: Data) -> CGImage? {
+        guard !bytes.isEmpty, bytes.count <= 2 * 1024 * 1024,
+              let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(source) as String?, type == "public.jpeg" || type == "public.jpeg-2000",
+              CGImageSourceGetCount(source) == 1,
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? Int, (1...4096).contains(width),
+              let height = info[kCGImagePropertyPixelHeight] as? Int, (1...4096).contains(height),
+              width * height <= 8_000_000 else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 512,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+              (1...512).contains(image.width), (1...512).contains(image.height) else { return nil }
+        return image
+    }
+
+    private static func drawPaper(_ context: GraphicsContext, _ size: CGSize, hueShift: Double, image: CGImage?) {
         let w = size.width, h = size.height
         let line = max(0.5, w / 520)
         context.fill(Path(CGRect(origin: .zero, size: size)),
@@ -232,7 +321,6 @@ struct IDCardFace: View {
             .translatedBy(x: -s.midX, y: -s.midY))
         context.stroke(inner, with: .color(Color(rgb: 0x8C6A3A).opacity(0.6)), lineWidth: line)
 
-        // portrait frame with a neutral silhouette
         // Match the portrait proportions and silhouette used by the Linux card.
         let photo = CGRect(x: w * 0.045, y: h * 0.30, width: w * 0.20, height: w * 0.20 * 5 / 3)
         let frame = Path(roundedRect: photo, cornerRadius: w * 0.02, style: .continuous)
@@ -241,6 +329,18 @@ struct IDCardFace: View {
                                                   endPoint: CGPoint(x: photo.midX, y: photo.maxY)))
         var portrait = context
         portrait.clip(to: frame)
+        if let image {
+            let scale = max(photo.width / CGFloat(image.width), photo.height / CGFloat(image.height))
+            let width = CGFloat(image.width) * scale, height = CGFloat(image.height) * scale
+            let bounds = CGRect(x: photo.midX - width / 2, y: photo.midY - height / 2, width: width, height: height)
+            portrait.draw(Image(decorative: image, scale: 1), in: bounds)
+        } else {
+            drawSilhouette(portrait, in: photo)
+        }
+        context.stroke(frame, with: .color(.black.opacity(0.12)), lineWidth: line)
+    }
+
+    private static func drawSilhouette(_ portrait: GraphicsContext, in photo: CGRect) {
         let unit = photo.width
         let headCenterY = photo.minY + photo.height * 0.34
         let head = CGRect(x: photo.midX - unit * 0.23, y: headCenterY - unit * 0.23,
@@ -259,10 +359,7 @@ struct IDCardFace: View {
         torso.closeSubpath()
         person.addPath(torso)
         portrait.fill(person, with: .color(Color(rgb: 0x8E95A3)))
-        context.stroke(frame, with: .color(.black.opacity(0.12)), lineWidth: line)
     }
-
-
 }
 
 /// Rounded rectangle whose corner radius follows the width (ID-1 corners scale with the card).

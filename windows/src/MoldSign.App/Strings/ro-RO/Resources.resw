@@ -109,7 +109,7 @@
   <data name="Wallet_ConnectTitle" xml:space="preserve"><value>Conectează cititorul</value></data>
   <data name="Wallet_ConnectMessage" xml:space="preserve"><value>Conectează cititorul de carduri la un port USB.</value></data>
   <data name="Wallet_MuteTitle" xml:space="preserve"><value>Cardul nu răspunde</value></data>
-  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, card de identitate, valabil până la {1}, {2} din {3}</value></data>
+  <data name="Wallet_CardName" xml:space="preserve"><value>{0}, card de identitate, {1}, {2} din {3}</value></data>
   <data name="Wallet_CardReadingName" xml:space="preserve"><value>Card în {0}, se citește, {1} din {2}</value></data>
   <data name="Wallet_CardErrorName" xml:space="preserve"><value>Card în {0}: {1}, {2} din {3}</value></data>
   <data name="Error_CardChanged" xml:space="preserve"><value>Cardul din cititor s-a schimbat. Verifică titularul și semnează din nou.</value></data>
@@ -172,6 +172,8 @@
   <data name="SettingsPageTitle.Text" xml:space="preserve"><value>Setări</value></data>
   <data name="SettingsGeneral.Text" xml:space="preserve"><value>GENERAL</value></data>
   <data name="SettingsStartAtLogin.Header" xml:space="preserve"><value>Pornește la autentificare</value></data>
+  <data name="Settings_ShowWindowAtLaunch" xml:space="preserve"><value>Arată fereastra la pornirea aplicației</value></data>
+  <data name="Settings_ShowWindowAtLaunchDetail" xml:space="preserve"><value>Când opțiunea este oprită, eSemnBun pornește în fundal; deschide fereastra de la pictograma din zona de notificare.</value></data>
   <data name="SettingsReaderToasts.Header" xml:space="preserve"><value>Notificări la conectarea cititorului</value></data>
   <data name="SettingsLanguage.Header" xml:space="preserve"><value>Limba</value></data>
   <data name="SettingsBridge.Text" xml:space="preserve"><value>CONEXIUNE BROWSER</value></data>
@@ -224,8 +226,10 @@
   <data name="File_SizeKB" xml:space="preserve"><value>{0} KB</value></data>
   <data name="File_SizeMB" xml:space="preserve"><value>{0} MB</value></data>
   <data name="demo_settings_title" xml:space="preserve"><value>Mod demonstrativ</value></data>
+  <data name="demo_card_source" xml:space="preserve"><value>Card de exemplu</value></data>
+  <data name="demo_browser_title" xml:space="preserve"><value>Browser indisponibil</value></data>
+  <data name="demo_browser_description" xml:space="preserve"><value>Dezactivează modul demonstrativ în Setări pentru a accesa site-uri.</value></data>
   <data name="demo_settings_description" xml:space="preserve"><value>Explorează aplicația cu carduri și documente fictive, fără cititor. Rezultatele nu sunt semnături valide.</value></data>
-  <data name="demo_banner" xml:space="preserve"><value>Mod demonstrativ — date fictive</value></data>
   <data name="demo_output_notice" xml:space="preserve"><value>Document demonstrativ — nu este o semnătură electronică validă</value></data>
   <data name="demo_simulation_complete" xml:space="preserve"><value>Semnarea demonstrativă s-a încheiat</value></data>
   <data name="demo_switch_unavailable" xml:space="preserve"><value>Finalizează sau anulează operațiunea curentă înainte de a schimba modul.</value></data>
@@ -279,8 +283,11 @@ eSemnBun</value></data>
   <data name="Stamp_Save" xml:space="preserve"><value>Aplică</value></data>
   <data name="Stamp_Unavailable" xml:space="preserve"><value>Previzualizarea PDF nu este disponibilă.</value></data>
   <data name="Stamp_Queue" xml:space="preserve"><value>Aplică tuturor PDF-urilor din listă</value></data>
-  <data name="Stamp_Browser" xml:space="preserve"><value>Ștampilă vizibilă la semnarea de pe site-uri</value></data>
-  <data name="Stamp_BatchHint" xml:space="preserve"><value>Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.</value></data>
+  <data name="Stamp_SamePlace" xml:space="preserve"><value>Același loc pe fiecare pagină</value></data>
+  <data name="Stamp_OwnPlaceHint" xml:space="preserve"><value>Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.</value></data>
+  <data name="Stamp_SamePlaceSource" xml:space="preserve"><value>Pornește pentru a folosi locul ștampilei de pe pagina {0}.</value></data>
+  <data name="Stamp_Browser" xml:space="preserve"><value>Arată ștampila la semnarea pe site-uri</value></data>
+  <data name="Stamp_BatchHint" xml:space="preserve"><value>Alege poziția ștampilei la semnare. O poți folosi pentru toate PDF-urile din lot.</value></data>
   <data name="Stamp_Add" xml:space="preserve"><value>Adaugă ștampilă…</value></data>
   <data name="Stamp_Edit" xml:space="preserve"><value>Editează ștampila…</value></data>
   <data name="Stamp_Options" xml:space="preserve"><value>Opțiuni ștampilă</value></data>
@@ -402,7 +409,7 @@ eSemnBun</value></data>
   <data name="saved_delete_all" xml:space="preserve"><value>Șterge toate documentele salvate</value></data>
   <data name="saved_delete_warning" xml:space="preserve"><value>Fișierele salvate selectate vor fi șterse din stocare. Acțiunea nu poate fi anulată. Alte copii sunt păstrate.</value></data>
   <data name="saved_delete_failed" xml:space="preserve"><value>Unele documente nu au putut fi șterse și rămân în listă. Verifică accesul la fișiere și încearcă din nou.</value></data>
-  <data name="saved_files" xml:space="preserve"><value>Documente salvate</value></data>
+  <data name="saved_files" xml:space="preserve"><value>Documente semnate</value></data>
   <data name="protect_encrypted" xml:space="preserve"><value>Criptat</value></data>
   <data name="protect_decrypted" xml:space="preserve"><value>Decriptat</value></data>
   <data name="protect_saved_library" xml:space="preserve"><value>Salvat în Documente</value></data>
@@ -521,4 +528,251 @@ eSemnBun</value></data>
   <data name="BridgeName_CopyLine" xml:space="preserve"><value>Copiază linia</value></data>
   <data name="BridgeName_CheckAgain" xml:space="preserve"><value>Verifică din nou</value></data>
   <data name="BridgeName_HowToFix" xml:space="preserve"><value>Cum se rezolvă</value></data>
+  <data name="Stamp_Chosen" xml:space="preserve"><value>Alese</value></data>
+  <data name="Stamp_ChosenPages" xml:space="preserve"><value>Pagini alese</value></data>
+  <data name="Stamp_PagesField" xml:space="preserve"><value>Pagini</value></data>
+  <data name="Stamp_PagesHint" xml:space="preserve"><value>De exemplu: 1, 3, 5-7</value></data>
+  <data name="Stamp_PagesInvalid" xml:space="preserve"><value>Scrie paginile ca 1, 3, 5-7. Documentul are {0} pagini.</value></data>
+  <data name="File_StampPages" xml:space="preserve"><value>Ștampilă: paginile {0}</value></data>
+  <data name="Stamp_Reason" xml:space="preserve"><value>Motiv</value></data>
+  <data name="Reason_Standard" xml:space="preserve"><value>Semnătură MoldSign</value></data>
+  <data name="Reason_Approved" xml:space="preserve"><value>Aprobat</value></data>
+  <data name="Reason_Endorsed" xml:space="preserve"><value>Avizat</value></data>
+  <data name="Reason_Custom" xml:space="preserve"><value>Alt motiv…</value></data>
+  <data name="Reason_CustomField" xml:space="preserve"><value>Motivul semnării</value></data>
+  <data name="Reason_Setting" xml:space="preserve"><value>Motivul semnăturii</value></data>
+  <data name="Reason_SettingDetail" xml:space="preserve"><value>Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard.</value></data>
+  <data name="Stamp_Picture" xml:space="preserve"><value>Imagine</value></data>
+  <data name="Stamp_PictureArms" xml:space="preserve"><value>Stema Republicii Moldova</value></data>
+  <data name="Stamp_PictureNone" xml:space="preserve"><value>Fără imagine</value></data>
+  <data name="Stamp_PictureFile" xml:space="preserve"><value>Imagine personalizată</value></data>
+  <data name="Stamp_PictureChoose" xml:space="preserve"><value>Alege fișierul…</value></data>
+  <data name="Stamp_PictureInvalid" xml:space="preserve"><value>Alege o imagine PNG sau JPEG de cel mult 4 MB și 16 MP sau un SVG simplu de cel mult 512 KB.</value></data>
+  <data name="Stamp_AppLine" xml:space="preserve"><value>Arată „Semnat cu eSemnBun”</value></data>
+  <data name="Error_PdfEncrypted" xml:space="preserve"><value>PDF-ul este protejat cu parolă sau restricții</value></data>
+  <data name="Error_PdfEncryptedRecovery" xml:space="preserve"><value>Elimină protecția, apoi semnează din nou.</value></data>
+  <data name="Error_PdfDamaged" xml:space="preserve"><value>PDF-ul este deteriorat sau are o structură neacceptată</value></data>
+  <data name="Error_PdfDamagedRecovery" xml:space="preserve"><value>Deschide-l, salvează-l din nou ca PDF și încearcă iar.</value></data>
+  <data name="Error_StampPicture" xml:space="preserve"><value>Imaginea ștampilei nu poate fi folosită</value></data>
+  <data name="Error_StampPictureRecovery" xml:space="preserve"><value>Alege alt fișier SVG sau stema.</value></data>
+  <data name="Error_SignFailed" xml:space="preserve"><value>Documentul nu a putut fi semnat</value></data>
+  <data name="Diag_Title" xml:space="preserve"><value>Diagnosticare</value></data>
+  <data name="Diag_Log" xml:space="preserve"><value>Jurnal de diagnosticare</value></data>
+  <data name="Diag_LogDetail" xml:space="preserve"><value>Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.</value></data>
+  <data name="Diag_Share" xml:space="preserve"><value>Trimite jurnalul…</value></data>
+  <data name="Diag_Save" xml:space="preserve"><value>Salvează jurnalul…</value></data>
+  <data name="Diag_Delete" xml:space="preserve"><value>Șterge jurnalul</value></data>
+  <data name="Diag_Empty" xml:space="preserve"><value>Jurnalul este gol.</value></data>
+  <data name="Diag_Probe" xml:space="preserve"><value>Raport despre dispozitiv…</value></data>
+  <data name="Diag_ProbeTitle" xml:space="preserve"><value>Raport despre dispozitiv</value></data>
+  <data name="Diag_ProbeDetail" xml:space="preserve"><value>Pentru cei care ne ajută să adăugăm tokenuri USB (Feitian ePass2003, SafeNet): citește tipul dispozitivului din cititor și aranjarea fișierelor lui, doar cu comenzi de citire. Nu cere PIN și nu schimbă nimic pe dispozitiv. Numele și numerele de serie sunt ascunse. Citește raportul înainte să-l trimiți.</value></data>
+  <data name="Diag_ProbeRun" xml:space="preserve"><value>Citește dispozitivul</value></data>
+  <data name="Diag_ProbeNone" xml:space="preserve"><value>Conectează cititorul cu dispozitivul și încearcă din nou.</value></data>
+  <data name="Diag_ProbeShare" xml:space="preserve"><value>Trimite raportul…</value></data>
+  <data name="Diag_ProbeSave" xml:space="preserve"><value>Salvează raportul…</value></data>
+  <data name="Diag_Copy" xml:space="preserve"><value>Copiază</value></data>
+  <data name="Diag_SaveFailed" xml:space="preserve"><value>Fișierul nu a putut fi salvat. Alege alt dosar și încearcă din nou.</value></data>
+  <data name="card_saved_identities_title" xml:space="preserve"><value>Carduri salvate</value></data>
+  <data name="card_saved_empty" xml:space="preserve"><value>Nu există carduri salvate</value></data>
+  <data name="card_delete_details" xml:space="preserve"><value>Șterge datele salvate</value></data>
+  <data name="card_reference" xml:space="preserve"><value>Card • {0}</value></data>
+  <data name="card_saved_no_photo" xml:space="preserve"><value>PIN salvat · Fără fotografie</value></data>
+  <data name="card_photo_no_pin" xml:space="preserve"><value>Fotografie salvată · Fără PIN</value></data>
+  <data name="card_pin_and_photo" xml:space="preserve"><value>PIN și fotografie salvate</value></data>
+  <data name="card_registered" xml:space="preserve"><value>Card înregistrat</value></data>
+  <data name="card_photo_details" xml:space="preserve"><value>Fotografie și date</value></data>
+  <data name="card_pin_saved" xml:space="preserve"><value>Salvat</value></data>
+  <data name="card_pin_not_saved" xml:space="preserve"><value>Nesalvat</value></data>
+  <data name="card_add" xml:space="preserve"><value>Adaugă un card</value></data>
+  <data name="card_sources_hint" xml:space="preserve"><value>Folosește un cititor de carduri sau telefonul.</value></data>
+  <data name="card_phone_match" xml:space="preserve"><value>Alege același card în eSemnBun pe telefon.</value></data>
+  <data name="card_phone_no_import" xml:space="preserve"><value>Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri.</value></data>
+  <data name="card_phone_failed" xml:space="preserve"><value>Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou.</value></data>
+  <data name="card_switch_reader" xml:space="preserve"><value>Folosește cititorul</value></data>
+  <data name="card_reader_wait_insert" xml:space="preserve"><value>Lasă cardul în cititor până când apare pe ecran.</value></data>
+  <data name="card_preview" xml:space="preserve"><value>Previzualizare</value></data>
+  <data name="card_add_details" xml:space="preserve"><value>Adaugă date</value></data>
+  <data name="card_actions" xml:space="preserve"><value>Opțiuni pentru card</value></data>
+  <data name="card_keep_unlocked" xml:space="preserve"><value>Păstrează datele deblocate</value></data>
+  <data name="card_insert_same" xml:space="preserve"><value>Introdu acest card într-un cititor conectat pentru a continua.</value></data>
+  <data name="card_forget" xml:space="preserve"><value>Uită cardul</value></data>
+  <data name="card_forget_question" xml:space="preserve"><value>Uiți acest card?</value></data>
+  <data name="card_remove_pin_question" xml:space="preserve"><value>Ștergi PIN-ul salvat?</value></data>
+  <data name="card_signing_pin" xml:space="preserve"><value>PIN pentru semnare</value></data>
+  <data name="card_pin_save" xml:space="preserve"><value>Salvează PIN-ul</value></data>
+  <data name="card_pin_confirm" xml:space="preserve"><value>Confirmă PIN-ul</value></data>
+  <data name="card_pin_format" xml:space="preserve"><value>Introdu între 4 și 8 cifre.</value></data>
+  <data name="card_pin_mismatch" xml:space="preserve"><value>PIN-urile nu coincid.</value></data>
+  <data name="card_pin_remove" xml:space="preserve"><value>Șterge PIN-ul salvat</value></data>
+  <data name="identity_title" xml:space="preserve"><value>Fotografia și datele de pe card</value></data>
+  <data name="identity_details" xml:space="preserve"><value>Datele documentului</value></data>
+  <data name="identity_manual" xml:space="preserve"><value>Introdu datele manual</value></data>
+  <data name="identity_front" xml:space="preserve"><value>Folosește fața cardului. Alege o zonă evidențiată pentru a completa câmpul respectiv.</value></data>
+  <data name="identity_review" xml:space="preserve"><value>Compară datele cu cele de pe fața cardului, apoi lasă cardul în cititor.</value></data>
+  <data name="identity_example" xml:space="preserve"><value>Exemplu · Fața cardului</value></data>
+  <data name="identity_number" xml:space="preserve"><value>Numărul documentului</value></data>
+  <data name="identity_birth" xml:space="preserve"><value>Data nașterii</value></data>
+  <data name="identity_expiry" xml:space="preserve"><value>Expirare document</value></data>
+  <data name="identity_date_hint" xml:space="preserve"><value>ZZ.LL.AAAA</value></data>
+  <data name="identity_read" xml:space="preserve"><value>Citește cardul</value></data>
+  <data name="identity_reading" xml:space="preserve"><value>Se citește cipul. Lasă cardul în cititor.</value></data>
+  <data name="identity_mismatch" xml:space="preserve"><value>Datele nu corespund cardului selectat. Verifică ce card este în cititor.</value></data>
+  <data name="identity_invalid" xml:space="preserve"><value>Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.</value></data>
+  <data name="identity_failed" xml:space="preserve"><value>Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.</value></data>
+  <data name="identity_auth_failed" xml:space="preserve"><value>Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.</value></data>
+  <data name="identity_unavailable" xml:space="preserve"><value>Nu s-a putut deschide documentul de pe cip. Închide celelalte aplicații care folosesc cititorul, apoi scoate și reintrodu cardul.</value></data>
+  <data name="identity_reader_busy" xml:space="preserve"><value>Cititorul este ocupat. Închide celelalte aplicații care folosesc cardul, apoi apasă pe „Citește cardul”.</value></data>
+  <data name="identity_missing_data" xml:space="preserve"><value>Pe cip nu sunt disponibile toate datele necesare pentru a afișa fotografia.</value></data>
+  <data name="identity_integrity" xml:space="preserve"><value>Nu s-au putut verifica datele de pe cip. Fotografia și datele sunt ascunse.</value></data>
+  <data name="identity_clear" xml:space="preserve"><value>Șterge fotografia și datele</value></data>
+  <data name="identity_copy_value" xml:space="preserve"><value>Copiază câmpul „{0}”</value></data>
+  <data name="identity_copied" xml:space="preserve"><value>S-a copiat câmpul „{0}”</value></data>
+  <data name="identity_copy_error" xml:space="preserve"><value>Valoarea nu a putut fi copiată.</value></data>
+  <data name="identity_export" xml:space="preserve"><value>Exportă fotografia…</value></data>
+  <data name="identity_export_title" xml:space="preserve"><value>Exportă fotografia de pe card</value></data>
+  <data name="identity_photo_filename" xml:space="preserve"><value>Fotografie</value></data>
+  <data name="identity_exported" xml:space="preserve"><value>Fotografie salvată</value></data>
+  <data name="identity_export_error" xml:space="preserve"><value>Fotografia nu a putut fi salvată. Alege altă locație.</value></data>
+  <data name="identity_photo_unavailable" xml:space="preserve"><value>Fotografie indisponibilă</value></data>
+  <data name="identity_export_privacy" xml:space="preserve"><value>Fotografia rămâne în memorie dacă nu o salvezi sau exporți.</value></data>
+  <data name="identity_chip" xml:space="preserve"><value>Citite de pe cip</value></data>
+  <data name="identity_name" xml:space="preserve"><value>Numele complet</value></data>
+  <data name="identity_personal" xml:space="preserve"><value>Codul personal (IDNP)</value></data>
+  <data name="identity_nationality" xml:space="preserve"><value>Cetățenia</value></data>
+  <data name="identity_state" xml:space="preserve"><value>Țara emitentă</value></data>
+  <data name="identity_sex" xml:space="preserve"><value>Sexul</value></data>
+  <data name="identity_place" xml:space="preserve"><value>Locul nașterii</value></data>
+  <data name="identity_address" xml:space="preserve"><value>Domiciliul</value></data>
+  <data name="identity_certificate" xml:space="preserve"><value>Expirare certificat</value></data>
+  <data name="identity_number_hint" xml:space="preserve"><value>Sub cetățenie. Include și litera.</value></data>
+  <data name="identity_birth_hint" xml:space="preserve"><value>În dreapta, lângă cetățenie.</value></data>
+  <data name="identity_expiry_hint" xml:space="preserve"><value>Sub numărul documentului. Folosește data tipărită pe card.</value></data>
+  <data name="identity_reinsert" xml:space="preserve"><value>Pune același card înapoi în cititor pentru a continua.</value></data>
+  <data name="identity_unlock_every_time" xml:space="preserve"><value>Cere de fiecare dată</value></data>
+  <data name="identity_unlock_minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="identity_lock_now" xml:space="preserve"><value>Blochează acum</value></data>
+  <data name="identity_preview_save" xml:space="preserve"><value>Salvează fotografia și datele</value></data>
+  <data name="identity_preview_open" xml:space="preserve"><value>Deblochează datele</value></data>
+  <data name="identity_preview_progress" xml:space="preserve"><value>Se deblochează copia salvată…</value></data>
+  <data name="identity_preview_delete" xml:space="preserve"><value>Șterge copia salvată</value></data>
+  <data name="identity_preview_failed" xml:space="preserve"><value>Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.</value></data>
+  <data name="identity_access_delete_failed" xml:space="preserve"><value>Datele salvate nu au putut fi șterse.</value></data>
+  <data name="identity_private" xml:space="preserve"><value>Poți salva fotografia și datele după ce citești cardul.</value></data>
+  <data name="card_view_short" xml:space="preserve"><value>Vezi</value></data>
+  <data name="card_unlock_short" xml:space="preserve"><value>Deblochează</value></data>
+  <data name="phone_preview_privacy" xml:space="preserve"><value>Previzualizarea se închide când deconectezi telefonul sau schimbi cardul. Salvează o copie pentru a o deschide mai târziu.</value></data>
+  <data name="phone_preview_short" xml:space="preserve"><value>Preia</value></data>
+  <data name="ui_signing_certificate" xml:space="preserve"><value>Certificat de semnătură</value></data>
+  <data name="ui_identity_card" xml:space="preserve"><value>Card de identitate</value></data>
+  <data name="ui_delete" xml:space="preserve"><value>Șterge</value></data>
+  <data name="ui_delete_all_pins" xml:space="preserve"><value>Șterge toate PIN-urile</value></data>
+  <data name="ui_done" xml:space="preserve"><value>Gata</value></data>
+  <data name="automation_title" xml:space="preserve"><value>Automatizare locală</value></data>
+  <data name="automation_approve" xml:space="preserve"><value>Aprobă semnarea</value></data>
+  <data name="automation_reject" xml:space="preserve"><value>Respinge</value></data>
+  <data name="automation_mcp_manage" xml:space="preserve"><value>Gestionează MCP…</value></data>
+  <data name="automation_mcp_title" xml:space="preserve"><value>Server MCP local</value></data>
+  <data name="automation_mcp_starting" xml:space="preserve"><value>Se pornește…</value></data>
+  <data name="automation_mcp_running" xml:space="preserve"><value>Pornit</value></data>
+  <data name="automation_mcp_off" xml:space="preserve"><value>Oprit</value></data>
+  <data name="automation_mcp_unavailable" xml:space="preserve"><value>Indisponibil</value></data>
+  <data name="automation_mcp_retry" xml:space="preserve"><value>Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate, inclusiv date despre semnatari și certificate.</value></data>
+  <data name="automation_mcp_folder" xml:space="preserve"><value>Alege un dosar pentru PDF-uri</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Clienții autorizați văd calea dosarului ca să copieze aici PDF-urile atașate. Pot cere semnături și primi calea fiecărei copii semnate. La verificarea PDF-urilor, văd numele semnatarilor și datele certificatelor. Subdosarele sunt excluse.</value></data>
+  <data name="automation_mcp_batch_title" xml:space="preserve"><value>Examinează {0} PDF-uri</value></data>
+  <data name="automation_mcp_batch_review" xml:space="preserve"><value>Verifică fiecare PDF și eventualele ștampile înainte de a aproba întreaga cerere.</value></data>
+  <data name="automation_mcp_batch_approve" xml:space="preserve"><value>Semnează toate ({0})</value></data>
+  <data name="automation_mcp_batch_document" xml:space="preserve"><value>Documentul {0} din {1}</value></data>
+  <data name="automation_mcp_batch_next" xml:space="preserve"><value>PDF-ul următor</value></data>
+  <data name="automation_mcp_batch_previous" xml:space="preserve"><value>PDF-ul anterior</value></data>
+  <data name="automation_mcp_forget" xml:space="preserve"><value>Uită dosarul…</value></data>
+  <data name="automation_mcp_folder_error" xml:space="preserve"><value>Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.</value></data>
+  <data name="automation_mcp_forget_question" xml:space="preserve"><value>Uiți dosarul pentru PDF-uri?</value></data>
+  <data name="automation_mcp_replace_question" xml:space="preserve"><value>Schimbi dosarul pentru PDF-uri?</value></data>
+  <data name="automation_mcp_forget_action" xml:space="preserve"><value>Uită dosarul</value></data>
+  <data name="automation_mcp_replace_action" xml:space="preserve"><value>Schimbă dosarul</value></data>
+  <data name="automation_mcp_folder_warning" xml:space="preserve"><value>MCP se va opri și toți clienții vor pierde accesul. Fișierele tale rămân în dosar.</value></data>
+  <data name="automation_mcp_clients" xml:space="preserve"><value>Clienți</value></data>
+  <data name="automation_mcp_add_hint" xml:space="preserve"><value>Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând.</value></data>
+  <data name="automation_mcp_add" xml:space="preserve"><value>Adaugă un client…</value></data>
+  <data name="automation_mcp_limit" xml:space="preserve"><value>Ai 16 clienți. Revocă accesul unuia pentru a adăuga altul.</value></data>
+  <data name="automation_mcp_revoke" xml:space="preserve"><value>Revocă…</value></data>
+  <data name="automation_mcp_revoke_client" xml:space="preserve"><value>Revocă accesul pentru {0}</value></data>
+  <data name="automation_mcp_revoke_question" xml:space="preserve"><value>Revoci accesul pentru „{0}”?</value></data>
+  <data name="automation_mcp_revoke_action" xml:space="preserve"><value>Revocă</value></data>
+  <data name="automation_mcp_add_title" xml:space="preserve"><value>Adaugă un client MCP</value></data>
+  <data name="automation_mcp_name" xml:space="preserve"><value>Numele clientului</value></data>
+  <data name="automation_mcp_format" xml:space="preserve"><value>Aplicație client</value></data>
+  <data name="automation_mcp_other" xml:space="preserve"><value>Altă aplicație (Streamable HTTP)</value></data>
+  <data name="automation_mcp_manual_setup" xml:space="preserve"><value>Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea.</value></data>
+  <data name="automation_mcp_header_copied" xml:space="preserve"><value>Valoarea antetului Authorization a fost copiată</value></data>
+  <data name="automation_mcp_manual_paste" xml:space="preserve"><value>Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer.</value></data>
+  <data name="automation_mcp_name_hint" xml:space="preserve"><value>Acest nume apare în cererile de semnare.</value></data>
+  <data name="automation_mcp_invalid_name" xml:space="preserve"><value>Alege un nume unic, de cel mult 50 de caractere.</value></data>
+  <data name="automation_mcp_destination" xml:space="preserve"><value>Adaugă configurația {0} în acest fișier și păstrează setările existente.</value></data>
+  <data name="automation_mcp_secret" xml:space="preserve"><value>Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde.</value></data>
+  <data name="automation_mcp_create_copy" xml:space="preserve"><value>Creează și copiază</value></data>
+  <data name="automation_mcp_copied" xml:space="preserve"><value>Configurație copiată</value></data>
+  <data name="automation_mcp_paste_hint" xml:space="preserve"><value>Lipește configurația în 60 de secunde, înainte ca eSemnBun să o șteargă din clipboard.</value></data>
+  <data name="automation_mcp_create_error" xml:space="preserve"><value>Nu s-a putut crea accesul pentru acest client.</value></data>
+  <data name="automation_mcp_from" xml:space="preserve"><value>Cerere de la {0}</value></data>
+  <data name="automation_mcp_review" xml:space="preserve"><value>Copia semnată se va salva lângă original.</value></data>
+  <data name="automation_mcp_sign_as" xml:space="preserve"><value>Semnezi ca {0}</value></data>
+  <data name="automation_mcp_hashes" xml:space="preserve"><value>Detaliile fișierului și ale certificatului</value></data>
+  <data name="automation_mcp_file_hash" xml:space="preserve"><value>SHA-256 al documentului</value></data>
+  <data name="automation_mcp_cert_hash" xml:space="preserve"><value>SHA-256 al certificatului</value></data>
+  <data name="automation_mcp_review_title" xml:space="preserve"><value>Verifică cererea de semnare</value></data>
+  <data name="automation_mcp_pages" xml:space="preserve"><value>Pagina {0} din {1}</value></data>
+  <data name="automation_mcp_zoom_in" xml:space="preserve"><value>Mărește</value></data>
+  <data name="automation_mcp_zoom_out" xml:space="preserve"><value>Micșorează</value></data>
+  <data name="automation_mcp_fit" xml:space="preserve"><value>Încadrează pagina</value></data>
+  <data name="automation_mcp_no_signer" xml:space="preserve"><value>Alege o metodă de semnare și asigură-te că ai cardul pregătit.</value></data>
+  <data name="document_signatures" xml:space="preserve"><value>Semnături</value></data>
+  <data name="settings_stamp" xml:space="preserve"><value>Ștampilă</value></data>
+  <data name="stamp_sample" xml:space="preserve"><value>Exemplu de ștampilă</value></data>
+  <data name="stamp_sample_signer" xml:space="preserve"><value>Nume Prenume</value></data>
+  <data name="stamp_picture_remove" xml:space="preserve"><value>Elimină imaginea personalizată</value></data>
+  <data name="stamp_previous_page" xml:space="preserve"><value>Pagina precedentă</value></data>
+  <data name="stamp_next_page" xml:space="preserve"><value>Pagina următoare</value></data>
+  <data name="store_choose_folder" xml:space="preserve"><value>Alege un dosar…</value></data>
+  <data name="store_folder_unavailable" xml:space="preserve"><value>Dosar indisponibil</value></data>
+  <data name="card_document_view" xml:space="preserve"><value>Vezi detaliile</value></data>
+  <data name="card_on_pc" xml:space="preserve"><value>Pe acest calculator</value></data>
+  <data name="card_phone_add_hint" xml:space="preserve"><value>Pe calculator se salvează doar certificatul de semnare. Fotografia și PIN-ul rămân pe telefon.</value></data>
+  <data name="card_phone_registered" xml:space="preserve"><value>Cardul este deja salvat pe acest calculator.</value></data>
+  <data name="card_reader_pin" xml:space="preserve"><value>Pentru a salva PIN-ul, folosește un cititor de carduri conectat la acest calculator.</value></data>
+  <data name="card_remove_all_pins_info" xml:space="preserve"><value>PIN-urile salvate se șterg de pe acest calculator. Cardurile și celelalte date salvate se păstrează.</value></data>
+  <data name="automation_mcp_enable" xml:space="preserve"><value>Activează MCP pe acest calculator</value></data>
+  <data name="card_remove_pin_info" xml:space="preserve"><value>La următoarea semnare vei introduce PIN-ul. Celelalte date salvate se păstrează.</value></data>
+  <data name="card_pin_save_hint" xml:space="preserve"><value>Windows păstrează PIN-ul acestui card pe calculator și îl eliberează cu Windows Hello. Cardul îl verifică doar la semnare. Îl poți șterge de aici.</value></data>
+  <data name="card_pin_save_failed" xml:space="preserve"><value>Nu s-a putut salva PIN-ul.</value></data>
+  <data name="identity_preview_explain" xml:space="preserve"><value>Salvează o copie protejată pe acest calculator, ca să o vezi fără card.</value></data>
+  <data name="identity_unlock_until_lock" xml:space="preserve"><value>Până la blocarea calculatorului</value></data>
+  <data name="identity_unlock_hint" xml:space="preserve"><value>Poți redeschide fotografia și datele aceluiași card fără o nouă confirmare până la expirarea intervalului sau blocarea calculatorului. PIN-ul de semnare rămâne protejat separat.</value></data>
+  <data name="identity_unlock_until_lock_hint" xml:space="preserve"><value>Poți redeschide fotografia și datele aceluiași card fără o nouă confirmare până când calculatorul se blochează sau intră în repaus. PIN-ul de semnare rămâne protejat separat.</value></data>
+  <data name="identity_unlock_every_time_hint" xml:space="preserve"><value>Folosește Windows Hello de fiecare dată când deschizi copia salvată. PIN-ul de semnare rămâne protejat separat.</value></data>
+  <data name="identity_unlock_unavailable" xml:space="preserve"><value>Configurează Windows Hello în Setările Windows pentru a deschide copia salvată.</value></data>
+  <data name="identity_unlock_reason" xml:space="preserve"><value>Deschide fotografia și datele salvate ale acestui card.</value></data>
+  <data name="identity_preview_ready" xml:space="preserve"><value>Fotografia și datele sunt salvate pe acest calculator</value></data>
+  <data name="identity_preview_source" xml:space="preserve"><value>Copie salvată</value></data>
+  <data name="identity_preview_error" xml:space="preserve"><value>Fotografia și datele nu au putut fi salvate.</value></data>
+  <data name="identity_introduction" xml:space="preserve"><value>Scanează verso-ul cardului sau completează cele trei câmpuri de mai jos. Nu ai nevoie de PIN.</value></data>
+  <data name="identity_forget_hint" xml:space="preserve"><value>Cardul și toate datele lui, inclusiv PIN-ul, fotografia și datele documentului, se șterg de pe acest calculator. Documentele semnate rămân.</value></data>
+  <data name="card_delete_details_info" xml:space="preserve"><value>Datele documentului și fotografia salvată vor fi șterse de pe acest calculator. Cardul și PIN-ul salvat rămân disponibile.</value></data>
+  <data name="phone_preview_get" xml:space="preserve"><value>Preia datele de pe telefon</value></data>
+  <data name="phone_preview_hint" xml:space="preserve"><value>Solicită fotografia și datele salvate pe telefon. Confirmă pe telefon pentru a le trimite pe acest calculator.</value></data>
+  <data name="phone_preview_wait" xml:space="preserve"><value>Confirmă pe telefon pentru a primi fotografia și datele cărții…</value></data>
+  <data name="phone_preview_source" xml:space="preserve"><value>De pe telefon</value></data>
+  <data name="phone_preview_declined" xml:space="preserve"><value>Transferul a fost anulat pe telefon.</value></data>
+  <data name="phone_preview_busy" xml:space="preserve"><value>Termină operațiunea de pe telefon, apoi încearcă din nou.</value></data>
+  <data name="phone_preview_missing" xml:space="preserve"><value>În eSemnBun pe telefon, deschide Setări și salvează fotografia și datele acestui card.</value></data>
+  <data name="phone_preview_mismatch" xml:space="preserve"><value>Datele nu corespund certificatului selectat. Alege cardul corespunzător pe telefon.</value></data>
+  <data name="phone_preview_failed" xml:space="preserve"><value>Datele nu au putut fi primite. Ține eSemnBun deschis pe telefon și încearcă din nou.</value></data>
+  <data name="demo_mcp_unavailable" xml:space="preserve"><value>Indisponibil în modul demonstrativ</value></data>
+  <data name="identity_camera" xml:space="preserve"><value>Folosește camera</value></data>
+  <data name="identity_choose_photo" xml:space="preserve"><value>Alege fotografia…</value></data>
+  <data name="identity_scanning" xml:space="preserve"><value>Se citește verso-ul cardului…</value></data>
+  <data name="identity_scan_failed" xml:space="preserve"><value>Cardul nu a putut fi citit. Include toate cele trei rânduri de pe verso sau introdu datele manual.</value></data>
+  <data name="identity_scan_unavailable" xml:space="preserve"><value>Recunoașterea textului nu este disponibilă. Introdu datele manual.</value></data>
 </root>

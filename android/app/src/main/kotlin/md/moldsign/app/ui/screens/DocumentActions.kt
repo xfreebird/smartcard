@@ -31,8 +31,8 @@ internal fun Context.openDocument(uri: Uri, name: String) {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
 
-internal fun Context.shareDocument(uri: Uri, name: String) {
-    val share = Intent(Intent.ACTION_SEND).setType(mimeOf(name))
+internal fun Context.shareDocument(uri: Uri, name: String, mime: String = mimeOf(name)) {
+    val share = Intent(Intent.ACTION_SEND).setType(mime)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     share.clipData = ClipData.newUri(contentResolver, name, uri)

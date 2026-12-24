@@ -13,6 +13,15 @@ class DemoServicesTest {
         reader.stop()
     }
 
+    @Test fun previewCannotSupplyTrustOrSignatureEvidence() {
+        val service = DemoSigningService()
+        val sample = Document("contract.pdf", DemoFixtures.samplePdf)
+        val foreign = Document("external.pdf", byteArrayOf(1, 2, 3))
+        assertTrue(service.verify(sample, emptyList()).isEmpty())
+        assertTrue(service.verify(foreign, listOf(sample)).isEmpty())
+        assertEquals(setOf("DEMO ONLY"), DemoFixtures.certificates.map { it.issuerCommonName }.toSet())
+    }
+
     @Test fun mockSigningIgnoresRealInputAndNeverRequestsPin() {
         val service = DemoSigningService()
         val privateInput = "private document content"

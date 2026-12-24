@@ -36,8 +36,9 @@ extension SigningService {
     /// Computer side: PAdES-T for `certificateDER`, with the card signature supplied by `remoteSignature`
     /// (a paired phone). No local card is involved, so this does not take the card lock.
     public func signPDF(_ pdf: Data, certificateDER: Data, appearance: PDFStampPlacement? = nil,
-                        progress: ((Step) -> Void)? = nil, remoteSignature: (Data) throws -> Data) throws -> Data {
-        let signed = try PAdESSigner().signPDF(pdf, certDER: certificateDER, appearance: appearance) { digestInfo in
+                        reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil,
+                        remoteSignature: (Data) throws -> Data) throws -> Data {
+        let signed = try PAdESSigner().signPDF(pdf, certDER: certificateDER, appearance: appearance, reason: reason) { digestInfo in
             progress?(.signing)
             let signature = try remoteSignature(digestInfo)
             progress?(.timestamping)

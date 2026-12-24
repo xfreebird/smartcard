@@ -47,7 +47,23 @@ public enum TrustServices {
 /// this reason. Apple platforms use `NWConnection` (works on iOS, activates cellular); Linux uses POSIX sockets.
 enum PlainHTTP {
     static func send(method: String, url: String, body: Data?, contentType: String?, timeout: TimeInterval) throws -> Data {
-        try parse(try sendReturningRaw(method: method, url: url, body: body, contentType: contentType, timeout: timeout), url: url)
+        let log = DiagnosticLog.shared
+        guard log.isEnabled else {
+            return try parse(try sendReturningRaw(method: method, url: url, body: body, contentType: contentType, timeout: timeout), url: url)
+        }
+        // The diagnostic log names the kind of service, never the address.
+        let service = url.contains("tsp.") ? "timestamp" : url.contains("ocsp") ? "ocsp" : url.hasSuffix(".crl") ? "crl" : "other"
+        let started = Date()
+        do {
+            let answer = try parse(try sendReturningRaw(method: method, url: url, body: body, contentType: contentType, timeout: timeout), url: url)
+            log.record("net.request", ["service": .code(service), "bytes": .int(answer.count),
+                                       "ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            return answer
+        } catch {
+            log.record("net.request", ["service": .code(service), "error": .code(DiagnosticLog.code(for: error)),
+                                       "ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
+            throw error
+        }
     }
 
     /// The raw HTTP response (status line + headers + body); tests use it against the local bridge.

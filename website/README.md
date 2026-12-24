@@ -3,12 +3,12 @@
 ## Developer handbook
 
 The public developer entry is `/docs/developers/overview/`, with a separate sidebar and navbar link.
-Its twelve English chapters cover architecture, card/reader bytes, formats/bridge, native design systems,
+Its English chapters cover architecture, card/reader bytes, formats/bridge, native design systems,
 builds, automated tests, release operations, website publishing, an agent reference and glossary.
 Edit `docs/developers/` directly. The English handbook falls back in other HTML locales; it is not a
 translated technical reference. Keep the English language notice in its overview and localized navigation.
 
-Regenerate the two accessible local SVG diagrams with
+Regenerate the accessible local SVG diagrams with
 `python3 website/scripts/generate-developer-diagrams.py` from the repository root. The explanatory
 text is also available to readers who cannot use the images. No external renderer is needed.
 
@@ -18,7 +18,7 @@ all locale indexes link to the English entry. Keep exports derived from the publ
 include internal protocol captures, vendor authentication material or private reports.
 
 Run the verification batch documented below before publication, then inspect the developer sidebar,
-both diagrams and the agent Markdown links at desktop/mobile widths. See the handbook's
+the diagrams and the agent Markdown links at desktop/mobile widths. See the handbook's
 `website.md` and `testing.md` for the complete workflow. Site builds/tests and deployment must be
 reported separately from static source checks.
 
@@ -57,7 +57,7 @@ English uses the root route; Romanian uses `/ro/` and Russian `/ru/`. All three 
 
 Landing-page UI strings use stable keys in `src/i18n/catalog.json`; Docusaurus navigation/theme translations and translated Markdown live in `i18n/ro` and `i18n/ru`.
 
-The signing illustration is continuously driven by normalized scroll progress (`scrollScene.mjs`), with overlapping animation ranges and no step-snap delays. The opening screen is 140vw, positioned low in the viewport, and continuously recedes to its device frame. The desktop screen reaches 75vw before shrinking to fit the connected hardware vertically. Both desktop and mobile animation begin during entrance, as soon as more than 10% of the enlarged screenshot is visible, and include that entrance distance in the shared scroll timeline. The final mobile screenshot targets 85% of viewport width (height-limited on short screens); the reader and ID overlap the lower phone area. Native light-mode reader-without-card captures appear before insertion; the mobile reader stays at one fixed position during connection and insertion, leaving room for the approaching ID. Card details fade in only after insertion. Card height is 98% of the white reader's measured insertion span (source y=44…977), preserving the app card image's aspect ratio. Run `node --test tests/*.test.mjs` for timeline and proportion checks.
+The signing illustration is continuously driven by normalized scroll progress (`scrollScene.mjs`), with overlapping animation ranges and no step-snap delays. The opening screen is 140vw, positioned low in the viewport, and continuously recedes to its device frame. The desktop screen reaches 75vw before shrinking to fit the connected hardware vertically. Both desktop and mobile animation begin during entrance, as soon as more than 10% of the enlarged screenshot is visible, and include that entrance distance in the shared scroll timeline. The final mobile screenshot targets 85% of viewport width (height-limited on short screens); the reader and ID overlap the lower phone area. Native reader-without-card captures in the selected theme appear before insertion; the mobile reader stays at one fixed position during connection and insertion, leaving room for the approaching ID. Card details fade in only after insertion. Card height is 98% of the white reader's measured insertion span (source y=44…977), preserving the app card image's aspect ratio. Run `node --test tests/*.test.mjs` for timeline and proportion checks.
 
 Mobile download widgets use unmodified official Apple App Store and localized Google Play badge assets. Apple source: https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg . Google source: https://play.google.com/intl/en_us/badges/ .
 
@@ -71,23 +71,26 @@ are covered by `tests/downloadNavigation.test.mjs`.
 
 ## Versioned platform documentation and screenshots
 
-The public documentation is split by delivery target under `docs/platforms/`. Each guide names the current marketing version and distinguishes the desktop, store, and CLI distributions where they differ. Do not state a feature as available in a store build unless that guide explicitly lists it.
+The public documentation is split by delivery target under `docs/platforms/`. Do not state a feature as available in a store build unless that guide explicitly lists it.
 
-Desktop and CLI guides have separate sidebar entries. Each desktop guide covers installation, reader setup, signing and output, verification, preferences, browser integration, updates, and platform-specific recovery. CLI guides include reader selection, formats, secure PIN input, verification, exit codes, and service setup. `PlatformScreenshots` renders one native image selected by Docusaurus `colorMode`; theme changes update it immediately. Documentation never displays light and dark captures side by side.
+The platform directory separates app and CLI guides. Desktop guides cover readers, phone pairing, saved cards, visible PDF stamps and local MCP connections. The reader-only CLI guides cover formats, secure PIN input, verification and exit codes. Use `GuideScreenshot` for localized, zoomable captures. Its numbered instructions remain visible outside the image.
 
 Capture native documentation artwork with the isolated Debug screenshot modes. The landing scene
-uses `static/img/landing/<platform>/{disconnected,reader,ready}-{light,dark}.png`. Keep one native
-canvas size per platform across all six states, and capture both appearances in the app. A connected
+uses `static/img/landing/<platform>/{disconnected,reader,ready}-{light,dark}.png`. For iPhone and
+Android also capture `nfc` and `card` in both appearances. Keep one native canvas size per platform. A connected
 reader without a card is the `reader` state. `static/img/docs/v0.2.0/` and the legacy root image paths
-remain compatibility mirrors of the same current set; the directory name is not the capture version.
+mirror the latest captures for older links. Use `ios` in the compatibility directory for `iphone`
+landing images. The files in `static/img/verify/` mirror the Mac verification guide in each language.
 
-For Apple captures use `MSIGN_SCREENSHOT_CAPTURE=1`, `MSIGN_QA_NO_HARDWARE=1` and isolated
-preferences. macOS must also use `MSIGN_DEMO_PREVIEW=0` with `--show-main-window` so the real main
-window is captured. Android launches require both a Debug demo scenario and `--ez store_capture true`;
-check readiness and dismiss first-run disclosures in the isolated emulator before capture. Windows
-and Linux use `MSIGN_SCREENSHOT_CAPTURE=1` with their Debug fixture inputs. These modes hide the
-**demo-data banner** while keeping hardware, signing and bridge I/O isolated. Inspect every result;
-a readiness marker alone does not prove that a dialog or banner is absent.
+Use fictional cards and sample documents. Isolate preferences, hardware, signing and browser
+connections from the user's session. Inspect each capture for the intended screen, language, theme
+and data. Wait for transient overlays and system prompts to clear.
+
+- Apple captures use `MSIGN_SCREENSHOT_CAPTURE=1`, `MSIGN_QA_NO_HARDWARE=1` and isolated
+  preferences. On Mac, `website/scripts/capture-macos-guide.py` sets the scene and launches the main window.
+- On Android, use a Debug scenario with `--ez store_capture true` and complete first-run setup
+  in the isolated emulator before capture.
+- Windows and Linux use `MSIGN_SCREENSHOT_CAPTURE=1` with their Debug fixtures.
 
 Set iOS simulator clocks with `xcrun simctl status_bar DEVICE override --time '09:41'` and Android
 System UI demo clock to `0941` with the 24-hour setting before capture. All visible status-bar clocks
@@ -103,13 +106,13 @@ rounded-corner background may remain. Windows guide crops are recorded in
 `static/img/screenshot-window-crops.json`; annotation coordinates in `docs/user-guide/content/`
 are transformed with the same crop, then regenerated with `scripts/docs/organize-user-guides.py`.
 
-`static/img/screenshot-refresh.json` records all 30 reviewed animation captures. Replace the matching
+`static/img/screenshot-refresh.json` records all 38 reviewed animation captures. Replace the matching
 legacy aliases and documentation overview pairs together, including `macos-story.json`. Bump
 `src/data/screenshotRevision.json` when replacing image bytes so returning browsers request the
 new artwork. Website CI verifies image hashes, dimensions and complete light/dark state coverage.
 See `docs/reports/website-screenshots-2026-11-15.md` for capture provenance and visual audit details.
 
-The story uses the live dynamic viewport (including browser-chrome changes), with no inherited mobile minimum height. Its compact progress capsule keeps the current localized label and four continuous segments visible. Site navigation hides during scrolling and the pinned story; keyboard focus can reveal it, and reduced-motion mode keeps static navigation.
+The story uses the live dynamic viewport (including browser-chrome changes), with no inherited mobile minimum height. Its compact progress capsule keeps the localized label visible across four desktop or five mobile stages. Site navigation hides during scrolling and the pinned story; keyboard focus can reveal it, and reduced-motion mode keeps static navigation.
 
 ## Debug platform preview
 
@@ -139,7 +142,7 @@ the `ENABLE_PAGES_DEPLOYMENT` repository variable.
 
 The localized `/downloads/` page groups release installers and store listings by platform, with setup guides and command-line documentation. The shared landing-page button opens this page; its adjacent control exposes the platform menu (hover, keyboard or touch). On phones the menu becomes a scrollable sheet with an explicit close action.
 
-`src/data/release.json` is a checked-in snapshot of the latest published GitHub release. Website CI regenerates it alongside the desktop update manifests, so installer names, URLs, versions and file sizes come from real release assets. To refresh it locally:
+`src/data/release.json` is a checked-in snapshot of the latest published GitHub release. Website CI regenerates it alongside the desktop update manifests, so installer names, URLs, versions, file sizes and SHA-256 digests come from real release assets. Every URL is the release file on GitHub (`https://github.com/xfreebird/smartcard/releases/download/v<version>/<name>`): the site carries no copy of an installer, and `npm run verify:downloads` checks that on the built pages. To refresh the snapshot locally:
 
 ```sh
 GH_HOST=github.com gh api repos/xfreebird/smartcard/releases/latest > /tmp/esemnbun-release.json
@@ -158,18 +161,21 @@ Home-page titles/descriptions, platform introductions and the MCP overview are l
 | MoldSign Windows | `/docs/platforms/windows/` |
 | MoldSign Mac / macOS | `/docs/platforms/macos/` |
 | MoldSign Linux | `/docs/platforms/linux/` |
+| iPhone and iPad | `/docs/platforms/ios/`, `/docs/platforms/ipad/` |
+| Android phone and tablet | `/docs/platforms/android/`, `/docs/platforms/android-tablet/` |
 | MCP MoldSign | `/docs/mcp-moldsign/` |
+| Connect a local MCP client | `/docs/integrations/mcp-agents/` |
 
-These are useful existing platform guides and a localized MCP introduction, not duplicate keyword pages. Homepage links and documentation navigation expose them directly. Platform overview titles, descriptions and introductory copy live in `docs/user-guide/content/overview-metadata.json`; run `python3 scripts/docs/organize-user-guides.py` from the repository root after editing that source. Do not hand-edit generated platform indexes.
+Homepage links and documentation navigation expose them directly. Platform overview titles, descriptions and introductory copy live in `docs/user-guide/content/overview-metadata.json`; run `python3 scripts/docs/organize-user-guides.py` from the repository root after editing that source. Do not hand-edit generated platform indexes.
 
 Docusaurus generates canonical URLs, language alternates and a sitemap for every locale. The build plugin generates `robots.txt` with sitemap links using the actual deployment configuration. Its wildcard allow rule permits search crawlers, including AI search retrieval crawlers. Allowing a crawler does not force indexing, recommendation or training. Keep any CDN/firewall rules consistent with this public access. On GitHub project Pages, `/smartcard/robots.txt` is not the host-root robots file; submit the sitemap URLs directly. On the production domain served at `/`, the generated robots file is at the correct root.
 
-The `search-discovery` build plugin also emits the following at `/`, `/ro/` and `/ru/`:
+The `search-discovery` plugin generates these files at `/`, `/ro/` and `/ru/`.
 
-- `llms.txt`: a compact index with Markdown and canonical HTML links.
-- `llms-full.txt`: combined text of the selected public guides.
-- `discovery.json`: a versioned, site-specific JSON document catalog; this is not a standardized MCP manifest or a remote MCP endpoint.
-- `markdown/<document-id>.md`: plain Markdown alternatives for the eight translated product references and twelve English developer chapters listed in `src/data/search-discovery.json`.
+- `llms.txt` indexes the Markdown and HTML links.
+- `llms-full.txt` combines the selected public guides.
+- `discovery.json` lists the guides, the desktop app's local Streamable HTTP address, its tools and the approval policy. The website hosts no MCP service.
+- `markdown/<document-id>.md` exports each translated product reference and English developer chapter listed in `src/data/search-discovery.json`.
 
 These representations come from the same documentation sources and Docusaurus metadata. Generation fails if a selected product translation is missing; the separate English developer list is exported only in English. All language indexes link to the English developer entry. Markdown links resolve to public URLs; platform exports include their task links. HTML advertises the index and JSON catalog, and selected references advertise their Markdown alternative. Do not maintain a second set of product claims in these files. They are conveniences for tools that use them; Google does not use `llms.txt` as a ranking signal.
 
@@ -179,9 +185,10 @@ The owner runs the verification batch from `website/` after dependencies are ins
 node --test tests/*.test.mjs
 npm run build
 npm run verify:seo
+npm run verify:downloads
 ```
 
-The existing Website CI also runs these commands. The SEO checker covers 18 localized entry pages: unique titles/descriptions, one main heading, exact canonical/hreflang targets, social images, app/site identity, homepage links and sitemap entries. It also checks the 24 localized product and 12 English developer Markdown exports and their text/JSON discovery links against the generated HTML.
+Website CI runs the same commands. The download check verifies GitHub Release links on the three localized Downloads pages and checks that the site carries no installer copies. The SEO check validates titles, descriptions, headings, canonical URLs, language alternates, social images, site identity, homepage links and sitemap entries. It compares the Markdown and discovery exports with the generated HTML and verifies the local MCP endpoint, tool names and desktop approval policy.
 
 After deployment, verify the live pages and discovery files return 200 over HTTPS. In the owner's verified Google Search Console and Bing Webmaster Tools properties, submit `https://esemnbun.md/sitemap.xml`, `https://esemnbun.md/ro/sitemap.xml`, and `https://esemnbun.md/ru/sitemap.xml`. Inspect the priority URLs and track query impressions, clicks and indexing for the intents above. Account verification, sitemap submission and measured rankings are separate from publishing source changes; do not report them as completed without evidence. Search engines and recommendation systems decide inclusion and ordering, so first position cannot be guaranteed.
 
@@ -189,9 +196,9 @@ References: [Google Search Essentials](https://developers.google.com/search/docs
 
 ## Download catalog
 
-`src/data/release.json` is the download page's single manifest. `platforms` defines card order, IDs/anchors, icons, localized names and short requirements, guide routes, optional store URL/badge paths and optional explanatory translation key. `assets` defines installer URLs, exact versions, formats, architectures, sizes and the owning platform ID. Assets without a platform (checksums/certificates) are not shown as installers. Adding or rearranging cards does not require editing the page component.
+`src/data/release.json` is the download page's single manifest. `platforms` defines card order, IDs/anchors, icons, localized names and short requirements, guide routes, optional store URL/badge paths and optional explanatory translation key. `assets` defines installer URLs on GitHub, exact versions, formats, architectures, sizes, SHA-256 digests and the owning platform ID. Assets without a platform (checksums/certificates) are not shown as installers. Adding or rearranging cards does not require editing the page component.
 
-`python3 scripts/generate-downloads.py <github-release-response.json>` refreshes release assets while retaining the platform configuration. Missing package/architecture combinations retain the previous working download and its actual version. Website CI already invokes this generator before building. Store URLs also feed the landing-page store widgets. Store versions are not assumed to match the standalone release; availability depends on review and region.
+`python3 scripts/generate-downloads.py <github-release-response.json>` refreshes release assets while retaining the platform configuration. Missing package/architecture combinations retain the previous working download and its actual version, once the release that holds it has confirmed the file. `src/data/package-release.json` (written by `scripts/packages/fetch-site-repositories.py`) holds the packaged CLI version and the Chocolatey package's release file. Website CI already invokes this generator before building. Store URLs also feed the landing-page store widgets. Store versions are not assumed to match the standalone release; availability depends on review and region.
 
 The download page uses official App Store, Google Play and Microsoft Store badges. Microsoft artwork source: https://get.microsoft.com/images/en-us%20dark.svg (usage: https://github.com/microsoft/app-store-badge). Tux is displayed in grayscale in both themes, preserving the artwork and attribution.
 

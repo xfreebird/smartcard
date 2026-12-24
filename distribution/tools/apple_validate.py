@@ -9,7 +9,10 @@ for lang in ['ro','en','ru']:
  for family,(w,h,n) in spec.items():
   files=sorted((root/lang/family).glob('*.png'));assert len(files)==n,(lang,family,len(files))
   for path in files:
-   im=Image.open(path);assert im.size==(w,h),(path,im.size);assert im.mode=='RGB',(path,im.mode);assert im.format=='PNG'
+   with Image.open(path) as im:
+    assert im.size==(w,h),(path,im.size)
+    assert im.mode=='RGB',(path,im.mode)
+    assert im.format=='PNG'
    items.append({'path':str(path.relative_to(root)),'locale':{'ro':'ro','en':'en-US','ru':'ru'}[lang],'family':family,'width':w,'height':h,'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
 if a.duo_directory:
  duo=pathlib.Path(a.duo_directory)
@@ -17,7 +20,8 @@ if a.duo_directory:
   for family,size in {'duo-compact':(1398,2034),'duo-expanded':(2853,2007)}.items():
    files=sorted((duo/lang/family).glob('*.png'));assert len(files)==5,(lang,family,len(files))
    for path in files:
-    im=Image.open(path);assert im.size==size and im.mode=='RGB',(path,im.size,im.mode)
-    items.append({'path':str(path.relative_to(duo)),'locale':{'ro':'ro','en':'en-US','ru':'ru'}[lang],'family':family,'width':im.width,'height':im.height,'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
+    with Image.open(path) as im:
+     assert im.size==size and im.mode=='RGB',(path,im.size,im.mode)
+    items.append({'path':str(path.relative_to(duo)),'locale':{'ro':'ro','en':'en-US','ru':'ru'}[lang],'family':family,'width':size[0],'height':size[1],'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
 (root/'submission-index.json').write_text(json.dumps({'guidelinesChecked':'2026-11-01','status':'prepared-not-uploaded','assets':items},indent=2)+'\n')
 print(f'PASS: {len(items)} opaque localized Apple screenshots, exact accepted sizes')

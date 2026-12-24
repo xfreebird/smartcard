@@ -15,6 +15,7 @@ final class CardItem {
     let root: Widget
     let button: Widget
     let disclosure: Widget
+    let identity = CardIdentityOverlay()
     var onMenu: ((_ x: Double?, _ y: Double?) -> Void)?
 
     private let area: Widget
@@ -48,6 +49,7 @@ final class CardItem {
         let overlay = gtk_overlay_new()!
         gtk_overlay_set_child(overlay.opaque, button)
         gtk_overlay_add_overlay(overlay.opaque, disclosure)
+        identity.attach(to: overlay, insideWallet: true)
         addClasses(overlay, ["wallet-item"])
 
         root = gtk_revealer_new()!
@@ -87,6 +89,7 @@ final class CardItem {
         gtk_widget_set_size_request(disclosure, diameter, diameter)
         gtk_widget_set_margin_start(disclosure, Self.margin.start + Int32((0.935 * W).rounded()) - diameter / 2)
         gtk_widget_set_margin_top(disclosure, Self.margin.top + Int32((0.50 * H).rounded()) - diameter / 2)
+        identity.resize(compact: on)
         face.showsReader = !on
         gtk_widget_queue_draw(area)
     }

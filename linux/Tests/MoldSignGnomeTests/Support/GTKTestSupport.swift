@@ -58,23 +58,31 @@ enum GTKTest {
 
     // MARK: - Main loop
 
+    // A model callback can queue a view update for the next iteration. Drain
+    // those short chains, but recheck predicates even if a source stays ready.
+    private static func dispatch(until deadline: gint64) {
+        for _ in 0..<8 {
+            if g_main_context_iteration(nil, 0) == 0 {
+                usleep(2_000)
+                return
+            }
+            if g_get_monotonic_time() >= deadline { return }
+        }
+    }
+
     /// Runs pending main-loop work (idle callbacks, timers, frames) for about `seconds`.
     static func pump(_ seconds: Double = 0.05) {
-        let deadline = Date().addingTimeInterval(seconds)
-        repeat {
-            while g_main_context_iteration(nil, 0) != 0 {}
-            usleep(2_000)
-        } while Date() < deadline
+        let deadline = g_get_monotonic_time() + gint64(seconds * 1_000_000)
+        repeat { dispatch(until: deadline) } while g_get_monotonic_time() < deadline
     }
 
     /// Iterates the main loop until `condition` holds (true) or the timeout expires (false).
     @discardableResult
     static func pump(until condition: () -> Bool, timeout: Double = 5) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = g_get_monotonic_time() + gint64(timeout * 1_000_000)
         while !condition() {
-            guard Date() < deadline else { return false }
-            while g_main_context_iteration(nil, 0) != 0 {}
-            usleep(2_000)
+            guard g_get_monotonic_time() < deadline else { return false }
+            dispatch(until: deadline)
         }
         return true
     }
@@ -189,10 +197,19 @@ enum GTKTest {
     }
 
     /// Closes every dialog and extra toplevel the test opened over `window`.
-    static func dismissDialogs(_ window: UnsafeMutablePointer<GtkWindow>) {
+    static func dismissDialogs(_ window: UnsafeMutablePointer<GtkWindow>,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = g_get_monotonic_time() + 5_000_000
         while let dialog = visibleDialog(window) {
+            guard g_get_monotonic_time() < deadline else {
+                return XCTFail("Timed out after 5 s dismissing \(typeName(dialog)) on \(typeName(window))",
+                               file: file, line: line)
+            }
             adw_dialog_force_close(dialog)
             pump()
+            // libadwaita 1.5 may ignore a close during the opening animation.
+            // Let that animation complete before attempting to close the same sheet again.
+            pump(until: { visibleDialog(window) != dialog }, timeout: 0.5)
         }
     }
 
@@ -235,9 +252,15 @@ enum GTKTest {
     /// Delivers an AdwAlertDialog response as if its button was pressed.
     static func respond(_ dialog: UnsafeMutablePointer<AdwDialog>?, _ response: String) {
         guard let dialog else { return XCTFail("No dialog to respond to") }
+        // A response handler can close its own window synchronously.
+        _ = g_object_ref(dialog.raw)
+        defer { g_object_unref(dialog.raw) }
+        // A visible dialog can already be reported by its host before the
+        // first frame. libadwaita 1.5 ignores close requests while opening.
+        pump(0.4)
         adw_alert_dialog_set_response_enabled(dialog.cast(), response, 1)
         emit(dialog, "response::\(response)", [string(response)])
-        adw_dialog_force_close(dialog)
+        if gtk_widget_get_root(dialog.widget) != nil { adw_dialog_force_close(dialog) }
         pump()
     }
 
@@ -379,6 +402,29 @@ enum GTKTest {
         guard let row else { return XCTFail("No switch row") }
         adw_switch_row_set_active(row.opaque, active ? 1 : 0)
         pump()
+    }
+
+    /// Chooses entry `index` of an AdwComboRow, as picking it in the row's list does.
+    static func select(_ row: Widget?, _ index: UInt32) {
+        guard let row else { return XCTFail("No combo row") }
+        adw_combo_row_set_selected(row.cast(), index)
+        pump()
+    }
+
+    static func selected(_ row: Widget?) -> UInt32? {
+        row.map { adw_combo_row_get_selected($0.cast()) }
+    }
+
+    /// The text in an entry or entry row.
+    static func text(_ editable: Widget?) -> String? {
+        editable.flatMap { gtk_editable_get_text($0.opaque) }.map { String(cString: $0) }
+    }
+
+    /// A label with exactly this text is there and shown.
+    static func showsLabel(_ root: Widget, _ text: String) -> Bool {
+        widgets(root, ofType: gtk_label_get_type()).contains { label in
+            gtk_widget_get_visible(label) != 0 && gtk_label_get_text(label.opaque).map { String(cString: $0) } == text
+        }
     }
 
     static func activateRow(_ row: Widget?) {

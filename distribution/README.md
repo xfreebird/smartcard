@@ -16,7 +16,8 @@ Remaining store prerequisites are explicit: verify the public support/privacy UR
 App Store record verification; Google release-track eligibility; Huawei Android package/listing/release configuration; Microsoft refreshed
 package upload/listings. Owner-provided legal declarations must be reviewed in each portal; no agreement or
 certification submission is performed by these scripts. Store assets must meet the target portal's current
-requirements at upload time. The same Android package and upload certificate are used for Play and Huawei;
-no Google Play Services dependency is needed by this app.
+requirements at upload time. The Play and Huawei variants share an Android application ID and upload certificate.
+The app bundles an OCR model. Validate the AppGallery package on a device without Google Play Services,
+including a local card scan, and review the SDKs in the final artifact before updating privacy declarations.
 
 The updated `docs/privacy-policy.txt` must be published at the real privacy URL before submission. Portal privacy forms must be reviewed before release.

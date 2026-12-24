@@ -7,14 +7,27 @@ extension AppModel.SigningSource {
     var symbol: String { self == .phone ? "iphone" : "creditcard" }
 }
 
+extension AppModel {
+    func phoneDetailsAction(for card: PhoneIdentityPreview.Card) -> CardDetailsAction? {
+        guard livePhoneCard == card else { return nil }
+        if phoneSigner.preview.document != nil { return .view }
+        if hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
+        return card.supportsImport ? .importPhone : nil
+    }
+}
+
 /// "Card reader / Phone" in the toolbar of the screens that show the card (Sign, Card) and in the popover's
 /// header: where the card is, chosen like a view mode. The content below it is then only the card.
 struct SigningSourcePicker: View {
     @Environment(AppModel.self) private var model
+    var onSelect: ((AppModel.SigningSource) -> Void)?
 
     var body: some View {
-        Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource },
-                                                                   set: { model.selectSigningSource($0) })) {
+        Picker(L10n.text(.phone_source_label), selection: Binding(get: { model.signingSource }, set: { source in
+            guard model.signingSource != source else { return }
+            model.selectSigningSource(source)
+            if model.signingSource == source { onSelect?(source) }
+        })) {
             ForEach(AppModel.SigningSource.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         .pickerStyle(.segmented)
@@ -73,11 +86,20 @@ struct SidebarCardStatus: View {
 /// The card area of the Sign screen when the card is with a phone: the card it signs with and one line
 /// that always says what to do next. No PIN field: the PIN is typed on the phone.
 struct PhoneSignerPanel: View {
+    enum Placement { case main, settings, addCard }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmsForget = false
+    private struct DetailsRequest: Identifiable {
+        let card: PhoneIdentityPreview.Card
+        let action: CardDetailsAction
+        var id: UUID { card.id }
+    }
+    @State private var detailsFor: DetailsRequest?
+    @Environment(\.controlActiveState) private var controlState
     private var phone: PhoneSignerComputer { model.phoneSigner }
     var cardWidth: CGFloat = 392
+    var placement: Placement = .main
     /// Set where a connection code has no room (the menu-bar popover): "Connect a phone…" goes there instead,
     /// and the panel only shows the card and its status.
     var connectElsewhere: (() -> Void)?
@@ -95,32 +117,54 @@ struct PhoneSignerPanel: View {
         .frame(maxWidth: cardWidth)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.connection)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phone.stage)
-        .sheet(isPresented: Binding(get: { connectElsewhere == nil && phone.pairing != nil },
-                                    set: { if !$0 { phone.endPairing() } })) {
+        .sheet(isPresented: Binding(get: { ownsPairing && phone.pairing != nil },
+                                    set: { if !$0 && ownsPairing && phone.pairing != nil { phone.endPairing() } })) {
             PhonePairingSheet().environment(model).appPreferences()
+        }
+        .sheet(item: $detailsFor) { request in
+            let slot = CardSlot(reader: phone.phone?.name ?? "", generation: 0, certificate: request.card.certificate)
+            IdentityDocumentSheet(card: slot, phoneCard: request.card, phoneAction: request.action)
+                .environment(model).appPreferences()
+        }
+        .onChange(of: automaticUnlock, initial: true) { _, candidate in
+            // Only a visible, idle main window may offer a local unlock. The
+            // popover, signing and reconnecting with a cached name never ask.
+            guard let candidate else { return }
+            Task { @MainActor in
+                guard automaticUnlock == candidate else { return }
+                try? await model.openPhoneDetails(candidate, from: .keychain)
+            }
         }
         .accessibilityIdentifier("signing.phone")
     }
 
     // MARK: Not connected yet
 
+    private var ownsPairing: Bool {
+        connectElsewhere == nil && phone.pairingInSettings == (placement != .main)
+    }
+
     private var introduction: some View {
+        let compact = placement == .addCard
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return VStack(spacing: Theme.Space.m) {
+        return VStack(spacing: compact ? Theme.Space.s : Theme.Space.m) {
             Image(systemName: "iphone.radiowaves.left.and.right")
-                .font(.system(size: 34)).foregroundStyle(Theme.brand).accessibilityHidden(true)
-            Text(L10n.text(.phone_intro_title)).font(.headline).multilineTextAlignment(.center)
-            Text(L10n.text(.phone_intro_body)).font(.callout).foregroundStyle(.secondary)
+                .font(.system(size: compact ? 26 : 32)).foregroundStyle(Theme.brand).accessibilityHidden(true)
+            Text(L10n.text(compact ? .card_phone_title : .phone_intro_title))
+                .font(.headline).multilineTextAlignment(.center)
+            Text(L10n.text(compact ? .card_phone_intro : .phone_intro_body))
+                .font(compact ? .caption : .callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button(L10n.text(.phone_connect_action)) {
-                if let connectElsewhere { connectElsewhere() } else { phone.beginPairing() }
+                if let connectElsewhere { connectElsewhere() } else { phone.beginPairing(inSettings: placement != .main) }
             }
                 .nativeButtonStyle(.prominent)
-                .controlSize(.large)
+                .disabled(!model.canChangeSigningMethod)
+                .controlSize(compact ? .regular : .large)
                 .padding(.top, Theme.Space.xs)
                 .accessibilityIdentifier("phone.connect")
         }
-        .padding(Theme.Space.xl)
+        .padding(compact ? Theme.Space.m : Theme.Space.xl)
         .frame(maxWidth: .infinity, minHeight: cardHeight)
         .background(Theme.brandSoft.opacity(0.55), in: shape)
         .overlay(shape.strokeBorder(Theme.brand.opacity(0.18)))
@@ -128,33 +172,66 @@ struct PhoneSignerPanel: View {
 
     // MARK: Connected phone
 
+    private var automaticUnlock: PhoneIdentityPreview.Card? {
+        guard placement == .main, connectElsewhere == nil, controlState == .key, detailsFor == nil,
+              model.signItems.isEmpty, phone.preview.shouldAutoUnlock,
+              let selected = model.livePhoneCard, model.canOpenPhoneDetails(selected),
+              model.hasStoredIdentityPreview(certID: selected.certificate.sha1Hex) else { return nil }
+        return selected
+    }
+
+    private func disclosure(_ card: PhoneIdentityPreview.Card?) -> CardDetailsAction? {
+        guard placement != .addCard, connectElsewhere == nil, let card else { return nil }
+        return model.phoneDetailsAction(for: card)
+    }
+
     @ViewBuilder private func card(_ device: PhoneSignerPeer) -> some View {
         if let hint {
-            EmptyCardFace(content: hint, showsAction: true, onAction: openBluetoothSettings)
+            EmptyCardFace(content: hint) {
+                PhoneBluetoothIssue(phone.connection)?.openSettings()
+            }
                 .frame(maxWidth: .infinity, minHeight: cardHeight)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
-            IDCardFace(card: .init(card: slot), busy: phone.stage == .signing)
+            let selected = model.livePhoneCard
+            let document = selected == nil || placement == .addCard ? nil : phone.preview.document
+            let action = disclosure(selected)
+            let content = IdentityCardContent(card: slot, documentExpiry: document?.expiryDate)
+            IDCardFace(card: content, busy: phone.stage == .signing,
+                       disclosureWidth: action == nil ? 0 : CardDetailsLabel.width(for: cardWidth),
+                       portrait: IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil)
                 .frame(width: cardWidth, height: cardHeight)
                 .opacity(phone.connection == .connected ? 1 : 0.5)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(IdentityCardContent(card: slot).accessibilityLabel)
+                .accessibilityLabel(content.accessibilityLabel)
+                .overlay(alignment: .bottomTrailing) {
+                    if let action, let selected {
+                        Button { detailsFor = DetailsRequest(card: selected, action: action) } label: {
+                            CardDetailsLabel(action: action, cardWidth: cardWidth)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!model.canOpenPhoneDetails(selected))
+                        .accessibilityLabel(L10n.text(action.title))
+                        .accessibilityHint(L10n.text(action.hint))
+                        .accessibilityIdentifier("phone.identity")
+                        .help(L10n.text(action.hint))
+                        .padding(.trailing, cardWidth * 0.045)
+                        .padding(.bottom, max(0, cardHeight * 0.132 - 17))
+                    }
+                }
         }
     }
 
     /// What replaces the card when there is nothing to show on it.
     private var hint: EmptyCardContent? {
         let name = phone.phone?.name ?? ""
+        if let issue = PhoneBluetoothIssue(phone.connection) {
+            return EmptyCardContent(title: L10n.text(issue.title), subtitle: L10n.text(issue.hint),
+                                    symbol: "antenna.radiowaves.left.and.right.slash", isError: false, isReading: false,
+                                    actionTitle: issue.settings == nil ? nil : L10n.text(.phone_open_settings))
+        }
         switch phone.connection {
-        case .bluetoothOff, .unsupported:
-            return EmptyCardContent(title: L10n.text(.phone_bluetooth_off), subtitle: L10n.text(.phone_bluetooth_off_hint),
-                                    symbol: "antenna.radiowaves.left.and.right.slash", isError: false, isReading: false,
-                                    actionTitle: nil)
-        case .bluetoothDenied:
-            return EmptyCardContent(title: L10n.text(.phone_bluetooth_denied), subtitle: L10n.text(.phone_bluetooth_denied_hint),
-                                    symbol: "antenna.radiowaves.left.and.right.slash", isError: false, isReading: false,
-                                    actionTitle: L10n.text(.phone_open_settings))
         case .connected where phone.certificate == nil:
             return EmptyCardContent(title: L10n.text(.phone_status_no_card), subtitle: L10n.text(.phone_status_no_card_hint),
                                     symbol: "creditcard", isError: false, isReading: false, actionTitle: nil)
@@ -186,7 +263,7 @@ struct PhoneSignerPanel: View {
             Spacer(minLength: Theme.Space.s)
             if connectElsewhere == nil {
                 Menu {
-                    Button(L10n.text(.phone_menu_another)) { phone.beginPairing() }
+                    Button(L10n.text(.phone_menu_another)) { phone.beginPairing(inSettings: placement != .main) }
                     Button(L10n.text(.phone_menu_forget, device.name), role: .destructive) { confirmsForget = true }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -215,15 +292,42 @@ struct PhoneSignerPanel: View {
         case .signing: return L10n.text(.phone_stage_signing)
         }
     }
+}
 
-    private func openBluetoothSettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") else { return }
+/// Bluetooth may be unavailable on the first pairing, before there is a saved phone.
+/// Share the explanation and destination with the previously paired phone's card.
+struct PhoneBluetoothIssue {
+    let title: L10n.Key
+    let hint: L10n.Key
+    let settings: URL?
+
+    init?(_ connection: PhoneSignerComputer.Connection) {
+        switch connection {
+        case .bluetoothOff:
+            title = .phone_bluetooth_off
+            hint = .phone_bluetooth_off_hint
+            settings = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")
+        case .bluetoothDenied:
+            title = .phone_bluetooth_denied
+            hint = .phone_bluetooth_denied_hint
+            settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
+        case .unsupported:
+            title = .phone_bluetooth_unsupported
+            hint = .phone_bluetooth_off_hint
+            settings = nil
+        case .off, .searching, .connected:
+            return nil
+        }
+    }
+
+    @MainActor func openSettings() {
+        guard let url = settings else { return }
         NSWorkspace.shared.open(url)
     }
 }
 
-/// Connecting a phone: a code for the phone's Camera, then the phone's name to confirm. Two decisions,
-/// one on each device, and nothing to type.
+/// Show the QR code only when the phone can reach this Mac. A change in System
+/// Settings updates the existing sheet without creating another pairing request.
 struct PhonePairingSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -232,7 +336,12 @@ struct PhonePairingSheet: View {
     var body: some View {
         VStack(spacing: Theme.Space.xl) {
             switch phone.pairing?.stage {
-            case .waiting?: scan
+            case .waiting?:
+                if let issue = PhoneBluetoothIssue(phone.connection) {
+                    PhonePairingUnavailable(issue: issue)
+                } else {
+                    scan
+                }
             case .code(let name, let code, let attemptsLeft)?: typeCode(name, code, attemptsLeft)
             case .connected(let name)?: connected(name)
             case .expired?: problem(.phone_pair_expired)
@@ -329,7 +438,7 @@ struct PhonePairingSheet: View {
             Button(L10n.text(.ui_cancel), role: .cancel) { phone.endPairing() }
                 .keyboardShortcut(.cancelAction)
             Spacer()
-            Button(L10n.text(.phone_pair_new_code)) { phone.beginPairing() }
+            Button(L10n.text(.phone_pair_new_code)) { phone.beginPairing(inSettings: phone.pairingInSettings) }
                 .nativeButtonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
         }
@@ -343,6 +452,43 @@ struct PhonePairingSheet: View {
             Text(L10n.text(text)).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct PhonePairingUnavailable: View {
+    @Environment(AppModel.self) private var model
+    let issue: PhoneBluetoothIssue
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) {
+            Image(systemName: "antenna.radiowaves.left.and.right.slash")
+                .font(.system(size: 40)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(L10n.text(issue.title)).font(.title2.bold())
+            Text(L10n.text(issue.hint)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("phone.pairing.bluetooth")
+        HStack {
+            Button(L10n.text(.ui_cancel), role: .cancel) { model.phoneSigner.endPairing() }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("phone.pairing.cancel")
+            Spacer()
+            if issue.settings != nil {
+                Button(L10n.text(.phone_open_settings)) { issue.openSettings() }
+                    .nativeButtonStyle(.prominent)
+                    .accessibilityIdentifier("phone.pairing.settings")
+            } else {
+                Button(L10n.text(.card_switch_reader)) {
+                    model.phoneSigner.endPairing()
+                    model.selectSigningSource(.reader)
+                }
+                .nativeButtonStyle(.prominent)
+                .accessibilityIdentifier("phone.pairing.reader")
+            }
+        }
+        .controlSize(.large)
     }
 }
 

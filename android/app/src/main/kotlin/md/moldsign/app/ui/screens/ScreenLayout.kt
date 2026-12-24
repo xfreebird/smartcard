@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -24,15 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import md.moldsign.app.ui.theme.Tokens
 
-/** A bounded reading width on large windows; destination content keeps native nonzero gutters. */
+/**
+ * A bounded reading width on large windows; destination content keeps native nonzero gutters. A screen that
+ * follows the page's scrolling (the Browser start page puts the keyboard away) passes its own [scrollState].
+ */
 @Composable
-internal fun ScreenColumn(padding: PaddingValues, fullWidth: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScreenColumn(padding: PaddingValues, fullWidth: Boolean = false, scrollState: ScrollState = rememberScrollState(),
+                          content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .then(if (fullWidth) Modifier else Modifier.widthIn(max = 680.dp))
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(vertical = Tokens.S3),
             verticalArrangement = Arrangement.spacedBy(Tokens.S4),
             horizontalAlignment = Alignment.CenterHorizontally,

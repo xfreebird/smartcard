@@ -127,6 +127,43 @@ public class PhoneSignerSessionTests
         }
     }
 
+    /// <summary>
+    /// An agent's request names no reason, and the call it makes keeps its form: nothing, a token or <c>default</c>
+    /// as the fifth argument. The form with a reason takes the token after it.
+    /// </summary>
+    [Fact]
+    public async Task An_agents_request_keeps_the_standard_reason_unless_one_is_named()
+    {
+        var rig = await ConnectAsync();
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var service = new SigningService(() => throw new InvalidOperationException("no local card is opened"), pki.Trust);
+        rig.Phone.OnMessage = async (message, phone) =>
+        {
+            if (message is not PhoneSignerMessage.Sign { Request: var request }) return;
+            await phone.SendAsync(new PhoneSignerMessage.Progress(request.Id, PhoneSignerStage.WaitingForCard));
+            await phone.SendAsync(new PhoneSignerMessage.Signature(request.Id, rig.Card.Sign(request.DigestInfo), rig.Card.Certificate));
+        };
+        var agent = new PhoneAgentRequest(service, rig.Session, rig.Card.Certificate);
+        var pdf = SigningCoreTests.MinimalPdf();
+        using var token = new CancellationTokenSource();
+        async Task<string> Signed(Func<byte[]> sign)
+        {
+            var signed = await Task.Run(sign);
+            Assert.True(SignatureValid(service, signed));
+            return TestPdf.Update(signed, pdf);
+        }
+        const string standard = "/Reason(MoldSign Signature) /Location(Moldova)";
+        Assert.Contains(standard, await Signed(() => agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { })));
+        Assert.Contains(standard, await Signed(() => agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { }, default)));
+        Assert.Contains(standard, await Signed(() => agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { }, token.Token)));
+        Assert.Contains(standard, await Signed(() => agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { }, withdraw: token.Token)));
+        Assert.Contains(standard, await Signed(() => agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { }, null, token.Token)));
+        Assert.Contains("/Reason(Verificat \\(juridic\\)) /Location(Moldova)", await Signed(() =>
+            agent.SignPdf(pdf, "contract.pdf", _ => { }, () => { }, PdfSignatureReason.Custom("Verificat (juridic)"), token.Token)));
+        Assert.Equal(6, pki.TimestampRequests);
+    }
+
     [Fact]
     public async Task An_agents_request_is_withdrawn_from_the_phone_only_before_its_owner_approved()
     {

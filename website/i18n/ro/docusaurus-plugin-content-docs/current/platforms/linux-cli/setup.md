@@ -16,28 +16,40 @@ Instalează, conectează cititorul și alege cardul.
 
 ## Instalează și descoperă funcțiile disponibile
 
-Deschide [Descărcări](/downloads/) și alege platforma. Arhivele CLI conțin instrumentele de terminal și MCP; aplicația desktop se instalează separat. Folosește instrucțiunile pentru gestionarul de pachete, versiunea curentă și amprenta cheii. Localizează comanda și verifică funcțiile înainte de automatizare.
+Alege pachetul CLI din [Descărcări](/downloads/). Exemplul folosește APT.
 
-Pe Ubuntu instalează `pcscd libccid`; pe Fedora `pcsc-lite pcsc-lite-ccid`. Activează `pcscd.socket`. Accesul PC/SC prin SSH poate diferi de sesiunea locală. Pachetul CLI nu instalează fereastra GNOME. Arhiva folosește glibc/OpenSSL/libcurl/PCSC, nu Alpine/musl.
+Adaugă mai întâi depozitul semnat. Pe Ubuntu instalează `pcscd` și `libccid`. Pe Fedora instalează `pcsc-lite` și `pcsc-lite-ccid` și folosește `dnf`. Activează `pcscd.socket`.
 
-Configurează depozitul APT semnat din Descărcări înainte de apt install. Pe Fedora folosește dnf.
-
-<GuideScreenshot src="/img/guide/linux-cli/ro/install.svg" alt="1. Instalează și descoperă funcțiile disponibile" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Instalează prin canalul platformei ales."}, {"x": 3, "y": 83.2, "text": "Verifică funcțiile înainte de operațiuni cu cardul."}]} />
+<GuideScreenshot src="/img/guide/linux-cli/ro/install.svg" alt="Verifică versiunea instalată" caption="Verifică versiunea instalată" steps={[{"text": "Verifică lista comenzilor disponibile.", "x": 5, "y": 71.3}]} />
 
 ```sh
 sudo apt install esemnbun-cli
 command -v esemnbun
+esemnbun version
 esemnbun capabilities --json
 ```
 
 ## Găsește cititorul și verifică certificatul
 
-Conectează cititorul USB și introdu cardul. Listează cititoarele și citește certificatul fără PIN. Cu mai multe carduri, folosește numele exact al cititorului și verifică titularul înainte de semnare. Acestea sunt exemple; ghidul nu a accesat un cititor.
+Introdu cardul și înlocuiește `Reader A` cu numele exact al cititorului. Verifică titularul, valabilitatea și amprenta SHA-256 înainte să semnezi. `cert` citește certificatul public de semnare fără PIN.
 
-<GuideScreenshot src="/img/guide/linux-cli/ro/reader.svg" alt="2. Găsește cititorul și verifică certificatul" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Listează cititoarele și prezența cardului."}, {"x": 3, "y": 53.5, "text": "Citește certificatul dorit; înlocuiește numele cititorului."}, {"x": 3, "y": 83.2, "text": "Calculează SHA-256 pentru certificatul exportat. Folosește cele 64 de cifre hexazecimale pentru semnarea nesupravegheată, nu SHA-1 afișat de cert."}]} />
+<GuideScreenshot src="/img/guide/linux-cli/ro/reader.svg" alt="Alege un cititor" caption="Alege un cititor" steps={[{"text": "Alege un nume nou pentru certificat.", "x": 5, "y": 65.1}]} />
 
 ```sh
 esemnbun readers
-esemnbun cert --reader "miniLector EVO" --out leaf.der
-sha256sum leaf.der
+esemnbun cert --reader "Reader A" --out leaf.der
 ```
+
+### Citește fotografia și datele de identitate
+
+Acest pas este opțional și separat de semnare. `card` cere numărul documentului, data nașterii și data expirării înscrise pe card. Scrie datele în formatul `ZZ LL AAAA`. Nu ai nevoie de PIN. Folosește un terminal privat, deoarece rezultatul conține date personale.
+
+```sh
+esemnbun card --reader "Reader A" --photo-out portrait.bin
+```
+
+Omite `--photo-out` dacă nu vrei să exporți fotografia. Fișierul trebuie să fie nou și păstrează imaginea originală JPEG sau JPEG 2000. Pentru `--mrz-stdin` trimite cele trei valori în ordinea de mai sus, câte una pe linie, printr-un canal de intrare privat.
+
+### Dacă cititorul nu răspunde
+
+Rulează `esemnbun probe` pentru un raport fără modificări pe card. `--experimental-tokens` activează detectarea familiilor cunoscute de tokenuri USB. Recunoașterea nu activează semnarea.

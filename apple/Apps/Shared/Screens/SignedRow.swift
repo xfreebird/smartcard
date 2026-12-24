@@ -6,6 +6,18 @@ import QuickLook
 
 struct SignedRow: View {
     let url: URL
+    #if os(macOS)
+    @State private var showingSignatures = false
+
+    private func macEntry(saveAs: (() -> Void)? = nil) -> some View {
+        MacDocumentEntry(url: url, saveAs: saveAs, showSignatures: { showingSignatures = true }) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+        .sheet(isPresented: $showingSignatures) {
+            SavedDocumentDetails(url: url).appPreferences()
+        }
+    }
+    #endif
     #if APP_STORE && os(macOS)
     @Environment(AppModel.self) private var model
     @State private var exporting = false
@@ -15,9 +27,7 @@ struct SignedRow: View {
     var body: some View {
         Group {
             #if APP_STORE && os(macOS)
-            MacDocumentEntry(url: url, saveAs: { exporting = true }) {
-                NSWorkspace.shared.activateFileViewerSelecting([url])
-            }
+            macEntry(saveAs: { exporting = true })
                 .contextMenu { Button(L10n.text(.ui_export)) { exporting = true } }
                 .fileExporter(isPresented: $exporting, document: SignedExport(url: url),
                               contentType: UTType(filenameExtension: url.pathExtension) ?? .data,
@@ -31,7 +41,7 @@ struct SignedRow: View {
                 Text(L10n.text(.store_copy_failed, error)).font(.caption).foregroundStyle(Theme.warning)
             }
             #elseif os(macOS)
-            MacDocumentEntry(url: url) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            macEntry()
             #else
             IOSDocumentEntry(url: url)
             #endif

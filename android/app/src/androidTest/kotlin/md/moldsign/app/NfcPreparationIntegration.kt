@@ -31,14 +31,26 @@ internal class NfcPreparationIntegration(private val runner: Instrumentation) {
                     if (ui.text(activity.getString(R.string.government_notice_continue)) != null)
                         ui.clickText(activity.getString(R.string.government_notice_continue))
                     ui.clickId("sign.method")
-                    ui.clickId("sign.nfc")
                     lateinit var vm: MainViewModel
-                    runner.runOnMainSync { vm = ViewModelProvider(activity)[MainViewModel::class.java] }
+                    runner.checkedOnMain { vm = ViewModelProvider(activity)[MainViewModel::class.java] }
+                    // DropdownMenu is a separate window and does not inherit the root's test tag IDs.
+                    val nfcLabel = activity.getString(R.string.guided_contactless)
+                    if (!vm.nfcAvailable) {
+                        ui.await("unavailable NFC choice") {
+                            val option = ui.text(nfcLabel)?.parent
+                            option != null && option.isClickable && !option.isEnabled
+                        }
+                        check(vm.signingMethod.value == MainViewModel.SigningMethod.Reader)
+                        check(app.container.nfc.phase.value == null)
+                        results += "$name: NFC unavailable, disabled choice and reader fallback passed; PIN step skipped"
+                        continue
+                    }
+                    ui.clickText(nfcLabel)
                     ui.await("NFC selection") { vm.signingMethod.value == MainViewModel.SigningMethod.NFC }
                     check(ui.id("sign.method")?.isEnabled == true)
                     val fixture = File(activity.cacheDir, "NFC-test-document.pdf")
                     fixture.writeBytes(md.moldsign.app.infrastructure.demo.DemoFixtures.samplePdf)
-                    runner.runOnMainSync { vm.addForSigning(listOf(android.net.Uri.fromFile(fixture))) }
+                    runner.checkedOnMain { vm.addForSigning(listOf(android.net.Uri.fromFile(fixture))) }
                     ui.await("document ready") { vm.signItems.value.size == 1 }
                     ui.clickId("sign.submit")
                     ui.await("PIN before NFC") { ui.id("pin.field") != null }
@@ -60,7 +72,7 @@ internal class NfcPreparationIntegration(private val runner: Instrumentation) {
                     ui.await("cancelled without NFC") { !vm.working.value && app.container.consentBroker.pending.value == null }
                     check(app.container.nfc.phase.value == null)
                     results += "$name: NFC choice, PIN-before-scan, keyboard actions and cancellation passed"
-                } finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+                } finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
             }
         } finally { runner.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE) }
         return results.joinToString("\n")

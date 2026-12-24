@@ -1,7 +1,7 @@
 ---
 title: "Change settings — Linux"
 sidebar_label: "Change settings"
-description: "Manage language, appearance, saved PINs, startup and updates."
+description: "Choose how to sign, customize your stamp and find diagnostics."
 pagination_prev: "platforms/linux/browser"
 pagination_next: "platforms/linux/approval"
 ---
@@ -12,33 +12,45 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Platform overview](../linux.md) · [Installation and reader setup](./setup.md)
 
-Manage language, appearance, saved PINs, startup and updates.
+Choose how to sign, customize your stamp and find diagnostics.
 
 ## Choose language and appearance
 
-Open Preferences from the application menu. Demo mode is at the top. Use Cards and readers to inspect cards and Saved PINs to manage the stored copies.
+Select a card in [**Preferences → Signing → Saved cards**](../linux/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
-Open the application menu → Preferences. Choose System, Light or Dark appearance and System, Romanian, English or Russian language. Changes apply to the interface. These captures use native translated controls.
+In **Preferences → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Return to the original window to sign with your own card.
 
-<GuideScreenshot src="/img/guide/linux/en/settings-current.png" alt="Open Preferences from the application menu. Demo mode is at the top. Use Cards and readers to inspect cards and Saved PINs to manage the stored copies." steps={[{"text": "Open Preferences from the application menu. Demo mode is at the top. Use Cards and readers to inspect cards and Saved PINs to manage the stored copies.", "x": 68, "y": 17}]} />
+<GuideScreenshot src="/img/guide/linux/en/settings-current.png" alt="Signing settings" caption="Signing settings" steps={[{"text": "Choose the signing method and open Saved cards.", "x": 24, "y": 47}]} />
+
+### Use a custom stamp
+
+Open the **Stamp** section of settings. Choose the coat of arms, no picture or a custom image. Select a PNG, JPEG or simple SVG and check the preview. Set the signing reason and choose whether the app name appears. Website requests use the standard reason.
+
+<GuideScreenshot src="/img/guide/linux/en/stamp-settings.png" alt="Stamp settings" caption="Stamp settings" steps={[{"text": "Use Picture to choose your artwork.", "x": 74, "y": 40}]} />
+
+### Check a reader
+
+In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+
+For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
 ## Manage saved PINs and website access
 
-Saved PINs use the desktop Secret Service/system keyring. When normal signing offers Remember PIN, save only intentionally and unlock the keyring if asked. If it is unavailable or locked, enter the PIN for that operation instead. Delete all PINs removes saved copies only; it does not change or unblock the physical card PIN. Enable Browser connection only for a website workflow you intend to use.
+Unlock the system keyring when asked. Save a PIN only on your own account. For website signing, check the browser connection in Preferences and keep the app running.
 
-<GuideScreenshot src="/img/guide/linux/en/saved-pins.png" alt="Open Saved PINs in Preferences to manage copies stored on this device." steps={[{"text": "Open Saved PINs in Preferences to manage copies stored on this device.", "x": 51, "y": 38}]} />
+<GuideScreenshot src="/img/guide/linux/en/settings.png" alt="Preferences" caption="Preferences" steps={[{"text": "Open the device report under Diagnostics.", "x": 16, "y": 46}]} />
 
 ## Keep the app available in the background
 
 Scroll lower in Preferences for background and startup options. Run in background keeps the browser connection available after closing the window. Start at sign-in launches background detection. Show the app on card insertion works while the app is already running in the background; it is not a separate always-on reader service.
 
-<GuideScreenshot src="/img/guide/linux/en/background.png" alt="Keep the app available in the background" steps={[{"text": "Choose background operation and startup if required.", "x": 68, "y": 75}, {"text": "Choose whether insertion should open the running app.", "x": 68, "y": 89}]} />
+<GuideScreenshot src="/img/guide/linux/en/background.png" alt="Keep the app available in the background" steps={[{"text": "Choose background operation and startup if required.", "x": 68, "y": 42}, {"text": "Choose whether insertion should open the running app.", "x": 68, "y": 61}]} />
 
 ## Find the version and update safely
 
 Open the application menu → About eSemnBun to find the installed version and website. Use the application’s Check for updates command when available, or your original package channel. Install a compatible replacement package; the update check does not silently replace your app. Include app/OS versions and the reader model in support requests, never your PIN.
 
-<GuideScreenshot src="/img/guide/linux/en/about.png" alt="Find the version and update safely" steps={[{"text": "Open About eSemnBun.", "x": 58, "y": 7}, {"text": "Read the version and website before requesting support.", "x": 50, "y": 27}]} />
+<GuideScreenshot src="/img/guide/linux/en/about.png" alt="Find the version and update safely" steps={[{"text": "Open About eSemnBun.", "x": 58, "y": 49}, {"text": "Read the version and website before requesting support.", "x": 50, "y": 56}]} />
 
 ## Open help and application commands
 

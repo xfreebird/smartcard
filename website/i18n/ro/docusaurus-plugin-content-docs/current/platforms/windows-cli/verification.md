@@ -1,29 +1,29 @@
 ---
-title: "Verifică prin MCP — Windows · Linie de comandă (CLI)"
-sidebar_label: "Verifică prin MCP"
-description: "Verifică un PDF sau XML și inspectează semnatarul și certificatul."
-pagination_prev: "platforms/windows-cli/setup"
+title: "Verifică o semnătură — Windows · Linie de comandă (CLI)"
+sidebar_label: "Verifică o semnătură"
+description: "Verifică offline o semnătură PDF sau XML și consultă codul de ieșire."
+pagination_prev: "platforms/windows-cli/signing"
 pagination_next: "platforms/windows-cli/mcp"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verifică prin MCP — Windows · Linie de comandă (CLI)
+# Verifică o semnătură — Windows · Linie de comandă (CLI)
 
 [Ghidurile platformei](../windows-cli.md) · [Instalare și conectarea cititorului](./setup.md)
 
-Verifică un PDF sau XML și inspectează semnatarul și certificatul.
+Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.
 
 ## Verifică și interpretează rezultatul
 
-Verificarea offline pe Windows este oferită de MCP verify_document, nu de comanda normală verify. Configurează o rădăcină explicită și intrarea `{rootId,relativePath}`; citește integritatea, semnătura și lanțul. Originalele lipsă necesită rădăcina detașată explicită. Nu se folosește cititor/PIN și nu se verifică revocarea curentă.
+Pentru o semnătură XML detașată, indică dosarul cu originalul nemodificat. Verificarea offline folosește certificatele disponibile și nu stabilește starea actuală de revocare.
 
-<GuideScreenshot src="/img/guide/windows-cli/ro/verification.svg" alt="ghid pentru linia de comandă" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 18.3, "text": "Pornește serverul MCP cu dosarul pe care l-ai ales."}, {"x": 3, "y": 41.2, "text": "În clientul MCP, alege instrumentul verify_document."}, {"x": 3, "y": 64.1, "text": "Furnizează această intrare și examinează integritatea, semnătura și lanțul. Este un exemplu, nu un rezultat capturat."}]} />
+<GuideScreenshot src="/img/guide/windows-cli/ro/verification.svg" alt="Verificare offline" caption="Verificare offline" steps={[{"text": "Citește starea verificării în rezultatul JSON.", "x": 5, "y": 71.3}]} />
 
 ```powershell
-esemnbun mcp --root "documents=C:\Users\me\Documents\Signing"
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-semnat.pdf"}}
-```
+Verifică `data.status` chiar dacă `ok` este adevărat. `valid` și `unconfirmed` întorc 0. În al doilea caz încrederea rămâne neconfirmată. `invalid`, `incomplete` și `no_recognized_signature` întorc 2. La `incomplete` verifică mai întâi originalele. Codul 1 indică o eroare de intrare sau execuție.

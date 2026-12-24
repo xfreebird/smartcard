@@ -7,7 +7,7 @@ import Glibc
 #endif
 
 /// Returns false for commands owned by the existing CLI dispatcher.
-func runFileProtectionCLI(_ arguments: [String], reader: String?, pin: () -> String) throws -> Bool {
+func runFileProtectionCLI(_ arguments: [String], reader: String?, mode: CLIOutput, pin: () -> String) throws -> Bool {
     guard let command = arguments.dropFirst().first,
           ["encrypt", "decrypt", "encryption-certs", "remove-file"].contains(command) else { return false }
     var args = Array(arguments.dropFirst(2))
@@ -84,12 +84,13 @@ func runFileProtectionCLI(_ arguments: [String], reader: String?, pin: () -> Str
         else {
             var secret = pin()
             defer { secret = "" }
+            guard !secret.isEmpty else { throw NoPINProvided() }
             result = try service.withCard(reader: reader) { try $0.decryptFile(input,identity: identity,pin: secret) }
         }
     } else {
         func secret(_ prompt: String) throws -> String {
             if stdin { return readLine(strippingNewline: true) ?? "" }
-            guard isatty(STDIN_FILENO) == 1, let bytes = getpass(prompt) else {
+            guard mode != .silent, isatty(STDIN_FILENO) == 1, let bytes = getpass(prompt) else {
                 throw CLIProtectionError.message("Use --password-stdin for non-interactive input. Passwords are never accepted as arguments.")
             }
             let value = String(cString: bytes)

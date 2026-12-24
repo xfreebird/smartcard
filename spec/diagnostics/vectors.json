@@ -1,0 +1,763 @@
+{
+  "allowed" : [
+    {
+      "allowed" : true,
+      "apdu" : "00A40000023F0000"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00A4000C023F00"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00A404000CA000000063504B43532D313500"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00A4040005A000000018"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00B0000080"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00B0038000"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00C0000010"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "00CA018600"
+    },
+    {
+      "allowed" : true,
+      "apdu" : "80CA9F7F00"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "002000030431323334",
+      "comment" : "VERIFY"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0020008000",
+      "comment" : "VERIFY without data (counter query)"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0C20000300"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "002C000000",
+      "comment" : "RESET RETRY COUNTER"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0024000000",
+      "comment" : "CHANGE REFERENCE DATA"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0084000008",
+      "comment" : "GET CHALLENGE"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0082000000"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0088000000",
+      "comment" : "INTERNAL AUTHENTICATE"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "0022C1A4098004FF40108C830104",
+      "comment" : "MSE"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "002A9E9A00",
+      "comment" : "PSO"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00D6000001FF",
+      "comment" : "UPDATE BINARY"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00DA018600",
+      "comment" : "PUT DATA"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00E4000000",
+      "comment" : "DELETE FILE"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00E0000000",
+      "comment" : "CREATE FILE"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00B000008000",
+      "comment" : "READ BINARY with a data field"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00CA01860101"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "80A40000023F0000"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A40100023F00",
+      "comment" : "SELECT child DF by other P1"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A40400"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A4040000"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A40000023F"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A4040011A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A000",
+      "comment" : "longer than any application name"
+    },
+    {
+      "allowed" : false,
+      "apdu" : ""
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "FFCA000000"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00B2010400",
+      "comment" : "READ RECORD"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A400000100"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A4000C03010203"
+    },
+    {
+      "allowed" : false,
+      "apdu" : "00A4040011AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "codes" : [
+    {
+      "code" : "card.sw.6985",
+      "text" : "card.sw.6985"
+    },
+    {
+      "code" : "A-b_c:d+e.9",
+      "text" : "A-b_c:d+e.9"
+    },
+    {
+      "code" : "invalid",
+      "text" : ""
+    },
+    {
+      "code" : "invalid",
+      "text" : "two words"
+    },
+    {
+      "code" : "invalid",
+      "text" : "/Users/ion/contract.pdf"
+    },
+    {
+      "code" : "invalid",
+      "text" : "ion@example.md"
+    },
+    {
+      "code" : "invalid",
+      "text" : "Șoldan"
+    },
+    {
+      "code" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "code" : "invalid",
+      "text" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "code" : "invalid",
+      "text" : "line\nbreak"
+    },
+    {
+      "code" : "invalid",
+      "text" : "quote\""
+    }
+  ],
+  "comment" : "spec/diagnostics.md. Every core (Swift, Kotlin, C#) reproduces these exactly. 'probes' describe a device as files (SELECT by identifier answers 'select'; READ BINARY serves 'content' in the parts asked for), exact answers per command ('answers') and a status for everything else ('otherwise'). Recorded from the Swift core with MSIGN_RECORD_VECTORS=1; all names in them are invented.",
+  "lines" : [
+    {
+      "event" : "card.exchange",
+      "fields" : [
+        [
+          "cla",
+          "int",
+          12
+        ],
+        [
+          "ins",
+          "int",
+          32
+        ],
+        [
+          "sw",
+          "hex",
+          "9000"
+        ],
+        [
+          "ms",
+          "int",
+          41
+        ]
+      ],
+      "line" : "\"e\":\"card.exchange\",\"cla\":12,\"ins\":32,\"sw\":\"9000\",\"ms\":41"
+    },
+    {
+      "event" : "card.pin",
+      "fields" : [
+        [
+          "result",
+          "code",
+          "wrong"
+        ],
+        [
+          "left",
+          "int",
+          2
+        ]
+      ],
+      "line" : "\"e\":\"card.pin\",\"result\":\"wrong\",\"left\":2"
+    },
+    {
+      "event" : "card.session",
+      "fields" : [
+        [
+          "reader",
+          "code",
+          "bit4id-miniLector-POCKET-EVO"
+        ],
+        [
+          "atr",
+          "hex",
+          "3BDF96008131FE4580738421E0574D44415F415350810F78"
+        ]
+      ],
+      "line" : "\"e\":\"card.session\",\"reader\":\"bit4id-miniLector-POCKET-EVO\",\"atr\":\"3BDF96008131FE4580738421E0574D44415F415350810F78\""
+    },
+    {
+      "event" : "pdf.sign",
+      "fields" : [
+        [
+          "bytes",
+          "int",
+          48213
+        ],
+        [
+          "xref",
+          "code",
+          "stream"
+        ],
+        [
+          "rebuilt",
+          "bool",
+          false
+        ],
+        [
+          "stamp",
+          "bool",
+          true
+        ]
+      ],
+      "line" : "\"e\":\"pdf.sign\",\"bytes\":48213,\"xref\":\"stream\",\"rebuilt\":false,\"stamp\":true"
+    },
+    {
+      "event" : "bad event",
+      "fields" : [
+        [
+          "key with space",
+          "code",
+          "Ion Exemplu"
+        ],
+        [
+          "n",
+          "int",
+          -7
+        ],
+        [
+          "long",
+          "hex",
+          "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"
+        ]
+      ],
+      "line" : "\"e\":\"invalid\",\"invalid\":\"invalid\",\"n\":-7,\"long\":\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\""
+    },
+    {
+      "event" : "log.empty",
+      "fields" : [
+
+      ],
+      "line" : "\"e\":\"log.empty\""
+    },
+    {
+      "event" : "card.session",
+      "fields" : [
+        [
+          "atr",
+          "hex",
+          "3BFF1800008131804380318065B0A1B2C3D412021082900055"
+        ]
+      ],
+      "line" : "\"e\":\"card.session\",\"atr\":\"3BFF0000008131004380318065B00000000012021082900000\""
+    }
+  ],
+  "masks" : [
+    {
+      "data" : "6F0E8002012C820101830250318A0105",
+      "mode" : "control",
+      "name" : "file description",
+      "text" : "6F[14]{80[2]=012C 82[1]=01 83[2]=5031 8A[1]=05}"
+    },
+    {
+      "data" : "6F1882013883025015840CA000000063504B43532D31358A0105",
+      "mode" : "control",
+      "name" : "directory with name",
+      "text" : "6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}"
+    },
+    {
+      "data" : "6F21840BA000000308000010000100A512500B496F6E204578656D706C755F2D02726F",
+      "mode" : "control",
+      "name" : "application label is text",
+      "text" : "6F[33]{84[11]=A000000308000010000100 A5[18]{50[11]* 5F2D[2]*}}"
+    },
+    {
+      "data" : "6F258511000102030405060708090A0B0C0D0E0F108610000102030405060708090A0B0C0D0E0F",
+      "mode" : "control",
+      "name" : "long value in a description",
+      "text" : "6F[37]{85[17]* 86[16]=000102030405060708090A0B0C0D0E0F}"
+    },
+    {
+      "data" : "0100010001000100010001000100010001000100",
+      "mode" : "control",
+      "name" : "not tlv description",
+      "text" : "01[0]= 01[0]= 01[0]= 01[0]= 01[0]= 01[0]= 01[0]= 01[0]= 01[0]= 01[0]="
+    },
+    {
+      "data" : "0123232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323",
+      "mode" : "control",
+      "name" : "long not tlv description",
+      "text" : "raw[80]=01232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323+"
+    },
+    {
+      "data" : "61254F0CA000000063504B43532D3135500F4578616D706C65205369676E696E6751043F005015",
+      "mode" : "content",
+      "name" : "application list",
+      "text" : "61[37]{4F[12]=A000000063504B43532D3135 50[15]* 51[4]=3F005015}"
+    },
+    {
+      "data" : "A006300404024401A40A300804063F0050154404A806300404024408FFFFFFFFFFFFFFFFFF",
+      "mode" : "content",
+      "name" : "object directory with filler",
+      "text" : "A0[6]{30[4]{04[2]=4401}} A4[10]{30[8]{04[6]=3F0050154404}} A8[6]{30[4]{04[2]=4408}} pad[9]"
+    },
+    {
+      "data" : "302F020100040A0102030405060708090A0C0D4578616D706C65204D616B6572800B496F6E204578656D706C7503020520",
+      "mode" : "content",
+      "name" : "token information",
+      "text" : "30[47]{02[1]=00 04[10]* 0C[13]* 80[11]* 03[2]=0520}"
+    },
+    {
+      "data" : "304B30140C0B496F6E204578656D706C750302078004010130210414A1B2C3D4E5F60718293A4B5C6D7E8F900112233403030620400101FF020101A110300E300804063F0050154B0102020800",
+      "mode" : "content",
+      "name" : "private key directory",
+      "text" : "30[75]{30[20]{0C[11]* 03[2]=0780 04[1]=01} 30[33]{04[20]* 03[3]=062040 01[1]=FF 02[1]=01} A1[16]{30[14]{30[8]{04[6]=3F0050154B01} 02[2]=0800}}}"
+    },
+    {
+      "data" : "3034300E0C08557365722050494E030206C03003040101A11D301B0302042C0A01010201040201088001010401FF300604043F005015",
+      "mode" : "content",
+      "name" : "pin attributes",
+      "text" : "30[52]{30[14]{0C[8]* 03[2]=06C0} 30[3]{04[1]=01} A1[29]{30[27]{03[2]=042C 0A[1]=01 02[1]=04 02[1]=08 80[1]=01 04[1]=FF 30[6]{04[4]=3F005015}}}}"
+    },
+    {
+      "data" : "000000000000000000000000",
+      "mode" : "content",
+      "name" : "zero filler only",
+      "text" : "pad[12]"
+    },
+    {
+      "data" : "FFFFFFFFFF",
+      "mode" : "content",
+      "name" : "ff filler only",
+      "text" : "pad[5]"
+    },
+    {
+      "data" : "496F6E204578656D706C752C20436869C899696EC48375",
+      "mode" : "content",
+      "name" : "plain text file",
+      "text" : "opaque[23]"
+    },
+    {
+      "data" : "302F020100040A0102030405060708090A0C0D4578616D706C65204D616B6572800B496F6E204578656D706C7503",
+      "mode" : "content",
+      "name" : "cut short",
+      "text" : "opaque[46]"
+    },
+    {
+      "data" : "308201330482012C000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020105",
+      "mode" : "content",
+      "name" : "length of two bytes",
+      "text" : "30[307]{04[300]* 02[1]=05}"
+    },
+    {
+      "data" : "3081CB0C81C87878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878",
+      "mode" : "content",
+      "name" : "length of one long byte",
+      "text" : "30[203]{0C[200]*}"
+    },
+    {
+      "data" : "30800201050000",
+      "mode" : "content",
+      "name" : "indefinite length",
+      "text" : "opaque[7]"
+    },
+    {
+      "data" : "DF810203010203",
+      "mode" : "control",
+      "name" : "three byte tag",
+      "text" : "DF8102[3]=010203"
+    },
+    {
+      "data" : "DF8181020101",
+      "mode" : "control",
+      "name" : "four byte tag",
+      "text" : "raw[6]=DF8181020101"
+    },
+    {
+      "data" : "3003020501",
+      "mode" : "content",
+      "name" : "constructed that is not tlv inside",
+      "text" : "30[3]*"
+    },
+    {
+      "data" : "30050201010000",
+      "mode" : "content",
+      "name" : "filler inside a value",
+      "text" : "30[5]*"
+    },
+    {
+      "data" : "301530133011300F300D300B3009300730053003020101",
+      "mode" : "content",
+      "name" : "nine levels",
+      "text" : "30[21]{30[19]{30[17]{30[15]{30[13]{30[11]{30[9]{30[7]{30[5]*}}}}}}}}"
+    },
+    {
+      "data" : "3000",
+      "mode" : "content",
+      "name" : "empty constructed",
+      "text" : "30[0]{}"
+    },
+    {
+      "data" : "",
+      "mode" : "content",
+      "name" : "empty",
+      "text" : ""
+    },
+    {
+      "data" : "A00D8002010281030102039F1F0101",
+      "mode" : "content",
+      "name" : "context values",
+      "text" : "A0[13]{80[2]=0102 81[3]* 9F1F[1]*}"
+    },
+    {
+      "data" : "6F2365215B074578656D706C755F2003494F4E5F2B04199001015A0512345678905F350101",
+      "mode" : "control",
+      "name" : "holder data in a description",
+      "text" : "6F[35]{65[33]{5B[7]* 5F20[3]* 5F2B[4]* 5A[5]* 5F35[1]*}}"
+    },
+    {
+      "data" : "6F2685054D617269618605416E6120428705416E613142C00404030500C109000000000000000000",
+      "mode" : "control",
+      "name" : "word in a kept tag",
+      "text" : "6F[38]{85[5]* 86[5]* 87[5]=416E613142 C0[4]=04030500 C1[9]*}"
+    },
+    {
+      "data" : "61144F0EE828BD080FD25047656E6572696351023F00",
+      "mode" : "content",
+      "name" : "application names that spell words",
+      "text" : "61[20]{4F[14]=E828BD080FD25047656E65726963 51[2]=3F00}"
+    },
+    {
+      "data" : "6F10840EE828BD080FD25047656E65726963",
+      "mode" : "control",
+      "name" : "directory name that spells a word",
+      "text" : "6F[16]{84[14]=E828BD080FD25047656E65726963}"
+    },
+    {
+      "data" : "301304054D617269610403496F6E04053F00501544",
+      "mode" : "content",
+      "name" : "short text in an octet string",
+      "text" : "30[19]{04[5]* 04[3]* 04[5]=3F00501544}"
+    },
+    {
+      "data" : "0001496F6E204578656D706C7500",
+      "mode" : "control",
+      "name" : "not tlv that spells a word",
+      "text" : "raw[14]*"
+    },
+    {
+      "data" : "DF3007342E332E352E44",
+      "mode" : "control",
+      "name" : "version text with digits",
+      "text" : "DF30[7]=342E332E352E44"
+    },
+    {
+      "data" : "4F110000000000000000000000000000000000",
+      "mode" : "content",
+      "name" : "long application name",
+      "text" : "4F[17]*"
+    }
+  ],
+  "paths" : [
+    {
+      "data" : "A006300404024401A40A300804063F0050154404A806300404024408FFFFFFFFFFFFFFFFFF",
+      "paths" : [
+        "4401",
+        "3F0050154404",
+        "4408"
+      ]
+    },
+    {
+      "data" : "302F020100040A0102030405060708090A0C0D4578616D706C65204D616B6572800B496F6E204578656D706C7503020520",
+      "paths" : [
+
+      ]
+    },
+    {
+      "data" : "FFFF",
+      "paths" : [
+
+      ]
+    },
+    {
+      "data" : "0102",
+      "paths" : [
+
+      ]
+    }
+  ],
+  "probes" : [
+    {
+      "answers" : {
+        "00A404000CA000000063504B43532D313500" : "6110",
+        "00A4040005A00000001800" : "6F1F840BA000000018800000000662A510500E4578616D706C65206170706C65749000",
+        "00C0000010" : "6F0E840CA000000063504B43532D31359000",
+        "00CA018600" : "000102030405060708099000",
+        "80CA9F7F00" : "6C2D",
+        "80CA9F7F2D" : "9F7F2A000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728299000"
+      },
+      "atr" : "3B9F958131FE9F006646530501001171DF00000000005A",
+      "files" : {
+        "2F00" : {
+          "content" : "61254F0CA000000063504B43532D3135500F4578616D706C65205369676E696E6751043F005015",
+          "select" : "6F0E8002002782010183022F008A01059000"
+        },
+        "3F00" : {
+          "content" : null,
+          "select" : "6F0A82013883023F008A01059000"
+        },
+        "4401" : {
+          "content" : "304B30140C0B496F6E204578656D706C750302078004010130210414A1B2C3D4E5F60718293A4B5C6D7E8F900112233403030620400101FF020101A110300E300804063F0050154B0102020800",
+          "select" : "6F0E8002004D820101830244018A01059000"
+        },
+        "4404" : {
+          "content" : "3022300D0C0B496F6E204578656D706C753003040145A10C300A300804063F0050154301304A0C485365636F6E64206365727469666963617465206F66207468652073616D652066696374696F6E616C20686F6C6465722C2070616464656420746F2070617373206F6E65207265616400000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "select" : "6F0E80020098820101830244048A01059000"
+        },
+        "4408" : {
+          "content" : "3034300E0C08557365722050494E030206C03003040101A11D301B0302042C0A01010201040201088001010401FF300604043F005015",
+          "select" : "6F0E80020036820101830244088A01059000"
+        },
+        "5015" : {
+          "content" : null,
+          "select" : "6F1882013883025015840CA000000063504B43532D31358A01059000"
+        },
+        "5031" : {
+          "content" : "A006300404024401A40A300804063F0050154404A806300404024408FFFFFFFFFFFFFFFFFF",
+          "select" : "6F0E80020025820101830250318A01059000"
+        },
+        "5032" : {
+          "content" : "302F020100040A0102030405060708090A0C0D4578616D706C65204D616B6572800B496F6E204578656D706C7503020520",
+          "select" : "6F0E80020031820101830250328A01059000"
+        }
+      },
+      "name" : "pkcs15 token",
+      "otherwise" : "6A82",
+      "powerCycle" : true,
+      "report" : "eSemnBun device probe 1\natr 3B9F958131FE9F006646530501001171DF00000000005A\nfamily epass2003\n# data objects\n> 00CA018600\n< 9000 [10]\n= raw[10]*\n> 80CA018600\n< 6A82 [0]\n> 00CA9F7F00\n< 6A82 [0]\n> 80CA9F7F00\n< 6C2D [0]\n> 80CA9F7F2D\n< 9000 [45]\n= raw[45]*\n> 00CA006600\n< 6A82 [0]\n> 00CADF3000\n< 6A82 [0]\n# files\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A40000022F0000\n< 9000 [16]\n= 6F[14]{80[2]=0027 82[1]=01 83[2]=2F00 8A[1]=05}\n> 00B0000080\n< 9000 [39]\n= 61[37]{4F[12]=A000000063504B43532D3135 50[15]* 51[4]=3F005015}\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A4000002501500\n< 9000 [26]\n= 6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}\n> 00A4000002503100\n< 9000 [16]\n= 6F[14]{80[2]=0025 82[1]=01 83[2]=5031 8A[1]=05}\n> 00B0000080\n< 9000 [37]\n= A0[6]{30[4]{04[2]=4401}} A4[10]{30[8]{04[6]=3F0050154404}} A8[6]{30[4]{04[2]=4408}} pad[9]\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A4000002501500\n< 9000 [26]\n= 6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}\n> 00A4000002503200\n< 9000 [16]\n= 6F[14]{80[2]=0031 82[1]=01 83[2]=5032 8A[1]=05}\n> 00B0000080\n< 9000 [49]\n= 30[47]{02[1]=00 04[10]* 0C[13]* 80[11]* 03[2]=0520}\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A4000002501500\n< 9000 [26]\n= 6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}\n> 00A4000002440100\n< 9000 [16]\n= 6F[14]{80[2]=004D 82[1]=01 83[2]=4401 8A[1]=05}\n> 00B0000080\n< 9000 [77]\n= 30[75]{30[20]{0C[11]* 03[2]=0780 04[1]=01} 30[33]{04[20]* 03[3]=062040 01[1]=FF 02[1]=01} A1[16]{30[14]{30[8]{04[6]=3F0050154B01} 02[2]=0800}}}\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A4000002501500\n< 9000 [26]\n= 6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}\n> 00A4000002440400\n< 9000 [16]\n= 6F[14]{80[2]=0098 82[1]=01 83[2]=4404 8A[1]=05}\n> 00B0000080\n< 9000 [128]\n> 00B0008080\n< 9000 [24]\n= 30[34]{30[13]{0C[11]*} 30[3]{04[1]=45} A1[12]{30[10]{30[8]{04[6]=3F0050154301}}}} 30[74]{0C[72]*} pad[40]\n> 00A40000023F0000\n< 9000 [12]\n= 6F[10]{82[1]=38 83[2]=3F00 8A[1]=05}\n> 00A4000002501500\n< 9000 [26]\n= 6F[24]{82[1]=38 83[2]=5015 84[12]=A000000063504B43532D3135 8A[1]=05}\n> 00A4000002440800\n< 9000 [16]\n= 6F[14]{80[2]=0036 82[1]=01 83[2]=4408 8A[1]=05}\n> 00B0000080\n< 9000 [54]\n= 30[52]{30[14]{0C[8]* 03[2]=06C0} 30[3]{04[1]=01} A1[29]{30[27]{03[2]=042C 0A[1]=01 02[1]=04 02[1]=08 80[1]=01 04[1]=FF 30[6]{04[4]=3F005015}}}}\n# applications\n> 00A404000CA000000063504B43532D313500\n< 6110 [0]\n> 00C0000010\n< 9000 [16]\n= 6F[14]{84[12]=A000000063504B43532D3135}\n> 00A404000BA00000030800001000010000\n< 6A82 [0]\n> 00A4040006D2760001240100\n< 6A82 [0]\n> 00A404000BA00000039742544659020100\n< 6A82 [0]\n> 00A404000BA00000001880000000066200\n< 6A82 [0]\n> 00A4040008A00000015100000000\n< 6A82 [0]\n> 00A4040010A000000077030C60000000FE0000050000\n< 6A82 [0]\n> 00A4040005A00000001800\n< 9000 [33]\n= 6F[31]{84[11]=A000000018800000000662 A5[16]{50[14]*}}\n> 00A4040005A00000039700\n< 6A82 [0]\n> 00A4040005A00000006300\n< 6A82 [0]\n> 00A4040005A00000015100\n< 6A82 [0]\n# summary\natr-match masked\ntoken-signing unsupported\napplications pkcs15:9000,piv:6A82,openpgp:6A82,gids:6A82,idprime:6A82,isd:6A82,iasecc:6A82,owner-gemalto:9000,owner-microsoft:6A82,owner-pkcs15:6A82,owner-globalplatform:6A82\nresult complete\n# end\ncommands 43\npower-cycle yes\n"
+    },
+    {
+      "answers" : {
+        "00A4000C023F00" : "9000",
+        "00A40000022F0000" : "6A82",
+        "00A40000023F0000" : "6A86",
+        "00A400000250150000" : "6982"
+      },
+      "atr" : "3BD5180081313A7D8073C8211030",
+      "files" : {
+
+      },
+      "name" : "device that wants the plain select",
+      "otherwise" : "6D00",
+      "powerCycle" : false,
+      "report" : "eSemnBun device probe 1\natr 3BD5180081313A7D8073C8211030\nfamily safenet-etoken-java\n# data objects\n> 00CA018600\n< 6D00 [0]\n> 80CA018600\n< 6D00 [0]\n> 00CA9F7F00\n< 6D00 [0]\n> 80CA9F7F00\n< 6D00 [0]\n> 00CA006600\n< 6D00 [0]\n> 00CADF3000\n< 6D00 [0]\n# files\n> 00A40000023F0000\n< 6A86 [0]\n> 00A4000C023F00\n< 9000 [0]\n> 00A40000022F0000\n< 6A82 [0]\n> 00A40000023F0000\n< 6A86 [0]\n> 00A4000C023F00\n< 9000 [0]\n> 00A4000002501500\n< 6D00 [0]\n> 00A4000C025015\n< 6D00 [0]\n# applications\n> 00A404000CA000000063504B43532D313500\n< 6D00 [0]\n> 00A404000BA00000030800001000010000\n< 6D00 [0]\n> 00A4040006D2760001240100\n< 6D00 [0]\n> 00A404000BA00000039742544659020100\n< 6D00 [0]\n> 00A404000BA00000001880000000066200\n< 6D00 [0]\n> 00A4040008A00000015100000000\n< 6D00 [0]\n> 00A4040010A000000077030C60000000FE0000050000\n< 6D00 [0]\n> 00A4040005A00000001800\n< 6D00 [0]\n> 00A4040005A00000039700\n< 6D00 [0]\n> 00A4040005A00000006300\n< 6D00 [0]\n> 00A4040005A00000015100\n< 6D00 [0]\n# summary\natr-match exact\ntoken-signing unsupported\napplications pkcs15:6D00,piv:6D00,openpgp:6D00,gids:6D00,idprime:6D00,isd:6D00,iasecc:6D00,owner-gemalto:6D00,owner-microsoft:6D00,owner-pkcs15:6D00,owner-globalplatform:6D00\nresult complete\n# end\ncommands 24\npower-cycle no\n"
+    },
+    {
+      "answers" : {
+        "00CA9F7F00" : ""
+      },
+      "atr" : "",
+      "files" : {
+
+      },
+      "name" : "device that stops answering",
+      "otherwise" : "6A82",
+      "powerCycle" : false,
+      "report" : "eSemnBun device probe 1\natr -\nfamily -\n# data objects\n> 00CA018600\n< 6A82 [0]\n> 80CA018600\n< 6A82 [0]\n> 00CA9F7F00\n! no answer\n# files\n# applications\n# summary\natr-match unavailable\ntoken-signing not-tested\napplications -\nresult no-answer\n# end\ncommands 3\npower-cycle no\n"
+    },
+    {
+      "answers" : {
+
+      },
+      "atr" : "3BFF9600008131FE4380318065B00000000012917882900069",
+      "files" : {
+
+      },
+      "name" : "device that refuses everything",
+      "otherwise" : "6982",
+      "powerCycle" : true,
+      "report" : "eSemnBun device probe 1\natr 3BFF9600008131FE4380318065B00000000012917882900069\nfamily idprime\n# data objects\n> 00CA018600\n< 6982 [0]\n> 80CA018600\n< 6982 [0]\n> 00CA9F7F00\n< 6982 [0]\n> 80CA9F7F00\n< 6982 [0]\n> 00CA006600\n< 6982 [0]\n> 00CADF3000\n< 6982 [0]\n# files\n> 00A40000023F0000\n< 6982 [0]\n> 00A4000C023F00\n< 6982 [0]\n# applications\n> 00A404000CA000000063504B43532D313500\n< 6982 [0]\n> 00A404000BA00000030800001000010000\n< 6982 [0]\n> 00A4040006D2760001240100\n< 6982 [0]\n> 00A404000BA00000039742544659020100\n< 6982 [0]\n> 00A404000BA00000001880000000066200\n< 6982 [0]\n> 00A4040008A00000015100000000\n< 6982 [0]\n> 00A4040010A000000077030C60000000FE0000050000\n< 6982 [0]\n> 00A4040005A00000001800\n< 6982 [0]\n> 00A4040005A00000039700\n< 6982 [0]\n> 00A4040005A00000006300\n< 6982 [0]\n> 00A4040005A00000015100\n< 6982 [0]\n# summary\natr-match exact\ntoken-signing unsupported\napplications pkcs15:6982,piv:6982,openpgp:6982,gids:6982,idprime:6982,isd:6982,iasecc:6982,owner-gemalto:6982,owner-microsoft:6982,owner-pkcs15:6982,owner-globalplatform:6982\nresult complete\n# end\ncommands 19\npower-cycle yes\n"
+    },
+    {
+      "answers" : {
+
+      },
+      "atr" : "3B00",
+      "files" : {
+
+      },
+      "name" : "endless continuation",
+      "otherwise" : "6110",
+      "powerCycle" : false,
+      "report" : "eSemnBun device probe 1\natr 3B00\nfamily -\n# data objects\n> 00CA018600\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 80CA018600\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00CA9F7F00\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 80CA9F7F00\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00CA006600\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00CADF3000\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n# files\n> 00A40000023F0000\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A4000C023F00\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n# applications\n> 00A404000CA000000063504B43532D313500\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A404000BA00000030800001000010000\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A4040006D2760001240100\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A404000BA00000039742544659020100\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A404000BA00000001880000000066200\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00A4040008A00000015100000000\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n> 00C0000010\n< 6110 [0]\n! limit\n# summary\natr-match unknown\ntoken-signing not-tested\napplications pkcs15:6110,piv:6110,openpgp:6110,gids:6110,idprime:6110\nresult limit\n# end\ncommands 120\npower-cycle no\n"
+    },
+    {
+      "answers" : {
+        "00CA9F7F00" : "8406A1B2C3D455669000",
+        "00CA006600" : "",
+        "80CA9F7F00" : "000102030405060708090A0B0C0D0E0F9000"
+      },
+      "atr" : "3BFF1800008131804380318065B0A1B2C3D412021082900055",
+      "files" : {
+
+      },
+      "name" : "IDPrime serial and untagged production data",
+      "otherwise" : "6A82",
+      "powerCycle" : false,
+      "report" : "eSemnBun device probe 1\natr 3BFF0000008131004380318065B00000000012021082900000\nfamily idprime\n# data objects\n> 00CA018600\n< 6A82 [0]\n> 80CA018600\n< 6A82 [0]\n> 00CA9F7F00\n< 9000 [8]\n= raw[8]*\n> 80CA9F7F00\n< 9000 [16]\n= raw[16]*\n> 00CA006600\n! no answer\n# files\n# applications\n# summary\natr-match masked\ntoken-signing unsupported\napplications -\nresult no-answer\n# end\ncommands 5\npower-cycle no\n"
+    }
+  ],
+  "readers" : [
+    {
+      "code" : "bit4id-miniLector-POCKET-EVO",
+      "name" : "bit4id miniLector POCKET EVO"
+    },
+    {
+      "code" : "ACS-ACR39U-ICC-Reader-00-00",
+      "name" : "ACS ACR39U ICC Reader 00 00"
+    },
+    {
+      "code" : "Gemalto-PC-Twin-Reader--redacted--00-00",
+      "name" : "Gemalto PC Twin Reader (A1B2C3D4) 00 00"
+    },
+    {
+      "code" : "Reader-redacted-slot-1",
+      "name" : "Reader 123456789012 slot 1"
+    },
+    {
+      "code" : "Reader-redacted",
+      "name" : "Reader S/N: Z9Q65XP1"
+    },
+    {
+      "code" : "Reader-redacted",
+      "name" : "Reader Serial: GFZ71392"
+    },
+    {
+      "code" : "unknown",
+      "name" : ""
+    },
+    {
+      "code" : "Cititor---tefan-",
+      "name" : "Cititor „Ștefan”"
+    },
+    {
+      "code" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "name" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  ],
+  "stamps" : [
+    {
+      "milliseconds" : 0,
+      "text" : "1970-01-01T00:00:00.000Z"
+    },
+    {
+      "milliseconds" : 1798055928337,
+      "text" : "2026-12-23T19:58:48.337Z"
+    },
+    {
+      "milliseconds" : 951782399999,
+      "text" : "2000-02-28T23:59:59.999Z"
+    },
+    {
+      "milliseconds" : 951782400000,
+      "text" : "2000-02-29T00:00:00.000Z"
+    },
+    {
+      "milliseconds" : 4102444800000,
+      "text" : "2100-01-01T00:00:00.000Z"
+    },
+    {
+      "milliseconds" : 1709251199001,
+      "text" : "2024-02-29T23:59:59.001Z"
+    }
+  ]
+}

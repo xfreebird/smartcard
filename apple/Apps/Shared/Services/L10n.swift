@@ -74,6 +74,43 @@ enum L10n {
         case disclosure_expanded
         case disclosure_collapsed
         case card_saved_identities_title
+        case card_saved_empty
+        case card_on_mac
+        case card_add
+        case card_sources_hint
+        case card_phone_title
+        case card_phone_intro
+        case card_phone_add_hint
+        case card_phone_registered
+        case card_phone_match
+        case card_phone_no_import
+        case card_phone_failed
+        case card_reader_pin
+        case card_switch_reader
+        case card_reader_wait_insert
+        case card_preview
+        case card_add_details
+        case card_actions
+        case card_delete_details
+        case card_scan_remembered
+        case card_keep_unlocked
+        case card_reference
+        case card_saved_no_photo
+        case card_photo_no_pin
+        case card_pin_and_photo
+        case card_registered
+        case card_photo_details
+        case card_pin_saved
+        case card_pin_not_saved
+        case card_signed_stay
+        case card_signed_stay_mobile
+        case card_insert_same
+        case card_link
+        case card_link_failed
+        case card_link_done
+        case card_read_method
+        case card_unlinked_copy_hint
+        case card_remove_all_pins_info
         case card_without_pin
         case card_forget
         case card_forget_hint
@@ -197,8 +234,11 @@ enum L10n {
         case ui_pdf_format
         case ui_addresses
         case demo_settings_title
+        case demo_card_source
+        case demo_verify_description
         case demo_settings_description
-        case demo_banner
+        case demo_browser_title
+        case demo_browser_description
         case demo_output_notice
         case demo_simulation_complete
         case demo_switch_unavailable
@@ -291,6 +331,9 @@ enum L10n {
         case stamp_queue
         case stamp_browser
         case stamp_batch_hint
+        case stamp_same_place
+        case stamp_own_place_hint
+        case stamp_same_place_source
         case stamp_add
         case stamp_edit
         case stamp_options
@@ -324,6 +367,7 @@ enum L10n {
         case batch_automatic
         case batch_remove
         case saved_title
+        case document_signatures
         case saved_signed
         case saved_history
         case saved_empty
@@ -337,6 +381,8 @@ enum L10n {
         case saved_unavailable_hint
         case saved_xml_hint
         case startup_allow
+        case startup_show_main_window
+        case startup_show_main_window_detail
         case shortcut_open_documents
         case shortcut_open_documents_description
         case shortcut_verification_result
@@ -399,13 +445,69 @@ enum L10n {
         case discovery_enable
         case discovery_explanation
         case automation_title
-        case automation_enable
-        case automation_hint
-        case automation_approve_title
         case automation_approve
         case automation_reject
-        case automation_approve_details
         case automation_approve_phone
+        case automation_mcp_manage
+        case automation_mcp_title
+        case automation_mcp_demo
+        case automation_mcp_starting
+        case automation_mcp_running
+        case automation_mcp_off
+        case automation_mcp_unavailable
+        case automation_mcp_enable
+        case automation_mcp_retry
+        case automation_mcp_scope
+        case automation_mcp_folder
+        case automation_mcp_folder_hint
+        case automation_mcp_batch_title
+        case automation_mcp_batch_review
+        case automation_mcp_batch_approve
+        case automation_mcp_batch_document
+        case automation_mcp_batch_next
+        case automation_mcp_batch_previous
+        case automation_mcp_forget
+        case automation_mcp_folder_error
+        case automation_mcp_forget_question
+        case automation_mcp_replace_question
+        case automation_mcp_forget_action
+        case automation_mcp_replace_action
+        case automation_mcp_folder_warning
+        case automation_mcp_clients
+        case automation_mcp_add_hint
+        case automation_mcp_add
+        case automation_mcp_limit
+        case automation_mcp_revoke
+        case automation_mcp_revoke_client
+        case automation_mcp_revoke_question
+        case automation_mcp_revoke_action
+        case automation_mcp_add_title
+        case automation_mcp_name
+        case automation_mcp_format
+        case automation_mcp_other
+        case automation_mcp_manual_setup
+        case automation_mcp_header_copied
+        case automation_mcp_manual_paste
+        case automation_mcp_name_hint
+        case automation_mcp_invalid_name
+        case automation_mcp_destination
+        case automation_mcp_secret
+        case automation_mcp_create_copy
+        case automation_mcp_copied
+        case automation_mcp_paste_hint
+        case automation_mcp_create_error
+        case automation_mcp_from
+        case automation_mcp_review
+        case automation_mcp_sign_as
+        case automation_mcp_hashes
+        case automation_mcp_file_hash
+        case automation_mcp_cert_hash
+        case automation_mcp_review_title
+        case automation_mcp_pages
+        case automation_mcp_zoom_in
+        case automation_mcp_zoom_out
+        case automation_mcp_fit
+        case automation_mcp_no_signer
         case discovery_search
         case about_legal_title
         case about_terms
@@ -499,6 +601,8 @@ enum L10n {
         case nfc_card_step_complete
         case nfc_cancelled
         case nfc_hold_to_sign
+        case nfc_batch_document
+        case nfc_batch_keep_holding
         case nfc_card_changed
         case nfc_pin_for_card
         case nfc_use_another_card
@@ -541,6 +645,16 @@ enum L10n {
         case guided_next_reader
         case guided_method_caption
         case guided_reader_swipe
+        case signing_default_method
+        case signing_shared_hint
+        case signing_default_card
+        case signing_default_badge
+        case signing_make_default
+        case signing_default_failed
+        case settings_stamp
+        case stamp_picture_remove
+        case stamp_sample
+        case stamp_sample_signer
         case settings_signing
         case settings_card_reader
         case browser_nfc_read
@@ -576,6 +690,7 @@ enum L10n {
         case nfc_choose_card
         case browser_favorites
         case browser_page_actions
+        case browser_hide_keyboard
         case browser_address_prompt
         case phone_source_label
         case phone_source_reader
@@ -588,6 +703,8 @@ enum L10n {
         case phone_status_connected
         case phone_status_no_card
         case phone_status_no_card_hint
+        case phone_bluetooth_unsupported
+        case phone_bluetooth_advertising_failed
         case phone_bluetooth_off
         case phone_bluetooth_off_hint
         case phone_bluetooth_denied
@@ -665,6 +782,227 @@ enum L10n {
         case bridge_name_copy_line
         case bridge_name_check_again
         case bridge_name_how_to_fix
+        case stamp_chosen
+        case stamp_chosen_pages
+        case stamp_pages_field
+        case stamp_pages_hint
+        case stamp_pages_invalid
+        case file_stamp_pages
+        case stamp_reason
+        case reason_standard
+        case reason_approved
+        case reason_endorsed
+        case reason_custom
+        case reason_custom_field
+        case reason_setting
+        case reason_setting_detail
+        case stamp_picture
+        case stamp_picture_arms
+        case stamp_picture_none
+        case stamp_picture_file
+        case stamp_picture_choose
+        case stamp_picture_invalid
+        case stamp_app_line
+        case error_pdf_encrypted
+        case error_pdf_encrypted_recovery
+        case error_pdf_damaged
+        case error_pdf_damaged_recovery
+        case error_stamp_picture
+        case error_stamp_picture_recovery
+        case error_sign_failed
+        case diag_title
+        case diag_log
+        case diag_log_detail
+        case diag_log_failed
+        case diag_share
+        case diag_save
+        case diag_delete
+        case diag_empty
+        case diag_probe
+        case diag_probe_title
+        case diag_probe_detail
+        case diag_probe_run
+        case diag_probe_none
+        case diag_probe_share
+        case diag_probe_save
+        case diag_copy
+        case card_document_start
+        case card_document_saved
+        case card_read_details
+        case card_unlock_read
+        case card_short_read
+        case card_short_unlock
+        case card_short_view
+        case card_view_photo_hint
+        case card_document_view
+        case card_signing_pin
+        case card_signing_pin_empty
+        case card_signing_pin_saved
+        case card_remove_pin_question
+        case card_remove_pin_info
+        case card_forget_question
+        case card_pin_save
+        case card_pin_confirm
+        case mobile_identity_close
+        case mobile_save_card
+        case mobile_signed_card_hint
+        case mobile_signed_card_add
+        case mobile_pin_set
+        case mobile_pin_save_hint
+        case mobile_certificate_missing
+        case mobile_registration_failed
+        case card_pin_save_hint
+        case card_pin_format
+        case card_pin_mismatch
+        case card_pin_save_failed
+        case card_pin_remove
+        case identity_scan_again
+        case identity_preview_save
+        case identity_preview_offer
+        case identity_preview_explain
+        case identity_preview_heading
+        case identity_unlock_duration
+        case identity_unlock_every_time
+        case identity_unlock_minutes
+        case identity_unlock_until_lock
+        case identity_unlock_hint
+        case identity_unlock_until_lock_hint
+        case identity_unlock_every_time_hint
+        case identity_lock_now
+        case identity_preview_ready
+        case identity_preview_locked
+        case identity_preview_unlock
+        case identity_preview_open
+        case identity_preview_progress
+        case identity_read_chip
+        case identity_preview_source
+        case identity_preview_viewing
+        case identity_preview_delete
+        case identity_preview_error
+        case identity_preview_failed
+        case identity_preview_clear
+        case identity_preview_retention
+        case identity_access_unlock
+        case identity_access_intro
+        case identity_access_delete_failed
+        case identity_access_invalid
+        case identity_forget_hint
+        case mobile_entry_scan
+        case mobile_entry_intro
+        case mobile_entry_photo_privacy
+        case mobile_entry_review
+        case mobile_entry_front
+        case mobile_entry_change
+        case mobile_entry_nfc
+        case mobile_entry_reader
+        case mobile_entry_scanning
+        case mobile_entry_mismatch
+        case mobile_entry_camera_denied
+        case mobile_entry_next
+        case mobile_entry_no_pin
+        case identity_nfc_hold
+        case identity_nfc_reading
+        case identity_nfc_certificate
+        case identity_nfc_done
+        case identity_nfc_lost
+        case identity_nfc_unavailable
+        case identity_nfc_mismatch
+        case mobile_identity_how
+        case mobile_identity_near
+        case mobile_identity_usb
+        case mobile_identity_no_reader
+        case mobile_identity_wait
+        case mobile_identity_busy
+        case mobile_identity_cards
+        case mobile_identity_saved
+        case mobile_identity_read_new
+        case mobile_identity_card
+        case computer_preview_title
+        case computer_preview_body
+        case computer_preview_share
+        case computer_preview_unlock
+        case phone_preview_get
+        case phone_preview_short
+        case phone_preview_hint
+        case phone_preview_wait
+        case phone_preview_privacy
+        case phone_preview_source
+        case phone_preview_offer
+        case phone_preview_declined
+        case phone_preview_busy
+        case phone_preview_missing
+        case phone_preview_mismatch
+        case phone_preview_failed
+        case mobile_identity_unlock
+        case mobile_identity_unlock_hint
+        case mobile_identity_keychain
+        case mobile_identity_delete
+        case mobile_identity_saving
+        case mobile_identity_cleared
+        case mobile_identity_list
+        case mobile_identity_reader
+        case identity_title
+        case identity_details
+        case identity_introduction
+        case identity_back
+        case identity_choose
+        case identity_manual
+        case identity_private
+        case identity_front
+        case identity_review
+        case identity_example
+        case identity_number
+        case identity_birth
+        case identity_expiry
+        case identity_date_hint
+        case identity_read
+        case identity_reading
+        case identity_scanning
+        case identity_scan_failed
+        case identity_mismatch
+        case identity_invalid
+        case identity_failed
+        case identity_auth_failed
+        case identity_unavailable
+        case identity_reader_busy
+        case identity_missing_data
+        case identity_integrity
+        case identity_clear
+        case identity_copy_value
+        case identity_copied
+        case identity_copy_error
+        case identity_export
+        case identity_export_title
+        case identity_export_files
+        case identity_export_photos
+        case identity_export_photos_denied
+        case identity_photo_filename
+        case identity_exported
+        case identity_export_error
+        case identity_photo_unavailable
+        case card_delete_details_info
+        case identity_export_privacy
+        case identity_chip
+        case identity_name
+        case identity_personal
+        case identity_nationality
+        case identity_state
+        case identity_sex
+        case identity_place
+        case identity_address
+        case identity_certificate
+        case identity_number_hint
+        case identity_birth_hint
+        case identity_expiry_hint
+        case identity_camera
+        case identity_capture
+        case identity_position
+        case identity_camera_denied
+        case identity_camera_failed
+        case identity_camera_settings
+        case identity_camera_select
+        case identity_reinsert
+        case identity_camera_intro
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

@@ -88,8 +88,9 @@ jobs:
       - name: Test (Apple frameworks)
         working-directory: swift/MoldSignKit
         run: swift test
-      - name: MCP stdio process contract
-        run: python3 scripts/test-mcp-process.py swift/MoldSignKit/.build/debug/esemnbun-mcp
+      - name: Verify the Mac package exposes only the standard CLI
+        working-directory: swift/MoldSignKit
+        run: test "$(swift package show-executables)" = esemnbun
       - name: "Test (Linux code paths: OpenSSL + POSIX)"
         run: scripts/test-portable-macos.sh
 
@@ -140,10 +141,11 @@ jobs:
       max-parallel: 1
       matrix:
         family: [iPhone, iPad]
+    # IOS_UI_TESTS=false pauses just the iPhone and iPad UI journeys. Builds and unit tests stay required.
     # The Xcode 27 pool can service one Apple job at a time. Avoid expiring queued acquisitions.
     needs: [changes, apple-apps]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ios == 'true' }}
-    name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && ', mock UI' || ' (UI journeys paused)' }}
+    name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false' && ', mock UI' || ' (UI journeys paused)' }}
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -161,13 +163,13 @@ jobs:
         timeout-minutes: 20
         run: bash apple/scripts/run-ios-unit-tests.sh "${{ matrix.family }}" "$RUNNER_TEMP/ios-unit"
       - name: Prepare the UI test harness and fixtures
-        if: vars.APPLE_UI_TESTS == 'true'
+        if: vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'
         timeout-minutes: 5
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           bash scripts/ci/prepare-ios-ui-resources.sh "$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/eSemnBun.app" "$RUNNER_TEMP/ios-ui-build"
       - name: Native iOS mock UI journeys
-        if: vars.APPLE_UI_TESTS == 'true'
+        if: vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'
         # Cold simulator startup is included, and one rerun on an erased simulator after XCTest loses the app;
         # the outer job cap also includes compilation.
         timeout-minutes: 60
@@ -209,15 +211,19 @@ jobs:
         run: echo "::add-matcher::$GITHUB_WORKSPACE/.github/problem-matchers/test-failures.json"
       - name: System libraries + packaging tools
         run: |
-          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev \
-            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev \
+          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev zlib1g-dev \
+            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev \
             dpkg-dev debhelper rpm binutils desktop-file-utils appstream \
             python3-pyatspi gir1.2-atspi-2.0 dbus-x11 xvfb xauth xdotool
       - name: Core + CLI tests
         working-directory: swift/MoldSignKit
         run: swift test
-      - name: MCP stdio process contract
-        run: python3 scripts/test-mcp-process.py swift/MoldSignKit/.build/debug/esemnbun-mcp
+      - name: Check the reader CLI and offline verification
+        working-directory: swift/MoldSignKit
+        run: |
+          test "$(swift package show-executables)" = esemnbun
+          swift build --product esemnbun
+          python3 ../../scripts/test-cli-json.py .build/debug/esemnbun
       - name: GNOME app (debug, includes the MSIGN_DEMO_CARDS demo mode)
         working-directory: linux
         run: swift build --force-resolved-versions
@@ -227,7 +233,7 @@ jobs:
           MSIGN_REQUIRE_DISPLAY: '1'
         run: |
           python3 scripts/ci/check-linux-design-system.py
-          xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions
+          timeout --verbose --kill-after=20s 12m stdbuf -oL -eL xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions
       - name: Native GTK mock UI journeys
         env:
           GDK_BACKEND: x11
@@ -311,10 +317,15 @@ jobs:
           scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease :app:bundleRelease :app:lintRelease
           python3 scripts/ci/android_build_policy.py --aab android/app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/android-release-optimization.json"
           cat "$RUNNER_TEMP/android-release-optimization.json"
-      # The edition for Huawei has no in-app browser. It builds into its own directory, beside the outputs above.
+      # Both editions include browser sign-in. Validate the separately built Huawei APK beside the standard packages.
       - name: Validate the AppGallery edition (no signing or publishing)
         run: |
-          scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process -PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' :app:assembleRelease
+          scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
+            -PappGallery=true :app:testDebugUnitTest \
+            --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' \
+            --tests 'md.moldsign.app.ui.DesktopLoginUiTest' \
+            --tests 'md.moldsign.app.infrastructure.DesktopLoginPolicyTest' \
+            :app:assembleRelease
           python3 scripts/android_edition.py --expect standard android/app/build/outputs/apk/release/app-release-unsigned.apk
           python3 scripts/android_edition.py --expect standard android/app/build/outputs/bundle/release/app-release.aab
           python3 scripts/android_edition.py --expect appgallery android/app/build/appgallery/outputs/apk/release/app-release-unsigned.apk
@@ -390,7 +401,8 @@ jobs:
             windows/**/*.csproj
             windows/Directory.Build.props
             windows/global.json
-      - working-directory: windows
+      - name: Windows portable tests
+        working-directory: windows
         run: dotnet test MoldSign.Portable.slnf
       - name: Build mock-capable Windows app
         run: dotnet build windows/src/MoldSign.App -c Debug -p:Platform=x64

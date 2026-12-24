@@ -41,6 +41,27 @@ final class ReaderMonitor: ReaderMonitoring {
     private var cardObservations: [String: NSKeyValueObservation] = [:]
     private var generations: [String: Int] = [:]
 
+    #if os(macOS)
+    private var reset = ReaderResetWindow()
+
+    /// Called only from the serialized, off-main PC/SC connection and reset calls.
+    /// CryptoTokenKit invalidates its card object even for a host-initiated reset.
+    func withExpectedReset<T>(reader: String, _ operation: () throws -> T) rethrows -> T {
+        queue.sync {
+            if states[reader] == .validCard { reset.begin(reader) }
+        }
+        defer {
+            queue.sync {
+                if reset.end(reader) {
+                    states[reader] = .probing
+                    emit()
+                }
+            }
+        }
+        return try operation()
+    }
+    #endif
+
     func start() {
         guard let manager = TKSmartCardSlotManager.default else {
             publish(Snapshot(available: false))
@@ -60,23 +81,38 @@ final class ReaderMonitor: ReaderMonitoring {
     private func sync(names: [String], manager: TKSmartCardSlotManager) {
         self.names = names
         for gone in slots.keys where !names.contains(gone) {
+            #if os(macOS)
+            reset.end(gone)
+            #endif
             slots[gone] = nil; slotObservations[gone] = nil; states[gone] = nil
             cards[gone] = nil; cardObservations[gone] = nil
         }
         for name in names where slots[name] == nil {
             guard let slot = manager.slotNamed(name) else { continue }
             slots[name] = slot
-            slotObservations[name] = slot.observe(\.state, options: [.initial, .new]) { [weak self] slot, _ in
-                self?.queue.async { self?.slotChanged(name, slot) }
+            slotObservations[name] = slot.observe(\.state, options: [.initial, .new]) { [weak self] slot, change in
+                let state = change.newValue ?? slot.state
+                self?.queue.async { self?.slotChanged(name, slot, state) }
             }
         }
         emit()
     }
 
-    private func slotChanged(_ name: String, _ slot: TKSmartCardSlot) {
-        states[name] = slot.state
-        if slot.state == .validCard {
-            trackCard(in: name, slot)
+    private func slotChanged(_ name: String, _ slot: TKSmartCardSlot, _ state: TKSmartCardSlot.State) {
+        guard slots[name] === slot else { return }
+        var sameInsertion = false
+        #if os(macOS)
+        if state == .probing, reset.observeProbe(name) {
+            cards[name] = nil
+            cardObservations[name] = nil
+            return
+        }
+        if state == .validCard { sameInsertion = reset.restored(name) }
+        else { reset.end(name) }
+        #endif
+        states[name] = state
+        if state == .validCard {
+            trackCard(in: name, slot, sameInsertion: sameInsertion)
         } else {
             cards[name] = nil
             cardObservations[name] = nil
@@ -85,15 +121,16 @@ final class ReaderMonitor: ReaderMonitoring {
     }
 
     /// A new physical card in `name`, unless the one we hold is still valid (same card, no change).
-    private func trackCard(in name: String, _ slot: TKSmartCardSlot) {
+    private func trackCard(in name: String, _ slot: TKSmartCardSlot, sameInsertion: Bool = false) {
         if let card = cards[name], card.isValid { return }
-        generations[name, default: 0] += 1
+        if !sameInsertion { generations[name, default: 0] += 1 }
         guard let card = slot.makeSmartCard() else { return }
         cards[name] = card
         cardObservations[name] = card.observe(\.isValid, options: [.new]) { [weak self] card, _ in
             guard !card.isValid else { return }
             self?.queue.async {
-                guard let self else { return }
+                // A removal from the previous insertion can arrive after its replacement.
+                guard let self, self.cards[name] === card else { return }
                 self.cards[name] = nil
                 self.cardObservations[name] = nil
                 // removed and (maybe) already replaced: a still-valid slot means a new card

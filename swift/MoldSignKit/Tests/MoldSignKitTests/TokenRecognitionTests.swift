@@ -34,6 +34,18 @@ final class TokenRecognitionTests: XCTestCase {
         XCTAssertNil(TokenRecognizer.family(atr: nil))
     }
 
+    func testDiagnosticLogMasksOnlyIDPrimeVariableBytes() {
+        let serial = "3BFF1800008131804380318065B0A1B2C3D412021082900055"
+        let masked = "3BFF0000008131004380318065B00000000012021082900000"
+        let exact = "3BFF9600008131FE4380318065B00000000012917882900069"
+        let ePass = "3B9F958131FE9F006646530501001171DF00000000005A"
+        let other = "3B00"
+        for (input, expected) in [(serial, masked), (exact, exact), (ePass, ePass), (other, other)] {
+            let line = DiagnosticLog.line(event: "card.session", fields: [("atr", .hex(Data(hex: input)))])
+            XCTAssertEqual(line, "\"e\":\"card.session\",\"atr\":\"\(expected)\"")
+        }
+    }
+
     func testRecognizedTokenGetsNoAPDUWhenEnabled() throws {
         let token = RecordingTransport(atr: Data(hex: "3B9F958131FE9F006646530500000071DF000000000000"))
         let service = SigningService()
@@ -41,6 +53,7 @@ final class TokenRecognitionTests: XCTestCase {
         service.experimentalTokens = true
         XCTAssertThrowsError(try service.readCertificate(reader: "token")) { error in
             XCTAssertEqual(error as? UnsupportedTokenError, UnsupportedTokenError(family: .ePass2003))
+            XCTAssertEqual(DiagnosticLog.code(for: error), "card.unsupported-token")
         }
         XCTAssertEqual(token.sent, [], "a recognized token must not receive IAS/ECC commands")
         XCTAssertTrue(token.disconnected)

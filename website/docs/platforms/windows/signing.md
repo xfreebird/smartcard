@@ -2,7 +2,7 @@
 title: "Sign documents — Windows"
 sidebar_label: "Sign documents"
 description: "Add files, choose the format and stamp, approve and save the output."
-pagination_prev: "platforms/windows/setup"
+pagination_prev: "platforms/windows/saved-cards"
 pagination_next: "platforms/windows/verification"
 ---
 
@@ -27,23 +27,29 @@ Batch authorization applies to the approved document list and selected card. If 
 
 ### Prepare the signing batch
 
-<GuideScreenshot src="/img/guide/windows/en/queue.png" alt="Prepare the signing batch" steps={[{"x": 90.59, "y": 68.575, "text": "Choose files or drop them into the dashed area."}, {"x": 33.764, "y": 50.393, "text": "Check the file format; use Stamp off to add an optional PDF stamp."}, {"x": 88.561, "y": 95.847, "text": "Check the selected card and choose Sign for the listed batch."}]} />
+<GuideScreenshot src="/img/guide/windows/en/queue.png" alt="Prepare the signing batch" steps={[{"x": 90.59, "y": 71, "text": "Choose files or drop them into the dashed area."}, {"x": 33.764, "y": 54, "text": "Check the file format; use Stamp off to add an optional PDF stamp."}, {"x": 88.561, "y": 96, "text": "Check the selected card and choose Sign for the listed batch."}]} />
 
 ### Position a visible PDF stamp
 
-<GuideScreenshot src="/img/guide/windows/en/stamp.png" alt="Position a visible PDF stamp" steps={[{"x": 18.542, "y": 85.746, "text": "Drag the stamp to move it and a corner to resize it. Its text follows the application language."}, {"x": 69.28, "y": 34.231, "text": "Choose the selected page or all pages; optionally reuse the placement for all queued PDFs."}, {"x": 93.635, "y": 95.847, "text": "Choose Apply to save the placement before signing."}]} />
+<GuideScreenshot src="/img/guide/windows/en/stamp.png" alt="Position a visible PDF stamp" steps={[{"x": 18.542, "y": 85, "text": "Drag the stamp to move it and a corner to resize it. Its text follows the application language."}, {"x": 69.28, "y": 34, "text": "Choose the selected page or all pages; optionally reuse the placement for all queued PDFs."}, {"x": 93.635, "y": 96, "text": "Choose Apply to save the placement before signing."}]} />
 
 ### Review signing authorization
 
-<GuideScreenshot src="/img/guide/windows/en/pin.png" alt="Review signing authorization" steps={[{"x": 50, "y": 42.693, "text": "Check the selected identity and the complete document list."}, {"x": 50, "y": 64.165, "text": "Enter the physical card’s signing PIN only after checking the request. Never guess or retry automatically."}]} />
+<GuideScreenshot src="/img/guide/windows/en/pin.png" alt="Review signing authorization" steps={[{"x": 50, "y": 41, "text": "Check the selected identity and the complete document list."}, {"x": 50, "y": 64, "text": "Enter the physical card’s signing PIN only after checking the request. Never guess or retry automatically."}]} />
 
 ### Locate completed outputs
 
-<GuideScreenshot src="/img/guide/windows/en/success.png" alt="Locate completed outputs" steps={[{"text": "Open the file directly from its row.", "x": 80, "y": 22}, {"text": "Use the folder button to show the saved file in its folder.", "x": 90, "y": 22}]} />
+<GuideScreenshot src="/img/guide/windows/en/success.png" alt="Locate completed outputs" steps={[{"text": "Open the file directly from its row.", "x": 80, "y": 21}, {"text": "Use the folder button to show the saved file in its folder.", "x": 90, "y": 21}]} />
+
+### Different page sizes
+
+Choose one page, all pages or a page range. On a PDF with both portrait and landscape pages, check each selected page in the preview. Drag the stamp away from text and resize it from a corner. The artwork keeps its proportions. [Choose a custom image](../windows/preferences.md) in settings. A visible stamp alone cannot prove who signed.
+
+To move the stamp on just one of several pages, turn off **Same place on every page**. Open that page and adjust its stamp. Leave the switch on to move all the stamps together.
 
 ## Sign with the card on your phone
 
-Use this when the computer has no card reader. A phone you connected holds the card and returns the signature over Bluetooth. Documents stay on the computer. The PIN is typed on the phone only: the computer never asks for it, shows it or stores it. This journey is not illustrated yet. It applies to versions that show the **Card reader / Phone** choice on the Sign screen.
+Use a paired phone to read your card when you have no reader on the computer. The phone returns the signature over Bluetooth. Documents stay on the computer. Enter the signing PIN only on the phone.
 
 You need Bluetooth on both devices and eSemnBun on a phone that can sign with your card: an iPhone, or an Android phone with NFC or a USB reader.
 

@@ -286,6 +286,51 @@ class RealModeWorkflowsUiTest : AppUiTest() {
         }
     }
 
+    @Test fun deviceReportIsReadShownCopiedAndShared() {
+        launch(capture = false).use {
+            navigate("settings")
+            clickTag("settings.deviceReport")
+            awaitTag("deviceReport.read")
+            assertTrue(shows(string(R.string.diag_probe_title)))
+            assertTrue(shows(string(R.string.diag_probe_detail)))
+            assertFalse("nothing is read before the person asks", showsTag("deviceReport.text"))
+            assertTrue(signing.probedReaders.isEmpty())
+
+            // No device answers: one sentence, no report.
+            clickTag("deviceReport.read")
+            until("the missing device is said") { showsTag("deviceReport.failed") }
+            assertTrue(shows(string(R.string.diag_probe_none)))
+            assertFalse(showsTag("deviceReport.share"))
+
+            signing.deviceReport = "reader Test-reader\natr 3B9F958131FE\nselect 3F00 9000\n"
+            until("the reader is free again") { runCatching { tag("deviceReport.read").assertIsEnabled() }.isSuccess }
+            clickTag("deviceReport.read")
+            until("the report") { showsTag("deviceReport.text") }
+            assertFalse(showsTag("deviceReport.failed"))
+            val report = app.container.diagnostics.appLine + "\n" + signing.deviceReport
+            assertTrue(shows(app.container.diagnostics.appLine))
+            assertTrue(shows("atr 3B9F958131FE"))
+            assertEquals(listOf<String?>("usb-1", "usb-1"), signing.probedReaders)
+            drawAll()
+
+            clickTag("deviceReport.copy")
+            val clipboard = app.getSystemService(android.content.ClipboardManager::class.java)
+            assertEquals(report, clipboard.primaryClip!!.getItemAt(0).text.toString())
+
+            while (org.robolectric.Shadows.shadowOf(app).nextStartedActivity != null) { /* drain earlier launches */ }
+            clickTag("deviceReport.share")
+            val chooser = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+            assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
+            @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+            assertEquals("text/plain", send.type)
+            @Suppress("DEPRECATION") val stream = send.getParcelableExtra<Uri>(android.content.Intent.EXTRA_STREAM)!!
+            assertEquals("esemnbun-device-report.txt", stream.lastPathSegment)
+            assertEquals(report, app.contentResolver.openInputStream(stream)!!.use { it.readBytes().decodeToString() })
+            clickTag("settings.close")
+            compose.waitUntil(30_000) { !showsTag("settings.task") }
+        }
+    }
+
     @Test fun certificateProtectionWithACardPublicKey() {
         val recipient = File(app.filesDir, "recipient.cer").apply { writeBytes(md.moldsign.core.ChainCerts.chain.first()) }
         launch(capture = false).use { scenario ->

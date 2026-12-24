@@ -29,19 +29,78 @@ class DemoScenarioScreensTest : AppUiTest() {
         assertTrue(showsTag("navigation.title"))
     }
 
-    @Test fun readerStatesAreExplainedInTheCardSheet() {
+    @Test fun reviewCardsShowBothPortraitsWithoutAnyVaultOrReaderActions() {
+        launch("cards", "sign").use {
+            val profiles = app.container.wallet.value.readyCards.map { card -> requireNotNull(card.certificate) }
+            assertEquals(2, profiles.size)
+            awaitTag("sign.identity")
+            clickTag("sign.identity")
+            awaitTag("demo.identity")
+            awaitText("EA000001")
+            assertTrue(showsDescription(string(R.string.eidui_photo_filename)))
+            assertFalse(shows(string(R.string.demo_card_source)))
+            assertFalse(shows(string(R.string.eidui_export)))
+            assertFalse(showsTag("identity.save"))
+            assertFalse(showsTag("saved_card_remove"))
+            drawAll()
+            clickTag("demo.identity.close")
+
+            clickTag("sign.method")
+            clickTag("sign.reader")
+            awaitTag("reader.cards")
+            clickTag("sign.identity")
+            awaitText("EA000001")
+            clickTag("demo.identity.close")
+
+            navigate("settings")
+            assertFalse(shows(string(R.string.demo_mode_description)))
+            clickTag("card.savedPins")
+            profiles.forEachIndexed { index, card ->
+                val tag = "saved_card_${card.sha1Hex}"
+                awaitTag(tag)
+                clickTag(tag)
+                awaitText("EA00000${index + 1}")
+                awaitText("15 09 1990")
+                awaitText("13 05 2035")
+                awaitText("TEST-0${index + 1}")
+                assertTrue(showsDescription(string(R.string.eidui_photo_filename)))
+                assertFalse(shows(string(R.string.eidui_pin_set)))
+                assertFalse(shows(string(R.string.eidui_export)))
+                drawAll()
+                clickTag("demo.identity.close")
+            }
+            assertNull(app.container.consentBroker.pending.value)
+            assertNull(app.container.nfc.detailPhase.value)
+        }
+    }
+
+    @Test fun demoNfcReadWithoutAReaderShowsOnlyFictionalData() {
+        launch("noreader", "sign").use {
+            clickTag("sign.method")
+            clickTag("sign.nfc")
+            awaitTag("sign.readCard")
+            clickTag("sign.readCard")
+            awaitText("EA000001")
+            assertFalse(showsTag("identity.save"))
+            assertFalse(shows(string(R.string.eidui_export)))
+            assertNull(app.container.nfc.detailPhase.value)
+            clickTag("demo.identity.close")
+        }
+    }
+
+    @Test fun readerStatesAreExplainedOnSign() {
         for ((scenario, expected) in listOf(
             "noreader" to string(R.string.wallet_connect_title),
             "empty" to string(R.string.wallet_insert_title),
             "permission" to string(R.string.usb_permission_title),
         )) {
-            launch(scenario, "card").use {
-                clickTag("settings.card")
+            launch(scenario, "sign").use {
                 drawAll()
                 clickText(string(R.string.guided_method_caption))
                 clickText(string(R.string.guided_reader))
                 drawAll()
                 awaitText(expected)
+                assertFalse(showsTag("sign.identity"))
                 assertNull(app.container.consentBroker.pending.value)
             }
         }

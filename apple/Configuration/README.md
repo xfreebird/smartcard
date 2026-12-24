@@ -52,4 +52,13 @@ MAC_APP_STORE_PROFILE='match AppStore md.esemnbun.mac' apple/scripts/package-app
 
 The Store script archives `AppStore Release` and exports locally; it does not upload. `APPLE_TEAM_ID` overrides the configured team, `MAC_APP_STORE_PROFILE` selects the provisioning profile, and `MAC_APP_STORE_OUTPUT` selects the output directory (default `dist/macos-app-store`). `AppStore.xcconfig` remains available as a compatibility override for external archive tooling; the shared Store scheme does not require it.
 
-The macOS target bundles `Apps/macOS/PrivacyInfo.xcprivacy` declaring app-owned UserDefaults use (CA92.1) and shared reader-mode preferences (1C8F.1). A successfully signed export is a build artifact, not App Store approval. Hardware signing, keychain access and export should also be checked on installed signed builds before submission.
+## Privacy manifests
+
+The app targets bundle `Apps/iOS/PrivacyInfo.xcprivacy` and `Apps/macOS/PrivacyInfo.xcprivacy`. Verify both with `plutil -lint` and inspect the manifests in the exported apps before submission.
+
+| API category | Reasons | Uses in the app |
+| --- | --- | --- |
+| UserDefaults | `CA92.1`, `1C8F.1` | App preferences, the iOS document widget’s shared settings and the Mac reader watcher’s shared demo preference. |
+| File timestamps | `C617.1`, `3B52.1` | Document discovery inside the app container and metadata checks on user-selected files and folders. These checks include file protection, detached verification and the Mac MCP folder. |
+
+There is no third-party crash or performance reporter in the app targets. Recheck the declared data types and [Apple’s required reasons](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) when adding SDKs or changing file handling. Test hardware signing, Keychain access and export on installed signed builds before submission.

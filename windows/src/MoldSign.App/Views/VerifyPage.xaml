@@ -43,7 +43,7 @@
 
             <StackPanel x:Name="DocumentInfo" Spacing="8" Visibility="Collapsed">
                 <TextBlock x:Name="DocumentName" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                <views:DocumentFileActions x:Name="FileActions" ShowFolderLabel="True" />
+                <views:DocumentFileActions x:Name="FileActions" ShowFolderLabel="True" OffersSignatures="False" />
             </StackPanel>
 
             <StackPanel x:Name="Checking" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">

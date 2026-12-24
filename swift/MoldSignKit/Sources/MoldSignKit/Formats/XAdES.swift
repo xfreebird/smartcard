@@ -401,6 +401,7 @@ public final class XAdESSigner {
 
     static func iso8601(_ date: Date) -> String {
         let f = DateFormatter()
+        f.timeZone = .current   // not ICU's guess on Linux (see PDFStampLanguage.lines)
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
         return f.string(from: date)
     }

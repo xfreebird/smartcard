@@ -226,8 +226,14 @@ final class CardWallet {
         let busy = controller.isSigning || controller.bridgeSigning
         for (index, (item, card)) in zip(items, cards).enumerated() {
             let isSelected = card.reader == selected
-            item.update(.init(card: card, index: index, count: cards.count, busy: busy && isSelected,
-                        selected: isSelected, expanded: true))
+            var content = CardItemContent(card: card, index: index, count: cards.count, busy: busy && isSelected,
+                                          selected: isSelected, expanded: true)
+            let id = card.certificate?.sha1Hex
+            content.face.documentExpiry = id.flatMap { controller.identityCards.expiry(for: $0) }
+            content.face.reservesDetails = id != nil && isSelected
+            content.face.chosen = isSelected && cards.count > 1
+            item.update(content)
+            item.identity.display(controller, id: id, selected: isSelected)
             item.setRevealed(true, animated: false)
         }
     }
@@ -274,6 +280,11 @@ final class CardWallet {
         append(list, leadingSpace)
         items = cards.map { card in
             let item = CardItem(reader: card.reader, compact: compact)
+            onSignal(item.identity.button, "clicked") { [weak self] in
+                guard let self, self.controller.selectedCard?.reader == card.reader,
+                      let parent = gtk_widget_get_root(self.root)?.widget else { return }
+                showIdentityDetails(parent: parent, controller: self.controller, usingPhone: false)
+            }
             onSignal(item.button, "clicked") { [weak self] in self?.cardClicked(card.reader) }
             onSignal(item.disclosure, "clicked") { [weak self] in
                 guard let self else { return }

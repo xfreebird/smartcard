@@ -22,7 +22,8 @@ for locale in ('en','ro','ru'):
   if image.size != dimensions:p.error(f'Artwork must have exact placement dimensions; refusing to crop {path}: {image.size}')
   dest=a.output/locale/f'{layout}-signing-methods.png';dest.parent.mkdir(parents=True,exist_ok=True)
   image.save(dest,optimize=True)
-  assert Image.open(dest).mode=='RGB' and Image.open(dest).size == dimensions
+  with Image.open(dest) as saved:
+   assert saved.mode=='RGB' and saved.size == dimensions
   items.append({'locale':locale,'layout':layout,'path':str(dest.relative_to(a.output)),'dimensions':list(dimensions),'placements':[placement],'sha256':hashlib.sha256(dest.read_bytes()).hexdigest()})
 if (source/'composition-manifest.json').exists():shutil.copy2(source/'composition-manifest.json',a.output/'composition-manifest.json')
 readme=Path(__file__).resolve().parents[1]/'apple/creative/README.md'

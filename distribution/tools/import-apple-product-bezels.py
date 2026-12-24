@@ -16,8 +16,10 @@ assets={
 manifest={}
 for family,(source,screen,model,archive) in assets.items():
  if not source.is_file():p.error(f'Missing {source}; download and mount Apple resources after accepting their license.')
- image=Image.open(source);assert image.mode=='RGBA',(source,image.mode)
- x,y,w,h=screen;assert image.getpixel((x+w//2,y+h//2))[3]==0
+ with Image.open(source) as image:
+  assert image.mode=='RGBA',(source,image.mode)
+  x,y,w,h=screen
+  assert image.getpixel((x+w//2,y+h//2))[3]==0
  target=a.cache/f'{family}.png';shutil.copy2(source,target)
  manifest[family]={'file':target.name,'screen':screen,'model':model,'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'source':f'https://devimages-cdn.apple.com/design/resources/download/{archive}'}
 for volume in (a.iphone17_volume,a.duo_volume):

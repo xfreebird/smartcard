@@ -61,7 +61,7 @@ The app calls GTK/libadwaita's C API from Swift. `Style.swift` adds project CSS 
 | Component | Contract |
 | --- | --- |
 | Identity-card wallet | Select a reader/certificate; keep the selected identity stable; accessible keyboard/touch selection |
-| Card illustration | Fictional silhouette, neutral emblem, certificate-derived name/expiry; no photograph, MRZ or document-number claim |
+| Card illustration | Use a silhouette until the matching portrait is unlocked. Keep document expiry distinct from signing certificate validity |
 | Empty/reading/error card | Explain the state and next action without pretending a usable identity exists |
 | Document row | File name and known size, readable format/stamp settings, full semantic action targets |
 | Signing progress | Separate connection, authorization, signature, timestamp and save; do not show completion before output exists |
@@ -87,9 +87,15 @@ Run regeneration only after reviewing the source changes. These commands check e
 
 ## Signing and Settings navigation
 
-On phones, keep the signing method and primary action at stable positions. NFC shows its illustration and help. Choosing a reader shows the next connection step, or the connected card artwork and identity. Layouts with more space should show the same connection state and selected card. Keep card details discoverable through the info action on Sign and card management in Settings.
+On phones, keep the signing method and primary action at stable positions. NFC shows its illustration and help. Choosing a reader shows the next connection step, or the connected card artwork and identity. Layouts with more space should show the same connection state and selected card. Keep **Read card** under the NFC symbol. On a connected card, offer the action that fits the current state, such as reading, unlocking or viewing details. Put help and card troubleshooting in **How it works**.
 
-Settings starts with Demo mode. Group cards, readers and saved PIN actions by task. Use dismissible sheets or dialogs for a focused task such as card details or signing help. Desktop Settings follows each platform’s navigation conventions. File protection belongs in Documents, while Sign and Verify retain their file-selection and desktop drop areas.
+When adding a card, use one progress indicator for the current operation. Let users review the scan and save or close it. Keep copy, photo export and PIN setup on the saved card. A saved portrait is optional and the signer can proceed without one.
+
+Group saved cards and the default signing method with signing settings. The mobile browser uses the same default. Group stamp artwork and appearance together, and put experimental token recognition with diagnostics. Use dismissible sheets or dialogs for a focused task such as card details or signing help. Desktop Settings follows each platform’s navigation conventions. File protection belongs in Documents, while Sign and Verify retain their file-selection and desktop drop areas.
+
+### Desktop MCP
+
+Keep **Local automation** separate from browser settings. Expose the PDF folder, listener state, named clients and revocation controls. During review, show the requester, document and editable stamp proposal together. The device selection and private approval remain in the native app.
 
 ## Adding or changing a component
 

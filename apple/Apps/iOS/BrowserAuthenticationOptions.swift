@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The browser button and Settings edit the same saved authentication preference.
+/// The browser uses the same signing method and card as the Sign screen.
 struct BrowserAuthenticationOptions: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -16,37 +16,58 @@ struct BrowserAuthenticationOptions: View {
                 }
                 Section {
                     Picker(L10n.text(.browser_authentication_method), selection: Binding(
-                        get: { model.browserNFC.enabled }, set: { model.browserNFC.enabled = $0 }
+                        get: { model.signingMethod }, set: model.selectSigningMethod
                     )) {
-                        Text(L10n.text(.browser_nfc_method)).tag(true).disabled(!model.nfcAvailable)
-                        Text(L10n.text(.browser_nfc_reader)).tag(false)
+                        Text(L10n.text(.browser_nfc_method)).tag(AppModel.SigningMethod.nfc).disabled(!model.nfcAvailable)
+                        Text(L10n.text(.browser_nfc_reader)).tag(AppModel.SigningMethod.reader)
                     }.pickerStyle(.inline)
+                    .accessibilityIdentifier("browser.signingMethod")
                 }
-                if model.browserNFC.enabled {
+                if model.signingMethod == .nfc {
                     Section(L10n.text(.ui_card)) {
-                        if let selected = model.browserNFC.certificate {
-                            Text(selected.holder)
+                        if model.nfcCertificate != nil {
                             Text(L10n.text(.browser_nfc_ready)).font(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(model.knownSigningCertificates, id: \.sha1Hex) { card in
                             Button {
-                                model.browserNFC.certificate = card
+                                model.selectNFCCard(card.sha1Hex)
                             } label: {
                                 HStack {
-                                    Text(card.holder)
+                                    Text("\(card.holder) · \(card.sha1Hex.suffix(8).uppercased())")
+                                        .multilineTextAlignment(.leading)
                                     Spacer()
-                                    if model.browserNFC.certificate?.sha1Hex == card.sha1Hex {
+                                    if model.nfcCertificate?.sha1Hex == card.sha1Hex && model.nfcCertificate?.der == card.der {
                                         Image(systemName: "checkmark")
                                     }
                                 }
                             }
+                            .accessibilityIdentifier("browser.nfc.identity.\(card.sha1Hex)")
                         }
                         Button(L10n.text(.browser_nfc_read), action: readCard)
+                            .disabled(!model.nfcAvailable || model.demoMode)
                     }
                     if let error = model.browserNFC.error {
                         Section { Text(error).foregroundStyle(.red) }
                     }
-                } else if !model.status.cardPresent {
+                } else if model.status != .unavailable && !model.cards.isEmpty {
+                    Section(L10n.text(.ui_card)) {
+                        ForEach(model.cards) { card in
+                            Button {
+                                guard model.cards.contains(card) else { return }
+                                model.selectCard(card.reader)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        if let certificate = card.certificate { Text(certificate.holder) }
+                                        Text(card.reader).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if model.selectedCard == card { Image(systemName: "checkmark") }
+                                }
+                            }.disabled(card.certificate == nil || card.problemText != nil)
+                        }
+                    }
+                } else {
                     Section {
                         Label(model.status.title, systemImage: "exclamationmark.circle")
                             .foregroundStyle(Theme.warning)

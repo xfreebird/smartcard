@@ -1,0 +1,43 @@
+---
+title: "Gestionează cardurile salvate — iPad"
+sidebar_label: "Gestionează cardurile salvate"
+description: "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card."
+pagination_prev: "platforms/ipad/setup"
+pagination_next: "platforms/ipad/signing"
+---
+
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
+
+# Gestionează cardurile salvate — iPad
+
+[Ghidurile platformei](../ipad.md) · [Instalare și conectarea cititorului](./setup.md)
+
+Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.
+
+## Cardul, fotografia și PIN-ul
+
+Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a datelor personale nu ai nevoie de PIN-ul de semnare.
+
+Deschide **Setări → Semnare → Carduri salvate**. După o semnare reușită, aplicația înregistrează cardul chiar dacă nu salvezi PIN-ul. Ca să adaugi un card fără să semnezi, apasă **+**. Pentru un card deja înregistrat, alege cardul și deschide **Fotografie și date**.
+
+<GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege un card ca să vezi ce ai salvat pe dispozitiv.", "x": 32, "y": 38}]} />
+
+### Citește și salvează
+
+Scanează toate cele trei rânduri din partea de jos a versoului. Poți alege și o fotografie sau introduce manual cele trei valori de pe fața cardului. Verifică numărul documentului, data nașterii și **data expirării documentului**. Certificatul de semnare poate expira la altă dată.
+
+**Cititor de carduri.** Conectează cititorul, introdu același card și alege **Citește prin cititor**. Lasă cardul în cititor până apare rezultatul.
+
+Verifică previzualizarea. Apasă **Salvează cardul** pentru a păstra o copie protejată pe dispozitiv. **Închide** iese fără a salva. După salvare, deblochează copia ca să o vezi fără cardul fizic, să copiezi o valoare sau să exporți fotografia în Fișiere ori Poze. Fotografia exportată rămâne în afara aplicației.
+
+<GuideScreenshot src="/img/guide/ipad/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Verifică numărul documentului, apoi derulează în jos și compară data expirării cu cea de pe card.", "x": 61, "y": 66}]} />
+
+### Alege cardul și gestionează PIN-ul
+
+Dacă ai salvat mai multe carduri, deschide cardul dorit și alege **Setează implicit**. Înainte de a semna, verifică ce card este în cititor.
+
+După înregistrarea certificatului, deschide **PIN** și alege **Setează PIN-ul** pentru a salva PIN-ul de semnare pe care îl ai deja. PIN-ul de pe card rămâne neschimbat. Cardul îl verifică la semnare.
+
+După actualizare, verifică lista înainte să adaugi din nou cardul. Dacă o copie mai veche nu are certificat de semnare, citește același card pentru a le asocia. Numele titularului nu identifică singur cardul.
+
+Dacă ștergi PIN-ul salvat, păstrezi cardul și fotografia. Ștergerea copiei salvate elimină fotografia și datele personale. Dacă elimini cardul, ștergi și PIN-ul salvat și toate datele asociate de pe dispozitiv. Documentele semnate și fotografiile exportate rămân unde le-ai salvat.

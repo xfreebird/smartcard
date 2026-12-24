@@ -1,7 +1,7 @@
 ---
 title: "Sign documents — Linux · Command line (CLI)"
 sidebar_label: "Sign documents"
-description: "Add files, choose the format and stamp, approve and save the output."
+description: "Sign a PDF with an optional visible stamp or create an XML signature."
 pagination_prev: "platforms/linux-cli/setup"
 pagination_next: "platforms/linux-cli/verification"
 ---
@@ -12,22 +12,25 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Platform overview](../linux-cli.md) · [Installation and reader setup](./setup.md)
 
-Add files, choose the format and stamp, approve and save the output.
+Sign a PDF with an optional visible stamp or create an XML signature.
 
-## Sign PDF or create an XML signature
+## Sign a PDF or create an XML signature
 
-PDF signing embeds a PAdES-T signature and timestamp. Omitting the output path creates a separate `-semnat.pdf` file; existing outputs are not overwritten. XAdES defaults to detached XML and SHA-256: retain the unchanged original with the XML. Choose BES without timestamp, T with timestamp, or C with certificate/revocation references. Use `--enveloping` only when the recipient wants the original inside XML. Timestamped formats need network access; C also obtains status references.
+Check the input and choose a new output filename. Enter your signing PIN at the hidden prompt. The default PDF signature is PAdES-T. Without an output path, the CLI adds `-semnat.pdf` to the base name.
 
-<GuideScreenshot src="/img/guide/linux-cli/en/sign.svg" alt="3. Sign PDF or create an XML signature" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "Start PDF signing and respond to the no-echo PIN prompt."}, {"x": 3, "y": 53.5, "text": "Create the XML level your recipient requires."}, {"x": 3, "y": 83.2, "text": "Use enveloping only when needed; keep originals for detached XML."}]} />
+<GuideScreenshot src="/img/guide/linux-cli/en/sign.svg" alt="Two ways to sign" caption="Two ways to sign" steps={[{"text": "Keep the original with a detached XML signature.", "x": 5, "y": 65.1}]} />
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf
+esemnbun sign Contract.pdf Signed.pdf --stamp all --stamp-at 0.1,0.8,0.3
 esemnbun xades XAdES-T Declaration.txt Declaration.xml
-esemnbun xades XAdES-BES Declaration.txt Embedded.xml --enveloping
 ```
 
-Enter the PIN only through the no-echo prompt or an existing secret-input caller with `--pin-stdin`. Input precedence is stdin, `MSIGN_PIN`, then prompt. Never put a PIN in command arguments, screenshots, scripts or logs. An incorrect PIN needs a deliberate stop and review; never retry automatically.
+For XML, choose `XAdES-BES`, `XAdES-T` with a timestamp, or `XAdES-C` with certificate and revocation references. T and C require a network connection. Use `--enveloping` to embed the original. SHA-256 is the default.
+
+### Position a stamp
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf --pin-stdin
+esemnbun sign Contract.pdf Marked.pdf --stamp 1,3-5 --stamp-at-page 3,0.15,0.7,0.32 --stamp-emblem logo.png --stamp-language en
 ```
+
+`--stamp` accepts `all`, `last` or page numbers starting at 1. `--stamp-at` sets x, y and optional width as fractions of the page from the top left. Repeat `--stamp-at-page` with the page number first to override individual positions. The artwork keeps its proportions on landscape pages. Choose `coat-of-arms`, `none` or a PNG, JPEG or simple SVG. `--stamp-no-app-name` hides the app name. `--reason` accepts `standard`, `approved`, `endorsed` or your text.

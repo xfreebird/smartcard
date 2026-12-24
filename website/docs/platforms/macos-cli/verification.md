@@ -1,7 +1,7 @@
 ---
 title: "Check a signature — Mac · Command line (CLI)"
 sidebar_label: "Check a signature"
-description: "Verify a PDF or XML and inspect its signer and certificate."
+description: "Check a PDF or XML signature offline and read the exit code."
 pagination_prev: "platforms/macos-cli/signing"
 pagination_next: "platforms/macos-cli/mcp"
 ---
@@ -12,24 +12,20 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Platform overview](../macos-cli.md) · [Installation and reader setup](./setup.md)
 
-Verify a PDF or XML and inspect its signer and certificate.
+Check a PDF or XML signature offline and read the exit code.
 
 ## Verify and interpret the result
 
-Choose the signed PDF or XML. For detached XML, provide the directory containing its unchanged originals. Verification is offline: integrity, signature and embedded trust results do not establish current revocation status. `ok:true` means execution succeeded, not that the signature is valid. No recognized signature is not a successful signed-document verification.
+For a detached XML signature, point to the directory containing the unchanged original. Offline checks use the available certificates and cannot establish current revocation status.
 
-<GuideScreenshot src="/img/guide/macos-cli/en/verify.svg" alt="4. Verify and interpret the result" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "Verify a PDF or XML using the original-document directory."}, {"x": 3, "y": 83.2, "text": "Use JSON for automation and inspect status, not only ok."}]} />
-
-```sh
-esemnbun verify Contract-semnat.pdf
-esemnbun verify Declaration.xml /home/me/Originals
-esemnbun verify --json Contract-semnat.pdf
-```
-
-<GuideScreenshot src="/img/guide/macos-cli/en/unsigned.svg" alt="command-line guide" steps={[{"x": 3, "y": 16.7, "text": "Use JSON for automation and inspect status, not only ok."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/en/verify.svg" alt="Offline verification" caption="Offline verification" steps={[{"text": "Read the verification status in the JSON result.", "x": 5, "y": 71.3}]} />
 
 ```sh
-esemnbun verify --json unsigned.pdf
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-`valid` and `unconfirmed` exit 0; the latter leaves trust unconfirmed. `invalid`, `incomplete` and `no_recognized_signature` exit 2. Missing originals alone mean incomplete, not proven modification. Exit 1 is usage/input failure; card operations use 3 wrong PIN, 4 blocked PIN, 5 no reader/card and 6 trust-service network failure. Stop after PIN errors. The app cannot unblock the card.
+<GuideScreenshot src="/img/guide/macos-cli/en/unsigned.svg" alt="Example with an unsigned PDF" caption="Example with an unsigned PDF" steps={[{"text": "No signature was recognized.", "x": 5, "y": 65.1}]} />
+
+Check `data.status` even if `ok` is true. `valid` and `unconfirmed` return 0. The latter leaves trust unresolved. `invalid`, `incomplete` and `no_recognized_signature` return 2. For `incomplete`, check the originals first. Exit 1 signals an input or execution error.

@@ -31,15 +31,17 @@ public sealed class PhoneDocumentSigner(SigningService service, PhoneSignerCompu
     private readonly string _certificateSha256 = Convert.ToHexStringLower(SHA256.HashData(certificate));
 
     public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
-                           string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null) =>
-        Sign(input, format, packaging, placement: null);
+                           string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
+                           PdfSignatureReason? reason = null) =>
+        Sign(input, format, packaging, placement: null, reason);
 
     public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
                                   PdfStampPlacement placement, string requester = "Tu", string? reader = null,
                                   string? expectedCertificateSha1 = null) =>
-        Sign(input, format, packaging, placement);
+        Sign(input, format, packaging, placement, reason: null);
 
-    private SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, PdfStampPlacement? placement)
+    private SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, PdfStampPlacement? placement,
+                            PdfSignatureReason? reason)
     {
         cancellation.ThrowIfCancellationRequested();
         // One place per document, taken even when the document then fails to read: the phone's list stays in step.
@@ -59,6 +61,6 @@ public sealed class PhoneDocumentSigner(SigningService service, PhoneSignerCompu
             {
                 stage(null);
             }
-        }, placement);
+        }, placement, reason);
     }
 }

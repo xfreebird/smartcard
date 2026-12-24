@@ -22,6 +22,10 @@ import md.moldsign.core.ReaderState
 import md.moldsign.core.SignResult
 import md.moldsign.core.SigningService
 import md.moldsign.core.SigningStep
+import md.moldsign.core.TestEidCard
+import md.moldsign.core.PadesCmsSigner
+import md.moldsign.core.TrustServices
+import md.moldsign.core.XadesDocumentSigner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,6 +96,129 @@ class NfcFlowsTest {
         assertEquals(listOf("Started", "Failed"), events.map { it.javaClass.simpleName })
         assertTrue(radio.calls.first() == "enable")
         assertNull(controller.phase.value)
+    }
+
+    /** A one-page PDF with a correct cross-reference table. */
+    private fun pdf(): ByteArray {
+        val out = StringBuilder("%PDF-1.4\n")
+        val offsets = mutableListOf<Int>()
+        listOf("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>").forEachIndexed { index, body ->
+            offsets += out.length
+            out.append("${index + 1} 0 obj\n$body\nendobj\n")
+        }
+        val start = out.length
+        out.append("xref\n0 4\n0000000000 65535 f \n")
+        offsets.forEach { out.append("%010d 00000 n \n".format(it)) }
+        out.append("trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n$start\n%%EOF\n")
+        return out.toString().toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /** Answers at once, in place of the timestamp authority. */
+    private val tsa = object : TrustServices {
+        override fun timestamp(messageImprint: ByteArray): ByteArray =
+            byteArrayOf(0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 0x0D, 0x01, 0x07, 0x02)
+        override fun fetchCrl(url: String): ByteArray = error("not used")
+        override fun ocsp(certificateDer: ByteArray, issuerDer: ByteArray): ByteArray = error("not used")
+    }
+    private val pdfInputs = object : DocumentDataProvider {
+        override fun document(item: PickedDocument) = Document(item.name, pdf())
+    }
+    private fun signer(store: DocumentOutputStore) =
+        NfcSignDocuments(controller, broker, pdfInputs, store, PadesCmsSigner(tsa), XadesDocumentSigner(tsa))
+
+    @Test fun aBatchIsSignedOverOneConnectionAndTheCardIsReleasedWithTheLastSignature() {
+        val eid = TestEidCard()
+        val link = eid.transport()
+        val iso = FakeIsoDep { link.transmit(it) }
+        val tag = FakeTag("eid", iso)
+        radio.cardOnEnable = tag
+        controller.resumed(activity)
+        // What the session looked like each time a document was saved.
+        val atSave = mutableListOf<Pair<NfcSigningController.Batch?, Boolean>>()
+        val store = DocumentOutputStore { _, _, _ -> atSave += controller.batch.value to iso.closed; Uri.EMPTY }
+        val events = mutableListOf<SignDocuments.Event>()
+        answerPin(eid.pin)
+
+        signer(store).execute(listOf(item("a.pdf"), item("b.pdf"), item("c.pdf")), null, {}, events::add)
+
+        assertEquals(listOf("Started", "Saved", "Started", "Saved", "Started", "Saved"), events.map { it.javaClass.simpleName })
+        assertEquals("one connection serves the whole batch", 1, tag.opened)
+        assertEquals(1, synchronized(radio.calls) { radio.calls.count { it == "enable" } })
+        assertEquals(3, eid.signatures)
+        assertEquals("the PIN is verified once per document, never repeated", 3, eid.pinAttempts)
+        assertEquals(NfcSigningController.Batch(1, 3) to false, atSave[0])
+        assertEquals(NfcSigningController.Batch(2, 3) to false, atSave[1])
+        assertEquals("the card is released before the last document is saved", null to true, atSave[2])
+        assertNull(controller.phase.value)
+        assertNull(controller.batch.value)
+    }
+
+    @Test fun theReasonFromSettingsIsWrittenAndTheSessionIsLoggedAsACodeWord() {
+        val eid = TestEidCard()
+        val link = eid.transport()
+        radio.cardOnEnable = FakeTag("eid", FakeIsoDep { link.transmit(it) })
+        controller.resumed(activity)
+        val saved = mutableListOf<ByteArray>()
+        val store = DocumentOutputStore { _, _, bytes -> saved += bytes; Uri.EMPTY }
+        val log = java.io.File.createTempFile("diagnostics", ".jsonl")
+        answerPin(eid.pin)
+        try {
+            md.moldsign.core.DiagnosticLog.shared.start(log, "eSemnBun", "test", "Android-14", "ro")
+            NfcSignDocuments(controller, broker, pdfInputs, store, PadesCmsSigner(tsa), XadesDocumentSigner(tsa),
+                reason = { md.moldsign.core.PdfSignatureReason.Custom("Verificat") }).execute(listOf(item("a.pdf")), null, {}, {})
+        } finally {
+            md.moldsign.core.DiagnosticLog.shared.stop()
+        }
+        assertTrue(String(saved.single(), Charsets.ISO_8859_1).contains("/Reason(Verificat)"))
+        val sessions = log.readLines().filter { it.contains("\"e\":\"nfc.session\"") }
+        assertEquals("one line per scan", 1, sessions.size)
+        assertTrue(sessions.single(), sessions.single().contains("\"result\":\"card_signature_received\""))
+        assertFalse("a scan that ended well names no error", sessions.single().contains("\"error\""))
+        log.delete()
+    }
+
+    @Test fun aScanWithoutACardIsLoggedWithItsErrorCode() {
+        controller.resumed(activity)
+        val log = java.io.File.createTempFile("diagnostics", ".jsonl")
+        answerPin("1234")
+        try {
+            md.moldsign.core.DiagnosticLog.shared.start(log, "eSemnBun", "test", "Android-14", "ro")
+            NfcSignDocuments(controller, broker, inputs, outputs).execute(listOf(item("a.pdf")), null, {}, {})
+            fail("no card was presented")
+        } catch (_: NfcScanTimeout) {
+        } finally {
+            md.moldsign.core.DiagnosticLog.shared.stop()
+        }
+        val session = log.readLines().single { it.contains("\"e\":\"nfc.session\"") }
+        assertTrue(session, session.contains("\"result\":\"failed\"") && session.contains("\"error\":\"nfc.timeout\""))
+        log.delete()
+    }
+
+    @Test fun aCardThatLeavesDuringABatchStopsItWithoutReconnecting() {
+        val eid = TestEidCard()
+        val link = eid.transport()
+        var gone = false
+        val iso = FakeIsoDep { if (gone) throw java.io.IOException("tag lost") else link.transmit(it) }
+        val tag = FakeTag("eid", iso)
+        radio.cardOnEnable = tag
+        controller.resumed(activity)
+        val saved = mutableListOf<String>()
+        val store = DocumentOutputStore { name, _, _ -> saved += name; gone = true; Uri.EMPTY }
+        val events = mutableListOf<SignDocuments.Event>()
+        answerPin(eid.pin)
+        try {
+            signer(store).execute(listOf(item("a.pdf"), item("b.pdf"), item("c.pdf")), null, {}, events::add)
+            fail("the card left after the first document")
+        } catch (_: NfcConnectionLost) {}
+        // The first document is kept; the second fails; the third never starts; nothing is tried again.
+        assertEquals(listOf("Started", "Saved", "Started", "Failed"), events.map { it.javaClass.simpleName })
+        assertEquals(1, saved.size)
+        assertEquals(1, tag.opened)
+        assertEquals(1, eid.pinAttempts)
+        assertTrue(iso.closed)
+        assertNull(controller.phase.value)
+        assertNull(controller.batch.value)
     }
 
     @Test fun aDifferentCardIsRejectedBeforeAnyPinCommand() {

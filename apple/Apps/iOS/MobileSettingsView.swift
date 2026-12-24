@@ -2,11 +2,9 @@ import SwiftUI
 
 struct MobileSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var showingAuthentication = false
-    @State private var scanAfterDismissal = false
     @State private var presentedSetting: MobileSettingsDestination?
+    @State private var showsDeviceReport = false
     @AppStorage("appLanguage", store: AppPreferencesStore.defaults) private var language = "system"
-    @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var browserStamps = false
     @AppStorage("appTheme", store: AppPreferencesStore.defaults) private var theme = "system"
     private var languageChoice: Binding<String> {
         Binding(get: { language }, set: { value in
@@ -14,26 +12,72 @@ struct MobileSettingsView: View {
             language = value
         })
     }
-    private var showsBrowserAuthentication: Bool {
-        #if DEBUG
-        // Explicit, hardware-free visual fixture; it never makes NFC available to a signer.
-        if model.isScreenshotCapture,
-           ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] == "browser-authentication" { return true }
-        #endif
-        return model.nfcAvailable && !model.demoMode
+
+    @ViewBuilder private var defaultMethod: some View {
+        if model.nfcAvailable {
+            let nfc = model.signingMethod == .nfc
+            Menu {
+                Picker(L10n.text(.signing_default_method),
+                       selection: Binding(get: { model.signingMethod }, set: model.selectSigningMethod)) {
+                    Label(L10n.text(.signing_method_nfc), systemImage: "wave.3.right")
+                        .tag(AppModel.SigningMethod.nfc)
+                        .accessibilityIdentifier("settings.method.nfc")
+                    Label(L10n.text(.signing_method_reader), systemImage: "creditcard")
+                        .tag(AppModel.SigningMethod.reader)
+                        .accessibilityIdentifier("settings.method.reader")
+                }.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 8) {
+                    Label { Text(L10n.text(.signing_default_method)).foregroundStyle(.primary) }
+                        icon: { Image(systemName: "signature").foregroundStyle(Theme.brand) }
+                    Spacer(minLength: 8)
+                    Image(systemName: nfc ? "wave.3.right" : "creditcard")
+                        .font(.body.weight(.medium)).foregroundStyle(Theme.brand)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.text(.signing_default_method))
+            .accessibilityValue(L10n.text(nfc ? .signing_method_nfc : .signing_method_reader))
+            .accessibilityIdentifier("settings.signingMethod")
+            .disabled(!model.canChangeSigningMethod)
+        } else {
+            LabeledContent {
+                Image(systemName: "creditcard").foregroundStyle(.secondary)
+                    .accessibilityLabel(L10n.text(.signing_method_reader))
+            } label: {
+                Label(L10n.text(.signing_default_method), systemImage: "signature")
+            }
+            .accessibilityIdentifier("settings.signingMethod")
+        }
     }
+
     var body: some View {
             Form {
-                DemoModeSettings()
-                Section(L10n.text(.settings_signing)) {
-                    setting(.cards, title: .settings_card_reader, icon: "person.text.rectangle", id: "settings.card")
-                    setting(.pins, title: .card_saved_identities_title, icon: "key", id: "card.savedPINs")
+                if !model.isScreenshotCapture { DemoModeSettings() }
+                Section {
+                    defaultMethod
+                    NavigationLink { SavedCardPINsView() } label: {
+                        Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
+                    }.accessibilityIdentifier("card.savedPINs")
+                    #if DEBUG && targetEnvironment(simulator)
+                    if model.identitySample != nil && !model.demoMode {
+                        setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
+                    }
+                    #endif
                     if !model.demoMode {
                         setting(.computer, title: .computer_title, icon: "laptopcomputer.and.iphone", id: "settings.computer")
                     }
                     setting(.help, title: .nfc_how_it_works, icon: "questionmark.circle", id: "settings.help")
+                } header: {
+                    Text(L10n.text(.settings_signing))
+                } footer: {
+                    if model.nfcAvailable && !model.demoMode { Text(L10n.text(.signing_shared_hint)) }
                 }
-                ExperimentalTokenSettings()
+                StampSettings()
                 Section(L10n.text(.ui_appearance_and_language)) {
                     Picker(L10n.text(.ui_language), selection: languageChoice) {
                         Text(L10n.text(.ui_system)).tag("system")
@@ -47,46 +91,37 @@ struct MobileSettingsView: View {
                         Text(L10n.text(.ui_dark)).tag("dark")
                     }
                 }
-                Section(L10n.text(.ui_browser)) {
-                    if showsBrowserAuthentication {
-                        Button { showingAuthentication = true } label: {
-                            HStack {
-                                Text(L10n.text(.browser_authentication_short)).foregroundStyle(Color.primary)
-                                Spacer()
-                                Text(L10n.text(model.browserNFC.enabled ? .browser_nfc_method : .browser_reader_short))
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(Theme.brand)
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(Theme.brandSoft, in: Capsule())
-                                    .fixedSize()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.brand)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .accessibilityIdentifier("settings.browserAuthentication")
-                        .disabled(!model.canChangeSigningMethod)
-                    }
-                    Toggle(L10n.text(.stamp_browser), isOn: $browserStamps)
-                    Text(L10n.text(.stamp_batch_hint)).font(.caption)
-                }
                 Section(L10n.text(.ui_documents)) { DocumentDiscoverySettings() }
+                DiagnosticsSettings(showsReport: $showsDeviceReport)
                 Section { setting(.about, title: .about_app_title, icon: "info.circle", id: "settings.about") }
             }
             .navigationTitle(L10n.text(.ui_settings))
             .accessibilityIdentifier("settings.screen")
-            .sheet(isPresented: $showingAuthentication, onDismiss: {
-                if scanAfterDismissal {
-                    scanAfterDismissal = false
-                    Task { await model.browserNFC.identify(); model.rememberBrowserCard() }
+            .sheet(item: $presentedSetting) { sheet in
+                #if DEBUG && targetEnvironment(simulator)
+                if sheet == .identity, model.isScreenshotCapture,
+                   let sample = MobileDemoCard(model.signingCertificate, model: model) {
+                    MobileDemoCardSheet(sample: sample)
+                } else {
+                    MobileSettingsSheet(destination: sheet)
                 }
-            }) {
-                BrowserAuthenticationOptions {
-                    scanAfterDismissal = true
-                    showingAuthentication = false
-                }.appPreferences()
+                #else
+                MobileSettingsSheet(destination: sheet)
+                #endif
             }
-            .sheet(item: $presentedSetting) { MobileSettingsSheet(destination: $0) }
+            .deviceReportSheet(isPresented: $showsDeviceReport)
+            #if DEBUG && targetEnvironment(simulator)
+            .onAppear {
+                if model.identitySample != nil && !model.demoMode { presentedSetting = .identity }
+                if model.isScreenshotCapture,
+                   let raw = ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"],
+                   let sheet = MobileSettingsDestination(rawValue: raw),
+                   [.details, .pins, .identity, .cards, .help].contains(sheet) {
+                    if sheet == .cards || sheet == .details { model.selectSigningMethod(.reader) }
+                    presentedSetting = sheet
+                }
+            }
+            #endif
     }
 
     private func setting(_ destination: MobileSettingsDestination, title: L10n.Key, icon: String, id: String) -> some View {
@@ -99,19 +134,21 @@ struct MobileSettingsView: View {
 }
 
 enum MobileSettingsDestination: String, Identifiable {
-    case cards, details, pins, computer, help, about
+    case identity, cards, details, pins, computer, help, about
     var id: String { rawValue }
 }
 
 /// A focused task returns to its caller without adding a new Settings navigation level.
 struct MobileSettingsSheet: View {
     let destination: MobileSettingsDestination
+    var identitySource: MobileIdentitySource = .settings
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Group {
                 switch destination {
+                case .identity: MobileIdentityView(source: identitySource)
                 case .cards: CardScreen()
                 case .details: CardScreen(detailsOnly: true)
                 case .pins: SavedCardPINsView()
@@ -120,11 +157,16 @@ struct MobileSettingsSheet: View {
                 case .about: AboutContent()
                 }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.text(.ui_done)) { dismiss() }
-                    .accessibilityIdentifier("settings.sheet.done")
-            } }
+            .toolbar {
+                if destination != .identity {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.text(.ui_done)) { dismiss() }
+                            .accessibilityIdentifier("settings.sheet.done")
+                    }
+                }
+            }
         }
         .presentationDragIndicator(.visible)
+        .appPreferences()
     }
 }

@@ -12,7 +12,7 @@ internal static class DebugBatchPinPreview
     {
         var appearance = Environment.GetEnvironmentVariable("MSIGN_DEMO_DARK") == "1" ? ElementTheme.Dark : ElementTheme.Light;
         var window = new PinWindow(Loc.Format("Pin_For", "POPESCU ION"),
-            ["exemplu-contract.pdf · PAdES-T", "exemplu-cerere.pdf · PAdES-T", "exemplu-anexa.txt · XAdES-BES"],
+            ["contract.pdf · PAdES-T", "cerere.pdf · PAdES-T", "anexa.txt · XAdES-BES"],
             remember: false, attemptsLeft: null, appearance: appearance);
         window.ClearPreviewPlaceholder();
         var readyPath = Environment.GetEnvironmentVariable("MSIGN_DEMO_READY_FILE");

@@ -48,7 +48,8 @@ internal static partial class WindowHelpers
         }
     }
 
-    /// <summary>Keep caption buttons legible when app appearance differs from the system theme.</summary>
+    /// <summary>Keep caption buttons legible when app appearance differs from the system theme. Only for a window
+    /// whose content extends into the title bar: a system-drawn title bar keeps the system's own colours.</summary>
     public static void ApplyCaptionTheme(Window window)
     {
         if (!AppWindowTitleBar.IsCustomizationSupported() || window.Content is not FrameworkElement root) return;
@@ -174,6 +175,42 @@ internal static partial class WindowHelpers
         foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
         var files = await picker.PickMultipleFilesAsync();
         return files is null ? [] : files.Select(f => f.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
+    }
+
+    /// <summary>One file the person chooses in a picker owned by <paramref name="windowId"/>; null when cancelled.</summary>
+    public static async Task<string?> PickFileAsync(WindowId windowId, params string[] extensions)
+    {
+        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(windowId);
+        foreach (var extension in extensions) picker.FileTypeFilter.Add(extension);
+        var file = await picker.PickSingleFileAsync();
+        return string.IsNullOrEmpty(file?.Path) ? null : file.Path;
+    }
+
+    /// <summary>A folder the person chooses; null when cancelled.</summary>
+    public static async Task<string?> PickFolderAsync(XamlRoot root)
+    {
+        var folder = await new Microsoft.Windows.Storage.Pickers.FolderPicker(root.ContentIslandEnvironment.AppWindowId).PickSingleFolderAsync();
+        return string.IsNullOrEmpty(folder?.Path) ? null : folder.Path;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="content"/> to the file the person names in a save picker owned by the window of
+    /// <paramref name="root"/>; false when cancelled, or when <paramref name="stillAllowed"/> no longer holds after the choice.
+    /// </summary>
+    public static async Task<bool> SaveFileAsync(XamlRoot root, string suggestedName, byte[] content, Func<bool>? stillAllowed = null)
+    {
+        var windowId = root.ContentIslandEnvironment.AppWindowId;
+        if (windowId.Value == 0) windowId = App.Current.EnsureMainWindow(activate: true).AppWindow.Id;
+        var extension = Path.GetExtension(suggestedName);
+        var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(windowId)
+        {
+            SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName), DefaultFileExtension = extension,
+        };
+        picker.FileTypeChoices.Add(extension.TrimStart('.').ToUpperInvariant(), new List<string> { extension });
+        var file = await picker.PickSaveFileAsync();
+        if (string.IsNullOrEmpty(file?.Path) || stillAllowed?.Invoke() == false) return false;
+        await File.WriteAllBytesAsync(file.Path, content);
+        return true;
     }
 
     /// <summary>File paths from a drag-and-drop payload (storage items only).</summary>

@@ -1,4 +1,4 @@
-# Installation artifacts for every platform (docs/11), always published as a GitHub Release:
+# Installation artifacts for every platform (docs/11). hold_publication retains files for manual signing.
 #   tag `v*` push        → release named after the tag
 #   "Run workflow"       → release v<MARKETING_VERSION> (or the `tag` input); created if missing, else its files are
 #                          replaced. `only: macos` etc. rebuilds one platform and swaps just its files in.
@@ -39,6 +39,10 @@ on:
         default: false
       submit_windows_store:
         description: Submit the Windows MSIX to the Store (requires a new build number)
+        type: boolean
+        default: false
+      hold_publication:
+        description: Reserve the tag and keep downloads in Actions for local signing before GitHub publication. Explicit store uploads still run.
         type: boolean
         default: false
       tag:
@@ -241,7 +245,7 @@ jobs:
             dist/android/*.aab
             dist/android/optimization/
           if-no-files-found: error
-      # The edition without the in-app browser, for Huawei AppGallery only: never a public download.
+      # The separately marked Huawei APK stays out of public downloads and Google Play.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: esemnbun-android-appgallery
@@ -274,8 +278,8 @@ jobs:
       - name: System libraries + packaging tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends pkg-config libpcsclite-dev libssl-dev \
-            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev \
+          apt-get install -y --no-install-recommends pkg-config libpcsclite-dev libssl-dev zlib1g-dev \
+            libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev \
             dpkg-dev debhelper rpm binutils desktop-file-utils appstream cmake libcurl4-openssl-dev curl ca-certificates
       - name: Packages
         env:
@@ -427,7 +431,7 @@ jobs:
       contents: write
     name: GitHub Release
     # publish whatever was built, even when a platform failed (it is named in the notes and can be re-run alone)
-    if: ${{ !cancelled() && needs.tag.result == 'success' }}
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !inputs.hold_publication }}
     needs: [tag, macos, ios, android, linux, flatpak, windows]
     runs-on: ubuntu-24.04
     steps:

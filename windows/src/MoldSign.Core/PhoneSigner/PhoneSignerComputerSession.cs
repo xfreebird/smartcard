@@ -42,6 +42,16 @@ public sealed class PhoneSignerComputerSession
     private sealed record Pending(string Id, TaskCompletionSource<(byte[] Signature, byte[] Certificate)> Completion,
                                   Action<PhoneSignerStage>? Progress);
 
+    /// <summary>A preview being received. The bytes are cleared when it ends without a result.</summary>
+    private sealed class PendingPreview(string hash)
+    {
+        public string Id { get; } = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        public string Hash { get; } = hash;
+        public TaskCompletionSource<byte[]> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public byte[]? Bytes { get; set; }
+        public int Received { get; set; }
+    }
+
     private readonly IPhoneSignerLink _link;
     private readonly PhoneSignerChannel _channel;
     private readonly PhoneSignerOutbox _outbox;
@@ -49,7 +59,9 @@ public sealed class PhoneSignerComputerSession
     private readonly Lock _lock = new();
     private string _name;
     private byte[]? _announced;
+    private bool _previewSupported;
     private Pending? _pending;
+    private PendingPreview? _preview;
     private bool _closed;
     private Action<byte[]?>? _identityChanged;
     private Action? _ended;
@@ -68,19 +80,26 @@ public sealed class PhoneSignerComputerSession
         get { lock (_lock) return _announced; }
     }
 
+    /// <summary>From the phone's latest announcement. Older phones never receive preview messages.</summary>
+    public bool SupportsPreview
+    {
+        get { lock (_lock) return !_closed && _previewSupported; }
+    }
+
     public bool IsOpen
     {
         get { lock (_lock) return !_closed; }
     }
 
-    private PhoneSignerComputerSession(IPhoneSignerLink link, PhoneSignerChannel channel, byte[] phoneKey, string name,
-                                       byte[]? certificate, PhoneSignerTimeouts timeouts)
+    private PhoneSignerComputerSession(IPhoneSignerLink link, PhoneSignerChannel channel, byte[] phoneKey,
+                                       PhoneSignerMessage.Identity identity, PhoneSignerTimeouts timeouts)
     {
         _link = link;
         _channel = channel;
         PhoneKey = phoneKey;
-        _name = name;
-        _announced = certificate;
+        _name = identity.Name;
+        _announced = identity.Certificate;
+        _previewSupported = identity.SupportsPreview;
         _timeouts = timeouts;
         _outbox = new PhoneSignerOutbox(link, channel);
     }
@@ -162,7 +181,7 @@ public sealed class PhoneSignerComputerSession
         switch (channel.Open(await link.ReceiveAsync().ConfigureAwait(false)))
         {
             case PhoneSignerMessage.Identity identity:
-                var session = new PhoneSignerComputerSession(link, channel, phoneKey, identity.Name, identity.Certificate, timeouts);
+                var session = new PhoneSignerComputerSession(link, channel, phoneKey, identity, timeouts);
                 _ = Task.Run(session.ListenAsync);
                 return session;
             case PhoneSignerMessage.Failure failure:
@@ -211,7 +230,7 @@ public sealed class PhoneSignerComputerSession
         lock (_lock)
         {
             if (_closed) throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
-            if (_pending is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
+            if (_pending is not null || _preview is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
             _pending = pending;
         }
         _outbox.Send(new PhoneSignerMessage.Sign(request));
@@ -236,7 +255,85 @@ public sealed class PhoneSignerComputerSession
                               CancellationToken cancellation = default) =>
         Task.Run(() => SignAsync(request, certificateDer, progress, cancellation), CancellationToken.None).GetAwaiter().GetResult();
 
-    /// <summary>Withdraws the request in flight, if any: the phone is told to stop and the waiting caller is cancelled.</summary>
+    /// <summary>
+    /// Asks the phone's owner, separately from any signature, for the saved preview of the card
+    /// <paramref name="certificateDer"/> (spec/phone-signer.md §4.1). Only an explicit user action may start this; it is
+    /// never retried. Cancelling withdraws the request. Before use the app decodes the result with
+    /// <see cref="IdentityDocument.FromSavedPreview"/>, checks the live phone, certificate and holder again, and clears
+    /// the bytes afterwards.
+    /// </summary>
+    /// <exception cref="PhoneSignerException">Declined, busy, unsupported, another card, a broken transfer, a lost link, or no answer in time.</exception>
+    public async Task<byte[]> RequestPreviewAsync(byte[] certificateDer, CancellationToken cancellation = default)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var preview = new PendingPreview(Convert.ToHexStringLower(SHA256.HashData(certificateDer)));
+        lock (_lock)
+        {
+            PhoneSignerFailureCode? refusal =
+                _closed ? PhoneSignerFailureCode.ConnectionLost
+                : !_previewSupported ? PhoneSignerFailureCode.Unsupported
+                : _pending is not null || _preview is not null ? PhoneSignerFailureCode.Busy
+                : _announced is null ? PhoneSignerFailureCode.NoCard
+                : !_announced.AsSpan().SequenceEqual(certificateDer) ? PhoneSignerFailureCode.CardChanged
+                : null;
+            if (refusal is { } code) throw new PhoneSignerException(code);
+            _preview = preview;
+            _outbox.Send(new PhoneSignerMessage.PreviewRequest(preview.Id, preview.Hash));
+        }
+        void Withdraw(Exception error)
+        {
+            lock (_lock) if (ReferenceEquals(_preview, preview)) EndPreview(error, withdraw: true);
+        }
+        await using (new Timer(_ => Withdraw(new PhoneSignerException(PhoneSignerFailureCode.Cancelled)), null,
+                               _timeouts.Request, Timeout.InfiniteTimeSpan))
+        await using (cancellation.Register(() => Withdraw(new OperationCanceledException(cancellation))))
+        {
+            return await preview.Completion.Task.ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Called under the lock. Late records of an ended request cannot complete its successor.</summary>
+    private void EndPreview(Exception error, bool withdraw = false)
+    {
+        if (_preview is not { } current) return;
+        _preview = null;
+        CryptographicOperations.ZeroMemory(current.Bytes);
+        if (withdraw) _outbox.Send(new PhoneSignerMessage.Cancel(current.Id));
+        current.Completion.TrySetException(error);
+    }
+
+    private void Receive(PhoneSignerMessage.PreviewChunk chunk)
+    {
+        lock (_lock)
+        {
+            if (_preview is not { } current || current.Id != chunk.Id) return;
+            // The total is bounded before anything is allocated for it.
+            PhoneSignerFailureCode? refusal =
+                chunk.CertificateSha256 != current.Hash ? PhoneSignerFailureCode.CardChanged
+                : chunk.Total is < 1 or > PhoneSignerContract.MaxPreviewBytes
+                  || (current.Bytes is { } started && started.Length != chunk.Total)
+                  || chunk.Offset != current.Received || chunk.Offset >= chunk.Total
+                  || chunk.Bytes.Length != Math.Min(PhoneSignerContract.PreviewChunkBytes, chunk.Total - chunk.Offset)
+                    ? PhoneSignerFailureCode.InvalidRequest
+                : null;
+            if (refusal is { } code)
+            {
+                EndPreview(new PhoneSignerException(code), withdraw: true);
+                return;
+            }
+            var bytes = current.Bytes ??= new byte[chunk.Total];
+            chunk.Bytes.CopyTo(bytes, current.Received);
+            current.Received += chunk.Bytes.Length;
+            if (current.Received < bytes.Length) return;
+            _preview = null;
+            current.Completion.TrySetResult(bytes);
+        }
+    }
+
+    /// <summary>
+    /// Withdraws the signature in flight, if any: the phone is told to stop and the waiting caller is cancelled. A
+    /// preview is withdrawn through its own cancellation token.
+    /// </summary>
     public void CancelPending()
     {
         string? id;
@@ -289,11 +386,18 @@ public sealed class PhoneSignerComputerSession
                         Action<byte[]?>? changed;
                         lock (_lock)
                         {
+                            if (!identity.SupportsPreview || !_announced.AsSpan().SequenceEqual(identity.Certificate))
+                                EndPreview(new PhoneSignerException(PhoneSignerFailureCode.CardChanged), withdraw: true);
                             _name = identity.Name;
                             _announced = identity.Certificate;
+                            _previewSupported = identity.SupportsPreview;
                             changed = _identityChanged;
                         }
                         changed?.Invoke(identity.Certificate);
+                        break;
+                    case PhoneSignerMessage.PreviewChunk chunk:
+                        Receive(chunk);
+                        CryptographicOperations.ZeroMemory(chunk.Bytes);
                         break;
                     case PhoneSignerMessage.Progress progress:
                         Action<PhoneSignerStage>? report;
@@ -304,7 +408,9 @@ public sealed class PhoneSignerComputerSession
                         Take(signature.Id)?.Completion.TrySetResult((signature.Value, signature.Certificate));
                         break;
                     case PhoneSignerMessage.Failure failure:
-                        Take(failure.Id)?.Completion.TrySetException(new PhoneSignerException(failure.Code, failure.AttemptsLeft).ToCardError());
+                        var reported = new PhoneSignerException(failure.Code, failure.AttemptsLeft);
+                        if (Take(failure.Id) is { } refused) refused.Completion.TrySetException(reported.ToCardError());
+                        else lock (_lock) if (_preview?.Id == failure.Id) EndPreview(reported);
                         break;
                 }
             }
@@ -324,6 +430,7 @@ public sealed class PhoneSignerComputerSession
         {
             if (_closed) return;
             _closed = true;
+            EndPreview(new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost));
             waiting = _pending;
             _pending = null;
             notify = _ended;

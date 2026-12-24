@@ -77,6 +77,14 @@ int32_t c_scard_disconnect(void *card, uint32_t disposition) {
     return (int32_t)SCardDisconnect((SCARDHANDLE)*(int64_t *)card, disposition);
 }
 
+int32_t c_scard_begin_transaction(void *card) {
+    return (int32_t)SCardBeginTransaction((SCARDHANDLE)*(int64_t *)card);
+}
+
+int32_t c_scard_end_transaction(void *card, uint32_t disposition) {
+    return (int32_t)SCardEndTransaction((SCARDHANDLE)*(int64_t *)card, disposition);
+}
+
 int32_t c_scard_release(void *ctx) {
     return (int32_t)SCardReleaseContext((SCARDCONTEXT)*(int64_t *)ctx);
 }
@@ -136,6 +144,8 @@ int32_t c_scard_reconnect(void *card, uint32_t share, uint32_t proto, uint32_t d
     (void)card; (void)share; (void)proto; (void)disposition; *active_proto = 0; return -1;
 }
 int32_t c_scard_disconnect(void *card, uint32_t disposition) { (void)card; (void)disposition; return -1; }
+int32_t c_scard_begin_transaction(void *card) { (void)card; return -1; }
+int32_t c_scard_end_transaction(void *card, uint32_t disposition) { (void)card; (void)disposition; return -1; }
 int32_t c_scard_release(void *ctx) { (void)ctx; return -1; }
 int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len) {
     (void)card; (void)send; (void)send_len; (void)recv; *recv_len = 0; return -1;

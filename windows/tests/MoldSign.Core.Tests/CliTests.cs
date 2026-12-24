@@ -19,8 +19,16 @@ public class CliTests
         var o = CliOptions.Parse(["cert", "--reader", "miniLector", "--quiet", "--out=c.der"]);
         Assert.Equal("cert", o.Command);
         Assert.Equal("miniLector", o.Reader);
-        Assert.True(o.Quiet);
+        Assert.Equal(CliMode.Silent, o.Mode);
         Assert.Equal("c.der", o.Out);
+    }
+
+    [Fact]
+    public void After_end_of_options_a_mode_flag_is_an_ordinary_filename()
+    {
+        var options = CliOptions.Parse(["verify", "--", "--debug"]);
+        Assert.Equal(CliMode.Normal, options.Mode);
+        Assert.Equal("--debug", Assert.Single(options.Arguments));
     }
 
     [Theory]
@@ -86,16 +94,19 @@ public class CliTests
     }
 
     [Theory]
-    [InlineData("sign", "a.pdf")]
-    [InlineData("xades", "XAdES-T", "a.txt", "a.xml")]
-    [InlineData("verify", "a.pdf")]
+    [InlineData("mcp")]
     [InlineData("server")]
     [InlineData("cms-for-hash", "00")]
-    public void Unported_commands_say_so_and_exit_1(params string[] args)
+    [InlineData("sign", "a.pdf", "--stamp-at-page", "1,0.2,0.4")]
+    [InlineData("xades", "XAdES-C", "a.doc", "out.xml", "--digest", "unknown")]
+    [InlineData("sign", "a.pdf", "--signing-certificate", "bad")]
+    [InlineData("card", "--pin-stdin")]
+    [InlineData("sign", "a.pdf", "--mrz-stdin")]
+    public void Unsupported_commands_and_misplaced_options_are_rejected(params string[] args)
     {
         var (code, _, err) = Run(args, new FakeCards());
         Assert.Equal(1, code);
-        Assert.Equal("error: not implemented yet (WIN-01)", err.Trim());
+        Assert.StartsWith("error: ", err);
     }
 
     [Fact]

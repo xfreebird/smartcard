@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tarfile
 from unittest.mock import patch
 import zipfile
@@ -61,7 +62,8 @@ class JourneyCoverageTests(TempCase):
         catalog = json.loads((REPO / 'tests/journeys/catalog.json').read_text())
         incomplete = [row['id'] for row in catalog['journeys']
                       if row['coverage'] != 'automated' or set(row['platforms']) != {
-                          platform for name in row['suites'] for platform in catalog['suites'][name]['platforms']
+                          platform for name in row['suites'] if catalog['suites'][name]['execution'] != 'manual'
+                          for platform in catalog['suites'][name]['platforms']
                           if platform in row['platforms']}]
         gate = run('scripts/check-journey-coverage.py', '--require-full-automation')
         if incomplete:
@@ -69,8 +71,11 @@ class JourneyCoverageTests(TempCase):
         else:
             self.assertEqual(gate.code, 0)
 
-    def test_inconsistent_catalogs_are_rejected(self):
-        copy_into(self.tmp, 'tests/journeys/catalog.json')
+    def fixture(self):
+        copy_into(self.tmp, 'tests/journeys/catalog.json', '.github/workflows/ci.yml',
+                  'apple/scripts/run-ios-ui-batch.sh', 'apple/scripts/run-mock-ui-tests.sh',
+                  'android/scripts/test-journeys.sh',
+                  'android/app/src/androidTest/kotlin/md/moldsign/app/FileProtectionInstrumentation.kt')
         catalog = json.loads((self.tmp / 'tests/journeys/catalog.json').read_text())
         source = self.tmp / catalog['source']
         source.parent.mkdir(parents=True)
@@ -82,10 +87,50 @@ class JourneyCoverageTests(TempCase):
             path.touch()
         (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
         self.assertEqual(run('scripts/check-journey-coverage.py', root=self.tmp).code, 0)
+        return catalog
+
+    def test_inconsistent_catalogs_are_rejected(self):
+        catalog = self.fixture()
         catalog['journeys'][0]['suites'] = ['missing-suite']
         (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
         with self.assertRaises(AssertionError):
             run('scripts/check-journey-coverage.py', root=self.tmp)
+
+    def test_ci_step_name_invocation_and_condition_are_checked(self):
+        self.fixture()
+        workflow = self.tmp / '.github/workflows/ci.yml'
+        source = workflow.read_text()
+        for before, after, error in [
+            ('Native Windows first launch', 'Obsolete launch step', 'Expected one CI step'),
+            ('& windows/scripts/test-demo-mode.ps1', '# & windows/scripts/test-demo-mode.ps1', 'Missing CI invocation'),
+            ("if: vars.APPLE_UI_TESTS == 'true'", 'if: false', 'Changed CI condition'),
+        ]:
+            with self.subTest(change=before):
+                workflow.write_text(source.replace(before, after))
+                with self.assertRaisesRegex(AssertionError, error):
+                    run('scripts/check-journey-coverage.py', root=self.tmp)
+
+    def test_compiled_suite_must_be_selected_by_the_runner(self):
+        self.fixture()
+        for path, selection, error in [
+            ('apple/scripts/run-ios-ui-batch.sh', 'MobileIdentityUITests', 'iOS batch omits'),
+            ('apple/scripts/run-mock-ui-tests.sh', 'MacBrowserUITests', 'macOS batch omits'),
+            ('android/scripts/test-journeys.sh', 'identity-rotation', 'Android runner omits'),
+        ]:
+            with self.subTest(path=path):
+                runner = self.tmp / path
+                source = runner.read_text()
+                runner.write_text(source.replace(selection, ''))
+                with self.assertRaisesRegex(AssertionError, error):
+                    run('scripts/check-journey-coverage.py', root=self.tmp)
+                runner.write_text(source)
+
+    def test_manual_capture_is_not_automatic_coverage(self):
+        catalog = self.fixture()
+        catalog['journeys'][0].update(platforms=['ios'], coverage='automated', suites=['apple-presentation'])
+        (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
+        gate = run('scripts/check-journey-coverage.py', '--require-full-automation', root=self.tmp)
+        self.assertIn('Full automation gate not met: G01', gate.code)
 
 
 class ScreenshotIndexTests(TempCase):
@@ -140,8 +185,8 @@ class AppIconTests(TempCase):
             return fake_rsvg(command) if command[0] == self.icons.RSVG else completed(command)
         with patch.object(self.icons.subprocess, 'run', subprocess_run), patch('sys.stdout', io.StringIO()) as out:
             self.icons.main()
-        ios = Image.open(self.tmp / 'apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png')
-        self.assertEqual((ios.size, ios.mode), ((1024, 1024), 'RGB'))
+        with Image.open(self.tmp / 'apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png') as ios:
+            self.assertEqual((ios.size, ios.mode), ((1024, 1024), 'RGB'))
         mac = json.loads((self.tmp / 'apple/Apps/macOS/Assets.xcassets/AppIcon.appiconset/Contents.json').read_text())
         self.assertEqual(len(mac['images']), 10)
         self.assertEqual(image_size(self.tmp / 'apple/Apps/macOS/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png'),
@@ -181,7 +226,82 @@ def release(version='1.4.2', **extra):
          'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()} for name in names], **extra}
 
 
+class MacDistributionTests(TempCase):
+    def test_both_app_distributions_reject_a_stale_mcp_helper(self):
+        app = self.tmp / 'eSemnBun.app'
+        helper = app / 'Contents/Helpers/esemnbun-mcp'
+        helper.parent.mkdir(parents=True)
+        helper.touch()
+        for variant in ('desktop', 'store'):
+            with self.subTest(variant=variant):
+                result = subprocess.run(['bash', REPO / 'apple/scripts/verify-macos-distribution.sh', variant, app],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Stale standalone MCP executable', result.stderr)
+
+    def test_macos_cli_tarball_excludes_stale_build_products(self):
+        # Stub out Xcode, signing and DMG creation. Exercise the real archive command
+        # with both binaries left in the SwiftPM output directory.
+        copy_into(self.tmp, 'scripts/package-macos.sh', 'apple/scripts/require-siri-sdk.sh')
+        binaries = self.tmp / 'swift/MoldSignKit/release'
+        binaries.mkdir(parents=True)
+        (binaries / 'esemnbun').write_bytes(b'cli')
+        resources = binaries / 'MoldSign_MoldSignKit.bundle/Contents/Resources/PDFStamp'
+        resources.mkdir(parents=True)
+        for name in ('LiberationSerif-Regular.ttf', 'metrics.txt', 'coat-of-arms.txt', 'coat-of-arms.svg', 'LICENSE.txt'):
+            (resources / name).write_bytes(b'stamp')
+        (binaries / 'esemnbun-mcp').write_bytes(b'old helper')
+        tools = self.tmp / 'bin'
+        tools.mkdir()
+
+        def stub(path, body='exit 0'):
+            path.write_text('#!/bin/sh\n' + body + '\n')
+            path.chmod(0o755)
+
+        stub(self.tmp / 'apple/scripts/verify-macos-distribution.sh')
+        stub(tools / 'xcodebuild', 'echo " MARKETING_VERSION = 1.4.2"')
+        stub(tools / 'xcrun', 'case "$1" in --sdk) echo 27.0;; lipo) echo arm64 x86_64;; esac')
+        stub(tools / 'swift', 'case " $* " in *" --product esemnbun "*) echo "$PWD/release";; *) exit 1;; esac')
+        for name in ('sips', 'iconutil', 'codesign', 'dmgbuild'):
+            stub(tools / name)
+        result = subprocess.run(['bash', self.tmp / 'scripts/package-macos.sh'], cwd=self.tmp,
+                                env={'PATH': f'{tools}:/usr/bin:/bin', 'DMGBUILD': 'dmgbuild'},
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with tarfile.open(self.tmp / 'dist/macos/esemnbun-1.4.2-macos-universal.tar.gz') as archive:
+            self.assertEqual({name.split('/')[0] for name in archive.getnames()},
+                             {'esemnbun', 'MoldSign_MoldSignKit.bundle'})
+            self.assertIn('MoldSign_MoldSignKit.bundle/Contents/Resources/PDFStamp/LiberationSerif-Regular.ttf',
+                          archive.getnames())
+            self.assertEqual(archive.extractfile('esemnbun').read(), b'cli')
+
+
 class PackageDefinitionTests(TempCase):
+    def test_linux_cli_stages_its_own_resources_and_ignores_a_stale_helper(self):
+        copy_into(self.tmp, 'linux/packaging/install.sh', 'linux/packaging/systemd/esemnbun-server.service.in')
+        kit = self.tmp / 'swift/MoldSignKit'
+        binaries = kit / '.build/release'
+        binaries.mkdir(parents=True)
+        (binaries / 'esemnbun').write_bytes(b'cli')
+        (binaries / 'esemnbun-mcp').write_bytes(b'old helper')
+        (kit / 'Resources').mkdir()
+        (kit / 'Resources/localhost.p12').write_bytes(b'fixture')
+        resources = kit / 'Sources/MoldSignKit/Resources/PDFStamp'
+        resources.mkdir(parents=True)
+        (resources / 'metrics.txt').write_bytes(b'stamp')
+        # macOS install lacks GNU -D. Implement only that switch for this staging test.
+        stub = binaries / 'install'
+        stub.write_text('#!/bin/bash\nset -eu\nif [[ "$1" == -d ]]; then exec mkdir -p "$2"; fi\n'
+                        'mkdir -p "$(dirname "$3")"\nexec /usr/bin/install "-${1#-D}" "$2" "$3"\n')
+        stub.chmod(0o755)
+        dest = self.tmp / 'stage'
+        subprocess.run(['bash', self.tmp / 'linux/packaging/install.sh', dest, '/usr', 'cli'], check=True,
+                       env={'PATH': f'{binaries}:/usr/bin:/bin', 'HOME': str(self.tmp)})
+        self.assertEqual(list((dest / 'usr/bin').iterdir()), [dest / 'usr/bin/esemnbun'])
+        self.assertEqual((dest / 'usr/share/moldsign-cli/PDFStamp/metrics.txt').read_bytes(), b'stamp')
+        self.assertTrue((dest / 'usr/lib/systemd/user/esemnbun-server.service').is_file())
+
+
     def test_definitions_reference_the_public_mirror_and_release_digests(self):
         data = self.tmp / 'release.json'
         data.write_text(json.dumps(release()))
@@ -190,10 +310,17 @@ class PackageDefinitionTests(TempCase):
         formula = (self.tmp / 'out/esemnbun-cli.rb').read_text()
         self.assertIn('url "https://esemnbun.md/packages/downloads/v1.4.2/esemnbun-1.4.2-macos-universal.tar.gz"', formula)
         self.assertIn('sha256 "' + hashlib.sha256(b'esemnbun-1.4.2-macos-universal.tar.gz').hexdigest(), formula)
+        for definition in [formula, (REPO / 'distribution/packages/generated/esemnbun-cli.rb').read_text()]:
+            self.assertIn('libexec.install "MoldSign_MoldSignKit.bundle"', definition)
+            self.assertIn('bin.install_symlink libexec/"esemnbun"', definition)
+            self.assertNotIn('esemnbun-mcp', definition)
         scoop = json.loads((self.tmp / 'out/bucket/esemnbun-cli.json').read_text())
         self.assertEqual(scoop['architecture']['64bit']['hash'], hashlib.sha256(b'esemnbun-cli-1.4.2-windows-x64.zip').hexdigest())
         self.assertIn('<version>1.4.2</version>', (self.tmp / 'out/chocolatey/esemnbun-cli.nuspec').read_text())
         self.assertIn(hashlib.sha256((REPO / 'LICENSE').read_bytes()).hexdigest(), (self.tmp / 'out/arch/PKGBUILD').read_text())
+        arch = (self.tmp / 'out/arch/PKGBUILD').read_text()
+        self.assertIn('usr/bin/esemnbun"', arch)
+        self.assertNotIn('esemnbun-mcp', arch)
 
     def test_untrusted_or_unstable_releases_are_rejected(self):
         data = self.tmp / 'release.json'
@@ -229,70 +356,142 @@ class SiteRepositoryTests(TempCase):
         (self.tmp / 'website/src/data').mkdir(parents=True)
         self.blobs = {}
 
-    def published(self, tag, complete=True, draft=False):
-        repositories = tarball({'packages': None, 'packages/apt/dists/stable/Release': b'r',
-                                'packages/apt/dists/stable/Release.gpg': b's', 'packages/rpm/x86_64/repodata/repomd.xml': b'x',
-                                'packages/rpm/x86_64/repodata/repomd.xml.asc': b'y',
-                                f'packages/downloads/{tag}/esemnbun-{tag}.tar.gz': b'cli',
-                                f'packages/downloads/{tag}/nested/skip.txt': b'no'})
+    def published(self, tag, complete=True, draft=False, extra=None):
+        version = tag[1:]
         definitions = io.BytesIO()
         with zipfile.ZipFile(definitions, 'w') as archive:
             archive.writestr('arch/PKGBUILD', f'pkgver={tag}')
+        stated = {'version': version, 'definitions_sha256': hashlib.sha256(definitions.getvalue()).hexdigest()}
+        repositories = tarball({'packages': None, 'packages/apt/dists/stable/Release': b'r',
+                                'packages/apt/dists/stable/Release.gpg': b's', 'packages/rpm/x86_64/repodata/repomd.xml': b'x',
+                                'packages/rpm/x86_64/repodata/repomd.xml.asc': b'y',
+                                'packages/version.json': json.dumps(stated).encode(),
+                                f'packages/downloads/{tag}/esemnbun-{version}-macos-universal.tar.gz': b'cli',
+                                f'packages/downloads/{tag}/LICENSE': b'MIT',
+                                f'packages/downloads/{tag}/nested/skip.txt': b'no', **(extra or {})})
         files = {'esemnbun-package-repositories.tar.gz': repositories,
-                 'esemnbun-package-definitions.zip': definitions.getvalue(), 'esemnbun-cli.nupkg': b'nupkg'}
+                 'esemnbun-package-definitions.zip': definitions.getvalue(), f'esemnbun-cli.{version}.nupkg': b'nupkg'}
         if not complete:
-            files.pop('esemnbun-cli.nupkg')
+            files.pop(f'esemnbun-cli.{version}.nupkg')
         assets = []
         for name, data in files.items():
-            url = f'https://api.example.invalid/{tag}/{name}'
-            self.blobs[url] = data
-            assets.append({'name': name, 'url': url, 'digest': 'sha256:' + hashlib.sha256(data).hexdigest(),
+            identifier = len(self.blobs) + 1
+            self.blobs[identifier] = (name, data)
+            assets.append({'name': name, 'id': identifier, 'size': len(data), 'digest': 'sha256:' + hashlib.sha256(data).hexdigest(),
+                           'url': f'https://api.example.invalid/{tag}/{name}',
                            'browser_download_url': f'https://github.com/xfreebird/smartcard/releases/download/{tag}/{name}'})
         return {'tag_name': tag, 'draft': draft, 'prerelease': False, 'assets': assets}
 
     def fetch(self, current, releases):
         data = self.tmp / 'release.json'
         data.write_text(json.dumps(current))
-        commands = []
+        self.fetched = []
 
         def gh(command):
-            commands.append(command)
-            if command[2].startswith('repos/'):
+            self.assertEqual(command[:2], ['gh', 'api'])
+            if command[2] == 'repos/xfreebird/smartcard/releases?per_page=100':
                 return json.dumps(releases).encode()
-            return self.blobs[command[2]]
+            # A file is asked for by its number in this repository, never by an address the description supplied.
+            prefix = 'repos/xfreebird/smartcard/releases/assets/'
+            self.assertTrue(command[2].startswith(prefix), command[2])
+            name, body = self.blobs[int(command[2][len(prefix):])]
+            self.fetched.append(name)
+            return body
         with patch('subprocess.check_output', gh), patch('subprocess.run') as gpg:
             result = run('scripts/packages/fetch-site-repositories.py', data, root=self.tmp)
-        return result, commands, gpg
+        return result, gpg
 
     def test_signed_feeds_and_two_previous_versions_are_staged(self):
         current, older, oldest, ancient = (self.published(tag) for tag in ('v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0'))
-        result, commands, gpg = self.fetch(current, [current, older, oldest, ancient])
+        result, gpg = self.fetch(current, [current, older, oldest, ancient])
         self.assertEqual(result.code, 0, result.stderr)
         packages = self.tmp / 'website/static/packages'
         self.assertEqual((packages / 'apt/dists/stable/Release').read_bytes(), b'r')
         self.assertEqual((packages / 'PKGBUILD').read_text(), 'pkgver=v1.3.0')
-        self.assertEqual((packages / 'downloads/v1.3.0/esemnbun-cli.nupkg').read_bytes(), b'nupkg')
-        self.assertTrue((packages / 'downloads/v1.1.0/esemnbun-v1.1.0.tar.gz').is_file())
+        # Published definitions name these files on the website; the two versions before stay for package-manager caches.
+        self.assertEqual((packages / 'downloads/v1.3.0/esemnbun-1.3.0-macos-universal.tar.gz').read_bytes(), b'cli')
+        self.assertEqual((packages / 'downloads/v1.3.0/LICENSE').read_bytes(), b'MIT')
+        self.assertTrue((packages / 'downloads/v1.3.0/esemnbun-package-definitions.zip').is_file())
+        self.assertTrue((packages / 'downloads/v1.1.0/esemnbun-1.1.0-macos-universal.tar.gz').is_file())
+        self.assertTrue((packages / 'downloads/v1.2.0/LICENSE').is_file())
         self.assertFalse((packages / 'downloads/v1.0.0').exists())
         self.assertFalse((packages / 'downloads/v1.2.0/skip.txt').exists())
-        self.assertEqual(json.loads((self.tmp / 'website/src/data/package-release.json').read_text()), {'version': '1.3.0'})
+        self.assertFalse((packages / 'downloads/v1.2.0/esemnbun-package-definitions.zip').exists())
         self.assertNotIn('@VERSION@', (packages / 'index.html').read_text())
         verified = [call.args[0][0] for call in gpg.call_args_list]
         self.assertEqual(verified, ['gpg', 'gpgv', 'gpgv'])
 
+    def test_the_chocolatey_package_is_linked_on_github_and_never_copied(self):
+        current, older = self.published('v1.3.0'), self.published('v1.2.0')
+        result, _ = self.fetch(current, [current, older])
+        self.assertEqual(result.code, 0, result.stderr)
+        packages = self.tmp / 'website/static/packages'
+        self.assertEqual([path.name for path in packages.rglob('*.nupkg')], [])
+        self.assertEqual(self.fetched, ['esemnbun-package-repositories.tar.gz', 'esemnbun-package-definitions.zip',
+                                        'esemnbun-package-repositories.tar.gz'])
+        self.assertEqual(json.loads((self.tmp / 'website/src/data/package-release.json').read_text()), {'version': '1.3.0', 'chocolatey': {
+            'name': 'esemnbun-cli.1.3.0.nupkg', 'size': 5, 'sha256': hashlib.sha256(b'nupkg').hexdigest(),
+            'url': 'https://github.com/xfreebird/smartcard/releases/download/v1.3.0/esemnbun-cli.1.3.0.nupkg'}})
+        # The checked-in data is of the same form and names a release file of its own version.
+        checked_in = json.loads((REPO / 'website/src/data/package-release.json').read_text())
+        version = checked_in['version']
+        self.assertEqual(checked_in['chocolatey']['url'],
+                         f'https://github.com/xfreebird/smartcard/releases/download/v{version}/esemnbun-cli.{version}.nupkg')
+        self.assertEqual(sorted(checked_in['chocolatey']), ['name', 'sha256', 'size', 'url'])
+        self.assertRegex(checked_in['chocolatey']['sha256'], r'^[0-9a-f]{64}$')
+
     def test_partial_release_falls_back_or_keeps_existing_feeds(self):
         partial = self.published('v2.0.0', complete=False)
         good = self.published('v1.9.0')
-        result, _, _ = self.fetch(partial, [partial, good])
+        result, _ = self.fetch(partial, [partial, good])
         self.assertEqual(result.code, 0, result.stderr)
-        self.assertEqual(json.loads((self.tmp / 'website/src/data/package-release.json').read_text()), {'version': '1.9.0'})
-        result, _, gpg = self.fetch(partial, [partial, self.published('v1.8.0', draft=True)])
-        self.assertEqual((result.code, result.stdout.strip()), (0, 'No complete package release is available yet.'))
-        gpg.assert_not_called()
+        chosen = json.loads((self.tmp / 'website/src/data/package-release.json').read_text())
+        self.assertEqual((chosen['version'], chosen['chocolatey']['name']), ('1.9.0', 'esemnbun-cli.1.9.0.nupkg'))
+        for unusable in (self.published('v1.8.0', draft=True), dict(self.published('v1.8.0'), prerelease=True),
+                         dict(self.published('v1.8.0'), tag_name='nightly'), dict(self.published('v1.8.0'), tag_name='v1.8.1')):
+            result, gpg = self.fetch(partial, [partial, unusable])
+            self.assertEqual((result.code, result.stdout.strip()), (0, 'No complete package release is available yet.'))
+            gpg.assert_not_called()
+            self.assertEqual(self.fetched, [])
 
     def test_digest_mismatch_stops_before_staging(self):
         current = self.published('v1.3.0')
         current['assets'][0]['digest'] = 'sha256:' + '0' * 64
-        with self.assertRaisesRegex(AssertionError, 'Repository archive digest mismatch'):
-            self.fetch(current, [current])
+        result, gpg = self.fetch(current, [current])
+        self.assertEqual(result.code, 'Repository archive digest mismatch')
+        self.assertFalse((self.tmp / 'website/static/packages').exists())
+        gpg.assert_not_called()
+        current = self.published('v1.3.0')
+        current['assets'][1]['size'] += 1
+        self.assertEqual(self.fetch(current, [current])[0].code, 'Package definitions digest mismatch')
+        self.assertFalse((self.tmp / 'website/static/packages').exists())
+
+    def test_foreign_or_incomplete_asset_descriptions_stop_before_any_download(self):
+        for index, field, value in ((0, 'browser_download_url', 'https://example.invalid/esemnbun-package-repositories.tar.gz'),
+                                    (0, 'browser_download_url', 'https://github.com/other/smartcard/releases/download/v1.3.0/esemnbun-package-repositories.tar.gz'),
+                                    (0, 'digest', None), (0, 'digest', 'sha1:' + '0' * 40), (0, 'size', 0), (0, 'id', '1/../../x'),
+                                    (1, 'browser_download_url', 'https://github.com/xfreebird/smartcard/releases/download/v1.2.0/esemnbun-package-definitions.zip'),
+                                    (2, 'browser_download_url', 'https://esemnbun.md/packages/downloads/v1.3.0/esemnbun-cli.1.3.0.nupkg'),
+                                    (2, 'digest', 'sha256:xyz'), (2, 'size', '5')):
+            current = self.published('v1.3.0')
+            current['assets'][index][field] = value
+            result, gpg = self.fetch(current, [current])
+            self.assertEqual(result.code, 'Invalid release asset metadata: v1.3.0/' + current['assets'][index]['name'], (index, field))
+            self.assertEqual(self.fetched, [], (index, field))
+            self.assertFalse((self.tmp / 'website/static/packages').exists())
+            gpg.assert_not_called()
+
+    def test_definitions_must_belong_to_the_repository_archive(self):
+        current = self.published('v1.3.0')
+        stranger = io.BytesIO()
+        with zipfile.ZipFile(stranger, 'w') as archive:
+            archive.writestr('arch/PKGBUILD', 'pkgver=other')
+        asset = current['assets'][1]
+        self.blobs[asset['id']] = (asset['name'], stranger.getvalue())
+        asset.update(size=len(stranger.getvalue()), digest='sha256:' + hashlib.sha256(stranger.getvalue()).hexdigest())
+        result, _ = self.fetch(current, [current])
+        self.assertEqual(result.code, 'Package definitions do not belong to the repository archive')
+        self.assertFalse((self.tmp / 'website/static/packages').exists())
+        outside = self.published('v1.3.0', extra={'elsewhere/esemnbun.msi': b'no'})
+        self.assertEqual(self.fetch(outside, [outside])[0].code, 'Unexpected file in the repository archive')
         self.assertFalse((self.tmp / 'website/static/packages').exists())

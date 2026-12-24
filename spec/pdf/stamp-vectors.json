@@ -1,0 +1,1572 @@
+{
+  "about" : "Shared by the Swift, Kotlin and C# cores. emblems: an SVG and the PDF drawing operators it must become (or error). Record again from Swift with MSIGN_RECORD_VECTORS=1 swift test --filter PDFStampVectorTests.",
+  "coatOfArms" : {
+    "height" : "606",
+    "length" : 34593,
+    "sha256" : "6ec5928d66eee66ce67b90fac03aff5aeb373a091750fd35dd4672b0922fb1e8",
+    "width" : "492"
+  },
+  "emblems" : [
+    {
+      "content" : "1 0 0 -1 0 20 cm\nq\n1 0 0 rg\n0 0 m\n10 0 l\n10 20 l\n0 20 l\nh\nf\nQ\n",
+      "height" : "20",
+      "name" : "rect-basic",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 20\"><rect width=\"10\" height=\"20\" fill=\"#ff0000\"/></svg>",
+      "width" : "10"
+    },
+    {
+      "content" : "1 0 0 -1 5 5 cm\nq\n0 0 1 RG 0.5 w\n4 0 m\n4 2.209 2.209 4 0 4 c\n-2.209 4 -4 2.209 -4 0 c\n-4 -2.209 -2.209 -4 0 -4 c\n2.209 -4 4 -2.209 4 0 c\nh\nS\nQ\n",
+      "height" : "10",
+      "name" : "viewbox-offset",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-5 -5 10 10\"><circle r=\"4\" fill=\"none\" stroke=\"blue\" stroke-width=\"0.5\"/></svg>",
+      "width" : "10"
+    },
+    {
+      "content" : "1 0 0 -1 0 96 cm\nq\n0 0.667 0 rg\n0 0 m\n192 0 l\n96 96 l\nh\nf\nQ\n",
+      "height" : "96",
+      "name" : "size-without-viewbox",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2in\" height=\"96px\"><polygon points=\"0,0 192,0 96,96\" fill=\"#0a0\"/></svg>",
+      "width" : "192"
+    },
+    {
+      "content" : "1 0 0 -1 0 40 cm\nq\n0 0 0 rg\n10 10 m\n30 10 l\n30 30 l\n10 30 l\nh\n15 15 m\n25 15 l\n25 25 l\n15 25 l\nh\nf*\nQ\n",
+      "height" : "40",
+      "name" : "path-relative-evenodd",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><path d=\"M10 10 l20 0 0 20 -20 0z m5 5h10v10h-10z\" fill-rule=\"evenodd\"/></svg>",
+      "width" : "40"
+    },
+    {
+      "content" : "1 0 0 -1 0 100 cm\nq\n0 0 0 RG 1 w\n10 80 m\n40 10 65 10 95 80 c\n125 150 150 150 180 80 c\n95 27 55 20.333 60 60 c\n65 99.667 75 76.333 90 -10 c\n105 -96.333 78.333 -92.917 10 0.25 c\nS\nQ\n",
+      "height" : "100",
+      "name" : "path-curves-compact-numbers",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path d=\"M10,80C40,10 65,10 95,80S150,150 180,80Q52.5.5 60 60T90-10 1e1,2.5E-1\" fill=\"none\" stroke=\"#000\"/></svg>",
+      "width" : "100"
+    },
+    {
+      "content" : "1 0 0 -1 0 200 cm\nq\n0 0.502 0 rg\n10 80 m\n-2.426 111.756 13.244 147.574 45 160 c\n76.756 172.426 112.574 156.756 125 125 c\n125 80 l\nh\nf\nQ\nq\n1 0 0 RG 1 w\n50 50 m\n50 47.239 52.239 45 55 45 c\n57.761 45 60 47.239 60 50 c\n60 47.239 57.761 45 55 45 c\n52.239 45 50 47.239 50 50 c\nS\nQ\nq\n0 0 0 RG 1 w\n0 0 m\n10 10 l\n34.853 -14.853 75.147 -14.853 100 10 c\n124.853 34.853 124.853 75.147 100 100 c\nS\nQ\n",
+      "height" : "200",
+      "name" : "path-arcs",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 200\"><path d=\"M10 80 A45 45 0 0 0 125 125 L125 80 Z\" fill=\"green\"/><path d=\"M50 50a5 5 0 1110 0a5,5 30 0,0 -10,0\" fill=\"none\" stroke=\"red\"/><path d=\"M0 0A0 5 0 0 1 10 10A2 2 0 0 1 100 100\" fill=\"none\" stroke=\"black\"/></svg>",
+      "width" : "200"
+    },
+    {
+      "content" : "1 0 0 -1 0 100 cm\nq 1.732051 1 -0.25 0.433013 10 20 cm\nq\n1 0 0.176327 1 5 5 cm\n0 0 0 rg\n0 0 m\n10 0 l\n10 10 l\n0 10 l\nh\nf\nQ\nq\n2 -0.535898 0 2 3 -0.804 cm\n0 0 0 rg\n20 0 m\n24 0 l\n24 4 l\n20 4 l\nh\nf\nQ\nQ\n",
+      "height" : "100",
+      "name" : "transforms",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g transform=\"translate(10,20) rotate(30) scale(2 .5)\"><rect width=\"10\" height=\"10\" transform=\"matrix(1 0 0 1 5 5) skewX(10)\"/><rect x=\"20\" width=\"4\" height=\"4\" transform=\"skewY(-15)translate(3)scale(2)\"/></g></svg>",
+      "width" : "100"
+    },
+    {
+      "content" : "1 0 0 -1 0 100 cm\nq\n0.707107 0.707107 -0.707107 0.707107 50 -20.711 cm\n0 0 0.502 rg\n40 40 m\n60 40 l\n60 60 l\n40 60 l\nh\nf\nQ\n",
+      "height" : "100",
+      "name" : "rotate-about-point",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"40\" y=\"40\" width=\"20\" height=\"20\" transform=\"rotate(45 50 50)\" fill=\"navy\"/></svg>",
+      "width" : "100"
+    },
+    {
+      "content" : "1 0 0 -1 0 50 cm\nq\n0 0.667 0 rg\n0.039 0.078 0.118 RG 2 w\n2 J\n1 j\n10 M\n5 5 m\n45 5 l\n45 45 l\nh\nB\nQ\n",
+      "height" : "50",
+      "name" : "style-attribute",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 50 50\"><path d=\"M5 5H45V45Z\" style=\"fill:#0a0; stroke: rgb(10,20,30);stroke-width:2;stroke-linejoin:round;stroke-linecap:square;stroke-miterlimit:10\"/></svg>",
+      "width" : "50"
+    },
+    {
+      "content" : "1 0 0 -1 0 50 cm\nq\n0.071 0.204 0.337 rg\n0 0 m\n10 0 l\n10 10 l\n0 10 l\nh\nf\nQ\nq\n0.071 0.204 0.337 rg\n1 0 0 RG 3 w\n12 0 m\n22 0 l\n22 10 l\n12 10 l\nh\nB\nQ\nq\n0 0 0 RG 1 w\n24 0 m\n34 0 l\n34 10 l\n24 10 l\nh\nS\nQ\nq\n0 0 0 rg\n44 5 m\n44 7.209 42.209 9 40 9 c\n37.791 9 36 7.209 36 5 c\n36 2.791 37.791 1 40 1 c\n42.209 1 44 2.791 44 5 c\nh\nf\nQ\n",
+      "height" : "50",
+      "name" : "css-classes",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 50 50\"><style type=\"text/css\"><![CDATA[ /* palette */ .a{fill:#123456} #x{stroke:red;stroke-width:3} rect.b, .c {fill:none;stroke:#000} ]]></style><rect class=\"a\" width=\"10\" height=\"10\"/><rect id=\"x\" class=\"a\" x=\"12\" width=\"10\" height=\"10\"/><rect class=\"b other\" x=\"24\" width=\"10\" height=\"10\"/><circle class=\"b\" cx=\"40\" cy=\"5\" r=\"4\"/></svg>",
+      "width" : "50"
+    },
+    {
+      "content" : "1 0 0 -1 0 20 cm\nq\n0 0 0 RG 2 w\n0 0 m\n10 0 l\n10 10 l\n0 10 l\nh\nS\nQ\nq\n1 1 0 rg\n12 0 m\n22 0 l\n22 10 l\n12 10 l\nh\nf\nQ\nq\n0 0 0 RG 2 w\n48 0 m\n58 0 l\n58 10 l\n48 10 l\nh\nS\nQ\n",
+      "height" : "20",
+      "name" : "inherit-display-visibility",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 20\"><g fill=\"none\" stroke=\"black\" stroke-width=\"2\"><rect width=\"10\" height=\"10\"/><rect x=\"12\" width=\"10\" height=\"10\" fill=\"yellow\" stroke=\"none\"/><rect x=\"24\" width=\"10\" height=\"10\" display=\"none\"/><g visibility=\"hidden\"><rect x=\"36\" width=\"10\" height=\"10\"/><rect x=\"48\" width=\"10\" height=\"10\" visibility=\"visible\" fill=\"inherit\"/></g></g></svg>",
+      "width" : "60"
+    },
+    {
+      "content" : "1 0 0 -1 0 60 cm\nq\n0 0 0 rg\n7 2 m\n37 2 l\n39.761 2 42 4.239 42 7 c\n42 17 l\n42 19.761 39.761 22 37 22 c\n7 22 l\n4.239 22 2 19.761 2 17 c\n2 7 l\n2 4.239 4.239 2 7 2 c\nh\nf\nQ\nq\n0 0.502 0.502 rg\n22 30 m\n22 30 l\n33.046 30 42 31.791 42 34 c\n42 46 l\n42 48.209 33.046 50 22 50 c\n22 50 l\n10.954 50 2 48.209 2 46 c\n2 34 l\n2 31.791 10.954 30 22 30 c\nh\nf\nQ\nq\n0.667 0.733 0.8 rg\n90 15 m\n90 20.523 81.046 25 70 25 c\n58.954 25 50 20.523 50 15 c\n50 9.477 58.954 5 70 5 c\n81.046 5 90 9.477 90 15 c\nh\nf\nQ\nq\n0.502 0 0 RG 1.5 w\n50 40 m\n110 55 l\nS\nQ\nq\n0.275 0.51 0.706 RG 1 w\n50 30 m\n60 35 l\n70 30 l\n80 35 l\nS\nQ\n",
+      "height" : "60",
+      "name" : "shapes",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 60\"><rect x=\"2\" y=\"2\" width=\"40\" height=\"20\" rx=\"5\"/><rect x=\"2\" y=\"30\" width=\"40\" height=\"20\" rx=\"50\" ry=\"4\" fill=\"teal\"/><ellipse cx=\"70\" cy=\"15\" rx=\"20\" ry=\"10\" fill=\"#abc\"/><line x1=\"50\" y1=\"40\" x2=\"110\" y2=\"55\" stroke=\"maroon\" stroke-width=\"1.5\" fill=\"red\"/><polyline points=\"50 30 60 35 70 30 80 35\" fill=\"none\" stroke=\"steelblue\"/></svg>",
+      "width" : "120"
+    },
+    {
+      "content" : "1 0 0 -1 0 10 cm\nq\n1 0.667 0 rg\n0 0 m\n10 0 l\n10 10 l\n0 10 l\nh\nf\nQ\nq\n1 0.5 0 rg\n10 0 m\n20 0 l\n20 10 l\n10 10 l\nh\nf\nQ\nq\n0.4 0.2 0.6 rg\n20 0 m\n30 0 l\n30 10 l\n20 10 l\nh\nf\nQ\nq\n0 0 0 rg\n30 0 m\n40 0 l\n40 10 l\n30 10 l\nh\nf\nQ\nq\n1 0 0.502 RG 1 w\n40 0 m\n50 0 l\n50 10 l\n40 10 l\nh\nS\nQ\nq\n0 0 0 rg\n50 0 m\n60 0 l\n60 10 l\n50 10 l\nh\nf\nQ\n",
+      "height" : "10",
+      "name" : "colours",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 10\"><rect width=\"10\" height=\"10\" fill=\"#FA0\"/><rect x=\"10\" width=\"10\" height=\"10\" fill=\"rgb(100%, 50%, 0%)\"/><rect x=\"20\" width=\"10\" height=\"10\" fill=\"RebeccaPurple\"/><rect x=\"30\" width=\"10\" height=\"10\" fill=\"currentColor\"/><rect x=\"40\" width=\"10\" height=\"10\" fill=\"transparent\" stroke=\"rgb(300,-5,128)\"/><rect x=\"50\" width=\"10\" height=\"10\"/></svg>",
+      "width" : "60"
+    },
+    {
+      "content" : "1 0 0 -1 0 10 cm\nq\n0 0 0 RG 1 w\n10 0 m\n20 0 l\n20 10 l\n10 10 l\nh\nS\nQ\nq\n0 0 0 rg\n20 0 m\n30 0 l\n30 10 l\n20 10 l\nh\nf\nQ\n",
+      "height" : "10",
+      "name" : "opacity-zero-is-skipped",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 30 10\"><rect width=\"10\" height=\"10\" opacity=\"0\"/><rect x=\"10\" width=\"10\" height=\"10\" fill-opacity=\"0\" stroke=\"black\" stroke-opacity=\"0.5\"/><rect x=\"20\" width=\"10\" height=\"10\" opacity=\".4\"/></svg>",
+      "width" : "30"
+    },
+    {
+      "content" : "1 0 0 -1 0 20 cm\nq\n0.2 0.4 0.6 rg\n2 2 m\n18 2 l\n18 18 l\n2 18 l\nh\nf\nQ\n",
+      "height" : "20",
+      "name" : "prolog-doctype-metadata",
+      "svg" : "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<!-- Generator: test -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [\n  <!ENTITY ns_extend \"http://ns.adobe.com/Extensibility/1.0/\">\n]>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" version=\"1.1\" viewBox=\"0 0 20 20\" xml:space=\"preserve\"><title>A &amp; B</title><desc>text</desc><metadata><rdf:RDF xmlns:rdf=\"x\"><cc:Work xmlns:cc=\"y\"/></rdf:RDF></metadata><defs><linearGradient id=\"unused\"><stop offset=\"0\"/></linearGradient></defs><g id=\"layer\"><path d=\"M2 2h16v16h-16z\" fill=\"#369\"/></g></svg>\n",
+      "width" : "20"
+    },
+    {
+      "content" : "1 0 0 -1 0 20 cm\nq\n0 0 1 rg\n0 0 m\n20 0 l\n20 20 l\n0 20 l\nh\nf\nQ\n",
+      "height" : "20",
+      "name" : "namespace-prefix-and-editor-data",
+      "svg" : "<svg:svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns:sodipodi=\"s\" xmlns:inkscape=\"i\" viewBox=\"0 0 20 20\" inkscape:version=\"1.2\"><sodipodi:namedview pagecolor=\"#ffffff\"/><svg:g inkscape:label=\"Layer 1\"><svg:rect width=\"20\" height=\"20\" svg:fill=\"red\" fill=\"blue\" sodipodi:nodetypes=\"cc\"/></svg:g></svg:svg>",
+      "width" : "20"
+    },
+    {
+      "content" : "1 0 0 -1 0 20 cm\nq\n1 0 0 rg\n0 0 m\n20 0 l\n20 20 l\n0 20 l\nh\nf\nQ\n",
+      "height" : "20",
+      "name" : "illustrator-switch",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 20\"><switch><foreignObject requiredExtensions=\"x\" width=\"1\" height=\"1\"><i:pgfRef xmlns:i=\"i\" xlink:href=\"#a\"/></foreignObject><g><rect width=\"20\" height=\"20\" fill=\"#f00\"/></g></switch></svg>",
+      "width" : "20"
+    },
+    {
+      "content" : "1 0 0 -1 0 10 cm\nq\n0 1 0 rg\n0 0 m\n10 0 l\n10 10 l\nh\nf\nQ\n",
+      "height" : "10",
+      "name" : "single-quotes-and-entities",
+      "svg" : "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path id='a&amp;b' d='M0 0L10 0 10 10z' fill='&#35;' style='fill:lime'/></svg>",
+      "width" : "10"
+    },
+    {
+      "error" : true,
+      "name" : "text",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><text x=\"1\" y=\"9\">A</text></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "image",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><image width=\"10\" height=\"10\" href=\"data:image/png;base64,AAAA\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "use",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><defs><rect id=\"r\" width=\"5\" height=\"5\"/></defs><use href=\"#r\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "gradient-fill",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient></defs><rect width=\"10\" height=\"10\" fill=\"url(#g)\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "clip-path",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" clip-path=\"url(#c)\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "mask-in-style",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><g style=\"mask:url(#m)\"><rect width=\"10\" height=\"10\"/></g></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "filter",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" filter=\"url(#f)\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "foreign-object",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><foreignObject width=\"10\" height=\"10\"><p>x</p></foreignObject></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "nested-svg",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><svg viewBox=\"0 0 1 1\"><rect width=\"1\" height=\"1\"/></svg></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "root-is-not-svg",
+      "svg" : "<html><body><svg viewBox=\"0 0 1 1\"><rect width=\"1\" height=\"1\"/></svg></body></html>"
+    },
+    {
+      "error" : true,
+      "name" : "unclosed-element",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><g><rect width=\"10\" height=\"10\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "unterminated-attribute",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10 height=\"10\"/>"
+    },
+    {
+      "error" : true,
+      "name" : "nothing-drawn",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><g><rect width=\"10\" height=\"10\" fill=\"none\"/></g></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "path-data-incomplete",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M 10\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "path-data-unknown-command",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0 X 5 5\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "path-data-number-first",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"10 10 L 5 5\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "viewbox-empty",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 0 10\"><rect width=\"10\" height=\"10\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "size-in-percent",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100%\" height=\"100%\"><rect width=\"10\" height=\"10\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "unknown-colour",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" fill=\"rgba(0,0,0,.5)\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "unknown-transform",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" transform=\"perspective(4)\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "rect-without-size",
+      "svg" : "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect x=\"1\" y=\"1\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "entity-is-never-expanded",
+      "svg" : "<!DOCTYPE svg [<!ENTITY secret SYSTEM \"file:///etc/passwd\">]><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" fill=\"&secret;\"/></svg>"
+    },
+    {
+      "error" : true,
+      "name" : "not-utf8-text",
+      "svg" : ""
+    },
+    {
+      "error" : true,
+      "name" : "empty",
+      "svg" : ""
+    }
+  ],
+  "pageLists" : [
+    {
+      "pageCount" : 9,
+      "pages" : [
+        0,
+        2,
+        4,
+        5,
+        6
+      ],
+      "text" : "1, 3, 5-7"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : [
+        0,
+        2
+      ],
+      "text" : "3;1;1"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : [
+        1,
+        2
+      ],
+      "text" : " 2 – 3 "
+    },
+    {
+      "pageCount" : 1,
+      "pages" : [
+        0
+      ],
+      "text" : "1-1"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : ""
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "0"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "4"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "2-1"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "1-"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "-2"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "a"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "1,,x"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "1.5"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "１"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : null,
+      "text" : "1-2-3"
+    },
+    {
+      "pageCount" : 0,
+      "pages" : null,
+      "text" : "1"
+    },
+    {
+      "pageCount" : 3,
+      "pages" : [
+        0,
+        1
+      ],
+      "text" : "1,,2"
+    }
+  ],
+  "pageTexts" : [
+    {
+      "pages" : [
+        6,
+        0,
+        2,
+        4,
+        5,
+        2
+      ],
+      "text" : "1, 3, 5-7"
+    },
+    {
+      "pages" : [
+
+      ],
+      "text" : ""
+    },
+    {
+      "pages" : [
+        0,
+        1
+      ],
+      "text" : "1-2"
+    },
+    {
+      "pages" : [
+        3
+      ],
+      "text" : "4"
+    }
+  ],
+  "placements" : {
+    "about" : "Five pages (box, rotation) and placements with places of their own (spec/pdf/visible-signature.md). stamped: the pages that show the stamp, the field first. rects: the /Rect of the stamp on each. selecting and fitted: the placement each call returns. refused: writing the stamp fails. Computed by a script outside the cores, not recorded from one of them.",
+    "cases" : [
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1,
+                2,
+                3,
+                4
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "the same place on five pages of different sizes and rotations",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            1,
+            2,
+            3,
+            4
+          ],
+          "page" : 0,
+          "places" : [
+
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "150.00000 320.00000 330.00000 400.00000"
+          },
+          {
+            "page" : 1,
+            "rect" : "270.00000 205.00000 320.00000 415.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "180.00000 200.00000 300.00000 240.00000"
+          },
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 4,
+            "rect" : "160.00000 340.00000 340.00000 420.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              3,
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 3,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 3
+          },
+          {
+            "pages" : [
+              2
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 2,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          }
+        ],
+        "stamped" : [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          }
+        ],
+        "name" : "pages 1 and 3, top left and bottom right, page 2 without a stamp",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 0,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "30.00000 680.00000 210.00000 760.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "20.00000 340.00000 140.00000 380.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              0
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              2,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                4
+              ],
+              "page" : 2,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 2
+          },
+          {
+            "pages" : [
+              1,
+              3
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                3
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              2,
+              3
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                0,
+                3
+              ],
+              "page" : 2,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 2
+          }
+        ],
+        "stamped" : [
+          0,
+          2
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 4,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                1
+              ],
+              "page" : 3,
+              "places" : [
+                {
+                  "height" : 0.25,
+                  "page" : 1,
+                  "width" : 0.5,
+                  "x" : 0.1,
+                  "y" : 0.2
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.25,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "the field on a turned page at the shared place, one other page moved",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            1
+          ],
+          "page" : 3,
+          "places" : [
+            {
+              "height" : 0.25,
+              "page" : 1,
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 1,
+            "rect" : "120.00000 100.00000 245.00000 450.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.25,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.5,
+              "x" : 0.1,
+              "y" : 0.2
+            },
+            "preferred" : 3
+          }
+        ],
+        "stamped" : [
+          3,
+          1
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 9,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                },
+                {
+                  "height" : 0.2,
+                  "page" : 7,
+                  "width" : 0.2,
+                  "x" : 0.1,
+                  "y" : 0.1
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 3,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          },
+          {
+            "pageCount" : 1,
+            "placement" : {
+              "allPages" : true,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "all pages, the first and the last moved, a place for a page the document does not have",
+        "placement" : {
+          "allPages" : true,
+          "height" : 0.1,
+          "otherPages" : [
+
+          ],
+          "page" : 1,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 0,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 4,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            },
+            {
+              "height" : 0.2,
+              "page" : 7,
+              "width" : 0.2,
+              "x" : 0.1,
+              "y" : 0.1
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 1,
+            "rect" : "270.00000 205.00000 320.00000 415.00000"
+          },
+          {
+            "page" : 0,
+            "rect" : "30.00000 680.00000 210.00000 760.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "180.00000 200.00000 300.00000 240.00000"
+          },
+          {
+            "page" : 3,
+            "rect" : "320.00000 270.00000 400.00000 450.00000"
+          },
+          {
+            "page" : 4,
+            "rect" : "400.00000 60.00000 580.00000 140.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              1
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                0
+              ],
+              "page" : 4,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 0,
+                  "width" : 0.3,
+                  "x" : 0.05,
+                  "y" : 0.05
+                },
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 4
+          }
+        ],
+        "stamped" : [
+          1,
+          0,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 4,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          },
+          {
+            "pageCount" : 2,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 1,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          }
+        ],
+        "name" : "one page that kept a place of its own",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+
+          ],
+          "page" : 4,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 4,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 4,
+            "rect" : "400.00000 60.00000 580.00000 140.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+
+              ],
+              "page" : 4,
+              "places" : [
+
+              ],
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            },
+            "preferred" : null
+          },
+          {
+            "pages" : [
+              0,
+              4
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                4
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 4,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : null
+          }
+        ],
+        "stamped" : [
+          4
+        ]
+      },
+      {
+        "fitted" : [
+          {
+            "pageCount" : 5,
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            }
+          }
+        ],
+        "name" : "a place for a page that shows no stamp is not used",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 1,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            },
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.65,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "rects" : [
+          {
+            "page" : 0,
+            "rect" : "150.00000 320.00000 330.00000 400.00000"
+          },
+          {
+            "page" : 2,
+            "rect" : "20.00000 340.00000 140.00000 380.00000"
+          }
+        ],
+        "selecting" : [
+          {
+            "pages" : [
+              0,
+              2
+            ],
+            "placement" : {
+              "allPages" : false,
+              "height" : 0.1,
+              "otherPages" : [
+                2
+              ],
+              "page" : 0,
+              "places" : [
+                {
+                  "height" : 0.1,
+                  "page" : 2,
+                  "width" : 0.3,
+                  "x" : 0.65,
+                  "y" : 0.85
+                }
+              ],
+              "width" : 0.3,
+              "x" : 0.25,
+              "y" : 0.5
+            },
+            "preferred" : 0
+          }
+        ],
+        "stamped" : [
+          0,
+          2
+        ]
+      },
+      {
+        "name" : "a place that leaves the page",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.3,
+              "x" : 0.8,
+              "y" : 0.85
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place without a size",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 2,
+              "width" : 0.0,
+              "x" : 0.2,
+              "y" : 0.2
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place that does not fit, on a page that shows no stamp",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : 1,
+              "width" : 0.3,
+              "x" : 0.2,
+              "y" : 0.95
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      },
+      {
+        "name" : "a place for a page before the first",
+        "placement" : {
+          "allPages" : false,
+          "height" : 0.1,
+          "otherPages" : [
+            2
+          ],
+          "page" : 0,
+          "places" : [
+            {
+              "height" : 0.1,
+              "page" : -1,
+              "width" : 0.3,
+              "x" : 0.05,
+              "y" : 0.05
+            }
+          ],
+          "width" : 0.3,
+          "x" : 0.25,
+          "y" : 0.5
+        },
+        "refused" : true
+      }
+    ],
+    "pages" : [
+      {
+        "box" : [
+          0,
+          0,
+          600,
+          800
+        ],
+        "rotate" : 0
+      },
+      {
+        "box" : [
+          20,
+          30,
+          520,
+          730
+        ],
+        "rotate" : 90
+      },
+      {
+        "box" : [
+          0,
+          0,
+          400,
+          400
+        ],
+        "rotate" : 180
+      },
+      {
+        "box" : [
+          0,
+          0,
+          800,
+          600
+        ],
+        "rotate" : 270
+      },
+      {
+        "box" : [
+          10,
+          20,
+          610,
+          820
+        ],
+        "rotate" : 0
+      }
+    ]
+  },
+  "reasons" : [
+    {
+      "language" : "ro",
+      "reason" : "standard",
+      "text" : "MoldSign Signature"
+    },
+    {
+      "language" : "ru",
+      "reason" : "standard",
+      "text" : "MoldSign Signature"
+    },
+    {
+      "language" : "ro",
+      "reason" : "approved",
+      "text" : "Aprobat"
+    },
+    {
+      "language" : "en",
+      "reason" : "approved",
+      "text" : "Approved"
+    },
+    {
+      "language" : "ru",
+      "reason" : "approved",
+      "text" : "Утверждено"
+    },
+    {
+      "language" : "ro",
+      "reason" : "endorsed",
+      "text" : "Avizat"
+    },
+    {
+      "language" : "en",
+      "reason" : "endorsed",
+      "text" : "Endorsed"
+    },
+    {
+      "language" : "ru",
+      "reason" : "endorsed",
+      "text" : "Согласовано"
+    },
+    {
+      "language" : "en",
+      "reason" : "custom:Verificat juridic",
+      "text" : "Verificat juridic"
+    },
+    {
+      "language" : "ro",
+      "reason" : "custom:  two\nlines ",
+      "text" : "two lines"
+    },
+    {
+      "language" : "ro",
+      "reason" : "custom:   ",
+      "text" : "MoldSign Signature"
+    },
+    {
+      "language" : "ro",
+      "reason" : "custom:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "language" : "ro",
+      "reason" : "something-else",
+      "text" : "MoldSign Signature"
+    }
+  ]
+}

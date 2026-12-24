@@ -19,13 +19,21 @@ public sealed partial class CardPage : Page
     /// <summary>Debug screenshots of the phone states (<c>MSIGN_DEMO_PHONE</c>).</summary>
     private readonly PhonePanelState? _phonePreview = PhonePreview.Panel;
     /// <summary>The phone this page listens to while it is shown (the services are replaced when the demo is switched).</summary>
-    private PhoneSignerComputer? _phone;
+    private AppServices? _services;
 
     /// <summary>
     /// "Connect a phone…" was pressed. The page lives in a dialog and the connection code is a dialog too, so its
     /// host closes first and opens the code (one ContentDialog at a time per window).
     /// </summary>
     public event EventHandler? ConnectPhoneRequested;
+
+    /// <summary>The photo and details of the card shown were asked for; the host closes this dialog and opens that window.</summary>
+    internal event EventHandler<CardDetailsTarget>? DetailsRequested;
+
+    private void OnCardDetails(object sender, RoutedEventArgs e)
+    {
+        if (!UsePhone && !State.IsBusy && CardDetailsTarget.Current(App.Current.Services) is { } target) DetailsRequested?.Invoke(this, target);
+    }
 
     public CardPage()
     {
@@ -35,19 +43,26 @@ public sealed partial class CardPage : Page
         PhonePinText.Text = Loc.Get("phone_pin_on_phone");
         PhoneCard.ConnectRequested += (_, _) => { if (!State.IsBusy) ConnectPhoneRequested?.Invoke(this, EventArgs.Empty); };
         PhoneCard.ForgetRequested += (_, phone) => App.Current.Services.Phone.Forget(phone);
+        PhoneCard.DetailsRequested += (_, offer) =>
+        {
+            if (CardDetailsTarget.FromPhone(App.Current.Services, offer) is { } target) DetailsRequested?.Invoke(this, target);
+        };
         CardScroll.AddHandler(KeyDownEvent, new KeyEventHandler(OnScrollKeyDown), handledEventsToo: true);
         Loaded += (_, _) =>
         {
             State.WalletChanged += OnWalletChanged;
-            _phone = App.Current.Services.Phone;
-            _phone.Changed += ShowSelectedCard;
+            _services = App.Current.Services;
+            _services.Phone.Changed += ShowSelectedCard;
+            _services.DetailsChanged += ShowSelectedCard;
             ShowSelectedCard();
         };
         Unloaded += (_, _) =>
         {
             State.WalletChanged -= OnWalletChanged;
-            if (_phone is not null) _phone.Changed -= ShowSelectedCard;
-            _phone = null;
+            if (_services is null) return;
+            _services.Phone.Changed -= ShowSelectedCard;
+            _services.DetailsChanged -= ShowSelectedCard;
+            _services = null;
         };
     }
 
@@ -76,8 +91,13 @@ public sealed partial class CardPage : Page
         // Said about a card that is shown; without one the panel's own words are enough.
         PhonePinNote.Visibility = phone?.Certificate is not null ? Visibility.Visible : Visibility.Collapsed;
         ReaderLabel.Text = onPhone ? Loc.Get("phone_source_phone") : Loc.Get("CardReader/Text");
-        if (phone is not null) PhoneCard.Show(phone, _phonePreview is null ? services.Phone.Phones : [], State.IsBusy);
+        if (phone is not null) PhoneCard.Show(phone, _phonePreview is null ? services.Phone.Phones : [], State.IsBusy,
+            _phonePreview is null ? "CardPhotoDetails" : null);
+        else PhoneCard.Clear();
 
+        var target = onPhone ? null : CardDetailsTarget.Current(services);
+        CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(services, target.Certificate.Sha1);
         CertificateSummary? certificate = phone is not null ? phone.Certificate : State.Certificate;
         CertificateProperties.Visibility = certificate is null ? Visibility.Collapsed : Visibility.Visible;
         HolderText.Text = certificate?.CommonName ?? "—";
@@ -89,7 +109,7 @@ public sealed partial class CardPage : Page
         SerialText.Text = certificate?.SerialNumber ?? "—";
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";
-        ForgetPinButton.IsEnabled = !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
+        ForgetPinButton.IsEnabled = !onPhone && !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
     }
 
     private void OnScrollKeyDown(object sender, KeyRoutedEventArgs e)

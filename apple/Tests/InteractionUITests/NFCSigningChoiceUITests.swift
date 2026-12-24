@@ -51,26 +51,36 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertFalse(app.secureTextFields.firstMatch.exists)
     }
 
-    func testGuideAndSimpleCardScreen() {
-        let app = launch(cards: "none")
+    func testGuideReturnsToSigningAndRemainsAvailableInSettings() {
+        let app = launch(cards: "none", files: false, savedCards: false)
+        XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 15))
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
         app.buttons["signing.nfc.help"].tapWhenReady()
         XCTAssertTrue(app.staticTexts["Choose your document"].waitForPresence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Confirm your PIN"].exists)
         let tap = app.staticTexts["Tap and hold your card"]
         for _ in 0..<3 where !tap.isHittable { app.swipeUp() }
         XCTAssertTrue(tap.isHittable)
+        let tips = app.staticTexts["signing.help.cardProblems"]
+        for _ in 0..<3 where !tips.isHittable { app.swipeUp() }
+        XCTAssertTrue(tips.isHittable)
+        XCTAssertFalse(app.buttons["help.cardDetails"].exists)
         app.buttons["nfc.help.close"].tapWhenReady()
-        app.selectMainTab("Settings")
-        app.buttons["settings.card"].tapWhenReady()
         XCTAssertTrue(app.buttons["signing.nfc.help"].waitForPresence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["signing.steps"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["card.pin.status"].exists)
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "simple-nfc-card-screen"
+        attachment.name = "nfc-return-to-signing"
         attachment.lifetime = .keepAlways
         add(attachment)
-        app.buttons["signing.nfc.help"].tapWhenReady()
-        XCTAssertTrue(app.buttons["nfc.help.close"].waitForPresence(timeout: 5))
+        app.selectMainTab("Settings")
+        let help = app.buttons["settings.help"]
+        for _ in 0..<3 where !help.isHittable { app.swipeUp() }
+        help.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["settings.help.page"].waitForPresence(timeout: 5))
+        app.buttons["settings.sheet.done"].tapWhenReady()
+        app.selectMainTab("Sign")
+        XCTAssertTrue(app.buttons["signing.method"].label.contains("NFC"))
     }
 
     func testFirstScreenHasOneClearNextAction() throws {
@@ -87,15 +97,19 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertTrue(choose.waitForPresence(timeout: 10))
     }
 
-    func testReaderSetupIsVisibleOnSignAndCard() {
+    func testReaderSetupRemainsVisibleAfterChoosingReaderInSettings() {
         for (scenario, instruction) in [("no-reader", "Connect the reader"), ("empty-reader", "Insert the card")] {
             let app = launch(cards: "none", files: false, scenario: scenario)
             app.selectSigningMethod("reader")
             XCTAssertTrue(app.staticTexts[instruction].firstMatch.waitForPresence(timeout: 5))
             XCTAssertTrue(app.staticTexts[instruction].firstMatch.isHittable)
             XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+            XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+            app.selectSigningMethod("nfc")
             app.selectMainTab("Settings")
-            app.buttons["settings.card"].tapWhenReady()
+            app.selectSettingsSigningMethod("reader")
+            app.selectMainTab("Sign")
+            XCTAssertTrue(app.buttons["signing.method"].label.contains("reader"))
             XCTAssertTrue(app.staticTexts[instruction].firstMatch.waitForPresence(timeout: 5))
             XCTAssertTrue(app.staticTexts[instruction].firstMatch.isHittable)
             let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -110,15 +124,39 @@ final class NFCSigningChoiceUITests: XCTestCase {
         app.selectSigningMethod("reader")
         XCTAssertEqual(app.buttons["signing.method"].frame.minY, choiceY, accuracy: 1)
         XCTAssertEqual(app.buttons["sign.pickFiles"].frame.minY, chooseY, accuracy: 1)
-        let details = app.buttons["sign.cardDetails"]
-        XCTAssertTrue(details.waitForPresence(timeout: 5))
-        XCTAssertTrue(details.isHittable)
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = "phone-reader-card-with-details"; image.lifetime = .keepAlways; add(image)
-        details.tapWhenReady()
+        app.openCardDetailsFromGuide()
         XCTAssertTrue(app.navigationBars["Card details"].waitForPresence(timeout: 5))
         let detailImage = XCTAttachment(screenshot: app.screenshot())
         detailImage.name = "phone-card-details"; detailImage.lifetime = .keepAlways; add(detailImage)
+    }
+
+    func testDemoReaderDetailsFromSignAndSavedCards() {
+        let app = launch(cards: "2", files: false)
+        app.selectSigningMethod("reader")
+        XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+        app.buttons["identity.home.view"].tapWhenReady()
+        let done = app.buttons["demo.identity.done"]
+        XCTAssertTrue(done.waitForPresence(timeout: 8))
+        let details = XCTAttachment(screenshot: app.screenshot())
+        details.name = "demo-details"
+        details.lifetime = .keepAlways
+        add(details)
+        done.tapWhenReady()
+        app.selectMainTab("Settings")
+        app.buttons["card.savedPINs"].tapWhenReady()
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "savedCard.identity."))
+        XCTAssertTrue(cards.firstMatch.waitForPresence(timeout: 8))
+        XCTAssertEqual(cards.count, 2)
+        let saved = XCTAttachment(screenshot: app.screenshot())
+        saved.name = "demo-saved"
+        saved.lifetime = .keepAlways
+        add(saved)
+        cards.firstMatch.tapWhenReady()
+        app.buttons["demo.identity.view"].tapWhenReady()
+        XCTAssertTrue(done.waitForPresence(timeout: 8))
     }
 
     func testAddAnotherDocumentIsInOptionsMenu() throws {
@@ -133,10 +171,14 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sign.addFiles"].exists)
         let review = XCTAttachment(screenshot: app.screenshot())
         review.name = "document-review-add-in-menu-\(fixture)"; review.lifetime = .keepAlways; add(review)
-        if app.buttons["sign.batchOptions"].exists {
-            app.buttons["sign.batchOptions"].tap()
-        } else {
+        let batch = app.buttons["sign.batchOptions"]
+        if fixture == "fixture-single" {
+            XCTAssertFalse(batch.exists)
             app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "sign.options.")).firstMatch.tap()
+        } else {
+            // Batch actions must remain available in regular-width iPad and unfolded windows.
+            XCTAssertTrue(batch.waitForPresence(timeout: 5))
+            batch.tapWhenReady()
         }
         XCTAssertTrue(app.buttons["sign.addFiles"].waitForPresence(timeout: 5))
         let menu = XCTAttachment(screenshot: app.screenshot())
@@ -147,10 +189,12 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sign.addFiles"].exists)
     }
 
-    private func launch(cards: String, files: Bool = true, scenario: String = "ready", fileFixture: String = "fixture") -> XCUIApplication {
+    private func launch(cards: String, files: Bool = true, scenario: String = "ready", fileFixture: String = "fixture",
+                        savedCards: Bool = true) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1", "MSIGN_DEMO_CARDS": cards,
-            "MSIGN_DEMO_FILES": fileFixture, "MSIGN_DEMO_SHARED_PINS": "1", "MSIGN_DEMO_TAB": "sign", "MSIGN_DEMO_SCENARIO": scenario,
+            "MSIGN_DEMO_FILES": fileFixture, "MSIGN_DEMO_SHARED_PINS": savedCards ? "1" : "0",
+            "MSIGN_DEMO_TAB": "sign", "MSIGN_DEMO_SCENARIO": scenario,
             "MSIGN_UI_TEST_SCENARIO": "sign-success",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.nfc.\(UUID())"]
         if !files { app.launchEnvironment.removeValue(forKey: "MSIGN_DEMO_FILES") }

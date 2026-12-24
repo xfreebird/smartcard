@@ -78,6 +78,19 @@ public static class TokenRecognizer
                                              "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00")),
     };
 
+    // The IDPrime ATR can include a chip serial. Keep ePass COS and other families unchanged.
+    internal static byte[] DiagnosticAtr(byte[] atr)
+    {
+        foreach (var (family, pattern) in Patterns)
+        {
+            if (family != TokenFamily.IdPrime || !pattern.Matches(atr)) continue;
+            var masked = (byte[])atr.Clone();
+            for (var i = 0; i < masked.Length; i++) masked[i] &= pattern.Mask[i];
+            return masked;
+        }
+        return atr;
+    }
+
     /// <summary>The token family for this ATR, or null (an eID card, another card, or no ATR).</summary>
     public static TokenFamily? Family(byte[]? atr)
     {

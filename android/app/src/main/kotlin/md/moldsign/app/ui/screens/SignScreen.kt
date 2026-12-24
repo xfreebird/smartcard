@@ -4,6 +4,8 @@ import md.moldsign.app.presentation.toCardWalletContent
 
 import md.moldsign.app.hostActivity
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +104,12 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
         SigningStep.entries.firstOrNull { it.name == captureIntent?.getStringExtra("capture_step") } else null
     val status = if (captureStep != null) liveStatus.copy(light = md.moldsign.core.StatusLight.Busy, busy = true) else liveStatus
     val signedResults by vm.signedResults.collectAsStateWithLifecycle()
+    val signedCard by vm.signedCardForDetails.collectAsStateWithLifecycle()
+    val pinSave by vm.pendingPinSave.collectAsStateWithLifecycle()
+    var addingDetailsFor by remember { mutableStateOf<String?>(null) }
+    addingDetailsFor?.let { id ->
+        IdentityDetailsSheet(vm, id) { addingDetailsFor = null }
+    }
     val items by vm.signItems.collectAsStateWithLifecycle()
     val liveProgress by vm.progress.collectAsStateWithLifecycle()
     val liveWorking by vm.working.collectAsStateWithLifecycle()
@@ -120,7 +128,9 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
             editingStamp = items.first()
         }
     }
-    editingStamp?.let { item -> PdfStampEditor(item, holder = status.wallet.selectedCard?.certificate?.commonName ?: "", onDismiss = { editingStamp = null },
+    val nfcIdentity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val holder = if (method == MainViewModel.SigningMethod.NFC) nfcIdentity else status.wallet.selectedCard?.certificate
+    editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
         onSave = { stamp -> if (editingBatchStamp) vm.setBatchStamp(item, stamp) else vm.setStamp(item, stamp); editingStamp = null }, requester = if (editingBatchStamp) stringResource(R.string.batch_stamp) else null, onBatch = if (editingBatchStamp) null else { stamp -> vm.setBatchStamp(item, stamp) }) }
 
     val documentContent: @Composable () -> Unit = {
@@ -141,6 +151,10 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
     val resultContent: @Composable () -> Unit = {
         val context = LocalContext.current
         if (signedResults.isNotEmpty()) {
+            var inspecting by remember { mutableStateOf<Pair<String, android.net.Uri>?>(null) }
+            inspecting?.let { (name, uri) ->
+                SavedDocumentDetails(vm, name, uri.toString()) { inspecting = null }
+            }
             Column(Modifier.fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(Tokens.S3)) {
@@ -164,6 +178,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                             Spacer(Modifier.width(12.dp))
                             Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis)
+                            SignaturesButton { inspecting = name to uri }
                             if (uri.scheme == "content") DocumentShareButton(uri, name)
                         }
                     }
@@ -174,18 +189,31 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.results_documents))
                 }
+                signedCard?.takeIf { !working && !status.busy && pinSave == null }?.let { id ->
+                    Text(stringResource(R.string.eidui_signed_card_hint),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilledTonalButton(onClick = { addingDetailsFor = id },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign.addCardDetails")) {
+                        Icon(Icons.Outlined.Badge, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.eidui_signed_card_add))
+                    }
+                }
             }
         }
     }
 
+    val heightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val landscapeHome = items.isEmpty() && expanded && heightDp < 500
+    val shortHome = landscapeHome && heightDp < 400
     Column(Modifier.fillMaxSize().padding(padding).semantics { testTagsAsResourceId = true }
         .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = signDropTarget), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f).widthIn(max = 608.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (items.isEmpty() && !expanded) 16.dp else 24.dp, vertical = if (items.isEmpty() && !expanded) 8.dp else 24.dp),
+        Column(Modifier.weight(1f).widthIn(max = 608.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (items.isEmpty() && !expanded) 16.dp else 24.dp, vertical = if (shortHome) 2.dp else if (items.isEmpty() && (!expanded || landscapeHome)) 8.dp else 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (working) StepCard(progress, modifier = Modifier)
             resultContent()
             if (items.isEmpty()) {
-                if (signedResults.isEmpty()) SigningMethodPicker(vm, signing = true)
+                if (signedResults.isEmpty()) SigningMethodPicker(vm, onOpenCard = onOpenCard)
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.guided_ready), style = MaterialTheme.typography.headlineLarge,
@@ -194,11 +222,11 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("sign.nextStep"))
                 }
                 documentContent()
-                SigningMethodPicker(vm, compact = true, signing = true)
+                SigningMethodPicker(vm, onOpenCard = onOpenCard, compact = true)
             }
         }
         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
-            Column(Modifier.widthIn(max = 608.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            Column(Modifier.widthIn(max = 608.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = if (shortHome) 6.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (items.isNotEmpty()) Text(if (method == MainViewModel.SigningMethod.Reader && status.wallet.selectedCard?.isReady != true)
                     statusLabel(context, status) else stringResource(if (method == MainViewModel.SigningMethod.NFC) R.string.guided_next_nfc else R.string.guided_next_reader),
@@ -207,7 +235,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                 Button(onClick = { if (items.isEmpty()) pick() else vm.sign() },
                     enabled = if (items.isEmpty()) !working else canSign,
                     shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(if (items.isEmpty()) "sign.pickFiles" else "sign.submit")) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = if (shortHome) 48.dp else 56.dp).testTag(if (items.isEmpty()) "sign.pickFiles" else "sign.submit")) {
                     Text(stringResource(if (items.isEmpty()) R.string.guided_choose else R.string.guided_continue), style = MaterialTheme.typography.titleMedium)
                 }
             }

@@ -8,4 +8,10 @@ protocol CertificateReading: Sendable {
 protocol DocumentSigning: Sendable {
     func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL
+    /// Called once after the last `sign` of a batch, also when the batch stopped early.
+    func endBatch() async
+}
+
+extension DocumentSigning {
+    func endBatch() async {}
 }

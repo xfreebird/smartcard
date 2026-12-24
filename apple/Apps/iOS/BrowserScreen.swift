@@ -13,7 +13,11 @@ struct BrowserScreen: View {
     @State private var pageOpen = false
     @State private var duoOpen = false
     @State private var alongside = false
-    @State private var displayedAuthentication: String?
+    private struct Authentication: Equatable {
+        let method: AppModel.SigningMethod
+        let certificate: Data?
+    }
+    @State private var displayedAuthentication: Authentication?
     @State private var showingAuthentication = false
     @State private var scanAfterDismissal = false
     @State private var address = ""
@@ -31,11 +35,23 @@ struct BrowserScreen: View {
     @FocusState private var addressFocused: Bool
 
     private var supportsAlongside: Bool { UIDevice.current.userInterfaceIdiom == .pad || duoOpen }
-    private var useNFC: Bool { model.nfcAvailable && model.browserNFC.enabled }
+    private var useNFC: Bool { model.signingMethod == .nfc }
+    private var authentication: Authentication {
+        // USB always advertises all readers. A temporary USB disconnect must
+        // not reload the page while it is waiting for the signing result.
+        Authentication(method: model.signingMethod, certificate: useNFC ? model.nfcCertificate?.der : nil)
+    }
+    private var showsAuthentication: Bool {
+        #if DEBUG
+        if model.isScreenshotCapture,
+           ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] == "browser-authentication" { return true }
+        #endif
+        return !model.demoMode
+    }
 
     private var attention: String? {
         if useNFC {
-            guard model.browserNFC.certificate == nil else { return nil }
+            guard model.nfcCertificate == nil else { return nil }
             return L10n.text(model.knownSigningCertificates.isEmpty ? .browser_nfc_read : .nfc_choose_card)
         }
         return model.status.cardPresent ? nil : model.status.title
@@ -46,7 +62,6 @@ struct BrowserScreen: View {
             .onChange(of: addressFocused) { _, focused in
                 if focused, pageOpen, !addressError { address = browser.url?.absoluteString ?? "" }
             }
-            .onChange(of: address) { _, _ in addressError = false }
             .onChange(of: locale.identifier) { _, _ in browser.synchronizeLanguage() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { PortalBrowserProxy.shared.refresh() }
@@ -64,15 +79,10 @@ struct BrowserScreen: View {
                 browser = PortalBrowser()
                 showHome()
             }
-            .onChange(of: model.browserNFC.enabled) { _, _ in refreshAuthentication() }
-            .onChange(of: model.browserNFC.certificate?.sha1Hex) { _, _ in
-                model.rememberBrowserCard()
-                refreshAuthentication()
-            }
+            .onChange(of: authentication) { _, _ in refreshAuthentication() }
             .onDisappear { model.browserNFC.visible = false; model.browserNFC.cancel() }
             .onAppear {
                 model.browserNFC.visible = true
-                if model.browserNFC.certificate == nil { model.browserNFC.certificate = model.nfcCertificate }
                 browser.synchronizeLanguage()
                 refreshAuthentication()
             }
@@ -82,19 +92,23 @@ struct BrowserScreen: View {
     private var content: some View {
         Group {
             if model.demoNotices.replacesBrowser {
-                ContentUnavailableView(L10n.text(.demo_banner), systemImage: "sparkles",
-                                       description: Text(L10n.text(.demo_settings_description)))
+                ContentUnavailableView(L10n.text(.demo_browser_title), systemImage: "globe",
+                                       description: Text(L10n.text(.demo_browser_description)))
             } else if pageOpen {
                 PortalWebView(browser: browser).id(browser.id)
+                    // As in Safari: while the address is being edited, a tap on the page ends the editing.
+                    .overlay {
+                        if addressFocused {
+                            Color.clear.contentShape(Rectangle()).onTapGesture { addressFocused = false }
+                                .accessibilityHidden(true)
+                        }
+                    }
             } else {
                 launcher
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                if supportsAlongside && !model.demoNotices.replacesBrowser { tabletBar }
-                if model.showsDemoNotice { DemoModeBanner() }
-            }
+            if supportsAlongside && !model.demoNotices.replacesBrowser { tabletBar }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !supportsAlongside && !model.demoNotices.replacesBrowser { phoneBar }
@@ -109,7 +123,7 @@ struct BrowserScreen: View {
         .sheet(isPresented: $showingAuthentication, onDismiss: {
             if scanAfterDismissal {
                 scanAfterDismissal = false
-                Task { await model.browserNFC.identify(); model.rememberBrowserCard() }
+                Task { await model.identifyBrowserCard() }
             }
         }) {
             BrowserAuthenticationOptions {
@@ -139,7 +153,7 @@ struct BrowserScreen: View {
     }
 
     @ViewBuilder private var navigationActions: some View {
-        if !model.demoMode {
+        if showsAuthentication {
             Button { showingAuthentication = true } label: {
                 HStack(spacing: 4) {
                     Image(systemName: useNFC ? "wave.3.right" : "creditcard")
@@ -211,6 +225,9 @@ struct BrowserScreen: View {
             .padding(.horizontal, 24).padding(.top, supportsAlongside ? 52 : 28)
             .frame(maxWidth: .infinity)
         }
+        // The keyboard leaves on a drag or a tap anywhere on the launcher; a tile still opens its site.
+        .scrollDismissesKeyboard(.immediately)
+        .simultaneousGesture(TapGesture().onEnded { addressFocused = false })
         .disabled(model.demoMode)
     }
 
@@ -228,6 +245,7 @@ struct BrowserScreen: View {
                 if pageOpen && !addressFocused { backButton }
                 addressField.frame(maxWidth: !pageOpen && !addressFocused && !typeSize.isAccessibilitySize ? 285 : .infinity)
                 if pageOpen && !addressFocused { pageMenu(includeForward: true) }
+                if showsKeyboardDismissal { keyboardDismissal }
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
         }
@@ -245,12 +263,16 @@ struct BrowserScreen: View {
                     navigationActions
                     if pageOpen { pageMenu(includeForward: true) }
                 }
-                addressField
+                HStack(spacing: 6) {
+                    addressField
+                    if showsKeyboardDismissal { keyboardDismissal }
+                }
             } else {
                 HStack(spacing: 6) {
                     backButton
                     forwardButton
                     addressField
+                    if showsKeyboardDismissal { keyboardDismissal }
                     navigationActions
                     if pageOpen { pageMenu(includeForward: false) }
                 }
@@ -260,7 +282,6 @@ struct BrowserScreen: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 12).padding(.vertical, 4)
         .background(.bar)
-        .disabled(model.demoMode)
     }
 
     private var addressField: some View {
@@ -269,7 +290,7 @@ struct BrowserScreen: View {
                 .font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L10n.text(.browser_address_prompt), text: Binding(
                 get: { pageOpen && !addressFocused ? browser.url?.host ?? "" : address },
-                set: { address = $0 }
+                set: { editAddress($0) }
             ))
             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             .multilineTextAlignment(addressFocused ? .leading : .center)
@@ -277,7 +298,7 @@ struct BrowserScreen: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("browser.address")
             if addressFocused && !address.isEmpty {
-                Button { address = "" } label: { controlIcon(.ui_clear, "xmark.circle.fill") }
+                Button { editAddress("") } label: { controlIcon(.ui_clear, "xmark.circle.fill") }
                     .accessibilityIdentifier("browser.clearAddress")
             } else if pageOpen && !addressFocused {
                 Button { browser.webView.reload() } label: { controlIcon(.ui_reload, "arrow.clockwise") }
@@ -287,6 +308,7 @@ struct BrowserScreen: View {
         .background(.regularMaterial, in: Capsule())
         .overlay { Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(supportsAlongside ? 0.04 : 0.1), radius: 4, y: 1)
+        .disabled(model.demoMode)
     }
 
     @ViewBuilder private var browserFeedback: some View {
@@ -305,14 +327,24 @@ struct BrowserScreen: View {
             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 
+    /// A phone's keyboard has no key that hides it; an iPad's has one.
+    private var showsKeyboardDismissal: Bool { addressFocused && UIDevice.current.userInterfaceIdiom == .phone }
+
+    private var keyboardDismissal: some View {
+        Button { addressFocused = false } label: {
+            controlIcon(.browser_hide_keyboard, "keyboard.chevron.compact.down")
+        }
+        .accessibilityIdentifier("browser.hideKeyboard")
+    }
+
     private var backButton: some View {
         Button { browser.webView.goBack() } label: { controlIcon(.ui_back, "chevron.left") }
-            .disabled(!pageOpen || !browser.canGoBack).accessibilityIdentifier("browser.back")
+            .disabled(model.demoMode || !pageOpen || !browser.canGoBack).accessibilityIdentifier("browser.back")
     }
 
     private var forwardButton: some View {
         Button { browser.webView.goForward() } label: { controlIcon(.ui_forward, "chevron.right") }
-            .disabled(!pageOpen || !browser.canGoForward).accessibilityIdentifier("browser.forward")
+            .disabled(model.demoMode || !pageOpen || !browser.canGoForward).accessibilityIdentifier("browser.forward")
     }
 
     private func pageMenu(includeForward: Bool) -> some View {
@@ -327,6 +359,7 @@ struct BrowserScreen: View {
             Button(action: showHome) { Label(L10n.text(.browser_home), systemImage: "square.grid.2x2") }
                 .accessibilityIdentifier("browser.home")
         } label: { controlIcon(.browser_page_actions, "ellipsis") }
+        .disabled(model.demoMode)
         .accessibilityIdentifier("browser.actions")
     }
 
@@ -376,7 +409,7 @@ struct BrowserScreen: View {
     #if DEBUG
     /// Isolated Debug fixtures open one page without the system's "Open in…" prompt, as on the Mac.
     private func openCaptureURLIfNeeded() {
-        guard model.isScreenshotCapture, !pageOpen,
+        guard model.isScreenshotCapture, !showsAuthentication, !pageOpen,
               let raw = ProcessInfo.processInfo.environment["MSIGN_BROWSER_URL"],
               let url = URL(string: raw) else { return }
         openInApp(url)
@@ -389,7 +422,21 @@ struct BrowserScreen: View {
         browser.open(url)
     }
 
+    /// An edit withdraws the message with the edit itself. A change observer runs with the next view update,
+    /// which can come after a Go that follows the last key at once, and would then remove the new message.
+    private func editAddress(_ text: String) {
+        if text != address { addressError = false }
+        address = text
+    }
+
     private func openAddress() {
+        // Go on an empty field has nothing to correct: put the keyboard away without a message.
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            addressError = false
+            addressFocused = false
+            return
+        }
+        // Keep the keyboard for a correction; the field, the launcher and the page can each dismiss it.
         guard let url = BrowserBookmark.webURL(address) else {
             addressError = true
             addressFocused = true
@@ -400,7 +447,7 @@ struct BrowserScreen: View {
 
     private func refreshAuthentication() {
         guard model.browserNFC.visible, !model.demoMode else { return }
-        let selection = "\(model.browserNFC.enabled):\(model.browserNFC.certificate?.sha1Hex ?? "")"
+        let selection = authentication
         guard displayedAuthentication != selection else { return }
         let wasDisplayed = displayedAuthentication != nil
         displayedAuthentication = selection
@@ -573,12 +620,12 @@ private struct PortalWebView: UIViewRepresentable {
 /// Adapter tiles (docs/10 §3 ConnectionGuide).
 struct ConnectionGuideView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         NavigationStack {
             ReaderGuideContent()
-            .navigationTitle(L10n.text(.ui_connect_the_reader))
+            .navigationTitle(L10n.text(.nfc_how_it_works))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(L10n.text(.ui_done)) { dismiss() } }
         }
     }
@@ -601,6 +648,9 @@ struct ReaderGuideContent: View {
                     Text(L10n.text(.ui_the_bit4id_minilector_reader_is_detected_automatically_insert_the_card_with_the_chip_fac))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+                Section {
+                    CardHelpSection(usesReader: true).padding(.vertical, 4)
                 }
             }
     }

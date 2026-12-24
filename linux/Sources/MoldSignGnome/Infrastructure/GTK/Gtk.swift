@@ -278,6 +278,8 @@ func takeError(_ error: UnsafeMutablePointer<GError>?) -> String? {
 var userDataDir: String { String(cString: g_get_user_data_dir()) }
 var userConfigDir: String { String(cString: g_get_user_config_dir()) }
 var userCacheDir: String { String(cString: g_get_user_cache_dir()) }
+/// `$XDG_STATE_HOME` (`~/.local/state`): what the app records about its own runs.
+var userStateDir: String { String(cString: g_get_user_state_dir()) }
 
 // MARK: - Widget builders
 
@@ -371,6 +373,19 @@ func actionRow(title: String, subtitle: String? = nil, icon: String? = nil, icon
         gtk_widget_set_valign(s, GTK_ALIGN_CENTER)
         adw_action_row_add_suffix(row.cast(), s)
     }
+    return row
+}
+
+/// AdwComboRow over a fixed list of labels.
+func comboRow(title: String, labels: [String], selected: Int = 0) -> Widget {
+    let row = adw_combo_row_new()!
+    adw_preferences_row_set_title(row.cast(), escapeMarkup(title))
+    withCStringArray(labels) { strings in
+        let model = gtk_string_list_new(strings)!
+        adw_combo_row_set_model(row.cast(), model.opaque)
+        g_object_unref(model.raw)
+    }
+    adw_combo_row_set_selected(row.cast(), UInt32(max(selected, 0)))
     return row
 }
 

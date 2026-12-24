@@ -111,6 +111,59 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(h.controller.canSign)
     }
 
+    /// "Apply to all queued PDFs" with a place of its own on single pages: the document the stamp was made on
+    /// keeps it as it is, a shorter document gets the pages it has, each at its place, and every document is
+    /// signed with its own.
+    func testAQueueWideStampWithItsOwnPlacesIsFittedToShorterDocumentsAndSignedWith() throws {
+        let h = make()
+        let four = try Fixtures.pdf(pages: 4, in: folder, name: "four.pdf")
+        let three = try Fixtures.pdf(pages: 3, in: folder, name: "three.pdf")
+        let one = try Fixtures.pdf(pages: 1, in: folder, name: "one.pdf")
+        let note = try Fixtures.file(in: folder, name: "note.txt")
+        h.controller.addFiles([four.path, three.path, one.path, note.path])
+        XCTAssertEqual(h.controller.signItems.map(\.format), [.padesT, .padesT, .padesT, .xadesT])
+        let source = h.controller.signItems[0].id
+        // A stamp for the whole queue goes to every PDF, and so does "no stamp".
+        h.controller.setStampForQueue(PDFStampPlacement(page: 0), madeOn: source)
+        XCTAssertEqual(h.controller.signItems.map { $0.stamp != nil }, [true, true, true, false])
+        h.controller.setStampForQueue(nil, madeOn: source)
+        XCTAssertEqual(h.controller.signItems.map { $0.stamp != nil }, [false, false, false, false])
+
+        let topLeft = PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113)
+        let bottomRight = PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113)
+        let middle = PDFStampRect(x: 0.30, y: 0.40, width: 0.40, height: 0.113)
+        // Pages 1, 3 and 4 of the four-page document, as its editor saved it.
+        let stamp = PDFStampPlacement(page: 3, otherPages: [0, 2], pagePlaces: [0: topLeft, 2: bottomRight, 3: middle])
+            .bound(to: try Data(contentsOf: four))
+        h.controller.setStamp(stamp, for: source)
+        h.controller.setStampForQueue(stamp, madeOn: source)
+
+        XCTAssertEqual(h.controller.signItems[0].stamp, stamp, "its own document keeps it, bound to its bytes")
+        let shorter = try XCTUnwrap(h.controller.signItems[1].stamp)
+        XCTAssertNil(shorter.documentSHA256, "another document is not bound to the first one's bytes")
+        XCTAssertEqual(shorter.stampedPages(pageCount: 3).sorted(), [0, 2], "page 4 does not exist there")
+        XCTAssertEqual(shorter.pagePlaces, [0: topLeft, 2: bottomRight], "pages 1 and 3 stand where they stood")
+        XCTAssertEqual(shorter.place, stamp.place)
+        let single = try XCTUnwrap(h.controller.signItems[2].stamp)
+        XCTAssertEqual(single.stampedPages(pageCount: 1), [0])
+        XCTAssertEqual(single.pagePlaces, [:], "one page has one place")
+        XCTAssertEqual(single.place, topLeft, "page 1's")
+        XCTAssertNil(h.controller.signItems[3].stamp, "a stamp belongs to a PDF signature")
+
+        h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        // Nothing changes under a batch that is being signed.
+        h.controller.setStampForQueue(nil, madeOn: source)
+        XCTAssertEqual(h.controller.signItems[1].stamp, shorter)
+        h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.map(\.file), ["four.pdf", "three.pdf", "one.pdf", "note.txt"])
+        XCTAssertEqual(h.signer.placements["four.pdf"], stamp)
+        XCTAssertEqual(h.signer.placements["three.pdf"], shorter)
+        XCTAssertEqual(h.signer.placements["one.pdf"], single)
+        XCTAssertNil(h.signer.placements["note.txt"])
+    }
+
     // MARK: - Signing
 
     func testSigningAsksForThePINAndRecordsEachResult() throws {
@@ -396,6 +449,7 @@ final class AppControllerTests: GnomeTestCase {
         h.consents[0].answer(true, true)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
         XCTAssertTrue(h.pinRequests[0].request.purpose.contains("msign.gov.md · cerere.pdf"))
+        XCTAssertTrue(h.pinRequests[0].request.fromBrowser)
         XCTAssertFalse(h.pinRequests[0].request.canRemember)
         h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
         guard case .allow(let pin, let certificate)? = decision else { return XCTFail("Expected allow") }
@@ -406,6 +460,14 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.onSignResult?(request, nil)
         XCTAssertFalse(h.controller.bridgeSigning)
         XCTAssertEqual(h.controller.activity.first?.kind, .bridge)
+        // A trusted page can go straight to the PIN while the browser still has focus.
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertTrue(h.pinRequests[1].request.fromBrowser)
+        h.pinRequests[1].answer(nil)
+        guard case .deny? = decision else { return XCTFail("Closing the PIN prompt should deny the request") }
         // Trusted for 10 minutes: no second consent, the page's PIN is used directly.
         decision = nil
         h.bridge.authorize?(BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
@@ -473,6 +535,30 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.previewPDF?(request, Data()) { answers.append($0) }
         guard case .cancel? = answers.last else { return XCTFail("Without an editor the request is cancelled") }
         XCTAssertEqual(answers.count, 3)
+    }
+
+    /// A website's request opens the same editor with one place for every page. What the person saves there,
+    /// with a place of its own on single pages, is the answer the bridge signs with: nothing on the way
+    /// changes it.
+    func testAWebsiteStampWithItsOwnPlacesIsAnsweredAsItWasSaved() {
+        let h = make()
+        h.controller.setBridgeEnabled(true)
+        h.controller.setBrowserStampsEnabled(true)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "a.pdf", format: "PAdES", pinIncluded: false)
+        var answers: [PDFStampDecision] = []
+        h.bridge.previewPDF?(request, Data("%PDF-1.4".utf8)) { answers.append($0) }
+        XCTAssertEqual(h.stamps.count, 1)
+        XCTAssertEqual(h.stamps[0].item.stamp?.pagePlaces, [:], "a request starts with one place for every page")
+        let saved = PDFStampPlacement(page: 2, otherPages: [0], pagePlaces: [
+            0: PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113),
+            2: PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113),
+        ]).bound(to: Data("%PDF-1.4".utf8))
+        h.stamps[0].answer(.proceed(saved))
+        guard case .proceed(let answered)? = answers.last else { return XCTFail("Expected the saved stamp") }
+        XCTAssertEqual(answered, saved)
+        XCTAssertEqual(answered?.place(on: 0).x, 0)
+        XCTAssertEqual(answered?.place(on: 2).x, 0.60)
+        XCTAssertEqual(answers.count, 1)
     }
 
     func testStoppingTheBridgeCancelsAPendingConsentAndOpenPreview() {
@@ -564,14 +650,25 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.toasts.last, L10n.text(.ui_could_not_configure_start_at_login))
     }
 
-    func testAutomationApprovalPreparesItsPrivateSpool() {
+    func testMCPRequiresAFolderAndResetsClientsWhenChangingIt() throws {
         let h = make()
-        h.controller.setAgentApprovalEnabled(true)
-        XCTAssertTrue(h.settings.value.agentApprovalEnabled)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: AgentApprovalBroker.directory.appendingPathComponent("requests").path))
-        XCTAssertTrue(h.controller.shouldRunInBackground)
-        h.controller.setAgentApprovalEnabled(false)
-        XCTAssertFalse(h.settings.value.agentApprovalEnabled)
+        h.controller.updateMCP { $0.enabled = true }
+        XCTAssertFalse(h.settings.value.mcp.enabled)
+        let selection = try MCPFolder.select(url: folder)
+        h.controller.updateMCP { $0.selection = selection }
+        let (client, token) = try MCPClient.issue(name: "Editor")
+        h.controller.updateMCP { $0.clients = [client] }
+        XCTAssertFalse(h.settings.value.mcp.canAdd("editor"))
+        let saved = try JSONEncoder().encode(h.settings.value)
+        XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains(token))
+        let restored = try JSONDecoder().decode(AppSettings.self, from: saved)
+        XCTAssertTrue(try XCTUnwrap(restored.mcp.clients.first).accepts(token))
+        let next = try MCPFolder.select(url: TestEnvironment.directory())
+        h.controller.updateMCP { $0.selection = next }
+        XCTAssertTrue(h.settings.value.mcp.clients.isEmpty)
+        XCTAssertFalse(h.settings.value.mcp.enabled)
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"agentApprovalEnabled":true}"#.utf8))
+        XCTAssertEqual(legacy.mcp, MCPSettings())
     }
 
     // MARK: - Documents and history
@@ -612,6 +709,135 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - Automation (agent) signing
 
+    private func agentPDFs(_ count: Int = 2) -> [MCPDocument] {
+        (0..<count).map { index in
+            let bytes = Data("%PDF-1.4 document \(index)".utf8)
+            return MCPDocument(filename: "file-\(index).pdf", hash: bytes.sha256().hexString,
+                               stamp: index == 0 ? PDFStampPlacement(page: 0) : nil, bytes: bytes)
+        }
+    }
+
+    func testAgentBatchReviewsSnapshotsTogetherAndAsksOnceForPIN() throws {
+        let h = make(transport: { _ in throw CardError.wrongPIN(remaining: 1) })
+        let documents = agentPDFs()
+        var reviews = 0, starts = 0
+        var failure: Error?
+        var approve: (([PDFStampPlacement?]?) -> Void)?
+        h.controller.askAgentBatch = { items, _, client, details, answer in
+            reviews += 1
+            XCTAssertTrue(client.contains("Editor"))
+            XCTAssertEqual(items.compactMap(\.previewPDF), documents.map(\.bytes))
+            XCTAssertEqual(items.map(\.startsWithStamp), [true, false])
+            XCTAssertEqual(details.count, documents.count)
+            for (text, document) in zip(details, documents) {
+                XCTAssertTrue(text.contains(document.hash))
+                XCTAssertTrue(text.contains(document.filename))
+            }
+            approve = answer
+            return { answer(nil) }
+        }
+        h.controller.signAgentBatch(documents, folder: folder, client: "Editor", authorized: { true },
+                                    willSign: { starts += 1 }, mayStart: { true },
+                                    save: { _, _ in XCTFail("Wrong PIN") }) { error in
+            failure = error
+        }
+        XCTAssertTrue(h.controller.isSigning)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        approve?([nil, nil])
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }, timeout: 3))
+        let pin = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertFalse(pin.request.canRemember)
+        pin.answer(PinEntry(pin: "9999", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        guard case CardError.wrongPIN? = failure else { return XCTFail("Expected wrong PIN") }
+        XCTAssertEqual(h.vault.deleted, ["cert0"])
+        XCTAssertEqual(starts, 1)
+        XCTAssertEqual(reviews, 1)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertTrue(h.stamps.isEmpty && h.approvals.isEmpty && h.controller.signItems.isEmpty)
+    }
+
+    func testAgentBatchCanBeWithdrawnBeforeOrAfterReviewAndRejectsMissingPlacements() throws {
+        let h = make()
+        var approve: (([PDFStampPlacement?]?) -> Void)?
+        var authorized = true, cancelled = 0
+        h.controller.askAgentBatch = { _, _, _, _, answer in
+            approve = answer
+            return { answer(nil) }
+        }
+        func start() {
+            h.controller.signAgentBatch(agentPDFs(), folder: folder, client: "Editor", authorized: { authorized },
+                                        willSign: { XCTFail("No signing permitted") }, mayStart: { true },
+                                        save: { _, _ in XCTFail("No signing permitted") }) { error in
+                guard case AppController.AgentSigningError.cancelled? = error else { return XCTFail("Expected cancellation") }
+                cancelled += 1
+            }
+        }
+        start()
+        h.controller.cancelAgentPreview()
+        start()
+        approve?([nil])
+        XCTAssertEqual(cancelled, 2)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        start()
+        approve?([nil, nil])
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }, timeout: 3))
+        authorized = false
+        let pin = try XCTUnwrap(h.pinRequests.first)
+        pin.answer(PinEntry(pin: "9999", remember: false))
+        XCTAssertEqual(cancelled, 3)
+        XCTAssertFalse(h.controller.isSigning)
+    }
+
+    func testAgentBatchUsesReviewedPlacementsAndStopsAtFirstFailure() {
+        let documents = agentPDFs(3)
+        let stamp = PDFStampPlacement(page: 2)
+        var visited: [Data] = []
+        var saved: [Data] = []
+        let partial = AppController.signReviewedPDFs(documents, placements: [nil, stamp, nil], mayStart: { true },
+                                                     save: { _, data in saved.append(data) }) { bytes, placement in
+            XCTAssertEqual(saved.count, visited.count, "Publish each signature before starting another")
+            visited.append(bytes)
+            if visited.count == 2 {
+                XCTAssertEqual(placement?.page, 2)
+                throw CardError.cardChanged
+            }
+            XCTAssertNil(placement)
+            return bytes + Data("signed".utf8)
+        }
+        XCTAssertEqual(visited, documents.prefix(2).map(\.bytes))
+        XCTAssertEqual(partial.completed, 1)
+        XCTAssertEqual(saved, [documents[0].bytes + Data("signed".utf8)])
+        guard case CardError.cardChanged? = partial.error else { return XCTFail("Expected card change") }
+        saved.removeAll()
+        let complete = AppController.signReviewedPDFs(documents, placements: [nil, nil, nil], mayStart: { true }, save: { index, data in
+            XCTAssertEqual(index, saved.count)
+            saved.append(data)
+        }) { bytes, _ in bytes }
+        XCTAssertNil(complete.error)
+        XCTAssertEqual(complete.completed, 3)
+        XCTAssertEqual(saved, documents.map(\.bytes))
+    }
+
+    func testAgentBatchStopsOnRevocationOrWriteFailureBeforeNextSignature() {
+        let documents = agentPDFs(3)
+        for revoke in [false, true] {
+            var permitted = true, signed = 0
+            let result = AppController.signReviewedPDFs(documents, placements: [nil, nil, nil], mayStart: { permitted },
+                                                         save: { index, _ in
+                XCTAssertEqual(index, 0)
+                if revoke { permitted = false } else { throw CocoaError(.fileWriteNoPermission) }
+            }) { bytes, _ in
+                signed += 1
+                return bytes
+            }
+            XCTAssertEqual(signed, 1)
+            XCTAssertEqual(result.completed, revoke ? 1 : 0)
+            XCTAssertNotNil(result.error)
+            XCTAssertEqual(result.error is CancellationError, revoke)
+        }
+    }
+
     func testAgentSigningIsRefusedWithoutApprovalUIOrCard() {
         let h = make(cards: 0)
         var results: [Result<Data, Error>] = []
@@ -623,6 +849,30 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(results.count, 2)
         if case .failure(AppController.AgentSigningError.noCard) = results[0] {} else { XCTFail("Expected no card") }
         if case .failure(AppController.AgentSigningError.unavailable) = results[1] {} else { XCTFail("Expected unavailable") }
+    }
+
+    func testMCPPreviewUsesCapturedPDFAndNamesClientBeforeApproval() throws {
+        let h = make()
+        let url = try Fixtures.pdf(pages: 2, in: folder)
+        let pdf = try Data(contentsOf: url)
+        try FileManager.default.removeItem(at: url)
+        let suggestion = try XCTUnwrap(MCPStamp(["pages": "all", "width": 0.25, "x": 0.2])?.placement(pageCount: 2))
+        var finished = false
+        h.controller.signAgentPDF(pdf, name: url.lastPathComponent, stagingURL: url,
+                                  client: "Editor", suggestion: suggestion,
+                                  authorized: { true }, willSign: { XCTFail("No approval") }) { _ in finished = true }
+        let review = try XCTUnwrap(h.stamps.first)
+        XCTAssertTrue(review.origin?.contains("Editor") == true)
+        XCTAssertEqual(review.item.previewPDF, pdf)
+        XCTAssertTrue(review.item.startsWithStamp)
+        XCTAssertEqual(review.item.stamp?.place, suggestion.place)
+        XCTAssertTrue(review.item.stamp?.allPages == true)
+        XCTAssertNil(review.item.stamp?.reason)
+        review.answer(.proceed(nil))
+        let approval = try XCTUnwrap(h.approvals.first)
+        XCTAssertTrue(approval.body.contains(pdf.sha256().hexString))
+        approval.answer(false)
+        XCTAssertTrue(finished)
     }
 
     func testAgentSigningShowsPreviewApprovalAndPINAndForgetsARejectedPIN() {
@@ -643,6 +893,44 @@ final class AppControllerTests: GnomeTestCase {
         guard case .failure(CardError.wrongPIN)? = result else { return XCTFail("Expected the card error") }
         XCTAssertEqual(h.vault.deleted, ["cert0"])
         XCTAssertFalse(h.controller.isSigning)
+    }
+
+    /// Requests from agents and from websites keep the standard reason whatever the app's own setting says. The
+    /// stamp they start with has no reason of its own and keeps the picture and the app line chosen last.
+    func testRequestsStartWithoutTheAppsReasonAndWithTheLastLook() {
+        let h = make()
+        var last = PDFStampPlacement()
+        last.reason = .custom("Verificat juridic")
+        last.emblem = PDFStampEmblem.none
+        last.showsAppName = false
+        h.controller.rememberStamp(last)
+        XCTAssertEqual(h.controller.signatureReason, .custom("Verificat juridic"), "the app's own setting")
+        XCTAssertEqual(h.controller.stampMemory.look.reason, .custom("Verificat juridic"), "a stamp made in the app starts from it")
+
+        var results: [Result<Data, Error>] = []
+        h.controller.signAgentPDF(Data("%PDF".utf8), name: "a.pdf", stagingURL: folder.appendingPathComponent("a.pdf"),
+                                  authorized: { true }, willSign: {}, completion: { results.append($0) })
+        XCTAssertEqual(h.stamps.count, 1)
+        guard let agent = h.stamps.last?.item.stamp else { return XCTFail("An agent's request opens the editor with a stamp") }
+        XCTAssertNil(agent.reason, "no reason of its own: the signature is made with the standard one")
+        XCTAssertEqual(agent.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(agent.showsAppName)
+        h.stamps.last?.answer(.cancel)
+        XCTAssertEqual(results.count, 1)
+
+        h.controller.setBridgeEnabled(true)
+        h.controller.setBrowserStampsEnabled(true)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "a.pdf", format: "PAdES", pinIncluded: false)
+        h.bridge.previewPDF?(request, Data("%PDF-1.4".utf8)) { _ in }
+        XCTAssertEqual(h.stamps.count, 2)
+        guard let website = h.stamps.last?.item.stamp else { return XCTFail("A website's request opens the editor with a stamp") }
+        XCTAssertNil(website.reason)
+        XCTAssertEqual(website.emblem, PDFStampEmblem.none)
+        XCTAssertFalse(website.showsAppName)
+        h.stamps.last?.answer(.cancel)
+
+        // Nothing of this changed what the app remembers.
+        XCTAssertEqual(h.controller.signatureReason, .custom("Verificat juridic"))
     }
 
     func testAgentSigningCancellationsAtEachStep() {
@@ -684,8 +972,8 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertNil(controller.backgroundStatusText, "A preview never publishes fictional cards to the Background portal")
         XCTAssertTrue(GTKTest.pump(until: { controller.cards.allSatisfy { $0.certificate != nil } && controller.cards.count == 2 }, timeout: 3))
         XCTAssertEqual(controller.certificate?.holder, "POPESCU ION")
-        controller.setAgentApprovalEnabled(true)
-        XCTAssertFalse(controller.settings.agentApprovalEnabled)
+        controller.updateMCP { $0.enabled = true }
+        XCTAssertFalse(controller.settings.mcp.enabled)
         controller.setBridgeEnabled(true)
         XCTAssertEqual(bridge.starts, 0)
         controller.forgetAllPINs()

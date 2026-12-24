@@ -3,24 +3,27 @@ title: Primii pași
 ---
 # Prima semnătură
 
-[Ghiduri — Alege dispozitivul sau caută sarcina pe care vrei să o realizezi](./platforms.md)
-
 eSemnBun este o aplicație gratuită, cu codul sursă deschis, creată de Nicolae Ghimbovschi pentru cărțile de identitate electronice compatibile din Moldova.
-
-Începând cu eSemnBun 0.2.12, poți semna prin NFC de pe un iPhone sau dispozitiv Android compatibil, cu un card fără contact compatibil. Poți folosi și un cititor USB compatibil.
 
 ## Ai nevoie de
 
-- O carte electronică activă, un certificat de semnare valabil și PIN-ul corect.
-- Un cititor compatibil, de exemplu bit4id miniLector POCKET EVO.
-- Un adaptor USB-C, Lightning sau Android OTG potrivit.
+Pentru a semna ai nevoie de o carte de identitate electronică din Moldova acceptată, un certificat valabil și PIN-ul corect de semnare. Descarcă [eSemnBun pentru dispozitivul tău](/downloads/) și dezactivează modul demonstrativ. Pentru semnături cu marcă temporală, conectează-te la internet.
+
+Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești datele personale. Pentru a verifica un PDF ori XML semnat deschide **Verifică**, fără a conecta cardul.
 
 ## Instalare
 
-Pe macOS, deschide DMG-ul și mută aplicația în Applications. Pe Windows, folosește MSI-ul. Pentru Android, folosește Google Play când este disponibil sau APK-ul din [GitHub Releases](https://github.com/xfreebird/smartcard/releases). Pe Linux, alege Flatpak, DEB sau RPM. Pe iPhone și iPad se folosesc canalele de distribuție Apple.
+Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon.
 
-Conectează cititorul și introdu cardul. Verifică titularul afișat și alege cardul potrivit dacă sunt mai multe. Continuă cu [semnarea documentelor](./signing.md). Nu trimite PIN-ul către suport.
+Pe Mac, Windows sau Linux alege **Cititor de carduri** pentru cardul introdus în cititor ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
+
+## Semnează primul document
+
+1. Deschide **Semnează**, alege metoda și selectează documentul. Verifică titularul și toate numele de fișiere.
+2. Pentru un PDF, păstrează **PAdES-T** ca să incluzi semnătura în fișier. Adaugă o ștampilă dacă este necesară. Pentru o semnătură XML detașată păstrează originalul nemodificat.
+3. Aprobă doar fișierele verificate. Confirmă PIN-ul de semnare pe dispozitivul care citește cardul. Nu mișca cardul în timpul citirii.
+4. Deschide fișierul semnat în **Documente**. Trimite PDF-ul sau XML-ul împreună cu originalul. [Formate, verificare și rezolvarea erorilor](./signing.md).
 
 ## Ghidul dispozitivului
 
-Deschide [ghidurile ilustrate pentru fiecare platformă](./platforms.md): capturi numerotate și pași compleți pentru Mac, iPhone, iPad, telefoane și tablete Android, Linux și linia de comandă.
+Urmează [ghidurile ilustrate](./platforms.md) pentru Mac, Windows, Linux, iPhone, iPad, telefoane și tablete Android sau linia de comandă.

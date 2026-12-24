@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using MoldSign.App.Services;
 using MoldSign.App.Controls;
 using MoldSign.Core;
+using MoldSign.Desktop;
 using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Views;
@@ -24,6 +25,7 @@ public sealed partial class SignPage : Page
         PhoneSource.Text = Loc.Get("phone_source_phone");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SourceBar, Loc.Get("phone_source_label"));
         PhoneCard.ConnectRequested += OnConnectPhone;
+        PhoneCard.DetailsRequested += async (_, offer) => await ShowDetailsAsync(CardDetailsTarget.FromPhone(Services, offer));
         PhoneCard.ForgetRequested += (_, phone) => Services.Phone.Forget(phone);
         Files.CollectionChanged += (_, _) =>
         {
@@ -34,6 +36,9 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged += OnStateChanged;
             Services.Phone.Changed += UpdateSource;
+            Services.DetailsChanged += UpdateSource;
+            WindowPrivacy.Changed += SchedulePhoneUnlock;
+            State.WalletChanged += OnWalletChanged;
             // Fictional cards have no phone to sign on (PS-15).
             SourceBar.Visibility = Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
             _settingSource = true;
@@ -41,6 +46,7 @@ public sealed partial class SignPage : Page
             _settingSource = false;
             UpdateDocumentsArea();
             UpdateSource();
+            _ = WindowPreview.ShowAsync(this);
             if (PhonePreview.Pairing is { } pairing && !s_pairingPreviewShown)
             {
                 s_pairingPreviewShown = true;
@@ -51,6 +57,10 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged -= OnStateChanged;
             Services.Phone.Changed -= UpdateSource;
+            Services.DetailsChanged -= UpdateSource;
+            WindowPrivacy.Changed -= SchedulePhoneUnlock;
+            _autoUnlock?.Cancel();
+            State.WalletChanged -= OnWalletChanged;
         };
     }
 
@@ -59,6 +69,8 @@ public sealed partial class SignPage : Page
     private bool _settingSource;
     private bool _pairingOpen;
     private bool _shownBusy;
+    private CancellationTokenSource? _autoUnlock;
+    private bool _unlockQueued;
 
     private static AppServices Services => App.Current.Services;
 
@@ -73,6 +85,32 @@ public sealed partial class SignPage : Page
     {
         if (_settingSource || _phonePreview is not null) return;
         Services.SetSigningSource(ReferenceEquals(sender.SelectedItem, PhoneSource));
+        UpdateSource();
+    }
+
+    private void OnWalletChanged(object? sender, EventArgs args) => ShowCardDetailsAction();
+
+    /// <summary>The photo and details of the card that signs, apart from signing.</summary>
+    private void ShowCardDetailsAction()
+    {
+        var target = UsePhone ? null : CardDetailsTarget.Current(Services);
+        CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        CardDetailsButton.IsEnabled = !State.IsBusy;
+        if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(Services, target.Certificate.Sha1);
+    }
+
+    private async void OnCardDetails(object sender, RoutedEventArgs e)
+    {
+        if (!UsePhone) await ShowDetailsAsync(CardDetailsTarget.Current(Services));
+    }
+
+    private async Task ShowDetailsAsync(CardDetailsTarget? target)
+    {
+        if (_pairingOpen || State.IsBusy || target is null) return;
+        _pairingOpen = true;
+        try { await CardDetailsDialog.ShowAsync(this, target); }
+        catch (Exception error) { AppLog.Error(error); }
+        finally { _pairingOpen = false; }
         UpdateSource();
     }
 
@@ -94,7 +132,37 @@ public sealed partial class SignPage : Page
         finally
         {
             _pairingOpen = false;
+            SchedulePhoneUnlock();
         }
+    }
+
+    // Wait until the current UI action has finished. A file-open, tray action or
+    // modal dialog takes priority, even if activating this page at the same time.
+    private void SchedulePhoneUnlock()
+    {
+        if (_unlockQueued || _autoUnlock is not null || _phonePreview is not null || !Services.UsePhone ||
+            !Services.Phone.Preview.ShouldAutoUnlock || !WindowPrivacy.IsActive || Files.Count != 0) return;
+        _unlockQueued = DispatcherQueue.TryEnqueue(TryUnlockPhone);
+    }
+
+    private async void TryUnlockPhone()
+    {
+        _unlockQueued = false;
+        if (!IsLoaded || _autoUnlock is not null || _pairingOpen || CardDetailsDialog.IsOpen) return;
+        var services = Services;
+        var offer = services.PhoneOffer(services.Phone.Certificate);
+        if (offer is null || !offer.CanAutoUnlock(services.Phone.Preview, WindowPrivacy.IsActive,
+            Files.Count == 0 && services.CanOpenPhoneDetails)) return;
+        using var cancellation = new CancellationTokenSource();
+        _autoUnlock = cancellation;
+        try { await services.OpenSavedPhoneDetailsAsync(offer.Card, cancellation.Token); }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            // Dismissal or an unavailable local copy leaves the manual Unlock action.
+            System.Diagnostics.Debug.WriteLine($"Automatic phone details: {error.GetType().Name}");
+        }
+        finally { _autoUnlock = null; }
     }
 
     /// <summary>The card carousel or the phone panel, and the status next to the Sign button.</summary>
@@ -110,7 +178,9 @@ public sealed partial class SignPage : Page
         if (phone)
         {
             var state = PhoneState;
-            PhoneCard.Show(state, _phonePreview is null ? Services.Phone.Phones : [], State.IsBusy);
+            PhoneCard.Show(state, _phonePreview is null ? Services.Phone.Phones : [], State.IsBusy,
+                _phonePreview is null ? "SignCardDetails" : null);
+            SchedulePhoneUnlock();
             PhoneStatus.Label = state.Kind switch
             {
                 PhonePanelKind.Intro => Loc.Get("phone_settings_none"),
@@ -124,6 +194,8 @@ public sealed partial class SignPage : Page
             PhoneStatus.DotBrush = WindowHelpers.ThemeBrush(state.CanSign ? "SuccessBrush" : "WarningBrush");
             PhoneStatus.DotVisibility = state.Kind is PhonePanelKind.Intro or PhonePanelKind.Searching ? Visibility.Collapsed : Visibility.Visible;
         }
+        else PhoneCard.Clear();
+        ShowCardDetailsAction();
         UpdateSignButton();
     }
 
@@ -136,7 +208,7 @@ public sealed partial class SignPage : Page
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         // The phone panel is rebuilt only when busy flips, not for every progress step.
-        if (UsePhone && _shownBusy != State.IsBusy) UpdateSource();
+        if (_shownBusy != State.IsBusy) UpdateSource();
         else UpdateSignButton();
     }
 
@@ -191,8 +263,10 @@ public sealed partial class SignPage : Page
         if (State.IsBusy || (sender as FrameworkElement)?.Tag is not string path) return;
         if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is { } row)
             await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
-                foreach (var queued in Files.Where(f => f.Format == SignatureFormat.PadesT))
-                    queued.Stamp = value is null ? null : queued.Path == row.Path ? value : value with { DocumentSHA256 = null };
+                // Every other document gets the stamp on the pages it has: a shorter file is still signed and stamped.
+                var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
+                var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
+                foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
             });
     }
 

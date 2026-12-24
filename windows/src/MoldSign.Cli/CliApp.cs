@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using MoldSign.Core.Protection;
 using System.Text;
 using System.Text.Json;
 using MoldSign.Core;
@@ -29,36 +31,48 @@ internal static class ExitCodes
 /// <summary>The <c>esemnbun</c> command dispatcher (CLI-03; product name eSemnBun, docs/10 §0.2b).</summary>
 internal static class CliApp
 {
-    public const string NotImplementedMessage = "not implemented yet (WIN-01)";
-
     public const string Usage = """
         esemnbun: eSemnBun CLI for the Moldovan eID (IDEMIA CosmoX ID-A), Windows
 
         Usage:
           esemnbun capabilities [--json]                    Supported commands and formats; no card/PIN access
-          esemnbun mcp [--root ID=/absolute/directory]       Local stdio MCP; verification and signing
+          esemnbun version                                 Build information
           esemnbun encrypt INPUT NEW-OUTPUT [--password-stdin | --certificate DER | --card SHA256]
           esemnbun decrypt INPUT NEW-OUTPUT [--password-stdin | --card SHA256]
           esemnbun encryption-certs [--reader NAME] [--card SHA256 --out NEW.cer] [--card-public-key]
           Add --card-public-key to certificate/card encrypt or decrypt for explicit compatibility.
           esemnbun remove-file PATH --confirm-removal        Best-effort overwrite/removal
           esemnbun readers                                   List PC/SC readers and card presence
-          esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN)
+          esemnbun cert [--out NEW.der]                      Read the signing certificate (no PIN)
+          esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details without a PIN
+                    Hidden prompts or three lines from stdin: document number, birth and expiry (DD MM YYYY).
+                    Photo export preserves the original chip format.
           esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
+          esemnbun probe [--out <file>]                      Read-only report about the device in the reader; no PIN
 
-        Not yet available in the Windows CLI (use the desktop app for document signing and verification):
+        Sign and verify:
           esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf)
-          esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping]
-          esemnbun verify <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
-          esemnbun server [<port>]                           Browser bridge (http 18480, https 18443)
+                   [--reason standard|approved|endorsed|<text>]
+                   [--stamp <pages|all|last>] [--stamp-at x,y[,width]]
+                   [--stamp-emblem coat-of-arms|none|<image>]    PNG, JPEG or simple SVG
+                   [--stamp-at-page page,x,y[,width]]        Repeat for individual pages selected by --stamp
+                   [--stamp-language ro|en|ru] [--stamp-no-app-name]
+                   Use pages like 1,3,5-7 and fractional coordinates from the top left.
+          esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
+                   Add --signing-certificate SHA256 to sign or xades to require the exact certificate shown by cert.
+          esemnbun verify [--json] <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
           esemnbun cms-for-hash <sha256_hex>                 Developer: detached CMS for an external digest
           esemnbun <in.pdf> <out.pdf>                        Legacy form of 'sign'
 
         Options:
           --reader <name>   Reader name or substring (default: first reader with a card)
-          --quiet           No protocol traces on stderr
+          --verbose, --debug, -v   Show command, progress and exit status on stderr without private data
+          --silent, --quiet, -q    No prompts or progress. Keep results and errors.
+                            Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin
           --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
+          --diagnostic-log <file> Append what this run did to a file you can send to the developer
+                            (no PIN, name, document or file name is written)
 
         PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              The PIN is never accepted as an argument.
@@ -69,25 +83,74 @@ internal static class CliApp
 
     public static int Run(IReadOnlyList<string> args, CliHost host)
     {
-        if (FileProtectionCommand.Handles(args.FirstOrDefault())) return FileProtectionCommand.Run(args, host);
-        if (args.Count > 0 && args[0] == "mcp") return McpHost.Run(args.Skip(1).ToArray(), host);
+        CliMode mode;
+        try { (args, mode) = CliOptions.SplitMode(args); }
+        catch (UsageException e)
+        {
+            if (args.Contains("--json")) WriteJsonError(host, "INVALID_ARGUMENT", e.Message);
+            host.Error.WriteLine($"error: {e.Message}");
+            return ExitCodes.UsageOrUnexpected;
+        }
+        var exit = Dispatch(args, mode, host);
+        if (mode == CliMode.Verbose) host.Error.WriteLine($"debug: exit={exit}");
+        return exit;
+    }
+
+    private static int Dispatch(IReadOnlyList<string> args, CliMode mode, CliHost host)
+    {
+        // Only pass recognized command names. Never write argv, reader names, file paths or protocol traces.
+        void DebugCommand(string command)
+        {
+            if (mode != CliMode.Verbose) return;
+            var offline = command is "capabilities" or "verify" or "version" or "help" or "remove-file" ||
+                (command is "encrypt" or "decrypt" && !args.Contains("--card"));
+            host.Error.WriteLine($"debug: command={command} transport={(offline ? "offline" : "card-reader")}");
+        }
 
         // Discover capabilities before the normal dispatcher can touch a card or obtain a PIN.
-        // Until structured verification ships, other --json commands fail closed here.
-        var discoveryCommand = args.FirstOrDefault(arg => arg is not "--quiet" and not "--json");
+        // Only offline verification and capability discovery accept --json.
+        var discoveryCommand = args.FirstOrDefault(arg => arg != "--json");
+        if (discoveryCommand == "verify" && args.Contains("--json", StringComparer.Ordinal))
+        {
+            DebugCommand("verify");
+            var words = args.Where(arg => arg != "--json").Skip(1).ToArray();
+            if (args.Count(a => a == "--json") != 1) words = [];
+            return VerificationCommand.Run(host, words, json: true);
+        }
         if (discoveryCommand == "capabilities" || args.Contains("--json", StringComparer.Ordinal))
+        {
+            if (discoveryCommand == "capabilities") DebugCommand("capabilities");
             return Capabilities(args, discoveryCommand, host);
+        }
+        if (args.Count > 0 && FileProtectionCommand.Handles(args[0]))
+        {
+            DebugCommand(args[0]);
+            return FileProtectionCommand.Run(args, host, mode);
+        }
 
         CliOptions options;
         try
         {
-            options = CliOptions.Parse(args);
+            options = CliOptions.Parse(args, mode);
+            DebugCommand(options.Command);
+            if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
+                PinSource.CheckSilentInput(host, mode, options.PinStdin);
         }
         catch (UsageException e)
         {
             host.Error.WriteLine($"error: {e.Message}");
-            host.Error.WriteLine("run 'esemnbun --help' for usage");
+            host.Error.WriteLine("Usage: esemnbun <command> [options]. Run esemnbun --help for details.");
             return ExitCodes.UsageOrUnexpected;
+        }
+
+        if (options.DiagnosticLog is { } logFile)
+        {
+            var system = Environment.OSVersion.Version;
+            if (!DiagnosticLog.Shared.Start(logFile, "esemnbun-cli", "-", $"Windows-{system.Major}.{system.Minor}.{system.Build}", "en"))
+            {
+                host.Error.WriteLine("error: the diagnostic log file cannot be written");
+                return ExitCodes.UsageOrUnexpected;
+            }
         }
 
         try
@@ -96,11 +159,14 @@ internal static class CliApp
             {
                 "help" => Help(host),
                 "readers" => Readers(host),
+                "version" => Version(host),
+                "card" => IdentityCommand.Run(host, options),
+                "sign" or "xades" => SignDocument(host, options),
+                "verify" => VerificationCommand.Run(host, options.Arguments, json: false),
+                "cms-for-hash" => CmsForHash(host, options),
                 "cert" => Cert(host, options),
                 "sign-hex" => SignHex(host, options),
-                // TODO(WIN-01): sign (PAdES-T), xades, verify, cms-for-hash once the formats are ported.
-                // TODO(WIN-06): server = the BridgeHost protocol without the tray app.
-                "sign" or "xades" or "verify" or "server" or "cms-for-hash" => throw new NotImplementedException(),
+                "probe" => Probe(host, options),
                 _ => throw new UsageException($"unknown command '{options.Command}'"),
             };
         }
@@ -109,9 +175,9 @@ internal static class CliApp
             host.Error.WriteLine($"error: {Describe(e)}");
             return ExitCodes.For(e);
         }
-        catch (NotImplementedException)
+        catch (McpException)
         {
-            host.Error.WriteLine($"error: {NotImplementedMessage}");
+            host.Error.WriteLine("error: choose a regular local input file within the size limit.");
             return ExitCodes.UsageOrUnexpected;
         }
         catch (UsageException e)
@@ -119,41 +185,58 @@ internal static class CliApp
             host.Error.WriteLine($"error: {e.Message}");
             return ExitCodes.UsageOrUnexpected;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or ArgumentException or CryptographicException or OperationCanceledException or NotSupportedException)
         {
             host.Error.WriteLine($"error: {e.Message}");
             return ExitCodes.UsageOrUnexpected;
         }
+        finally
+        {
+            if (options.DiagnosticLog is not null) DiagnosticLog.Shared.Stop();
+        }
+    }
+
+    /// <summary>
+    /// spec/diagnostics.md §2. No authentication and no PIN: only the commands <see cref="DeviceProbe.Allows"/> knows
+    /// reach the device.
+    /// </summary>
+    private static int Probe(CliHost host, CliOptions options)
+    {
+        string report;
+        using (var transport = host.Cards.Connect(options.Reader))
+            report = "app esemnbun-cli\nreader " + DiagnosticLog.ReaderCode(transport.ReaderName) + "\n" + DeviceProbe.Run(transport);
+        if (options.Out is { } path)
+        {
+            File.WriteAllText(path, report, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            host.Out.WriteLine($"Saved: {path}");
+        }
+        else
+        {
+            host.Out.Write(report);
+        }
+        return ExitCodes.Success;
     }
 
     private static int Capabilities(IReadOnlyList<string> args, string? command, CliHost host)
     {
         var json = args.Contains("--json", StringComparer.Ordinal);
-        var words = args.Where(arg => arg is not "--quiet" and not "--json").ToArray();
+        var words = args.Where(arg => arg != "--json").ToArray();
         var valid = words.SequenceEqual(new[] { "capabilities" }) &&
-            args.Count(arg => arg == "--json") <= 1 && args.Count(arg => arg == "--quiet") <= 1;
+            args.Count(arg => arg == "--json") <= 1;
         if (!valid)
         {
             var unsupported = command is not null && command != "capabilities" && !command.StartsWith('-');
             var code = unsupported ? "UNSUPPORTED" : "INVALID_ARGUMENT";
-            var message = unsupported ? "JSON output is currently supported only for capabilities." :
+            var message = unsupported ? "JSON output is currently supported only for capabilities and verify." :
                 "Use esemnbun capabilities [--json] [--quiet].";
-            if (json) WriteCapabilityJson(host, writer =>
-            {
-                writer.WriteBoolean("ok", false);
-                writer.WriteStartObject("error");
-                writer.WriteString("code", code);
-                writer.WriteBoolean("retryable", false);
-                writer.WriteString("message", message);
-                writer.WriteEndObject();
-            });
+            if (json) WriteJsonError(host, code, message);
             // Never echo argument values, paths, environment variables or authentication errors.
             host.Error.WriteLine($"error: {message}");
             return ExitCodes.UsageOrUnexpected;
         }
 
-        string[] commands = ["capabilities", "help", "readers", "cert", "sign-hex", "mcp", "encrypt", "decrypt", "encryption-certs", "remove-file"];
-        if (json) WriteCapabilityJson(host, writer =>
+        string[] commands = ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"];
+        if (json) WriteJson(host, writer =>
         {
             writer.WriteBoolean("ok", true);
             writer.WriteStartObject("data");
@@ -162,18 +245,23 @@ internal static class CliApp
             // This is the Windows implementation, even when its test assembly runs elsewhere.
             writer.WriteString("platform", "windows");
             WriteArray(writer, "commands", commands);
-            WriteArray(writer, "structuredOutputCommands", ["capabilities"]);
+            WriteArray(writer, "signingMethods", ["card-reader"]);
+            WriteArray(writer, "structuredOutputCommands", ["capabilities", "verify"]);
+            writer.WriteStartObject("cardDetails");
+            writer.WriteBoolean("requiresPIN", false);
+            writer.WriteBoolean("photoExport", true);
+            writer.WriteEndObject();
             writer.WriteStartObject("documentSigning");
-            writer.WriteBoolean("available", false);
-            WriteArray(writer, "formats", []);
+            writer.WriteBoolean("available", true);
+            WriteArray(writer, "formats", ["PAdES-T", .. CliOptions.XadesFormats]);
             writer.WriteEndObject();
             writer.WriteStartObject("verification");
-            writer.WriteBoolean("available", false);
-            WriteArray(writer, "formats", []);
+            writer.WriteBoolean("available", true);
+            WriteArray(writer, "formats", ["PDF", "XAdES"]);
             writer.WriteBoolean("requiresCard", false);
-            writer.WriteBoolean("json", false);
+            writer.WriteBoolean("json", true);
             writer.WriteEndObject();
-            writer.WriteBoolean("mcpServerAvailable", true);
+            writer.WriteBoolean("mcpServerAvailable", false);
             writer.WriteBoolean("desktopApprovalBrokerAvailable", false);
             writer.WriteEndObject();
         });
@@ -181,16 +269,25 @@ internal static class CliApp
         {
             host.Out.WriteLine("eSemnBun CLI capabilities (schema 1, windows)");
             host.Out.WriteLine($"Commands: {string.Join(", ", commands)}");
-            host.Out.WriteLine("Structured output: capabilities --json");
-            host.Out.WriteLine("Document signing: unavailable in this CLI; use the desktop app");
-            host.Out.WriteLine("Verification: unavailable in this CLI; use the desktop app");
-            host.Out.WriteLine("MCP server: mcp; desktop approval broker: opt-in via Settings and --broker-directory");
+            host.Out.WriteLine("Structured output: capabilities --json, verify --json");
+            host.Out.WriteLine("Document signing: PAdES-T, XAdES-BES, XAdES-T, XAdES-C with a card reader.");
+            host.Out.WriteLine("Verification: PDF and XAdES, offline without a reader.");
         }
         return ExitCodes.Success;
     }
 
     // Explicit UTF-8 writer avoids reflection-based JSON serialization under NativeAOT.
-    private static void WriteCapabilityJson(CliHost host, Action<Utf8JsonWriter> body)
+    internal static void WriteJsonError(CliHost host, string code, string message) => WriteJson(host, writer =>
+    {
+        writer.WriteBoolean("ok", false);
+        writer.WriteStartObject("error");
+        writer.WriteString("code", code);
+        writer.WriteBoolean("retryable", false);
+        writer.WriteString("message", message);
+        writer.WriteEndObject();
+    });
+
+    internal static void WriteJson(CliHost host, Action<Utf8JsonWriter> body)
     {
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -247,11 +344,78 @@ internal static class CliApp
             $"Valid:   {summary.NotBefore:yyyy-MM-dd} to {summary.NotAfter:yyyy-MM-dd}"));
         host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
         host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
+        host.Out.WriteLine($"SHA-256: {Convert.ToHexString(SHA256.HashData(summary.Der))}");
         if (options.Out is { } path)
         {
-            File.WriteAllBytes(path, summary.Der);
+            ProtectedFileIO.SaveNew(path, summary.Der);
             host.Out.WriteLine($"Saved:   {path}");
         }
+        return ExitCodes.Success;
+    }
+
+    private static int Version(CliHost host)
+    {
+        host.Out.WriteLine($"eSemnBun CLI {typeof(CliApp).Assembly.GetName().Version}");
+        return ExitCodes.Success;
+    }
+
+    private static int SignDocument(CliHost host, CliOptions options)
+    {
+        var pdf = options.Command == "sign";
+        var input = options.Arguments[pdf ? 0 : 1];
+        var output = pdf ? options.Arguments.ElementAtOrDefault(1) ?? SigningService.DefaultOutputPath(input) : options.Arguments[2];
+        if (Path.Exists(output) || !Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(output))))
+            throw new UsageException("Choose a new output file in an existing directory.");
+        if (!File.Exists(input)) throw new UsageException("Choose an existing input file.");
+        ConsentResult Authorize(ConsentRequest request)
+        {
+            if (options.SigningCertificate is { } fingerprint &&
+                !Convert.ToHexString(SHA256.HashData(request.Certificate.Der)).Equals(fingerprint, StringComparison.OrdinalIgnoreCase))
+                throw new CardException(CardErrorKind.CardChanged, "The card does not match the selected signing certificate.");
+            return PinSource.Obtain(host, options, request);
+        }
+        if (pdf)
+        {
+            var stamp = options.Stamp == null ? null : StampCommand.Parse(options, VerificationCommand.ReadFile(input));
+            Service(host, options).SignPdf(input, output, Authorize, "CLI", placement: stamp, reason: StampCommand.Reason(options.Reason));
+        }
+        else
+        {
+            var format = options.Arguments[0] switch
+            {
+                "XAdES-BES" => XadesFormat.Bes,
+                "XAdES-T" => XadesFormat.T,
+                "XAdES-C" => XadesFormat.C,
+                _ => throw new UsageException("Unknown XAdES format."),
+            };
+            var packaging = options.Enveloping ? XadesPackaging.Enveloping : XadesPackaging.Detached;
+            Service(host, options).SignXades([input], format, packaging, output, Authorize, "CLI", digestAlgorithm: options.Digest);
+        }
+        host.Out.WriteLine($"Signed: {output}");
+        return ExitCodes.Success;
+    }
+
+    // Capture the signing certificate in the same session, so a card change cannot mix two identities.
+    private sealed class CmsAuthorization(CliHost host, CliOptions options)
+    {
+        private byte[]? _certificate;
+        public byte[] Certificate => _certificate ?? throw new CryptographicException("No signing certificate was returned.");
+
+        public ConsentResult Authorize(ConsentRequest request)
+        {
+            _certificate = request.Certificate.Der;
+            return PinSource.Obtain(host, options, request);
+        }
+    }
+
+    private static int CmsForHash(CliHost host, CliOptions options)
+    {
+        var hash = options.Arguments[0];
+        if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new UsageException("Expected a SHA-256 digest in hex.");
+        var authorization = new CmsAuthorization(host, options);
+        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize);
+        host.Out.WriteLine($"CMS_CERT:{Hex.Encode(authorization.Certificate)}");
+        host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
         return ExitCodes.Success;
     }
 
@@ -276,10 +440,12 @@ internal static class CliApp
 
     private static SigningService Service(CliHost host, CliOptions options)
     {
-        Action<string>? trace = options.Quiet ? null : line => host.Error.WriteLine($"  {line}");
-        return new SigningService(() => host.Cards.Connect(options.Reader), trace: trace)
+        var service = new SigningService(() => host.Cards.Connect(options.Reader), host.Trust)
         {
             ExperimentalTokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1",
         };
+        if (options.Mode == CliMode.Verbose)
+            service.Progress += (_, step) => host.Error.WriteLine($"debug: step={step.ToString().ToLowerInvariant()}");
+        return service;
     }
 }

@@ -28,7 +28,10 @@ struct MenuBarPopover: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: min(380, (screen?.visibleFrame.width ?? 400) - 16),
                height: min(ceil(contentHeight), (screen?.visibleFrame.height ?? 800) - 24))
-        .background(WindowReader { hostWindow = $0 })
+        .background(WindowReader { window in
+            hostWindow = window
+            IdentityDisplayPrivacy.shared.trackMenuWindow(window)
+        })
     }
 
     @ViewBuilder private var menuContent: some View {
@@ -47,7 +50,6 @@ struct MenuBarPopover: View {
                     .accessibilityLabel(L10n.text(.ui_settings))
             }
 
-            if model.showsDemoNotice { DemoModeBanner() }
             if model.cardIsOnPhone {
                 // The code to scan needs the window: connecting continues on Sign.
                 PhoneSignerPanel(cardWidth: 288) {
@@ -403,7 +405,6 @@ struct MainWindowView: View {
         } detail: {
             NavigationStack {
                 VStack(spacing: 0) {
-                    if model.showsDemoNotice { DemoModeBanner() }
                     switch Section(rawValue: stored) ?? .sign {
                     case .sign: SignScreen()
                     case .verify: VerifyScreen()
@@ -444,6 +445,9 @@ struct MainWindowView: View {
         #if DEBUG
         .task {
             if model.isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_DEMO_SETTINGS"] == "1" {
+                if ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"] == "saved" {
+                    SettingsSelection.shared.tab = .pins
+                }
                 WindowPresentation.shared.present(.settings) { openSettingsForCapture() }
             }
         }

@@ -58,19 +58,24 @@ func sample() {
     }
     #endif
     guard deliver else { return }
-    // Only this bundle counts, not another installed edition. The mock fixture starts its own isolated
-    // instance unless a QA run explicitly targets the isolated instance it already launched.
+    // Mock snapshots normally launch an isolated instance. An explicit fixture can target its running copy.
     #if DEBUG
     let detectsRunningApp = mockPath == nil || ProcessInfo.processInfo.environment["MSIGN_QA_HELPER_RUNNING_APP"] == "1"
     #else
     let detectsRunningApp = true
     #endif
     let bundlePath = app.resolvingSymlinksInPath().path
-    let running = detectsRunningApp && NSRunningApplication.runningApplications(
-        withBundleIdentifier: Bundle(url: app)?.bundleIdentifier ?? "").contains { process in
-            !process.isTerminated && process.bundleURL?.resolvingSymlinksInPath().path == bundlePath
+    let runningPaths: [String]
+    if detectsRunningApp, let identifier = Bundle(url: app)?.bundleIdentifier, !identifier.isEmpty {
+        runningPaths = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).compactMap { process in
+            guard !process.isTerminated else { return nil }
+            return process.bundleURL?.resolvingSymlinksInPath().path
         }
-    let delivery = monitor.delivery(appRunning: running)
+    } else {
+        runningPaths = []
+    }
+    guard let delivery = monitor.delivery(bundlePath: bundlePath, runningPaths: runningPaths,
+                                          mockSnapshot: mockPath != nil) else { return }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = delivery.activates
     switch delivery.route {

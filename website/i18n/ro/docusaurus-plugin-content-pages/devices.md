@@ -15,7 +15,7 @@ import DeviceVisual from '@site/src/components/DeviceVisual';
 
 Conectează cititorul de carduri USB-A printr-un adaptor potrivit telefonului, tabletei sau calculatorului. eSemnBun necesită **iOS / iPadOS 17 sau o versiune ulterioară** pe iPhone și iPad.
 
-<p>Pentru semnarea prin NFC pe un iPhone sau dispozitiv Android compatibil, eSemnBun 0.2.12 sau mai nou poate folosi direct un card fără contact compatibil. Adaptoarele de mai jos sunt pentru cititorul USB.</p>
+<p>Pe un iPhone sau un telefon Android compatibil poți semna prin NFC sau poți asocia telefonul cu aplicația desktop. Adaptoarele de mai jos sunt pentru cititoarele USB. Pentru linia de comandă ai nevoie de un cititor de carduri.</p>
 
 <nav className="devices-jump" aria-label="Alege conexiunea"><a href="#usb-c">Dispozitive USB-C <span aria-hidden="true">↘</span></a><a href="#lightning">Dispozitive Lightning <span aria-hidden="true">↘</span></a></nav>
 </div>
@@ -82,7 +82,7 @@ Un adaptor de la alt producător, cu mufă Lightning și port USB-C, trebuie să
 [Descarcă eSemnBun](/downloads) · [Conectează cititorul și începe să semnezi](/docs/start)
 
 </div>
-<figure className="devices-app-preview"><DeviceVisual image="/img/landing/iphone/ready-light.png" alt="eSemnBun — demo"/><figcaption>Captură eSemnBun în modul demo, fără date de identitate reale.</figcaption></figure>
+<figure className="devices-app-preview"><DeviceVisual image="/img/guide/iphone/ro/reader-sign.png" alt="Ecranul de semnare pe iPhone cu un cititor USB selectat"/><figcaption>Semnare cu un cititor USB în eSemnBun, cu date demonstrative.</figcaption></figure>
 </section>
 <footer className="devices-notes">
 

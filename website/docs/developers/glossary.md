@@ -11,7 +11,7 @@ description: Plain-language definitions for the card, cryptographic, UI and rele
 | ATR | Answer to Reset: card communication parameters returned after power/reset, not the holder's identity |
 | CCID | USB smart-card reader class protocol; wraps data exchanged between host and reader |
 | Certificate | A signed statement connecting an identity and public key, with issuer and validity information |
-| CLI | Command-line interface, invoked from a terminal or another process |
+| CLI | Command-line interface. The `esemnbun` command uses a local reader for card operations |
 | CMAC | A keyed message-authentication code based on a block cipher; detects modification by someone without the key |
 | CMS | Cryptographic Message Syntax: the signed-data container embedded in PDF signatures |
 | Consent | A person's approval of a specific operation; distinct from having access to a PIN |
@@ -25,7 +25,7 @@ description: Plain-language definitions for the card, cryptographic, UI and rele
 | IFSC / IFSD | Maximum T=1 information-field size accepted by the card / interface device side |
 | Lc / Le | APDU command-data length / expected response-data length |
 | LRC | Longitudinal redundancy check: a transmission checksum, not cryptographic authentication |
-| MCP | Model Context Protocol: a local stdio tool interface in this project |
+| MCP | Model Context Protocol. Desktop apps accept authenticated Streamable HTTP requests on loopback for PDF verification and signing review |
 | PAdES / XAdES | Advanced electronic signature profiles for PDF / XML |
 | PC/SC | Operating-system API/service model for accessing smart-card readers |
 | PIN / QSCD | Personal identification number / qualified signature creation device; this project's signing PIN is often labelled PIN QSCD |

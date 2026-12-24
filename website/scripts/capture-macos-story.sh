@@ -5,6 +5,12 @@ app=${1:?Usage: capture-macos-story.sh DEBUG_APP OUTPUT_DIR [LANGUAGE]}
 out=${2:?OUTPUT_DIR required}
 language=${3:-en}
 root=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ "$app" == --guide ]]; then
+    # Build the single-purpose, isolated native capture target and include
+    # dark appearance and all compatibility mirrors for the English story.
+    [[ "$language" == en ]] || { echo 'The public landing story is English.' >&2; exit 1; }
+    exec python3 "$root/website/scripts/capture-macos-guide.py" "$out" --scenes landing
+fi
 binary="$app/Contents/MacOS/eSemnBun"
 python3 - "$binary" <<'PY'
 from pathlib import Path

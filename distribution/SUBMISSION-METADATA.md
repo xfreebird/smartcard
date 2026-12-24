@@ -21,7 +21,7 @@ The generator checks Apple name/subtitle 30 characters, promotional text 170 cha
 - Privacy: https://esemnbun.md/privacy
 - Terms: https://esemnbun.md/terms
 
-The privacy, support and terms links returned HTTP 200 on 16 November 2026. The NFC privacy changes are prepared in the English, Romanian and Russian pages for publication with the release.
+The privacy, support and terms links returned HTTP 200 on 16 November 2026. The card, paired transfer and MCP privacy changes are prepared in the English, Romanian and Russian pages for publication with the release.
 
 ## Owner-controlled submission fields still required
 
@@ -39,11 +39,17 @@ Suggested category: Productivity. This is a recommendation for the owner to sele
 
 ## Review instructions (copy prepared separately)
 
-Apple: `distribution/apple/ios/review-notes-nfc.txt` for iOS and `distribution/apple/review_notes.txt` for reader-based review.
+Apple: `distribution/apple/ios/review-notes-nfc.txt` for iOS and `distribution/apple/review_notes.txt` for macOS.
 Microsoft: `distribution/microsoft/review-notes.txt`.
 Google: `distribution/google/review/nfc-app-access.txt`.
 
-Each of these files ends with a paragraph on signing on a computer with the card on a connected phone (spec/phone-signer.md): what Bluetooth is used for on every platform, and on Android the in-app scanner's camera permission. Before a submission that contains the feature, the owner confirms the matching answers in each console: Bluetooth usage, the Android camera and "Nearby devices" permissions, and that no new data reaches the developer (Data Safety / App Privacy). `docs/privacy-policy.txt` and the website's privacy pages describe the same handling.
+The review instructions explain the optional phone connection and separate, per-transfer approval for sharing card photos and details. Check the signed package and console answers against the current privacy policy in each language. Verify these features for the builds being submitted.
+
+- Bluetooth and Android Nearby devices permissions for signing and approved transfers over a paired connection.
+- Optional camera access for reading card fields and, on Android, pairing. On iOS, photo export to Photos requests add-only access.
+- Local card and PIN storage, deletion and the distinction between saved details and signed documents.
+- The Android text recognition SDK and the final app’s network behavior, including diagnostics.
+- Optional desktop MCP clients, their access to PDFs in one authorized folder and the review required for every signature.
 
 Review notes distinguish demo outputs from real signatures and never provide card PINs or private credentials. iOS and Android describe NFC and reader alternatives. iPad, macOS and Windows specify the compatible reader workflow.
 

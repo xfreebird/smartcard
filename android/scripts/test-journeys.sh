@@ -15,8 +15,11 @@ capture_failure() {
         "$adb" -s "$serial" logcat -d -t 2000 > "$out/logcat.txt" 2>&1 || true
         "$adb" -s "$serial" shell dumpsys activity lastanr > "$out/last-anr.txt" 2>&1 || true
         "$adb" -s "$serial" shell dumpsys meminfo > "$out/memory.txt" 2>&1 || true
-        "$adb" -s "$serial" exec-out run-as md.esemnbun.app cat cache/native-ui-failure.png > "$out/failure.png" 2>/dev/null ||
+        # exec-out can return success with a remote cat error written to stdout.
+        if ! "$adb" -s "$serial" exec-out run-as md.esemnbun.app cat cache/native-ui-failure.png > "$out/failure.png" 2>/dev/null ||
+            [[ "$(head -c 4 "$out/failure.png")" != $'\x89PNG' ]]; then
             "$adb" -s "$serial" exec-out screencap -p > "$out/failure.png" 2>/dev/null || true
+        fi
     fi
     exit "$status"
 }
@@ -35,13 +38,13 @@ assert s.count(':pass') == 34, 'Missing scenario completions: '+s
 PY
 
 # Separate instrumentation launches prove persisted files survive process death.
-for phase in storage prepare verify saved-identities browser-authentication edge-to-edge; do
+for phase in storage prepare verify saved-identities browser-authentication edge-to-edge identity-portrait identity-scan identity-rotation; do
     expected='PASS:'
     case "$phase" in
         storage) args=(-e suite protection) ;;
-        saved-identities) args=(-e suite saved-identities); expected='PASS: saved-identities' ;;
-        browser-authentication) args=(-e suite browser-authentication); expected='PASS: browser-authentication' ;;
-        edge-to-edge) args=(-e suite edge-to-edge); expected='PASS: edge-to-edge' ;;
+        saved-identities|browser-authentication|edge-to-edge|identity-portrait|identity-scan|identity-rotation)
+            args=(-e suite "$phase")
+            expected="PASS: $phase" ;;
         *) args=(-e phase "$phase") ;;
     esac
     "$adb" -s "$serial" shell am instrument -w -r "${args[@]}" \

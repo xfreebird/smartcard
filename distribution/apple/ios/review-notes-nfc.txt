@@ -1,18 +1,22 @@
-eSemnBun is an independent document-signing app. It is not a government app and does not issue identity cards or signing certificates. No app account or subscription is required.
+eSemnBun is an independent document-signing app. It has no government affiliation and does not issue identity cards or signing certificates. No account or subscription is required.
 
-NFC document signing requires a compatible Moldovan electronic identity card with an active signing certificate, its owner's PIN and a supported physical iPhone. The verified card family is IDEMIA CosmoX ID-A (IAS/ECC). NFC is unavailable in the simulator. iPad and devices without NFC can use a supported external smart-card reader. Reader and NFC remain separate selectable methods even when a reader is connected.
+Review without hardware
+In Settings, enable Demo mode and confirm. Explore fictional cards and sample documents. Demo mode performs no physical card or PIN operation and produces no valid signatures. Disable it in Settings before using a real card. You can also open Verify with an existing signed file without a card.
 
-NFC review steps:
-1. Open Sign and choose a sample PDF from Files (or share it into eSemnBun).
-2. Select NFC in the compact signing-method row, then Continue.
-3. Enter the card owner's PIN directly on the device and confirm signing.
-4. Hold the card at the top back of the iPhone until the NFC sheet closes and the app confirms the result. The card is identified and used for signing in one NFC session after PIN confirmation. Keep holding after an initial vibration or checkmark.
-5. Save/share the result or open Verify to inspect the signature.
+Sign with a card
+Use a Moldovan electronic identity card with an active signing certificate, its owner’s PIN and a supported physical iPhone. IDEMIA CosmoX ID-A (IAS/ECC) is a tested family. The simulator cannot read NFC. On iPad or iPhone, a supported USB-C or Lightning smart-card reader is an alternative.
+1. Open Sign, choose a PDF in Files or share it into the app.
+2. Choose NFC on a supported iPhone or insert the card in a compatible reader. Tap Continue.
+3. The owner enters the PIN directly on the device and confirms signing.
+4. For NFC, hold the card at the top back of the phone until the sheet closes and the result appears. Keep holding after the first vibration or checkmark.
+5. Save the result or open Verify to inspect the signature.
 
-Settings contains Cards and readers, Saved PINs, language, appearance, document preferences and About. Saved PINs belong to the card certificate and are shared across reader/NFC. Choosing a different card does not reuse another card's saved PIN. PIN/authentication failures are not retried automatically.
+The private key stays on the card. Signing does not require a saved card, a portrait or a separate identity scan. Settings → Saved cards manages card identities. A saved PIN is tied to the signing certificate across reader and NFC. The app does not automatically retry a rejected PIN.
 
-Without hardware: enable Demo mode in Settings and accept its explanation. Demo uses fictional cards and documents, performs no card/PIN operation and produces no valid signatures. It is a UI preview, not evidence of NFC signing.
+Optional card photo and details
+In Settings → Saved cards, tap +. Use the camera to scan the back of a compatible card, choose an image or enter the three printed fields manually. Recognition runs locally. Read the chip via NFC on a supported iPhone or a connected reader. No signing PIN is required. You can save a protected copy in Keychain and unlock it using device authentication. A portrait can be exported to Files or added to Photos. The Photos permission is add-only and requested only for that export.
 
-The app reads the signing certificate, not passport travel data, fingerprints or a photograph. The private key stays on the card. Local document contents and PINs are not sent to the developer. Timestamp/certificate-status requests and user-selected browser services have the disclosures in the privacy policy.
+Optional phone connection
+Choose Phone on a Mac, Windows or Linux computer running eSemnBun. Scan its QR code with the system Camera (esemnbun://pair), confirm pairing and enter the six-digit code shown on the computer. Settings → Sign on a computer manages connections. Bluetooth LE operates while the app is on screen. The phone receives names and a cryptographic hash for signing. Documents stay on the computer and the PIN stays on the phone and card. Separately, a paired computer may request the saved chip photo and fields. The owner must approve each transfer on the phone.
 
-Sign on a computer (optional; Settings > Sign on a computer): the card owner can connect this device to eSemnBun on their own computer (macOS, Windows or Linux). The computer shows a QR code that the system Camera opens in eSemnBun (esemnbun://pair); the owner confirms and types a six-digit code shown on the computer. Afterwards the computer can ask for a signature: the device shows the computer, the website if one asked through the computer's browser, the documents and the card holder, asks for the PIN and reads the card as in the steps above. Document contents and the PIN are never sent to the computer. Bluetooth LE is used only for this link: the app offers its service only while it is on screen and a computer is connected or being connected, answers only connected computers, and does not scan for devices, run in the background or use Bluetooth for location. The feature needs a second device running eSemnBun; the Settings page and its explanation can be read without one.
+Local document contents and PINs are never sent to the developer. Timestamp and certificate-status requests and third-party websites are described in the privacy policy.

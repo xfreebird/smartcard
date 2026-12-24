@@ -6,6 +6,7 @@ struct FullWidthDisclosure<Title: View, Content: View>: View {
     @State private var expanded = false
     var captureKey: String? = nil
     var symbol: String? = nil
+    var groupedRow = false
     @ViewBuilder var title: () -> Title
     @ViewBuilder var content: () -> Content
 
@@ -30,17 +31,20 @@ struct FullWidthDisclosure<Title: View, Content: View>: View {
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, groupedRow ? 16 : 12)
                 .padding(.vertical, 6)
                 #if os(iOS)
                 .frame(minHeight: 44)
                 #else
-                .frame(minHeight: 32)
+                .frame(minHeight: groupedRow ? 48 : 32)
                 #endif
-                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+                .background(.quaternary.opacity(groupedRow ? 0 : 0.6), in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            .id(captureKey ?? "section")
+            #endif
             .accessibilityValue(L10n.text(expanded ? .disclosure_expanded : .disclosure_collapsed))
             .accessibilityIdentifier("verify.disclosure." + (captureKey ?? "section"))
             if expanded {

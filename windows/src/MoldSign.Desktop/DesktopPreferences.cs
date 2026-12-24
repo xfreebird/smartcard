@@ -13,8 +13,18 @@ public class DesktopPreferences
     public bool RememberPin { get; set; }
     public bool ReaderToasts { get; set; } = true;
     public bool StartAtLogin { get; set; }
+    /// <summary>A plain start opens the main window. Off: it stays in the notification area (<see cref="LaunchWindowPolicy"/>).</summary>
+    public bool ShowWindowAtLaunch { get; set; } = true;
     public bool FirstRunDone { get; set; }
     public bool DemoModeEnabled { get; set; }
+    /// <summary>Why PDFs are signed in the app, as <see cref="MoldSign.Core.PdfSignatureReason.StoredValue"/>; empty: the standard reason.</summary>
+    public string SignatureReason { get; set; } = "";
+    /// <summary>The stamp's picture chosen last: <see cref="StampPreferences"/> reads and writes it.</summary>
+    public string StampPicture { get; set; } = "";
+    /// <summary>The stamp's line "Signed with eSemnBun" was left out last time.</summary>
+    public bool StampHidesAppLine { get; set; }
+    /// <summary>The diagnostic log is on (spec/diagnostics.md §1, <see cref="AppDiagnostics"/>).</summary>
+    public bool DiagnosticLogEnabled { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public bool InsertionHelperEnabled => !DemoModeEnabled && (OpenOnCardInsertion || OpenOnReaderInsertion);
 }

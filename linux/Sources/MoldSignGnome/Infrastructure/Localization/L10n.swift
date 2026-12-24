@@ -38,6 +38,10 @@ enum L10n {
         case ui_the_file_does_not_contain_the_moldsign_https_identity_choose_localhost_p12_from_moldsign
         case ui_the_signed_file_could_not_be_saved
         case ui_works_while_the_app_runs_in_the_background
+        case startup_show_main_window
+        case startup_show_main_window_detail
+        case startup_show_main_window_needs_background
+        case startup_show_main_window_unavailable
         case ui_no_timestamp
         case ui_clear_list
         case ui_clear_the_list
@@ -183,6 +187,7 @@ enum L10n {
         case ui_moldsign_https_identity
         case ui_allow_government_websites_e_g_msign_gov_md_to_request_signatures_each_request_needs_your
         case ui_demo_data_no_real_card_pin_or_signatures
+        case demo_card_source
         case ui_demo_data_cryptographic_verification_was_not_performed
         case ui_demo_result_document_is_unsigned
         case ui_demo_request_cancelled
@@ -287,6 +292,9 @@ enum L10n {
         case stamp_queue
         case stamp_browser
         case stamp_batch_hint
+        case stamp_same_place
+        case stamp_own_place_hint
+        case stamp_same_place_source
         case stamp_add
         case stamp_edit
         case stamp_options
@@ -534,6 +542,197 @@ enum L10n {
         case browser_data_reset_note
         case browser_page_unavailable
         case browser_download_failed
+        case stamp_chosen
+        case stamp_chosen_pages
+        case stamp_pages_field
+        case stamp_pages_hint
+        case stamp_pages_invalid
+        case file_stamp_pages
+        case stamp_reason
+        case reason_standard
+        case reason_approved
+        case reason_endorsed
+        case reason_custom
+        case reason_custom_field
+        case reason_setting
+        case reason_setting_detail
+        case stamp_picture
+        case stamp_picture_arms
+        case stamp_picture_none
+        case stamp_picture_file
+        case stamp_picture_choose
+        case stamp_picture_invalid
+        case stamp_app_line
+        case error_pdf_encrypted
+        case error_pdf_encrypted_recovery
+        case error_pdf_damaged
+        case error_pdf_damaged_recovery
+        case error_stamp_picture
+        case error_stamp_picture_recovery
+        case error_sign_failed
+        case diag_title
+        case diag_log
+        case diag_log_detail
+        case diag_share
+        case diag_save
+        case diag_delete
+        case diag_empty
+        case diag_probe
+        case diag_probe_title
+        case diag_probe_detail
+        case diag_probe_run
+        case diag_probe_none
+        case diag_probe_share
+        case diag_probe_save
+        case diag_save_failed
+        case diag_copy
+        case identity_unlock_duration
+        case identity_lock_now
+        case identity_preview_open
+        case identity_preview_progress
+        case identity_preview_source
+        case identity_preview_delete
+        case identity_preview_failed
+        case identity_title
+        case identity_details
+        case identity_front
+        case identity_review
+        case identity_example
+        case identity_number
+        case identity_birth
+        case identity_expiry
+        case identity_read
+        case identity_reading
+        case identity_invalid
+        case identity_failed
+        case identity_auth_failed
+        case identity_mismatch
+        case identity_copy_value
+        case identity_export
+        case identity_export_title
+        case identity_photo_filename
+        case identity_exported
+        case identity_export_error
+        case identity_photo_unavailable
+        case identity_chip
+        case identity_name
+        case identity_personal
+        case identity_nationality
+        case identity_state
+        case identity_sex
+        case identity_place
+        case identity_address
+        case identity_certificate
+        case identity_access_delete_failed
+        case linux_cards_title
+        case linux_cards_empty
+        case linux_cards_add
+        case linux_cards_save
+        case linux_cards_remove
+        case linux_cards_remove_warning
+        case linux_cards_delete_warning
+        case linux_cards_default
+        case linux_cards_make_default
+        case linux_cards_set_pin
+        case linux_cards_pin_hint
+        case linux_cards_pin
+        case linux_cards_show
+        case linux_cards_error
+        case linux_cards_privacy
+        case linux_cards_saved
+        case linux_cards_connect
+        case linux_cards_phone
+        case linux_cards_phone_error
+        case phone_preview_get
+        case phone_preview_short
+        case phone_preview_hint
+        case phone_preview_wait
+        case phone_preview_source
+        case card_phone_no_import
+        case card_phone_registered
+        case card_phone_match
+        case card_phone_failed
+        case phone_preview_missing
+        case phone_preview_busy
+        case card_phone_add_hint
+        case phone_preview_privacy
+        case phone_preview_cancelled
+        case phone_preview_declined
+        case phone_preview_mismatch
+        case phone_preview_failed
+        case linux_cards_scan
+        case linux_cards_date
+        case linux_cards_minutes
+        case linux_cards_refresh
+        case linux_cards_hint
+        case linux_cards_card
+        case linux_cards_locked
+        case linux_signed_documents
+        case linux_signatures
+        case linux_stamp
+        case linux_saved_cards
+        case linux_read_details
+        case linux_unlock_details
+        case linux_view_details
+        case linux_certificate_expiry
+        case linux_document_expiry
+        case linux_set_pin
+        case automation_mcp_title
+        case automation_mcp_demo
+        case automation_mcp_running
+        case automation_mcp_off
+        case automation_mcp_unavailable
+        case automation_mcp_enable
+        case automation_mcp_retry
+        case automation_mcp_scope
+        case automation_mcp_folder
+        case automation_mcp_folder_hint
+        case automation_mcp_batch_title
+        case automation_mcp_batch_review
+        case automation_mcp_batch_approve
+        case automation_mcp_batch_document
+        case automation_mcp_batch_next
+        case automation_mcp_batch_previous
+        case automation_mcp_forget
+        case automation_mcp_folder_error
+        case automation_mcp_forget_question
+        case automation_mcp_replace_question
+        case automation_mcp_forget_action
+        case automation_mcp_replace_action
+        case automation_mcp_folder_warning
+        case automation_mcp_clients
+        case automation_mcp_add_hint
+        case automation_mcp_add
+        case automation_mcp_limit
+        case automation_mcp_revoke_client
+        case automation_mcp_revoke_question
+        case automation_mcp_revoke_action
+        case automation_mcp_add_title
+        case automation_mcp_name
+        case automation_mcp_format
+        case automation_mcp_other
+        case automation_mcp_manual_setup
+        case automation_mcp_header_copied
+        case automation_mcp_manual_paste
+        case automation_mcp_name_hint
+        case automation_mcp_invalid_name
+        case automation_mcp_destination
+        case automation_mcp_secret
+        case automation_mcp_create_copy
+        case automation_mcp_copied
+        case automation_mcp_paste_hint
+        case automation_mcp_create_error
+        case automation_mcp_from
+        case automation_mcp_approval
+        case linux_stamp_custom
+        case linux_stamp_invalid
+        case linux_scan_file
+        case linux_scan_camera
+        case linux_scan_reading
+        case linux_scan_failed
+        case linux_scan_missing
+        case identity_unlock_every_time
+        case identity_unlock_until_lock
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -717,6 +916,26 @@ enum L10n {
     "ro": "Funcționează cât timp aplicația rulează în fundal",
     "en": "Works while the app runs in the background",
     "ru": "Работает, пока приложение выполняется в фоновом режиме"
+  },
+  "startup_show_main_window": {
+    "ro": "Arată fereastra la pornirea aplicației",
+    "en": "Show the window when the app starts",
+    "ru": "Показывать окно при запуске приложения"
+  },
+  "startup_show_main_window_detail": {
+    "ro": "Când este oprit, eSemnBun pornește în fundal. Deschide-l din nou din lista de aplicații.",
+    "en": "When off, eSemnBun starts in the background. Open it again from the applications list.",
+    "ru": "Если выключено, eSemnBun запускается в фоновом режиме. Откройте его снова из списка приложений."
+  },
+  "startup_show_main_window_needs_background": {
+    "ro": "Fereastra se arată în continuare cât timp nimic nu rulează în fundal",
+    "en": "The window is still shown while nothing runs in the background",
+    "ru": "Окно по-прежнему показывается, пока ничего не работает в фоновом режиме"
+  },
+  "startup_show_main_window_unavailable": {
+    "ro": "Indisponibil aici: aplicația ascunsă nu ar mai putea fi deschisă",
+    "en": "Not available here: the hidden app could not be opened again",
+    "ru": "Здесь недоступно: скрытое приложение нельзя было бы открыть снова"
   },
   "ui_no_timestamp": {
     "ro": "Fără marcă temporală",
@@ -1443,6 +1662,11 @@ enum L10n {
     "en": "Demo data — no real card, PIN or signatures",
     "ru": "Демонстрационные данные — без настоящей карты, PIN-кода и подписей"
   },
+  "demo_card_source": {
+    "ro": "Card de exemplu",
+    "en": "Sample card",
+    "ru": "Образец карты"
+  },
   "ui_demo_data_cryptographic_verification_was_not_performed": {
     "ro": "Date demonstrative; verificarea criptografică nu a fost executată",
     "en": "Demo data; cryptographic verification was not performed",
@@ -1962,6 +2186,21 @@ enum L10n {
     "ro": "Opțional. Alegeți poziția o singură dată pentru fiecare lot; poziția este reutilizată pentru celelalte PDF-uri.",
     "en": "Optional. Choose a position once per batch; reuse it for the remaining PDFs.",
     "ru": "Необязательно. Выберите положение один раз для пакета; оно применяется к остальным PDF."
+  },
+  "stamp_same_place": {
+    "ro": "Același loc pe fiecare pagină",
+    "en": "Same place on every page",
+    "ru": "Одно место на всех страницах"
+  },
+  "stamp_own_place_hint": {
+    "ro": "Mută ștampila pe fiecare pagină. Celelalte pagini rămân neschimbate.",
+    "en": "Move the stamp on each page. The other pages keep their place.",
+    "ru": "Перемещайте штамп на каждой странице. На остальных страницах он остаётся на месте."
+  },
+  "stamp_same_place_source": {
+    "ro": "Pornește pentru a folosi locul ștampilei de pe pagina %1$d.",
+    "en": "Turn this on to use the place the stamp has on page %1$d.",
+    "ru": "Включите, чтобы использовать место штампа со страницы %1$d."
   },
   "stamp_add": {
     "ro": "Adaugă ștampilă…",
@@ -3197,6 +3436,961 @@ enum L10n {
     "ro": "Fișierul nu a putut fi descărcat.",
     "en": "Could not download this file.",
     "ru": "Не удалось загрузить файл."
+  },
+  "stamp_chosen": {
+    "ro": "Alese",
+    "en": "Chosen",
+    "ru": "Выбранные"
+  },
+  "stamp_chosen_pages": {
+    "ro": "Pagini alese",
+    "en": "Chosen pages",
+    "ru": "Выбранные страницы"
+  },
+  "stamp_pages_field": {
+    "ro": "Pagini",
+    "en": "Pages",
+    "ru": "Страницы"
+  },
+  "stamp_pages_hint": {
+    "ro": "De exemplu: 1, 3, 5-7",
+    "en": "For example: 1, 3, 5-7",
+    "ru": "Например: 1, 3, 5-7"
+  },
+  "stamp_pages_invalid": {
+    "ro": "Scrie paginile ca 1, 3, 5-7. Documentul are %1$d pagini.",
+    "en": "Write the pages like 1, 3, 5-7. The document has %1$d pages.",
+    "ru": "Укажите страницы в виде 1, 3, 5-7. Страниц в документе: %1$d."
+  },
+  "file_stamp_pages": {
+    "ro": "Ștampilă: paginile %1$s",
+    "en": "Stamp: pages %1$s",
+    "ru": "Штамп: страницы %1$s"
+  },
+  "stamp_reason": {
+    "ro": "Motiv",
+    "en": "Reason",
+    "ru": "Причина"
+  },
+  "reason_standard": {
+    "ro": "Semnătură MoldSign",
+    "en": "MoldSign signature",
+    "ru": "Подпись MoldSign"
+  },
+  "reason_approved": {
+    "ro": "Aprobat",
+    "en": "Approved",
+    "ru": "Утверждено"
+  },
+  "reason_endorsed": {
+    "ro": "Avizat",
+    "en": "Endorsed",
+    "ru": "Согласовано"
+  },
+  "reason_custom": {
+    "ro": "Alt motiv…",
+    "en": "Other reason…",
+    "ru": "Другая причина…"
+  },
+  "reason_custom_field": {
+    "ro": "Motivul semnării",
+    "en": "Reason for signing",
+    "ru": "Причина подписания"
+  },
+  "reason_setting": {
+    "ro": "Motivul semnăturii",
+    "en": "Signature reason",
+    "ru": "Причина подписи"
+  },
+  "reason_setting_detail": {
+    "ro": "Se scrie în semnăturile PDF făcute în aplicație și pe ștampilă. Semnarea pe site-uri folosește motivul standard.",
+    "en": "Written into PDF signatures made in the app and on the stamp. Signing on websites uses the standard reason.",
+    "ru": "Записывается в подписи PDF, сделанные в приложении, и на штамп. При подписании на сайтах используется стандартная причина."
+  },
+  "stamp_picture": {
+    "ro": "Imagine",
+    "en": "Picture",
+    "ru": "Изображение"
+  },
+  "stamp_picture_arms": {
+    "ro": "Stema Republicii Moldova",
+    "en": "Coat of arms of Moldova",
+    "ru": "Герб Республики Молдова"
+  },
+  "stamp_picture_none": {
+    "ro": "Fără imagine",
+    "en": "No picture",
+    "ru": "Без изображения"
+  },
+  "stamp_picture_file": {
+    "ro": "Fișier SVG",
+    "en": "SVG file",
+    "ru": "Файл SVG"
+  },
+  "stamp_picture_choose": {
+    "ro": "Alege fișierul…",
+    "en": "Choose file…",
+    "ru": "Выбрать файл…"
+  },
+  "stamp_picture_invalid": {
+    "ro": "Acest fișier SVG nu poate fi folosit. Alege un SVG simplu, cu forme și culori pline, de cel mult 512 KB.",
+    "en": "This SVG file cannot be used. Choose a simple SVG with shapes and solid colours, 512 KB at most.",
+    "ru": "Этот файл SVG использовать нельзя. Выберите простой SVG с фигурами и сплошными цветами, не больше 512 КБ."
+  },
+  "stamp_app_line": {
+    "ro": "Rândul „Semnat cu eSemnBun”",
+    "en": "The “Signed with eSemnBun” line",
+    "ru": "Строка «Подписано с eSemnBun»"
+  },
+  "error_pdf_encrypted": {
+    "ro": "PDF-ul este protejat cu parolă sau restricții",
+    "en": "The PDF is protected with a password or restrictions",
+    "ru": "PDF защищён паролем или ограничениями"
+  },
+  "error_pdf_encrypted_recovery": {
+    "ro": "Elimină protecția, apoi semnează din nou.",
+    "en": "Remove the protection, then sign again.",
+    "ru": "Снимите защиту и подпишите снова."
+  },
+  "error_pdf_damaged": {
+    "ro": "PDF-ul este deteriorat sau are o structură neacceptată",
+    "en": "The PDF is damaged or has an unsupported structure",
+    "ru": "PDF повреждён или имеет неподдерживаемую структуру"
+  },
+  "error_pdf_damaged_recovery": {
+    "ro": "Deschide-l, salvează-l din nou ca PDF și încearcă iar.",
+    "en": "Open it, save it again as a PDF and try once more.",
+    "ru": "Откройте его, сохраните заново как PDF и повторите."
+  },
+  "error_stamp_picture": {
+    "ro": "Imaginea ștampilei nu poate fi folosită",
+    "en": "The stamp picture cannot be used",
+    "ru": "Изображение штампа использовать нельзя"
+  },
+  "error_stamp_picture_recovery": {
+    "ro": "Alege alt fișier SVG sau stema.",
+    "en": "Choose another SVG file or the coat of arms.",
+    "ru": "Выберите другой файл SVG или герб."
+  },
+  "error_sign_failed": {
+    "ro": "Documentul nu a putut fi semnat",
+    "en": "The document could not be signed",
+    "ru": "Не удалось подписать документ"
+  },
+  "diag_title": {
+    "ro": "Diagnosticare",
+    "en": "Diagnostics",
+    "ru": "Диагностика"
+  },
+  "diag_log": {
+    "ro": "Jurnal de diagnosticare",
+    "en": "Diagnostic log",
+    "ru": "Журнал диагностики"
+  },
+  "diag_log_detail": {
+    "ro": "Notează pașii tehnici ai aplicației: tipul comenzilor către card și răspunsul lor, durate, coduri de eroare. Nu conține niciodată PIN-ul, numele tău, documentele, numele fișierelor sau certificatele. Nimic nu se trimite: tu alegi dacă dai fișierul mai departe.",
+    "en": "Records the app's technical steps: the kind of each card command and its answer, timings, error codes. It never contains your PIN, your name, your documents, file names or certificates. Nothing is sent: you choose whether to share the file.",
+    "ru": "Записывает технические шаги приложения: тип команд карте и их ответы, длительность, коды ошибок. Никогда не содержит PIN-код, ваше имя, документы, имена файлов и сертификаты. Ничего не отправляется: вы сами решаете, передавать ли файл."
+  },
+  "diag_share": {
+    "ro": "Trimite jurnalul…",
+    "en": "Share log…",
+    "ru": "Поделиться журналом…"
+  },
+  "diag_save": {
+    "ro": "Salvează jurnalul…",
+    "en": "Save log…",
+    "ru": "Сохранить журнал…"
+  },
+  "diag_delete": {
+    "ro": "Șterge jurnalul",
+    "en": "Delete log",
+    "ru": "Удалить журнал"
+  },
+  "diag_empty": {
+    "ro": "Jurnalul este gol.",
+    "en": "The log is empty.",
+    "ru": "Журнал пуст."
+  },
+  "diag_probe": {
+    "ro": "Raport despre dispozitiv…",
+    "en": "Device report…",
+    "ru": "Отчёт об устройстве…"
+  },
+  "diag_probe_title": {
+    "ro": "Raport despre dispozitiv",
+    "en": "Device report",
+    "ru": "Отчёт об устройстве"
+  },
+  "diag_probe_detail": {
+    "ro": "Pentru cei care ne ajută să adăugăm tokenuri USB (Feitian ePass2003, SafeNet): citește tipul dispozitivului din cititor și aranjarea fișierelor lui, doar cu comenzi de citire. Nu cere PIN și nu schimbă nimic pe dispozitiv. Numele și numerele de serie sunt ascunse. Citește raportul înainte să-l trimiți.",
+    "en": "For people helping us add USB tokens (Feitian ePass2003, SafeNet): reads the type of the device in the reader and the layout of its files, with read-only commands. It asks for no PIN and changes nothing on the device. Names and serial numbers are hidden. Read the report before you send it.",
+    "ru": "Для тех, кто помогает нам добавить USB-токены (Feitian ePass2003, SafeNet): читает тип устройства в считывателе и расположение его файлов, только командами чтения. PIN-код не запрашивается, на устройстве ничего не меняется. Имена и серийные номера скрыты. Прочитайте отчёт перед отправкой."
+  },
+  "diag_probe_run": {
+    "ro": "Citește dispozitivul",
+    "en": "Read the device",
+    "ru": "Прочитать устройство"
+  },
+  "diag_probe_none": {
+    "ro": "Conectează cititorul cu dispozitivul și încearcă din nou.",
+    "en": "Connect the reader with the device and try again.",
+    "ru": "Подключите считыватель с устройством и повторите."
+  },
+  "diag_probe_share": {
+    "ro": "Trimite raportul…",
+    "en": "Share report…",
+    "ru": "Поделиться отчётом…"
+  },
+  "diag_probe_save": {
+    "ro": "Salvează raportul…",
+    "en": "Save report…",
+    "ru": "Сохранить отчёт…"
+  },
+  "diag_save_failed": {
+    "ro": "Fișierul nu a putut fi salvat. Alege un dosar în care poți scrie.",
+    "en": "The file could not be saved. Choose a folder you can write to.",
+    "ru": "Не удалось сохранить файл. Выберите папку, в которую можно записывать."
+  },
+  "diag_copy": {
+    "ro": "Copiază",
+    "en": "Copy",
+    "ru": "Копировать"
+  },
+  "identity_unlock_duration": {
+    "ro": "Păstrează datele deblocate",
+    "en": "Keep unlocked",
+    "ru": "Оставлять открытыми"
+  },
+  "identity_lock_now": {
+    "ro": "Blochează acum",
+    "en": "Lock now",
+    "ru": "Заблокировать"
+  },
+  "identity_preview_open": {
+    "ro": "Deblochează datele",
+    "en": "Unlock details",
+    "ru": "Открыть данные"
+  },
+  "identity_preview_progress": {
+    "ro": "Se deblochează copia salvată…",
+    "en": "Unlocking the saved copy…",
+    "ru": "Открытие сохранённой копии…"
+  },
+  "identity_preview_source": {
+    "ro": "Copie din Portchei",
+    "en": "Saved copy",
+    "ru": "Сохранённая копия"
+  },
+  "identity_preview_delete": {
+    "ro": "Șterge copia salvată",
+    "en": "Delete saved copy",
+    "ru": "Удалить копию"
+  },
+  "identity_preview_failed": {
+    "ro": "Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.",
+    "en": "Couldn’t open the saved copy. Try again or read the chip instead.",
+    "ru": "Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип."
+  },
+  "identity_title": {
+    "ro": "Fotografia și datele de pe card",
+    "en": "Card photo and details",
+    "ru": "Фото и данные с карты"
+  },
+  "identity_details": {
+    "ro": "Datele documentului",
+    "en": "Document details",
+    "ru": "Данные документа"
+  },
+  "identity_front": {
+    "ro": "Folosește fața cardului. Alege o zonă evidențiată pentru a completa câmpul respectiv.",
+    "en": "Find these three details on the front of your card. Click a number to go to its field.",
+    "ru": "Посмотрите на лицевую сторону карты. Выберите выделенную область, чтобы заполнить это поле."
+  },
+  "identity_review": {
+    "ro": "Compară datele cu cele de pe fața cardului, apoi lasă cardul în cititor.",
+    "en": "Check these details against the front of your card, then leave the card in the reader.",
+    "ru": "Сверьте данные с теми, что на лицевой стороне карты и оставьте карту в считывателе."
+  },
+  "identity_example": {
+    "ro": "Exemplu · Fața cardului",
+    "en": "Example · Front of card",
+    "ru": "Пример · Лицевая сторона карты"
+  },
+  "identity_number": {
+    "ro": "Numărul documentului",
+    "en": "Document number",
+    "ru": "Номер документа"
+  },
+  "identity_birth": {
+    "ro": "Data nașterii",
+    "en": "Date of birth",
+    "ru": "Дата рождения"
+  },
+  "identity_expiry": {
+    "ro": "Data expirării documentului",
+    "en": "Document expiry",
+    "ru": "Дата окончания срока действия"
+  },
+  "identity_read": {
+    "ro": "Citește cardul",
+    "en": "Read card",
+    "ru": "Считать карту"
+  },
+  "identity_reading": {
+    "ro": "Se citește cipul. Lasă cardul în cititor.",
+    "en": "Reading the chip. Keep the card in the reader.",
+    "ru": "Идёт чтение чипа. Оставьте карту в считывателе."
+  },
+  "identity_invalid": {
+    "ro": "Verifică numărul documentului și scrie fiecare dată în ordinea zi, lună, an.",
+    "en": "Check the document number and enter each date as day, month and year.",
+    "ru": "Проверьте номер документа и укажите обе даты в порядке «день, месяц, год»."
+  },
+  "identity_failed": {
+    "ro": "Nu s-a putut citi cipul. Verifică dacă ai introdus cardul și dacă cititorul este conectat.",
+    "en": "The chip couldn’t be read. Check that the card is inserted and the reader is connected.",
+    "ru": "Не удалось прочитать чип. Убедитесь, что карта вставлена, а считыватель подключён."
+  },
+  "identity_auth_failed": {
+    "ro": "Cardul nu a acceptat datele. Verifică numărul și ambele date de pe card înainte de a încerca din nou.",
+    "en": "Check the number and both dates on the front of your card. Use the printed document expiry.",
+    "ru": "Карта не приняла эти данные. Перед новой попыткой сверьте номер и обе даты с картой."
+  },
+  "identity_mismatch": {
+    "ro": "Datele nu corespund cardului selectat. Verifică ce card este în cititor.",
+    "en": "These details don’t match the selected card. Check which card is in the reader.",
+    "ru": "Данные не соответствуют выбранной карте. Проверьте карту в считывателе."
+  },
+  "identity_copy_value": {
+    "ro": "Copiază câmpul „%1$s”",
+    "en": "Copy %1$s",
+    "ru": "Скопировать поле «%1$s»"
+  },
+  "identity_export": {
+    "ro": "Exportă fotografia…",
+    "en": "Export photo…",
+    "ru": "Экспорт фото…"
+  },
+  "identity_export_title": {
+    "ro": "Exportă fotografia de pe card",
+    "en": "Export card photo",
+    "ru": "Экспорт фото с карты"
+  },
+  "identity_photo_filename": {
+    "ro": "Fotografie",
+    "en": "Card photo",
+    "ru": "Фотография"
+  },
+  "identity_exported": {
+    "ro": "Fotografie salvată",
+    "en": "Photo saved",
+    "ru": "Фото сохранено"
+  },
+  "identity_export_error": {
+    "ro": "Fotografia nu a putut fi salvată. Alege altă locație.",
+    "en": "Couldn’t save the photo. Try another location.",
+    "ru": "Не удалось сохранить фото. Выберите другое место."
+  },
+  "identity_photo_unavailable": {
+    "ro": "Fotografie indisponibilă",
+    "en": "Photo unavailable",
+    "ru": "Фото недоступно"
+  },
+  "identity_chip": {
+    "ro": "Citite de pe cip",
+    "en": "Chip read successfully",
+    "ru": "Считано с чипа"
+  },
+  "identity_name": {
+    "ro": "Numele complet",
+    "en": "Full name",
+    "ru": "Полное имя"
+  },
+  "identity_personal": {
+    "ro": "Codul personal (IDNP)",
+    "en": "Personal number (IDNP)",
+    "ru": "Личный номер (IDNP)"
+  },
+  "identity_nationality": {
+    "ro": "Cetățenia",
+    "en": "Nationality",
+    "ru": "Гражданство"
+  },
+  "identity_state": {
+    "ro": "Țara emitentă",
+    "en": "Issuing country",
+    "ru": "Страна выдачи"
+  },
+  "identity_sex": {
+    "ro": "Sexul",
+    "en": "Sex",
+    "ru": "Пол"
+  },
+  "identity_place": {
+    "ro": "Locul nașterii",
+    "en": "Place of birth",
+    "ru": "Место рождения"
+  },
+  "identity_address": {
+    "ro": "Domiciliul",
+    "en": "Address",
+    "ru": "Адрес"
+  },
+  "identity_certificate": {
+    "ro": "Expirare certificat",
+    "en": "Certificate expiry",
+    "ru": "Срок сертификата"
+  },
+  "identity_access_delete_failed": {
+    "ro": "Datele salvate nu au putut fi șterse.",
+    "en": "Couldn’t remove the saved details.",
+    "ru": "Не удалось удалить сохранённые данные."
+  },
+  "linux_cards_title": {
+    "ro": "Carduri salvate",
+    "en": "Saved cards",
+    "ru": "Сохранённые карты"
+  },
+  "linux_cards_empty": {
+    "ro": "Niciun card salvat",
+    "en": "No saved cards",
+    "ru": "Нет сохранённых карт"
+  },
+  "linux_cards_add": {
+    "ro": "Adaugă un card",
+    "en": "Add card",
+    "ru": "Добавить карту"
+  },
+  "linux_cards_save": {
+    "ro": "Salvează cardul",
+    "en": "Save card",
+    "ru": "Сохранить карту"
+  },
+  "linux_cards_remove": {
+    "ro": "Elimină cardul",
+    "en": "Remove card",
+    "ru": "Удалить карту"
+  },
+  "linux_cards_remove_warning": {
+    "ro": "Se vor șterge fotografia, datele și PIN-ul acestui card de pe acest computer. Documentele semnate se păstrează.",
+    "en": "This removes the photo, details and PIN for this card from this computer. Signed documents are kept.",
+    "ru": "Фотография, данные и ПИН этой карты будут удалены с компьютера. Подписанные документы сохранятся."
+  },
+  "linux_cards_delete_warning": {
+    "ro": "Se vor șterge fotografia și datele personale salvate. Cardul și PIN-ul rămân disponibile.",
+    "en": "Remove the saved photo and personal details? This keeps the card and its PIN.",
+    "ru": "Удалить сохранённые фотографию и личные данные? Карта и ПИН останутся."
+  },
+  "linux_cards_default": {
+    "ro": "Implicit",
+    "en": "Default",
+    "ru": "По умолчанию"
+  },
+  "linux_cards_make_default": {
+    "ro": "Setează ca implicit",
+    "en": "Make default",
+    "ru": "Сделать основной"
+  },
+  "linux_cards_set_pin": {
+    "ro": "Setează PIN-ul",
+    "en": "Set PIN",
+    "ru": "Сохранить ПИН"
+  },
+  "linux_cards_pin_hint": {
+    "ro": "PIN-ul este păstrat în portchei și va fi verificat la prima semnare.",
+    "en": "The keyring stores this PIN. The card will check it when you sign.",
+    "ru": "ПИН сохраняется в связке ключей и будет проверен картой при подписании."
+  },
+  "linux_cards_pin": {
+    "ro": "PIN",
+    "en": "PIN",
+    "ru": "ПИН"
+  },
+  "linux_cards_show": {
+    "ro": "Vezi detaliile",
+    "en": "View details",
+    "ru": "Посмотреть данные"
+  },
+  "linux_cards_error": {
+    "ro": "Nu s-a putut salva cardul. Verifică portcheiul sistemului.",
+    "en": "Couldn’t save the card. Check your system keyring.",
+    "ru": "Не удалось сохранить карту. Проверьте связку ключей системы."
+  },
+  "linux_cards_privacy": {
+    "ro": "Fotografia și datele sunt păstrate în portcheiul sistemului. Blocarea ascunde previzualizarea în aplicație.",
+    "en": "Photos and details are kept in your system keyring. Locking hides the preview in the app.",
+    "ru": "Фотография и данные хранятся в системной связке ключей. Блокировка скрывает их в приложении."
+  },
+  "linux_cards_saved": {
+    "ro": "Card salvat",
+    "en": "Card saved",
+    "ru": "Карта сохранена"
+  },
+  "linux_cards_connect": {
+    "ro": "Conectează cititorul și introdu cardul.",
+    "en": "Connect a reader and insert the card.",
+    "ru": "Подключите считыватель и вставьте карту."
+  },
+  "linux_cards_phone": {
+    "ro": "Solicită fotografia și datele de pe telefonul conectat.",
+    "en": "Request the photo and details from your connected phone.",
+    "ru": "Запросите фотографию и данные с подключённого телефона."
+  },
+  "linux_cards_phone_error": {
+    "ro": "Nu s-au primit date. Salvează fotografia și datele pe telefon și încearcă din nou.",
+    "en": "No details received. Save the photo and details on your phone and try again.",
+    "ru": "Данные не получены. Сохраните фотографию и данные на телефоне и повторите попытку."
+  },
+  "phone_preview_get": {
+    "ro": "Preia datele de pe telefon",
+    "en": "Get details from phone",
+    "ru": "Получить данные с телефона"
+  },
+  "phone_preview_short": {
+    "ro": "Preia",
+    "en": "Import",
+    "ru": "Получить"
+  },
+  "phone_preview_hint": {
+    "ro": "Solicită fotografia și datele salvate pe telefon. Confirmă pe telefon pentru a le trimite pe acest calculator.",
+    "en": "Request the saved photo and card details. Approve on your phone to send them to this computer.",
+    "ru": "Запросите сохранённые фото и данные карты. Подтвердите на телефоне отправку на этот компьютер."
+  },
+  "phone_preview_wait": {
+    "ro": "Confirmă pe telefon pentru a primi fotografia și datele cărții…",
+    "en": "Approve on your phone to share the photo and card details…",
+    "ru": "Подтвердите на телефоне отправку фото и данных карты…"
+  },
+  "phone_preview_source": {
+    "ro": "De pe telefon",
+    "en": "From phone",
+    "ru": "С телефона"
+  },
+  "card_phone_no_import": {
+    "ro": "Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri.",
+    "en": "This phone can’t share card details. Use a card reader instead.",
+    "ru": "Этот телефон не может отправить данные карты. Используйте считыватель."
+  },
+  "card_phone_registered": {
+    "ro": "Cardul este deja salvat pe acest calculator.",
+    "en": "This card is already saved on this computer.",
+    "ru": "Эта карта уже сохранена на этом компьютере."
+  },
+  "card_phone_match": {
+    "ro": "Alege același card în eSemnBun pe telefon.",
+    "en": "Select this same card in eSemnBun on your phone.",
+    "ru": "Выберите эту же карту в eSemnBun на телефоне."
+  },
+  "card_phone_failed": {
+    "ro": "Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou.",
+    "en": "Couldn’t add the card. Check your phone connection and try again.",
+    "ru": "Не удалось добавить карту. Проверьте подключение телефона и повторите попытку."
+  },
+  "phone_preview_missing": {
+    "ro": "În eSemnBun pe telefon, deschide Setări și salvează fotografia și datele acestui card.",
+    "en": "On your phone, open eSemnBun Settings and save the photo and details for this card first.",
+    "ru": "Сначала сохраните фото и данные этой карты в настройках eSemnBun на телефоне."
+  },
+  "phone_preview_busy": {
+    "ro": "Termină operațiunea de pe telefon, apoi încearcă din nou.",
+    "en": "Finish the current step on your phone, then try again.",
+    "ru": "Завершите текущее действие на телефоне и повторите попытку."
+  },
+  "card_phone_add_hint": {
+    "ro": "Adaugă acest card fără să soliciți fotografia, datele sau PIN-ul.",
+    "en": "Add this card without requesting its photo, details or PIN.",
+    "ru": "Добавьте карту без запроса фотографии, данных или PIN-кода."
+  },
+  "phone_preview_privacy": {
+    "ro": "Previzualizarea se închide când deconectezi telefonul sau schimbi cardul. Salvează o copie pentru a o deschide mai târziu.",
+    "en": "The preview clears when you disconnect or switch cards. Save a copy to open it later.",
+    "ru": "При отключении телефона или смене карты предпросмотр закроется. Сохраните копию, чтобы открыть её позже."
+  },
+  "phone_preview_cancelled": {
+    "ro": "Transferul a fost anulat sau a expirat. Încearcă din nou.",
+    "en": "Sharing was cancelled or timed out. Try again.",
+    "ru": "Отправка отменена или время ожидания истекло. Попробуйте ещё раз."
+  },
+  "phone_preview_declined": {
+    "ro": "Transferul a fost anulat pe telefon.",
+    "en": "Sharing was cancelled on the phone.",
+    "ru": "Отправка отменена на телефоне."
+  },
+  "phone_preview_mismatch": {
+    "ro": "Datele nu corespund certificatului selectat. Alege cardul corespunzător pe telefon.",
+    "en": "The details don’t match the selected certificate. Choose the matching card on your phone.",
+    "ru": "Данные не соответствуют выбранному сертификату. Выберите нужную карту на телефоне."
+  },
+  "phone_preview_failed": {
+    "ro": "Datele nu au putut fi primite. Ține eSemnBun deschis pe telefon și încearcă din nou.",
+    "en": "Couldn’t receive the details. Keep eSemnBun open on your phone and try again.",
+    "ru": "Не удалось получить данные. Оставьте eSemnBun открытым на телефоне и повторите попытку."
+  },
+  "linux_cards_scan": {
+    "ro": "Scanează verso-ul cardului",
+    "en": "Scan the back of the card",
+    "ru": "Сканировать оборот карты"
+  },
+  "linux_cards_date": {
+    "ro": "ZZ LL AAAA",
+    "en": "DD MM YYYY",
+    "ru": "ДД ММ ГГГГ"
+  },
+  "linux_cards_minutes": {
+    "ro": "%1$s min",
+    "en": "%1$s min",
+    "ru": "%1$s мин"
+  },
+  "linux_cards_refresh": {
+    "ro": "Actualizează datele",
+    "en": "Refresh details",
+    "ru": "Обновить данные"
+  },
+  "linux_cards_hint": {
+    "ro": "Scanează verso-ul cardului sau introdu datele de pe față. Nu ai nevoie de PIN.",
+    "en": "Scan the back of your card or enter the details on the front. No PIN needed.",
+    "ru": "Сканируйте оборот карты или введите данные с лицевой стороны. ПИН не нужен."
+  },
+  "linux_cards_card": {
+    "ro": "Carte de identitate",
+    "en": "Identity card",
+    "ru": "Удостоверение личности"
+  },
+  "linux_cards_locked": {
+    "ro": "Previzualizare blocată",
+    "en": "Preview locked",
+    "ru": "Просмотр заблокирован"
+  },
+  "linux_signed_documents": {
+    "ro": "Documente semnate",
+    "en": "Signed documents",
+    "ru": "Подписанные документы"
+  },
+  "linux_signatures": {
+    "ro": "Semnături",
+    "en": "Signatures",
+    "ru": "Подписи"
+  },
+  "linux_stamp": {
+    "ro": "Ștampilă",
+    "en": "Stamp",
+    "ru": "Штамп"
+  },
+  "linux_saved_cards": {
+    "ro": "Carduri salvate",
+    "en": "Saved cards",
+    "ru": "Сохранённые карты"
+  },
+  "linux_read_details": {
+    "ro": "Citește cardul",
+    "en": "Read card",
+    "ru": "Прочитать карту"
+  },
+  "linux_unlock_details": {
+    "ro": "Deblochează",
+    "en": "Unlock",
+    "ru": "Разблокировать"
+  },
+  "linux_view_details": {
+    "ro": "Vezi",
+    "en": "View",
+    "ru": "Открыть"
+  },
+  "linux_certificate_expiry": {
+    "ro": "Expirare certificat",
+    "en": "Certificate expiry",
+    "ru": "Срок сертификата"
+  },
+  "linux_document_expiry": {
+    "ro": "Expirare document",
+    "en": "Document expiry",
+    "ru": "Срок документа"
+  },
+  "linux_set_pin": {
+    "ro": "Setează PIN-ul",
+    "en": "Set PIN",
+    "ru": "Задать PIN-код"
+  },
+  "automation_mcp_title": {
+    "ro": "Server MCP local",
+    "en": "Local MCP server",
+    "ru": "Локальный сервер MCP"
+  },
+  "automation_mcp_demo": {
+    "ro": "Indisponibil în modul demonstrativ",
+    "en": "Unavailable in demo mode",
+    "ru": "Недоступен в деморежиме"
+  },
+  "automation_mcp_running": {
+    "ro": "Pornit",
+    "en": "Running",
+    "ru": "Работает"
+  },
+  "automation_mcp_off": {
+    "ro": "Oprit",
+    "en": "Off",
+    "ru": "Выкл."
+  },
+  "automation_mcp_unavailable": {
+    "ro": "Indisponibil",
+    "en": "Unavailable",
+    "ru": "Недоступен"
+  },
+  "automation_mcp_enable": {
+    "ro": "Activează MCP pe acest calculator",
+    "en": "Enable MCP on this computer",
+    "ru": "Включить MCP на этом компьютере"
+  },
+  "automation_mcp_retry": {
+    "ro": "Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.",
+    "en": "The server couldn’t start. Turn MCP off and back on to try again.",
+    "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
+  },
+  "automation_mcp_scope": {
+    "ro": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate, inclusiv date despre semnatari și certificate.",
+    "en": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results, including signer and certificate data, with their providers.",
+    "ru": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты, включая данные о подписантах и сертификатах."
+  },
+  "automation_mcp_folder": {
+    "ro": "Alege un dosar pentru PDF-uri",
+    "en": "Choose a folder for your PDFs",
+    "ru": "Выберите папку для PDF"
+  },
+  "automation_mcp_folder_hint": {
+    "ro": "Clienții autorizați văd calea dosarului ca să copieze aici PDF-urile atașate. Pot cere semnături și primi calea fiecărei copii semnate. La verificarea PDF-urilor, văd numele semnatarilor și datele certificatelor. Subdosarele sunt excluse.",
+    "en": "Authorized clients see the folder path to copy PDF attachments here. They can request signatures and get each signed copy’s path. When they verify PDFs, they see signer names and certificate details. Subfolders are excluded.",
+    "ru": "Клиенты с доступом видят путь к папке, чтобы копировать сюда PDF-вложения. Они могут запрашивать подписи и получать пути к подписанным копиям. При проверке PDF они видят имена подписантов и сведения о сертификатах. Подпапки недоступны."
+  },
+  "automation_mcp_batch_title": {
+    "ro": "Examinează %d PDF-uri",
+    "en": "Review %d PDFs",
+    "ru": "Просмотр PDF (%d)"
+  },
+  "automation_mcp_batch_review": {
+    "ro": "Verifică fiecare PDF și eventualele ștampile înainte de a aproba întreaga cerere.",
+    "en": "Review each PDF and any stamp before approving the whole request.",
+    "ru": "Перед одобрением всего запроса проверьте каждый PDF и его штамп, если он есть."
+  },
+  "automation_mcp_batch_approve": {
+    "ro": "Semnează toate (%d)",
+    "en": "Sign all (%d)",
+    "ru": "Подписать все (%d)"
+  },
+  "automation_mcp_batch_document": {
+    "ro": "Documentul %d din %d",
+    "en": "Document %d of %d",
+    "ru": "Документ %d из %d"
+  },
+  "automation_mcp_batch_next": {
+    "ro": "PDF-ul următor",
+    "en": "Next PDF",
+    "ru": "Следующий PDF"
+  },
+  "automation_mcp_batch_previous": {
+    "ro": "PDF-ul anterior",
+    "en": "Previous PDF",
+    "ru": "Предыдущий PDF"
+  },
+  "automation_mcp_forget": {
+    "ro": "Uită dosarul…",
+    "en": "Forget Folder…",
+    "ru": "Забыть папку…"
+  },
+  "automation_mcp_folder_error": {
+    "ro": "Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.",
+    "en": "Can’t use this folder. Choose one where you can read and write files.",
+    "ru": "Не удалось использовать папку. Выберите папку с доступом для чтения и записи."
+  },
+  "automation_mcp_forget_question": {
+    "ro": "Uiți dosarul pentru PDF-uri?",
+    "en": "Forget the PDF folder?",
+    "ru": "Забыть папку для PDF?"
+  },
+  "automation_mcp_replace_question": {
+    "ro": "Schimbi dosarul pentru PDF-uri?",
+    "en": "Change the PDF folder?",
+    "ru": "Сменить папку для PDF?"
+  },
+  "automation_mcp_forget_action": {
+    "ro": "Uită dosarul",
+    "en": "Forget Folder",
+    "ru": "Забыть папку"
+  },
+  "automation_mcp_replace_action": {
+    "ro": "Schimbă dosarul",
+    "en": "Change Folder",
+    "ru": "Сменить папку"
+  },
+  "automation_mcp_folder_warning": {
+    "ro": "MCP se va opri și toți clienții vor pierde accesul. Fișierele tale rămân în dosar.",
+    "en": "This turns off MCP and revokes access for all clients. Your files stay in the folder.",
+    "ru": "MCP отключится, и все клиенты потеряют доступ. Ваши файлы останутся в папке."
+  },
+  "automation_mcp_clients": {
+    "ro": "Clienți",
+    "en": "Clients",
+    "ru": "Клиенты"
+  },
+  "automation_mcp_add_hint": {
+    "ro": "Adaugă fiecare aplicație separat ca să îi poți revoca accesul oricând.",
+    "en": "Add each app separately so you can revoke its access at any time.",
+    "ru": "Добавляйте приложения по отдельности, чтобы в любой момент отозвать доступ у любого из них."
+  },
+  "automation_mcp_add": {
+    "ro": "Adaugă un client…",
+    "en": "Add Client…",
+    "ru": "Добавить клиент…"
+  },
+  "automation_mcp_limit": {
+    "ro": "Ai 16 clienți. Revocă accesul unuia pentru a adăuga altul.",
+    "en": "You have 16 clients. Revoke one to add another.",
+    "ru": "Достигнут лимит в 16 клиентов. Отзовите доступ у одного из них, чтобы добавить ещё один."
+  },
+  "automation_mcp_revoke_client": {
+    "ro": "Revocă accesul pentru %@",
+    "en": "Revoke access for %@",
+    "ru": "Отозвать доступ у клиента %@"
+  },
+  "automation_mcp_revoke_question": {
+    "ro": "Revoci accesul pentru „%@”?",
+    "en": "Revoke access for “%@”?",
+    "ru": "Отозвать доступ у клиента «%@»?"
+  },
+  "automation_mcp_revoke_action": {
+    "ro": "Revocă",
+    "en": "Revoke",
+    "ru": "Отозвать"
+  },
+  "automation_mcp_add_title": {
+    "ro": "Adaugă un client MCP",
+    "en": "Add an MCP client",
+    "ru": "Добавить клиент MCP"
+  },
+  "automation_mcp_name": {
+    "ro": "Numele clientului",
+    "en": "Client name",
+    "ru": "Имя клиента"
+  },
+  "automation_mcp_format": {
+    "ro": "Aplicație client",
+    "en": "Client app",
+    "ru": "Приложение-клиент"
+  },
+  "automation_mcp_other": {
+    "ro": "Altă aplicație (Streamable HTTP)",
+    "en": "Other (Streamable HTTP)",
+    "ru": "Другое (Streamable HTTP)"
+  },
+  "automation_mcp_manual_setup": {
+    "ro": "Introdu acest URL în aplicația client și alege Streamable HTTP. Adaugă un antet numit Authorization, apoi apasă „Creează și copiază” pentru a-i copia valoarea.",
+    "en": "Enter this URL in your app and select Streamable HTTP. Add a header named Authorization, then choose Create and Copy to copy its value.",
+    "ru": "Укажите этот URL в приложении и выберите Streamable HTTP. Добавьте заголовок Authorization и нажмите «Создать и скопировать», чтобы скопировать его значение."
+  },
+  "automation_mcp_header_copied": {
+    "ro": "Valoarea antetului Authorization a fost copiată",
+    "en": "Authorization value copied",
+    "ru": "Значение заголовка Authorization скопировано"
+  },
+  "automation_mcp_manual_paste": {
+    "ro": "Lipește valoarea în antetul Authorization în 60 de secunde. Include deja prefixul Bearer.",
+    "en": "Paste into the Authorization header within 60 seconds. The value already includes Bearer.",
+    "ru": "Вставьте значение в заголовок Authorization в течение 60 секунд. Префикс Bearer уже включён."
+  },
+  "automation_mcp_name_hint": {
+    "ro": "Acest nume apare în cererile de semnare.",
+    "en": "This name appears on signing requests.",
+    "ru": "Это имя появится в запросах на подписание."
+  },
+  "automation_mcp_invalid_name": {
+    "ro": "Alege un nume unic, de cel mult 50 de caractere.",
+    "en": "Use a unique name of up to 50 characters.",
+    "ru": "Укажите уникальное имя до 50 символов."
+  },
+  "automation_mcp_destination": {
+    "ro": "Adaugă configurația %@ în acest fișier și păstrează setările existente.",
+    "en": "Merge the copied %@ into this file. Keep your existing settings.",
+    "ru": "Добавьте конфигурацию %@ в этот файл. Сохраните текущие настройки."
+  },
+  "automation_mcp_secret": {
+    "ro": "Tokenul secret poate fi copiat o singură dată. Păstrează-l privat și lipește-l în 60 de secunde.",
+    "en": "You can copy this secret token only once. Keep it private and paste it within 60 seconds.",
+    "ru": "Секретный токен можно скопировать только один раз. Никому его не передавайте и вставьте в течение 60 секунд."
+  },
+  "automation_mcp_create_copy": {
+    "ro": "Creează și copiază",
+    "en": "Create and Copy",
+    "ru": "Создать и скопировать"
+  },
+  "automation_mcp_copied": {
+    "ro": "Configurație copiată",
+    "en": "Configuration copied",
+    "ru": "Конфигурация скопирована"
+  },
+  "automation_mcp_paste_hint": {
+    "ro": "Lipește configurația în 60 de secunde, înainte ca eSemnBun să o șteargă din clipboard.",
+    "en": "Paste within 60 seconds, before eSemnBun clears the configuration from your clipboard.",
+    "ru": "Вставьте конфигурацию в течение 60 секунд. Затем eSemnBun удалит её из буфера обмена."
+  },
+  "automation_mcp_create_error": {
+    "ro": "Nu s-a putut crea accesul pentru acest client.",
+    "en": "Couldn’t create a credential for this client.",
+    "ru": "Не удалось создать токен доступа для этого клиента."
+  },
+  "automation_mcp_from": {
+    "ro": "Cerere de la %@",
+    "en": "Request from %@",
+    "ru": "Запрос от %@"
+  },
+  "automation_mcp_approval": {
+    "ro": "Un client local de automatizare solicită o semnătură PAdES-T. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
+    "en": "A local automation client requests a PAdES-T signature. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
+    "ru": "Локальный клиент автоматизации запрашивает подпись PAdES-T. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
+  },
+  "linux_stamp_custom": {
+    "ro": "Imagine proprie",
+    "en": "Custom image",
+    "ru": "Своё изображение"
+  },
+  "linux_stamp_invalid": {
+    "ro": "Alege un PNG sau JPEG de cel mult 4 MB sau un SVG simplu de cel mult 512 KB.",
+    "en": "Choose a PNG or JPEG up to 4 MB, or a simple SVG up to 512 KB.",
+    "ru": "Выберите PNG или JPEG до 4 МБ либо простой SVG до 512 КБ."
+  },
+  "linux_scan_file": {
+    "ro": "Alege fotografia…",
+    "en": "Choose photo…",
+    "ru": "Выбрать фото…"
+  },
+  "linux_scan_camera": {
+    "ro": "Folosește camera",
+    "en": "Use camera",
+    "ru": "Использовать камеру"
+  },
+  "linux_scan_reading": {
+    "ro": "Se citește verso-ul cardului…",
+    "en": "Reading the back of the card…",
+    "ru": "Чтение оборотной стороны карты…"
+  },
+  "linux_scan_failed": {
+    "ro": "Încadrează toate cele trei rânduri de jos sau introdu datele manual.",
+    "en": "Keep all three lines at the bottom in view, or enter the details manually.",
+    "ru": "Поместите все три нижние строки в кадр или введите данные вручную."
+  },
+  "linux_scan_missing": {
+    "ro": "Pentru scanare instalează Tesseract 5 și pachetul de limbă engleză. Poți introduce datele manual acum.",
+    "en": "To scan a photo, install Tesseract 5 and its English language data. You can enter the details manually now.",
+    "ru": "Для сканирования установите Tesseract 5 с английским языковым пакетом. Можно ввести данные вручную."
+  },
+  "identity_unlock_every_time": {
+    "ro": "Cere de fiecare dată",
+    "en": "Ask every time",
+    "ru": "Спрашивать каждый раз"
+  },
+  "identity_unlock_until_lock": {
+    "ro": "Până la blocarea ecranului",
+    "en": "Until screen locks",
+    "ru": "До блокировки экрана"
   }
 }
 """#.utf8)

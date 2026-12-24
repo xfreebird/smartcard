@@ -2,7 +2,7 @@
 title: "Semnează documente — Windows"
 sidebar_label: "Semnează documente"
 description: "Adaugă fișiere, alege formatul și ștampila, aprobă și salvează rezultatul."
-pagination_prev: "platforms/windows/setup"
+pagination_prev: "platforms/windows/saved-cards"
 pagination_next: "platforms/windows/verification"
 ---
 
@@ -27,23 +27,29 @@ Autorizarea lotului se aplică listei de documente aprobate și cardului selecta
 
 ### Pregătește lotul de semnare
 
-<GuideScreenshot src="/img/guide/windows/ro/queue.png" alt="Pregătește lotul de semnare" steps={[{"x": 90.59, "y": 68.575, "text": "Alege fișierele sau trage-le în zona punctată."}, {"x": 33.764, "y": 50.393, "text": "Verifică formatul; folosește Ștampilă dezactivată pentru o ștampilă PDF opțională."}, {"x": 88.561, "y": 95.847, "text": "Verifică cardul selectat și alege Semnează pentru lotul afișat."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/queue.png" alt="Pregătește lotul de semnare" steps={[{"x": 90.59, "y": 71, "text": "Alege fișierele sau trage-le în zona punctată."}, {"x": 33.764, "y": 54, "text": "Verifică formatul; folosește Ștampilă dezactivată pentru o ștampilă PDF opțională."}, {"x": 88.561, "y": 96, "text": "Verifică cardul selectat și alege Semnează pentru lotul afișat."}]} />
 
 ### Poziționează ștampila PDF vizibilă
 
-<GuideScreenshot src="/img/guide/windows/ro/stamp.png" alt="Poziționează ștampila PDF vizibilă" steps={[{"x": 18.542, "y": 85.746, "text": "Mută și redimensionează ștampila în previzualizarea PDF. Textul urmează limba aplicației."}, {"x": 69.28, "y": 34.231, "text": "Alege pagina selectată sau toate paginile; opțional, aplică poziția tuturor PDF-urilor din listă."}, {"x": 93.635, "y": 95.847, "text": "Alege Aplică pentru a salva poziția înainte de semnare."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/stamp.png" alt="Poziționează ștampila PDF vizibilă" steps={[{"x": 18.542, "y": 85, "text": "Mută și redimensionează ștampila în previzualizarea PDF. Textul urmează limba aplicației."}, {"x": 69.28, "y": 34, "text": "Alege pagina selectată sau toate paginile; opțional, aplică poziția tuturor PDF-urilor din listă."}, {"x": 93.635, "y": 96, "text": "Alege Aplică pentru a salva poziția înainte de semnare."}]} />
 
 ### Verifică autorizarea semnării
 
-<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Verifică autorizarea semnării" steps={[{"x": 50, "y": 42.693, "text": "Verifică identitatea selectată și lista completă de documente."}, {"x": 50, "y": 64.165, "text": "Introdu PIN-ul de semnare al cardului fizic doar după verificarea cererii. Nu ghici și nu repeta automat."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Verifică autorizarea semnării" steps={[{"x": 50, "y": 41, "text": "Verifică identitatea selectată și lista completă de documente."}, {"x": 50, "y": 64, "text": "Introdu PIN-ul de semnare al cardului fizic doar după verificarea cererii. Nu ghici și nu repeta automat."}]} />
 
 ### Găsește rezultatele finalizate
 
-<GuideScreenshot src="/img/guide/windows/ro/success.png" alt="Găsește rezultatele finalizate" steps={[{"text": "Deschide fișierul direct din rândul său.", "x": 80, "y": 22}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 90, "y": 22}]} />
+<GuideScreenshot src="/img/guide/windows/ro/success.png" alt="Găsește rezultatele finalizate" steps={[{"text": "Deschide fișierul direct din rândul său.", "x": 80, "y": 21}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 90, "y": 21}]} />
+
+### Pagini de dimensiuni diferite
+
+Alege o pagină, toate paginile sau un interval. Dacă PDF-ul conține pagini verticale și orizontale, verifică fiecare pagină selectată în previzualizare. Mută ștampila de pe text și redimensioneaz-o din colț. Imaginea își păstrează proporțiile. [Alege o imagine proprie](../windows/preferences.md) în setări. Ștampila vizibilă singură nu dovedește cine a semnat.
+
+Ca să muți ștampila pe o singură pagină din cele selectate, dezactivează **Același loc pe fiecare pagină**. Deschide pagina și mută ștampila. Lasă opțiunea activată dacă vrei să muți toate ștampilele împreună.
 
 ## Semnează cu cardul de la telefon
 
-Folosește această metodă când computerul nu are cititor de carduri. Un telefon conectat de tine ține cardul și trimite semnătura prin Bluetooth. Documentele rămân pe computer. PIN-ul se tastează doar pe telefon: computerul nu îl cere, nu îl afișează și nu îl păstrează. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează alegerea **Cititor de carduri / Telefon** în ecranul Semnează.
+Dacă nu ai un cititor pe computer, citește cardul cu telefonul asociat. Acesta trimite semnătura prin Bluetooth. Documentele rămân pe computer. Introdu PIN-ul de semnare doar pe telefon.
 
 Ai nevoie de Bluetooth pe ambele dispozitive și de eSemnBun pe un telefon care poate semna cu cardul tău: un iPhone sau un telefon Android cu NFC ori cu cititor USB.
 

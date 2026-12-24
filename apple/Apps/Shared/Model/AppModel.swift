@@ -1,8 +1,21 @@
 import SwiftUI
 import Security
 import MoldSignKit
+#if os(macOS)
+import AppKit
+import Combine
+#endif
 #if APP_STORE
 import CryptoTokenKit
+#endif
+
+#if os(macOS)
+private extension DocumentCard {
+    init?(_ card: CardSlot?) {
+        guard let card, card.problemText == nil, let der = card.certificate?.der, !der.isEmpty else { return nil }
+        self.init(reader: card.reader, generation: card.generation, certificateDER: der)
+    }
+}
 #endif
 
 /// App state shared by the macOS menu-bar app and the iOS app.
@@ -11,11 +24,23 @@ import CryptoTokenKit
 final class AppModel {
     // Readers / cards (several eID cards can be connected)
     var status: ReaderStatus = .noReader
-    var cards: [CardSlot] = []
+    var cards: [CardSlot] = [] {
+        didSet {
+            #if os(macOS)
+            discardStaleIdentityDocument()
+            #endif
+        }
+    }
     private var signingCards: [CardSlot]?
     var displayedCards: [CardSlot] { signingCards ?? cards }
     var selectedReaderName: String? {
-        didSet { selectedReader.name = selectedCard?.reader; recomputeStatus() }
+        didSet {
+            #if os(macOS)
+            discardStaleIdentityDocument()
+            #endif
+            selectedReader.name = selectedCard?.reader
+            recomputeStatus()
+        }
     }
     var lastAttemptsLeft: Int?
     private var lastPINCertificateID: String?
@@ -29,39 +54,147 @@ final class AppModel {
     }
     var certificate: SigningService.CertificateSummary? { selectedCard?.certificate }
 
-    private var knownCertificates: [SigningService.CertificateSummary] = []
+    // The signing picker uses only public certificates. It must never unlock a
+    // document or require a PIN just to list registered cards.
+    private var knownCertificates: [String: SigningService.CertificateSummary] = [:]
     @ObservationIgnored private let savedCardIdentities = SavedCardIdentityStore(defaults: AppPreferencesStore.defaults)
-    /// One identity per signing certificate, regardless of how it was read.
     var knownSigningCertificates: [SigningService.CertificateSummary] {
-        knownCertificates.sorted { ($0.holder, $0.sha1Hex) < ($1.holder, $1.sha1Hex) }
+        knownCertificates.values.sorted { ($0.holder, $0.sha1Hex) < ($1.holder, $1.sha1Hex) }
     }
 
-    private func rememberCard(_ certificate: SigningService.CertificateSummary) {
-        knownCertificates.removeAll { $0.sha1Hex == certificate.sha1Hex }
-        knownCertificates.append(certificate)
-        if !demoMode, vault.hasPIN(certID: certificate.sha1Hex) {
-            savedCardIdentities.remember(certificate.der)
+    /// Join the existing, purpose-specific Keychain indexes without reading any protected values.
+    /// Older installations can have any subset of these accounts, including no certificate.
+    var registeredCards: [CardRecord] {
+        let certificates = knownSigningCertificates.map(\.der)
+        let identifiers = demoMode ? Array(knownCertificates.keys) : []
+        #if os(macOS)
+        return CardRecord.aggregate(certificates: certificates, pins: savedPINAccounts,
+                                    access: savedAccessAccounts, previews: savedPreviewAccounts,
+                                    documents: [:], knownAccounts: identifiers)
+        #else
+        _ = mobileIdentityRevision
+        let documents = demoMode || identityOffline ? [:] : MobileIdentityVault().cardIndex()
+        return CardRecord.aggregate(certificates: certificates, pins: savedPINAccounts,
+                                    access: [], previews: [], documents: documents, knownAccounts: identifiers)
+        #endif
+    }
+
+    @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary,
+                                                restoring: Bool = false) -> Bool {
+        let id = certificate.sha1Hex
+        if let existing = knownCertificates[id], existing.der != certificate.der { return false }
+        if !demoMode && !fixtureMode {
+            guard Self.validCardCertificate(certificate.der), savedCardIdentities.remember(certificate.der) else { return false }
         }
+        if knownCertificates[id] == nil {
+            knownCertificates[id] = certificate
+            #if os(iOS)
+            if !restoring { restoreNFCDefault() }
+            #endif
+        }
+        return true
     }
 
-    private func restoreSavedCards() {
+    private static func validCardCertificate(_ der: Data) -> Bool {
+        guard let certificate = SecCertificateCreateWithData(nil, der as CFData) else { return false }
+        return SecCertificateCopyData(certificate) as Data == der
+    }
+
+    private func hasLegacyItem(_ account: String) -> Bool {
+        if vault.hasPIN(certID: account) { return true }
+        #if os(macOS)
+        return accessVault.hasPIN(certID: account) || previewVault.hasPIN(certID: account)
+        #else
+        return false
+        #endif
+    }
+
+    /// Also called when opening Saved cards. A device may have been locked at
+    /// launch. Retry metadata lookups without unlocking a value or overriding a selection.
+    func restoreSavedCards() {
         guard !demoMode else { return }
-        knownCertificates = savedCardIdentities.certificates(hasSavedPIN: vault.hasPIN).compactMap { der in
-            guard SecCertificateCreateWithData(nil, der as CFData) != nil else { return nil }
-            return SigningService.CertificateSummary(der: der)
+        var links = Set<String>()
+        #if os(iOS)
+        if !identityOffline {
+            for (account, link) in MobileIdentityVault().cardIndex() {
+                links.insert(link.isEmpty ? account : link)
+            }
         }
+        #endif
+        for der in savedCardIdentities.registeredCertificates(linkedDocuments: links, hasLegacyItem: hasLegacyItem) {
+            guard knownCertificates[SavedCardIdentityStore.account(for: der)] == nil,
+                  Self.validCardCertificate(der) else { continue }
+            rememberCard(SigningService.CertificateSummary(der: der), restoring: true)
+        }
+        #if os(iOS)
+        restoreNFCDefault()
+        #endif
     }
 
     #if os(iOS)
     let browserNFC = NFCBrowserCoordinator()
-    func rememberBrowserCard() {
-        guard !demoMode, let card = browserNFC.certificate else { return }
-        rememberCard(card)
-    }
     enum SigningMethod: String, CaseIterable { case nfc, reader }
     private(set) var signingMethod: SigningMethod = .reader
-    private(set) var nfcCertificate: SigningService.CertificateSummary?
-    private var hasChosenNFCCard = false
+    private var nfcChoice = NFCCardChoice<SigningService.CertificateSummary>.automatic
+    private var defaultNFCAccount: String?
+    private var explicitReader: (name: String, generation: Int)?
+    var defaultSigningCertificate: SigningService.CertificateSummary? {
+        defaultNFCAccount.flatMap { knownCertificates[$0] }
+    }
+    func isDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+        defaultSigningCertificate?.sha1Hex == certificate.sha1Hex && defaultSigningCertificate?.der == certificate.der
+    }
+    var nfcCertificate: SigningService.CertificateSummary? {
+        nfcChoice.resolved(defaultCard: defaultSigningCertificate)
+    }
+    var usingAnotherNFCCard: Bool {
+        if case .another = nfcChoice { return true }
+        return false
+    }
+
+    private func restoreNFCDefault() {
+        if demoMode {
+            if defaultSigningCertificate == nil {
+                defaultNFCAccount = knownCertificates.count == 1 ? knownCertificates.keys.first : nil
+            }
+            return
+        }
+        guard !fixtureMode, !identityOffline else { return }
+        defaultNFCAccount = savedCardIdentities.defaultNFCAccount(among: knownCertificates.values.map(\.der))
+    }
+
+    /// Explicit choices are shared by Sign, Saved cards and Browser. Never register
+    /// a card, unlock a copy or switch the user's chosen transport here.
+    @discardableResult func setDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard canChangeSigningMethod, !batchRunner.isRunning, !stampDecision.isPending,
+              let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der else { return false }
+        if !demoMode {
+            guard !fixtureMode, !identityOffline, savedCardIdentities.setDefaultSigningCard(known.der) else { return false }
+        }
+        defaultNFCAccount = known.sha1Hex
+        nfcChoice = .selected(known)
+        explicitReader = nil
+        preferMatchingReader()
+        browserNFC.error = nil
+        lastError = nil
+        return true
+    }
+
+    /// Reader discovery can finish out of order. Only follow the exact saved card,
+    /// and never override a live manual choice or a frozen signing operation.
+    private func preferMatchingReader() {
+        guard signingMethod == .reader, canChangeSigningMethod, status != .unavailable,
+              explicitReader == nil, let preferred = defaultSigningCertificate,
+              let slot = cards.first(where: {
+                  $0.problemText == nil && $0.certificate?.sha1Hex == preferred.sha1Hex &&
+                  $0.certificate?.der == preferred.der
+              }), selectedReaderName != slot.reader else { return }
+        selectedReaderName = slot.reader
+    }
+
+    private func restoreSigningMethod() {
+        signingMethod = savedCardIdentities.prefersNFC(available: nfcAvailable, demo: demoMode) ? .nfc : .reader
+    }
     var nfcAvailable: Bool {
         #if DEBUG
         if isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_STORE_READER_ONLY"] == "1" {
@@ -77,38 +210,227 @@ final class AppModel {
         #endif
         return NFCSigningSession.available
     }
+    // Only the public certificate can join the signing picker. The document
+    // stays in the viewer unless its owner explicitly saves a protected copy.
+    private(set) var mobileIdentityRevision = 0
+    func mobileCopiesChanged() { mobileIdentityRevision += 1 }
+
+    func mobileIdentityIndex() -> MobileIdentityIndex {
+        guard !demoMode, !identityOffline else { return MobileIdentityIndex() }
+        return MobileIdentityIndex(MobileIdentityVault().cardIndex(), certificates: knownCertificates.values.map(\.der))
+    }
+
+    @discardableResult func registerMobileIdentity(_ copy: MobileIdentityVault.Copy) -> Bool {
+        guard !demoMode, !fixtureMode, !identityOffline, let der = copy.certificateDER,
+              copy.certificateReference != nil else { return false }
+        let card = SigningService.CertificateSummary(der: der)
+        guard rememberCard(card) else { return false }
+        // An existing v2 document can now be linked by its exact reference.
+        // No marker is created for a one-off read.
+        if MobileIdentityVault().link(copy) { mobileCopiesChanged() }
+        return true
+    }
+
+    /// Save the reviewed document and its matching signing identity together.
+    /// A duplicate Keychain item is only a success if its link is correct.
+    func saveMobileIdentity(_ copy: MobileIdentityVault.Copy) async throws -> MobileIdentityIndex {
+        guard !demoMode, !fixtureMode, !identityOffline else { throw MobileIdentityVault.Failure.unavailable }
+        let store = MobileIdentityVault()
+        if let der = copy.certificateDER {
+            let id = SavedCardIdentityStore.account(for: der)
+            guard knownCertificates[id].map({ $0.der == der }) ?? true else {
+                throw MobileIdentityVault.Failure.mismatch
+            }
+            // The preview may have been open across a background transition.
+            try copy.validateRediscoveredCard(markers: store.checkedCardIndex(), expected: nil, unlocked: nil)
+        }
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try store.save(copy.document, certificateDER: copy.certificateDER)
+            }.value
+        } catch MobileIdentityVault.Failure.alreadySaved { /* Preserve the protected original. */ }
+        mobileCopiesChanged()
+        if let der = copy.certificateDER, !rememberCard(.init(der: der)) {
+            throw MobileIdentityVault.Failure.registrationFailed
+        }
+        let index = mobileIdentityIndex()
+        guard index.confirmsSave(copy) else { throw MobileIdentityVault.Failure.registrationFailed }
+        return index
+    }
+
+    /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
+    func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
+        !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
+        !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending &&
+        knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
+        savedCardIdentities.isRegistered(certificate.der) && !hasStoredPIN(certID: certificate.sha1Hex)
+    }
+
+    func saveMobilePIN(_ pin: String, for certificate: SigningService.CertificateSummary) throws {
+        guard canSaveMobilePIN(for: certificate), let store = vault as? PinVault,
+              (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
+            throw MobileIdentityVault.Failure.unavailable
+        }
+        let id = certificate.sha1Hex
+        try store.saveNewPIN(pin, certID: id)
+        AppPreferencesStore.defaults.removeObject(forKey: "pendingPINDeletion." + id)
+        vaultRevision += 1
+    }
+
+    private(set) var readingCardDetails = false
+    var canReadCardDetails: Bool {
+        !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&
+        readingCount == 0 && pinRequest == nil && !hardwareGate.isBusy
+    }
+    var identityOffline: Bool {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        return env["MSIGN_QA_NO_HARDWARE"] == "1" && env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true
+        #else
+        return false
+        #endif
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    var identitySample: String? {
+        guard identityOffline else { return nil }
+        return ProcessInfo.processInfo.environment["MSIGN_QA_IDENTITY"]
+    }
+    #endif
+
+    /// Verify a targeted request before registering anything. A normal untargeted
+    /// read can still display a document on a chip with no signing application.
+    private func acceptMobileIdentity(_ copy: MobileIdentityVault.Copy, expected: String?) throws {
+        if let expected {
+            let store = MobileIdentityVault()
+            guard let der = copy.certificateDER else { throw MobileIdentityVault.Failure.certificateUnavailable }
+            guard copy.certificateReference != nil else { throw MobileIdentityVault.Failure.mismatch }
+            let id = SavedCardIdentityStore.account(for: der)
+            if MobileIdentityVault.validAccount(expected) {
+                guard knownCertificates[id].map({ $0.der == der }) ?? true,
+                      copy.matchesSavedCopy(expected, markers: try store.checkedCardIndex())
+                else { throw MobileIdentityVault.Failure.mismatch }
+            } else {
+                // A PIN-only legacy account may predate certificate metadata.
+                let matches = knownCertificates[id].map { $0.der == der }
+                    ?? (vault.hasPIN(certID: id) || cards.contains(where: { $0.certificate?.der == der }))
+                guard expected == id, matches else {
+                    throw MobileIdentityVault.Failure.mismatch
+                }
+            }
+        }
+        guard let der = copy.certificateDER else { return }
+        let index = MobileIdentityIndex(try MobileIdentityVault().checkedCardIndex())
+        guard index.containsDocument(copy) else { return }
+        let saved = copy.usingSavedAccount(in: index.accounts, preferred: expected)
+        guard registerMobileIdentity(saved),
+              mobileIdentityIndex().confirmsLink(account: saved.account, certificate: der) else {
+            throw MobileIdentityVault.Failure.registrationFailed
+        }
+    }
+
+    func readMobileIdentity(_ fields: IdentityDocumentScan.Fields, reader: CardSlot?,
+                            expected: String? = nil, unlocked: MobileIdentityVault.Copy?) async throws
+        -> MobileIdentityVault.Copy {
+        typealias Failure = TravelDocumentReader.Failure
+        try Task.checkCancellation()
+        guard !identityOffline, canReadCardDetails, hardwareGate.begin() else { throw Failure.readerBusy }
+        readingCardDetails = true
+        readingCount += 1
+        defer {
+            hardwareGate.end()
+            readingCount -= 1
+            readingCardDetails = false
+        }
+        guard let reader else {
+            guard nfcAvailable else { throw NFCSigningError.unavailable }
+            let result = try await NFCIdentityReader.read(documentNumber: fields.documentNumber,
+                                                           birthDate: fields.birthDate, expiryDate: fields.expiryDate,
+                                                           expectedHolderID: fields.holderID)
+            try Task.checkCancellation()
+            let copy = MobileIdentityVault.Copy(result.document, certificateDER: result.certificateDER)
+            if result.identifierChanged, let der = result.certificateDER {
+                let id = SavedCardIdentityStore.account(for: der)
+                guard knownCertificates[id].map({ $0.der == der }) ?? true else {
+                    throw MobileIdentityVault.Failure.mismatch
+                }
+                try copy.validateRediscoveredCard(markers: MobileIdentityVault().checkedCardIndex(),
+                                                  expected: expected, unlocked: unlocked)
+            }
+            try acceptMobileIdentity(copy, expected: expected)
+            return copy
+        }
+        guard status != .unavailable, cards.contains(reader), let cert = reader.certificate, reader.problemText == nil
+        else { throw Failure.wrongCard }
+        let service = service
+        let worker = Task.detached(priority: .userInitiated) { [name = reader.reader, der = cert.der] in
+            try service.readMobileCard(reader: name, expectedCertificateDER: der,
+                                                   scannedHolderID: fields.holderID, documentNumber: fields.documentNumber,
+                                                   birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+        }
+        let result = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        // CryptoTokenKit may still be refreshing this slot. The monitor already
+        // reads its public certificate. Never start another chip or PIN operation.
+        func currentSlot() -> CardSlot? {
+            guard status != .unavailable else { return nil }
+            return cards.first { $0.reader == reader.reader }
+        }
+        if result.certificateDER == nil {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while ContinuousClock.now < deadline, status != .unavailable, readers.contains(reader.reader),
+                  currentSlot()?.certificate == nil, currentSlot()?.problemText == nil {
+                try await Task.sleep(for: .milliseconds(75))
+            }
+        }
+        try Task.checkCancellation()
+        let copy = try MobileIdentityVault.Copy.readerResult(result.document, selected: cert.der,
+                                                            chip: result.certificateDER,
+                                                            current: currentSlot()?.certificate?.der)
+        try acceptMobileIdentity(copy, expected: expected)
+        return copy
+    }
+
     func selectSigningMethod(_ method: SigningMethod) {
-        guard canChangeSigningMethod else { return }
-        if method == .nfc, !hasChosenNFCCard {
-            // Reuse the reader's selected identity, or the only remembered card. The NFC
-            // signer still checks exact DER before sending that identity's PIN.
-            let selectedID = certificate?.sha1Hex
-            nfcCertificate = knownSigningCertificates.first { $0.sha1Hex == selectedID }
-                ?? (knownSigningCertificates.count == 1 ? knownSigningCertificates.first : nil)
-            hasChosenNFCCard = true
+        guard canChangeSigningMethod, method == .reader || nfcAvailable else { return }
+        if method == .nfc, signingMethod == .reader, defaultSigningCertificate == nil, let certificate,
+           let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der {
+            nfcChoice.switchFromReader(known)
         }
         signingMethod = method
+        savedCardIdentities.saveSigningMethod(nfc: method == .nfc, available: nfcAvailable, demo: demoMode || identityOffline)
+        preferMatchingReader()
+        browserNFC.error = nil
         lastError = nil
     }
     func useReaderCardWithNFC() {
-        guard canChangeSigningMethod, nfcAvailable, let card = certificate else { return }
-        rememberCard(card)
-        selectNFCCard(card.sha1Hex)
-        signingMethod = .nfc
+        guard canChangeSigningMethod, nfcAvailable, status.canSign, let card = certificate,
+              rememberCard(card), setDefaultSigningCard(card) else { return }
+        selectSigningMethod(.nfc)
     }
 
     func selectNFCCard(_ certificateID: String) {
-        guard canChangeSigningMethod else { return }
-        guard let certificate = knownSigningCertificates.first(where: { $0.sha1Hex == certificateID }) else { return }
-        nfcCertificate = certificate
-        hasChosenNFCCard = true
-        lastError = nil
+        guard let certificate = knownCertificates[certificateID] else { return }
+        setDefaultSigningCard(certificate)
     }
     func useAnotherNFCCard() {
         guard canChangeSigningMethod else { return }
-        nfcCertificate = nil
-        hasChosenNFCCard = true
+        nfcChoice = .another
+        browserNFC.error = nil
         lastError = nil
+    }
+
+    func identifyBrowserCard() async {
+        guard canChangeSigningMethod, signingMethod == .nfc, nfcAvailable, browserNFC.visible, !demoMode,
+              !identityOffline, hardwareGate.begin() else { return }
+        defer { hardwareGate.end() }
+        guard let card = await browserNFC.identify(), !Task.isCancelled, browserNFC.visible, !demoMode,
+              signingMethod == .nfc, canChangeSigningMethod else { return }
+        guard rememberCard(card), setDefaultSigningCard(card) else {
+            browserNFC.error = L10n.text(.operation_failed_safe)
+            return
+        }
     }
 
     // Phone signer, phone side (spec/phone-signer.md, PS-06): a paired computer asks for one signature.
@@ -135,26 +457,6 @@ final class AppModel {
             computerDecision.resolve(false)
         }
         computerSigner.setForeground(active && !demoMode)
-    }
-
-    /// Reads the public certificate of a card held to the phone, so a computer can be told which card signs.
-    func identifyNFCCard() async {
-        guard canChangeSigningMethod, nfcAvailable, !demoMode, hardwareGate.begin() else { return }
-        defer { hardwareGate.end() }
-        let session = NFCSigningSession(purpose: "identify")
-        do {
-            let transport = try await session.open(message: L10n.text(.browser_nfc_read_hint))
-            let der = try await Task.detached { try ContactlessCertificateReader.read(using: transport) }.value
-            guard SecCertificateCreateWithData(nil, der as CFData) != nil else { throw CardError.cardNotResponding }
-            await session.close()
-            let card = SigningService.CertificateSummary(der: der)
-            rememberCard(card)
-            selectSigningMethod(.nfc)
-            selectNFCCard(card.sha1Hex)
-        } catch {
-            await session.close(error: error)
-            if !(error is CancellationError) { lastError = Self.describe(error) }
-        }
     }
 
     /// Approval and PIN once per batch, the card once per document. The PIN and the card never leave
@@ -217,8 +519,8 @@ final class AppModel {
             if remember {
                 // Signing succeeded; a PIN that could not be saved is simply requested next time.
                 if (try? vault.save(pin, certID: certificate.sha1Hex)) != nil { vaultRevision += 1 }
-                rememberCard(certificate)
             }
+            rememberCard(certificate)
             log(ActivityItem(title: name, subtitle: L10n.text(.computer_activity_signed, computer.name), ok: true))
             return signature
         } catch {
@@ -234,14 +536,488 @@ final class AppModel {
     #if os(macOS)
     /// Where the card is: in a reader on this Mac, or with a paired phone (spec/phone-signer.md, PS-05).
     enum SigningSource: String, CaseIterable { case reader, phone }
+    private(set) var demoIdentity = MacDemoIdentity()
+
+    func saveDemoIdentity(_ account: String) {
+        guard demoMode, canChangeSigningMethod, demoIdentity.documents[account] != nil,
+              let certificate = cards.compactMap(\.certificate).first(where: { $0.sha1Hex == account }),
+              certificate.der.isEmpty, rememberCard(certificate) else { return }
+        demoIdentity.save(account)
+    }
+
     let phoneSigner = PhoneSignerComputer()
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
         guard canChangeSigningMethod, signingSource != source else { return }
         signingSource = source
+        discardStaleIdentityDocument()
         AppPreferencesStore.defaults.set(source.rawValue, forKey: "signingSource")
         lastError = nil
         phoneSigner.setWanted(usesPhone)
+    }
+
+    // MARK: - Identity document (local reader, current insertion only)
+
+    private var documentCard: DocumentCard?
+    // Read and remove old scan-only entries. New saves use previewVault exclusively.
+    @ObservationIgnored private var accessVault: any PinStoring = PinVault.documentAccess
+    @ObservationIgnored private var previewVault: any PinStoring = PinVault.documentPreview
+    private var identityResult: (document: IdentityDocument, fromSavedPreview: Bool)?
+    private var registeredResult: (id: String, document: IdentityDocument)?
+    private var identityUnlock: Task<String?, Error>?
+    private var identityRead: Task<IdentityDocument, Error>?
+    @ObservationIgnored private var identitySessionEvents: AnyCancellable?
+    var readingIdentityDocument: Bool { identityRead != nil || identityUnlock != nil || phoneSigner.preview.busy }
+
+    private static let unlockPreference = "identityUnlockMinutes"
+    private let identitySession = IdentityUnlockSession(
+        minutes: AppPreferencesStore.defaults.object(forKey: AppModel.unlockPreference) as? Int ?? 15)
+    private var localSettingsCopy: IdentityDocument.LocalPreview?
+
+    var identityUnlockMinutes: Int {
+        get { identitySession.minutes }
+        set {
+            guard IdentityUnlockSession.duration(newValue) != identitySession.minutes else { return }
+            lockIdentityDetails()
+            identitySession.configure(minutes: newValue)
+            AppPreferencesStore.defaults.set(identitySession.minutes, forKey: Self.unlockPreference)
+        }
+    }
+
+    var canLockIdentityDetails: Bool {
+        identitySession.isUnlocked || identityResult != nil || registeredResult != nil ||
+            phoneSigner.preview.document != nil || readingIdentityDocument
+    }
+
+    func lockIdentityDetails() {
+        identitySession.lock()
+        clearRegisteredPreview()
+        clearIdentityDocument()
+        phoneSigner.preview.clear()
+    }
+
+    private func expireIdentityPreview(_ der: Data) {
+        if localSettingsCopy == nil, let id = registeredResult?.id, knownCertificates[id]?.der == der {
+            clearRegisteredPreview()
+        }
+        if documentCard?.certificateDER == der, identityResult?.fromSavedPreview == true {
+            clearIdentityDocument()
+        }
+        if phoneSigner.preview.card?.certificate.der == der, phoneSigner.preview.source == .keychain {
+            phoneSigner.preview.clear()
+        }
+    }
+
+    /// An explicit Clear revokes this card's authorization on both surfaces.
+    /// Losing a connection only discards the displayed copy.
+    func clearCardDetails(_ card: CardSlot, onPhone: Bool) {
+        if let cert = card.certificate {
+            identitySession.forget(account: cert.sha1Hex)
+            if registeredResult?.id == cert.sha1Hex { clearRegisteredPreview() }
+            expireIdentityPreview(cert.der)
+        }
+        if onPhone { phoneSigner.preview.clear() }
+        else { clearIdentityDocument() }
+    }
+
+    private func previewReader(account: String) -> IdentityUnlockSession.Reader {
+        let reason = L10n.text(.identity_preview_unlock)
+        let store = previewVault
+        return { context, reused in
+            if let protectedStore = store as? PinVault {
+                return try await protectedStore.loadDocumentPreview(certID: account, reason: reason,
+                                                                    context: context, authenticated: reused)
+            }
+            return try await store.load(certID: account, reason: reason)
+        }
+    }
+
+    private func loadSavedPreview(_ cert: SigningService.CertificateSummary, silent: Bool = false) async throws -> String? {
+        try await identitySession.load(certificateDER: cert.der, account: cert.sha1Hex, silent: silent,
+                                       read: previewReader(account: cert.sha1Hex))
+    }
+
+    private static func storedPreviewBytes(_ text: String) -> Data? {
+        guard (4...previewTextLimit).contains(text.utf8.count),
+              let data = Data(base64Encoded: text), data.base64EncodedString() == text else { return nil }
+        return data
+    }
+
+    private func decodeRegisteredPreview(_ text: String, certificate: SigningService.CertificateSummary) throws -> IdentityDocument {
+        guard let data = Self.storedPreviewBytes(text),
+              let document = try? IdentityDocument(savedPreview: data, certificateDER: certificate.der)
+        else {
+            identitySession.forget(account: certificate.sha1Hex)
+            throw CardStorageError.invalidAccess
+        }
+        retireLegacyAccess(for: certificate, replacedBy: document)
+        return document
+    }
+
+    func registeredPreview(for certID: String) -> IdentityDocument? {
+        guard let registeredResult, registeredResult.id == certID else { return nil }
+        if let localSettingsCopy, let cert = knownCertificates[certID],
+           !localSettingsCopy.matches(certificateDER: cert.der) { return nil }
+        return registeredResult.document
+    }
+
+    func clearRegisteredPreview() {
+        registeredResult = nil
+        localSettingsCopy = nil
+    }
+
+    /// A protected item may have been unavailable during launch. Look up the old
+    /// public index again before treating this as an independent Settings copy.
+    private func previewCertificate(for account: String) throws -> SigningService.CertificateSummary? {
+        var candidates = cards.compactMap(\.certificate)
+        if let phone = livePhoneCard { candidates.append(phone.certificate) }
+        if let known = knownCertificates[account] {
+            candidates.append(known)
+        } else {
+            let restored = savedCardIdentities.registeredCertificates(hasLegacyItem: { $0 == account })
+            if let der = restored.first(where: { SavedCardIdentityStore.account(for: $0) == account }) {
+                candidates.append(SigningService.CertificateSummary(der: der))
+            }
+        }
+        let matching = candidates.filter { $0.sha1Hex == account }
+        guard let cert = matching.first else { return nil }
+        guard Self.validCardCertificate(cert.der), matching.allSatisfy({ $0.der == cert.der }),
+              SavedCardIdentityStore.account(for: cert.der) == account else { throw CardStorageError.invalidAccess }
+        return cert
+    }
+
+    /// Settings can display an offline copy without changing the active signer.
+    @discardableResult
+    func loadRegisteredPreview(certID: String) async throws -> IdentityDocument {
+        try Task.checkCancellation()
+        guard !demoMode, canChangeSigningMethod, certID.utf8.count == 40,
+              certID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              hasStoredIdentityPreview(certID: certID) else { throw CardStorageError.unavailable }
+        let cert = try previewCertificate(for: certID)
+        let revision = vaultRevision
+        let unlock = Task {
+            if let cert { return try await loadSavedPreview(cert) }
+            // Never lend a standalone copy's authorization to a reader or paired phone.
+            return try await identitySession.loadLocalCopy(account: certID, read: previewReader(account: certID))
+        }
+        identityUnlock = unlock
+        let result = await withTaskCancellationHandler {
+            await unlock.result
+        } onCancel: { unlock.cancel() }
+        identityUnlock = nil
+        try Task.checkCancellation()
+        guard !unlock.isCancelled, canChangeSigningMethod, !demoMode, revision == vaultRevision,
+              hasStoredIdentityPreview(certID: certID), try previewCertificate(for: certID)?.der == cert?.der,
+              let text = try result.get()
+        else { throw CancellationError() }
+        let document: IdentityDocument
+        if let cert {
+            document = try decodeRegisteredPreview(text, certificate: cert)
+            if knownCertificates[certID] == nil { rememberCard(cert) }
+            localSettingsCopy = nil
+        } else {
+            guard let data = Self.storedPreviewBytes(text),
+                  let copy = try? IdentityDocument.LocalPreview(authenticatedCopy: data) else {
+                identitySession.forget(account: certID)
+                throw CardStorageError.invalidAccess
+            }
+            localSettingsCopy = copy
+            document = copy.document
+        }
+        registeredResult = (certID, document)
+        return document
+    }
+
+    // A connected phone can name a saved copy. It never supplies the local reader's
+    // slot, access fields or PIN, and a transfer always needs a separate request.
+    var livePhoneCard: PhoneIdentityPreview.Card? {
+        guard usesPhone, let selected = phoneSigner.preview.card,
+              phoneSigner.session(for: selected) != nil else { return nil }
+        return selected
+    }
+
+    func canOpenPhoneDetails(_ card: PhoneIdentityPreview.Card) -> Bool {
+        livePhoneCard == card && canChangeSigningMethod && phoneSigner.stage == nil &&
+            pinRequest == nil && !stampDecision.isPending && !batchRunner.isRunning
+    }
+
+    /// Register only the public certificate announced on this live connection.
+    /// A cached name during reconnect cannot create a registration or request a photo.
+    func registerPhoneCard(_ card: PhoneIdentityPreview.Card) -> Bool {
+        guard canOpenPhoneDetails(card), !phoneSigner.preview.busy else { return false }
+        return rememberCard(card.certificate)
+    }
+
+    func openPhoneDetails(_ card: PhoneIdentityPreview.Card, from source: PhoneIdentityPreview.Source) async throws {
+        guard canOpenPhoneDetails(card), let session = phoneSigner.session(for: card) else { throw CancellationError() }
+        let revision = vaultRevision
+        try await phoneSigner.preview.load(for: card, source: source) { [weak self] in
+            guard let self, self.phoneSigner.session(for: card) === session else { throw CancellationError() }
+            let bytes: Data
+            switch source {
+            case .keychain:
+                guard let encoded = try await self.loadSavedPreview(card.certificate)
+                else { throw CancellationError() }
+                guard (4...Self.previewTextLimit).contains(encoded.utf8.count),
+                      let data = Data(base64Encoded: encoded) else { throw CardStorageError.invalidAccess }
+                bytes = data
+            case .phone:
+                bytes = try await session.requestPreview(certificateDER: card.certificate.der)
+            }
+            guard self.livePhoneCard == card, self.vaultRevision == revision else { throw CancellationError() }
+            return bytes
+        }
+        if source == .keychain, livePhoneCard == card, let document = phoneSigner.preview.document {
+            retireLegacyAccess(for: card.certificate, replacedBy: document)
+        }
+    }
+
+    func savePhonePreview(_ card: PhoneIdentityPreview.Card) throws {
+        guard canOpenPhoneDetails(card), phoneSigner.preview.source == .phone,
+              let document = phoneSigner.preview.document else { throw CardStorageError.unavailable }
+        try storePreview(document, certificate: card.certificate)
+    }
+
+    private func documentPreview(for binding: DocumentCard) -> DocumentCard.Preview {
+        binding.preview(selected: DocumentCard(selectedCard), inserted: cards.compactMap { DocumentCard($0) },
+                        demoMode: demoMode, usesPhone: usesPhone)
+    }
+
+    private func discardStaleIdentityDocument() {
+        if let documentCard, documentPreview(for: documentCard) == .discard { clearIdentityDocument() }
+    }
+
+    func identityDocument(for card: CardSlot) -> IdentityDocument? {
+        if demoMode {
+            guard let cert = card.certificate, cert.der.isEmpty,
+                  demoIdentity.saved.contains(cert.sha1Hex) else { return nil }
+            return demoIdentity.documents[cert.sha1Hex]
+        }
+        guard let documentCard, DocumentCard(card) == documentCard, documentPreview(for: documentCard) == .visible else { return nil }
+        return identityResult?.document
+    }
+
+    var identityFromSavedPreview: Bool {
+        guard let documentCard, documentPreview(for: documentCard) == .visible else { return false }
+        return identityResult?.fromSavedPreview == true
+    }
+
+    func canReadIdentityDocument(for card: CardSlot) -> Bool {
+        guard let binding = DocumentCard(card), documentPreview(for: binding) == .visible, status.canSign else { return false }
+        return canChangeSigningMethod && pinRequest == nil && !stampDecision.isPending && readingCount == 0
+    }
+
+    enum CardStorageError: Error { case unavailable, invalidAccess }
+
+    func canSaveSigningPIN(for card: CardSlot) -> Bool {
+        guard canReadIdentityDocument(for: card), let cert = card.certificate else { return false }
+        return !hasStoredPIN(certID: cert.sha1Hex)
+    }
+
+    /// Saving never invokes the card. The normal signing path owns the first PIN attempt.
+    func saveSigningPIN(_ pin: String, for card: CardSlot) throws {
+        guard canSaveSigningPIN(for: card), let cert = card.certificate,
+              (4...8).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) })
+        else { throw CardStorageError.unavailable }
+        try vault.save(pin, certID: cert.sha1Hex)
+        AppPreferencesStore.defaults.removeObject(forKey: "pendingPINDeletion." + cert.sha1Hex)
+        rememberCard(cert)
+        vaultRevision += 1
+    }
+
+    func hasStoredIdentityAccess(certID: String) -> Bool {
+        _ = vaultRevision
+        return !demoMode && accessVault.hasPIN(certID: certID)
+    }
+
+    var savedAccessAccounts: [String] {
+        _ = vaultRevision
+        return demoMode ? [] : savedAccounts(in: accessVault)
+    }
+
+    func hasStoredIdentityPreview(certID: String) -> Bool {
+        _ = vaultRevision
+        return !demoMode && previewVault.hasPIN(certID: certID)
+    }
+
+    var savedPreviewAccounts: [String] {
+        _ = vaultRevision
+        return demoMode ? Array(demoIdentity.saved) : savedAccounts(in: previewVault)
+    }
+
+    // Bound the Keychain value including Base64 expansion to 512 KiB.
+    private static let previewTextLimit = 512 * 1024
+
+    func saveIdentityPreview(for card: CardSlot) throws {
+        guard !readingIdentityDocument, !identityFromSavedPreview,
+              let cert = card.certificate, let doc = identityDocument(for: card)
+        else { throw CardStorageError.unavailable }
+        try storePreview(doc, certificate: cert)
+    }
+
+    private func storePreview(_ doc: IdentityDocument, certificate cert: SigningService.CertificateSummary) throws {
+        guard !hasStoredIdentityPreview(certID: cert.sha1Hex),
+              let data = try? doc.savedPreview(certificateDER: cert.der),
+              data.count <= Self.previewTextLimit / 4 * 3,
+              let saved = try? IdentityDocument(savedPreview: data, certificateDER: cert.der)
+        else { throw CardStorageError.unavailable }
+        do { try previewVault.save(data.base64EncodedString(), certID: cert.sha1Hex) }
+        catch { throw CardStorageError.unavailable }
+        rememberCard(cert)
+        vaultRevision += 1
+        retireLegacyAccess(for: cert, replacedBy: saved)
+    }
+
+    /// Only after a successful save or an authenticated, certificate-bound open.
+    /// Failed cleanup can be retried on the next open without losing the new copy.
+    private func retireLegacyAccess(for cert: SigningService.CertificateSummary, replacedBy document: IdentityDocument) {
+        guard hasStoredIdentityAccess(certID: cert.sha1Hex),
+              IdentityAccessFields(document: document, certificateDER: cert.der) != nil,
+              accessVault.delete(certID: cert.sha1Hex) else { return }
+        vaultRevision += 1
+    }
+
+    func readUsingSavedAccess(for card: CardSlot) async throws {
+        guard let cert = card.certificate, canReadIdentityDocument(for: card) else { throw CancellationError() }
+        if identityFromSavedPreview, let document = identityDocument(for: card) {
+            // The owner has already unlocked this exact insertion's copy.
+            guard let fields = IdentityAccessFields(document: document, certificateDER: cert.der)
+            else { throw CardStorageError.invalidAccess }
+            try await readIdentityDocument(for: card, documentNumber: fields.documentNumber,
+                                           birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+        } else {
+            try await unlockIdentity(for: card, purpose: .readChip)
+        }
+    }
+
+    func restoreIdentityPreview(for card: CardSlot) async throws {
+        try await unlockIdentity(for: card, purpose: .preview)
+    }
+
+    /// Reinsertions use only an existing authorization, never the saved chip access fields.
+    var resumableReaderCard: CardSlot? {
+        guard signItems.isEmpty, !batchRunner.isRunning, let card = selectedCard, let cert = card.certificate,
+              identitySession.contains(cert.der), identityDocument(for: card) == nil,
+              canReadIdentityDocument(for: card), hasStoredIdentityPreview(certID: cert.sha1Hex)
+        else { return nil }
+        return card
+    }
+
+    func resumeReaderPreview(_ card: CardSlot) async {
+        guard card == resumableReaderCard else { return }
+        try? await unlockIdentity(for: card, purpose: .preview, silent: true)
+    }
+
+    private enum IdentityUnlockPurpose { case readChip, preview }
+
+    private func unlockIdentity(for card: CardSlot, purpose: IdentityUnlockPurpose, silent: Bool = false) async throws {
+        guard let cert = card.certificate, let binding = DocumentCard(card), canReadIdentityDocument(for: card),
+              !silent || purpose == .preview else { throw CardStorageError.unavailable }
+        let hasCopy = hasStoredIdentityPreview(certID: cert.sha1Hex)
+        guard hasCopy || (purpose == .readChip && hasStoredIdentityAccess(certID: cert.sha1Hex))
+        else { throw CardStorageError.unavailable }
+        try Task.checkCancellation()
+        let revision = vaultRevision
+        let unlock = Task {
+            if hasCopy { return try await loadSavedPreview(cert, silent: silent) }
+            return try await accessVault.load(certID: cert.sha1Hex, reason: L10n.text(.identity_access_unlock))
+        }
+        documentCard = binding
+        identityUnlock = unlock
+        let result = await withTaskCancellationHandler {
+            await unlock.result
+        } onCancel: { unlock.cancel() }
+        identityUnlock = nil
+        try Task.checkCancellation()
+        // Keep the reader and signing gated until authentication has ended. Never reuse a stale result.
+        guard !unlock.isCancelled, documentCard == binding, revision == vaultRevision,
+              canReadIdentityDocument(for: card) else { throw CardStorageError.unavailable }
+        guard case .success(let value) = result else { throw CardStorageError.invalidAccess }
+        guard let text = value else { throw CancellationError() }
+        let fields: IdentityAccessFields?
+        if hasCopy {
+            let document = try decodeRegisteredPreview(text, certificate: cert)
+            try Task.checkCancellation()
+            rememberCard(cert)
+            if purpose == .preview {
+                identityResult = (document, true)
+                return
+            }
+            fields = IdentityAccessFields(document: document, certificateDER: cert.der)
+        } else {
+            fields = IdentityAccessFields.decode(text, certificateDER: cert.der)
+        }
+        guard let fields else { throw CardStorageError.invalidAccess }
+        try await readIdentityDocument(for: card, documentNumber: fields.documentNumber,
+                                       birthDate: fields.birthDate, expiryDate: fields.expiryDate)
+    }
+
+    @discardableResult
+    func forgetIdentityPreview(certID: String) -> Bool {
+        guard canChangeSigningMethod else { return false }
+        if demoMode { demoIdentity.remove(certID); return true }
+        // Keep the copy available for retry if an older item cannot be removed.
+        guard accessVault.delete(certID: certID) else { return false }
+        let deleted = previewVault.delete(certID: certID)
+        if deleted { identitySession.forget(account: certID) }
+        if deleted, registeredResult?.id == certID { clearRegisteredPreview() }
+        if deleted, phoneSigner.preview.card?.certificate.sha1Hex == certID { phoneSigner.preview.clear() }
+        if deleted, certID == certificate?.sha1Hex, identityResult?.fromSavedPreview == true {
+            clearIdentityDocument()
+        }
+        vaultRevision += 1
+        return deleted
+    }
+
+    func readIdentityDocument(for card: CardSlot, documentNumber: String, birthDate: String, expiryDate: String) async throws {
+        try Task.checkCancellation()
+        guard let binding = DocumentCard(card), canReadIdentityDocument(for: card) else { throw CancellationError() }
+        identityResult = nil
+        documentCard = binding
+        let service = service
+        let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try service.readIdentityDocument(reader: binding.reader, expectedCertificateDER: binding.certificateDER,
+                                                     documentNumber: documentNumber, birthDate: birthDate, expiryDate: expiryDate)
+        }
+        identityRead = worker
+        readingCount += 1
+        defer {
+            identityRead = nil
+            readingCount -= 1
+            if identityResult == nil { documentCard = nil }
+        }
+        let result = await withTaskCancellationHandler {
+            await worker.result
+        } onCancel: { worker.cancel() }
+        try Task.checkCancellation()
+        guard !worker.isCancelled, documentCard == binding, documentPreview(for: binding) == .visible else { throw CancellationError() }
+        identityResult = (try result.get(), false)
+        if let cert = card.certificate { rememberCard(cert) }
+    }
+
+    func clearIdentityDocument() {
+        // Keep other card actions gated until the current transport has actually closed.
+        identityUnlock?.cancel()
+        identityRead?.cancel()
+        documentCard = nil
+        identityResult = nil
+    }
+
+    private func observeIdentitySession() {
+        identitySession.onExpire = { [weak self] der in self?.expireIdentityPreview(der) }
+        identitySession.onLocalCopyExpire = { [weak self] account in
+            if self?.localSettingsCopy != nil, self?.registeredResult?.id == account { self?.clearRegisteredPreview() }
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        identitySessionEvents = Publishers.MergeMany([
+            workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
+            workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
+            workspace.publisher(for: NSWorkspace.willSleepNotification),
+            DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
+        ]).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.lockIdentityDetails()
+        }
     }
     #endif
     /// The card that signs is with a paired phone. Everything that shows or names a card asks this, not only Sign:
@@ -265,7 +1041,9 @@ final class AppModel {
     }
     var canChangeSigningMethod: Bool {
         #if os(iOS)
-        if browserNFC.busy || computerSignRequest != nil { return false }
+        if readingCardDetails || browserNFC.busy || computerSignRequest != nil || computerSigner.sharingPreview { return false }
+        #elseif os(macOS)
+        if readingIdentityDocument || phoneSigner.pairing != nil { return false }
         #endif
         return !signing && !obtainingPIN && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil
     }
@@ -396,9 +1174,10 @@ final class AppModel {
     @ObservationIgnored private let demoVault = MemoryPinVault()
     var vault: any PinStoring { demoMode ? demoVault : liveVault }
     @ObservationIgnored private let monitor: any ReaderMonitoring
-    @ObservationIgnored private let transportFactory: (String?) throws -> CardTransport
+    @ObservationIgnored private let transportFactory: ((String?) throws -> CardTransport)?
     @ObservationIgnored private let selectedReader = SelectedReader()
     @ObservationIgnored private var server: MoldSignServer?
+    @ObservationIgnored private var lastRemoval: [String: ContinuousClock.Instant] = [:]
     @ObservationIgnored private let bridgeRequests = CancellableRequestScope()
     @ObservationIgnored private var bridgeRecovery: Task<Void, Never>?
     private(set) var readers: [String] = []
@@ -420,7 +1199,12 @@ final class AppModel {
     @ObservationIgnored private let liveReaders: () -> [String]
 
     var canChangeDemoMode: Bool {
-        !signing && !obtainingPIN && !verifying && readingCount == 0 &&
+        #if os(iOS)
+        if browserNFC.busy || computerSigner.sharingPreview { return false }
+        #else
+        if phoneSigner.preview.busy || phoneSigner.pairing != nil { return false }
+        #endif
+        return !signing && !obtainingPIN && !verifying && readingCount == 0 &&
         pinRequest == nil && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil && !fixtureMode
     }
     private var vaultRevision = 0
@@ -429,6 +1213,9 @@ final class AppModel {
     var light: StatusLight {
         #if os(macOS)
         if usesPhone { return phoneLight.light }
+        if readingIdentityDocument { return .busy }
+        #elseif os(iOS)
+        if readingCardDetails { return .busy }
         #endif
         if signing || pinRequest != nil || consentRequest != nil || bridgeStampRequest != nil { return .busy }
         if cards.contains(where: { $0.certificate != nil }) { return .ready }
@@ -472,7 +1259,7 @@ final class AppModel {
         return cards.contains { $0.problem == nil }
     }
 
-    /// Only isolated Debug screenshot fixtures may hide the UI notice; real demo mode stays labelled.
+    /// Only isolated Debug fixtures can present staged results in the live screen layout.
     var isScreenshotCapture: Bool {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
@@ -489,10 +1276,8 @@ final class AppModel {
     }
 
     var demoNotices: DemoNotices { DemoNotices(demoMode: demoMode, screenshotCapture: isScreenshotCapture) }
-    var showsDemoNotice: Bool { demoNotices.banner }
 
     var trayLabel: String {
-        if showsDemoNotice { return "eSemnBun · \(L10n.text(.demo_banner))" }
         #if os(macOS)
         if usesPhone {
             if cardConnected, let holder = phoneSigner.certificate?.holder { return L10n.text(.phone_tray_card_value, holder) }
@@ -511,7 +1296,6 @@ final class AppModel {
 
     /// Text twin of `light` (tooltip, VoiceOver).
     var lightLabel: String {
-        if showsDemoNotice { return L10n.text(.demo_banner) }
         #if os(macOS)
         if usesPhone { return phoneLight.label }
         #endif
@@ -530,13 +1314,15 @@ final class AppModel {
 
     init(service: SigningService = .shared, monitor: any ReaderMonitoring = ReaderMonitor(),
          vault: any PinStoring = PinVault(),
+         documentVault: (any PinStoring)? = nil,
+         previewVault: (any PinStoring)? = nil,
          certificateReader: (any CertificateReading)? = nil,
          documentSigner: (any DocumentSigning)? = nil,
          documentVerifier: (any DocumentVerifying)? = nil,
          activityStore: (any ActivityStoring)? = nil,
          demoServices: (any DemoServiceProviding)? = nil,
          fileProtection: (any FileProtectionProcessing)? = nil,
-         transportFactory: @escaping (String?) throws -> CardTransport = AppModel.defaultTransport) {
+         transportFactory: ((String?) throws -> CardTransport)? = nil) {
         self.fileProtection = fileProtection ?? FileProtectionService(outputDirectory:
             FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Protected", isDirectory: true), signingService: service)
@@ -570,7 +1356,19 @@ final class AppModel {
         liveReaders = service.readersWithCards
         #endif
         self.liveActivityStore = activityStore ?? PreferencesActivityStore(defaults: AppPreferencesStore.defaults)
+        #if os(macOS) && DEBUG
+        if offlineQA {
+            accessVault = MemoryPinVault()
+            self.previewVault = MemoryPinVault()
+        }
+        self.liveVault = offlineQA ? MemoryPinVault() : vault
+        #else
         self.liveVault = vault
+        #endif
+        #if os(macOS)
+        if let documentVault { accessVault = documentVault }
+        if let previewVault { self.previewVault = previewVault }
+        #endif
         #if DEBUG
         self.transportFactory = offlineQA ? { _ in throw CardError.noCard } : transportFactory
         #else
@@ -593,12 +1391,22 @@ final class AppModel {
                                        onDocumentsChanged: demo ? {} : { DocumentDiscovery.refresh() })
         restoreSavedCards()
         #if os(iOS)
-        signingMethod = nfcAvailable ? .nfc : .reader
-        nfcCertificate = knownSigningCertificates.count == 1 ? knownSigningCertificates.first : nil
+        restoreSigningMethod()
         #else
         signingSource = AppPreferencesStore.defaults.string(forKey: "signingSource").flatMap(SigningSource.init) ?? .reader
         #endif
         pruneMissingFiles()
+    }
+
+    /// The read-only report about the device in the selected reader, or nil when there is none
+    /// (spec/diagnostics.md §2). No PIN and no authentication.
+    func deviceReport() async -> String? {
+        let service = service
+        let reader = selectedReaderName
+        let line = AppDiagnostics.appLine
+        return await Task.detached {
+            (try? service.probeDevice(reader: reader)).map { line + "\n" + $0 }
+        }.value
     }
 
     nonisolated static func defaultTransport(_ reader: String?) throws -> CardTransport {
@@ -613,18 +1421,42 @@ final class AppModel {
         guard !started else { return }
         started = true
         MSLog.sink = nil   // SEC-04: no SM traces or session keys in app logs
+        AppDiagnostics.startIfWanted()
         let selected = selectedReader
-        let connect = transportFactory
         let gate = hardwareGate
-        service.transportFactory = { reader in
-            guard gate.begin() else { throw CardError.noCard }
-            do { return GatedCardTransport(base: try connect(reader ?? selected.name), gate: gate) }
-            catch { gate.end(); throw error }
+        func gated(_ connect: @escaping (String?) throws -> CardTransport) -> (String?) throws -> CardTransport {
+            { reader in
+                guard gate.begin() else { throw CardError.noCard }
+                do { return GatedCardTransport(base: try connect(reader ?? selected.name), gate: gate) }
+                catch { gate.end(); throw error }
+            }
         }
+        service.transportFactory = gated(transportFactory ?? AppModel.defaultTransport)
+        #if os(macOS) && !APP_STORE
+        // The contact reader can refuse the travel application on a shared connection even
+        // inside a transaction. Reserve it across both resets, certificate binding and chip read.
+        // An injected transport (including offline QA) must still handle both operations.
+        service.identityTransportFactory = gated(transportFactory ?? { [monitor] reader in
+            guard let reader, let live = monitor as? ReaderMonitor else { throw CardError.noReader }
+            return try IdentityReaderTransport(reader: reader, monitor: live)
+        })
+        #elseif os(iOS)
+        // Reset the dongle's chip state at both boundaries of the details-only session.
+        service.identityTransportFactory = gated(transportFactory ?? { reader in
+            guard let reader else { throw CardError.noReader }
+            return try TKSmartCardTransport.connect(slotName: reader, sensitive: true)
+        })
+        #endif
         #if os(macOS)
+        observeIdentitySession()
         phoneSigner.setWanted(usesPhone)
         #else
         computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
+        computerSigner.registeredCertificates = { [weak self] in self?.knownSigningCertificates.map(\.der) ?? [] }
+        computerSigner.canSharePreview = { [weak self] in
+            guard let self else { return false }
+            return !self.identityOffline && self.canReadCardDetails && !self.batchRunner.isRunning && !self.stampDecision.isPending
+        }
         computerSigner.sign = { [weak self] request, computer, progress in
             guard let self else { throw PhoneSignerFailure(.busy) }
             return try await self.signForComputer(request, computer: computer, progress: progress)
@@ -653,6 +1485,22 @@ final class AppModel {
             signItems = (try? demoFiles.inputs().map(SignItem.init)) ?? []
             return
         }
+        #if os(iOS) && DEBUG && targetEnvironment(simulator)
+        if let mode = identitySample, ["home-no-reader", "home-empty-reader", "home-empty-slot"].contains(mode) {
+            self.readers = mode == "home-no-reader" ? [] : ["Test reader"]
+            // The empty-slot layout starts directly on the reader without a saved identity.
+            signingMethod = mode == "home-empty-slot" ? .reader : .nfc
+            recomputeStatus()
+            return
+        }
+        if let mode = identitySample, ["home-reader", "home-reader-other", "home-reader-saved"].contains(mode) {
+            let certificates = mode == "home-reader-saved" ? [MobileIdentitySample.readerCertificate()] : nil
+            cards = demoServices.cards(count: 1, certificates: certificates)
+            self.readers = cards.map(\.reader)
+            selectedReaderName = self.readers.first
+            return
+        }
+        #endif
         startLiveMonitoring()
     }
 
@@ -675,16 +1523,26 @@ final class AppModel {
         monitor.onChange = nil
         stopBridge()
         authorization.resetTrust()
+        #if os(macOS)
+        lockIdentityDetails()
+        demoIdentity = MacDemoIdentity()
+        #endif
         demoMode = enabled
+        #if os(macOS)
+        MacMCPService.shared.refresh()
+        #endif
         #if os(macOS) && APP_STORE
         ReaderActivationService.publishDemoMode(enabled)
         #endif
         AppPreferencesStore.defaults.set(enabled, forKey: "demoModeEnabled")
         cards = []; readers = []; selectedReaderName = nil
-        knownCertificates = []
+        knownCertificates = [:]
         #if os(iOS)
-        browserNFC.certificate = nil
-        nfcCertificate = nil; hasChosenNFCCard = false; signingMethod = nfcAvailable ? .nfc : .reader
+        browserNFC.error = nil
+        nfcChoice = .automatic
+        defaultNFCAccount = nil
+        explicitReader = nil
+        restoreSigningMethod()
         setComputerSigningActive(!enabled)
         #else
         phoneSigner.setWanted(usesPhone)
@@ -709,6 +1567,12 @@ final class AppModel {
 
     private var pendingReaderSnapshot: ReaderMonitor.Snapshot?
     private func apply(_ snapshot: ReaderMonitor.Snapshot) {
+        #if os(macOS)
+        // Signing freezes the card selector, but must not extend the life of a removed card's portrait.
+        if let documentCard, !snapshot.available || !snapshot.slots.contains(where: {
+            $0.name == documentCard.reader && $0.state == .card && $0.generation == documentCard.generation
+        }) { clearIdentityDocument() }
+        #endif
         if signing { pendingReaderSnapshot = snapshot; return }
         guard !demoMode else { return }
         guard snapshot.available else { status = .unavailable; return }
@@ -736,6 +1600,12 @@ final class AppModel {
         // user's preference through that transient absence; selectedCard supplies a safe fallback.
         selectedReaderName = ReaderSelectionPolicy.preferredReader(previous: selectedReaderName,
                                                                     available: next.map(\.reader))
+        #if os(iOS)
+        if let explicitReader, !next.contains(where: {
+            $0.reader == explicitReader.name && $0.generation == explicitReader.generation
+        }) { self.explicitReader = nil }
+        preferMatchingReader()
+        #endif
         selectedReader.name = selectedCard?.reader
         recomputeStatus()
         for card in toRead { Task { await readCertificate(of: card) } }
@@ -750,7 +1620,7 @@ final class AppModel {
 
     /// PIN-less certificate read so the UI can greet the holder (MAC-02). Ignored if the card changed meanwhile.
     private func readCertificate(of card: CardSlot) async {
-        guard !demoMode else { return }
+        guard !demoMode, cards.contains(where: { $0.reader == card.reader && $0.generation == card.generation }) else { return }
         readingCount += 1
         defer { readingCount -= 1 }
         let reader = card.reader
@@ -762,7 +1632,20 @@ final class AppModel {
         case .success(let summary):
             cards[index].certificate = summary; cards[index].problemText = nil
             // Rediscovery keeps the physical reader usable without restoring a forgotten NFC identity.
-            if vault.hasPIN(certID: summary.sha1Hex) { rememberCard(summary) }
+            if hasLegacyItem(summary.sha1Hex) { rememberCard(summary) }
+            #if os(iOS)
+            if !identityOffline, knownCertificates[summary.sha1Hex] == nil,
+               MobileIdentityVault.hasRegistration(for: summary.der, in: MobileIdentityVault().cardIndex()) {
+                rememberCard(summary)
+                mobileCopiesChanged()
+            }
+            if explicitReader?.name == reader, explicitReader?.generation == card.generation,
+               signingMethod == .reader, status != .unavailable {
+                setDefaultSigningCard(summary)
+            } else {
+                preferMatchingReader()
+            }
+            #endif
         case .failure(let error): cards[index].problemText = Self.describe(error).messageText
         }
         recomputeStatus()
@@ -791,14 +1674,28 @@ final class AppModel {
     private func loadDemoCards(_ count: Int) {
         demoMode = true
         cards = demoServices.cards(count: count, certificates: simulatorBridgeCertificates)
+        #if os(macOS)
+        demoIdentity = MacDemoIdentity(cards: cards)
+        for cert in cards.compactMap(\.certificate) where demoIdentity.documents[cert.sha1Hex] != nil {
+            rememberCard(cert)
+        }
+        #elseif os(iOS)
+        // Seed only fictional identities. Empty-wallet tests and bridge fixtures opt out.
+        if simulatorBridgeCertificates == nil,
+           ProcessInfo.processInfo.environment["MSIGN_DEMO_SHARED_PINS"] != "0" {
+            for cert in cards.compactMap(\.certificate) { rememberCard(cert) }
+        }
+        #endif
         readers = cards.map(\.reader)
         #if DEBUG
         if let files = ProcessInfo.processInfo.environment["MSIGN_DEMO_FILES"] {
             if ["fixture", "fixture-single"].contains(files), isScreenshotCapture {
                 let inputs = (try? demoFiles.inputs()) ?? []
                 addFiles(files == "fixture-single" ? Array(inputs.prefix(1)) : inputs)
-            } else {
-                addFiles(files.split(separator: ":").map { URL(filePath: String($0)) })
+            } else if isScreenshotCapture {
+                // Only the isolated guide harness supplies prebuilt, named PDF fixtures.
+                // User-selected, dropped or shared files always go through addFiles.
+                signItems = files.split(separator: ":").map { SignItem(url: URL(filePath: String($0))) }
             }
         }
         let selected = ProcessInfo.processInfo.environment["MSIGN_DEMO_SELECTED"].flatMap(Int.init) ?? 0
@@ -821,6 +1718,16 @@ final class AppModel {
             }
             vaultRevision += 1
         }
+        #if os(iOS)
+        if isScreenshotCapture {
+            let env = ProcessInfo.processInfo.environment
+            // Preserve an explicit fixture choice when switching from NFC to the reader.
+            if env["MSIGN_DEMO_SELECTED"] != nil, let certificate { setDefaultSigningCard(certificate) }
+            if let method = env["MSIGN_CAPTURE_METHOD"].flatMap(SigningMethod.init(rawValue:)) {
+                selectSigningMethod(method)
+            }
+        }
+        #endif
         applyDemoScenario(ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] ?? "ready")
         if simulatorBridgeCertificates != nil {
             bridgeState = .stopped
@@ -891,6 +1798,9 @@ final class AppModel {
 
     /// "Recitește cardul": forget what we know about the inserted cards and read them again.
     func rereadCards() {
+        #if os(macOS)
+        clearIdentityDocument()
+        #endif
         guard !demoMode, !signing else { return }
         for index in cards.indices {
             cards[index].certificate = nil
@@ -901,6 +1811,14 @@ final class AppModel {
     }
 
     func selectCard(_ reader: String) {
+        #if os(iOS)
+        guard canChangeSigningMethod, status != .unavailable,
+              let slot = cards.first(where: { $0.reader == reader }) else { return }
+        if signingMethod == .reader {
+            explicitReader = (reader, slot.generation)
+            if slot.problemText == nil, let card = slot.certificate { setDefaultSigningCard(card) }
+        }
+        #endif
         guard selectedReaderName != reader else { return }
         selectedReaderName = reader
     }
@@ -925,7 +1843,20 @@ final class AppModel {
 
     // MARK: - Signing
 
+    func addDemoInputs() {
+        guard demoMode else { return }
+        do { addFiles(try demoFiles.inputs()) }
+        catch { lastError = Self.describe(error) }
+    }
+
+    func rejectDemoInput() {
+        guard demoMode else { return }
+        lastError = PresentedError(messageText: .localized(.demo_fixture_only),
+                                   recoveryText: .localized(.demo_settings_description))
+    }
+
     func addFiles(_ urls: [URL]) {
+        guard !demoMode || demoFiles.acceptsInputs(urls) else { rejectDemoInput(); return }
         signItems += DocumentImportPolicy.newFiles(urls, excluding: signItems.map(\.url)).map(SignItem.init)
     }
 
@@ -964,17 +1895,9 @@ final class AppModel {
             lastError = Self.describe(error)
             return
         }
-        defer {
-            #if os(iOS)
-            if context.contactless {
-                nfcCertificate = context.resolvedCertificate
-                if let certificate = context.resolvedCertificate { rememberCard(certificate) }
-            }
-            #endif
-        }
         currentStep = nil
         status = .busy(reader: context.reader, holder: context.certificate?.holder ?? L10n.text(.nfc_card_title))
-        var didAttemptPINStorage = false
+        var didRecordCard = false
         _ = await batchRunner.run(
             items: items, context: context,
             authorize: { context, batch -> (pin: String, remember: Bool)? in
@@ -1002,13 +1925,20 @@ final class AppModel {
                 self.remove(item)
                 self.log(ActivityItem(title: output.lastPathComponent,
                                       subtitle: L10n.text(.ui_signed_value, item.format.label), ok: true, fileURL: output, signedOutput: true))
-                if entry.remember && !didAttemptPINStorage, let certificate = context.resolvedCertificate {
-                    didAttemptPINStorage = true
-                    do {
-                        try self.vault.save(entry.pin, certID: certificate.sha1Hex)
-                        self.vaultRevision += 1
-                        self.rememberCard(certificate)
-                    } catch { /* Signing succeeded; a PIN that could not be saved is requested next time. */ }
+                if !context.remote, !didRecordCard, let certificate = context.resolvedCertificate {
+                    didRecordCard = true
+                    // NFC binds a certificate before signing can fail or be cancelled.
+                    // Only share a successfully registered choice with Browser.
+                    guard self.rememberCard(certificate) else { return }
+                    #if os(iOS)
+                    if context.contactless { self.nfcChoice = .selected(certificate) }
+                    #endif
+                    if entry.remember {
+                        do {
+                            try self.vault.save(entry.pin, certID: certificate.sha1Hex)
+                            self.vaultRevision += 1
+                        } catch { /* Signing succeeded; a PIN that could not be saved is requested next time. */ }
+                    }
                 }
             },
             didFail: { item, error in
@@ -1035,85 +1965,117 @@ final class AppModel {
                 return error is CocoaError || error is TrustServices.NetworkError
             }
         )
+        // An NFC batch keeps one sheet for all its documents: release it however the batch ended.
+        await context.signer.endBatch()
     }
 
-    #if os(macOS) && !APP_STORE
+    #if os(macOS)
     enum AgentSigningError: Error {
         case busy, noCard, cancelled
-        /// The phone's card answered: one of the broker's codes (`PhoneSignerAgentFailure`).
-        case phone(String)
     }
 
     /// A separate foreground approval is mandatory even when a PIN is saved. The exact
     /// bytes and certificate are frozen before approval; no request can reuse this decision.
     func signAgentPDF(_ pdf: Data, name: String,
-                      approve: (SigningService.CertificateSummary) async -> Bool,
-                      stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
-        guard !demoMode, !signing, !batchRunner.isRunning, !obtainingPIN,
+                      approve: (SigningService.CertificateSummary) async -> MacAgentDecision,
+                      stillAuthorized: () -> Bool, trackPIN: ((() -> Void)?) -> Void,
+                      willSign: () -> Void) async throws -> Data {
+        var result: Data?
+        try await signAgentDocuments([(name, pdf)], approve: approve, stillAuthorized: stillAuthorized,
+                                     trackPIN: trackPIN, willSign: willSign) { _, data in result = data }
+        guard let result else { throw AgentSigningError.cancelled }
+        return result
+    }
+
+    /// Keep the approved bytes, signing route and certificate fixed until every output has
+    /// been handed off. A failed signature, revoked grant or failed write ends the batch.
+    func signAgentDocuments(_ documents: [(name: String, pdf: Data)],
+                            approve: (SigningService.CertificateSummary) async -> MacAgentDecision,
+                            stillAuthorized: () -> Bool, trackPIN: ((() -> Void)?) -> Void,
+                            willSign: () -> Void,
+                            signed: @MainActor (Int, Data) async throws -> Void) async throws {
+        guard (1...10).contains(documents.count) else { throw AgentSigningError.cancelled }
+        guard !demoMode, !signing, !readingIdentityDocument, !batchRunner.isRunning, !obtainingPIN,
               consentRequest == nil, bridgeStampRequest == nil else { throw AgentSigningError.busy }
-        if usesPhone {
-            return try await signAgentPDFWithPhone(pdf, name: name, approve: approve,
-                                                   stillAuthorized: stillAuthorized, willSign: willSign)
-        }
-        guard let card = selectedCard, let cert = card.certificate, status.canSign else {
+        let remote = usesPhone
+        let card = remote ? nil : selectedCard
+        guard let cert = remote ? phoneSigner.certificate : card?.certificate, remote || status.canSign else {
             throw AgentSigningError.noCard
         }
         signing = true
-        signingCards = cards
-        status = .busy(reader: card.reader, holder: cert.holder)
+        if let card {
+            signingCards = cards
+            status = .busy(reader: card.reader, holder: cert.holder)
+        }
         defer {
             signing = false
             signingCards = nil
             currentStep = nil
+            if remote { phoneSigner.report(nil) }
             if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
             recomputeStatus()
         }
-        guard stillAuthorized(), await approve(cert), stillAuthorized() else { throw AgentSigningError.cancelled }
-        guard let entry = await obtainPIN(certID: cert.sha1Hex, holder: cert.holder,
-                                         allowRemember: false, documentNames: [name]),
+        guard stillAuthorized(), let stamps = await approve(cert).stamps(for: documents.count),
               stillAuthorized() else { throw AgentSigningError.cancelled }
+        let names = documents.map { $0.name }
+        guard let card else {
+            // Never fall back to a local card if the phone disappeared during review.
+            guard let session = phoneSigner.liveSession else { throw AgentSigningError.noCard }
+            guard phoneSigner.certificate?.der == cert.der else { throw CardError.cardChanged }
+            let batch = PhoneSignerBatch(documents: names)
+            for (index, document) in documents.enumerated() {
+                guard stillAuthorized() else { throw AgentSigningError.cancelled }
+                let output = try await signAgentPDFWithPhone(document.pdf, stamp: stamps[index],
+                                                              certificate: cert.der, session: session, batch: batch,
+                                                              first: index == 0, stillAuthorized: stillAuthorized,
+                                                              willSign: willSign)
+                try await signed(index, output)
+            }
+            return
+        }
+
+        // Cancellation belongs to this acquisition only. It dismisses either the
+        // manual decision or Keychain authentication, never another caller's PIN.
+        let acquisition = Task {
+            await self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder,
+                                 allowRemember: false, documentNames: names)
+        }
+        trackPIN { acquisition.cancel() }
+        let entry = await acquisition.value
+        trackPIN(nil)
+        guard let entry, stillAuthorized() else { throw AgentSigningError.cancelled }
         let service = service
         let digest = cert.der.sha256().hexString
-        willSign()
-        do {
-            return try await Task.detached {
-                try service.signPDF(pdf, pin: entry.pin, reader: card.reader,
-                                    expectedCertificateSHA1: cert.sha1Hex,
-                                    expectedCertificateSHA256: digest)
-            }.value
-        } catch {
-            handleCardError(error, certID: cert.sha1Hex)
-            throw error
+        for (index, document) in documents.enumerated() {
+            guard stillAuthorized() else { throw AgentSigningError.cancelled }
+            if index == 0 { willSign() }
+            let output: Data
+            do {
+                output = try await Task.detached {
+                    try service.signPDF(document.pdf, pin: entry.pin, reader: card.reader,
+                                        expectedCertificateSHA1: cert.sha1Hex, appearance: stamps[index],
+                                        expectedCertificateSHA256: digest)
+                }.value
+            } catch {
+                handleCardError(error, certID: cert.sha1Hex)
+                throw error
+            }
+            if index == 0 { rememberCard(cert) }
+            try await signed(index, output)
         }
     }
 
-    /// "Phone" is chosen (PS-13): this Mac shows the document and asks for approval as it does for a reader;
-    /// the phone then asks its owner again and takes the PIN there, so no PIN is asked for, used or deleted
-    /// here. `willSign` is reported once the phone's owner approved. Until then the request is withdrawn from
-    /// the phone as soon as the job stops being authorized; after that its outcome is kept.
-    private func signAgentPDFWithPhone(_ pdf: Data, name: String,
-                                       approve: (SigningService.CertificateSummary) async -> Bool,
-                                       stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
-        // The card the phone announced, or the one it had when it was last here.
-        guard let cert = phoneSigner.certificate else { throw AgentSigningError.noCard }
-        signing = true
-        defer {
-            signing = false
-            currentStep = nil
-            phoneSigner.report(nil)
-            recomputeStatus()
-        }
-        guard stillAuthorized(), await approve(cert), stillAuthorized() else { throw AgentSigningError.cancelled }
-        // The phone may have gone, or announced another card, while the document was reviewed.
-        guard let session = phoneSigner.liveSession else { throw AgentSigningError.noCard }
-        guard phoneSigner.certificate?.der == cert.der else { throw CardError.cardChanged }
+    /// Only the phone collects the PIN. The first digest starts one approval listing
+    /// every filename. Later digests use the same session, batch ID and ordered list.
+    private func signAgentPDFWithPhone(_ pdf: Data, stamp: PDFStampPlacement?, certificate: Data,
+                                       session: PhoneSignerComputerSession, batch: PhoneSignerBatch,
+                                       first: Bool, stillAuthorized: () -> Bool, willSign: () -> Void) async throws -> Data {
         let watch = PhoneAgentRequestWatch()
         let phone = phoneSigner, service = service
-        let batch = PhoneSignerBatch(documents: [name])
         let operation = Task.detached { () throws -> Data in
             defer { watch.finish() }
-            return try service.signPDF(pdf, certificateDER: cert.der) { digestInfo in
-                let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
+            return try service.signPDF(pdf, certificateDER: certificate, appearance: stamp) { digestInfo in
+                let signature = try session.signature(for: digestInfo, certificateDER: certificate, batch: batch) { stage in
                     watch.reached(stage)
                     Task { @MainActor in phone.report(stage) }
                 }
@@ -1121,21 +2083,18 @@ final class AppModel {
                 return signature
             }
         }
-        var started = false
-        while !watch.isFinished {
-            if !started, watch.isApproved { started = true; willSign() }
-            if !started, !stillAuthorized() { session.cancelPending() }
-            try? await Task.sleep(for: .milliseconds(200))
+        if first {
+            while !watch.isFinished && !watch.isApproved {
+                if !stillAuthorized() { session.cancelPending() }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            if watch.isApproved { willSign() }
         }
-        if !started, watch.isApproved { willSign() }
         do {
             return try await operation.value
         } catch {
-            switch PhoneSignerAgentFailure(error) {
-            case .cancelled?: throw AgentSigningError.cancelled
-            case .code(let code)?: throw AgentSigningError.phone(code)
-            case nil: throw error
-            }
+            if case .cancelled? = PhoneSignerAgentFailure(error) { throw AgentSigningError.cancelled }
+            throw error
         }
     }
     #endif
@@ -1204,7 +2163,8 @@ final class AppModel {
             guard nfcAvailable else { throw NFCSigningError.unavailable }
             let identity = NFCSigningIdentity(expectedCertificate: nfcCertificate?.der)
             return BatchContext(reader: "Core NFC", certificate: nfcCertificate,
-                                signer: NFCDocumentSigner(hardwareGate: hardwareGate, identity: identity),
+                                signer: NFCDocumentSigner(hardwareGate: hardwareGate, identity: identity,
+                                                          batch: NFCBatch(documents: documentNames.count)),
                                 contactless: true, scannedCertificate: {
                 identity.certificateDER.map { SigningService.CertificateSummary(der: $0) }
             })
@@ -1228,8 +2188,21 @@ final class AppModel {
 
     private func obtainPIN(certID: String?, holder: String, allowRemember: Bool,
                            documentNames: [String] = []) async -> (pin: String, remember: Bool)? {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return nil }
+        #else
+        guard !computerSigner.sharingPreview else { return nil }
+        #endif
         if lastPINCertificateID != certID { lastAttemptsLeft = nil }
         lastPINCertificateID = certID
+        #if os(macOS)
+        // A failed deletion must never offer a PIN rejected by the card on a later signing request.
+        if !demoMode, let certID, AppPreferencesStore.defaults.bool(forKey: "pendingPINDeletion." + certID) {
+            return await pinCoordinator.obtain(certID: nil, holder: holder, allowRemember: false,
+                                              documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
+                                              present: { [weak self] in self?.presentAuthUI?() })
+        }
+        #endif
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
                                     documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
                                     present: { [weak self] in self?.presentAuthUI?() })
@@ -1239,20 +2212,74 @@ final class AppModel {
     func cancelPIN() { pinCoordinator.cancelPIN() }
 
     /// Remove all references to this identity while preserving the physical reader's current card.
-    func forgetCard(certID: String) {
-        guard canChangeSigningMethod else { return }
-        forgetPIN(certID: certID)
-        knownCertificates.removeAll { $0.sha1Hex == certID }
-        #if os(iOS)
-        if nfcCertificate?.sha1Hex == certID { useAnotherNFCCard() }
-        if browserNFC.certificate?.sha1Hex == certID { browserNFC.certificate = nil }
+    @discardableResult func forgetCard(certID: String) -> Bool {
+        guard canChangeSigningMethod else { return false }
+        #if os(macOS)
+        if certID == certificate?.sha1Hex, identityResult?.fromSavedPreview != true { clearIdentityDocument() }
+        guard demoMode || forgetIdentityPreview(certID: certID) else {
+            return false
+        }
+        guard demoMode || phoneSigner.forgetCard(certID: certID) else { return false }
+        #else
+        if !demoMode && !identityOffline {
+            let copies = MobileIdentityVault()
+            guard let index = try? copies.checkedCardIndex() else { return false }
+            let certificates = knownSigningCertificates.map(\.der) + cards.compactMap { $0.certificate?.der }
+            let records = CardRecord.aggregate(certificates: certificates, pins: [], access: [], previews: [],
+                                               documents: index)
+            defer { mobileCopiesChanged() }
+            if let record = records.first(where: { $0.id == certID }) {
+                for account in record.documentAccounts {
+                    guard copies.delete(account: account) else { return false }
+                }
+                if MobileIdentityVault.validAccount(certID) { return true }
+            } else if MobileIdentityVault.validAccount(certID) { return false }
+        }
         #endif
+        guard forgetPIN(certID: certID) else { return false }
+        if !demoMode, !savedCardIdentities.remove(account: certID) { return false }
+        if lastPINCertificateID == certID { lastPINCertificateID = nil; lastAttemptsLeft = nil }
+        lastRemoval[certID] = .now
+        #if os(iOS)
+        let wasSelected = nfcCertificate?.sha1Hex == certID
+        let wasDefault = defaultNFCAccount == certID
+        #endif
+        knownCertificates.removeValue(forKey: certID)
+        #if os(macOS)
+        if demoMode { demoIdentity.remove(certID) }
+        #endif
+        #if os(iOS)
+        if wasDefault || defaultNFCAccount == nil {
+            defaultNFCAccount = nil
+            restoreNFCDefault()
+            preferMatchingReader()
+        }
+        nfcChoice.forgotCard(selected: wasSelected, hasRemainingCards: !knownCertificates.isEmpty, wasDefault: wasDefault)
+        if wasSelected { lastError = nil }
+        #endif
+        return true
     }
 
-    private func forgetPIN(certID: String) {
-        vault.delete(certID: certID)
-        if !demoMode { savedCardIdentities.remove(account: certID) }
+    @discardableResult func deleteSavedPIN(certID: String) -> Bool {
+        canChangeSigningMethod && forgetPIN(certID: certID)
+    }
+
+    @discardableResult private func forgetPIN(certID: String) -> Bool {
+        server?.forgetCard(certificateSHA1: certID)
+        #if os(iOS)
+        if computerBatch?.key.hasSuffix("|" + certID) == true { computerBatch = nil }
+        #endif
+        let deleted = vault.delete(certID: certID)
         vaultRevision += 1
+        #if os(macOS)
+        if !demoMode {
+            let key = "pendingPINDeletion." + certID
+            if deleted { AppPreferencesStore.defaults.removeObject(forKey: key) }
+            else { AppPreferencesStore.defaults.set(true, forKey: key) }
+        }
+        guard deleted else { return false }
+        #endif
+        return deleted
     }
 
     var hasStoredPIN: Bool {
@@ -1266,9 +2293,17 @@ final class AppModel {
 
     var savedPINAccounts: [String] {
         _ = vaultRevision
-        return Set(vault.savedAccounts() + knownSigningCertificates.filter {
-            vault.hasPIN(certID: $0.sha1Hex)
-        }.map(\.sha1Hex)).sorted()
+        return savedAccounts(in: vault)
+    }
+
+    /// A protected item can predate its index or disallow an unscoped list.
+    /// Probe only missing, known accounts and never request their values.
+    private func savedAccounts(in store: any PinStoring) -> [String] {
+        var ids = Set(store.savedAccounts())
+        for id in knownCertificates.keys where !ids.contains(id) && store.hasPIN(certID: id) {
+            ids.insert(id)
+        }
+        return ids.sorted()
     }
 
     // MARK: - Verify
@@ -1276,7 +2311,21 @@ final class AppModel {
     var verificationGeneration: UUID { verification.generation }
     func clearVerification() { verification.clear() }
 
+    var verificationSampleName: String { demoFiles.samplePDF.lastPathComponent }
+
+    /// A simulated check does not open, name, or record the caller's document.
+    func verifySample() {
+        guard demoMode else { return }
+        verification.clear()
+        let sample = demoFiles.samplePDF
+        verification.file = sample
+        verification.reports = []
+        verification.documents = [(sample, [])]
+        log(ActivityItem(title: verificationSampleName, subtitle: L10n.text(.demo_verify_success), ok: true))
+    }
+
     func verifyFiles(_ urls: [URL]) async {
+        if demoMode { verifySample(); return }
         await verification.verify(urls, using: documentVerifier) { [weak self] url, reports in
             let verdict = Verdict(reports)
             self?.log(ActivityItem(title: url.lastPathComponent, subtitle: L10n.text(.ui_verified),
@@ -1314,21 +2363,29 @@ final class AppModel {
                 return [message.message, message.recovery].filter { !$0.isEmpty }.joined(separator: " ")
             }) ?? L10n.text(.operation_failed_safe)
         }
-        server.readerCertificatesEnabled = { [weak self] in
-            (try? NFCBrowserResult<Bool>.wait { self.map { !$0.browserNFC.enabled || !$0.nfcAvailable } ?? false }) ?? false
+        server.readerCertificatesEnabled = { [weak self, weak server] in
+            (try? NFCBrowserResult<Bool>.wait {
+                guard let self, let server, self.server === server, !self.demoMode else { return false }
+                return self.signingMethod == .reader
+            }) ?? false
         }
-        server.contactlessCertificates = { [weak self] in
+        server.contactlessCertificates = { [weak self, weak server] in
             (try? NFCBrowserResult<[SigningService.CertificateSummary]>.wait {
-                guard let self, !self.demoMode, self.nfcAvailable, self.browserNFC.enabled,
-                      self.browserNFC.visible, let certificate = self.browserNFC.certificate else { return [] }
+                guard let self, let server, self.server === server,
+                      let certificate = self.browserNFCCertificate else { return [] }
                 return [certificate]
             }) ?? []
         }
         server.openContactlessCard = { [weak self, weak server] expected in
             try NFCBrowserResult<CardTransport>.wait {
-                guard let self, let server, self.server === server, !self.demoMode,
-                      self.browserNFC.visible, !self.signing else { throw CancellationError() }
-                return try await self.browserNFC.open(expected: expected)
+                guard let self, let server, self.server === server, self.canChangeSigningMethod,
+                      self.browserNFCCertificate?.der == expected else { throw CancellationError() }
+                let transport = try await self.browserNFC.open()
+                guard self.server === server, self.browserNFCCertificate?.der == expected else {
+                    transport.finish(error: CancellationError())
+                    throw CancellationError()
+                }
+                return transport
             }
         }
         #endif
@@ -1366,14 +2423,24 @@ final class AppModel {
             done.wait()
             return box.value
         }
-        server.onSignResult = { [weak self] request, error in
+        server.onLocalCardSigned = { [weak self, weak server] der in
+            let signedAt = ContinuousClock.now
             Task { @MainActor in
-                guard let self, !self.demoMode else { return }
+                guard let self, let server, self.server === server, !self.demoMode,
+                      Self.validCardCertificate(der) else { return }
+                let card = SigningService.CertificateSummary(der: der)
+                if let removed = self.lastRemoval[card.sha1Hex], removed >= signedAt { return }
+                self.rememberCard(card)
+            }
+        }
+        server.onSignResult = { [weak self, weak server] request, error in
+            Task { @MainActor in
+                guard let self, let server, self.server === server, !self.demoMode else { return }
                 self.log(Self.bridgeActivity(request, error))   // MAC-10: outcome, not just "request received"
                 // A stored PIN the card rejected during a browser request must go, like in the UI flow (MAC-05).
                 // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
                 guard let error, !request.remoteCard,
-                      let certID = request.certificateSHA1 ?? self.certificate?.sha1Hex else { return }
+                      let certID = request.certificateSHA1 else { return }
                 switch error {
                 case CardError.wrongPIN, CardError.pinBlocked: self.handleCardError(error, certID: certID)
                 default: break
@@ -1456,6 +2523,11 @@ final class AppModel {
 
     /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
     private func previewBridgePDF(_ request: BridgeRequest, data: Data) async -> PDFStampDecision {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return .cancel }
+        #else
+        guard !computerSigner.sharingPreview else { return .cancel }
+        #endif
         guard browserStampsEnabled else { return .proceed(nil) }
         guard !demoMode, !signing, !stampDecision.isPending, pinRequest == nil, consentRequest == nil else { return .cancel }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1465,8 +2537,13 @@ final class AppModel {
             let url = folder.appendingPathComponent("document.pdf")
             try data.write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            #if os(iOS)
+            let holder = request.certificateHolder ?? signingCertificate?.holder ?? ""
+            #else
+            let holder = request.certificateHolder ?? certificate?.holder ?? ""
+            #endif
             return await stampDecision.request(fallback: .cancel, present: {
-                bridgeStampRequest = BridgeStampRequest(url: url, holder: request.certificateHolder ?? certificate?.holder ?? "", origin: request.origin)
+                bridgeStampRequest = BridgeStampRequest(url: url, holder: holder, origin: request.origin)
                 presentAuthUI?()
             }, dismiss: { [weak self] in self?.bridgeStampRequest = nil })
         } catch { return .cancel }
@@ -1478,15 +2555,42 @@ final class AppModel {
         stampDecision.resolve(decision)
     }
 
+    #if os(iOS)
+    private var browserNFCCertificate: SigningService.CertificateSummary? {
+        guard !demoMode, signingMethod == .nfc, nfcAvailable, browserNFC.visible,
+              let card = nfcCertificate, knownCertificates[card.sha1Hex]?.der == card.der else { return nil }
+        return card
+    }
+    #endif
+
     private func authorize(_ request: BridgeRequest) async -> BridgeDecision {
+        #if os(macOS)
+        guard !readingIdentityDocument else { return .deny }
+        #else
+        guard canChangeSigningMethod else { return .deny }
+        #endif
         guard !demoMode, !signing, !obtainingPIN, consentRequest == nil else { return .deny }
         #if os(iOS)
-        let nfcTarget = browserNFC.enabled && browserNFC.visible ? browserNFC.certificate : nil
+        // The bridge freezes the transport before approval. A stale page must
+        // never borrow a PIN for another card or silently fall back to USB.
+        let target: SigningService.CertificateSummary
+        if signingMethod == .nfc {
+            guard request.requiresNativePIN, let selected = browserNFCCertificate,
+                  request.certificateSHA1 == selected.sha1Hex else { return .deny }
+            target = selected
+        } else {
+            guard !request.requiresNativePIN, status != .unavailable else { return .deny }
+            let slot: CardSlot?
+            if let id = request.certificateSHA1 {
+                slot = cards.first { $0.certificate?.sha1Hex == id }
+            } else { slot = selectedCard }
+            guard let slot, slot.problemText == nil, let selected = slot.certificate else { return .deny }
+            target = selected
+        }
         #else
-        let nfcTarget: SigningService.CertificateSummary? = nil
-        #endif
-        let target = ((request.certificateSHA1 == nil || request.certificateSHA1 == nfcTarget?.sha1Hex) ? nfcTarget : nil) ?? request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
+        let target = request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
             ?? (request.certificateSHA1 == nil ? certificate : nil)
+        #endif
         return await authorization.authorize(request, target: target, vault: vault,
             present: { [weak self] in self?.presentAuthUI?() },
             obtainPIN: { [weak self] certID, holder in
@@ -1539,6 +2643,7 @@ final class AppModel {
     // MARK: - Errors (docs/09 §3.3)
 
     static func describe(_ error: Error) -> PresentedError {
+        DiagnosticLog.shared.record("ui.error", error: error)
         switch error {
         case CardError.wrongPIN(let remaining):
             return PresentedError(messageText: .localized(.ui_incorrect_pin), recoveryText: .count(.ui_attempts_left_count, remaining))
@@ -1554,10 +2659,16 @@ final class AppModel {
             return PresentedError(messageText: .localized(.ui_the_card_is_in_an_invalid_state), recoveryText: .localized(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6988), CardError.macVerificationFailed:
             return PresentedError(messageText: .localized(.ui_the_secure_session_was_interrupted), recoveryText: .localized(.ui_try_again))
+        case CardError.signFailed(PDFSigningFailure.encrypted):
+            return PresentedError(messageText: .localized(.error_pdf_encrypted), recoveryText: .localized(.error_pdf_encrypted_recovery))
+        case CardError.signFailed(PDFSigningFailure.damaged):
+            return PresentedError(messageText: .localized(.error_pdf_damaged), recoveryText: .localized(.error_pdf_damaged_recovery))
+        case CardError.signFailed(PDFSigningFailure.emblem):
+            return PresentedError(messageText: .localized(.error_stamp_picture), recoveryText: .localized(.error_stamp_picture_recovery))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return PresentedError(messageText: .localized(.ui_the_timestamp_service_is_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
         case CardError.signFailed:
-            return PresentedError(messageText: .verbatim("This document could not be signed. It may be damaged or use an unsupported format."), recoveryText: .verbatim(""))
+            return PresentedError(messageText: .localized(.error_sign_failed), recoveryText: .localized(.ui_try_again))
         case is TrustServices.NetworkError:
             return PresentedError(messageText: .localized(.ui_pki_services_are_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
         case let failure as PhoneSignerFailure:

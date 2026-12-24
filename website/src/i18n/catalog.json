@@ -1,6 +1,10 @@
 {
+  "device_ios": {"en":"iPhone", "ro":"iPhone", "ru":"iPhone"},
+  "device_ipad": {"en":"iPad", "ro":"iPad", "ru":"iPad"},
+  "device_android": {"en":"Android phone", "ro":"Telefon Android", "ru":"Телефон Android"},
+  "device_android-tablet": {"en":"Android tablet", "ro":"Tabletă Android", "ru":"Планшет Android"},
   "recommendedDevices": {"en":"Recommended devices & adapters","ro":"Dispozitive și adaptoare recomandate","ru":"Рекомендуемые устройства и адаптеры"},
-  "downloadRequirementsBrief": {"en":"For signing: electronic ID, signing PIN and a compatible USB card reader.","ro":"Pentru semnare: carte de identitate electronică, PIN de semnare și cititor USB compatibil.","ru":"Для подписи: электронное удостоверение личности, PIN подписи и совместимый USB-считыватель."},
+  "downloadRequirementsBrief": {"en": "To sign, use your electronic ID, signing PIN and a USB reader or a compatible NFC phone. The CLI requires a reader.", "ro": "Pentru semnare ai nevoie de cartea de identitate electronică, PIN și un cititor USB sau un telefon compatibil cu NFC. Pentru CLI ai nevoie de cititor.", "ru": "Для подписи нужны электронное удостоверение, PIN и USB-считыватель или совместимый телефон с NFC. Для CLI нужен считыватель."},
   "downloadsTitle": {"en":"Get eSemnBun", "ro":"Descarcă eSemnBun", "ru":"Скачать eSemnBun"},
   "downloadsDescription": {"en":"Choose your device. Download the installer or open its store listing, then follow the setup guide.", "ro":"Alege dispozitivul. Descarcă fișierul de instalare sau deschide pagina din magazin, apoi urmează ghidul de configurare.", "ru":"Выберите устройство. Скачайте установщик или откройте страницу в магазине, затем следуйте инструкции по настройке."},
   "downloadOptions": {"en":"Show download options", "ro":"Arată opțiunile de descărcare", "ru":"Показать варианты загрузки"},
@@ -19,13 +23,13 @@
   "downloadHint_linux": {"en":"Desktop app & CLI", "ro":"Aplicație desktop și CLI", "ru":"Приложение для компьютера и CLI"},
   "downloadBody_macos": {"en":"macOS 15 or later. Choose the Mac App Store edition or a signed, notarized DMG for Intel and Apple silicon. Both detect compatible USB readers and cards and support in-app and external browsers.", "ro":"macOS 15 sau mai nou. Alege ediția Mac App Store sau DMG-ul semnat și notarizat pentru Intel și Apple silicon. Ambele detectează cititoare USB și carduri compatibile și permit browserul integrat sau extern.", "ru":"macOS 15 и новее. Выберите версию Mac App Store или подписанный и нотариально заверенный DMG для Intel и Apple silicon. Обе версии обнаруживают совместимые USB-считыватели и карты и поддерживают встроенный и внешний браузер."},
   "downloadBody_windows": {"en":"Windows 10 (1809) or later. Use the x64 MSI for a direct installation, or open the Microsoft Store listing.", "ro":"Windows 10 (1809) sau mai nou. Folosește instalatorul MSI x64 pentru instalare directă sau deschide pagina din Microsoft Store.", "ru":"Windows 10 (1809) и новее. Используйте MSI для x64 для прямой установки или откройте страницу в Microsoft Store."},
-  "downloadBody_ios": {"en":"iOS 17 or later. Sign and share documents on your iPhone or iPad with a compatible reader and adapter.", "ro":"iOS 17 sau mai nou. Semnează și distribuie documente de pe iPhone sau iPad cu un cititor și un adaptor compatibil.", "ru":"iOS 17 и новее. Подписывайте и отправляйте документы с iPhone или iPad через совместимый считыватель и адаптер."},
-  "downloadBody_android": {"en":"Android 8 or later, with USB host/OTG support. The APK supports ARM and x86 devices, including tablets.", "ro":"Android 8 sau mai nou, cu suport USB host/OTG. APK-ul acceptă dispozitive ARM și x86, inclusiv tablete.", "ru":"Android 8 и новее с поддержкой USB host/OTG. APK поддерживает устройства ARM и x86, включая планшеты."},
-  "downloadBody_linux": {"en":"Choose the desktop app for a graphical signing workspace, or the separate command-line app for terminal workflows and automation.", "ro":"Alege aplicația desktop pentru semnare într-o interfață grafică sau aplicația separată pentru linia de comandă, pentru terminal și automatizare.", "ru":"Выберите приложение с графическим интерфейсом или отдельное приложение командной строки для терминала и автоматизации."},
+  "downloadBody_ios": {"en": "iOS 17 or later. Use NFC on a compatible iPhone, or connect a USB reader to your iPhone or iPad.", "ro": "iOS 17 sau mai nou. Folosește NFC pe un iPhone compatibil sau conectează un cititor USB la iPhone ori iPad.", "ru": "iOS 17 и новее. Используйте NFC на совместимом iPhone или подключите USB-считыватель к iPhone или iPad."},
+  "downloadBody_android": {"en": "Android 8 or later. Use NFC on a compatible phone or connect a USB reader via USB host/OTG. The APK supports ARM and x86.", "ro": "Android 8 sau mai nou. Folosește NFC pe un telefon compatibil sau conectează un cititor USB prin USB host/OTG. APK-ul acceptă ARM și x86.", "ru": "Android 8 и новее. Используйте NFC на совместимом телефоне или подключите считыватель через USB host/OTG. APK поддерживает ARM и x86."},
+  "downloadBody_linux": {"en":"Use a USB reader or a paired phone in the GNOME app. Signing in the terminal requires a card reader.", "ro":"În aplicația GNOME poți folosi un cititor USB sau un telefon asociat. Pentru semnarea în terminal ai nevoie de un cititor de carduri.", "ru":"В приложении GNOME можно использовать USB-считыватель или сопряжённый телефон. Для подписи в терминале нужен считыватель карт."},
   "linuxEdition_desktop": {"en":"Desktop app", "ro":"Aplicație desktop", "ru":"Приложение для компьютера"},
   "linuxEdition_cli": {"en":"Command-line app (CLI)", "ro":"Aplicație pentru linia de comandă (CLI)", "ru":"Командная строка (CLI)"},
   "linuxEditionBody_desktop": {"en":"The GNOME app: select your card, drop documents, sign and verify. Install the DEB on Ubuntu or Debian, the RPM on Fedora, or use the Flatpak bundle.", "ro":"Aplicația GNOME: selectează cardul, adaugă documente, semnează și verifică. Instalează DEB pe Ubuntu sau Debian, RPM pe Fedora ori folosește pachetul Flatpak.", "ru":"Приложение GNOME: выбор карты, добавление документов, подпись и проверка. Установите DEB на Ubuntu или Debian, RPM на Fedora либо используйте Flatpak."},
-  "linuxEditionBody_cli": {"en":"The esemnbun terminal tool for signing, verification and the local browser service. Install an esemnbun-cli package or extract the TAR.GZ archive. These downloads do not include the desktop interface.", "ro":"Instrumentul de terminal esemnbun pentru semnare, verificare și serviciul local pentru browser. Instalează un pachet esemnbun-cli sau extrage arhiva TAR.GZ. Aceste descărcări nu includ interfața desktop.", "ru":"Утилита esemnbun для подписи, проверки и локального сервиса браузера. Установите пакет esemnbun-cli или распакуйте архив TAR.GZ. Эти загрузки не содержат графический интерфейс."},
+  "linuxEditionBody_cli": {"en": "Install esemnbun-cli or extract the TAR.GZ archive. Sign with a card reader and verify documents in the terminal. For MCP, use the desktop app.", "ro": "Instalează esemnbun-cli sau extrage arhiva TAR.GZ. Semnează cu un cititor și verifică documente în terminal. Pentru MCP, folosește aplicația desktop.", "ru": "Установите esemnbun-cli или распакуйте TAR.GZ. Подписывайте документы через считыватель и проверяйте подписи в терминале. Для MCP используйте настольное приложение."},
   "downloadFormat": {"en":"Download {format}", "ro":"Descarcă {format}", "ru":"Скачать {format}"},
   "viewStore": {"en":"View on {store}", "ro":"Vezi în {store}", "ru":"Открыть в {store}"},
   "storeAvailability": {"en":"Store availability depends on review, testing access and region.", "ro":"Disponibilitatea în magazin depinde de aprobare, accesul la testare și regiune.", "ru":"Доступность в магазине зависит от проверки, доступа к тестированию и региона."},
@@ -65,16 +69,8 @@
     "ro": "O alternativă gratuită, cu codul sursă deschis, la MoldSign pentru cartea de identitate electronică din Moldova.",
     "ru": "Бесплатная альтернатива MoldSign с открытым кодом для электронной ID-карты Молдовы."
   },
-  "intro2": {
-    "en": "A notarized macOS app, without security workarounds.",
-    "ro": "O aplicație macOS notarizată, fără ocolirea măsurilor de securitate.",
-    "ru": "Нотаризованное приложение macOS без обхода защиты."
-  },
-  "intro3": {
-    "en": "And a way to sign when your phone is all you have.",
-    "ro": "Și posibilitatea de a semna când ai la îndemână doar telefonul.",
-    "ru": "И возможность подписать документ, когда под рукой только телефон."
-  },
+  "intro2": {"en": "Sign PDFs, check signatures and use government services.", "ro": "Semnează PDF-uri, verifică semnături și accesează servicii publice.", "ru": "Подписывайте PDF, проверяйте подписи и пользуйтесь госуслугами."},
+  "intro3": {"en": "Use a card reader or tap your card on a compatible phone.", "ro": "Folosește un cititor sau apropie cardul de un telefon compatibil.", "ru": "Используйте считыватель или приложите карту к совместимому телефону."},
   "download": {
     "en": "Download eSemnBun",
     "ro": "Descarcă eSemnBun",
@@ -130,46 +126,14 @@
     "ro": "Cum funcționează",
     "ru": "Как это работает"
   },
-  "why": {
-    "en": "WHY THIS EXISTS",
-    "ro": "DE CE EXISTĂ",
-    "ru": "ЗАЧЕМ ЭТО НУЖНО"
-  },
-  "whyTitle": {
-    "en": "Signing shouldn’t need a workaround.",
-    "ro": "Semnarea nu ar trebui să necesite improvizații.",
-    "ru": "Для подписи не должны требоваться обходные решения."
-  },
-  "feature1": {
-    "en": "A normal macOS installation",
-    "ro": "Instalare obișnuită pe macOS",
-    "ru": "Обычная установка на macOS"
-  },
-  "feature1Body": {
-    "en": "Download the signed, notarized DMG and move the app to Applications. No commands to bypass Gatekeeper or disable security checks.",
-    "ro": "Descarcă DMG-ul semnat și notarizat, apoi mută aplicația în Applications. Fără comenzi pentru ocolirea Gatekeeper sau dezactivarea securității.",
-    "ru": "Загрузите подписанный и нотаризованный DMG и перенесите приложение в Applications. Не нужны команды для обхода Gatekeeper или отключения защиты."
-  },
-  "feature2": {
-    "en": "A signature away from your desk",
-    "ro": "Semnează și departe de birou",
-    "ru": "Подпись вдали от рабочего места"
-  },
-  "feature2Body": {
-    "en": "In eSemnBun 0.2.12 and later, sign over NFC on a compatible iPhone or Android device. You can also connect a compatible USB card reader.",
-    "ro": "În eSemnBun 0.2.12 sau mai nou, semnează prin NFC pe un iPhone sau dispozitiv Android compatibil. Poți conecta și un cititor de carduri USB compatibil.",
-    "ru": "В eSemnBun 0.2.12 и новее подписывайте документы по NFC на совместимом iPhone или Android-устройстве. Можно также подключить совместимый USB-считыватель."
-  },
-  "feature3": {
-    "en": "A small, native tool",
-    "ro": "Un instrument simplu și nativ",
-    "ru": "Простой нативный инструмент"
-  },
-  "feature3Body": {
-    "en": "Choose your card, add files and sign. Verify a document or use supported government websites. The source is available under the MIT license.",
-    "ro": "Alege cardul, adaugă fișierele și semnează. Verifică documente sau folosește serviciile publice compatibile. Codul este disponibil sub licența MIT.",
-    "ru": "Выберите карту, добавьте файлы и подпишите. Проверяйте документы и пользуйтесь поддерживаемыми государственными сайтами. Код доступен по лицензии MIT."
-  },
+  "why": {"en": "YOUR SIGNING WORKSPACE", "ro": "SPAȚIUL TĂU DE SEMNARE", "ru": "ВАШИ ДОКУМЕНТЫ"},
+  "whyTitle": {"en": "One card, several ways to sign", "ro": "Un card, mai multe moduri de semnare", "ru": "Одна карта, несколько способов подписи"},
+  "feature1": {"en": "Choose a default card", "ro": "Alege cardul implicit", "ru": "Выберите карту по умолчанию"},
+  "feature1Body": {"en": "Manage several cards in Settings. Saving a PIN is optional. Removing a card leaves your signed documents in place.", "ro": "Gestionează mai multe carduri în Setări. Salvarea PIN-ului este opțională. Când elimini un card, documentele semnate rămân pe dispozitiv.", "ru": "Управляйте несколькими картами в настройках. Сохранять PIN необязательно. Удаление карты не затрагивает подписанные документы."},
+  "feature2": {"en": "View your ID photo", "ro": "Vezi fotografia de pe card", "ru": "Посмотрите фото с карты"},
+  "feature2Body": {"en": "Scan the back of your card to read the photo and details from its chip without a signing PIN. This step is optional and separate from signing.", "ro": "Scanează spatele cardului ca să citești fotografia și datele de pe cip fără PIN-ul de semnare. Acest pas este opțional și separat de semnare.", "ru": "Отсканируйте оборотную сторону карты, чтобы прочитать фото и данные с чипа без PIN для подписи. Для подписания этот шаг не нужен."},
+  "feature3": {"en": "Customize a PDF stamp", "ro": "Personalizează ștampila PDF", "ru": "Настройте штамп PDF"},
+  "feature3Body": {"en": "Add your own image, choose pages and preview the placement. The stamp keeps its proportions across portrait and landscape pages.", "ro": "Adaugă o imagine proprie, alege paginile și verifică poziția în previzualizare. Ștampila își păstrează proporțiile pe pagini verticale și orizontale.", "ru": "Добавьте своё изображение, выберите страницы и проверьте расположение. Штамп сохраняет пропорции на книжных и альбомных страницах."},
   "trustLabel": {
     "en": "THE SAME CARD. THE SAME SIGNING KEY.",
     "ro": "ACELAȘI CARD. ACEEAȘI CHEIE DE SEMNARE.",
@@ -231,9 +195,9 @@
     "ru": "Выберите документ."
   },
   "stage2": {
-    "en": "The app, on your device.",
-    "ro": "Aplicația, pe dispozitivul tău.",
-    "ru": "Приложение на вашем устройстве."
+    "en": "Choose how to sign.",
+    "ro": "Alege metoda de semnare.",
+    "ru": "Выберите способ подписи."
   },
   "stage3": {
     "en": "Connect the reader and card.",
@@ -246,14 +210,14 @@
     "ru": "Подтвердите. Подпишите. Сохраните."
   },
   "stageBody1": {
-    "en": "Add your document. Card details stay hidden until a card is connected.",
-    "ro": "Adaugă documentul. Datele cardului apar doar după conectarea lui.",
-    "ru": "Добавьте документ. Данные карты появятся только после её подключения."
+    "en": "Choose one file or several. For a PDF, you can preview a visible stamp.",
+    "ro": "Alege unul sau mai multe fișiere. Pentru un PDF poți previzualiza ștampila.",
+    "ru": "Выберите один или несколько файлов. Для PDF можно заранее посмотреть расположение штампа."
   },
   "stageBody2": {
-    "en": "A native app with a straightforward setup.",
-    "ro": "O aplicație nativă, cu o configurare simplă.",
-    "ru": "Нативное приложение с простой настройкой."
+    "en": "Use a card reader or pair your phone with the desktop app.",
+    "ro": "Folosește un cititor de carduri sau asociază telefonul cu aplicația desktop.",
+    "ru": "Используйте считыватель или свяжите телефон с приложением на компьютере."
   },
   "stageBody3": {
     "en": "The reader connects through USB, with an adapter when needed.",
@@ -345,11 +309,7 @@
     "ro": "Disponibilitatea în App Store depinde de aprobare. Google Play poate necesita acces la testare.",
     "ru": "Доступность в App Store зависит от проверки. Для Google Play может потребоваться доступ к тестированию."
   },
-  "whyBody": {
-    "en": "Sign on iPhone or Android using NFC or a compatible USB card reader. On iPad, connect a compatible USB reader.",
-    "ro": "Semnează pe iPhone sau Android prin NFC sau cu un cititor de carduri USB compatibil. Pe iPad, conectează un cititor USB compatibil.",
-    "ru": "Подписывайте документы на iPhone или Android по NFC либо через совместимый USB-считыватель. На iPad подключите совместимый USB-считыватель."
-  },
+  "whyBody": {"en": "Sign on a compatible phone with NFC, use a USB reader or pair your phone with the desktop app.", "ro": "Semnează prin NFC pe un telefon compatibil, folosește un cititor USB sau asociază telefonul cu aplicația desktop.", "ru": "Подпишите документ по NFC на совместимом телефоне, подключите USB-считыватель или свяжите телефон с приложением на компьютере."},
   "debugPreview": {
     "en": "Preview platform",
     "ro": "Platformă previzualizată",
@@ -431,9 +391,9 @@
     "ru": "Альтернатива MoldSign для Windows"
   },
   "windowsSearchBody": {
-    "en": "Install the desktop app, connect your USB reader and sign or verify documents. Separate CLI tools support local MCP agents.",
-    "ro": "Instalează aplicația desktop, conectează cititorul USB și semnează sau verifică documente. Instrumentele CLI separate acceptă agenți MCP locali.",
-    "ru": "Установите настольное приложение, подключите USB-считыватель и подписывайте или проверяйте документы. Отдельный CLI поддерживает локальных MCP-агентов."
+    "en": "Sign and verify documents in the Windows app. Connect local agents in the app’s MCP settings. The separate CLI uses a card reader.",
+    "ro": "Semnează și verifică documente în aplicația Windows. Conectează agenți locali din setările MCP ale aplicației. Instrumentul CLI separat folosește un cititor de carduri.",
+    "ru": "Подписывайте и проверяйте документы в приложении для Windows. Подключайте локальных агентов в настройках MCP приложения. Для отдельного CLI нужен считыватель карт."
   },
   "macosSearchTitle": {
     "en": "MoldSign alternative for Mac",
@@ -441,33 +401,30 @@
     "ru": "Альтернатива MoldSign для Mac"
   },
   "macosSearchBody": {
-    "en": "Choose the standalone DMG or Mac App Store edition. Follow the matching browser setup and install CLI/MCP tools separately.",
-    "ro": "Alege ediția DMG sau Mac App Store. Urmează configurarea browserului pentru ediția ta și instalează separat instrumentele CLI/MCP.",
-    "ru": "Выберите DMG или версию Mac App Store. Настройте браузер для своей версии и установите инструменты CLI/MCP отдельно."
+    "en": "Choose the DMG or Mac App Store edition. Set up browser signing and local MCP clients in the app. The card reader CLI is available separately.",
+    "ro": "Alege versiunea DMG sau Mac App Store. Configurează semnarea în browser și clienții MCP locali în aplicație. Instrumentul CLI pentru cititoare de carduri este disponibil separat.",
+    "ru": "Выберите DMG или версию из Mac App Store. Настройте подпись в браузере и локальных клиентов MCP в приложении. CLI для считывателя карт доступен отдельно."
   },
   "linuxSearchTitle": {
     "en": "MoldSign alternative for Linux",
     "ro": "Alternativă MoldSign pentru Linux",
     "ru": "Альтернатива MoldSign для Linux"
   },
-  "linuxSearchBody": {
-    "en": "Use the native GNOME app or terminal tools. Set up PC/SC and the CCID driver for your reader, with separate desktop and CLI packages.",
-    "ro": "Folosește aplicația nativă GNOME sau terminalul. Configurează PC/SC și driverul CCID pentru cititor; pachetele desktop și CLI sunt separate.",
-    "ru": "Используйте нативное приложение GNOME или терминал. Настройте PC/SC и драйвер CCID; пакеты настольного приложения и CLI различаются."
-  },
-  "mcpSearchTitle": {
-    "en": "MoldSign MCP: connect a local AI agent",
-    "ro": "MoldSign MCP: conectează un agent AI local",
-    "ru": "MoldSign MCP: подключите локального ИИ-агента"
-  },
-  "mcpSearchBody": {
-    "en": "Give an agent access to a selected folder to verify PDF or XML signatures. Signing requires separately configured approval or an explicitly enabled unattended setup. The website is not a remote signing server.",
-    "ro": "Oferă agentului acces la un dosar ales pentru verificarea semnăturilor PDF sau XML. Semnarea necesită aprobare configurată separat sau un mod nesupravegheat activat explicit. Site-ul nu este un server de semnare la distanță.",
-    "ru": "Предоставьте агенту доступ к выбранной папке для проверки подписей PDF или XML. Подпись требует отдельной настройки подтверждения или явно включённого режима без присутствия. Сайт не является удалённым сервером подписи."
-  },
-  "mcpSearchLink": {
-    "en": "MCP setup, tools and agent-readable documentation",
-    "ro": "Configurare MCP, instrumente și documentație pentru agenți",
-    "ru": "Настройка MCP, инструменты и документация для агентов"
-  }
+  "linuxSearchBody": {"en": "Use a card reader or a paired phone in the GNOME app. Connect MCP clients in Preferences. The separate CLI signs with a card reader.", "ro": "Folosește un cititor de carduri sau un telefon asociat în aplicația GNOME. Conectează clienții MCP din Preferințe. În CLI semnezi cu un cititor.", "ru": "В приложении GNOME используйте считыватель или сопряжённый телефон. Подключите клиентов MCP в настройках. Отдельная утилита CLI подписывает через считыватель."},
+  "mcpSearchTitle": {"en": "Connect a local AI agent with MCP", "ro": "Conectează un agent AI local prin MCP", "ru": "Подключите локального ИИ-агента через MCP"},
+  "mcpSearchBody": {"en": "Choose a PDF folder in the desktop app. Your agent can check signatures and suggest where to place a stamp. Review the PDF, adjust the stamp and approve or decline each signing request in eSemnBun.", "ro": "Alege un dosar cu PDF-uri în aplicația desktop. Agentul poate verifica semnături și propune poziția ștampilei. Verifică documentul, ajustează ștampila și aprobă sau refuză fiecare cerere în eSemnBun.", "ru": "Выберите папку с PDF в настольном приложении. Агент может проверить подписи и предложить расположение штампа. Просмотрите документ, поправьте штамп и подтвердите или отклоните каждый запрос в eSemnBun."},
+  "mcpSearchLink": {"en": "Explore MCP tools", "ro": "Vezi instrumentele MCP", "ru": "Инструменты MCP"},
+  "agentTitle": {"en": "Find your client settings", "ro": "Găsește setările clientului", "ru": "Где хранятся настройки клиента"},
+  "agentDesktop": {"en": "Desktop app", "ro": "Aplicație desktop", "ru": "Настольное приложение"},
+  "agentClient": {"en": "MCP client", "ro": "Client MCP", "ru": "Клиент MCP"},
+  "agentOther": {"en": "Other (Streamable HTTP)", "ro": "Altă aplicație (Streamable HTTP)", "ru": "Другое (Streamable HTTP)"},
+  "agentOpen": {"en": "Open eSemnBun and go to", "ro": "Deschide eSemnBun și mergi la", "ru": "Откройте eSemnBun и перейдите в"},
+  "agentPath_macos": {"en": "Settings → General → Local automation → Manage MCP…", "ro": "Setări → General → Automatizare locală → Gestionează MCP…", "ru": "Настройки → Основные → Локальная автоматизация → Управление MCP…"},
+  "agentPath_windows": {"en": "Settings → Local automation", "ro": "Setări → Automatizare locală", "ru": "Настройки → Локальная автоматизация"},
+  "agentPath_linux": {"en": "Preferences → General → Local automation → Local MCP server", "ro": "Preferințe → General → Automatizare locală → Server MCP local", "ru": "Параметры → Общие → Локальная автоматизация → Локальный сервер MCP"},
+  "agentManual": {"en": "In the client, set the Authorization header to the complete value from eSemnBun.", "ro": "În client, copiază în antetul Authorization valoarea completă din eSemnBun.", "ru": "В клиенте укажите в заголовке Authorization полное значение из eSemnBun."},
+  "agentLocal": {"en": "Local address", "ro": "Adresă locală", "ru": "Локальный адрес"},
+  "featureGuide": {"en": "Find your device guide", "ro": "Găsește ghidul dispozitivului tău", "ru": "Выберите руководство для устройства"},
+  "mcpSetup": {"en": "Set up your client", "ro": "Configurează clientul", "ru": "Настройка клиента"},
+  "agentLocation": {"en": "Typical settings file", "ro": "Fișierul de configurare uzual", "ru": "Обычный путь к файлу настроек"}
 }

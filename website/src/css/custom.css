@@ -339,3 +339,23 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 .mobile-store-badges .download-store-badge img[src*="/app-store-"]{width:91%}
 
 .download-group-label{font-size:14px;color:var(--site-muted);margin:16px 0 4px}
+
+.landing .device-links, .landing .agent-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem 1.5rem;
+  margin-top: 1.5rem;
+}
+.landing .device-links a, .landing .agent-links a {
+  padding: .625rem .25rem;
+  font-weight: 600;
+}
+.landing .agent-links a:first-child {
+  background: #3159df;
+  color: white;
+  border-radius: .625rem;
+  padding: .75rem 1.125rem;
+}
+.landing .agent-links a:first-child:hover {background: #2447bd;}

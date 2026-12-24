@@ -95,12 +95,35 @@ final class ReaderInsertionMonitorTests: XCTestCase {
         XCTAssertFalse(monitor.shouldDeliver(for: ["reader": true], demoMode: true, at: start + 6))
     }
 
-    func testDeliveryUsesTheEditionsRoute() {
-        XCTAssertEqual(ReaderInsertionMonitor(storeEdition: true).delivery(appRunning: false),
-                       ReaderInsertionDelivery(route: .readerURL, activates: true))
-        XCTAssertEqual(ReaderInsertionMonitor(storeEdition: false).delivery(appRunning: false),
-                       ReaderInsertionDelivery(route: .launchApplication, activates: true))
-        XCTAssertEqual(ReaderInsertionMonitor(storeEdition: false).delivery(appRunning: true),
-                       ReaderInsertionDelivery(route: .readerURL, activates: false))
+    private let own = "/Applications/eSemnBun.app"
+    private let other = "/Volumes/Example/eSemnBun.app"
+
+    func testAnotherRunningCopySuppressesColdLaunchInBothEditions() {
+        for store in [false, true] {
+            let monitor = ReaderInsertionMonitor(storeEdition: store)
+            XCTAssertNil(monitor.delivery(bundlePath: own, runningPaths: [other], mockSnapshot: false))
+            XCTAssertEqual(monitor.delivery(bundlePath: own, runningPaths: [], mockSnapshot: false),
+                           ReaderInsertionDelivery(route: store ? .readerURL : .launchApplication, activates: true))
+        }
+    }
+
+    func testRunningContainingAppStillReceivesTheURLWithoutActivation() {
+        for store in [false, true] {
+            let monitor = ReaderInsertionMonitor(storeEdition: store)
+            for paths in [[own], [other, own], [own, other]] {
+                XCTAssertEqual(monitor.delivery(bundlePath: own, runningPaths: paths, mockSnapshot: false),
+                               ReaderInsertionDelivery(route: .readerURL, activates: false))
+            }
+        }
+    }
+
+    func testMockSnapshotsRemainIsolatedFromOtherCopies() {
+        for store in [false, true] {
+            let monitor = ReaderInsertionMonitor(storeEdition: store)
+            XCTAssertEqual(monitor.delivery(bundlePath: own, runningPaths: [other], mockSnapshot: true),
+                           ReaderInsertionDelivery(route: store ? .readerURL : .launchApplication, activates: true))
+            XCTAssertEqual(monitor.delivery(bundlePath: own, runningPaths: [other, own], mockSnapshot: true),
+                           ReaderInsertionDelivery(route: .readerURL, activates: false))
+        }
     }
 }

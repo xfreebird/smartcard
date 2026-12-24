@@ -38,8 +38,6 @@
             <StackPanel VerticalAlignment="Center" Spacing="2">
                 <TextBlock Style="{StaticResource MsHeadlineTextStyle}" Text="eSemnBun" />
                 <controls:StatusLightPill x:Name="StatusPill" Label="{x:Bind State.LightLabel, Mode=OneWay}" DotBrush="{x:Bind State.LightBrush, Mode=OneWay}" DotVisibility="{x:Bind State.LightDotVisibility, Mode=OneWay}" />
-                <TextBlock Text="{x:Bind State.DemoDisclaimer, Mode=OneWay}" MaxWidth="260" TextWrapping="Wrap"
-                    Style="{StaticResource MsCaptionTextStyle}" Visibility="{x:Bind State.DemoVisibility, Mode=OneWay}" />
             </StackPanel>
             <Button
                 x:Name="RereadButton"
@@ -174,6 +172,7 @@
                 Grid.Column="2"
                 MinWidth="0"
                 AutomationProperties.Name="Conexiune browser"
+                IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}"
                 IsOn="{x:Bind State.BridgeEnabled, Mode=OneWay}"
                 OffContent=""
                 OnContent=""

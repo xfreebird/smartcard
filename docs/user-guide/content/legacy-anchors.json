@@ -1,0 +1,86 @@
+{
+  "ios": {
+    "en": {
+      "connect-the-reader-and-insert-your-card": "setup"
+    },
+    "ro": {
+      "conectează-cititorul-și-introdu-cardul": "setup"
+    },
+    "ru": {
+      "подключите-считыватель-и-вставьте-карту": "setup"
+    }
+  },
+  "android": {
+    "en": {
+      "1-connect-the-reader-and-card": "setup"
+    },
+    "ro": {
+      "1-conectează-cititorul-și-cardul": "setup"
+    },
+    "ru": {
+      "1-подключите-считыватель-и-карту": "setup"
+    }
+  },
+  "android-tablet": {
+    "en": {
+      "1-connect-the-reader-and-card": "setup"
+    },
+    "ro": {
+      "1-conectează-cititorul-și-cardul": "setup"
+    },
+    "ru": {
+      "1-подключите-считыватель-и-карту": "setup"
+    }
+  },
+  "macos-cli": {
+    "en": {
+      "3-sign-pdf-or-create-an-xml-signature": "signing",
+      "5-connect-an-mcp-host-with-explicit-file-access": "mcp",
+      "6-request-signing-with-foreground-mac-approval": "approval",
+      "7-configure-explicit-unattended-signing": "unattended"
+    },
+    "ro": {
+      "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing",
+      "5-conectează-un-client-mcp-cu-acces-explicit": "mcp",
+      "6-cere-semnare-cu-aprobare-pe-mac": "approval",
+      "7-configurează-semnarea-nesupravegheată-explicită": "unattended"
+    },
+    "ru": {
+      "3-подпишите-pdf-или-создайте-xml-подпись": "signing",
+      "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp",
+      "6-запросите-подпись-с-подтверждением-на-mac": "approval",
+      "7-явно-настройте-подпись-без-присутствия": "unattended"
+    }
+  },
+  "linux-cli": {
+    "en": {
+      "3-sign-pdf-or-create-an-xml-signature": "signing",
+      "5-connect-an-mcp-host-with-explicit-file-access": "mcp",
+      "7-configure-explicit-unattended-signing": "unattended"
+    },
+    "ro": {
+      "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing",
+      "5-conectează-un-client-mcp-cu-acces-explicit": "mcp",
+      "7-configurează-semnarea-nesupravegheată-explicită": "unattended"
+    },
+    "ru": {
+      "3-подпишите-pdf-или-создайте-xml-подпись": "signing",
+      "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp",
+      "7-явно-настройте-подпись-без-присутствия": "unattended"
+    }
+  },
+  "windows-cli": {
+    "en": {
+      "4-connect-an-mcp-host-with-explicit-file-access": "mcp",
+      "5-configure-explicit-unattended-signing": "unattended"
+    },
+    "ro": {
+      "4-conectează-un-client-mcp-cu-acces-explicit": "mcp",
+      "5-configurează-semnarea-nesupravegheată-explicită": "unattended"
+    },
+    "ru": {
+      "4-подключите-mcp-с-явным-доступом-к-файлам": "mcp",
+      "5-явно-настройте-подпись-без-присутствия": "unattended"
+    }
+  }
+}

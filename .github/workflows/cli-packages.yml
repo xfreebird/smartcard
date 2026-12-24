@@ -14,6 +14,7 @@ concurrency:
 jobs:
   repositories:
     permissions:
+      actions: read
       contents: write
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
@@ -26,7 +27,19 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN: ${{ github.event.workflow_run.id }}
         run: |
+          # A held build can succeed without publishing. In that case latest still
+          # points to an older release whose packages must remain untouched.
+          if [[ -n "$RELEASE_RUN" ]]; then
+            published=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "GitHub Release") | .conclusion')
+            if [[ "$published" != success ]]; then
+              echo 'ready=false' >> "$GITHUB_OUTPUT"
+              echo 'No GitHub release published by this run. Waiting for publication.'
+              exit 0
+            fi
+          fi
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
           python3 - <<'PY'
           import json,os,re
@@ -71,7 +84,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y esemnbun-cli
           esemnbun --version
-          test -x /usr/bin/esemnbun-mcp
+          test ! -e /usr/bin/esemnbun-mcp
           mkdir -p "$RUNNER_TEMP/rpmdb"
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --initdb
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/packages/signing-key.asc"

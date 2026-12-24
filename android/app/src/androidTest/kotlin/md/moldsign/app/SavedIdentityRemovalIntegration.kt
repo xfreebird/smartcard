@@ -37,7 +37,7 @@ internal class SavedIdentityRemovalIntegration(private val runner: Instrumentati
         val models = mutableListOf<MainViewModel>()
         fun model(): MainViewModel {
             lateinit var vm: MainViewModel
-            runner.runOnMainSync { vm = MainViewModel(app, container = container); models += vm }
+            runner.checkedOnMain { vm = MainViewModel(app, container = container); models += vm }
             return vm
         }
         try {
@@ -45,7 +45,7 @@ internal class SavedIdentityRemovalIntegration(private val runner: Instrumentati
             container.start()
             val vm = model()
             runBlocking { withTimeout(10_000) { container.wallet.first { it.selectedCard?.certificate?.sha1Hex == card.sha1Hex } } }
-            runner.runOnMainSync {
+            runner.checkedOnMain {
                 vm.selectNfcCard(card)
                 container.browserNfc.seed(card)
                 check(vm.knownCards.value.any { it.sha1Hex == card.sha1Hex })

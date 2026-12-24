@@ -1,2 +1,5 @@
-"NFCReaderUsageDescription" = "Citește cartea de identitate și semnează documentele alese folosind NFC.";
-"NSBluetoothAlwaysUsageDescription" = "Conectează acest telefon la computerul tău, ca să semnezi acolo cu cardul de aici.";
+"NFCReaderUsageDescription" = "Citește fotografia și datele de pe cartea de identitate sau semnează documentele alese.";
+"NSCameraUsageDescription" = "Scanează pe acest dispozitiv verso-ul cărții de identitate pentru a completa datele necesare citirii cipului.";
+"NSPhotoLibraryAddUsageDescription" = "eSemnBun adaugă în Poze doar fotografia de pe cartea de identitate. Această permisiune nu oferă acces la celelalte fotografii.";
+"NSFaceIDUsageDescription" = "Deblochează PIN-ul salvat pentru semnare sau fotografia și datele salvate ale cărții de identitate.";
+"NSBluetoothAlwaysUsageDescription" = "Conectează telefonul la computer ca să semnezi cu cardul sau, cu acordul tău, să trimiți fotografia și datele salvate ale cărții de identitate.";

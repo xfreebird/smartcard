@@ -14,7 +14,10 @@ public sealed partial class DocumentFileActions : UserControl
         InitializeComponent();
         OpenLabel.Text = Loc.Get("file_open_document");
         RevealLabel.Text = Loc.Get("File_ShowInFolder");
+        SignaturesLabel.Text = Loc.Get("document_signatures");
         AutomationProperties.SetName(OpenFile, OpenLabel.Text);
+        AutomationProperties.SetName(ShowSignatures, SignaturesLabel.Text);
+        ToolTipService.SetToolTip(ShowSignatures, SignaturesLabel.Text);
         AutomationProperties.SetName(RevealFile, RevealLabel.Text);
         ToolTipService.SetToolTip(OpenFile, OpenLabel.Text);
         ToolTipService.SetToolTip(RevealFile, RevealLabel.Text);
@@ -30,16 +33,30 @@ public sealed partial class DocumentFileActions : UserControl
         set => SetValue(FilePathProperty, value);
     }
 
+    /// <summary>
+    /// The quick way to the document's signatures. Off for a protected copy, whose content is not readable here, and
+    /// where the page shows them already.
+    /// </summary>
+    public bool OffersSignatures
+    {
+        get => _offersSignatures;
+        set { _offersSignatures = value; UpdateActions(); }
+    }
+    private bool _offersSignatures = true;
+
     public bool ShowFolderLabel
     {
         get => RevealLabel.Visibility == Visibility.Visible;
-        set => RevealLabel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        set => SignaturesLabel.Visibility = RevealLabel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateActions()
     {
         var extension = Path.GetExtension(FilePath)?.ToLowerInvariant();
         OpenFile.Visibility = extension is ".pdf" or ".xml" ? Visibility.Visible : Visibility.Collapsed;
+        // A demo output has no signature to show; the screenshot fixtures bring sample reports.
+        ShowSignatures.Visibility = OffersSignatures && OpenFile.Visibility == Visibility.Visible &&
+            (!App.Current.Services.IsDemo || DemoMode.ScreenshotCapture) ? Visibility.Visible : Visibility.Collapsed;
         Visibility = string.IsNullOrEmpty(FilePath) ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -52,6 +69,13 @@ public sealed partial class DocumentFileActions : UserControl
             if (!await Launcher.LaunchFileAsync(file)) ShowUnavailable(OpenFile);
         }
         catch (Exception error) { AppLog.Error(error); ShowUnavailable(OpenFile); }
+    }
+
+    private async void OnSignatures(object sender, RoutedEventArgs e)
+    {
+        if (FilePath is not { } path || !File.Exists(path)) { ShowUnavailable(ShowSignatures); return; }
+        try { await SignatureDetails.ShowAsync(XamlRoot, ActualTheme, path); }
+        catch (Exception error) { AppLog.Error(error); }
     }
 
     private void OnReveal(object sender, RoutedEventArgs e)

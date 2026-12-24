@@ -5,11 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// AppGallery edition (D-20): -PappGallery=true leaves the in-app browser out, so every site opens in the phone's
-// browser. It compiles src/externalBrowser in place of src/embeddedBrowser, does not link androidx.webkit, and
-// builds into its own directory so that it never replaces the standard edition's outputs.
+// Both editions share the browser, authentication flow and application ID. Keep packages
+// separate and include an edition marker so the uploader can reject the wrong artifact.
 val appGallery = providers.gradleProperty("appGallery").orNull == "true"
-val browserEdition = if (appGallery) "ExternalBrowser" else "EmbeddedBrowser"
 if (appGallery) layout.buildDirectory = layout.projectDirectory.dir("build/appgallery")
 
 android {
@@ -38,7 +36,7 @@ android {
             "BUILD_NUMBER must be a positive whole number no greater than 2100000000"
         }
         versionCode = buildNumber?.toInt() ?: 2
-        versionName = "0.2.19"
+        versionName = "0.2.21"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
@@ -60,9 +58,10 @@ android {
     }
 
     sourceSets {
-        getByName("main").kotlin.srcDir("src/${browserEdition.replaceFirstChar(Char::lowercase)}/kotlin")
-        getByName("test").kotlin.srcDir("src/test$browserEdition/kotlin")
-        getByName("androidTest").kotlin.srcDir("src/androidTest$browserEdition/kotlin")
+        getByName("main").assets.srcDir(if (appGallery) "src/appgallery/assets" else "src/standard/assets")
+        getByName("main").kotlin.srcDir("src/embeddedBrowser/kotlin")
+        getByName("test").kotlin.srcDir("src/testEmbeddedBrowser/kotlin")
+        getByName("androidTest").kotlin.srcDir("src/androidTestEmbeddedBrowser/kotlin")
     }
 
     testCoverage { jacocoVersion = libs.versions.jacoco.get() }
@@ -100,7 +99,7 @@ dependencies {
     implementation(project(":transport-usb"))
 
     implementation(libs.androidx.core.ktx)
-    if (!appGallery) implementation(libs.androidx.webkit) // The in-app browser only
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat) // Per-app locales on Android 12 and earlier
     implementation(libs.androidx.fragment) // FragmentActivity host for BiometricPrompt
@@ -111,6 +110,11 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core) // Reads the connection code a computer shows (PS-09)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.text.recognition) // Bundled Latin recognition model, no download at scan time.
+    implementation(libs.jp2k) // Local JPEG 2000 portrait decoding in an isolated WebAssembly runtime.
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -28,11 +28,17 @@ Build-tool versions and app minimum OS versions are different. Check the target'
 cd swift/MoldSignKit
 swift build --product esemnbun
 .build/debug/esemnbun --help
+.build/debug/esemnbun capabilities --json
+python3 ../../scripts/test-cli-json.py .build/debug/esemnbun
 ```
 
-On Linux, install pcsc-lite and OpenSSL development headers first. `MOLDSIGN_PORTABLE` selects the Linux-compatible backend automatically. On Apple, the core uses platform crypto/PCSC through the C shim.
+On Linux, install pcsc-lite, zlib and OpenSSL development headers first. Add the GdkPixbuf runtime for PNG and JPEG stamps. `MOLDSIGN_PORTABLE` selects the Linux-compatible backend automatically. On Apple, the core uses platform crypto/PCSC through the C shim.
 
 Once you deliberately want to inspect attached hardware, `esemnbun readers` enumerates it and `esemnbun cert --out leaf.der` reads a public certificate. Certificate reading performs a card session even though it does not verify the PIN. Keep personal certificate output private. See [testing](testing.md) for the hardware-free path.
+
+### Desktop automation
+
+To test [local MCP](/docs/integrations/mcp-agents/), run the native desktop app outside demo mode and configure a dedicated folder and client in its settings. Start with `verify_pdf` on a synthetic document. The CLI's `capabilities --json` reports `mcpServerAvailable:false` because the listener belongs to the app. The CLI can sign through an attached reader without opening the desktop app.
 
 ## macOS native application
 
@@ -129,7 +135,7 @@ Install Swift separately using the toolchain appropriate for your distribution. 
 
 ```sh
 sudo apt install libpoppler-glib-dev libadwaita-1-dev libsecret-1-dev \
-  libpcsclite-dev libssl-dev pkg-config pcscd libccid
+  libpcsclite-dev libssl-dev zlib1g-dev libgdk-pixbuf-2.0-0 pkg-config pcscd libccid
 ```
 
 Then, from the repository root:

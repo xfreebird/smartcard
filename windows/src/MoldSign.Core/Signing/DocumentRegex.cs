@@ -35,6 +35,9 @@ internal static class DocumentRegex
         if (length > MaximumDocumentBytes) throw Limit();
     }
 
+    /// <summary>For loops over untrusted structure: stops once the time budget of the current scope is spent.</summary>
+    internal static void CheckBudget() => Current.Value?.Check();
+
     internal static Match Match(string input, string pattern, RegexOptions options = RegexOptions.None)
     {
         CheckLength(input.Length);

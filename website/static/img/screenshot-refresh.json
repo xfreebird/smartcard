@@ -1,103 +1,103 @@
 [
   {
     "target": "website/static/img/landing/macos/disconnected-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "light",
     "state": "disconnected",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "e64571da46cac2285a16c01c343183f00b1641cb52463e5f441b40effc432c54",
-    "sourceSha256": "52dbc29aeca06bd6ede84eee96e4174591181e1950f6f9fff81e446b691931df",
-    "sha256": "52dbc29aeca06bd6ede84eee96e4174591181e1950f6f9fff81e446b691931df"
+    "originalSha256": "52dbc29aeca06bd6ede84eee96e4174591181e1950f6f9fff81e446b691931df",
+    "sourceSha256": "4303dfb52653b27cb77416900f4575f207b00727358a3ea7a3ab4172fb99036a",
+    "sha256": "4303dfb52653b27cb77416900f4575f207b00727358a3ea7a3ab4172fb99036a"
   },
   {
     "target": "website/static/img/landing/macos/reader-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "light",
     "state": "reader",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "5e284778c87aba9a4451df636b42869e337a77db0ac80b55878f6fe927946022",
-    "sourceSha256": "5c9af86a59a2be30dca1e3fed5e648377f68a3494eb1ed3d1e3e3db834129d09",
-    "sha256": "5c9af86a59a2be30dca1e3fed5e648377f68a3494eb1ed3d1e3e3db834129d09"
+    "originalSha256": "5c9af86a59a2be30dca1e3fed5e648377f68a3494eb1ed3d1e3e3db834129d09",
+    "sourceSha256": "103f9be79d1c8bef8eadcaacb8152df31c66b2d9bc4d5405efe7061a128cb9bf",
+    "sha256": "103f9be79d1c8bef8eadcaacb8152df31c66b2d9bc4d5405efe7061a128cb9bf"
   },
   {
     "target": "website/static/img/landing/macos/ready-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "light",
     "state": "ready",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "b1eefbfe9462637cfb2794358675a33acc877a84abb7d1abe3285d4a8fb1dedd",
-    "sourceSha256": "8b89892c0508cfaa927a98299e47ce7477a30edeb875f1570e0d7847a70adde8",
-    "sha256": "8b89892c0508cfaa927a98299e47ce7477a30edeb875f1570e0d7847a70adde8"
+    "originalSha256": "8b89892c0508cfaa927a98299e47ce7477a30edeb875f1570e0d7847a70adde8",
+    "sourceSha256": "857fcf72da497ec89dae8fb3774346473d50395243138fb237007ad3213e6919",
+    "sha256": "857fcf72da497ec89dae8fb3774346473d50395243138fb237007ad3213e6919"
   },
   {
     "target": "website/static/img/landing/macos/disconnected-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "dark",
     "state": "disconnected",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "6fdf530fb57ab424a6e4d6cd2b991ec604e7f1fa9159fe849e95adaae3b52966",
-    "sourceSha256": "e2d03eedf0ce1a97d25c9f5f4c8722440a53a7637cf917c4226512846fa4a3e6",
-    "sha256": "e2d03eedf0ce1a97d25c9f5f4c8722440a53a7637cf917c4226512846fa4a3e6"
+    "originalSha256": "e2d03eedf0ce1a97d25c9f5f4c8722440a53a7637cf917c4226512846fa4a3e6",
+    "sourceSha256": "9a357b600739d990b2ee2493716330479341274b39dd08e736d46833c6f2026a",
+    "sha256": "9a357b600739d990b2ee2493716330479341274b39dd08e736d46833c6f2026a"
   },
   {
     "target": "website/static/img/landing/macos/reader-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "dark",
     "state": "reader",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "2823e0d882ed94e592a2dcb4cef9516513b5318fafe9742e6ab8e80f075dcbb7",
-    "sourceSha256": "6cadf579b6a594494af3c6f3a614ee906bf570105bffd64f0f8365621ece1ef1",
-    "sha256": "6cadf579b6a594494af3c6f3a614ee906bf570105bffd64f0f8365621ece1ef1"
+    "originalSha256": "6cadf579b6a594494af3c6f3a614ee906bf570105bffd64f0f8365621ece1ef1",
+    "sourceSha256": "22b9f3e595c6314e60ac57752304d2ae81a9d537920c19e905dd83b07cc9c436",
+    "sha256": "22b9f3e595c6314e60ac57752304d2ae81a9d537920c19e905dd83b07cc9c436"
   },
   {
     "target": "website/static/img/landing/macos/ready-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "macos",
     "appearance": "dark",
     "state": "ready",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1222,
-      800
+      2240,
+      1644
     ],
-    "originalSha256": "013fe80b8d0c9522fbdff55af9c6341cd9aa51d017b53d46fe0cd78ed0ee47b5",
-    "sourceSha256": "350d6efae3464a740075702e98461ebda1a48c3a2d27397b7035c2762833b89f",
-    "sha256": "350d6efae3464a740075702e98461ebda1a48c3a2d27397b7035c2762833b89f"
+    "originalSha256": "350d6efae3464a740075702e98461ebda1a48c3a2d27397b7035c2762833b89f",
+    "sourceSha256": "1ceb7f0381043343e2dad44cb278ec73f23ca47d71dc16543880f727eebd988e",
+    "sha256": "1ceb7f0381043343e2dad44cb278ec73f23ca47d71dc16543880f727eebd988e"
   },
   {
     "target": "website/static/img/landing/linux/disconnected-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "light",
     "state": "disconnected",
@@ -107,13 +107,13 @@
       1280,
       800
     ],
-    "originalSha256": "5aff50bd8b2cc795d0a53bb94413e327d743a9b769e4793e0c5fc4653c6553ed",
-    "sourceSha256": "c42101c0015d941c44dc2d9e055e0a35a0d2d93c2ce18ca6b8b3f2ce6dbf8d45",
-    "sha256": "c42101c0015d941c44dc2d9e055e0a35a0d2d93c2ce18ca6b8b3f2ce6dbf8d45"
+    "originalSha256": "c42101c0015d941c44dc2d9e055e0a35a0d2d93c2ce18ca6b8b3f2ce6dbf8d45",
+    "sourceSha256": "9fa2553b069b859f864839104757272a549015f5c4430b34ffade40fa76296ae",
+    "sha256": "9fa2553b069b859f864839104757272a549015f5c4430b34ffade40fa76296ae"
   },
   {
     "target": "website/static/img/landing/linux/reader-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "light",
     "state": "reader",
@@ -123,13 +123,13 @@
       1280,
       800
     ],
-    "originalSha256": "20dc9eda2d39abb64085fc79d634807d19f4ae7b1186f427ecbb09695272b6b2",
-    "sourceSha256": "59dd8e6cea7df4fcdde05e479cae452ddd3d5abd074c75aebc9d398a8bb71346",
-    "sha256": "59dd8e6cea7df4fcdde05e479cae452ddd3d5abd074c75aebc9d398a8bb71346"
+    "originalSha256": "59dd8e6cea7df4fcdde05e479cae452ddd3d5abd074c75aebc9d398a8bb71346",
+    "sourceSha256": "d0a92fd28ead6ce61bb5f3201f3969f1871ddfaf2a86195d0c094a183a3aa1ac",
+    "sha256": "d0a92fd28ead6ce61bb5f3201f3969f1871ddfaf2a86195d0c094a183a3aa1ac"
   },
   {
     "target": "website/static/img/landing/linux/ready-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "light",
     "state": "ready",
@@ -139,13 +139,13 @@
       1280,
       800
     ],
-    "originalSha256": "f05f3e21623717fc0ee2214ffc9ed62a69bbed6ef033063a7b35746d2f5067be",
-    "sourceSha256": "876ffa78c2dc89b4b8668c53dc11c96fa4f6fc9b693ac00f4e0e868a531bd9f8",
-    "sha256": "876ffa78c2dc89b4b8668c53dc11c96fa4f6fc9b693ac00f4e0e868a531bd9f8"
+    "originalSha256": "876ffa78c2dc89b4b8668c53dc11c96fa4f6fc9b693ac00f4e0e868a531bd9f8",
+    "sourceSha256": "debf99c1faa16a296a57344ee72b1240d59a4c0045a9e0bf85226aa20c3a212a",
+    "sha256": "debf99c1faa16a296a57344ee72b1240d59a4c0045a9e0bf85226aa20c3a212a"
   },
   {
     "target": "website/static/img/landing/linux/disconnected-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "dark",
     "state": "disconnected",
@@ -155,13 +155,13 @@
       1280,
       800
     ],
-    "originalSha256": "7a9feea8b6664c21feea7931e156035b9df414f19ad69af3303f1637a7f3426c",
-    "sourceSha256": "79fff64dedf0bb4491b507e527acbc57a70dfeb78e87d4062c456bc0da084eae",
-    "sha256": "79fff64dedf0bb4491b507e527acbc57a70dfeb78e87d4062c456bc0da084eae"
+    "originalSha256": "79fff64dedf0bb4491b507e527acbc57a70dfeb78e87d4062c456bc0da084eae",
+    "sourceSha256": "19367595fb403c739369bef362dae44b0d36c166d3fffe1603cb25a068d0a22e",
+    "sha256": "19367595fb403c739369bef362dae44b0d36c166d3fffe1603cb25a068d0a22e"
   },
   {
     "target": "website/static/img/landing/linux/reader-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "dark",
     "state": "reader",
@@ -171,13 +171,13 @@
       1280,
       800
     ],
-    "originalSha256": "8182a912381d9bd69c476985f4874ba9e8b7d5166c822bbc098fdb1cad0dde5c",
-    "sourceSha256": "6f4e44fca9a43443ab3db0a541243d269921e208f96e4370c4a8e1f02f1ecc25",
-    "sha256": "6f4e44fca9a43443ab3db0a541243d269921e208f96e4370c4a8e1f02f1ecc25"
+    "originalSha256": "6f4e44fca9a43443ab3db0a541243d269921e208f96e4370c4a8e1f02f1ecc25",
+    "sourceSha256": "d3a155fa3ee2a8f7f7dfdc5046b413c371236a726da36adb3a5c138a8936bd5b",
+    "sha256": "d3a155fa3ee2a8f7f7dfdc5046b413c371236a726da36adb3a5c138a8936bd5b"
   },
   {
     "target": "website/static/img/landing/linux/ready-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "linux",
     "appearance": "dark",
     "state": "ready",
@@ -187,25 +187,25 @@
       1280,
       800
     ],
-    "originalSha256": "f29ed5a64d6c9479d68dcdc354b1b71a0430467c7b9ae9848c3f2dc26cecb109",
-    "sourceSha256": "0be642bd3c026a60e6189766d07b1c6468e52a6834bd50db3c905787de9c02ef",
-    "sha256": "0be642bd3c026a60e6189766d07b1c6468e52a6834bd50db3c905787de9c02ef"
+    "originalSha256": "0be642bd3c026a60e6189766d07b1c6468e52a6834bd50db3c905787de9c02ef",
+    "sourceSha256": "2153329e13b8a5bc38adf987cfd063a30018e13e6b7844b1d0ecb59ccaeaa2b4",
+    "sha256": "2153329e13b8a5bc38adf987cfd063a30018e13e6b7844b1d0ecb59ccaeaa2b4"
   },
   {
     "target": "website/static/img/landing/windows/disconnected-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "light",
     "state": "disconnected",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "f2cef479bcb367054808ebcfa777529e87a14bad8d43f5122852fd3a53860d89",
-    "sourceSha256": "74ca171cce4d919d85d0c00f0ae8a6871f89b51fc0da984ea263ebce78d7dad1",
-    "sha256": "869fd44cc2b26c6da9ee96f5adbcd686ae3561932795406ee487afc896bfbf76",
+    "originalSha256": "869fd44cc2b26c6da9ee96f5adbcd686ae3561932795406ee487afc896bfbf76",
+    "sourceSha256": "693effe91ebf91d00a2ef5d066f492adfa277bf3c272408071ff06a0e2d29f2b",
+    "sha256": "693effe91ebf91d00a2ef5d066f492adfa277bf3c272408071ff06a0e2d29f2b",
     "cropPixels": [
       8,
       8,
@@ -215,19 +215,19 @@
   },
   {
     "target": "website/static/img/landing/windows/reader-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "light",
     "state": "reader",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "dacd5a8407d5f6b6c414adc24a8e46203668bad963d5bcf9a272c1f854600523",
-    "sourceSha256": "3d84bfce709c642ad4c12f491ec438687dd8107a9b7884100aff576f27e6e889",
-    "sha256": "caccafe53151074fe53643810e9549f706ddced16ba2a840e24b7fdf183a005a",
+    "originalSha256": "caccafe53151074fe53643810e9549f706ddced16ba2a840e24b7fdf183a005a",
+    "sourceSha256": "07f9748e35f122d9eb9e0cd0acbbb4812d36e6652c0cda1737507332d6a32f46",
+    "sha256": "07f9748e35f122d9eb9e0cd0acbbb4812d36e6652c0cda1737507332d6a32f46",
     "cropPixels": [
       8,
       8,
@@ -237,19 +237,19 @@
   },
   {
     "target": "website/static/img/landing/windows/ready-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "light",
     "state": "ready",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "f808da3362c939dc6b9eefe73a8e2eb31443ae1dd53117892c4f056b7ff2c51a",
-    "sourceSha256": "59e295d1710eb4aaff3f1445b1d362a6d4cfd013660d9dca54b2946bc26d7a48",
-    "sha256": "858acc3b712808393e8586c5ecc29ad291f210dc5b780c998dcbe7576b950e04",
+    "originalSha256": "858acc3b712808393e8586c5ecc29ad291f210dc5b780c998dcbe7576b950e04",
+    "sourceSha256": "13111099cef41d1b652da89a8a752384c55057a11f426ec50124e4d611db9ae2",
+    "sha256": "13111099cef41d1b652da89a8a752384c55057a11f426ec50124e4d611db9ae2",
     "cropPixels": [
       8,
       8,
@@ -259,19 +259,19 @@
   },
   {
     "target": "website/static/img/landing/windows/disconnected-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "dark",
     "state": "disconnected",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "97f15bc249058e8ccbd5ae023a9b85c65f9a1629bfda632f3f4b2a155c9a1f70",
-    "sourceSha256": "09dd079316c4d5f59eaf61b74bfe47196a5f871ff671b4932129e7260abecde4",
-    "sha256": "a1bfea372098407b1fb7b53570728beccba54a40dbb99fb2b4ddab6c1120ea76",
+    "originalSha256": "a1bfea372098407b1fb7b53570728beccba54a40dbb99fb2b4ddab6c1120ea76",
+    "sourceSha256": "506e2c92a315c1387eb05071d17c568ea090df74e5a01161bb4ed45bce8333d7",
+    "sha256": "506e2c92a315c1387eb05071d17c568ea090df74e5a01161bb4ed45bce8333d7",
     "cropPixels": [
       8,
       8,
@@ -281,19 +281,19 @@
   },
   {
     "target": "website/static/img/landing/windows/reader-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "dark",
     "state": "reader",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "f79f8165054e5d067d68b4802f25d0fa793d84dff7df74fd49b35b67b599735c",
-    "sourceSha256": "d4901c747813ab327ebff56170b23efd5d84cb25fc5b49985024f33a4007ba8a",
-    "sha256": "d4a8ccf691284e32fae1429a94afe60f3954c6830d5b61f695da79f17e08e41a",
+    "originalSha256": "d4a8ccf691284e32fae1429a94afe60f3954c6830d5b61f695da79f17e08e41a",
+    "sourceSha256": "e422a80e93621516b98d2e85b7ad4a24a88e83bdb92a2234888eb4d16e615f31",
+    "sha256": "e422a80e93621516b98d2e85b7ad4a24a88e83bdb92a2234888eb4d16e615f31",
     "cropPixels": [
       8,
       8,
@@ -303,19 +303,19 @@
   },
   {
     "target": "website/static/img/landing/windows/ready-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "windows",
     "appearance": "dark",
     "state": "ready",
     "mock": true,
     "bannerHidden": true,
     "dimensions": [
-      1352,
-      900
+      1354,
+      923
     ],
-    "originalSha256": "4baa133f6fee2a786b1fbbcd9980e641078c0fe88a528ac75393d109c67dc54a",
-    "sourceSha256": "ce4eda9135dcc5ec16cb88926973f0576a5fc90f23194bcc9a3384b9fd6af5f2",
-    "sha256": "819e0a4b65cc4ca83d0ff63770f58e6f0508264fbba45b959dd041516f771d5d",
+    "originalSha256": "819e0a4b65cc4ca83d0ff63770f58e6f0508264fbba45b959dd041516f771d5d",
+    "sourceSha256": "26220d6f0eb20c8aeaa4cdfaf5fd46238693e6896d92be17b87d70ba5b831257",
+    "sha256": "26220d6f0eb20c8aeaa4cdfaf5fd46238693e6896d92be17b87d70ba5b831257",
     "cropPixels": [
       8,
       8,
@@ -325,7 +325,7 @@
   },
   {
     "target": "website/static/img/landing/iphone/disconnected-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "light",
     "state": "disconnected",
@@ -336,14 +336,14 @@
       2622
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "1d4c802ee73dc0113657486ffc5b64be61b9d006fcecc371b544472b5fd112d0",
-    "sourceSha256": "e922b776ed1d5b7f09842627b270c132ba9db665c4e8b1da94629b63199d10a8",
-    "sha256": "e922b776ed1d5b7f09842627b270c132ba9db665c4e8b1da94629b63199d10a8",
-    "scene": "empty Sign screen"
+    "originalSha256": "e922b776ed1d5b7f09842627b270c132ba9db665c4e8b1da94629b63199d10a8",
+    "sourceSha256": "768f160d07ebfc3ebf3c92c81d2915ac9d555dca4954ffc40c33b562077524e2",
+    "sha256": "768f160d07ebfc3ebf3c92c81d2915ac9d555dca4954ffc40c33b562077524e2",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/nfc-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "light",
     "state": "nfc",
@@ -354,14 +354,14 @@
       2622
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "e922b776ed1d5b7f09842627b270c132ba9db665c4e8b1da94629b63199d10a8",
-    "sourceSha256": "1d4c802ee73dc0113657486ffc5b64be61b9d006fcecc371b544472b5fd112d0",
-    "sha256": "1d4c802ee73dc0113657486ffc5b64be61b9d006fcecc371b544472b5fd112d0",
-    "scene": "document queued with NFC selected"
+    "originalSha256": "1d4c802ee73dc0113657486ffc5b64be61b9d006fcecc371b544472b5fd112d0",
+    "sourceSha256": "aeee474b5661f4c7592e3ad5b3ab0eb73ae7e30121453b8da09f686360f9a656",
+    "sha256": "aeee474b5661f4c7592e3ad5b3ab0eb73ae7e30121453b8da09f686360f9a656",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/reader-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "light",
     "state": "reader",
@@ -373,12 +373,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "46459122aa479d487bfe9a7fd647bca0a259af6fdeea25337099754a92b1862d",
-    "sourceSha256": "46459122aa479d487bfe9a7fd647bca0a259af6fdeea25337099754a92b1862d",
-    "sha256": "46459122aa479d487bfe9a7fd647bca0a259af6fdeea25337099754a92b1862d"
+    "sourceSha256": "a9a2b0c39ae45db750cfe0325b271e16b83b290e3cb9c12b39841d70fc3c47a8",
+    "sha256": "a9a2b0c39ae45db750cfe0325b271e16b83b290e3cb9c12b39841d70fc3c47a8",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/card-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "light",
     "state": "card",
@@ -390,12 +391,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "d5b0ec09407112c25779ddc7f0c20736eea4bac0a336e2660f9b103544db92a9",
-    "sourceSha256": "d5b0ec09407112c25779ddc7f0c20736eea4bac0a336e2660f9b103544db92a9",
-    "sha256": "d5b0ec09407112c25779ddc7f0c20736eea4bac0a336e2660f9b103544db92a9"
+    "sourceSha256": "861dd5aecfe53f4122d15a2ef4c79412948cf88fee6db452fa42f8fb38233197",
+    "sha256": "861dd5aecfe53f4122d15a2ef4c79412948cf88fee6db452fa42f8fb38233197",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/ready-light.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "light",
     "state": "ready",
@@ -407,12 +409,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "a56bd89d8c6f9f56eb562b36f1085ec34f2ac422e89bf294aeaa36217b76b798",
-    "sourceSha256": "a56bd89d8c6f9f56eb562b36f1085ec34f2ac422e89bf294aeaa36217b76b798",
-    "sha256": "a56bd89d8c6f9f56eb562b36f1085ec34f2ac422e89bf294aeaa36217b76b798"
+    "sourceSha256": "bce486e21a3e860477b79c2858da446721362c0ee5f41fea27610f54c86194e3",
+    "sha256": "bce486e21a3e860477b79c2858da446721362c0ee5f41fea27610f54c86194e3",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/disconnected-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "dark",
     "state": "disconnected",
@@ -423,14 +426,14 @@
       2622
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "e170f7e53dd9ae8a83ed9262c4212d449ab2b62d6c7b2146c3ebffcfdfd311af",
-    "sourceSha256": "c5c8ed385895c83eb3b60c8556adf3bc620e6438fd899b492ec9e4dbcfce2c32",
-    "sha256": "c5c8ed385895c83eb3b60c8556adf3bc620e6438fd899b492ec9e4dbcfce2c32",
-    "scene": "empty Sign screen"
+    "originalSha256": "c5c8ed385895c83eb3b60c8556adf3bc620e6438fd899b492ec9e4dbcfce2c32",
+    "sourceSha256": "be9f7a0a4ebc84e7bfaee95274770524d309249aa5bc729c3bd9a8b8ffbb9158",
+    "sha256": "be9f7a0a4ebc84e7bfaee95274770524d309249aa5bc729c3bd9a8b8ffbb9158",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/nfc-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "dark",
     "state": "nfc",
@@ -441,14 +444,14 @@
       2622
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "c5c8ed385895c83eb3b60c8556adf3bc620e6438fd899b492ec9e4dbcfce2c32",
-    "sourceSha256": "e170f7e53dd9ae8a83ed9262c4212d449ab2b62d6c7b2146c3ebffcfdfd311af",
-    "sha256": "e170f7e53dd9ae8a83ed9262c4212d449ab2b62d6c7b2146c3ebffcfdfd311af",
-    "scene": "document queued with NFC selected"
+    "originalSha256": "e170f7e53dd9ae8a83ed9262c4212d449ab2b62d6c7b2146c3ebffcfdfd311af",
+    "sourceSha256": "eb61871d37294966d25ec57af1f2b9be708eb9a28c6fac3d8e4a75fdfacf4a00",
+    "sha256": "eb61871d37294966d25ec57af1f2b9be708eb9a28c6fac3d8e4a75fdfacf4a00",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/reader-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "dark",
     "state": "reader",
@@ -460,12 +463,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "152a86002f8bd2ceea40720b75d90db118e6950b51711c619efd1a839ca77c4d",
-    "sourceSha256": "152a86002f8bd2ceea40720b75d90db118e6950b51711c619efd1a839ca77c4d",
-    "sha256": "152a86002f8bd2ceea40720b75d90db118e6950b51711c619efd1a839ca77c4d"
+    "sourceSha256": "7ca3b02ff327b44fae8dcc73db4204063279f826e59a4b4d6939e05cbe5c854a",
+    "sha256": "7ca3b02ff327b44fae8dcc73db4204063279f826e59a4b4d6939e05cbe5c854a",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/card-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "dark",
     "state": "card",
@@ -477,12 +481,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "e4d283e8b910450f03c294e74a5aa523de57c48c9de2c846966b8651965c09dd",
-    "sourceSha256": "e4d283e8b910450f03c294e74a5aa523de57c48c9de2c846966b8651965c09dd",
-    "sha256": "e4d283e8b910450f03c294e74a5aa523de57c48c9de2c846966b8651965c09dd"
+    "sourceSha256": "9adc9a2f8d420702c86bc73d82ed9de0231ea4f268952320b60347dbca7fed1e",
+    "sha256": "9adc9a2f8d420702c86bc73d82ed9de0231ea4f268952320b60347dbca7fed1e",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/iphone/ready-dark.png",
-    "captureDate": "2026-11-16",
+    "captureDate": "2026-12-24",
     "platform": "iphone",
     "appearance": "dark",
     "state": "ready",
@@ -494,12 +499,13 @@
     ],
     "statusBarTime": "09:41",
     "originalSha256": "3700c57cb19824b78cd015b75b8987498af358b1aa8ebb5883381d106afb3597",
-    "sourceSha256": "3700c57cb19824b78cd015b75b8987498af358b1aa8ebb5883381d106afb3597",
-    "sha256": "3700c57cb19824b78cd015b75b8987498af358b1aa8ebb5883381d106afb3597"
+    "sourceSha256": "0cb01cee1108da52a27379f9634a6792a7b8f0813f13e7f70c57d76b5dc635cc",
+    "sha256": "0cb01cee1108da52a27379f9634a6792a7b8f0813f13e7f70c57d76b5dc635cc",
+    "statusBarSource": "Simulator status bar override"
   },
   {
     "target": "website/static/img/landing/android/disconnected-light.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "light",
     "state": "disconnected",
@@ -510,15 +516,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "2b66e4197363a5f5e72c4af81d862329789bd2caa2696f235e2905bbfbb7be20",
-    "sourceSha256": "28b41f861f4fce70d1044e1a431a27d537b314400aabea84de679c1fadc5fb02",
-    "sha256": "28b41f861f4fce70d1044e1a431a27d537b314400aabea84de679c1fadc5fb02",
-    "scene": "empty Sign screen",
+    "originalSha256": "28b41f861f4fce70d1044e1a431a27d537b314400aabea84de679c1fadc5fb02",
+    "sourceSha256": "d2ce6a7a6f281450c6596c10b99568bda92cf5bdcdbd8c7ae02d290682500a10",
+    "sha256": "d2ce6a7a6f281450c6596c10b99568bda92cf5bdcdbd8c7ae02d290682500a10",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/nfc-light.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "light",
     "state": "nfc",
@@ -529,15 +534,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "4f47aea6dadd895b105faec25ee457843723899bfa07288633aee1fe9907b1ce",
-    "sourceSha256": "0904dff418a80f686fbb81a65e52f40b390d2d900927314bcead6e948630c520",
-    "sha256": "0904dff418a80f686fbb81a65e52f40b390d2d900927314bcead6e948630c520",
-    "scene": "document queued with NFC selected",
+    "originalSha256": "0904dff418a80f686fbb81a65e52f40b390d2d900927314bcead6e948630c520",
+    "sourceSha256": "be2bcd8bc821f9f8f4a958d5b4e6e27745848917591e77468ac68e8bcae521be",
+    "sha256": "be2bcd8bc821f9f8f4a958d5b4e6e27745848917591e77468ac68e8bcae521be",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/reader-light.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "light",
     "state": "reader",
@@ -548,15 +552,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "280af2bdc7bdccbde403fb3edefb4ee24e50643db7087353cd250b7523ca6806",
-    "sourceSha256": "37d0fbe51aba86a753b22d2641ee84f899aadfdfd1ff5834fab70d1f41e552fe",
-    "sha256": "37d0fbe51aba86a753b22d2641ee84f899aadfdfd1ff5834fab70d1f41e552fe",
-    "scene": "reader connected without a card",
+    "originalSha256": "37d0fbe51aba86a753b22d2641ee84f899aadfdfd1ff5834fab70d1f41e552fe",
+    "sourceSha256": "dadb4ce3e96bddb3b70173b82dde0528198d327f0378c463720e813dace41c73",
+    "sha256": "dadb4ce3e96bddb3b70173b82dde0528198d327f0378c463720e813dace41c73",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/card-light.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "light",
     "state": "card",
@@ -567,15 +570,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "56afe5199b7a99bf4a68df57e8760a859dd1444070dfa3fbd65911dc07caa9df",
-    "sourceSha256": "a59d9eef826777ee25f8d2b040e9a70f1bc10baa08f8473ca0f6eefab73bc618",
-    "sha256": "a59d9eef826777ee25f8d2b040e9a70f1bc10baa08f8473ca0f6eefab73bc618",
-    "scene": "card inserted and identity visible",
+    "originalSha256": "a59d9eef826777ee25f8d2b040e9a70f1bc10baa08f8473ca0f6eefab73bc618",
+    "sourceSha256": "58e31b71f63eeacced8c44105d1f53ec3c978be140517c5b5df69327a8bd4279",
+    "sha256": "58e31b71f63eeacced8c44105d1f53ec3c978be140517c5b5df69327a8bd4279",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/ready-light.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "light",
     "state": "ready",
@@ -586,15 +588,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "c224280cf0efc933568a0f52c63202c8f18ba7612ebc9f2d8eb0551be8b51a64",
-    "sourceSha256": "27ea465813ca2f48820bc1fe9210220d8c1489cd9371ad23e1d0f7c6974ff49b",
-    "sha256": "27ea465813ca2f48820bc1fe9210220d8c1489cd9371ad23e1d0f7c6974ff49b",
-    "scene": "document ready with reader selected",
+    "originalSha256": "27ea465813ca2f48820bc1fe9210220d8c1489cd9371ad23e1d0f7c6974ff49b",
+    "sourceSha256": "b4151a185972dbc55a327b7d4b572501fe94b69da613fa16f30a321a749b7e27",
+    "sha256": "b4151a185972dbc55a327b7d4b572501fe94b69da613fa16f30a321a749b7e27",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/disconnected-dark.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "dark",
     "state": "disconnected",
@@ -605,15 +606,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "cf9b44ccce0246509dc6a4d60566a862b776c97a587960d905e6a02db4fcfc7a",
-    "sourceSha256": "0d5dde985516e9bc41c8a09c0db4cf2ef050b7a6317f4506fb5cd4c0450ec80c",
-    "sha256": "0d5dde985516e9bc41c8a09c0db4cf2ef050b7a6317f4506fb5cd4c0450ec80c",
-    "scene": "empty Sign screen",
+    "originalSha256": "0d5dde985516e9bc41c8a09c0db4cf2ef050b7a6317f4506fb5cd4c0450ec80c",
+    "sourceSha256": "2974a3467c7dc876f3d7e2089c427e87c720e4be0792e46744c92e6c73adff90",
+    "sha256": "2974a3467c7dc876f3d7e2089c427e87c720e4be0792e46744c92e6c73adff90",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/nfc-dark.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "dark",
     "state": "nfc",
@@ -624,15 +624,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "2f151c9e59b2286bec475017db887811148302b0e0a6e1fe6e9812bce6afc88b",
-    "sourceSha256": "0998f7adf1bed55c687edb82980c9391a9ce1dccd66b3e7852a25d87c171b38b",
-    "sha256": "0998f7adf1bed55c687edb82980c9391a9ce1dccd66b3e7852a25d87c171b38b",
-    "scene": "document queued with NFC selected",
+    "originalSha256": "0998f7adf1bed55c687edb82980c9391a9ce1dccd66b3e7852a25d87c171b38b",
+    "sourceSha256": "329a5765c5b5713607d1acff484f32a7e6aaa8bc329481f0ad053f14d24c3e0e",
+    "sha256": "329a5765c5b5713607d1acff484f32a7e6aaa8bc329481f0ad053f14d24c3e0e",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/reader-dark.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "dark",
     "state": "reader",
@@ -643,15 +642,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "1e5e63bafb23d977e78a0e99671c174a9d60ca4b205cc23b7ff60b963bc9f556",
-    "sourceSha256": "33f09cc0fa60fdacdbf1cc296fbec478a0d7177c4d5eceb1c94ac89b5212dfd4",
-    "sha256": "33f09cc0fa60fdacdbf1cc296fbec478a0d7177c4d5eceb1c94ac89b5212dfd4",
-    "scene": "reader connected without a card",
+    "originalSha256": "33f09cc0fa60fdacdbf1cc296fbec478a0d7177c4d5eceb1c94ac89b5212dfd4",
+    "sourceSha256": "00b1cd70a6b80994ac084ba489a4c32b185f30fa17072bc0bc92b3cd942408f8",
+    "sha256": "00b1cd70a6b80994ac084ba489a4c32b185f30fa17072bc0bc92b3cd942408f8",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/card-dark.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "dark",
     "state": "card",
@@ -662,15 +660,14 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "558be9f03d80235580f70a32a3e41c94569a2cd25f8eccca62137866989352eb",
-    "sourceSha256": "9931dfd1fc0121abcc40c40544ea6b1d65c3b19fad515cf720cb8bba5cc8dede",
-    "sha256": "9931dfd1fc0121abcc40c40544ea6b1d65c3b19fad515cf720cb8bba5cc8dede",
-    "scene": "card inserted and identity visible",
+    "originalSha256": "9931dfd1fc0121abcc40c40544ea6b1d65c3b19fad515cf720cb8bba5cc8dede",
+    "sourceSha256": "21836a6d9e7fe0966ae70af50ce50036d4b0096f6be4b4695a26637ae4e579e0",
+    "sha256": "21836a6d9e7fe0966ae70af50ce50036d4b0096f6be4b4695a26637ae4e579e0",
     "statusBarSource": "Android System UI demo"
   },
   {
     "target": "website/static/img/landing/android/ready-dark.png",
-    "captureDate": "2026-11-17",
+    "captureDate": "2026-12-24",
     "platform": "android",
     "appearance": "dark",
     "state": "ready",
@@ -681,10 +678,9 @@
       2400
     ],
     "statusBarTime": "09:41",
-    "originalSha256": "40dee90021177d7d2fc4673d90c5495990a4b62e1d8ab3a69cf8873d8f73f8ec",
-    "sourceSha256": "fadc7d627a738d1c54ba21a3ae482a802c84e9f77a5d8fdae07f433ac28c6390",
-    "sha256": "fadc7d627a738d1c54ba21a3ae482a802c84e9f77a5d8fdae07f433ac28c6390",
-    "scene": "document ready with reader selected",
+    "originalSha256": "fadc7d627a738d1c54ba21a3ae482a802c84e9f77a5d8fdae07f433ac28c6390",
+    "sourceSha256": "a9157e008e3bde4698bb5456dbdf82384ec05c54727decc383c9e2a56c72322d",
+    "sha256": "a9157e008e3bde4698bb5456dbdf82384ec05c54727decc383c9e2a56c72322d",
     "statusBarSource": "Android System UI demo"
   }
 ]

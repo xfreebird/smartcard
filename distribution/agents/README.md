@@ -1,36 +1,33 @@
-# eSemnBun agent integration pack
+# eSemnBun desktop MCP examples
 
-User setup and official sources: [Connect your AI agent](../../website/docs/integrations/mcp-agents.md).
-The shared [document skill](skills/esemnbun-documents/SKILL.md) is the source for all client
-instructions. It is a user-facing signing/verification skill, separate from repository
-maintenance skills under `.agents/skills/`.
+Start with [Connect an AI agent](https://esemnbun.md/docs/integrations/mcp-agents/). The eSemnBun desktop app hosts the MCP server on macOS, Windows and Linux. Keep the app open while using the agent.
 
-`scripts/agents/export_integrations.py` exports MCP configuration fragments plus a native
-skill, rule, workflow or instruction file for ten clients on three desktop platforms.
-Claude Code additionally gets a local plugin containing its MCP configuration and skill.
-No binaries, credentials, hooks or automatic signing permissions are bundled. Inspect and merge
-exports into existing settings; do not replace personal configuration files wholesale.
-The exporter requires a new destination directory and never installs or launches clients.
-Downloaded examples use fictional paths that must be customized.
+In eSemnBun, select a dedicated folder for PDFs, enable MCP and add a client. Copy its configuration into that client's private local settings. The bearer token is a secret. Never paste it into a prompt, commit it to a repository or use a shared team configuration. Each client needs its own token. Revoke the client in eSemnBun if its configuration leaks.
 
-After modifying the shared skill or exporter, regenerate the checked-in public ZIP:
+The ZIP contains ten example configurations with placeholder tokens and an optional [document skill](skills/esemnbun-documents/SKILL.md). Follow your client's instructions to install the skill if supported. Opening the ZIP grants no access. Every signing request requires your approval in eSemnBun.
 
-```sh
-python3 scripts/agents/generate-web-data.py
-python3 scripts/agents/export_integrations.py \
-  --archive website/static/downloads/esemnbun-agent-integrations.zip
-python3 -m unittest discover -s scripts/agents -p 'test_*.py' -v
-```
+## Using a PDF attachment
 
-The ZIP has deterministic file order, timestamps and permissions. Focused checks cover all
-30 client/platform combinations, Windows argument escaping, explicit broker selection,
-conservative unattended/approval defaults, existing-directory refusal and archive freshness.
-They do not establish end-to-end client compatibility or real-card signing.
+All authenticated clients can discover the selected folder's absolute path with `get_pdf_folder`. A local path may include your username. MCP does not grant the client filesystem permissions or transfer the PDF. A client that knows a filename can request a report containing signer names and certificate details without another prompt. Use a folder dedicated to files you intend to share with these clients.
 
-When changing vendor configuration shapes, verify the official sources linked in the guide.
-When changing tool names, inputs or lifecycle, reconcile the shared skill with `spec/mcp.md`
-and the actual Swift/Windows server contracts. Update the guide, pack and `PLAN.md` together.
-Do not install these exports into the maintainer's personal agent settings as part of packaging.
+If the client can access the attachment and the selected folder, it can copy the requested PDF there under a unique name. The copy stays in that folder. If the client cannot do this, place the PDF there yourself and give it the exact filename. Keep the PDF directly inside the folder and within 32 MiB.
 
-The browser configurator reads `website/src/data/agent-integrations.json`, generated from the
-same client catalog and skill. Regenerate it when changing either, then run the website tests.
+For example, ask the agent to “Check the attached PDF, then ask me to sign that exact copy with a stamp on the last page.” The skill compares the files' SHA-256 hashes and sends the checked digest with the signing request. Review the PDF and the stamp in eSemnBun.
+
+## Checking existing signatures
+
+Ask “How many signatures does this PDF have, and did they pass the offline checks?” The skill reports the total and overall result. To investigate a problem, ask which signature failed, whether its signed content changed or whether the app could establish trust in its certificate chain. The report covers all recognized signatures and includes individual details for the first 100 in order.
+
+The skill shares personal details only on request. The app checks the PDF offline. It does not check for current certificate revocation or verify the timestamp authority's signature. A displayed time alone cannot establish when the document was signed.
+
+## Signing several PDFs together
+
+Ask the agent to “Prepare the agreement and its annex for signing together. Put a stamp on the last page of the agreement only.” The agent can use `prepare_signing_batch` for 2–10 PDFs with distinct filenames, up to 32 MiB in total. The app checks all files, then opens one review. Preview each PDF and adjust its stamp. One approval signs the entire list.
+
+## Finding signed copies
+
+The agent calls `get_job` immediately for a pending request. The app waits up to 15 seconds and responds sooner when the result is ready. The agent keeps checking the same job without adding delays. You can approve the request in eSemnBun as soon as you finish reviewing it.
+
+Before returning a link or file, the agent checks the signed file at `output_path` against `output_sha256`, ignoring upper and lower case in the hash. If the path is unavailable or the check fails, look for the returned filename in your selected folder. If signing stops early, some PDFs may already be signed. Check the reported copies before deciding what to do next. The skill never resubmits the batch automatically.
+
+[MCP contract and limits](https://esemnbun.md/packages/mcp.md)

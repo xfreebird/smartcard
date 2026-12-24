@@ -17,19 +17,19 @@ internal class BrowserIdentityIntegration(private val runner: Instrumentation) {
     fun run(): String {
         lateinit var web: WebView
         lateinit var mode: DesktopBrowserMode
-        runner.runOnMainSync {
+        runner.checkedOnMain {
             web = WebView(runner.targetContext).apply { settings.javaScriptEnabled = true }
             mode = DesktopBrowserMode(web.settings)
         }
         try {
             val stock = ask(web, "first")
             check(stock.agent.contains("Android") && !stock.agent.contains("X11")) { "Not the web view's own user agent: ${stock.agent}" }
-            runner.runOnMainSync { mode.enter() }
+            runner.checkedOnMain { mode.enter() }
             val desktop = ask(web, "desktop")
             check(desktop.agent.contains("(X11; Linux x86_64)") && !desktop.agent.contains("Android") && !desktop.agent.contains("Mobile")) {
                 "Not a desktop user agent: ${desktop.agent}"
             }
-            runner.runOnMainSync { mode.leave() }
+            runner.checkedOnMain { mode.leave() }
             val again = ask(web, "again")
             check(again == stock) { "After desktop mode the web view is not itself again: $again, before: $stock" }
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
@@ -45,7 +45,7 @@ internal class BrowserIdentityIntegration(private val runner: Instrumentation) {
             return "PASS: desktop mode says desktop Linux in the user agent and the client hints (engine ${desktop.engine}); " +
                 "before and after it the web view says what it is (Android, mobile=${stock.mobile})"
         } finally {
-            runner.runOnMainSync { web.destroy() }
+            runner.checkedOnMain { web.destroy() }
         }
     }
 
@@ -57,11 +57,11 @@ internal class BrowserIdentityIntegration(private val runner: Instrumentation) {
             document.title = ['$round', navigator.userAgent, hints ? hints.mobile : '', hints ? hints.platform : '', engine].join('|');
             </script></body></html>"""
         // An HTTPS origin: pages read client hints only in a secure context.
-        runner.runOnMainSync { web.loadDataWithBaseURL("https://msign.gov.md/", html, "text/html", "UTF-8", null) }
+        runner.checkedOnMain { web.loadDataWithBaseURL("https://msign.gov.md/", html, "text/html", "UTF-8", null) }
         var title = ""
         val deadline = SystemClock.elapsedRealtime() + 30_000
         while (SystemClock.elapsedRealtime() < deadline && !title.startsWith("$round|")) {
-            runner.runOnMainSync { title = web.title.orEmpty() }
+            runner.checkedOnMain { title = web.title.orEmpty() }
             SystemClock.sleep(200)
         }
         check(title.startsWith("$round|")) { "The page did not answer in 30 s ($title)" }

@@ -34,7 +34,7 @@ public sealed record SmartCardReaderInfo(string Name, bool CardPresent);
 /// Windows only. macOS and Linux use the native Swift CLI/app, not this transport.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WinSCardTransport : ICardTransport
+public sealed class WinSCardTransport : IResettableCardTransport
 {
     private const int ReceiveBufferSize = 65536 + 2;
 
@@ -220,6 +220,9 @@ public sealed class WinSCardTransport : ICardTransport
                 return transport;
             }
 
+            // Never downgrade an exclusive request to shared access; say why it was refused.
+            if (options.Exclusive && lastError == SCARD_E_SHARING_VIOLATION)
+                throw new CardException(CardErrorKind.NoCard, "Another program is using the reader", innerException: new ReaderBusyException());
             throw Map(lastError, candidates.Count == 1 ? $"SCardConnect({candidates[0]})" : "SCardConnect", noCardByDefault: true);
         }
         catch
@@ -237,6 +240,68 @@ public sealed class WinSCardTransport : ICardTransport
                                 SCARD_RESET_CARD, out var protocol);
         if (rv != SCARD_S_SUCCESS) throw Map(unchecked((uint)rv), "SCardReconnect");
         _activeProtocol = protocol;
+    }
+
+    private bool _inTransaction;
+
+    /// <summary>
+    /// <c>SCardBeginTransaction</c> on a shared connection. Windows resets a card whose transaction sits idle for
+    /// five seconds, so the transaction covers mutual authentication only, never a wait for a person or the network.
+    /// A refusal is not an error: the session goes on as it did before transactions were used.
+    /// </summary>
+    public void BeginExclusive() => BeginExclusive(required: false);
+
+    /// <summary>Probes need uninterrupted SELECT/READ sequences. A failed acquisition ends the probe before any APDU.</summary>
+    public void BeginExclusive(bool required)
+    {
+        if (required)
+        {
+            ThrowIfDisposed();
+            // A nested caller cannot release the transaction already held by its caller.
+            if (_inTransaction) throw Map(SCARD_E_SHARING_VIOLATION, "SCardBeginTransaction");
+        }
+        if (_card == 0 || _inTransaction || _shareMode != SCARD_SHARE_SHARED) return;
+        var rv = SCardBeginTransaction(_card);
+        if (!required && unchecked((uint)rv) == SCARD_W_RESET_CARD)
+        {
+            // Another program reset the card since the connection: take the card again, once.
+            if (SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_LEAVE_CARD, out var protocol) == SCARD_S_SUCCESS)
+            {
+                _activeProtocol = protocol;
+                rv = SCardBeginTransaction(_card);
+            }
+        }
+        _inTransaction = rv == SCARD_S_SUCCESS;
+        if (required && !_inTransaction) throw Map(unchecked((uint)rv), "SCardBeginTransaction");
+    }
+
+    public void EndExclusive()
+    {
+        if (!_inTransaction) return;
+        _inTransaction = false;
+        if (_card != 0) _ = SCardEndTransaction(_card, SCARD_LEAVE_CARD);
+    }
+
+    /// <summary>
+    /// Cold reset (<c>SCARD_UNPOWER_CARD</c>); a warm reset is only the fallback, because it did not clear a refused
+    /// authentication on this card.
+    /// </summary>
+    public bool PowerCycle()
+    {
+        if (_card == 0) return false;
+        uint protocol = 0;
+        bool Reconnect() =>
+            SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_UNPOWER_CARD, out protocol) == SCARD_S_SUCCESS ||
+            SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, SCARD_RESET_CARD, out protocol) == SCARD_S_SUCCESS;
+        var done = Reconnect();
+        if (!done && _inTransaction)
+        {
+            EndExclusive();
+            done = Reconnect();
+        }
+        if (!done) return false;
+        _activeProtocol = protocol;
+        return true;
     }
 
     /// <summary>The connected card's ATR (SCardGetAttrib, no APDU), or null if the reader does not report it.</summary>
@@ -270,6 +335,7 @@ public sealed class WinSCardTransport : ICardTransport
     {
         if (_card != 0)
         {
+            EndExclusive();
             _ = SCardDisconnect(_card, SCARD_LEAVE_CARD);
             _card = 0;
         }

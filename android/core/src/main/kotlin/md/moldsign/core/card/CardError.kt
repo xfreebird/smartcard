@@ -35,7 +35,7 @@ sealed class CardError(message: String, cause: Throwable? = null) : Exception(me
         CardError("The card in the reader changed; check the holder and sign again")
 
     /** `6988` or a response MAC failure: stop the operation; a new attempt requires explicit user action. */
-    class SmOutOfSync(detail: String) : CardError("Secure messaging out of sync: $detail")
+    class SmOutOfSync(detail: String, val statusWord: Int? = null) : CardError("Secure messaging out of sync: $detail")
 
     /** TSA / OCSP / CRL failure (`network(service)`). */
     class Network(val service: String, cause: Throwable? = null) : CardError("Network error contacting $service", cause)
@@ -61,7 +61,7 @@ sealed class CardError(message: String, cause: Throwable? = null) : Exception(me
         fun fromStatusWord(sw: Int, context: String = ""): CardError = when (sw) {
             0x6983 -> PinBlocked()
             0x6985 -> CardStateStuck()
-            0x6988 -> SmOutOfSync("SW=6988${if (context.isEmpty()) "" else " ($context)"}")
+            0x6988 -> SmOutOfSync("SW=6988${if (context.isEmpty()) "" else " ($context)"}", sw)
             else -> UnexpectedStatus(sw, context)
         }
     }

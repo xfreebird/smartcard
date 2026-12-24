@@ -177,7 +177,12 @@ test('home page publishes structured data and platform-specific download actions
   const actions = root.findAll(node => node.props.className === 'hero-actions stacked-download-actions');
   assert.equal(actions.length, 2);
   assert.ok(root.findAll(node => node.props.className === 'download-options-primary').length === 2);
-  assert.ok(root.findAll('a').some(node => node.props.href === '/docs/platforms/linux/'));
+  const links = root.findAll('a').map(node => node.props.href);
+  for (const platform of ['windows', 'macos', 'linux', 'ios', 'ipad', 'android', 'android-tablet']) {
+    assert.ok(links.includes('/docs/platforms/' + platform + '/'));
+  }
+  assert.ok(links.includes('/docs/integrations/mcp-agents/'));
+  assert.ok(root.text().includes(catalog.feature2Body.ro));
   root.unmount();
   browser.restore();
   browser = installBrowser({userAgent: 'Mozilla/5.0 (Linux; Android 14)'});

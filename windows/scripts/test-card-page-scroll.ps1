@@ -4,7 +4,6 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'test-environment.ps1')
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
-Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 if(-not ('CardScrollInput' -as [type])) {
 Add-Type @'
@@ -12,39 +11,46 @@ using System;
 using System.Runtime.InteropServices;
 public static class CardScrollInput {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left,Top,Right,Bottom; }
-    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
-    [DllImport("user32.dll")] private static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
-    public static void Wheel(int delta) { mouse_event(0x0800,0,0,unchecked((uint)delta),UIntPtr.Zero); }
-    [DllImport("user32.dll")] private static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
-    public static void ScrollKey(byte key) {
-        if (key != 0x24 && key != 0x23) throw new ArgumentOutOfRangeException("key");
-        byte scan = key == 0x24 ? (byte)0x47 : (byte)0x4f;
-        // Home/End are extended navigation keys, not NumLock-sensitive keypad keys.
-        keybd_event(0x11,0x1d,0,UIntPtr.Zero); keybd_event(key,scan,1,UIntPtr.Zero);
-        keybd_event(key,scan,3,UIntPtr.Zero); keybd_event(0x11,0x1d,2,UIntPtr.Zero);
-    }
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 }
 '@
 }
 [CardScrollInput]::SetProcessDPIAware()|Out-Null
 New-Item -ItemType Directory -Force $Output|Out-Null
+$App=(Resolve-Path $App).Path
+$assembly=[IO.Path]::ChangeExtension($App,'.dll')
+$marker=[BitConverter]::ToString([Text.Encoding]::Unicode.GetBytes('MSIGN_TEST_PREFERENCES'))
+if(-not (Test-Path $assembly) -or -not [BitConverter]::ToString([IO.File]::ReadAllBytes($assembly)).Contains($marker)){
+    throw 'A Debug app with isolated preference support is required.'
+}
+$profileDir=Join-Path $env:TEMP ('settings-profile-'+[Guid]::NewGuid().ToString('N'))
 $original=@{}
-foreach($name in 'MSIGN_DEMO_CARDS','MSIGN_DEMO_PAGE','MSIGN_DEMO_DARK','MSIGN_DEMO_SELECTED','MSIGN_DEMO_READY_FILE','MSIGN_DEMO_PIN_ONLY') {$original[$name]=[Environment]::GetEnvironmentVariable($name)}
+foreach($name in 'MSIGN_TEST_PREFERENCES','MSIGN_SCREENSHOT_CAPTURE','MSIGN_UI_TEST_SCENARIO','MSIGN_DEMO_CARDS','MSIGN_DEMO_PAGE','MSIGN_DEMO_DARK','MSIGN_DEMO_SELECTED','MSIGN_DEMO_READY_FILE','MSIGN_DEMO_PIN_ONLY') {$original[$name]=[Environment]::GetEnvironmentVariable($name)}
 $proof=@()
 $process=$null
-function Find-Id($parent,[string]$id) {
+function Find-Id($parent,[string]$id,[switch]$Visible,[switch]$Gone) {
     $condition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
-    $element=$parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
-    if($null -eq $element) {throw "Missing native UI element: $id"}
-    return $element
+    # Some sections create their controls when the category is opened.
+    $deadline=[DateTime]::UtcNow.AddSeconds(10)
+    do {
+        $element=$parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
+        if($Gone -and $null -eq $element) {return}
+        if(-not $Gone -and $null -ne $element -and (-not $Visible -or -not $element.Current.IsOffscreen)) {return $element}
+        Start-Sleep -Milliseconds 100
+    } while(-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline)
+    throw "Unexpected native UI state for $id (visible=$Visible, dismissed=$Gone)"
 }
 function Capture([IntPtr]$window,[string]$name) {
+    # A scheduled desktop session can leave the launching console in front
+    # while WinUI finishes starting. Never capture another window.
+    for($retry=0;$retry -lt 8 -and [CardScrollInput]::GetForegroundWindow() -ne $window;$retry++) {
+        [CardScrollInput]::SetForegroundWindow($window)|Out-Null
+        Start-Sleep -Milliseconds 150
+    }
     if([CardScrollInput]::GetForegroundWindow() -ne $window) {throw 'Capture window is obscured.'}
     $rect=New-Object CardScrollInput+Rect
     [CardScrollInput]::GetWindowRect($window,[ref]$rect)|Out-Null
@@ -56,7 +62,13 @@ function Capture([IntPtr]$window,[string]$name) {
 # Retained script name for CI compatibility: Card is now removed from navigation.
 # Verify its replacement Settings route, category selection, and top-level Demo access.
 try {
+    New-Item -ItemType Directory $profileDir|Out-Null
+    Set-TestEnvironmentVariable 'MSIGN_SCREENSHOT_CAPTURE' $null
+    Set-TestEnvironmentVariable 'MSIGN_UI_TEST_SCENARIO' $null
     foreach($theme in 'light','dark') {
+        $env:MSIGN_TEST_PREFERENCES=Join-Path $profileDir "$theme.json"
+        @{Language='en-US';Theme=$theme;FirstRunDone=$true;BridgeEnabled=$false;DemoModeEnabled=$true;InsertionHelperEnabled=$false} |
+            ConvertTo-Json | Set-Content $env:MSIGN_TEST_PREFERENCES -Encoding UTF8
         $ready=Join-Path $env:TEMP ('settings-ready-'+[Guid]::NewGuid().ToString('N')+'.json')
         $env:MSIGN_DEMO_CARDS='3';$env:MSIGN_DEMO_PAGE='settings';$env:MSIGN_DEMO_SELECTED='1'
         $env:MSIGN_DEMO_DARK=if($theme -eq 'dark') {'1'} else {'0'}
@@ -68,61 +80,59 @@ try {
             }
             if(-not (Test-Path $ready)) {throw 'Settings did not become ready'}
             $state=Get-Content $ready -Raw|ConvertFrom-Json
-            if($state.ActualPage -ne 'SettingsPage') {throw 'Wrong page'}
+            if($state.ProcessId -ne $process.Id -or $state.ActualPage -ne 'SettingsPage') {throw 'Wrong process or page'}
             $handle=[IntPtr]([long]$state.Window)
             [CardScrollInput]::SetForegroundWindow($handle)|Out-Null
             $window=[System.Windows.Automation.AutomationElement]::FromHandle($handle)
             foreach($size in @(@{Width=1100;Height=720},@{Width=900;Height=580})) {
-                [CardScrollInput]::SetWindowPos($handle,[IntPtr]::Zero,0,0,$size.Width,$size.Height,0x0006)|Out-Null
-                Start-Sleep -Milliseconds 700
+                if(-not [CardScrollInput]::SetWindowPos($handle,[IntPtr]::Zero,0,0,$size.Width,$size.Height,0x0006)) {
+                    throw 'Unable to resize the Settings test window'
+                }
                 # Modal dismissal intentionally preserves root scroll position. Reset through
                 # category Back before testing the top of Settings at the next window size.
                 $general=Find-Id $window 'SettingsGeneral'
                 $scrollItem=$null
                 if($general.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
                 $general.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Start-Sleep -Milliseconds 200
-                (Find-Id $window 'SettingsBack').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Start-Sleep -Milliseconds 250
-                $demo=Find-Id $window 'DemoModeToggle'
-                if($demo.Current.IsOffscreen) {throw 'Demo is not visible at the top'}
+                (Find-Id $window 'SettingsBack' -Visible).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $null=Find-Id $window 'DemoModeToggle' -Visible
                 Capture $handle ("settings-root-$($size.Height)-$theme")
-                foreach($category in 'General','Browser','Advanced') {
+                # Saved cards owns PIN preferences now. Diagnostics owns the log and experimental tokens.
+                foreach($category in 'General','Browser','SavedCards','Stamp','Automation','Diagnostics') {
                     $item=Find-Id $window ('Settings'+$category)
                     $scrollItem=$null
                     if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
                     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    Start-Sleep -Milliseconds 350
-                    $back=Find-Id $window 'SettingsBack'
-                    if($back.Current.IsOffscreen) {throw "Back is hidden in $category"}
+                    $back=Find-Id $window 'SettingsBack' -Visible
+                    if($category -eq 'SavedCards') {
+                        $null=Find-Id $window 'SavedCard' -Visible
+                        if((Find-Id $window 'RememberPin').Current.IsEnabled) {throw 'PIN storage must be disabled in demo mode'}
+                    }
+                    if($category -eq 'Stamp') {$null=Find-Id $window 'SettingsStampPicture' -Visible}
+                    if($category -eq 'Diagnostics') {
+                        $null=Find-Id $window 'SettingsDiagnosticLog' -Visible
+                        $null=Find-Id $window 'SettingsExperimentalTokens'
+                    }
                     Capture $handle ("settings-$category-$($size.Height)-$theme")
                     $back.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    Start-Sleep -Milliseconds 250
+                    $null=Find-Id $window 'DemoModeToggle' -Visible
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;BackVisible=$true}
                 }
-                foreach($category in 'Pins','About') {
+                # Card details and About are the two modal tasks available with fictional cards.
+                foreach($category in 'CardDetails','About') {
                     $item=Find-Id $window ('Settings'+$category)
                     $scrollItem=$null
                     if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
                     $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    Start-Sleep -Milliseconds 400
-                    $dialog=Find-Id $window ('Settings'+$category+'Dialog')
-                    if($dialog.Current.IsOffscreen) {throw "Dialog is hidden: $category"}
-                    Capture $handle ("settings-$category-dialog-$($size.Height)-$theme")
-                    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-                    Start-Sleep -Milliseconds 300
-                    $rootItem=Find-Id $window ('Settings'+$category)
-                    if($rootItem.Current.IsOffscreen) {throw "Dismissal lost Settings position: $category"}
+                    $dialogId=if($category -eq 'CardDetails') {'CardScroll'} else {'SettingsAboutDialog'}
+                    $null=Find-Id $window $dialogId -Visible
+                    $captureName=if($category -eq 'CardDetails') {'card-details'} else {'About-dialog'}
+                    Capture $handle ("settings-$captureName-$($size.Height)-$theme")
+                    (Find-Id $window 'CloseButton' -Visible).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Find-Id $window $dialogId -Gone
+                    $null=Find-Id $window ('Settings'+$category) -Visible
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;Modal=$true;ReturnedToRow=$true}
                 }
-                $cardButton=Find-Id $window 'SettingsCardDetails'
-                $cardButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Start-Sleep -Milliseconds 600
-                $cardScroll=Find-Id $window 'CardScroll'
-                if($cardScroll.Current.IsOffscreen) {throw 'Card details did not open'}
-                Capture $handle ("settings-card-details-$($size.Height)-$theme")
-                [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-                Start-Sleep -Milliseconds 300
             }
         } finally {
             if(-not $process.HasExited) {Stop-Process -Id $process.Id -Force}
@@ -134,4 +144,5 @@ try {
 } finally {
     if($null -ne $process -and -not $process.HasExited) {Stop-Process -Id $process.Id -Force}
     foreach($name in $original.Keys) {Set-TestEnvironmentVariable $name $original[$name]}
+    Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction SilentlyContinue
 }

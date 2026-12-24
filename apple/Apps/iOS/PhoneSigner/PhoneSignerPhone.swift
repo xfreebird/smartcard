@@ -25,10 +25,19 @@ final class PhoneSignerPhone {
     /// A paired computer has proven its key on a live link.
     private(set) var connected: PhoneSignerPeer?
     private(set) var availability = PhoneSignerBluetooth.Availability.unknown
+    private(set) var advertisingFailed = false
     var pairing: Pairing?
+    @ObservationIgnored private var deferredPairing: Pairing?
+    private(set) var previewRequest: MobileIdentityShare?
+    private(set) var unlockingPreview = false
+    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil }
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
+    @ObservationIgnored var registeredCertificates: @MainActor () -> [Data] = { [] }
+    @ObservationIgnored var canSharePreview: @MainActor () -> Bool = { false }
+    @ObservationIgnored private let previewDecision = DecisionChannel<String?>()
+    private var previewOperation: Task<Data, Error>?
     /// Approval, PIN and card for one request.
     @ObservationIgnored var sign: (@MainActor (PhoneSignerSignRequest, PhoneSignerPeer,
                                                @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data)?
@@ -36,12 +45,11 @@ final class PhoneSignerPhone {
     @ObservationIgnored private let store = PhoneSignerKeyStore()
     @ObservationIgnored private var peripheral: PhoneSignerPeripheral?
     @ObservationIgnored private var foreground = false
-    @ObservationIgnored private var offer: (pairing: PhoneSignerPairingOffer, accepted: Date)?
+    @ObservationIgnored private var offer: PhonePairingAttempt?
     @ObservationIgnored private var live: [ObjectIdentifier: PhoneSignerPeer] = [:]
     @ObservationIgnored private var patience: Task<Void, Never>?
     /// The owner is typing the computer's code: who waits for it, and on which link.
     @ObservationIgnored private var codeEntry: (token: UUID, answer: CheckedContinuation<String?, Never>)?
-    @ObservationIgnored private var codeLink: ObjectIdentifier?
     /// Live sessions that want to hear when the phone signs with another card.
     @ObservationIgnored private var announcers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
@@ -56,6 +64,16 @@ final class PhoneSignerPhone {
         case "connected"?: pairing = .connected("MacBook Air")
         default: break
         }
+        #if targetEnvironment(simulator)
+        let env = ProcessInfo.processInfo.environment
+        if env["MSIGN_QA_NO_HARDWARE"] == "1",
+           env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true,
+           let mode = env["MSIGN_QA_IDENTITY"], ["share", "share-multiple"].contains(mode) {
+            let count = mode == "share" ? 1 : 2
+            let accounts = (0..<count).compactMap { try? MobileIdentitySample.copy($0).account }
+            previewRequest = MobileIdentityShare(computer: "MacBook Air", accounts: accounts)
+        }
+        #endif
         #endif
     }
 
@@ -63,25 +81,37 @@ final class PhoneSignerPhone {
 
     /// `esemnbun://pair?…` from the Camera. True when the link was a pairing link, valid or not.
     func receive(_ url: URL) -> Bool {
-        guard url.scheme == PhoneSignerPairingOffer.scheme, url.host == PhoneSignerPairingOffer.host else { return false }
-        if let offer = PhoneSignerPairingOffer(url: url) { pairing = .confirm(offer) } else { pairing = .failed }
+        guard url.scheme?.lowercased() == PhoneSignerPairingOffer.scheme,
+              url.host?.lowercased() == PhoneSignerPairingOffer.host else { return false }
+        resetAttempt()
+        let next = PhoneSignerPairingOffer(url: url).map(Pairing.confirm) ?? .failed
+        // Camera may return before a cancelled sharing request has finished dismissing.
+        if sharingPreview {
+            deferredPairing = next
+            cancelPreview()
+        }
+        if !sharingPreview {
+            deferredPairing = nil
+            pairing = next
+        }
+        refresh()
         return true
     }
 
     func acceptPairing() {
         guard case .confirm(let scanned) = pairing else { return }
         guard store.identity() != nil else { pairing = .failed; return }
-        offer = (scanned, Date())
+        let attempt = PhonePairingAttempt(scanned)
+        offer = attempt
         pairing = .waiting(scanned.computerName)
         patience?.cancel()
         patience = Task { [weak self] in
             try? await Task.sleep(for: .seconds(PhoneSigner.pairingConfirmationTimeout))
-            guard !Task.isCancelled, let self, case .waiting = self.pairing else { return }
-            self.offer = nil
-            self.pairing = .failed
-            self.refresh()
+            guard !Task.isCancelled, let self, self.offer?.id == attempt.id,
+                  case .waiting = self.pairing else { return }
+            self.failPairing()
         }
-        refresh()
+        refresh(retryFailure: true)
     }
 
     /// The six digits from the computer's screen, typed by the owner.
@@ -93,17 +123,22 @@ final class PhoneSignerPhone {
     }
 
     func endPairing() {
-        patience?.cancel()
-        patience = nil
-        offer = nil
+        deferredPairing = nil
+        resetAttempt()
         pairing = nil
-        codeLink = nil
-        codeEntry?.answer.resume(returning: nil)   // the computer is told that the owner gave up
-        codeEntry = nil
         refresh()
     }
 
+    private func resetAttempt() {
+        patience?.cancel()
+        patience = nil
+        offer = nil
+        codeEntry?.answer.resume(returning: nil)
+        codeEntry = nil
+    }
+
     func forget(_ computer: PhoneSignerPeer) {
+        cancelPreview()
         computers.removeAll { $0.key == computer.key }
         if computers.isEmpty { store.reset() } else { store.save(computers) }
         // A forgotten computer must lose its live link too.
@@ -114,17 +149,101 @@ final class PhoneSignerPhone {
     /// iOS suspends the app in the background: the phone signs only while it is on screen.
     func setForeground(_ active: Bool) {
         foreground = active
+        if !active { cancelPreview() }
         refresh()
     }
 
     /// The phone now signs with another card: connected computers are told over the link they have.
     func cardChanged() {
+        cancelPreview()
         announcers.values.forEach { $0.yield() }
+    }
+
+    // MARK: Share a saved card
+
+    func answerPreview(_ id: UUID, account: String?) {
+        guard previewRequest?.id == id else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        // A screenshot fixture can only close. It never opens the vault.
+        if previewOperation == nil { previewRequest = nil; return }
+        #endif
+        if unlockingPreview {
+            if account == nil { cancelPreview() }
+            return
+        }
+        guard previewDecision.isPending else { return }
+        unlockingPreview = account != nil
+        previewDecision.resolve(account)
+    }
+
+    func cancelPreview() {
+        previewOperation?.cancel()
+        #if DEBUG && targetEnvironment(simulator)
+        if previewOperation == nil { previewRequest = nil }
+        #endif
+    }
+
+    private func sharePreview(_ der: Data, from computer: PhoneSignerPeer, on link: BluetoothRecordLink) async throws -> Data {
+        try Task.checkCancellation()
+        let app = UIApplication.shared
+        guard foreground, app.applicationState == .active, app.isProtectedDataAvailable,
+              !sharingPreview, pairing == nil, canSharePreview(),
+              let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .first(where: { $0.activationState == .foregroundActive }),
+              let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else {
+            throw PhoneSignerFailure(.busy)
+        }
+        // The greeting can change the peer's display name. Show the name saved at pairing.
+        guard let paired = computers.first(where: { $0.key == computer.key }),
+              link.isOpen, live[ObjectIdentifier(link)]?.key == paired.key else {
+            throw PhoneSignerFailure(.connectionLost)
+        }
+        let vault = MobileIdentityVault()
+        let saved = MobileIdentityIndex(vault.cardIndex(), certificates: registeredCertificates())
+        let request = MobileIdentityShare(computer: paired.name, accounts: saved.candidates(for: der))
+        defer {
+            previewOperation = nil
+            previewRequest = nil
+            unlockingPreview = false
+            if let next = deferredPairing {
+                deferredPairing = nil
+                pairing = next
+            }
+        }
+        let operation = Task { @MainActor in
+            try await request.payload(for: der, currentCertificate: {
+                guard self.foreground, app.applicationState == .active, app.isProtectedDataAvailable,
+                      link.isOpen, self.live[ObjectIdentifier(link)]?.key == paired.key,
+                      self.computers.contains(paired) else { throw PhoneSignerFailure(.connectionLost) }
+                return self.certificate()
+            }, approve: {
+                await self.previewDecision.request(fallback: nil, present: { self.previewRequest = request })
+            }, unlock: { account in
+                let copy = try await vault.load(account: account, reason: L10n.text(.computer_preview_unlock, paired.name))
+                let current = MobileIdentityIndex(vault.cardIndex(), certificates: self.registeredCertificates())
+                guard current.candidates(for: der).contains(account) else { throw PhoneSignerFailure(.cardChanged) }
+                // The system prompt may still be leaving the screen. A real background
+                // transition cancels the operation, including this wait.
+                if app.applicationState == .inactive {
+                    for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                        break
+                    }
+                }
+                return copy
+            })
+        }
+        previewOperation = operation
+        let payload = try await withTaskCancellationHandler {
+            try await operation.value
+        } onCancel: { operation.cancel() }
+        try Task.checkCancellation()
+        guard !operation.isCancelled else { throw CancellationError() }
+        return payload
     }
 
     // MARK: Link
 
-    private func refresh() {
+    private func refresh(retryFailure: Bool = false) {
         guard foreground, !computers.isEmpty || offer != nil else {
             peripheral?.stop()
             live = [:]
@@ -132,8 +251,11 @@ final class PhoneSignerPhone {
             return
         }
         if peripheral == nil {
-            peripheral = PhoneSignerPeripheral(availabilityChanged: { [weak self] value in
-                Task { @MainActor in self?.availability = value }
+            peripheral = PhoneSignerPeripheral(availabilityChanged: { [weak self] value, failed in
+                Task { @MainActor in
+                    self?.availability = value
+                    self?.advertisingFailed = failed
+                }
             }, accepted: { [weak self] link in
                 Task { @MainActor in
                     guard let self else { return link.close() }
@@ -141,13 +263,15 @@ final class PhoneSignerPhone {
                 }
             })
         }
-        peripheral?.start()
+        peripheral?.start(retryFailure: retryFailure)
     }
 
     private func serve(_ link: BluetoothRecordLink) {
         guard foreground, let identity = store.identity() else { return link.close() }
-        var scanned: PhoneSignerPairingOffer?
-        if let offer, Date().timeIntervalSince(offer.accepted) < PhoneSignerPairingOffer.lifetime { scanned = offer.pairing }
+        let scanned = offer.flatMap { attempt in
+            Date().timeIntervalSince(attempt.accepted) < PhoneSignerPairingOffer.lifetime ? attempt : nil
+        }
+        let round = scanned?.id
         let id = ObjectIdentifier(link)
         let host = PhoneSignerPhoneHost(
             phoneName: UIDevice.current.name,
@@ -157,12 +281,19 @@ final class PhoneSignerPhone {
                 return try await self.handle(request, from: computer, progress: progress)
             },
             pairingCode: { [weak self] computer, attemptsLeft in
-                await self?.askCode(for: computer, attemptsLeft: attemptsLeft, link: id)
+                await self?.askCode(for: computer, attemptsLeft: attemptsLeft, link: id, round: round)
             },
-            paired: { [weak self] computer in await self?.paired(computer) },
+            paired: { [weak self] computer in
+                // A different scan (or Cancel) may have arrived after submitting the digits.
+                guard await self?.paired(computer, link: id, round: round) == true else { return link.close() }
+            },
             connected: { [weak self] computer in
                 Task { @MainActor in
                     guard let self else { return }
+                    if let computer {
+                        guard self.foreground, link.isOpen,
+                              self.computers.contains(where: { $0.key == computer.key }) else { return link.close() }
+                    }
                     self.live[id] = computer
                     self.connected = self.live.values.first
                 }
@@ -173,25 +304,30 @@ final class PhoneSignerPhone {
                     Task { @MainActor in self?.announcers[token] = continuation }
                     continuation.onTermination = { _ in Task { @MainActor in self?.announcers[token] = nil } }
                 }
+            },
+            sharePreview: { [weak self] der, computer in
+                guard let self else { throw PhoneSignerFailure(.busy) }
+                return try await self.sharePreview(der, from: computer, on: link)
             })
         let known = computers
         Task.detached { [weak self] in
             try? await PhoneSignerPhoneSession.serve(link: link, identity: identity, computers: known,
-                                                     pairing: scanned, host: host)
-            await self?.linkEnded(id)
+                                                     pairing: scanned?.pairing, host: host)
+            await self?.linkEnded(id, round: round)
         }
     }
 
     /// The computer whose code was scanned now shows its digits. Returns what the owner typed, or nil
     /// when they gave up, the tries are used up or the computer went away.
-    private func askCode(for computer: PhoneSignerPeer, attemptsLeft: Int?, link id: ObjectIdentifier) async -> String? {
-        guard pairing != nil, offer != nil else { return nil }
+    private func askCode(for computer: PhoneSignerPeer, attemptsLeft: Int?,
+                         link id: ObjectIdentifier, round: UUID?) async -> String? {
+        guard foreground, !Task.isCancelled, case .waiting? = pairing,
+              offer?.claim(id, round: round) == true else { return nil }
         guard attemptsLeft != 0 else {
             failPairing()
             return nil
         }
         patience?.cancel()   // the computer answered; from here it keeps the time
-        codeLink = id
         pairing = .code(computer: computer.name, attemptsLeft: attemptsLeft)
         let token = UUID()
         return await withTaskCancellationHandler {
@@ -213,9 +349,8 @@ final class PhoneSignerPhone {
     }
 
     /// A link ended. If it was the one pairing ran on and pairing did not complete, say so.
-    private func linkEnded(_ id: ObjectIdentifier) {
-        guard codeLink == id else { return }
-        codeLink = nil
+    private func linkEnded(_ id: ObjectIdentifier, round: UUID?) {
+        guard offer?.owns(id, round: round) == true else { return }
         switch pairing {
         case .code?, .waiting?: failPairing()
         default: break
@@ -223,14 +358,16 @@ final class PhoneSignerPhone {
     }
 
     private func failPairing() {
-        patience?.cancel()
-        offer = nil
-        codeLink = nil
+        resetAttempt()
         pairing = .failed
         refresh()
     }
 
-    private func currentCertificate() -> Data? { certificate() }
+    private func currentCertificate() -> Data? {
+        // The core checks again before each outgoing chunk. Stop immediately even if
+        // the Bluetooth queue has not yet processed the foreground change.
+        foreground && UIApplication.shared.applicationState != .background ? certificate() : nil
+    }
 
     private func handle(_ request: PhoneSignerSignRequest, from computer: PhoneSignerPeer,
                         progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
@@ -238,14 +375,14 @@ final class PhoneSignerPhone {
         return try await sign(request, computer, progress)
     }
 
-    private func paired(_ computer: PhoneSignerPeer) {
+    private func paired(_ computer: PhoneSignerPeer, link id: ObjectIdentifier, round: UUID?) -> Bool {
+        guard foreground, case .waiting? = pairing, offer?.owns(id, round: round) == true else { return false }
         computers.removeAll { $0.key == computer.key }
         computers.insert(computer, at: 0)
         store.save(computers)
-        patience?.cancel()
-        offer = nil
-        codeLink = nil
-        if pairing != nil { pairing = .connected(computer.name) }
+        resetAttempt()
+        pairing = .connected(computer.name)
+        return true
     }
 }
 

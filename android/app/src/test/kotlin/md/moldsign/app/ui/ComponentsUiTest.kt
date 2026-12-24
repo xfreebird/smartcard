@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -96,7 +97,10 @@ class ComponentsUiTest {
         val ready = IdentityCardContent("r1", "miniLector EVO", "ION POPESCU", "POPESCU", "ION", "15 03 2030", "MDQSign", true, null, 6f, "Ready card")
         val reading = ready.copy(readerId = "r2", hasIdentity = false, surname = "", givenNames = "")
         val problem = ready.copy(readerId = "r3", problem = "Remove and insert the card", description = "Problem")
+        val preview = ready.copy(portrait = Bitmap.createBitmap(24, 32, Bitmap.Config.ARGB_8888).asImageBitmap(),
+            validUntil = "15 03 2035", documentExpiry = true, savedCopy = true, issuer = "MDA")
         show {
+            IdCardFace(preview, reserveDisclosure = true, showReader = false)
             IdCardFace(ready)
             IdCardFace(ready, usedForSigning = true, reserveDisclosure = true, showReader = false)
             IdCardFace(reading)

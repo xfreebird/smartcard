@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class CardCarouselUITests: XCTestCase {
     private var app: XCUIApplication!
-    private let holders = ["Popescu Ion", "Mîndru Ștefan", "Rusu Ana"]
+    private let holders = ["Popescu Ion", "Rusu Ana", "Mîndru Ștefan"]
 
     override func setUp() {
         super.setUp()
@@ -71,8 +71,12 @@ final class CardCarouselUITests: XCTestCase {
     }
 
     private func card(_ index: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH %@", holders[index] + ", card de identitate")
+        // VoiceOver identifies the date as document expiry when details are available,
+        // or certificate expiry for a signing-only card.
+        let holder = holders[index] + ", "
+        return app.collectionViews["signing.reader.cards"].descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+                        holder + "Data expirării documentului, ", holder + "Expirare certificat, ")
         ).firstMatch
     }
 

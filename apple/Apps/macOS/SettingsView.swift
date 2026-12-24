@@ -9,25 +9,33 @@ struct SettingsView: View {
         TabView(selection: $selection.tab) {
             GeneralSettings().tabItem { Label(L10n.text(.ui_general), systemImage: "gearshape") }
                 .tag(SettingsSelection.Tab.general)
-            SavedCardPINsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "key") }
+            MacSavedCardsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle") }
                 .tag(SettingsSelection.Tab.pins)
+            Form { StampSettings() }
+                .formStyle(.grouped)
+                .tabItem { Label(L10n.text(.settings_stamp), systemImage: "seal") }
+                .tag(SettingsSelection.Tab.stamp)
             BridgeSettings().tabItem { Label(L10n.text(.ui_browser_connection), systemImage: "globe") }
                 .tag(SettingsSelection.Tab.browser)
             AboutContent().tabItem { Label(L10n.text(.about_app_title), systemImage: "info.circle") }
                 .tag(SettingsSelection.Tab.about)
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 560, height: 530)
         .background(WindowReader { WindowPresentation.shared.register($0, for: .settings) })
     }
 }
 
 private struct GeneralSettings: View {
+    @Environment(AppModel.self) private var model
     @State private var showsCards = false
+    @State private var showsDeviceReport = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchError: String?
     @State private var launchNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @AppStorage("appLanguage", store: AppPreferencesStore.defaults) private var language = "system"
     @AppStorage("appTheme", store: AppPreferencesStore.defaults) private var theme = "system"
+    @AppStorage(LaunchWindowPolicy.showsAtLaunchKey, store: AppPreferencesStore.defaults)
+    private var showsMainWindowAtLaunch = LaunchWindowPolicy.showsAtLaunchDefault
 
     private var languageChoice: Binding<String> {
         Binding(get: { language }, set: { value in
@@ -38,14 +46,21 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            DemoModeSettings()
+            if !model.isScreenshotCapture { DemoModeSettings() }
             Section(L10n.text(.settings_signing)) {
-                Button { showsCards = true } label: {
-                    Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
-                }.accessibilityIdentifier("settings.card")
+                HStack {
+                    Button { showsCards = true } label: {
+                        Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
+                    }.accessibilityIdentifier("settings.card")
+                    Spacer()
+                    if model.offersSigningSource {
+                        SigningSourcePicker { source in
+                            if source == .phone && model.phoneSigner.phone == nil { showsCards = true }
+                        }
+                    }
+                }
                 PhoneSignerSettingsRow()
             }
-            ExperimentalTokenSettings()
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")
@@ -77,18 +92,20 @@ private struct GeneralSettings: View {
                     Button(L10n.text(.startup_allow)) { SMAppService.openSystemSettingsLoginItems() }
                 }
                 if let launchError { Text(launchError).font(.caption).foregroundStyle(Theme.danger) }
+                Toggle(L10n.text(.startup_show_main_window), isOn: $showsMainWindowAtLaunch)
+                    .accessibilityIdentifier("settings.showMainWindowAtLaunch")
+                Text(L10n.text(.startup_show_main_window_detail)).font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("settings.background")
-            #if !APP_STORE
-            Section {
-                SettingsDisclosure(title: .automation_title) { AgentBrokerSettingsView() }
-                    .accessibilityIdentifier("settings.automation")
+            Section(L10n.text(.automation_title)) {
+                MacMCPSettingsRow()
             }
-            #endif
+            DiagnosticsSettings(showsReport: $showsDeviceReport)
         }
         .formStyle(.grouped)
+        .deviceReportSheet(isPresented: $showsDeviceReport)
         .sheet(isPresented: $showsCards) {
             NavigationStack {
-                CardScreen()
+                CardScreen(inSettings: true)
                     .navigationTitle(L10n.text(.settings_card_reader))
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.text(.ui_done)) { showsCards = false }
@@ -147,7 +164,6 @@ private struct BridgeNameNotice: View {
 }
 
 private struct BridgeSettings: View {
-    @AppStorage("browserStampsEnabled", store: AppPreferencesStore.defaults) private var browserStamps = false
     @AppStorage("legacyDesktopClientEnabled", store: AppPreferencesStore.defaults) private var legacyDesktop = false
     @Environment(AppModel.self) private var model
     #if !APP_STORE
@@ -161,8 +177,6 @@ private struct BridgeSettings: View {
         @Bindable var model = model
         Form {
             Toggle(L10n.text(.ui_respond_to_signing_requests_from_the_browser), isOn: $model.bridgeEnabled)
-            Toggle(L10n.text(.stamp_browser), isOn: $browserStamps)
-            Text(L10n.text(.stamp_batch_hint)).font(.caption).foregroundStyle(.secondary)
             if model.bridgeState == .portBusy {
                 #if !APP_STORE
                 Text(L10n.text(vendorListening ? .ui_the_ports_are_in_use_by_moldsign_desktop_suite_java_quit_it_to_use_this_application : .vendor_other_conflict))

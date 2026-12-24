@@ -4,6 +4,7 @@ import Foundation
 /// docs/10 §4.2 + §0 "Semnează": card wallet on top (status first, the cards are the selector), drop →
 /// automatic format chips → one primary button; the action bar carries the status light (LNX-09, UX-01/02/07).
 final class SignPage {
+    var onShowSignatures: ((String) -> Void)?
     let root: Widget
     private let controller: AppController
     private let window: () -> UnsafeMutablePointer<GtkWindow>?
@@ -75,7 +76,7 @@ final class SignPage {
         append(content, errorGroup)
 
         // Result
-        resultGroup = preferencesGroup(title: L10n.text(.saved_signed))
+        resultGroup = preferencesGroup(title: L10n.text(.linux_signed_documents))
         resultList = boxedList()
         groupAdd(resultGroup, resultList)
         append(content, resultGroup)
@@ -200,7 +201,7 @@ final class SignPage {
                 self?.controller.remove(id)
             }
             setSensitive(remove, !c.isSigning)
-            let stampSummary = item.stamp.map { $0.allPages ? L10n.text(.file_stamp_all) : "\(L10n.text(.file_stamp_page)) \($0.page+1)" } ?? L10n.text(.file_stamp_off)
+            let stampSummary = StampPageChoice.summary(item.stamp)
             let formatTag = hbox(spacing: 4, [image("x-office-document-symbolic"), label(item.format.label)])
             addClasses(formatTag, ["file-tag", "format-tag"])
             let tags = vbox(spacing: 6, [formatTag]); gtk_widget_set_halign(tags, GTK_ALIGN_START)
@@ -213,12 +214,10 @@ final class SignPage {
                 let stamp = button(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit)) { [weak self] in
                     guard let self else { return }
                     gtk_popover_popdown(popover.cast())
-                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder, applyQueue: { value in
-                        for queued in self.controller.signItems where queued.format == .padesT {
-                            var template = value
-                            if queued.id != item.id { template?.documentSHA256 = nil }
-                            self.controller.setStamp(template, for: queued.id)
-                        }
+                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder,
+                                          memory: self.controller.stampMemory, applyQueue: { value in
+                        // Another document: not bound to this one's bytes, and only the pages it has.
+                        self.controller.setStampForQueue(value, madeOn: id)
                     }) { value in self.controller.setStamp(value, for: id) }
                 }
                 setSensitive(stamp, !c.isSigning)
@@ -269,7 +268,9 @@ final class SignPage {
         resultKey = key
         clearList(resultList)
         for url in signed {
-            let actions = DocumentActions(path: url.path, parent: window)
+            let actions = DocumentActions(path: url.path, parent: window) { [weak self] in
+                self?.onShowSignatures?(url.path)
+            }
             let row = actionRow(title: url.lastPathComponent, subtitle: url.pathExtension.uppercased(),
                                 icon: "object-select-symbolic", iconClasses: ["success"], suffix: [actions.controls])
             gtk_widget_set_tooltip_text(row, url.path)

@@ -27,6 +27,7 @@ import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.DigestInfo
+import md.moldsign.core.IdentityDocument
 import md.moldsign.core.TestEidCard
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import md.moldsign.core.phonesigner.PhoneSignerFailureCode
@@ -57,7 +58,7 @@ import kotlin.concurrent.thread
 @RunWith(RobolectricTestRunner::class)
 class ComputerSigningViewModelTest {
     private val app = ApplicationProvider.getApplicationContext<MoldSignApp>()
-    private val card = TestEidCard("Ana Semnatar")
+    private val card = TestEidCard("Ana Semnatar", subjectSerial = "0000000000001")
     private val reader = TestCardReader(card)
     private val office = TestComputer("Birou")
     private val store = PhoneSignerKeyStore(File(app.noBackupFilesDir, "phone-signer-vm").apply { deleteRecursively() }, TestSeal())
@@ -171,6 +172,33 @@ class ComputerSigningViewModelTest {
         assertArrayEquals(card.certificate, session().second.certificate)
     }
 
+    private val document = IdentityDocument("AA1111111", "TEST", "ANA", "MDA", "MDA", "F", "990301", "330901",
+        byteArrayOf(1), personalNumber = "0000000000001")
+
+    @Test fun interruptedCertificateReadDoesNotPublishAnUnsavedCard() {
+        start(nfc = true, paired = false)
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        container.nfc.resumed(activity)
+        val interrupted = card.transport()
+        var exchanges = 0
+        nfcRadio.cardOnEnable = FakeTag("interrupted", FakeIsoDep {
+            if (++exchanges == 8) throw java.io.IOException("field lost")
+            interrupted.transmit(it)
+        })
+        val failure = computer { runCatching { vm.completeNfcRead(document) }.exceptionOrNull() }
+        assertTrue(failure is IncompleteCardRead)
+        assertEquals(8, exchanges)
+        assertNull(vm.computerCard.value)
+        assertTrue(SavedCardIdentities(app).read().isEmpty())
+        val transport = card.transport()
+        nfcRadio.representOnIgnore = FakeTag("again", FakeIsoDep { transport.transmit(it) })
+        val preview = computer { vm.completeNfcRead(document) }
+        assertArrayEquals(card.certificate, preview.certificate.der)
+        assertNull(vm.computerCard.value)
+        assertTrue(SavedCardIdentities(app).read().isEmpty())
+        assertEquals(0, card.pinAttempts)
+    }
+
     @Test fun theCardReadOverNfcBecomesTheCardForComputers() {
         start(nfc = true)
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
@@ -183,8 +211,12 @@ class ComputerSigningViewModelTest {
 
         val transport = card.transport()
         nfcRadio.cardOnEnable = FakeTag("eid", FakeIsoDep { transport.transmit(it) })
-        vm.identifyNfcCard()
+        val preview = computer { vm.completeNfcRead(document) }
+        assertNull(vm.computerCard.value)
+        // Simulate the registry write after protected storage approves the user's Save card.
+        repeat(2) { assertTrue(container.savedCardIdentities.save(preview.certificate)) }
         awaitMain { vm.computerCard.value != null && !container.busy.value }
+        assertEquals(vm.defaultCardId.value, vm.browserNfc.certificate.value?.sha1Hex)
         assertNull(vm.computerCard.value?.readerId)
         assertArrayEquals(card.certificate, vm.computerCard.value?.certificate?.der)
         // Reading who the card belongs to needs no PIN; the public identity is remembered.
@@ -196,21 +228,6 @@ class ComputerSigningViewModelTest {
         // Switching to the reader announces the card in the reader, here the same one, so nothing is sent twice.
         vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
         awaitMain { vm.computerCard.value?.readerId == "usb-1" }
-
-        // With NFC switched off the owner is told to turn it on; closing a scan is not an error.
-        vm.consumeMessage()
-        nfcRadio.enabled = false
-        vm.identifyNfcCard()
-        assertEquals(UiMessage.Text(R.string.nfc_enable), vm.message.value)
-        vm.consumeMessage()
-        nfcRadio.enabled = true
-        nfcRadio.cardOnEnable = null
-        nfcRadio.representOnIgnore = null
-        vm.identifyNfcCard()
-        awaitMain { container.nfc.phase.value == NfcSigningController.Phase.Waiting }
-        container.nfc.cancel()
-        awaitMain { !container.busy.value && container.nfc.phase.value == null }
-        assertNull(vm.message.value)
     }
 
     @Test fun connectionCodesOpenTheSheetButNotInDemoMode() {
@@ -230,7 +247,7 @@ class ComputerSigningViewModelTest {
         // The card in the reader is not offered to anyone, and nothing can be signed with it for a computer.
         assertNull(container.computerSigning.card())
         assertNull(runBlocking { container.phoneSigner.certificate() })
-        vm.identifyNfcCard()
+        assertFalse(vm.identityPreviewAvailable)
         assertFalse(container.busy.value)
     }
 }

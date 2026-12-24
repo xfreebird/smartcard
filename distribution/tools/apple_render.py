@@ -74,7 +74,10 @@ for lang in COPY:
    size=int(W*(.061 if family in ('iphone','duo-compact') else .044 if family=='ipad' else .037));top=int(H*(.13 if family=='duo-expanded' else .105 if family=='macos' else .09))
    y=textblock(d,headline,(m,top),size,W-2*m,(22,39,73),True)
    y=textblock(d,sub,(m,y+int(H*.012)),int(size*.43),W-2*m,(65,80,110))
-   image=device_frame(Image.open(path),family);box=(W-2*m,H-y-int(H*.085));scale=min(box[0]/image.width,box[1]/image.height)
+   with Image.open(path) as screenshot:
+    image=device_frame(screenshot,family)
+    if image is screenshot:image=image.copy()
+   box=(W-2*m,H-y-int(H*.085));scale=min(box[0]/image.width,box[1]/image.height)
    iw,ih=int(image.width*scale),int(image.height*scale);image=image.resize((iw,ih),Image.Resampling.LANCZOS);corner=int(min(iw,ih)*(.03 if family=='macos' else .045));mask=Image.new('L',(iw,ih));ImageDraw.Draw(mask).rounded_rectangle((0,0,iw-1,ih-1),radius=corner,fill=255);originalAlpha=image.getchannel('A');from PIL import ImageChops;image.putalpha(originalAlpha if family in ('iphone','duo-compact','duo-expanded') else ImageChops.multiply(originalAlpha,mask));x=(W-iw)//2;iy=y+int(H*.025)
    shadow=Image.new('RGBA',canvas.size)
    if family in ('iphone','duo-compact','duo-expanded'):shadow.paste((30,50,100,70),(x,iy,x+iw,iy+ih),image.getchannel('A'))

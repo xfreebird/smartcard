@@ -12,6 +12,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
+import md.moldsign.app.nfc.FakeIsoDep
+import md.moldsign.app.nfc.FakeNfcRadio
+import md.moldsign.app.nfc.FakeTag
+import md.moldsign.app.nfc.NfcSigningController
 import md.moldsign.app.application.AppContainer
 import md.moldsign.app.phonesigner.ComputerSide
 import md.moldsign.app.phonesigner.FakeRadio
@@ -57,11 +61,12 @@ class ComputerSigningUiTest : AppUiTest() {
      * The real app without a radio. [paired]: the phone already knows the computer, as the app reads its list of
      * computers when it starts.
      */
-    private fun install(paired: Boolean = false) {
+    private fun install(paired: Boolean = false, nfc: FakeNfcRadio? = null) {
         org.robolectric.shadows.ShadowNfcAdapter.setNfcHardwareExists(false)
         FakeMediaStore.install()
         if (paired) { store.identity(); store.save(listOf(office.peer(pairedAt = 1_700_000_000_000))) }
         installContainer(AppContainer(app, signingFactory = { reader }, readerFactory = { _, _ -> FakeReaderGateway() },
+            nfcFactory = { if (nfc == null) NfcSigningController(it) else NfcSigningController(nfc, it) },
             phoneSignerStore = { store },
             phoneSignerRadio = { { availability, accepted -> FakeRadio(availability, accepted).also { it.state = bluetooth; radio = it } } }))
     }
@@ -81,6 +86,49 @@ class ComputerSigningUiTest : AppUiTest() {
         navigate("settings")
         clickTag("settings.computer")
         awaitTag("computer.screen")
+    }
+
+    @Test fun computerReadOpensAddCardBeforePairingAndWaitsForAnExplicitRead() {
+        val nfc = FakeNfcRadio()
+        install(nfc = nfc)
+        launch(capture = false).use {
+            openPage()
+            clickTag("computer.readCard")
+            awaitTag("identity.manual")
+            assertTrue(showsTag("identity.camera"))
+            assertTrue(showsTag("identity.choose"))
+            clickTag("identity.manual")
+            awaitTag("identity.read")
+            assertTrue(shows(string(R.string.eidui_entry_nfc)))
+            assertFalse(showsTag("identity.save"))
+            assertFalse("enable" in nfc.calls)
+            tag("identity.input.1").performTextReplacement("AA1111111")
+            tag("identity.input.2").performTextReplacement("01031999")
+            tag("identity.input.3").performTextReplacement("01092033")
+            nfc.cardOnEnable = FakeTag("lost", FakeIsoDep { throw java.io.IOException("lost") })
+            clickTag("identity.read")
+            awaitText(string(R.string.eidui_nfc_lost))
+            assertTrue(showsTag("identity.read"))
+            assertTrue(app.container.savedCardIdentities.read().isEmpty())
+            clickText(string(R.string.action_cancel))
+            until("return to the computer screen") { !showsTag("identity.read") && showsTag("computer.readCard") }
+            assertTrue(shows(string(R.string.computer_card_none)))
+            assertEquals(0, card.pinAttempts)
+        }
+    }
+
+    @Test fun computerReadWithAConnectedReaderOpensTheSameForm() {
+        install(paired = true)
+        launch(capture = false).use {
+            openPage()
+            clickTag("computer.readCard")
+            awaitTag("identity.manual")
+            clickTag("identity.manual")
+            awaitTag("identity.read")
+            assertTrue(shows(string(R.string.eidui_entry_reader)))
+            assertFalse(showsTag("pin.field"))
+            assertEquals(0, card.pinAttempts)
+        }
     }
 
     /** Answers the system's permission question the screen just asked. */

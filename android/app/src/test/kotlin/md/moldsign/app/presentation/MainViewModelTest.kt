@@ -16,7 +16,9 @@ import md.moldsign.app.testing.awaitReadyCard
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
+import md.moldsign.core.PdfSignatureReason
 import md.moldsign.core.PdfStampPlacement
+import md.moldsign.core.PdfStampRect
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
@@ -70,6 +72,83 @@ class MainViewModelTest {
         vm.addForSigning(uris)
         awaitMain { vm.signItems.value.size >= names.size }
         return uris
+    }
+
+    private fun pdf(pages: Int): ByteArray {
+        val kids = (0 until pages).joinToString(" ") { "${3 + it} 0 R" }
+        val text = StringBuilder("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+        text.append("2 0 obj\n<< /Type /Pages /Kids [$kids] /Count $pages >>\nendobj\n")
+        for (page in 0 until pages) text.append("${3 + page} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n")
+        text.append("trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+        return text.toString().toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /** Seen on a phone: pages 5–7 for all, and the two-page file's row and editor showed pages it does not have. */
+    @Test fun theSameStampForAllShowsOnEachRowThePagesItsDocumentHas() {
+        val uris = listOf(documents.add("long.pdf", pdf(24)), documents.add("short.pdf", pdf(2)), documents.add("broken.pdf"))
+        vm.addForSigning(uris)
+        awaitMain { vm.signItems.value.size == 3 }
+        val long = vm.signItems.value.first()
+        val chosen = PdfStampPlacement(page = 4).selecting(listOf(4, 5, 6), preferred = 4).boundTo(pdf(24))
+
+        vm.setBatchStamp(long, chosen)
+        assertEquals("the document it was placed on has it at once", chosen, vm.signItems.value[0].stamp)
+        assertNotNull("and so has every other PDF, for a signature that starts now", vm.signItems.value[1].stamp)
+        awaitMain { vm.signItems.value[1].stamp?.page == 1 }
+        val short = vm.signItems.value[1].stamp!!
+        assertEquals(listOf(1), short.stampedPages(2))
+        assertNull(short.documentSHA256)
+        assertEquals(chosen, vm.signItems.value[0].stamp)
+        assertEquals("a file whose pages cannot be counted keeps the pages chosen", listOf(4, 5, 6), vm.signItems.value[2].stamp!!.stampedPages(24))
+
+        // A row edited while the files were read keeps the edit.
+        vm.setBatchStamp(long, chosen)
+        val edited = PdfStampPlacement(page = 0)
+        vm.setStamp(vm.signItems.value[1], edited)
+        awaitMain { true }
+        Thread.sleep(200)
+        awaitMain { true }
+        assertEquals(edited, vm.signItems.value[1].stamp)
+
+        vm.setBatchStamp(long, null)
+        assertTrue(vm.signItems.value.all { it.stamp == null })
+    }
+
+    /**
+     * "Apply to all queued PDFs" with a place of its own on pages 1 and 3: the three-page document is signed with
+     * both places, the two-page one with page 1 where it stood, and the signer receives what the rows show.
+     */
+    @Test fun theSameStampForAllKeepsEachPagesPlaceUpToTheSigner() {
+        val topLeft = PdfStampRect(0.05, 0.05, 0.3, 0.1)
+        val bottomRight = PdfStampRect(0.65, 0.85, 0.3, 0.1)
+        vm.addForSigning(listOf(documents.add("three.pdf", pdf(3)), documents.add("two.pdf", pdf(2)), documents.add("four.pdf", pdf(4))))
+        awaitMain { vm.signItems.value.size == 3 }
+        val source = vm.signItems.value.first()
+        val chosen = PdfStampPlacement(x = 0.25, y = 0.5, width = 0.3, height = 0.1).selecting(listOf(0, 2), preferred = 0)
+            .placing(topLeft, 0).placing(bottomRight, 2).boundTo(pdf(3))
+
+        // No file is read until the rows were looked at: a short PDF can be read, and its stamp fitted, before
+        // setBatchStamp returns.
+        documents.holdingReads {
+            vm.setBatchStamp(source, chosen)
+            assertEquals(chosen, vm.signItems.value[0].stamp)
+            assertEquals("at once, with the places, for a signature that starts now", chosen.pagePlaces, vm.signItems.value[1].stamp?.pagePlaces)
+            assertEquals("and the longer one too", chosen.pagePlaces, vm.signItems.value[2].stamp?.pagePlaces)
+        }
+        awaitMain { vm.signItems.value[1].stamp?.pagePlaces?.isEmpty() == true }
+        val short = vm.signItems.value[1].stamp!!
+        assertEquals(listOf(0), short.stampedPages(2))
+        assertEquals("page 1 where it stood, as the one place", topLeft, short.place)
+        assertNull(short.documentSHA256)
+        val long = vm.signItems.value[2].stamp!!
+        assertEquals(chosen.copy(documentSHA256 = null), long)
+        assertEquals(topLeft, long.placeOn(0))
+        assertEquals(bottomRight, long.placeOn(2))
+
+        vm.sign()
+        awaitMain(30_000) { idle() && vm.signedResults.value.size == 3 }
+        assertEquals(listOf("three.pdf", "two.pdf", "four.pdf"), signing.signed)
+        assertEquals(listOf<PdfStampPlacement?>(chosen, short, long), signing.stamps)
     }
 
     @Test fun documentQueueEditing() {
@@ -309,6 +388,58 @@ class MainViewModelTest {
         assertTrue(vm.exportPublicCertificate(der, Uri.parse("test://export/recipient.cer")))
         assertArrayEquals(der, documents.written[Uri.parse("test://export/recipient.cer")])
         try { vm.protectionPreview(decrypt = false); throw AssertionError("preview needs demo mode") } catch (_: IllegalStateException) {}
+    }
+
+    @Test fun theReasonFromSettingsReachesEveryPdfSignature() {
+        assertEquals(PdfSignatureReason.Standard, vm.signatureReason)
+        vm.signatureReason = PdfSignatureReason.Custom("Verificat")
+        assertEquals(PdfSignatureReason.Custom("Verificat"), container.stampPreferences.reason)
+        queue("a.pdf", "b.txt", "c.pdf")
+        val stamp = PdfStampPlacement(reason = PdfSignatureReason.Endorsed)
+        vm.setStamp(vm.signItems.value[2], stamp)
+        vm.sign()
+        awaitMain(30_000) { idle() && vm.signedResults.value.size == 3 }
+        assertEquals(listOf("a.pdf", "b.txt", "c.pdf"), signing.signed)
+        // The XML signature has no reason. A stamp goes along with the reason from Settings and names its own.
+        assertEquals(listOf(PdfSignatureReason.Custom("Verificat"), PdfSignatureReason.Custom("Verificat")), signing.reasons)
+        assertEquals(listOf(null, stamp), signing.stamps)
+    }
+
+    @Test fun theDeviceReportStartsWithTheAppLine() = runBlocking {
+        assertTrue(vm.deviceReportAvailable)
+        assertNull("no device in the reader", vm.readDeviceReport())
+        assertNull(vm.deviceReport.value)
+        signing.deviceReport = "reader Test-reader\natr 3B9F\n"
+        val report = vm.readDeviceReport()!!
+        assertEquals(listOf(container.diagnostics.appLine, "reader Test-reader", "atr 3B9F"), report.trim().lines())
+        assertEquals("kept for the page that shows it", report, vm.deviceReport.value)
+        assertEquals("the reader of the selected card", listOf<String?>("usb-1", "usb-1"), signing.probedReaders)
+        assertFalse("the light goes off again", container.busy.value)
+
+        // A device the app could not read is the one a report is wanted for.
+        signing.unreadable = setOf("usb-2")
+        readers.readers.value = listOf(ReaderSlot("usb-1", "Test reader", ReaderSlot.State.Card, 1), ReaderSlot("usb-2", "Token", ReaderSlot.State.Card, 2))
+        awaitMain { container.wallet.value.cards.size == 2 && container.wallet.value.cards.none { it.isReading } && !container.status.value.busy }
+        assertEquals("usb-1", container.wallet.value.selectedCard?.readerId)
+        assertNotNull(container.wallet.value.cards.single { it.readerId == "usb-2" }.problem)
+        assertNotNull(vm.readDeviceReport())
+        assertEquals("usb-2", signing.probedReaders.last())
+    }
+
+    @Test fun aLogThatIsOnNotesTheCodeOfEveryShownError() {
+        val log = container.diagnostics
+        try {
+            log.setEnabled(true)
+            queue("Contract Ion Exemplu.pdf")
+            signing.failure = CardError.Network("http://tsp.pki.gov.md/moldsign2/ did not answer")
+            vm.sign()
+            awaitMain(30_000) { idle() && vm.signItems.value.single().error != null }
+            val written = log.file.readLines()
+            assertEquals(1, written.count { it.contains("\"e\":\"ui.error\"") && it.contains("\"error\":\"net.transport\"") })
+            assertFalse("no document name and no address", written.any { it.contains("Exemplu") || it.contains("tsp.pki") })
+        } finally {
+            md.moldsign.core.DiagnosticLog.shared.stop()
+        }
     }
 
     private fun string(id: Int, vararg args: Any) = app.getString(id, *args)

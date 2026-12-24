@@ -1,30 +1,18 @@
 package md.moldsign.app.pin
 
-import md.moldsign.app.R
-
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
-import android.security.keystore.KeyProperties
 import android.util.Base64
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
-import java.security.KeyStore
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlin.coroutines.resume
 
 /** One DataStore per process for the vault file (internal for the record-handling tests). */
 internal val Context.pinStore by preferencesDataStore(name = "pin_vault")
@@ -41,10 +29,9 @@ internal val Context.pinStore by preferencesDataStore(name = "pin_vault")
 class PinVault(context: Context) {
     private val appContext = context.applicationContext
 
-    /** True when a class-3 (strong) biometric is enrolled, which the CryptoObject flow requires. */
-    fun isAvailable(): Boolean =
-        BiometricManager.from(appContext).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-            BiometricManager.BIOMETRIC_SUCCESS
+    private val key = AuthenticatedKey(appContext, KEY_ALIAS)
+
+    fun isAvailable(): Boolean = key.isAvailable()
 
     /** Account keys are available even if the reader is unplugged or older certificate metadata is missing. */
     val accounts = appContext.pinStore.data.map { records ->
@@ -55,8 +42,8 @@ class PinVault(context: Context) {
 
     /** Encrypts and stores [pin] after a biometric confirmation. Returns false if the user cancelled. */
     suspend fun save(activity: FragmentActivity, certId: String, pin: CharArray, title: String, subtitle: String): Boolean {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, getOrCreateKey()) }
-        val authed = authenticate(activity, cipher, title, subtitle) ?: return false
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key.getOrCreate()) }
+        val authed = key.authenticate(activity, cipher, title, subtitle) ?: return false
         authed.updateAAD(pinRecordBinding(certId))
         val plain = encodeUtf8(pin)
         try {
@@ -85,13 +72,13 @@ class PinVault(context: Context) {
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         try {
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, blob, 0, IV_SIZE))
+            cipher.init(Cipher.DECRYPT_MODE, key.getOrCreate(), GCMParameterSpec(128, blob, 0, IV_SIZE))
         } catch (e: KeyPermanentlyInvalidatedException) {
             // New biometric enrolled: the key is gone for good, so are the stored PINs.
             deleteAll()
             return null
         }
-        val authed = authenticate(activity, cipher, title, subtitle) ?: return null
+        val authed = key.authenticate(activity, cipher, title, subtitle) ?: return null
         authed.updateAAD(pinRecordBinding(certId))
         val plain = try {
             authed.doFinal(blob, IV_SIZE, blob.size - IV_SIZE)
@@ -116,52 +103,10 @@ class PinVault(context: Context) {
 
     suspend fun deleteAll() {
         appContext.pinStore.edit { it.clear() }
-        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS)
+        key.delete()
     }
 
-    private fun getOrCreateKey(): SecretKey {
-        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .setUserAuthenticationRequired(true) // auth-per-use: every PIN read needs the biometric
-            .setInvalidatedByBiometricEnrollment(true)
-            .build()
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
-            init(spec)
-            generateKey()
-        }
-    }
-
-    private suspend fun authenticate(activity: FragmentActivity, cipher: Cipher, title: String, subtitle: String): Cipher? =
-        suspendCancellableCoroutine { cont ->
-            val prompt = BiometricPrompt(
-                activity,
-                ContextCompat.getMainExecutor(activity),
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        if (cont.isActive) cont.resume(result.cryptoObject?.cipher)
-                    }
-
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        if (cont.isActive) cont.resume(null)
-                    }
-                },
-            )
-            val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle(title)
-                .setSubtitle(subtitle)
-                .setNegativeButtonText(activity.getString(android.R.string.cancel))
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                .build()
-            prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
-            cont.invokeOnCancellation { prompt.cancelAuthentication() }
-        }
-
-    // v1 records had no certificate binding. Never decrypt them: manual PIN entry and a successful
-    // signing operation are required before saving a v2 record with a fresh biometric confirmation.
+    // V1 records are unbound. Only replace them after signing or explicit PIN setup.
     private fun prefKey(certId: String) = stringPreferencesKey("$PIN_PREFIX$certId")
 
     private fun encodeUtf8(chars: CharArray): ByteArray {
@@ -176,7 +121,6 @@ class PinVault(context: Context) {
 
     private companion object {
         const val PIN_PREFIX = "pin_v2_"
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "moldsign.pinvault.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_SIZE = 12

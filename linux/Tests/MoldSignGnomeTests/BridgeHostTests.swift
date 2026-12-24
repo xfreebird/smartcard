@@ -73,6 +73,14 @@ final class BridgeHostTests: GnomeTestCase {
         XCTAssertTrue(onMainThread)
         XCTAssertEqual(onWorker({ server.previewPDFEnabled?() }), true)
         guard case .proceed? = onWorker({ server.previewPDF?(request, Data("%PDF".utf8)) }) else { return XCTFail("Expected proceed") }
+        // A stamp with a place of its own on single pages reaches the server's worker as the editor saved it.
+        let placed = PDFStampPlacement(page: 2, otherPages: [0], pagePlaces: [
+            0: PDFStampRect(x: 0, y: 0, width: 0.40, height: 0.113),
+            2: PDFStampRect(x: 0.60, y: 0.887, width: 0.40, height: 0.113),
+        ])
+        bridge.previewPDF = { _, _, answer in answer(.proceed(placed)) }
+        guard case .proceed(let relayed)? = onWorker({ server.previewPDF?(request, Data("%PDF".utf8)) }) else { return XCTFail("Expected proceed") }
+        XCTAssertEqual(relayed, placed)
         var results: [Error?] = []
         bridge.onSignResult = { results.append($1) }
         server.onSignResult?(request, CardError.pinBlocked)

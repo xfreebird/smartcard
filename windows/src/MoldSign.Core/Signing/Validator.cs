@@ -27,6 +27,8 @@ public sealed record VerificationReport
     public required string Name { get; init; }
     public required string Signer { get; init; }
     public bool ContentIntact { get; init; }
+    /// <summary>Unresolved detached XAdES file names. The caller decides which local files to supply.</summary>
+    public IReadOnlyList<string> MissingDetachedReferences { get; init; } = [];
     public bool SignatureValid { get; init; }
     public bool ChainTrusted { get; init; }
     public string SigningTime { get; init; } = "";
@@ -43,6 +45,9 @@ public sealed record VerificationReport
         value.Length == 13 && value.All(c => c >= '0' && c <= '9') ? value : null;
     public string Notes { get; init; } = "";
     public IReadOnlyDictionary<string, string> CertificateDetails { get; init; } = new Dictionary<string, string>();
+    // Machine-readable validity for PDF reports. The display dictionary uses local time and omits seconds.
+    public DateTimeOffset? CertificateNotBefore { get; init; }
+    public DateTimeOffset? CertificateNotAfter { get; init; }
 
     public Verdict Verdict => !(ContentIntact && SignatureValid) || TimestampImprintValid == false
         ? Verdict.Invalid
@@ -77,7 +82,8 @@ public static class Validator
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
         var text = Encoding.Latin1.GetString(pdf);
-        if (!text.StartsWith("%PDF-", StringComparison.Ordinal)) return [Failed("PAdES", "", "Not a PDF")];
+        // Bytes before the header are allowed, as viewers and the signer allow them; /ByteRange counts from the first byte.
+        if (PdfStructure.Find("%PDF-"u8, pdf, 0, Math.Min(pdf.Length, 1024)) < 0) return [Failed("PAdES", "", "Not a PDF")];
         var objects = DocumentRegex.Matches(text, @"(?<!\d)(\d+)\s+0\s+obj\b(?<body>.*?)endobj", RegexOptions.Singleline);
         var fields = new Dictionary<int, string>();
         foreach (Match obj in objects)
@@ -166,6 +172,7 @@ public static class Validator
                     reports.Add(new VerificationReport
                     {
                         Kind = "PAdES", Name = name, Signer = certificate.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(certificate),
+                        CertificateNotBefore = certificate.NotBefore.ToUniversalTime(), CertificateNotAfter = certificate.NotAfter.ToUniversalTime(),
                         ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(certificate, cms.Certificates),
                         SigningTime = attrs.TryGetValue("1.2.840.113549.1.9.5", out var signingTime) ? signingTime.Time().ToString("O", CultureInfo.InvariantCulture) : "",
                         TimestampTime = timestampTime, TimestampImprintValid = timestampValid,
@@ -217,6 +224,7 @@ public static class Validator
                     _ => throw new FormatException("Unsupported XML signature algorithm"),
                 };
                 var intact = true;
+                var missing = new List<string>();
                 var references = XadesXml.Children(info, "Reference").ToArray();
                 var propertyReferenceCount = 0;
                 var dataReferenceCount = 0;
@@ -259,6 +267,7 @@ public static class Validator
                         var basename = path[(path.LastIndexOf('/') + 1)..];
                         if (!referencedFiles.TryGetValue(basename, out var bytes))
                         {
+                            missing.Add(basename);
                             intact = false;
                             dataReferenceCount++;
                             continue;
@@ -306,6 +315,7 @@ public static class Validator
                 reports.Add(new VerificationReport
                 {
                     Kind = "XAdES", Name = name, Signer = cert.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(cert),
+                    MissingDetachedReferences = missing,
                     ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(cert, new X509Certificate2Collection()),
                     SigningTime = XadesXml.Child(signedSignature, "SigningTime", XadesXml.Xades).InnerText,
                     TimestampTime = timestampTime, TimestampImprintValid = timestampValid,

@@ -34,7 +34,7 @@ public sealed class AppDemoSourcesTests
 
     [Theory]
     [InlineData("Demo reader 1", "POPESCU ION", "01")]
-    [InlineData("Demo reader 2", "ISTRATI ELENA", "02")]
+    [InlineData("Demo reader 2", "RUSU ANA", "02")]
     public async Task Demo_cards_are_fictional_and_distinct_per_reader(string reader, string holder, string serial)
     {
         var result = await new DemoCardDataProvider("2").ReadAsync(reader);

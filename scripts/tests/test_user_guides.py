@@ -37,6 +37,8 @@ class OrganizeGuidesTests(TempCase):
         self.organizer.ROOT = self.tmp
         self.organizer.MAPS = {'windows-cli': self.organizer.MAPS['windows-cli']}
         self.organizer.slug_groups = python_slugs
+        for metadata in ('legacy-anchors', 'overview-metadata'):
+            copy_into(self.tmp, f'docs/user-guide/content/{metadata}.json')
         for lang in ('en', 'ro', 'ru'):
             copy_into(self.tmp, f'docs/user-guide/content/{lang}/windows-cli.md')
 
@@ -48,7 +50,7 @@ class OrganizeGuidesTests(TempCase):
 
     def test_task_pages_match_the_published_documentation(self):
         summary = self.organize()
-        self.assertEqual((summary['overviews'], summary['taskPages']), (3, 27))
+        self.assertEqual((summary['overviews'], summary['taskPages']), (3, 30))
         for lang in ('en', 'ro', 'ru'):
             docs = Path('website/docs' if lang == 'en' else f'website/i18n/{lang}/docusaurus-plugin-content-docs/current')
             for page in sorted((REPO / docs / 'platforms/windows-cli').glob('*.md')):
@@ -57,8 +59,8 @@ class OrganizeGuidesTests(TempCase):
                     self.assertEqual(generated.read_text(), page.read_text())
         manifest = json.loads((self.tmp / 'website/src/data/guide-navigation.json').read_text())
         topics = [topic['id'] for topic in manifest['platforms'][0]['topics']]
-        self.assertEqual(topics[:4], ['setup', 'verification', 'mcp', 'unattended'])
-        self.assertEqual(manifest['platforms'][0]['topics'][1]['labels']['en'], 'Verify with MCP')
+        self.assertEqual(topics[:5], ['setup', 'signing', 'verification', 'mcp', 'unattended'])
+        self.assertEqual(manifest['platforms'][0]['topics'][2]['labels']['en'], 'Check a signature')
         self.assertTrue(all(target.split('/#')[0] in topics for target in manifest['platforms'][0]['anchors']['en'].values()))
         self.assertEqual(self.organize(check=True)['filesUpdated'], 0)
 
@@ -79,6 +81,14 @@ class OrganizeGuidesTests(TempCase):
         shutil.move(source, published)
         self.organize()
         self.assertTrue(source.is_file())
+
+    def test_generated_directory_cannot_replace_canonical_source(self):
+        self.organize()
+        source = self.tmp / 'docs/user-guide/content/ro/windows-cli.md'
+        source.unlink()
+        with self.assertRaisesRegex(SystemExit, 'Missing canonical source'):
+            self.organize()
+        self.assertFalse(source.exists())
 
     def test_slug_groups_delegate_to_github_slugger(self):
         with patch.object(self.organizer.subprocess, 'run', return_value=completed(stdout='[["a-b"]]')) as node:
@@ -143,6 +153,12 @@ class WriteAndroidGuidesTests(TempCase):
     def test_guides_place_markers_from_recorded_layouts(self):
         for lang, folder in (('ro', 'values'), ('en', 'values-en'), ('ru', 'values-ru')):
             copy_into(self.tmp, f'android/app/src/main/res/{folder}/strings.xml')
+            for slug in ('android', 'android-tablet'):
+                copy_into(self.tmp, f'docs/user-guide/content/{lang}/{slug}.md')
+        source = self.tmp / 'docs/user-guide/content/en/android.md'
+        original = source.read_text() + ('\n<GuideScreenshot src="/img/guide/android-phone/en/connect.png" '
+                                         'steps={[{"text": "Allow access."}]} />\n')
+        source.write_text(original)
         strings = {n.get('name'): ''.join(n.itertext()) for n in
                    ET.parse(self.tmp / 'android/app/src/main/res/values-en/strings.xml').getroot()}
         xml = self.tmp / '.local/guide-layouts/android'
@@ -150,7 +166,10 @@ class WriteAndroidGuidesTests(TempCase):
         (xml / 'android-phone-en-connect.xml').write_bytes(layout((strings['action_allow'], '', '[100,200][300,400]')))
         (xml / 'android-phone-en-sign.xml').write_bytes(layout(
             ('', 'ION POPESCU 2 cards', '[0,0][10,10]'), ('', 'ION POPESCU', '[100,100][600,500]'),
+            (strings['guided_continue'], '', '[594,2000][990,2032]'),
             ('', 'ION POPESCU', '[100,100][200,150]'), ('x', '', 'invalid')))
+        (xml / 'android-tablet-en-sign.xml').write_bytes(layout(
+            (strings['guided_continue'], '', '[1088,570][1280,607]')))
         (xml / 'android-tablet-en-pin.xml').write_bytes(layout(('PIN field', '', '[160,110][480,330]')))
         (xml / 'android-phone-en-sign-failure.xml').write_bytes(
             layout((strings['error_network'].replace('%1$s', 'TSA'), '', '[50,50][60,60]')))
@@ -158,16 +177,23 @@ class WriteAndroidGuidesTests(TempCase):
         (xml / 'android-phone-en-results.xml').write_bytes(b'')
         result = run('scripts/docs/write-android-guides.py', root=self.tmp)
         self.assertEqual(result.code, 0, result.stderr)
-        phone = (self.tmp / 'docs/user-guide/content/en/android.md').read_text()
-        tablet = (self.tmp / 'docs/user-guide/content/en/android-tablet.md').read_text()
+        self.assertEqual(source.read_text(), original)
+        drafts = self.tmp / '.local/guide-drafts/android'
+        phone = (drafts / 'en/android.md').read_text()
+        tablet = (drafts / 'en/android-tablet.md').read_text()
         self.assertIn('"x": 7.3, "y": 12.5', phone)  # allow button: left edge minus 2 %, vertical centre
         self.assertIn('"x": 13.3, "y": 9.2', phone)  # largest selected card face, offset beside it
-        self.assertIn('"x": 53, "y": 84', phone)  # fixed phone sign action
+        self.assertIn('"x": 53.0, "y": 84.0', phone)  # recorded Continue button
         self.assertIn('"x": 8.0, "y": 20.0', tablet)
-        self.assertIn('"x": 66, "y": 53.5', tablet)
-        self.assertIn('Open Documents', tablet)
-        self.assertNotIn('Open Documents', phone)
-        self.assertTrue((self.tmp / 'docs/user-guide/content/ru/android.md').read_text().startswith('---\ntitle: Телефон'))
+        self.assertIn('"x": 66.0, "y": 53.5', tablet)
+        self.assertIn('Android tablet', tablet)
+        self.assertIn('Android phone', phone)
+        self.assertIn('Open **Documents**', tablet)
+        self.assertIn('Open **Files**', phone)
+        self.assertIn('Settings → Signing → Saved cards', phone)
+        self.assertIn('Use NFC or a USB reader', tablet)
+        self.assertEqual((drafts / 'ru/android.md').read_text(),
+                         (self.tmp / 'docs/user-guide/content/ru/android.md').read_text())
 
 
 class FakeAndroid:
@@ -209,6 +235,8 @@ class CaptureAndroidGuideTests(TempCase):
         apk = self.tmp / 'android/app/build/outputs/apk/debug/app-debug.apk'
         apk.parent.mkdir(parents=True)
         apk.write_bytes(b'apk')
+        for folder in ('values', 'values-en', 'values-ru'):
+            copy_into(self.tmp, f'android/app/src/main/res/{folder}/strings.xml')
 
     def capture(self, device, **env):
         with patch('subprocess.check_output', device), patch('time.sleep'):
@@ -236,10 +264,12 @@ class CaptureAndroidGuideTests(TempCase):
     def test_unsafe_device_states_stop_the_capture(self):
         self.assertIn('explicit Android emulator serial',
                       str(run('scripts/docs/capture-android-guide.py', env={'GUIDE_ANDROID_SERIAL': 'R58M123'}).code))
+        strings = ET.parse(self.tmp / 'android/app/src/main/res/values-en/strings.xml')
+        warning = strings.find("string[@name='demo_mode_disclaimer']").text
         cases = [
             (FakeAndroid(self, layout(('x', '', '[0,0][1,1]'), package=False)), 'Unexpected foreground window'),
             (FakeAndroid(self, layout(('x', '', '[0,0][1,1]'))), 'Completed sample files missing'),
-            (FakeAndroid(self, layout(('demo.banner DEMO-Application-NOT-SIGNED.pdf', '', '[0,0][1,1]'))), 'Demo banner'),
+            (FakeAndroid(self, layout((f'{warning} DEMO-Application-NOT-SIGNED.pdf', '', '[0,0][1,1]'))), 'Demo wording'),
             (FakeAndroid(self, ready=False), 'Not ready'),
         ]
         for device, message in cases:

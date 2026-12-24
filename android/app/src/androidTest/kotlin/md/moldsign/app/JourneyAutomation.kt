@@ -25,7 +25,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
         val originalDemo = app.demoModeEnabled
         val results = mutableListOf<String>()
         val firstLaunch = FirstLaunchAutomation(runner)
-        runner.runOnMainSync { check(app.changeDemoMode(true)) }
+        runner.checkedOnMain { check(app.changeDemoMode(true)) }
         try {
             results += firstLaunch.run()
             for ((scenario, verdict) in listOf(
@@ -51,12 +51,25 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     check(kotlin.math.abs(actionBounds.centerY() - titleBounds.centerY()) <= 24 * activity.resources.displayMetrics.density) {
                         "Clear results must be beside the navigation-bar title: action=$actionBounds title=$titleBounds"
                     }
-                    ui.clickIdAndAwait("verify.clearResults", "cleared verdict") { ui.text(title) == null && ui.text(clear) == null }
-                    check(ui.id("verify.pickFiles") != null)
-                    check(ui.text(activity.getString(R.string.action_choose_document)) != null)
+                    // These scenarios run in user demo mode. Clearing a fixture must return
+                    // to the sample action, never to the system document picker.
+                    ui.clickIdAndAwait("verify.clearResults", "cleared verdict and available sample preview") {
+                        ui.text(title) == null && ui.text(clear) == null &&
+                            ui.id("verify.pickFiles")?.isEnabled == true &&
+                            ui.text(activity.getString(R.string.demo_verify_sample)) != null &&
+                            ui.text(activity.getString(R.string.demo_verify_sample_hint)) != null
+                    }
+                    check(ui.text(activity.getString(R.string.action_choose_document)) == null)
+                    if (scenario == "verify-valid") {
+                        ui.clickIdAndAwait("verify.pickFiles", "simulated verification without a trust verdict") {
+                            ui.text(activity.getString(R.string.demo_verify_success)) != null &&
+                                ui.text(activity.getString(R.string.demo_verify_description)) != null &&
+                                ui.text(title) == null && ui.text(activity.getString(R.string.verdict_valid_body)) == null
+                        }
+                    }
                     results += "$scenario:pass"
                 } finally {
-                    runner.runOnMainSync { activity.finish() }
+                    runner.checkedOnMain { activity.finish() }
                     runner.waitForIdleSync()
                 }
             }
@@ -68,11 +81,9 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
             )) {
                 val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .putExtra("demo", scenario).putExtra("demo_page", "card").putExtra("store_capture", true))
+                    .putExtra("demo", scenario).putExtra("demo_page", "sign").putExtra("store_capture", true))
                 try {
-                    val method = activity.getString(R.string.guided_method_caption)
-                    ui.clickTextAndAwait(activity.getString(R.string.settings_card_reader), "Cards and readers sheet") { ui.text(method) != null }
-                    ui.clickText(method)
+                    ui.clickIdAndAwait("sign.method", "Signing method menu") { ui.text(activity.getString(R.string.guided_reader)) != null }
                     val readerState = if (scenario == "reading") {
                         val card = app.container.status.value.wallet.cards.single()
                         check(card.isReading)
@@ -82,7 +93,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     check(app.container.consentBroker.pending.value == null)
                     check(!app.container.signingService.progress.value.toString().contains("Signing"))
                     results += "$scenario:pass"
-                } finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+                } finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
             }
             val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -92,7 +103,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                 ui.clickTextAndAwait(clear, "hidden completed results") { ui.text(clear) == null }
                 check(app.container.consentBroker.pending.value == null)
                 results += "hide-signing-results:pass"
-            } finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+            } finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
             verifyDemoWorkflow(app)
             results += "demo-sign-storage-integration:pass"
             results += SigningWorkflowIntegration.run()
@@ -101,7 +112,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
             results += MockWorkflowAutomation(runner, app).run()
         } finally {
             try { firstLaunch.restore() }
-            finally { runner.runOnMainSync { check(app.changeDemoMode(originalDemo)) } }
+            finally { runner.checkedOnMain { check(app.changeDemoMode(originalDemo)) } }
         }
         return results.joinToString("\n")
     }

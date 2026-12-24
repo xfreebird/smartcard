@@ -1,6 +1,6 @@
 ---
 title: "Alternativă MoldSign pentru Windows — semnătură electronică"
-description: "Semnătură electronică pe Windows cu eSemnBun și cartea de identitate din Moldova. Instalare, semnare PDF, verificare, MSign și configurare MCP."
+description: "Folosește cartea de identitate din Moldova cu eSemnBun pentru Windows. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP."
 sidebar_label: "Windows"
 hide_table_of_contents: true
 pagination_prev: null
@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Alternativă MoldSign pentru Windows — semnătură electronică
 
-**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează PDF-uri cu o carte de identitate electronică acceptată din Moldova și un cititor USB, verifică fișiere și conectează site-uri compatibile prin serviciul local pentru browser. Alege instalatorul desktop pentru aplicația grafică sau [instrumentele Windows CLI și MCP](./windows-cli.md) pentru terminal și agenți. eSemnBun nu este afiliat cu STISC.
+**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează cu un cititor sau cu un [telefon asociat](./windows/signing.md). În [Carduri salvate](./windows/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Windows](./windows-cli.md). eSemnBun nu este afiliat cu STISC.
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
@@ -21,4 +21,4 @@ Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 ## Înainte de a începe
 
-Se aplică versiunii **eSemnBun 0.2.13**, Windows 10 **1809 sau ulterior** și Windows 11. Consultă [ghidul CLI pentru Windows](/docs/platforms/windows-cli/) pentru PowerShell și automatizare.
+Folosește Windows 10 versiunea 1809 sau mai recentă ori Windows 11. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.

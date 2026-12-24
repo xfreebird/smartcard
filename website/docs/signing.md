@@ -5,24 +5,17 @@ sidebar_position: 2
 
 # Sign and verify documents
 
-This guide applies to **0.2.0**. Follow your [platform guide](./platforms.md) for installation, reader permissions, output locations, and system sharing.
+You can sign without saving a PIN, taking a photo or reading personal details. To verify a signed PDF or XML, open **Verify** without connecting a card.
 
 ## Choose how to sign
 
-Starting with eSemnBun 0.2.12, compatible iPhones and Android devices can sign with a compatible contactless card over NFC. A compatible USB reader remains available.
+On a compatible iPhone or Android device, choose **NFC** and hold the card near the antenna when prompted. On iPad, use a compatible USB reader. A [USB reader and adapter](/devices/) also work on phones.
 
-Choose **With your phone · NFC** in **Sign** and add your document. Tap **Continue**, review the request and confirm your signing PIN. Hold the card near the phone’s NFC antenna until the app reports completion. Android devices need NFC enabled.
-
-For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
+On Mac, Windows or Linux, choose **Card reader** for an inserted card or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
 
 ## Prepare the signing workspace
 
-1. Connect the reader and insert the card. Wait for its certificate to load.
-2. Check the holder, certificate expiry, and selected card. With multiple cards, select the intended signer before starting.
-3. Add documents with the file picker, drop zone, or the platform's share/import integration.
-4. Review every filename and its format. Remove files that should not be in the batch.
-
-The card illustration reflects certificate details. It is not a copy of the physical ID or proof that a document has already been signed.
+In **Sign**, add files from the device or share them from another app. Remove anything you did not intend to sign and check the format next to each filename. Check the selected holder and the signing certificate’s expiry. A card can still be in date when its signing certificate has expired.
 
 ## Choose a signature format
 
@@ -33,13 +26,15 @@ The card illustration reflects certificate details. It is not a copy of the phys
 | XAdES-T | XML signature with a timestamp | XML plus original for detached signatures |
 | XAdES-C | XML signature with certificate/revocation references | XML plus original for detached signatures |
 
-PDFs default to PAdES-T. Other documents use XAdES. A PDF can also be signed using XAdES when the recipient requests that format; this creates an XML signature over the PDF bytes rather than embedding a signature in the PDF.
+PDFs default to PAdES-T. Other documents use XAdES. If the recipient requests XML for a PDF, choose XAdES and keep the original PDF alongside the detached signature.
 
 A **detached** XML signature references a separate original document. Keep the original bytes unchanged and supply both files to the recipient. An **enveloping** XML signature carries the document content inside the XML where that option is offered. Confirm the recipient's requirements before choosing a format.
 
+For a visible PDF stamp, choose an image and reason under **Stamp** in settings. Open the stamp editor for the document, choose the pages and move the stamp into free space. Turn off **Same place on every page** to position each stamp separately. Check portrait and landscape pages separately. The image keeps its proportions. The signature remains verifiable even when the visible stamp is off.
+
 ## Authorize one document or a batch
 
-Choose **Sign**, review the request, and enter the correct card PIN or authenticate the saved entry offered by your device. The private signing key stays on the card.
+Tap **Continue** on mobile or **Sign** on your computer. Review the request, then enter the card PIN or unlock the saved entry on the device handling your card. The private signing key stays on the card.
 
 Batch approval is scoped to the selected certificate and listed documents. The app can reuse the approved session PIN during that batch. It is not permission for later documents or a new batch. Keep the card and reader connected and avoid switching identities while signing.
 
@@ -53,7 +48,7 @@ For a PDF signature, send the output PDF. For detached XAdES, send both XML and 
 
 ## Handle a failed document
 
-A failed item needs its own error inspected. Use its retry action where offered after correcting the cause. Completed outputs and pending/failed inputs are separate states; inspect the batch result before resubmitting files.
+Review the error beside the failed file. Check which documents already have signed copies, correct the cause and start a new request only for the remaining files.
 
 | Error | Practical recovery |
 | --- | --- |
@@ -61,24 +56,24 @@ A failed item needs its own error inspected. Use its retry action where offered 
 | File inaccessible or cloud download incomplete | Download/open it locally and select it again with the system picker. |
 | Timestamp/network failure | Check connectivity and service availability, then deliberately retry. |
 | Card changed or removed | Reinsert the intended card, verify the holder, and start a new approval. |
-| Incorrect PIN | Stop; check the card and PIN before another attempt. |
-| PIN blocked | Contact the official card provider; the app cannot unblock it. |
+| Incorrect PIN | Stop and check the card and PIN before another attempt. |
+| PIN blocked | Contact the card provider for help unblocking your card. |
 
 ## Understand verification results
 
 Open **Verify** and choose or drop in a signed PDF/XML file. Supply the original document when verifying detached XAdES. A file with no signatures is not a successfully verified signed document.
 
-Review each signature separately:
+For each signature, review these checks.
 
-- **Document integrity:** whether the signed bytes/digests still match. An altered file may fail even if the signer certificate is genuine.
-- **Signature:** whether the cryptographic signature can be verified against the signing certificate.
-- **Certificate chain:** whether the certificate links to a trust anchor known to the validator. An untrusted chain and modified document are different problems.
-- **Signing time and timestamp:** available time information. A self-declared signing time is different from timestamp evidence issued by a timestamp service.
+- **Document integrity** shows whether the signed content still matches. An altered file may fail even if the signer certificate is genuine.
+- **Signature** indicates whether the signature matches the signing certificate.
+- **Certificate chain** indicates whether the app can trace the certificate to an authority it trusts. An untrusted chain and modified document are different problems.
+- **Signing time and timestamp** show when the signer reported signing and whether a timestamp service provided independent time evidence.
 
 Offline verification does not establish current online revocation status. The presence of an XAdES-C reference does not by itself establish that every later policy check passes. Review the result and the recipient's requirements before relying on it; an app validation result does not guarantee acceptance by every service.
 
-## Saved PINs and demo mode
+## Saved cards and demo mode
 
-Saved-PIN management is available in the dedicated settings area. Storage and unlocking use the platform's security facilities. Removing an entry deletes the saved copy, not the PIN on the card; removing browser cookies does not remove saved PINs.
+Open **Saved cards** in Settings to view your signing certificate, save an existing PIN or add a photo. On mobile, look under **Signing**. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
 
-Normal demo mode requires acceptance and remains labelled. It uses fictional identities and sample files; its output is not a real electronic signature. Turn it off before signing with your own card.
+In the app settings, turn on **Demo mode** and confirm to try fictional cards and sample documents. Simulated results are not valid signatures. Exit demo mode before signing with your own card. [Choose your device for step-by-step instructions](./platforms.md).

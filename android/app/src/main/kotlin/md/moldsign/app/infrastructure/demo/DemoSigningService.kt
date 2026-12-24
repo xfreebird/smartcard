@@ -2,9 +2,7 @@ package md.moldsign.app.infrastructure.demo
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import md.moldsign.app.application.ReaderGateway
 import md.moldsign.core.*
-import java.util.Date
 
 /** Happy-flow preview. It ignores input bytes and returns visibly unsigned sample content only. */
 internal class DemoSigningService : SigningService {
@@ -22,8 +20,6 @@ internal class DemoSigningService : SigningService {
         }
         return SignResult(DemoFixtures.samplePdf.copyOf(), certificate(reader), format)
     }
-    override fun verify(file: Document, detachedDocuments: List<Document>) = listOf(
-        ValidationReport("DEMO ONLY", Date(), Date(), "DEMO", true, true, true,
-            details = listOf("Fictional preview. No signature or real document was verified.")),
-    )
+    // No signature is produced or checked by the demo service.
+    override fun verify(file: Document, detachedDocuments: List<Document>): List<ValidationReport> = emptyList()
 }

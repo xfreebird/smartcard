@@ -76,40 +76,46 @@ class AppleMobileGuideTests(TempCase):
         self.assertEqual(result.code, 0)
 
 
-class FakeBinary:
-    def __init__(self):
-        self.calls = []
-
-    def __call__(self, command, **kwargs):
-        self.calls.append(command)
-        if command[1:3] == ['capabilities', '--json']:
-            return completed(command, stdout='{"data": {"mcp": false}, "ok": true}\n', stderr='')
-        return completed(command, 2, stdout='{"verdict": "unsigned"}', stderr='no signature')
-
-
 class CliGuideTests(TempCase):
-    def test_guides_record_read_only_observations_and_render_panels(self):
+    script = 'scripts/documentation/generate-cli-guides.py'
+
+    def test_delegates_to_canonical_guides_without_overwriting_sources_or_examples(self):
+        guide = self.tmp / 'docs/user-guide/content/ro/macos-cli.md'
+        panel = self.tmp / 'website/static/img/guide/linux-cli/ru/mcp.svg'
+        for file in (guide, panel):
+            file.parent.mkdir(parents=True)
+            file.write_text('reviewed content')
+        for args, code in (([], 0), (['--check'], 1)):
+            with patch('subprocess.run', return_value=completed([], code)) as organize:
+                result = run(self.script, *args, root=self.tmp)
+            self.assertEqual(result.code, code)
+            organize.assert_called_once()
+            self.assertEqual(organize.call_args.args[0][1:],
+                             [str(self.tmp.resolve() / 'scripts/docs/organize-user-guides.py'), *args])
+            self.assertEqual(organize.call_args.kwargs['cwd'], self.tmp.resolve())
+            self.assertEqual([file.read_text() for file in (guide, panel)], ['reviewed content'] * 2)
+
+    def test_opt_in_evidence_uses_only_read_only_cli_commands(self):
         binary = self.tmp / 'swift/MoldSignKit/.build/debug/esemnbun'
         binary.parent.mkdir(parents=True)
         binary.write_bytes(b'cli')
         (self.tmp / 'docs/user-guide').mkdir(parents=True)
-        fake = FakeBinary()
-        with patch('subprocess.run', fake), patch('subprocess.check_output', return_value='abc\n'):
-            result = run('scripts/documentation/generate-cli-guides.py', cwd=self.tmp)
+        responses = [completed([], stdout='{"ok":true}', stderr=""),
+                     completed([], 2, stdout='{"status":"no_recognized_signature"}', stderr="")]
+        with patch('subprocess.run', side_effect=responses) as probes, patch('subprocess.check_output', return_value='abc\n'):
+            result = run(self.script, '--record-evidence', root=self.tmp)
         self.assertEqual(result.code, 0, result.stderr)
         evidence = json.loads((self.tmp / 'docs/user-guide/cli-evidence.json').read_text())
         self.assertEqual(evidence['commit'], 'abc')
-        self.assertEqual(evidence['observations'][1]['exit'], 2)
-        self.assertEqual([call[1:] for call in fake.calls][0], ['capabilities', '--json'])
-        mac = (self.tmp / 'docs/user-guide/content/en/macos-cli.md').read_text()
-        self.assertIn('brew install xfreebird/utils/esemnbun-cli', mac)
-        self.assertIn('/img/guide/macos-cli/en/capability.svg', mac)
-        windows = (self.tmp / 'docs/user-guide/content/ru/windows-cli.md').read_text()
-        self.assertIn(':::info', windows)
-        self.assertEqual(re.findall(r'(?m)^## (\d+)\. ', windows), [str(i) for i in range(1, len(re.findall(r'(?m)^## \d+\. ', windows)) + 1)])
-        svg = (self.tmp / 'website/static/img/guide/linux-cli/ro/verify.svg').read_text()
-        self.assertTrue(svg.startswith('<svg xmlns="http://www.w3.org/2000/svg" width="960"'))
-        self.assertIn('fill="#9ce0bc">$ esemnbun verify Contract-semnat.pdf</text>', svg)
+        self.assertEqual([item['exit'] for item in evidence['observations']], [0, 2])
+        self.assertEqual([call.args[0][1:] for call in probes.call_args_list], [
+            ['capabilities', '--json'], ['verify', '--json', 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf']])
+
+    def test_failed_probe_does_not_replace_evidence(self):
+        with patch('subprocess.run', return_value=completed([], 1)):
+            result = run(self.script, '--record-evidence', root=self.tmp)
+        self.assertIn('Unexpected exit code', result.code)
+        self.assertFalse((self.tmp / 'docs/user-guide/cli-evidence.json').exists())
 
 
 class Console:
@@ -140,11 +146,12 @@ class AppleMobileCaptureTests(TempCase):
         self.app = self.tmp / 'eSemnBun.app'
         self.app.mkdir()
         (self.app / 'eSemnBun').write_bytes(b'binary')
-        (self.app / 'eSemnBun.debug.dylib').write_bytes(b'..MSIGN_DEMO_SCENARIO..')
+        (self.app / 'eSemnBun.debug.dylib').write_bytes(b'..MSIGN_DEMO_SCENARIO..MSIGN_CAPTURE_METHOD..')
         self.output = self.tmp / 'out'
 
     def capture(self, *extra, ready=True):
         consoles, launched = [], []
+        self.commands = []
 
         def popen(command, **kwargs):
             launched.append((command, kwargs['env']))
@@ -152,6 +159,7 @@ class AppleMobileCaptureTests(TempCase):
             return consoles[-1]
 
         def simctl(command, **kwargs):
+            self.commands.append(command)
             if 'screenshot' in command:
                 png(command[-1])
             return completed(command)
@@ -166,12 +174,92 @@ class AppleMobileCaptureTests(TempCase):
         stamp_env = launched[0][1]
         self.assertEqual(stamp_env['SIMCTL_CHILD_MSIGN_QA_STAMP_PREVIEW'], '1')
         self.assertEqual(stamp_env['SIMCTL_CHILD_MSIGN_DEMO_FILES'], 'fixture-single')
-        self.assertEqual(launched[1][1]['SIMCTL_CHILD_MSIGN_CAPTURE_SHEET'], 'settings')
+        self.assertEqual(launched[1][1]['SIMCTL_CHILD_MSIGN_DEMO_TAB'], 'settings')
         self.assertIn('-bridgeEnabled', launched[0][0])
         evidence = json.loads((self.output / 'capture.json').read_text())
         self.assertEqual([(r['locale'], r['name']) for r in evidence['records']][-1], ('ru', 'settings'))
         self.assertTrue((self.output / 'ro/stamp.png').is_file())
-        self.assertEqual(stamp_env['DEVELOPER_DIR'], '/Applications/Xcode-27.1-rc.app/Contents/Developer')
+        self.assertEqual(stamp_env.get('DEVELOPER_DIR'), os.environ.get('DEVELOPER_DIR'))
+        self.assertTrue(all(c.terminated and c.stdout.closed for c in consoles))
+        self.assertTrue(any('status_bar' in cmd and '09:41' in cmd for cmd in self.commands))
+
+    def test_each_published_screen_has_a_native_scenario(self):
+        module = load('scripts/documentation/capture-apple-mobile-guides.py')
+        base = Path(__file__).resolve().parents[2] / 'website/static/img/guide'
+        for form in ['iphone', 'ipad']:
+            cases = module.scenarios(form)
+            for lang in module.LANGUAGES:
+                published = {p.stem for p in (base / form / lang).glob('*.png')}
+                self.assertTrue(published)
+                self.assertFalse(published - cases.keys())
+            self.assertEqual(cases['saved-cards']['options']['MSIGN_CAPTURE_SHEET'], 'pins')
+            self.assertEqual(cases['identity']['options']['MSIGN_CAPTURE_SHEET'], 'identity')
+            self.assertEqual(cases['help']['options']['MSIGN_CAPTURE_SHEET'], 'help')
+            self.assertEqual(cases['technical']['options']['MSIGN_CAPTURE_EXPAND'], 'technical')
+
+    def test_tablet_captures_are_reader_only_and_resumable(self):
+        arguments = ['--form', 'ipad', '--only', 'identity,saved-cards', '--language', 'ro']
+        with patch.dict(os.environ, {'SIMCTL_CHILD_MSIGN_DEMO_FILES': '/not-a-fixture',
+                                     'SIMCTL_CHILD_MSIGN_DEMO_PAIRING': 'scan'}):
+            result, launches, _ = self.capture(*arguments, '--install')
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(len(launches), 2)
+        self.assertTrue(any('install' in cmd for cmd in self.commands))
+        for command, env in launches:
+            self.assertEqual(env['SIMCTL_CHILD_MSIGN_QA_NO_HARDWARE'], '1')
+            self.assertEqual(env['SIMCTL_CHILD_MSIGN_SCREENSHOT_CAPTURE'], '1')
+            self.assertEqual(env['SIMCTL_CHILD_MSIGN_CAPTURE_METHOD'], 'reader')
+            self.assertEqual(env['SIMCTL_CHILD_MSIGN_STORE_READER_ONLY'], '1')
+            self.assertEqual(env['SIMCTL_CHILD_MSIGN_DEMO_FILES'], ':')
+            self.assertNotIn('SIMCTL_CHILD_MSIGN_DEMO_PAIRING', env)
+            self.assertIn('ro', command)
+        self.assertFalse(self.capture(*arguments, '--resume')[1])
+        (self.output / 'ro/identity.png').unlink()
+        self.assertEqual(len(self.capture(*arguments, '--resume')[1]), 1)
+        self.assertIn('configuration changed', self.capture('--only', 'identity')[0].code)
+
+    def test_landing_captures_every_stage_in_two_appearances(self):
+        result, launches, _ = self.capture('--landing', '--only', 'nfc-sign', '--language', 'en')
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(len(launches), 11)
+        self.assertEqual(launches[0][1]['SIMCTL_CHILD_MSIGN_CAPTURE_METHOD'], 'nfc')
+        self.assertNotIn('SIMCTL_CHILD_MSIGN_STORE_READER_ONLY', launches[0][1])
+        for appearance in ['dark', 'light']:
+            for stage in ['ready', 'card', 'disconnected', 'nfc', 'reader']:
+                self.assertTrue((self.output / 'landing' / f'{stage}-{appearance}.png').is_file())
+        self.assertNotEqual(self.capture('--landing', '--form', 'ipad')[0].code, 0)
+
+    def test_native_preparation_preserves_full_images_and_stages_hashes(self):
+        (self.tmp / 'docs/user-guide').mkdir(parents=True)
+        phone = self.output
+        self.assertEqual(self.capture('--landing')[0].code, 0)
+        tablet = self.output = self.tmp / 'tablet'
+        self.assertEqual(self.capture('--form', 'ipad')[0].code, 0)
+        metadata = self.tmp / 'metadata'
+
+        def prepare():
+            return run('scripts/documentation/prepare-apple-mobile-guide-images.py', tablet,
+                       phone / 'capture.json', tablet / 'capture.json', '--metadata-output', metadata,
+                       '--source-commit', 'abc', '--capture-host', 'fixture', '--runtime', 'simulator',
+                       '--configuration', 'Debug', root=self.tmp)
+
+        tablet_manifest = tablet / 'capture.json'
+        original = json.loads(tablet_manifest.read_text())
+        tablet_manifest.write_text(json.dumps(dict(original, records=original['records'][1:])))
+        with self.assertRaisesRegex(ValueError, 'Incomplete'):
+            prepare()
+        self.assertFalse((self.tmp / 'website').exists())
+        tablet_manifest.write_text(json.dumps(original))
+        result = prepare()
+        self.assertEqual(result.code, 0, result.stderr)
+        evidence = json.loads((self.tmp / 'docs/user-guide/apple-mobile-evidence.json').read_text())
+        self.assertEqual(evidence['sourceCommit'], 'abc')
+        self.assertTrue(all(row['cropPixels'] is None and row['sha256'] == row['assetSha256']
+                            for row in evidence['records']))
+        self.assertEqual((self.tmp / 'website/static/img/guide/ipad/en/pin.png').read_bytes(),
+                         (tablet / 'en/pin.png').read_bytes())
+        self.assertEqual(len(json.loads((metadata / 'landing.json').read_text())), 10)
+        self.assertEqual(len(json.loads((metadata / 'clocks.json').read_text())), len(evidence['records']) + 10)
 
     def test_invalid_inputs_and_unready_launches_stop(self):
         self.assertEqual(self.capture('--only', 'stamp,unknown')[0].code, 'Unknown capture names: unknown')
@@ -266,6 +354,6 @@ class AppleGuideImageTests(TempCase):
         self.assertIn('Validated 2 native images', result.stdout)
         manifests['ipad'].write_text(json.dumps({'device': 'ipad', 'binarySha256': 'b',
                                                  'records': [{'locale': 'en', 'name': name, 'sha256': 'wrong'}]}))
-        with self.assertRaises(AssertionError):
+        with self.assertRaisesRegex(ValueError, "Unexpected capture"):
             run('scripts/documentation/prepare-apple-mobile-guide-images.py', raw, manifests['iphone'], manifests['ipad'],
                 root=self.tmp)

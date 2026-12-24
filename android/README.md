@@ -62,33 +62,35 @@ file protection, document sharing and the widget in the optimized Release APK. D
 do not prove R8 compatibility. Inspect the uploaded AAB's DEX percentages in Play Console; the source
 configuration alone does not establish that the minimum scores have been met.
 
-### AppGallery edition (no in-app browser)
+### AppGallery edition
 
-Huawei AppGallery gets its own edition of the app (PLAN.md D-20). Its Browser tab has no "In app / External
-browser" choice: every site opens in the phone's browser. The rest is the same app, with the same application
-ID, version code, signing key, bridge and saved authentication method.
+Both Android editions offer **In app** and **External browser**. Users can sign in to MPass with
+their eID inside eSemnBun using NFC or a connected card reader. Both builds compile
+`app/src/embeddedBrowser`, link `androidx.webkit` and run the same browser tests. The app keeps
+its WebView profile across launches. Upgrading cannot restore cookies or site data that an earlier
+release deleted, so users may need to sign in again.
 
-`-PappGallery=true` selects it. The build then compiles `app/src/externalBrowser` in place of
-`app/src/embeddedBrowser` (the WebView browser, its proxy override and its locale script), does not link
-`androidx.webkit`, and writes to `app/build/appgallery/`, so the standard outputs stay where they are. A test
-that needs one edition lives in `src/test<Edition>` or `src/androidTest<Edition>`, or skips itself in the other
-edition (`BrowserAndLayoutUiTest`).
+The packages share the application ID, version code and signing key. Gradle selects an edition
+marker from `app/src/standard/assets` or `app/src/appgallery/assets`. The default build produces
+the standard APK and AAB for distribution. Use `-PappGallery=true` for the Huawei APK. Its build
+outputs and R8 mapping stay under `app/build/appgallery/`. From the `android/` directory, run
+the same browser and login checks as CI before inspecting the unsigned APK.
 
 ```bash
-./gradlew -PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest'
-./gradlew -PappGallery=true :app:assembleRelease   # app/build/appgallery/outputs/apk/release/
+./gradlew -PappGallery=true :app:testDebugUnitTest \
+  --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' \
+  --tests 'md.moldsign.app.ui.DesktopLoginUiTest' \
+  --tests 'md.moldsign.app.infrastructure.DesktopLoginPolicyTest'
+./gradlew -PappGallery=true :app:assembleRelease
 python3 ../scripts/android_edition.py --expect appgallery app/build/appgallery/outputs/apk/release/app-release-unsigned.apk
 ```
 
-`scripts/android_edition.py` tells the editions apart by the code in a package: only the in-app browser refers
-to `android.webkit.WebView`. `scripts/package-android.sh` builds both editions, checks each before signing and
-puts the AppGallery one in `dist/android/appgallery/eSemnBun-<version>-appgallery.apk` with its own R8 mapping.
-`scripts/appgallery.py` refuses to upload a package that has the in-app browser.
-
-Builds up to 0.2.17 on AppGallery had the in-app browser. This edition removes what that browser left on the phone
-(PLAN.md D-21): at every start `MoldSignApp` runs `LeftoverBrowserData.remove` on a background thread, which
-deletes the WebView profile folders (`app_webview*`, with cookies and site data), the WebView caches and its
-preferences file, without loading the WebView. The standard edition never calls it.
+`scripts/package-android.sh` checks both editions before and after signing. The package inspector
+`scripts/android_edition.py` reads `assets/esemnbun-edition.txt` (`base/assets/esemnbun-edition.txt`
+in an AAB), requires a `WebView.loadUrl` reference in the DEX code and checks the bridge resources.
+Only the standard edition can pass the AAB check. For Huawei, use the signed APK at
+`dist/android/appgallery/eSemnBun-<version>-appgallery.apk` and retain its own R8 mapping.
+`scripts/appgallery.py` rejects a standard package even if the file has been renamed.
 
 `MainActivity` uses `WindowCompat.setDecorFitsSystemWindows(window, false)` and `adjustResize`.
 Transparent system bars are configured in themes rather than deprecated runtime color setters;
@@ -319,6 +321,12 @@ VID/PID · `TODO(AND-04)` start/stop with the reader, FGS prerequisite · `TODO(
 3. **63Cx maps to `WrongPin` only on VERIFY.** Elsewhere it stays an `UnexpectedStatus`, so an EXTERNAL
    AUTHENTICATE 63Cx can never delete a stored PIN.
 
+4. **PDF reader** (`PdfStructure`, X-14): object numbers above the limit are never written (Swift and C# now
+   refuse the same way), bytes above `0x7F` in names and `/ID` go back unchanged, `java.util.zip.Inflater` is
+   stricter than the Swift inflater on malformed Huffman tables, and SVG arcs can differ from Swift in the last
+   printed digit (`StrictMath` against Darwin's libm; the coat of arms has no arcs and the vectors agree).
+5. **Stamp date line** prints the zone as Java names it (`EET`), where Swift prints `GMT+2`.
+
 Kept faithful even though they look odd: `authenticate()` ignores the SW of the plain SELECT MF (Swift re-checks the
 AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag `8E` is not MAC-checked.
 
@@ -350,6 +358,19 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
   on each device, turning the phone with the PIN dialog open and during the scan (nothing may be dismissed),
   leaving the app mid-request, Bluetooth off or refused, forgetting the computer on either side,
   a second computer, discovery time, Android 11 and 12+ permission paths, a Huawei phone (no Play services).
+- NFC batch (AND-19): choose three documents → one PIN, one presentation, all three signed over the one connection;
+  take the card away during the second one → the batch stops, the first stays signed, no second PIN attempt.
+- Stamp options (X-15): chosen pages "1, 3", reason Approved, an SVG picture, the app line off → the signed file
+  shows exactly the preview on those pages. The preview is the core's stamp PDF drawn by `PdfRenderer`: check the
+  coat of arms and a person's SVG on a real phone.
+- A place of its own on each page: chosen pages "1, 3", "Same place on every page" off, drag the stamp to the top
+  left on page 1 and to the bottom right on page 3 → each page keeps its place while swiping between pages, in the
+  editor opened again and in the signed file (one signature; page 2 shows nothing). Dragging with a finger on a real
+  phone, and the same from a website's request, are not exercised yet: the tests drive the editor on Robolectric.
+- Diagnostics (X-07): Settings → the log switch on, sign once, "Share log…" → a JSON Lines file without a name,
+  a PIN, a file name; "Device report" with a card or a token in the reader → the report, shared or copied.
+- Card recovery (X-06) over USB: nothing to do by hand; a card that refuses mutual authentication is powered off
+  and on once (`CcidTransport.powerCycle`). Not exercised on a real reader yet.
 - Never test with the real PIN in automated runs; a wrong PIN burns the retry counter (R-07).
 
 ## Tablets, architectures and batch signing (ADJ-13 / ADJ-14)

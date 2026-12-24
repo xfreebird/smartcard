@@ -6,141 +6,119 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # macOS — ghid pentru linia de comandă
 
-Urmează exemplele numerotate pentru a atinge un scop concret. Comenzile rămân în engleză. Panourile ilustrează comenzi, nu o semnare reală cu un card. Doar rezultatele de capabilități și verificarea fișierului fără semnături au fost capturate local; nu a fost folosit niciun PIN, card sau furnizor de secrete real.
-
-Pentru operațiuni cu cardul ai nevoie de un act electronic acceptat, PIN-ul corect, un cititor USB compatibil și adaptorul necesar. NFC nu este acceptat. Verificarea nu necesită cititor sau PIN. Păstrează originalele. Cheia privată rămâne pe card.
+Folosește `esemnbun` cu un cititor USB. Pentru a semna prin telefon sau a conecta un client MCP, deschide aplicația desktop. Poți verifica semnături PDF și XML offline, fără cititor. Numele de fișiere din exemple sunt fictive.
 
 ## 1. Instalează și descoperă funcțiile disponibile
 
-Deschide [Descărcări](/downloads/) și alege platforma. Arhivele CLI conțin instrumentele de terminal și MCP; aplicația desktop se instalează separat. Folosește instrucțiunile pentru gestionarul de pachete, versiunea curentă și amprenta cheii. Localizează comanda și verifică funcțiile înainte de automatizare.
+Alege pachetul CLI din [Descărcări](/downloads/). Exemplul folosește Homebrew.
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/install.svg" alt="1. Instalează și descoperă funcțiile disponibile" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Instalează prin canalul platformei ales."}, {"x": 3, "y": 83.2, "text": "Verifică funcțiile înainte de operațiuni cu cardul."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/ro/install.svg" alt="Verifică versiunea instalată" caption="Verifică versiunea instalată" steps={[{"text": "Verifică lista comenzilor disponibile.", "x": 5, "y": 71.3}]} />
 
 ```sh
 brew install xfreebird/utils/esemnbun-cli
 command -v esemnbun
+esemnbun version
 esemnbun capabilities --json
 ```
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/capability.svg" alt="ghid pentru linia de comandă" caption="Rezultat local capturat: funcțiile disponibile, fără acces la card." steps={[{"x": 3, "y": 5.1, "text": "Verifică funcțiile înainte de operațiuni cu cardul."}]} />
-
-```sh
-esemnbun capabilities --json
-```
-
-Versiunea locală capturată raportează MCP indisponibil în CLI normal; helperul separat esemnbun-mcp are propria descoperire. Verifică executabilele instalate.
+<GuideScreenshot src="/img/guide/macos-cli/ro/capability.svg" alt="Metoda din raportul de funcții" caption="Metoda din raportul de funcții" steps={[{"text": "CLI folosește cititorul fizic.", "x": 5, "y": 65.1}]} />
 
 ## 2. Găsește cititorul și verifică certificatul
 
-Conectează cititorul USB și introdu cardul. Listează cititoarele și citește certificatul fără PIN. Cu mai multe carduri, folosește numele exact al cititorului și verifică titularul înainte de semnare. Acestea sunt exemple; ghidul nu a accesat un cititor.
+Introdu cardul și înlocuiește `Reader A` cu numele exact al cititorului. Verifică titularul, valabilitatea și amprenta SHA-256 înainte să semnezi. `cert` citește certificatul public de semnare fără PIN.
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/reader.svg" alt="2. Găsește cititorul și verifică certificatul" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Listează cititoarele și prezența cardului."}, {"x": 3, "y": 53.5, "text": "Citește certificatul dorit; înlocuiește numele cititorului."}, {"x": 3, "y": 83.2, "text": "Calculează SHA-256 pentru certificatul exportat. Folosește cele 64 de cifre hexazecimale pentru semnarea nesupravegheată, nu SHA-1 afișat de cert."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/ro/reader.svg" alt="Alege un cititor" caption="Alege un cititor" steps={[{"text": "Alege un nume nou pentru certificat.", "x": 5, "y": 65.1}]} />
 
 ```sh
 esemnbun readers
-esemnbun cert --reader "miniLector EVO" --out leaf.der
-shasum -a 256 leaf.der
+esemnbun cert --reader "Reader A" --out leaf.der
 ```
 
-## 3. Semnează PDF sau creează o semnătură XML
+### Citește fotografia și datele de identitate
 
-PAdES-T include semnătura și marca temporală în PDF. Fără calea rezultatului se creează separat `-semnat.pdf`; rezultatele existente nu sunt suprascrise. XAdES folosește implicit XML detașat și SHA-256: păstrează originalul neschimbat împreună cu XML-ul. BES nu are marcă temporală, T are marcă temporală, C adaugă referințe de certificat/revocare. Folosește `--enveloping` doar dacă destinatarul cere originalul în XML. Formatele temporizate necesită rețea; C obține și referințe de stare.
-
-<GuideScreenshot src="/img/guide/macos-cli/ro/sign.svg" alt="3. Semnează PDF sau creează o semnătură XML" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Pornește semnarea PDF și răspunde la solicitarea PIN fără afișare."}, {"x": 3, "y": 53.5, "text": "Creează nivelul XML cerut de destinatar."}, {"x": 3, "y": 83.2, "text": "Include originalul în XML doar la nevoie; păstrează originalele detașate."}]} />
+Acest pas este opțional și separat de semnare. `card` cere numărul documentului, data nașterii și data expirării înscrise pe card. Scrie datele în formatul `ZZ LL AAAA`. Nu ai nevoie de PIN. Folosește un terminal privat, deoarece rezultatul conține date personale.
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf
+esemnbun card --reader "Reader A" --photo-out portrait.bin
+```
+
+Omite `--photo-out` dacă nu vrei să exporți fotografia. Fișierul trebuie să fie nou și păstrează imaginea originală JPEG sau JPEG 2000. Pentru `--mrz-stdin` trimite cele trei valori în ordinea de mai sus, câte una pe linie, printr-un canal de intrare privat.
+
+### Dacă cititorul nu răspunde
+
+Rulează `esemnbun probe` pentru un raport fără modificări pe card. `--experimental-tokens` activează detectarea familiilor cunoscute de tokenuri USB. Recunoașterea nu activează semnarea.
+
+## Semnează un PDF sau creează o semnătură XML
+
+Verifică fișierul și alege un nume nou pentru rezultat. Introdu PIN-ul de semnare la solicitarea din terminal. Cifrele rămân ascunse. Semnătura PDF este PAdES-T. Dacă omiți calea rezultatului, CLI adaugă `-semnat.pdf` la numele de bază.
+
+<GuideScreenshot src="/img/guide/macos-cli/ro/sign.svg" alt="Două moduri de a semna" caption="Două moduri de a semna" steps={[{"text": "Păstrează originalul împreună cu semnătura XML detașată.", "x": 5, "y": 65.1}]} />
+
+```sh
+esemnbun sign Contract.pdf Signed.pdf --stamp all --stamp-at 0.1,0.8,0.3
 esemnbun xades XAdES-T Declaration.txt Declaration.xml
-esemnbun xades XAdES-BES Declaration.txt Embedded.xml --enveloping
 ```
 
-Introdu PIN-ul doar în solicitarea fără afișare sau printr-un mecanism de intrare securizat cu `--pin-stdin`. Ordinea este stdin, `MSIGN_PIN`, apoi solicitarea. Nu pune PIN-ul în argumente, capturi, scripturi sau jurnale. După un PIN greșit oprește-te și verifică; nu reîncerca automat.
+Pentru XML alege `XAdES-BES`, `XAdES-T` cu marcă temporală sau `XAdES-C` cu referințe la certificate și la datele de revocare. T și C necesită internet. Adaugă `--enveloping` pentru a include originalul în XML. Algoritmul implicit este SHA-256.
+
+### Poziționează ștampila
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf --pin-stdin
+esemnbun sign Contract.pdf Marked.pdf --stamp 1,3-5 --stamp-at-page 3,0.15,0.7,0.32 --stamp-emblem logo.png --stamp-language ro
 ```
+
+`--stamp` acceptă `all`, `last` sau numere de pagini începând cu 1. `--stamp-at` indică x, y și lățimea opțională ca fracțiuni din dimensiunile paginii, din colțul stâng de sus. Repetă `--stamp-at-page`, cu numărul paginii la început, pentru poziții individuale. Ștampila își păstrează proporțiile și pe pagini orizontale. Alege `coat-of-arms`, `none` sau o imagine PNG, JPEG ori SVG simplă. `--stamp-no-app-name` ascunde numele aplicației. Pentru `--reason` folosește `standard`, `approved`, `endorsed` sau un text propriu.
 
 ## 4. Verifică și interpretează rezultatul
 
-Alege PDF-ul sau XML-ul semnat. Pentru XML detașat, indică dosarul cu originalele neschimbate. Verificarea este offline: integritatea, semnătura și lanțul încorporat nu stabilesc starea curentă de revocare. `ok:true` înseamnă executare reușită, nu semnătură validă. Lipsa semnăturilor recunoscute nu este o verificare reușită a unui document semnat.
+Pentru o semnătură XML detașată, indică dosarul cu originalul nemodificat. Verificarea offline folosește certificatele disponibile și nu stabilește starea actuală de revocare.
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/verify.svg" alt="4. Verifică și interpretează rezultatul" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 23.8, "text": "Verifică PDF sau XML cu dosarul originalelor."}, {"x": 3, "y": 83.2, "text": "Pentru automatizare citește status din JSON, nu doar ok."}]} />
-
-```sh
-esemnbun verify Contract-semnat.pdf
-esemnbun verify Declaration.xml /home/me/Originals
-esemnbun verify --json Contract-semnat.pdf
-```
-
-<GuideScreenshot src="/img/guide/macos-cli/ro/unsigned.svg" alt="ghid pentru linia de comandă" steps={[{"x": 3, "y": 16.7, "text": "Pentru automatizare citește status din JSON, nu doar ok."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/ro/verify.svg" alt="Verificare offline" caption="Verificare offline" steps={[{"text": "Citește starea verificării în rezultatul JSON.", "x": 5, "y": 71.3}]} />
 
 ```sh
-esemnbun verify --json unsigned.pdf
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-`valid` și `unconfirmed` au cod0; al doilea lasă încrederea neconfirmată. `invalid`, `incomplete` și `no_recognized_signature` au cod2. Lipsa originalelor indică rezultat incomplet, nu dovada modificării. Cod1: utilizare/intrare; 3: PIN greșit; 4: PIN blocat; 5: lipsă cititor/card; 6: eroare de rețea la serviciile de încredere. Oprește-te după erori PIN; aplicația nu deblochează cardul.
+<GuideScreenshot src="/img/guide/macos-cli/ro/unsigned.svg" alt="Exemplu cu un PDF nesemnat" caption="Exemplu cu un PDF nesemnat" steps={[{"text": "Nu s-a găsit nicio semnătură.", "x": 5, "y": 65.1}]} />
 
-## 5. Conectează un client MCP cu acces explicit
+Verifică `data.status` chiar dacă `ok` este adevărat. `valid` și `unconfirmed` întorc 0. În al doilea caz încrederea rămâne neconfirmată. `invalid`, `incomplete` și `no_recognized_signature` întorc 2. La `incomplete` verifică mai întâi originalele. Codul 1 indică o eroare de intrare sau execuție.
 
-Configurează un client local compatibil cu protocolul folosind calea absolută a executabilului și un dosar autorizat ales de tine. Înlocuiește cu propriul dosar fizic existent. Rădăcinile declarate de client nu acordă acces. Legăturile simbolice, traversarea și fișierele speciale sunt respinse. Fără rădăcini ai doar descoperire. Helperul folosește stdio, nu un serviciu de semnare în rețea. Limita este8MiB; originalele XML necesită o rădăcină detașată explicită.
+## Unde rulează MCP
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/mcp.svg" alt="5. Conectează un client MCP cu acces explicit" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 58.5, "text": "Alege executabilul instalat și un dosar restrâns."}, {"text": "Descoperă funcțiile și cere verificare offline din client."}]} />
+Deschide eSemnBun pe acest computer. În **Setări → General → Automatizare locală → Gestionează MCP…**, alege un dosar dedicat, activează MCP și adaugă un client. Copiază configurația generată în setările private ale clientului. Lasă aplicația desktop pornită. Elimină din client vechea configurație eSemnBun care lansa o comandă.
+
+<GuideScreenshot src="/img/guide/macos-cli/ro/mcp.svg" alt="Funcțiile CLI" caption="Funcțiile CLI" steps={[{"text": "Serverul MCP rulează în aplicația desktop.", "x": 5, "y": 65.1}]} />
+
+[Configurează un client](../integrations/mcp-agents.md) și verifică mai întâi un PDF de probă. La semnare verifică documentul, paginile și ștampila în aplicația desktop. Păstrează în secret tokenul și PIN-ul.
+
+## Verifică cererile pe Mac
+
+În aplicația Mac deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Permite doar clienții cunoscuți. Verifică numele PDF-ului, semnatarul și ștampila propusă. Poți ajusta ștampila sau anula cererea înainte de confirmarea în aplicație.
+
+<GuideScreenshot src="/img/guide/macos-cli/ro/broker.svg" alt="Semnare în terminal și în aplicație" caption="Semnare în terminal și în aplicație" steps={[{"text": "Comenzile din terminal folosesc direct cititorul.", "x": 5, "y": 65.1}]} />
+
+## Folosește CLI în scripturi
+
+Pentru `sign` și `xades`, adaugă `--signing-certificate` cu cele 64 de cifre hexazecimale SHA-256 din `cert`. Comanda verifică identitatea înainte să ceară PIN-ul. Trimite PIN-ul printr-un canal privat. Nu îl scrie în comandă, istoric sau jurnale.
+
+<GuideScreenshot src="/img/guide/macos-cli/ro/unattended.svg" alt="Semnare cu intrare redirecționată" caption="Semnare cu intrare redirecționată" steps={[{"text": "Verifică fiecare rezultat înainte de utilizare.", "x": 5, "y": 65.1}]} />
 
 ```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing
+esemnbun sign Contract.pdf Signed.pdf --pin-stdin --silent
+esemnbun verify --json Signed.pdf
 ```
 
-Începe cu `capabilities` și `verify_document`. Intrarea identifică `{rootId,relativePath}`; nu trimite PIN sau conținutul documentului ca argumente. Rezultatele includ metadate minime. Clientul poate trimite metadatele propriilor servicii externe. Consultă [configurarea și politica MCP](https://esemnbun.md/packages/mcp.md). [Configurări și abilități reutilizabile pentru zece agenți AI](https://esemnbun.md/docs/integrations/mcp-agents/) (în engleză).
+`--silent` (`--quiet`, `-q`) omite întrebările și progresul, dar păstrează rezultatele și erorile. Redirecționează intrarea privată cu `--pin-stdin`, `--password-stdin` sau `--mrz-stdin`. Pentru PIN, ordinea este `--pin-stdin`, `MSIGN_PIN`, apoi solicitarea ascunsă în modul interactiv. Pentru diagnosticare folosește `--verbose` (`--debug`, `-v`), care trimite progresul la ieșirea de eroare. Alege un singur mod.
 
-```json
-{
-  "command": "/opt/homebrew/bin/esemnbun-mcp",
-  "args": [
-    "--root",
-    "documents=/Users/me/Documents/Signing"
-  ]
-}
-```
+Pentru integrări care pregătesc datele separat, `sign-hex` primește un DigestInfo în format hexazecimal și afișează semnătura brută. `cms-for-hash` primește un rezumat SHA-256 și întoarce `CMS_CERT` și `CMS_HEX`. Folosește-le doar dacă poți verifica documentul din care provine rezumatul.
 
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-semnat.pdf"}}
-```
-
-## 6. Cere semnare cu aprobare pe Mac
-
-Activează brokerul de aprobare în Configurări pe Mac și folosește dosarul privat configurat. Aplicația și helperul trebuie să ruleze pentru același utilizator. Dosarul și subdosarele requests/responses/outputs trebuie să existe cu permisiuni0700. Pornește helperul cu acel dosar. Din client cere prepare_signing pentru PDF, verifică certificatul/documentul în aplicație, aprobă cu PIN, urmărește get_job și preia rezultatul. cancel_job cere anulare, dar nu anulează o semnătură deja creată. Cererile expiră după5minute, rezultatele se păstrează24ore. Ține aplicația pornită. Windows și Linux oferă și ele aprobare desktop cu dosarul privat al platformei; validează versiunea instalată.
-
-<GuideScreenshot src="/img/guide/macos-cli/ro/broker.svg" alt="6. Cere semnare cu aprobare pe Mac" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 33.8, "text": "Activează brokerul pe Mac și folosește dosarul privat afișat."}, {"x": 3, "y": 76.1, "text": "Pregătește cererea în client și aprobă în aplicație."}]} />
-
-```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing \
-  --broker-directory /Users/me/PrivateBroker
-```
-
-## 7. Configurează semnarea nesupravegheată explicită
-
-Această opțiune avansată semnează fără dialog per document. Pregătește separat secretele, fixează amprenta SHA-256 DER exactă a certificatului și creează un dosar privat pentru rezultate. Folosește referințe către furnizori, nu valori PIN. Certificatul este verificat înainte de citirea secretului sau VERIFY. Validează cardul și furnizorul în instalarea ta înainte de producție.
-
-<GuideScreenshot src="/img/guide/macos-cli/ro/unattended.svg" alt="7. Configurează semnarea nesupravegheată explicită" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 27.4, "text": "Configurează intrarea restrânsă și dosarul privat de rezultate."}, {"x": 3, "y": 80.6, "text": "Fixează certificatul exact și alege referința secretului."}]} />
-
-```sh
-esemnbun-mcp \
-  --root documents=/Users/me/Documents/Signing \
-  --allow-unattended-signing \
-  --signing-certificate-sha256 <CERTIFICATE_SHA256> \
-  --signing-output-directory /Users/me/PrivateOutput \
-  --pin-source keychain:service:account
-```
-
-macOS: `keychain:service:account`, `env:ESEMNBUN_AUTOMATION_PIN` sau `onepassword:op://Vault/Item/field`. Linux: `secret-service:service:account`, mediu sau1Password. Windows: `credential:eSemnBun-Automation`, mediu sau1Password cu o cale absolută op.exe. Intrarea Keychain/Credential Manager se pregătește separat; seiful biometric al aplicației rămâne protejat. Autentifică1Password în afara MCP.
-
-Înlocuiește `<CERTIFICATE_SHA256>` cu64cifre hexazecimale exacte înainte de executare. Dosarul rezultat trebuie să existe; macOS/Linux cer proprietar curent și0700. ACL Windows permite doar contul tău, SYSTEM și Administrators.
-
-Înainte de semnare se creează `.unattended-signing-lock` în dosarul rezultatelor. PIN-ul greșit, întreruperea sau o eroare incertă păstrează marcajul și blochează o nouă încercare automată. Verifică rezultatele și cardul, clarifică situația, apoi elimină marcajul și repornește doar când este corect. Nu automatiza ștergerea/reîncercarea. Anularea sau expirarea nu demonstrează că nu s-a semnat.
+Oprește scriptul la eroare. Codul 3 indică PIN greșit, 4 PIN blocat, 5 cititor sau card indisponibil, 6 eroare de rețea. Nu reîncerca PIN-ul automat. Dacă rezultatul este incert, verifică dacă fișierul semnat există înainte să semnezi din nou.
 
 ## 8. Rulează conexiunea locală cu browserul
 
-Rulează bridge-ul în prim-plan cât timp folosești site-ul pe același calculator. Implicit: HTTP18480 și HTTPS18443 pe loopback. Nu porni simultan bridge-ul GUI sau MoldSign pe aceleași porturi. Oprește cu Ctrl+C. Pachetul necesită identitatea HTTPS localhost. Pentru dialoguri native de acord/PIN folosește aplicația desktop.
+Rulează bridge-ul în prim-plan cât timp folosești site-ul pe același calculator. Implicit: HTTP 18480 și HTTPS 18443 pe loopback. Nu porni simultan bridge-ul GUI sau MoldSign pe aceleași porturi. Oprește cu Ctrl+C. Pachetul necesită identitatea HTTPS localhost. Pentru dialoguri native de acord/PIN folosește aplicația desktop.
 
 <GuideScreenshot src="/img/guide/macos-cli/ro/service.svg" alt="8. Rulează conexiunea locală cu browserul" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 33.8, "text": "Pornește bridge-ul local pentru browser."}, {"x": 3, "y": 76.1, "text": "Oprește cu Ctrl+C la final."}]} />
 
@@ -148,13 +126,6 @@ Rulează bridge-ul în prim-plan cât timp folosești site-ul pe același calcul
 esemnbun server
 # Ctrl+C
 ```
-
----
-
-Referință avansată: macOS/Linux oferă și `sign-hex <digestinfo_hex>`, `cms-for-hash <sha256_hex>`; Windows doar sign-hex. Sunt primitive pentru dezvoltatori, nu semnare de documente. Pentru suport trimite versiunea aplicației/sistemului, comanda fără secrete, codul și un exemplu fictiv. Nu atașa PIN sau documente confidențiale.
-
-<!-- file-protection-guides -->
-
 
 ## Criptează un fișier cu parolă
 
@@ -167,7 +138,6 @@ Exemplu ilustrativ de comandă — operațiunea nu a fost executată.
 ```sh
 esemnbun encrypt Contract.pdf Contract.enc
 ```
-
 
 ## Criptează pentru titularul unui certificat
 
@@ -182,7 +152,6 @@ Exemplu ilustrativ de comandă — operațiunea nu a fost executată.
 ```sh
 esemnbun encrypt Contract.pdf Contract.enc --certificate recipient.cer
 ```
-
 
 ## Decriptează un fișier primit
 
@@ -202,7 +171,6 @@ esemnbun decrypt Contract.enc Contract-opened.pdf --card SHA256
 
 Deschide și verifică rezultatul salvat înainte de utilizare. Criptarea compatibilă MoldSign nu autentifică conținutul: decriptarea reușită nu dovedește singură integritatea sau parola corectă.
 
-
 ## Distribuie certificatul tău de criptare
 
 Implicit, comenzile pentru certificat/card folosesc un certificat de criptare. Adaugă `--card-public-key` doar pentru fluxul explicit de compatibilitate cu cheia publică a cardului. Criptarea sau exportul reușit al certificatului nu dovedesc suportul pentru decriptare: cardul corespunzător trebuie să permită operația necesară cu cheia privată.
@@ -219,7 +187,6 @@ esemnbun encryption-certs --card SHA256 --out recipient.cer
 ```
 
 Distribuie numai recipient.cer; exportul nu cere PIN și nu exportă cheia privată.
-
 
 ## Elimină un fișier local
 

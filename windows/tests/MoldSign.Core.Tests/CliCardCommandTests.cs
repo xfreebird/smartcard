@@ -4,6 +4,7 @@ using MoldSign.Cli;
 namespace MoldSign.Core.Tests;
 
 /// <summary>spec/cli.md card commands (cert, sign-hex) end to end over the SM card simulator: output, PIN order, exit codes.</summary>
+[Collection("card statics")]
 public class CliCardCommandTests
 {
     private static readonly byte[] s_certificate = IdentityGuardTests.TestCertificate("CN=ION POPESCU, SN=POPESCU, G=ION, C=MD");
@@ -26,6 +27,7 @@ public class CliCardCommandTests
             Assert.Contains("Holder:  ION POPESCU", output);
             Assert.Contains("Subject: CN=ION POPESCU", output);
             Assert.Contains($"SHA-1:   {Convert.ToHexString(SHA1.HashData(s_certificate))}", output);
+            Assert.Contains($"SHA-256: {Convert.ToHexString(SHA256.HashData(s_certificate))}", output);
             Assert.Matches(@"Valid:   \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}", output);
             Assert.Contains($"Saved:   {path}", output);
             Assert.Equal(s_certificate, File.ReadAllBytes(path));
@@ -34,7 +36,7 @@ public class CliCardCommandTests
     }
 
     [Fact]
-    public void Cert_traces_protocol_steps_unless_quiet_and_reports_unwritable_output()
+    public void Cert_reports_unwritable_output_without_protocol_traces()
     {
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "leaf.der");
         var (code, output, error) = Run(["cert", "--out", missing], new SimulatedCards());
@@ -42,8 +44,7 @@ public class CliCardCommandTests
         Assert.Equal(1, code);
         Assert.Contains("Holder:  ION POPESCU", output);
         Assert.DoesNotContain("Saved:", output);
-        Assert.Contains("  ", error); // indented protocol traces
-        Assert.Contains("error: ", error);
+        Assert.StartsWith("error: ", error);
         Assert.False(File.Exists(missing));
     }
 
@@ -79,7 +80,7 @@ public class CliCardCommandTests
     {
         string? prompt = null;
         var cards = new SimulatedCards();
-        var (code, output, error) = Run(["sign-hex", DigestInfo, "--quiet"], cards, redirected: false,
+        var (code, output, error) = Run(["sign-hex", DigestInfo], cards, redirected: false,
             prompt: text => { prompt = text; return null; });
 
         Assert.Equal(1, code);
@@ -96,8 +97,39 @@ public class CliCardCommandTests
         var (code, _, error) = Run(["sign-hex", DigestInfo, "--quiet"], cards);
 
         Assert.Equal(1, code);
-        Assert.Contains("use --pin-stdin or set MSIGN_PIN", error);
-        Assert.DoesNotContain(cards.Last!.Commands, command => command[1] == 0x20);
+        Assert.Contains("--pin-stdin", error);
+        Assert.Contains("MSIGN_PIN", error);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("sign-hex", "--quiet", DigestInfo)]
+    [InlineData("--silent", "sign-hex", DigestInfo, "--pin-stdin")]
+    [InlineData("card", "-q")]
+    [InlineData("card", "--mrz-stdin", "--silent")]
+    public void Silent_never_prompts_or_reads_from_a_terminal(params string[] args)
+    {
+        var cards = new SimulatedCards();
+        var result = Run(args, cards, redirected: false, prompt: _ => throw new InvalidOperationException("Unexpected prompt"));
+        Assert.Equal(1, result.Code);
+        Assert.Empty(result.Out);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("--debug")]
+    [InlineData("--verbose")]
+    [InlineData("-v")]
+    public void Verbose_reports_only_fixed_metadata_and_keeps_the_signature_on_stdout(string flag)
+    {
+        var result = Run([flag, "sign-hex", DigestInfo, "--reader", "Private Reader"], new SimulatedCards(), environmentPin: "1234");
+        Assert.Equal(0, result.Code);
+        Assert.Equal(512, Hex.Decode(result.Out.Trim()).Length);
+        var lines = result.Err.TrimEnd().ReplaceLineEndings("\n").Split('\n');
+        Assert.Equal("debug: command=sign-hex transport=card-reader", lines.First());
+        Assert.Contains("debug: step=signing", lines);
+        Assert.All(lines[1..^1], line => Assert.Matches("^debug: step=[a-z]+$", line));
+        Assert.Equal("debug: exit=0", lines.Last());
     }
 
     [Theory]
@@ -184,6 +216,141 @@ public class CliCardCommandTests
             Assert.Equal("", output);
             Assert.StartsWith("error: ", error);
         }
+    }
+
+    /// <summary>A device that knows none of the files and applications the probe asks for.</summary>
+    private sealed class UnknownDevice : ICardAccess, ICardTransport
+    {
+        public List<byte[]> Commands { get; } = [];
+        public string ReaderName => "ACME Reader (1234) 00";
+        public IReadOnlyList<SmartCardReaderInfo> ListReaders() => [new(ReaderName, true)];
+        public ICardTransport Connect(string? readerName) => this;
+        public byte[] Transmit(byte[] apdu) { Commands.Add(apdu); return [0x6A, 0x82]; }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void Card_exports_original_portrait_and_displays_dates_only_after_integrity_check()
+    {
+        using var files = new SigningCoreTests.TestFiles();
+        using var signer = new TestCard("CN=Synthetic signer");
+        var dg1 = IdentityFixtures.Dg1();
+        var dg2 = IdentityFixtures.Photo();
+        var sod = IdentityFixtures.Sign(signer, [(1, dg1), (2, dg2)]);
+        var path = Path.Combine(files.DirectoryPath, "portrait.jpg");
+        const string input = "d23145890\n12 08 1974\n15 04 2012\n";
+        foreach (var changed in new[] { true, false })
+        {
+            var photo = (byte[])dg2.Clone();
+            if (changed) photo[^3] ^= 1;
+            var card = new SimulatedTravelDocument("D23145890", "740812", "120415",
+                new Dictionary<byte, byte[]> { [1] = dg1, [2] = photo, [29] = sod });
+            var (code, output, error) = Run(["card", "--mrz-stdin", "--photo-out", path, "--reader", "Fixture"],
+                new TravelReader(card), input);
+            Assert.DoesNotContain((byte)0x20, card.Instructions);
+            Assert.Single(card.Instructions, (byte)0x82);
+            Assert.Equal(1, card.Disposals);
+            if (changed)
+            {
+                Assert.Equal(1, code);
+                Assert.Empty(output);
+                Assert.Contains("integrity check failed", error);
+                Assert.False(File.Exists(path));
+            }
+            else
+            {
+                Assert.Equal(0, code);
+                Assert.Empty(error);
+                Assert.Contains("Document number: D23145890", output);
+                Assert.Contains("Date of birth: 12 08 1974", output);
+                Assert.Contains("Document expiry: 15 04 2012", output);
+                Assert.Equal(IdentityFixtures.Jpeg, File.ReadAllBytes(path));
+            }
+        }
+    }
+
+    private sealed class TravelReader(ICardTransport card) : ICardAccess
+    {
+        public IReadOnlyList<SmartCardReaderInfo> ListReaders() => throw new InvalidOperationException();
+        public ICardTransport Connect(string? readerName) => throw new InvalidOperationException("unexpected signing session");
+        public ICardTransport ConnectIdentity(string? readerName)
+        {
+            Assert.Equal("Fixture", readerName);
+            return card;
+        }
+    }
+
+    [Fact]
+    public void Card_validates_private_input_before_contact_and_never_sends_a_signing_PIN()
+    {
+        const string number = "X12345678";
+        var device = new UnknownDevice();
+        var invalid = Run(["card", "--mrz-stdin"], device, $"{number}\n31 02 2000\n12 12 2032\n");
+        Assert.Equal(1, invalid.Code);
+        Assert.DoesNotContain(number, invalid.Out + invalid.Err);
+        Assert.Empty(device.Commands);
+        var valid = Run(["card", "--mrz-stdin"], device, $"{number}\n29 02 2000\n12 12 2032\n",
+            prompt: _ => throw new InvalidOperationException("unexpected PIN prompt"));
+        Assert.Equal(1, valid.Code);
+        Assert.Empty(valid.Out);
+        Assert.Contains("chip could not be read", valid.Err);
+        Assert.DoesNotContain(number, valid.Err);
+        Assert.DoesNotContain("2000", valid.Err);
+        Assert.Equal(0xA4, Assert.Single(device.Commands)[1]); // Only SELECT on this unsupported chip.
+    }
+
+    [Fact]
+    public void Card_uses_hidden_prompts_on_a_console_even_with_mrz_stdin()
+    {
+        var fields = new Queue<string>(["X12345678", "29 02 2000", "12 12 2032"]);
+        var device = new UnknownDevice();
+        var result = Run(["card", "--mrz-stdin"], device, redirected: false, prompt: _ => fields.Dequeue());
+        Assert.Empty(fields);
+        Assert.Single(device.Commands);
+        Assert.Empty(result.Out);
+        Assert.DoesNotContain("X12345678", result.Err);
+        Assert.DoesNotContain("2000", result.Err);
+    }
+
+    [Fact]
+    public void Card_preserves_existing_photo_before_asking_for_details()
+    {
+        using var files = new SigningCoreTests.TestFiles();
+        var path = files.Write("existing.jpg", [1, 2]);
+        var device = new UnknownDevice();
+        var run = Run(["card", "--photo-out", path], device, redirected: false,
+            prompt: _ => throw new InvalidOperationException("unexpected prompt"));
+        Assert.Equal(1, run.Code);
+        Assert.Empty(device.Commands);
+        Assert.Equal(new byte[] { 1, 2 }, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void Probe_reports_the_device_without_authentication_or_pin_and_saves_the_report()
+    {
+        var device = new UnknownDevice();
+        var (code, output, error) = Run(["probe"], device, prompt: _ => throw new InvalidOperationException("no PIN is asked for"));
+
+        Assert.Equal(0, code);
+        Assert.Equal("", error);
+        Assert.StartsWith("app esemnbun-cli\nreader ACME-Reader--1234--00\neSemnBun device probe 1\natr -\nfamily -\n", output.ReplaceLineEndings("\n"));
+        Assert.EndsWith("power-cycle no\n", output.ReplaceLineEndings("\n"));
+        Assert.NotEmpty(device.Commands);
+        Assert.All(device.Commands, command => Assert.True(DeviceProbe.Allows(command), Hex.Encode(command)));
+
+        var directory = Directory.CreateTempSubdirectory("esemnbun-cli-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "report.txt");
+            var log = Path.Combine(directory.FullName, "log.jsonl");
+            var (saved, text, _) = Run(["probe", "--out", path, "--diagnostic-log", log], new UnknownDevice());
+            Assert.Equal(0, saved);
+            Assert.Contains($"Saved: {path}", text);
+            Assert.Equal(output.ReplaceLineEndings("\n"), File.ReadAllText(path));
+            Assert.Contains("\"e\":\"log.start\",\"schema\":1,\"app\":\"esemnbun-cli\"", File.ReadAllText(log));
+            Assert.False(DiagnosticLog.Shared.IsEnabled);
+        }
+        finally { directory.Delete(true); }
     }
 
     private static (int Code, string Out, string Err) Run(string[] args, ICardAccess cards, string stdin = "",

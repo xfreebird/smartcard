@@ -6,7 +6,11 @@
     * the Native AOT CLI as Program Files\eSemnBun\bin\esemnbun.exe, with bin\ appended to the system PATH. It has its
       own folder because "esemnbun.exe" and "eSemnBun.exe" are the same file name on NTFS (case-insensitive), and so
       PATH never exposes the app's DLLs;
-    * a Start menu shortcut;
+    * a Start menu shortcut and a desktop shortcut, both for all users. DESKTOPSHORTCUT=0 leaves the desktop one
+      out. An upgrade keeps what it finds: a desktop shortcut the user deleted is not put back, and the choice is
+      remembered (HKLM\Software\MoldSign\DesktopShortcut); DESKTOPSHORTCUT=1 with a newer version or a fresh
+      install brings it back (the same version's MSI run again changes nothing: Windows Installer does not
+      re-evaluate a component's condition in maintenance mode);
     * optional start at sign-in for every user: STARTATLOGIN=1 writes HKLM\...\Run "MoldSign";
       STARTATLOGIN=0 (default) leaves startup to each user's onboarding choice. The installer choice is remembered
       across upgrades and repairs (HKLM\Software\MoldSign\StartAtLogin);
@@ -47,12 +51,35 @@
     <SetProperty Action="SetStartAtLoginDefault" Id="STARTATLOGIN" Value="0"
                  After="SetStartAtLoginRemembered" Sequence="first" Condition="NOT STARTATLOGIN" />
 
+    <!-- DESKTOPSHORTCUT: command line wins; else an upgrade from a version that created the shortcut and no longer
+         finds it leaves it out (the user deleted, moved or renamed it); else the remembered value; else on.
+         "NOT Installed": a repair keeps the remembered value and puts a missing shortcut back. -->
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="REMEMBERED_DESKTOPSHORTCUT" Secure="yes">
+      <RegistrySearch Id="RememberedDesktopShortcut" Root="HKLM" Key="Software\MoldSign" Name="DesktopShortcut"
+                      Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="DESKTOPSHORTCUTFOUND" Secure="yes">
+      <DirectorySearch Id="DesktopShortcutFolder" Path="[DesktopFolder]" Depth="0">
+        <FileSearch Id="DesktopShortcutFile" Name="eSemnBun.lnk" />
+      </DirectorySearch>
+    </Property>
+    <SetProperty Action="SetDesktopShortcutDeleted" Id="DESKTOPSHORTCUT" Value="0"
+                 After="AppSearch" Sequence="first"
+                 Condition="NOT DESKTOPSHORTCUT AND NOT Installed AND REMEMBERED_DESKTOPSHORTCUT = &quot;1&quot; AND NOT DESKTOPSHORTCUTFOUND" />
+    <SetProperty Action="SetDesktopShortcutRemembered" Id="DESKTOPSHORTCUT" Value="[REMEMBERED_DESKTOPSHORTCUT]"
+                 After="SetDesktopShortcutDeleted" Sequence="first"
+                 Condition="NOT DESKTOPSHORTCUT AND REMEMBERED_DESKTOPSHORTCUT" />
+    <SetProperty Action="SetDesktopShortcutDefault" Id="DESKTOPSHORTCUT" Value="1"
+                 After="SetDesktopShortcutRemembered" Sequence="first" Condition="NOT DESKTOPSHORTCUT" />
+
     <!-- The tray app keeps running in the notification area: close it (or end it) before replacing files. -->
     <util:CloseApplication Id="CloseInsertionHelper" Target="eSemnBun.Watcher.exe" CloseMessage="no" RebootPrompt="no" TerminateProcess="1" />
     <util:CloseApplication Id="CloseTrayApp" Target="eSemnBun.exe" CloseMessage="yes" RebootPrompt="no"
                            TerminateProcess="1" />
 
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="eSemnBun">
         <Directory Id="CLIFOLDER" Name="bin" />
@@ -114,7 +141,9 @@
     </ComponentGroup>
   </Fragment>
 
-  <!-- Start menu shortcut (all users). HKCU key path as in the WiX shortcut how-to (ICE38/ICE43). -->
+  <!-- Start menu and desktop shortcuts (all users). HKCU key paths as in the WiX shortcut how-to (ICE38/ICE43).
+       Both carry the AppUserModelID the app gives its process (DesktopJumpList.cs): a window opened from either one
+       joins the same taskbar button, with its jump list. -->
   <Fragment>
     <ComponentGroup Id="Shortcuts">
       <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
@@ -125,6 +154,19 @@
         </Shortcut>
         <RegistryValue Root="HKCU" Key="Software\MoldSign" Name="StartMenuShortcut" Type="integer" Value="1"
                        KeyPath="yes" />
+      </Component>
+      <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = &quot;1&quot;">
+        <Shortcut Id="DesktopEntry" Name="eSemnBun"
+                  Description="Qualified e-signatures with the Moldovan eID card"
+                  Target="[INSTALLFOLDER]eSemnBun.exe" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="md.esemnbun.desktop" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\MoldSign" Name="DesktopShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+      <Component Id="RememberDesktopShortcut" Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKLM" Key="Software\MoldSign" Name="DesktopShortcut" Type="string"
+                       Value="[DESKTOPSHORTCUT]" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

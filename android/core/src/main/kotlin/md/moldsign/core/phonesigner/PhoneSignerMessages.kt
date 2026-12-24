@@ -23,6 +23,11 @@ object PhoneSigner {
     /** Largest plaintext message either side accepts. */
     const val MAX_MESSAGE_BYTES = 15 * 1024
 
+    /** IDP v1 allows a 256 KiB portrait plus 1 KiB for fields. Each base64 chunk fits one record. */
+    const val MAX_PREVIEW_BYTES = 257 * 1024
+    const val PREVIEW_CHUNK_BYTES = 9 * 1024
+    const val PREVIEW_TIMEOUT_MS = 180_000L
+
     /** Names shown on the approval sheet: bounded so a request cannot grow without limit. */
     const val MAX_DOCUMENTS = 50
 
@@ -196,7 +201,12 @@ sealed class PhoneSignerMessage {
     class Hello(val name: String, val version: Int) : PhoneSignerMessage()
 
     /** Phone → computer: the public certificate this phone signs with, or null when none is chosen. */
-    class Identity(val certificate: ByteArray?, val name: String) : PhoneSignerMessage()
+    class Identity(val certificate: ByteArray?, val name: String, val supportsPreview: Boolean = false) : PhoneSignerMessage()
+
+    /** Separate from signing, with its own explicit approval for the selected certificate. */
+    class PreviewRequest(val id: String, val certificateSHA256: String) : PhoneSignerMessage()
+    class PreviewChunk(val id: String, val certificateSHA256: String, val offset: Int, val total: Int,
+                       val chunk: ByteArray) : PhoneSignerMessage()
 
     /** Computer → phone, pairing only: the computer now shows the connection code; ask the owner for it. */
     class Pair(val name: String) : PhoneSignerMessage()
@@ -227,6 +237,16 @@ sealed class PhoneSignerMessage {
             is Identity -> {
                 text("type", "identity"); text("name", PhoneSigner.deviceName(name))
                 certificate?.let { bytes("certificate", it) }
+                if (supportsPreview) fields["supportsPreview"] = "true"
+            }
+            is PreviewRequest -> {
+                text("type", "previewRequest"); text("id", id); text("certificateSHA256", certificateSHA256)
+            }
+            is PreviewChunk -> {
+                text("type", "previewChunk"); text("id", id); text("certificateSHA256", certificateSHA256)
+                fields["offset"] = offset.toString()
+                fields["total"] = total.toString()
+                bytes("chunk", chunk)
             }
             is Pair -> { text("type", "pair"); text("name", PhoneSigner.deviceName(name)) }
             is PairingCode -> { text("type", "pairCode"); text("code", code) }
@@ -255,8 +275,8 @@ sealed class PhoneSignerMessage {
 
     companion object {
         private val TEXT_FIELDS = listOf("type", "name", "certificate", "id", "batch", "origin", "certificateSHA256",
-            "digestInfo", "stage", "signature", "code", "nonce")
-        private val NUMBER_FIELDS = listOf("version", "index", "attemptsLeft")
+            "digestInfo", "stage", "signature", "code", "nonce", "chunk")
+        private val NUMBER_FIELDS = listOf("version", "index", "attemptsLeft", "offset", "total")
 
         fun decode(data: ByteArray): PhoneSignerMessage {
             if (data.size > PhoneSigner.MAX_MESSAGE_BYTES) throw PhoneSignerMessageException("Message too large")
@@ -286,6 +306,11 @@ sealed class PhoneSignerMessage {
                     else -> throw malformed()
                 }
             }
+            val supportsPreview = when (val value = wire["supportsPreview"]) {
+                null -> false
+                is Boolean -> value
+                else -> throw malformed()
+            }
             val documents = when (val value = wire["documents"]) {
                 null -> null
                 is List<*> -> value.map { (it as? String)?.takeIf(::isWellFormedText) ?: throw malformed() }
@@ -298,7 +323,23 @@ sealed class PhoneSignerMessage {
 
             return when (texts["type"]) {
                 "hello" -> Hello(text("name"), numbers["version"] ?: throw malformed())
-                "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"))
+                "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"), supportsPreview)
+                "previewRequest", "previewChunk" -> {
+                    val id = text("id")
+                    val hash = text("certificateSHA256")
+                    if (id.toByteArray().size > 64 || hash.length != 64 || hash.any { it !in '0'..'9' && it !in 'a'..'f' }) {
+                        throw malformed()
+                    }
+                    if (texts["type"] == "previewRequest") PreviewRequest(id, hash)
+                    else {
+                        val offset = numbers["offset"] ?: throw malformed()
+                        val total = numbers["total"] ?: throw malformed()
+                        val chunk = bytes("chunk")
+                        if (total !in 1..PhoneSigner.MAX_PREVIEW_BYTES || offset !in 0 until total ||
+                            chunk.size != minOf(PhoneSigner.PREVIEW_CHUNK_BYTES, total - offset)) throw malformed()
+                        PreviewChunk(id, hash, offset, total, chunk)
+                    }
+                }
                 "pair" -> Pair(text("name"))
                 "pairCode" -> PairingCode(texts["code"]
                     ?.takeIf { it.length == PhoneSigner.PAIRING_CODE_LENGTH && it.all { digit -> digit in '0'..'9' } }

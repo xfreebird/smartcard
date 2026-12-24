@@ -20,12 +20,14 @@ protocol PINStoring: AnyObject {
 }
 
 protocol BridgeHosting: AnyObject {
+    func forgetCard(certificateSHA1: String)
     var allowsLegacyDesktopClient: Bool { get set }
     var state: BridgeState { get }
     var previewPDFEnabled: (() -> Bool)? { get set }
     var previewPDF: ((BridgeRequest, Data, @escaping (PDFStampDecision) -> Void) -> Void)? { get set }
     var authorize: ((BridgeRequest, @escaping (BridgeDecision) -> Void) -> Void)? { get set }
     var onSignResult: ((BridgeRequest, Error?) -> Void)? { get set }
+    var onLocalCardSigned: ((Data) -> Void)? { get set }
     /// The card at a paired phone while the owner signs with it (PS-08): nil when the readers sign, throws
     /// while the phone cannot be asked. Asked on the main loop.
     var remoteCard: (() throws -> MoldSignServer.RemoteCard?)? { get set }

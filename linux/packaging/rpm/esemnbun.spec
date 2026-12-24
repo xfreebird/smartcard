@@ -28,9 +28,11 @@ BuildRequires:  pkgconfig(poppler-glib)
 BuildRequires:  pkgconfig(libadwaita-1)
 BuildRequires:  pkgconfig(webkitgtk-6.0)
 BuildRequires:  pkgconfig(libsecret-1)
+BuildRequires:  pkgconfig(libopenjp2)
 BuildRequires:  cmake curl libcurl-devel
 BuildRequires:  pkgconfig(libpcsclite)
 BuildRequires:  pkgconfig(openssl)
+BuildRequires:  pkgconfig(zlib)
 Requires:       pcsc-lite
 Requires:       pcsc-lite-ccid
 Requires:       pcsc-lite-libs
@@ -38,7 +40,10 @@ Requires:       poppler-glib
 Requires:       libadwaita
 Requires:       webkitgtk6.0
 Requires:       libsecret
+Requires:       openjpeg2
 Requires:       openssl-libs
+Requires:       zlib
+Requires:       gdk-pixbuf2
 Requires:       libcurl
 Recommends:     gnome-keyring
 Recommends:     xdg-desktop-portal
@@ -58,6 +63,8 @@ Requires:       pcsc-lite
 Requires:       pcsc-lite-ccid
 Requires:       pcsc-lite-libs
 Requires:       openssl-libs
+Requires:       zlib
+Requires:       gdk-pixbuf2
 
 %description cli
 The esemnbun command signs PDF (PAdES-T) and other files (XAdES), verifies signatures offline,
@@ -70,7 +77,6 @@ systemctl --user enable --now esemnbun-server.service
 %build
 %if 0%{!?moldsign_stage:1}
 cd %{moldsign_src}/swift/MoldSignKit && swift build -c release --product esemnbun --static-swift-stdlib
-cd %{moldsign_src}/swift/MoldSignKit && swift build -c release --product esemnbun-mcp --static-swift-stdlib
 cd %{moldsign_src}/linux && swift build -c release --static-swift-stdlib
 %endif
 
@@ -94,8 +100,8 @@ cp -a %{moldsign_stage}/. %{buildroot}/
 
 %files cli
 %{_bindir}/esemnbun
-%{_bindir}/esemnbun-mcp
 %{_datadir}/moldsign-cli/localhost.p12
+%{_datadir}/moldsign-cli/PDFStamp/
 %{_userunitdir}/esemnbun-server.service
 
 %changelog

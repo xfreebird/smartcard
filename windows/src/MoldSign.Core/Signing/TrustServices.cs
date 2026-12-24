@@ -126,6 +126,31 @@ public sealed class TrustServices
 
     private byte[] Send(HttpMethod method, Uri uri, byte[]? body, string? contentType)
     {
+        var log = DiagnosticLog.Shared;
+        if (!log.IsEnabled) return SendOnce(method, uri, body, contentType);
+        // The diagnostic log names the kind of service, never the address.
+        var address = uri.AbsoluteUri;
+        var service = address.Contains("tsp.", StringComparison.Ordinal) ? "timestamp"
+            : address.Contains("ocsp", StringComparison.Ordinal) ? "ocsp"
+            : address.EndsWith(".crl", StringComparison.Ordinal) ? "crl" : "other";
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        DiagnosticValue Elapsed() => DiagnosticValue.Int((long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        try
+        {
+            var answer = SendOnce(method, uri, body, contentType);
+            log.Record("net.request", ("service", DiagnosticValue.Code(service)), ("bytes", DiagnosticValue.Int(answer.Length)), ("ms", Elapsed()));
+            return answer;
+        }
+        catch (Exception error)
+        {
+            log.Record("net.request", ("service", DiagnosticValue.Code(service)),
+                ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(error))), ("ms", Elapsed()));
+            throw;
+        }
+    }
+
+    private byte[] SendOnce(HttpMethod method, Uri uri, byte[]? body, string? contentType)
+    {
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             throw new ArgumentException("PKI endpoint must use HTTP(S)", nameof(uri));
         for (var attempt = 0; ; attempt++)

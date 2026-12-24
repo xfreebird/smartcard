@@ -1,16 +1,23 @@
-App: eSemnBun (md.esemnbun.app)
-No app account, login credentials or subscription are required. This is an independent app, not an official government service.
+eSemnBun (md.esemnbun.app) is an independent app with no government affiliation. No app account, login credentials or subscription are required.
 
-Hardware access: use an NFC-enabled device with NFC switched on and a compatible Moldovan electronic identity card containing an active signing certificate. The verified family is IDEMIA CosmoX ID-A (IAS/ECC). The card owner enters the PIN only on the device. A compatible USB CCID reader through OTG is an alternative; devices without NFC are not filtered out of the listing.
+Review without hardware
+Open Settings, enable Demo mode and confirm. Explore the fictional documents and cards. Demo mode produces no valid signatures and does not exercise NFC. Disable it in Settings for a real operation. Verify can inspect an existing signed document without a card.
 
-Review: Sign > choose a synthetic PDF > select NFC > Continue > enter the card PIN > hold the card at the NFC antenna until signing finishes. Keep holding through initial vibrations. Open Verify with the output. NFC document signing does not imply NFC authentication support for every browser portal. Use the reader option for supported reader-based portal operations.
+Sign a PDF
+Use an NFC-enabled device with NFC switched on and a compatible Moldovan electronic identity card with an active signing certificate. IDEMIA CosmoX ID-A (IAS/ECC) is a tested family. A compatible USB CCID reader connected through OTG is an alternative on phones and tablets.
+1. Open Sign and choose a PDF.
+2. Select NFC or connect the reader and insert the card. Tap Continue.
+3. The owner enters the PIN on this device. Never send a PIN to the developer.
+4. For NFC, hold the card at the antenna until signing finishes. Keep holding through the initial vibration.
+5. Open Verify with the output. Browser support depends on the website and signing method.
 
-Settings > Cards and readers manages connected cards. Settings > Saved PINs manages saved identities across NFC and USB. Other cards remain selectable when a reader is attached. There is no automatic PIN retry.
+Signing does not require a saved portrait or other identity fields. Settings → Saved cards manages identities across NFC and USB. There is no automatic PIN retry.
 
-Hardware-free UI preview: Settings > Demo mode > confirm. Use only the supplied fictional documents/cards. Demo does not produce real signatures or exercise NFC.
+Optional card photo and details
+Open Settings → Saved cards and add a card. Enter the printed document number, birth date and expiry date or scan the back of a compatible card. The bundled text recognizer processes the image on the device. Read the chip via NFC or a reader without a signing PIN. You can choose to save an encrypted local copy protected by Android Keystore. Forgetting a card leaves signed documents intact.
 
-NFC uses android.permission.NFC with android.hardware.nfc required=false and foreground reader mode. It does not use payment/card emulation, background NFC collection, location or contacts permissions. Bluetooth and the camera are used only by the optional feature described below. The existing connected-device foreground service is for the browser/reader feature, not an additional NFC permission declaration.
+Optional computer connection
+Open Settings → Sign on a computer. Use Connect a computer to scan the QR code shown by eSemnBun on macOS, Windows or Linux. Confirm and enter the six-digit code shown on the computer. The paired computer can request a signature. The phone shows the details, including the website if applicable, and asks the owner to approve. Only file names and the data needed for signing cross the encrypted Bluetooth link. Documents stay on the computer. The PIN stays on the phone and card. The computer can separately request a saved portrait and identity fields. Each transfer requires approval on the phone.
 
-Sign on a computer (optional; Settings > Sign on a computer): the card owner can connect this device to eSemnBun on their own computer (macOS, Windows or Linux). "Connect a computer" opens an in-app scanner for the QR code the computer shows; the owner confirms and types a six-digit code shown on the computer. Afterwards the computer can ask for a signature: the device shows the computer, the website if one asked through the computer's browser, the documents and the card holder, asks for the card PIN and signs with the card as above. Document contents and the PIN are never sent to the computer.
-
-Permissions used by this feature only: BLUETOOTH_ADVERTISE and BLUETOOTH_CONNECT on Android 12+ ("Nearby devices"; BLUETOOTH and BLUETOOTH_ADMIN with maxSdkVersion 30 before that) and CAMERA. Each is requested after an in-app explanation, when the owner starts the step that needs it. The app offers a Bluetooth LE service only while it is on screen and a computer is connected or being connected. It does not scan for devices, needs no location permission and does not use Bluetooth or the camera in the background. Camera frames are examined on the device for the QR code and are not stored or sent. Bluetooth and camera hardware are declared with required=false, so device availability is unchanged. The feature needs a second device running eSemnBun and is unavailable in Demo mode; the Settings page and its explanations can be read without one.
+Permissions
+NFC is optional and uses foreground reader mode. The app does not emulate a payment card. The connected-device foreground service supports the browser and reader. Bluetooth LE uses Nearby devices on Android 12 and newer. The phone offers the service while the app is on screen and paired or pairing. Camera access is optional for pairing codes and scanning the back of a card. The app does not use the camera or Bluetooth for background collection or require location access.

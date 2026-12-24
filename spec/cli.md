@@ -1,50 +1,98 @@
 # `esemnbun` CLI contract
 
-One command-line interface on every desktop OS, always a **native** build. The command is `esemnbun`
-(public name eSemnBun, docs/10 §0.2b); the code keeps the codename (`Sources/moldsign`, `MoldSign.Cli`). Two implementations follow this contract. Windows command coverage is currently partial; discover the installed implementation with `capabilities --json` rather than assuming parity:
+The macOS, Linux and Windows command is **`esemnbun`**. Card operations use a locally attached PC/SC reader. The CLI never uses a paired phone, NFC, the desktop app’s saved PIN or its saved card details. Signing does not read the portrait. Verification and password-based file protection work without hardware.
+
+For agent requests use [the desktop MCP server](mcp.md). The desktop app owns that listener and the approval window. There is no MCP command in the CLI.
 
 | OS | Implementation | Build |
 |---|---|---|
 | macOS | Swift: `swift/MoldSignKit/Sources/moldsign` (SwiftPM product `esemnbun`, also the Xcode target `esemnbun-cli`) | `swift build -c release --product esemnbun` or Xcode |
-| Linux | Swift: the same sources (product `esemnbun`), built with the Swift toolchain for Linux (LNX-*) | `swift build -c release --static-swift-stdlib` |
+| Linux | Swift: the same sources (product `esemnbun`), built with the Swift toolchain for Linux | `swift build -c release --static-swift-stdlib` |
 | Windows | .NET: `windows/src/MoldSign.Cli` over `MoldSign.Core` (Native AOT) | `dotnet publish -r win-x64 -p:PublishAot=true` |
-
-Plan items: CLI-01…CLI-06 in [`../PLAN.md`](../PLAN.md).
 
 ## Commands
 
 ```
 esemnbun capabilities [--json]                    Discover supported commands and formats without card/PIN access
 esemnbun readers                                   List PC/SC readers and card presence
-esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1
+esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1 and SHA-256
+esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
+         [--reason standard|approved|endorsed|<text>]            the signature reason
+         [--stamp <pages|all|last>] [--stamp-at x,y[,width]]     visible stamp; pages like 1,3,5-7
+         [--stamp-at-page page,x,y[,width]]                     repeat for selected pages
+         [--signing-certificate SHA256]
+         [--stamp-emblem coat-of-arms|none|<image>] [--stamp-language ro|en|ru] [--stamp-no-app-name]
+esemnbun probe [--out <file>]                      Read-only report about the device in the reader (spec/diagnostics.md §2); no PIN
 esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--digest SHA-1|SHA-256]
+                                                   [--signing-certificate SHA256]
                                                    XAdES signature (detached, SHA-256 by default; SHA-1 only where a
                                                    relying party asks for it, like the portal's Xml/Text contents)
 esemnbun verify [--json] <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
-esemnbun server [<port> [<https_port>]]            Browser bridge (MoldSign Server protocol), defaults http 18480, https 18443
+esemnbun server [<port> [<https_port>]]            Browser bridge on macOS/Linux only, defaults http 18480, https 18443
 esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
 esemnbun cms-for-hash <sha256_hex>                 Developer: detached CMS for an external content digest
+
+esemnbun version                                  Report version or build information
+esemnbun help                                     Show available commands
 
 Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign <in.pdf> <out.pdf>
 ```
 
-Global options: `--reader <name>` (default: first reader with a card), `--quiet` (no protocol traces),
-`--pin-stdin` (read the PIN from the first line of stdin), `--experimental-tokens` (also
-`MSIGN_EXPERIMENTAL_TOKENS=1`; Phase TOK, off by default). With it, `readers` names a recognized USB token
-(by ATR, `spec/tokens/token-families.json`) and card commands stop at a token with "not available yet"
-(exit 1) before sending it any APDU. No token can sign yet. Without it, behavior is unchanged.
+## Global options and private input
+
+| Option | Effect |
+| --- | --- |
+| `--reader NAME` | Choose a local reader. Use `readers` for the names. |
+| `--pin-stdin` | Take a signing or decryption PIN from the first line of stdin. |
+| `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
+| `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
+| `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
+| `--experimental-tokens` | Recognize supported USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` has the same effect. Token signing is unavailable. |
+
+Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply a PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
+
+### Identity details
+
+`card` asks for the document number, date of birth and **document** expiry using hidden input. With `--mrz-stdin` supply those three values on separate lines in that order. Each date uses `DD MM YYYY` with spaces. Use the dates printed on the card. The signing certificate can expire earlier. No PIN is required. Neither the document number nor the dates belong on the command line.
+
+`--photo-out NEW_FILE` creates a new file with the original chip image bytes. It does not convert the image based on the extension. Keep the output and terminal history private. Use `cert` instead when you only need the public signing certificate or its fingerprints.
+
+### Signing options
+
+For `sign` and `xades`, `--signing-certificate SHA256` requires the exact signing certificate identified by the 64 hexadecimal digits reported by `cert`. Check it before providing a PIN. Use a fresh output path for each document.
+
+For a two-page PDF with different page layouts, give each page an appropriate placement while keeping a single signature.
+
+```sh
+esemnbun sign input.pdf signed.pdf --reason approved --stamp 1,2 \
+  --stamp-at 0.08,0.60,0.34 --stamp-at-page 2,0.52,0.10,0.30 \
+  --stamp-emblem emblem.png --stamp-language en
+```
+
+| Option | Meaning |
+|---|---|
+| `--reason standard\|approved\|endorsed\|<text>` | `/Reason` of the signature and the stamp's reason line. `standard` is `MoldSign Signature` (what the vendor writes); `approved` and `endorsed` are `Aprobat` / `Avizat` in the stamp's language; any other text of at most 80 characters is used as written. |
+| `--stamp <pages>` | A visible stamp on these pages: `all`, `last`, or a list like `1,3,5-7`. Without it the signature is invisible. |
+| `--stamp-at x,y[,width]` | The stamp's top-left corner and its width as fractions of the page between 0 and 1, measured from the page's top left as a viewer shows it (`0.5,0.1,0.3`: starts at half the width, a tenth down, 30 % of the page wide). The height follows from the stamp's shape (240 : 96). Every field is a number; a stamp that does not fit on the page is refused. Without the option: `0.06,0.72` and width `0.40`, the lower left of an upright page; on a page where that would pass the bottom edge (a 16:9 slide) the stamp is moved up until it fits. |
+| `--stamp-at-page page,x,y[,width]` | Override one selected page using its one-based number. Repeat once per page that needs a different placement. The height adapts to the displayed page size and rotation. |
+| `--stamp-emblem coat-of-arms\|none\|<image>` | The picture at the right of the stamp. Use a simple SVG, PNG or JPEG. Default: the coat of arms of Moldova, a line drawing in one ink. An SVG file keeps its colours and must use plain shapes, paths and solid fills (`spec/pdf/visible-signature.md`). |
+| `--stamp-language ro\|en\|ru` | Language of the stamp's fixed words. Default: the system's. |
+| `--stamp-no-app-name` | Leaves out the "Semnat cu eSemnBun" line. |
+
+A PDF protected with a password or restrictions is refused (the vendor suite refuses it too); so is a file whose
+structure cannot be read. Both are exit 1 with a sentence that says which.
 
 ## Capability discovery and structured output
 
 `capabilities` is read-only and does not enumerate readers, open a card, access saved credentials,
 read stdin, inspect `MSIGN_PIN`, or contact a network service. It reports support in the executable,
 not connected hardware, entitlement readiness, certificate availability, or a guarantee that a
-future operation succeeds. `--quiet` is also accepted; each flag may appear once. Other options
+future operation succeeds. A single output mode is also accepted. Other options
 or positional arguments are rejected.
 
 `capabilities --json` writes exactly one compact UTF-8 JSON object followed by a newline to stdout.
-Success exits 0 with no stderr output. Schema version 1 has this envelope and data shape:
+Success exits 0. Verbose mode writes diagnostic metadata to stderr. Schema version 1 has this envelope and data shape:
 
 ```json
 {
@@ -54,32 +102,23 @@ Success exits 0 with no stderr output. Schema version 1 has this envelope and da
     "product": "eSemnBun",
     "interface": "cli",
     "platform": "windows",
-    "commands": ["capabilities", "help", "readers", "cert", "sign-hex"],
-    "structuredOutputCommands": ["capabilities"],
-    "documentSigning": {"available": false, "formats": []},
-    "verification": {"available": false, "formats": [], "requiresCard": false, "json": false},
+    "commands": ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"],
+    "signingMethods": ["card-reader"],
+    "cardDetails": {"requiresPIN": false, "photoExport": true},
+    "structuredOutputCommands": ["capabilities", "verify"],
+    "documentSigning": {"available": true, "formats": ["PAdES-T", "XAdES-BES", "XAdES-T", "XAdES-C"]},
+    "verification": {"available": true, "formats": ["PDF", "XAdES"], "requiresCard": false, "json": true},
     "mcpServerAvailable": false,
     "desktopApprovalBrokerAvailable": false
   }
 }
 ```
 
-`platform` is `macos`, `linux` or `windows`, identifying the implementation. The Swift macOS/Linux
-implementation additionally advertises `version`, `sign`, `xades`, `verify`, `server` and
-`cms-for-hash`. It advertises document-signing formats `PAdES-T`, `XAdES-BES`, `XAdES-T`,
-`XAdES-C`, and verification formats `PDF`, `XAdES`. Verification there is available without a
-card. Windows currently has neither document signing nor verification in its CLI, even though
-its desktop app implements those features. The Windows `sign-hex` card operation is not document
-signing. Unavailable features have empty format lists.
+`platform` is `macos`, `linux` or `windows`, identifying the implementation. Swift on macOS and Linux additionally advertises `server` for the MoldSign browser bridge. All three support structured output for `capabilities` and `verify`. A CLI capability of `mcpServerAvailable:false` describes this executable only. Desktop MCP availability is independent.
 
-The Swift macOS/Linux implementation also advertises `structuredOutputCommands:["capabilities","verify"]`
-and `verification.json:true`. Windows currently supports JSON for capability discovery only. An
-exact `--json` flag on another command is rejected before card/PIN access, with exit 1, one
-`UNSUPPORTED` failure envelope on stdout and a fixed diagnostic on stderr. Malformed discovery
-arguments use `INVALID_ARGUMENT`. Neither implementation echoes argument values or raw exception
-text. Without `--json`, existing text command behavior remains available.
+An exact `--json` flag on another command is rejected before card/PIN access. The result is an `UNSUPPORTED` error envelope on stdout, a diagnostic on stderr and exit 1. Conflicting output modes or malformed discovery arguments use `INVALID_ARGUMENT`.
 
-### Structured offline verification (Swift macOS/Linux)
+### Structured offline verification
 
 `verify --json <file.pdf|signature.xml> [documents_directory]` reads one explicit regular PDF/XML
 file. Symlink and special-file inputs are rejected; detached references are confined beneath the
@@ -115,10 +154,7 @@ priority over incomplete status. Revocation is always reported as unchecked.
 Input/usage failures emit `ok:false`, `schemaVersion:1` and `error:{code,retryable:false,message}`;
 fixed error codes are `INVALID_ARGUMENT`, `UNSUPPORTED` or `INPUT_UNREADABLE`, with exit 1.
 Diagnostics go to stderr. The verifier does not return raw filesystem errors or supplied paths.
-`--json` and `--quiet` may each appear once; reader/PIN options and extra positionals are rejected.
-The JSON CLI interface is independent of the local MCP interface. macOS/Linux ship the
-separate `esemnbun-mcp` executable; Windows exposes `esemnbun mcp`. See [the MCP contract](mcp.md)
-for supported protocols, trusted roots, foreground approval and explicit unattended configuration.
+Use `--json` once with at most one output mode. Reader and PIN options are rejected for JSON verification.
 
 ## PIN
 
@@ -129,7 +165,10 @@ Never retry automatically after a wrong PIN.
 ## Output
 
 * Human-readable lines on stdout. Errors go to stderr, prefixed with `error:`.
-* `verify` prints one line per signature: `<name>: VALID|INVALID|INCOMPLETE — <signer>, <level>, signed <time>[, tst <time>], chain trusted|untrusted`.
+* `verify` prints one line per signature: `<name>: VALID|INVALID|INCOMPLETE — <signer>, <level>, signed <time>[, tst <time>], chain trusted|untrusted[, content modified!][, bad signature!][ (<details>)]`.
+  The details say why the content is not intact (for a PDF: bytes of the file the signature does not cover) or,
+  for an earlier signature of a counter-signed PDF, which part of the file it covers. `VALID` is about content and
+  signature; the chain is on the same line and does not change the exit code.
 * `sign-hex` prints the signature hex. `cms-for-hash` prints `CMS_CERT:<hex>` and `CMS_HEX:<hex>` (consumed by scripts).
 
 ## Exit codes
@@ -148,7 +187,7 @@ Never retry automatically after a wrong PIN.
 
 | OS | Library | Swift / .NET binding |
 |---|---|---|
-| macOS | `PCSC.framework` (32-bit `DWORD`) | `CPCSC` C shim (`apple/Sources/CPCSC`) |
+| macOS | `PCSC.framework` (32-bit `DWORD`) | `CPCSC` C shim (`swift/MoldSignKit/Sources/CPCSC`) |
 | Linux | `libpcsclite.so.1` from pcsc-lite + the `libccid` driver (`unsigned long` DWORD, 64-bit on x64/arm64) | the same `CPCSC` shim compiled against `<PCSC/winscard.h>` (LNX-02) |
 | Windows | `winscard.dll` (32-bit `DWORD`) | `WinSCardTransport` P/Invoke |
 
@@ -167,7 +206,7 @@ esemnbun encryption-certs [--reader NAME] --card SHA256 --out recipient.cer [--c
 esemnbun remove-file PATH --confirm-removal
 ```
 
-With no method flag, encryption/decryption prompts for a password without echo; interactive encryption asks for confirmation. `--password-stdin` reads one line for automation. Passwords are never command-line arguments. Card decryption uses the existing `--pin-stdin`, `MSIGN_PIN`, or hidden PIN prompt. Certificate encryption needs no private key/PIN. `--card` identifies the selected public certificate by its full SHA-256 fingerprint from `encryption-certs`, using the same compatibility option during listing, export and decryption.
+In interactive mode without a method flag, encryption/decryption prompts for a password without echo; interactive encryption asks for confirmation. `--password-stdin` reads one line for automation. Passwords are never command-line arguments. Card decryption uses the existing `--pin-stdin`, `MSIGN_PIN`, or hidden PIN prompt. Certificate encryption needs no private key/PIN. `--card` identifies the selected public certificate by its full SHA-256 fingerprint from `encryption-certs`, using the same compatibility option during listing, export and decryption.
 
 `--card-public-key` explicitly selects public-key compatibility: the certificate is an RSA key container rather than an assertion of encryption-purpose approval. Default mode still requires X.509 keyEncipherment. The flag requires `--certificate` or `--card` for file operations; it is also valid on `encryption-certs`. It is rejected for password operations and file removal. Senders and recipients must select the flag explicitly; it is never inferred from the encrypted file.
 

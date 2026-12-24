@@ -126,9 +126,73 @@ Supersedes the card face in §0.2 and the tray colors in §0.1.
 
 **Card face (UX-09).** The card is drawn as a stylized illustration of the Moldovan identity card (2025 design):
 light pastel paper with guilloche lines, bilingual headings, a portrait frame and labelled fields. It is an
-illustration of the user's own card: **no photo, no state coat of arms, no document number, no MRZ, no IDNP**.
-It shows only data from the signing certificate. Fixed colors in light and dark mode (it depicts a physical object,
-like a Wallet pass), with a hairline border and a shadow so it reads on dark backgrounds.
+illustration with fixed colors, a hairline border and a shadow. The face uses the signing certificate for the name,
+issuer and initial validity. It omits the state coat of arms, document number, MRZ and IDNP.
+
+On macOS, the large reader card on Sign and Card has a labelled button beside the signing status.
+**Read details** with a scan symbol opens setup. **Unlock & read** applies only to cards with three fields
+saved by an earlier review build. **Unlock details** opens a saved copy. Protected actions use the Touch ID symbol when available
+and a lock otherwise. **View details** with an information symbol returns to the current preview.
+The Card tab repeats the same action below the card. Narrow cards use a shorter verb before falling back
+to the symbol alone. VoiceOver keeps the full label. The compact menu keeps its read-only card.
+
+The optional sheet illustrates the three lines on the back for photo import or camera scanning.
+The user may remove the card to show it to the camera. The preview keeps printed text readable. The camera stops once the rows pass the checks and
+match the original holder, then the sheet shows all three fields for review. Capture remains available.
+The same certificate must return to the same reader before the read can start. The manual form
+numbers the document number, birth date and expiry date on a schematic of the front. Each marker focuses
+its matching field. **Read card** starts the first chip read. A failed read keeps the
+fields available for correction. After a successful read, the sheet shows the portrait and available document
+details until Done. Reopening the sheet offers a clear action. The face, including the menu
+bar version, switches from the silhouette and Certificate expiry to the chip portrait and Document expiry.
+A green status confirms a successful chip read. The blue **Saved copy** label identifies a restored preview.
+The signing certificate expiry has its own row below the document fields. A four-digit birth year from the chip
+takes precedence. The two-digit year on the back is shown as the most recent matching date that is not in the
+future. Each row uses the signing certificate’s neutral two-sheet copy icon, a brief checkmark and spoken
+confirmation of the field name. **Export photo** opens a save dialog for a full-resolution PNG.
+
+After a successful read, **Save photo and details** keeps one optional copy on this Mac for that card.
+**Unlock details** requests Touch ID or the Mac password for a locked copy. **Read from chip** lets the
+user request a fresh read of the same card using the document number, birth date and expiry date from
+the unlocked copy. Inserting a card alone never requests authentication. If only the three fields were
+saved, the user can still unlock them for a new read. Saving a photo always requires an explicit choice.
+
+In Phone mode, the paired phone must be connected and report the matching signing certificate before
+the user can unlock a copy saved on the Mac with Touch ID or the Mac password. Requesting a copy from
+an iPhone is a separate action. The iPhone names the receiving Mac and requires approval and authentication
+for each transfer. Closing the connection or changing the certificate clears the phone preview.
+Saving the copy on this Mac is optional.
+
+Under **Settings → Saved cards**, **Keep details unlocked** offers **Ask every time**,
+1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card's first
+unlock. Reinserting the card or reconnecting a phone with the same signing certificate can reopen the
+local copy without another prompt. **Lock now** ends access for all cards. **Clear preview** ends
+access for the displayed card.
+
+Switching to Phone hides the reader preview. Switching back restores it for the same uninterrupted insertion and
+certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
+the Keychain copy intact. **Delete saved copy** closes any view restored from that copy and removes
+the photo, document fields and any older access details for that card.
+**Settings → Saved cards** lists registered cards even without a saved PIN or a connected reader.
+Keep this tab inside Settings. The main sidebar retains its existing **Card** destination.
+Place **Add card** above the list. Expand one card at a time to show its reference, photo and details,
+signing PIN and available certificate. **Preview** opens a local copy without reading the chip or
+changing the signer. Show a short reference when no certificate name is available. If the app has no certificate
+metadata, authenticate the local copy for Settings only. Offer **Add details** when there is no copy,
+and **Save PIN** when there is no saved PIN. The **…** menu next to the name contains the applicable
+actions to delete the PIN, delete the copy or forget the entire card. Offer **Delete saved details**
+only for a card with the three fields saved separately and no copy.
+
+On the Mac Card tab, the reader card sits above two action rows. The document row and card button share a sheet
+that stays open while the user shows the card to the camera. The PIN row pairs storage status with **Save PIN**
+or **Delete saved PIN**. Setup asks for a second entry for confirmation. The certificate and help expand
+underneath. **Forget card** sits apart from daily actions and removes the local registration, saved PIN,
+access details and copy for that eID. Signed documents and exports stay in place. The Card tab confirms
+PIN deletion and forgetting a card against the selected insertion.
+
+The main window keeps its portrait while an eSemnBun sheet or the menu bar popover has focus. The portrait
+hides when another app takes focus or the system requests privacy redaction. Returning to the app reveals
+it only for the same insertion or the same connected phone session and matching certificate.
 
 Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin top-left):
 
@@ -141,7 +205,7 @@ Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin 
 | "CARTE DE IDENTITATE" / "IDENTITY CARD" | top, right of the emblem | burgundy `#9E2A3F`; same sizes as the left heading |
 | Contact chip | top-right corner, 0.10 W × 0.075 W | the gold chip from v2 |
 | Portrait frame | x 0.045–0.285 W, y 0.30–0.90 H, radius 0.02 W | vertical gradient `#D9DCE3` → `#BFC4CF`, neutral grey silhouette (head + shoulders, `#8E95A3`) |
-| Fields | x from 0.32 W; rows at y 0.30, 0.47, 0.64 H | label 0.024 W `#5A6070` "Numele/Surname", "Prenumele/Given name(s)", "Valabil până la/Valid until" (+ a second column at x 0.66 W on row 3: "Emitent/Issuer"); value 0.046 W semibold `#1E2230`, UPPERCASE with diacritics kept (MÎNDRU). Surname/given names come from the certificate's SN/GN; fallback: split the holder name at the first space. Date as `dd MM yyyy` (certificate notAfter, not the document expiry) |
+| Fields | x from 0.32 W; rows at y 0.30, 0.47, 0.64 H | label 0.024 W `#5A6070` "Numele/Surname", "Prenumele/Given name(s)", "Valabil până la/Valid until" (+ a second column at x 0.66 W on row 3: "Emitent/Issuer"); value 0.046 W semibold `#1E2230`, UPPERCASE with diacritics kept (MÎNDRU). Surname/given names come from the certificate's SN/GN; fallback: split the holder name at the first space. Date as `dd MM yyyy` (certificate `notAfter` until macOS reads the document expiry from DG1) |
 | Status strip | x from 0.32 W, y 0.80–0.95 H | dot + one line: green "Pregătit pentru semnare", amber "Se citește cardul…" (with placeholder bars instead of field values), red problem text; reader name as a caption on large sizes |
 | Disclosure (only with > 1 card) | right edge, vertically centred: centre (0.935 W, 0.50 H), diameter 0.085 W | round button, 85 % white fill + hairline, chevron pointing right (collapsed) that turns to point down (expanded), see below. Field values stop at 0.88 W so they never run under it |
 
@@ -449,11 +513,17 @@ the document count and the existing readiness rules. Hide the action only when t
 keep the same native style while disabled. Scrolling and window resizing must preserve its placement.
 
 
-### 16 November 2026 — Settings and the document workspace
+### Settings and the document workspace in 0.2.21
 
-Mobile navigation is Sign, Verify, Documents, Browser, Settings. Settings starts with Demo mode. Its Signing group contains three standard navigation rows: Cards and readers, Saved PINs, and How it works. Method selection appears in card management and Sign, not twice on the Settings root. iOS uses native grouped Forms. Focused card, PIN, help and About tasks open in dismissible native modal surfaces. Multi-option Settings categories may use native Back navigation where appropriate.
+Mobile navigation is Sign, Verify, Documents, Browser and Settings. In Settings, group **Saved cards** with the signing method. Changing the method or default card in Browser also updates the signing preference. Use an icon for the selected method in compact space and pair icons with labels in the menu. Keep the default indicator in a stable position beside the card name. Put stamp options together and experimental USB tokens with diagnostics.
 
-On phones and tablets, empty Sign reserves the same hero area for NFC artwork and the reader's live connect/insert/card state. The method selector and document action stay in place when switching methods. Reader cards remain pageable. Card details open through the top-right info button or Settings; saved-PIN deletion includes the trash icon. NFC saved-card selection is available during document review and in card management. PIN entry and stored identities remain shared across transports.
+**Add a card** opens the same flow from Saved cards and the computer connection settings. Keep one entry per eID when its records can be matched. A saved document can exist without a signing certificate. Let the owner link it later. Save the first card as the default. A card used for signing needs no photo scan, and reading a portrait needs no signing PIN. Deleting a PIN keeps the card. Removing a card removes its linked items and leaves signed documents alone.
+
+On phones and tablets, empty Sign reserves the same area for NFC artwork and the reader’s connect, insert and ready states. Keep the method selector and document action in place during a change of method. Reader cards remain pageable. Open details from the card face. Put troubleshooting in **How it works**. Use a centered column on larger displays.
+
+Desktop Settings lists saved cards. Give the user a clear action to unlock a saved document and a separate action for setting a PIN. A paired phone may send a saved portrait and details only after a specific request and approval. Show the receiving computer and the scope of disclosure on the phone. Keep this permission separate from permission to sign.
+
+Demo mode uses fictional identities and documents. Expose the mode in Settings. Keep the normal workspace free of demo banners. Never present a simulated output as a valid signature.
 
 On iOS, the card uses the available content width, up to 400 points. Phone headings and spacing leave Help visible above the fixed document action. Once documents are selected, Add another document belongs in the existing ellipsis menu, for both a single document and a batch.
 
@@ -461,4 +531,18 @@ Use centered readable content on tablets/foldable windows and native tab/rail ad
 
 Desktop Sign retains its original layout. macOS offers Card in the main sidebar as well as card management in Settings. Linux and Windows expose Cards and readers through Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
 
-macOS card management uses compact 288-point artwork, with PIN actions before expandable certificate and troubleshooting details. This size applies to the Settings sheet; the original desktop Sign card retains its dimensions.
+On macOS, use expandable rows in **Settings → Saved cards**. Keep the card artwork and troubleshooting help on the **Card** tab.
+
+### iPhone and iPad card photo and details
+
+The card viewer opens from Saved cards or the card face. Its method selector applies to this read only. A diagram highlights the three rows on the back for scanning. Manual entry shows numbered positions on the front, with the matching hint when a field receives focus. A scan returns to review and only an explicit tap starts a chip read.
+
+The result uses the same card face as the desktop viewer. The source line distinguishes a chip read from a saved copy. The displayed expiry is the document expiry. Save is optional. A card without a certificate can show the name from its protected copy while unlocked. Show one progress indicator for the active chip read, even if the reader is also checking the certificate. A connected reader may show the portrait only for a matching holder. Keep the signing selection, PIN and signing flow independent of the preview.
+
+On the empty Sign screen, keep the action in the lower right of the card, next to the status as on Mac. Wait for the saved-copy index before offering setup. A registered signing certificate or a saved PIN alone still shows **Read card**. On the tilted blue illustration, put the title below the contactless circle. The circle and title form one button. In reader mode, keep the empty card focused on connection or insertion guidance. Show the card action once the reader identifies the selected eID. An empty reader never triggers authentication for a saved copy. A matching unlocked document offers **View details**. An eID without a saved match offers **Read card** for that reader and the option to save after reading. A single saved copy can unlock automatically. Cancelling leaves **Unlock details** with the device’s biometric symbol or a lock. With multiple saved copies, NFC offers **Choose a card**. Reader mode checks the selected holder before displaying a saved document. Once open, the same spot shows **View details** with the information symbol. Shorten the label where needed and retain the full VoiceOver label and a 44-point touch target.
+
+Keep the app’s appearance throughout setup, camera presentation and review. **Scan back of card** is the primary action. **Choose photo…** and **Enter details manually** use matching secondary controls. Unchanged scanned fields can follow the user between NFC and a connected reader while the sheet is open. Clear them on a holder mismatch. Manually entered or edited fields reset on a method change. Starting a chip read always requires a separate tap.
+
+For a new card, show **Save card** and **Close** in a fixed vertical footer. Bring copy, export and PIN controls into the saved view.
+
+Document details and Signing certificate share the same grouped layout. Labels sit on the left, values wrap against the right edge, and a copy control stays in its own column. A checkmark and a VoiceOver announcement confirm the copy. **Export photo** offers the full portrait as a PNG in Files or Photos. Closing the viewer discards its form and any unsaved result. On return from the background, restore the current step and require another unlock for a protected copy. The already visible NFC card face and portrait can remain in the app switcher.

@@ -61,16 +61,21 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Scanează pe acest dispozitiv verso-ul cărții de identitate pentru a completa datele necesare citirii cipului.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>eSemnBun adaugă în Poze doar fotografia de pe cartea de identitate. Această permisiune nu oferă acces la celelalte fotografii.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Deblochează PIN-ul salvat pentru semnare.</string>
+	<string>Deblochează PIN-ul salvat pentru semnare sau fotografia și datele salvate ale cărții de identitate.</string>
 	<key>NFCReaderUsageDescription</key>
-	<string>Citește cartea de identitate și semnează documentele alese folosind NFC.</string>
+	<string>Citește fotografia și datele de pe cartea de identitate sau semnează documentele alese.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Conectează acest telefon la computerul tău, ca să semnezi acolo cu cardul de aici.</string>
+	<string>Conectează telefonul la computer ca să semnezi cu cardul sau, cu acordul tău, să trimiți fotografia și datele salvate ale cărții de identitate.</string>
 	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
 	<array>
 		<string>A000000077030C60000000FE00000500</string>
 		<string>E828BD080FD25047656E65726963</string>
+		<string>A0000002471001</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

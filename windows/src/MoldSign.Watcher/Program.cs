@@ -68,7 +68,7 @@ internal static class Program
         public Task OpenAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Process.Start(new ProcessStartInfo(app, "--open") { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(app, LaunchWindowPolicy.OpenArgument) { UseShellExecute = false });
             return Task.CompletedTask;
         }
     }

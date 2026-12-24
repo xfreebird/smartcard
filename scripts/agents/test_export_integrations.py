@@ -1,98 +1,126 @@
-"""Focused exporter checks: escaping, explicit authority and no config replacement."""
-import hashlib
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 import zipfile
 
-from export_integrations import CLIENTS, archive, examples, files, render, write_new
+from export_integrations import CLIENTS, ENDPOINT, PLACEHOLDER, archive, examples
+
+ROOT = Path(__file__).resolve().parents[2]
+PUBLISHED = ROOT / 'website/static/downloads/esemnbun-agent-integrations.zip'
 
 
-class ExportTests(unittest.TestCase):
-    def test_all_clients_preserve_windows_command_and_arguments(self):
-        command = r'C:\Program Files\eSemnBun\bin\esemnbun.exe'
-        root = 'C:\\Users\\Someone\\Signing & Contracts ș'
-        for client in CLIENTS:
-            with self.subTest(client=client):
-                text = render(client, 'windows', command, root)
-                if client == 'codex':
-                    # Each value is a JSON/TOML basic-string or array; decode back exactly.
-                    rows = text.splitlines()
-                    self.assertEqual(json.loads(rows[1].split(' = ', 1)[1]), command)
-                    args = json.loads(rows[2].split(' = ', 1)[1])
+def json_blocks(markdown):
+    return [json.loads(block) for block in re.findall(r'```json\n(.*?)\n```', markdown, re.DOTALL)]
+
+
+class DesktopClientsTests(unittest.TestCase):
+    def test_verification_example_and_skill_cover_the_public_offline_report(self):
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        report, = [block for block in json_blocks(contract) if 'signatures' in block]
+        self.assertEqual(set(report), {'input_sha256', 'signature_count', 'status', 'mode',
+                                       'revocation_checked', 'timestamp_signature_checked', 'signatures'})
+        self.assertEqual(report['mode'], 'offline')
+        self.assertIs(report['revocation_checked'], False)
+        self.assertIs(report['timestamp_signature_checked'], False)
+        self.assertEqual(report['signature_count'], '1')
+        self.assertRegex(report['input_sha256'], r'^[0-9a-fA-F]{64}$')
+
+        entry, = report['signatures']
+        self.assertEqual(set(entry), {'index', 'kind', 'level', 'status', 'content_intact', 'signature_valid',
+                                      'chain_trusted', 'signer_name', 'signing_time', 'timestamp_time', 'certificate'})
+        self.assertIs(type(entry['index']), int)
+        self.assertEqual(entry['index'], 1)
+        self.assertEqual(entry['status'], report['status'])
+        self.assertEqual(entry['status'], 'unconfirmed')
+        self.assertIs(entry['content_intact'], True)
+        self.assertIs(entry['signature_valid'], True)
+        self.assertIs(entry['chain_trusted'], False)
+        certificate = entry['certificate']
+        self.assertEqual(set(certificate), {'issuer', 'serial_number', 'sha256', 'valid_from', 'valid_until'})
+        self.assertRegex(certificate['serial_number'], r'^[0-9]+$')
+        self.assertRegex(certificate['sha256'], r'^[0-9A-F]{64}$')
+        for date in (entry['signing_time'], entry['timestamp_time'], certificate['valid_from'], certificate['valid_until']):
+            self.assertRegex(date, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+        for field in set(report) | set(entry) | set(certificate) | {'signatures_truncated'}:
+            self.assertIn(f'`{field}`', skill)
+
+    def test_distributed_skill_and_contract_describe_the_same_pending_job(self):
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        next_step = ('Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. '
+                     'If pending, call get_job again immediately. Do not sleep or submit signing again.')
+        for text in (skill, contract):
+            self.assertIn(next_step, text)
+            self.assertIn('`wait_seconds`', text)
+            self.assertNotIn('Wait briefly between checks', text)
+
+        calls = [call['params'] for call in json_blocks(contract) if call.get('method') == 'tools/call']
+        status = [call['arguments'] for call in calls if call['name'] == 'get_job']
+        cancel, = [call['arguments'] for call in calls if call['name'] == 'cancel_job']
+        self.assertEqual(set(cancel), {'job_id'})
+        self.assertIn(cancel, status)
+        self.assertIn({**cancel, 'wait_seconds': 0}, status)
+        for args in status:
+            seconds = args.get('wait_seconds', 15)
+            self.assertIs(type(seconds), int)
+            self.assertIn(seconds, range(16))
+
+    def test_distributed_batch_example_binds_every_pdf_and_stamps_only_the_agreement(self):
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        self.assertIn('`prepare_signing_batch`', skill)
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        batch, = [example for example in json_blocks(skill) if 'documents' in example]
+        self.assertIn({'name': 'prepare_signing_batch', 'arguments': batch},
+                      [call['params'] for call in json_blocks(contract) if call.get('method') == 'tools/call'])
+        self.assertEqual(set(batch), {'documents'})
+        agreement, annex = batch['documents']
+        self.assertEqual(set(agreement), {'filename', 'expected_sha256', 'stamp'})
+        self.assertEqual(set(annex), {'filename', 'expected_sha256'})
+        self.assertEqual(agreement['stamp'], {'pages': 'last'})
+        self.assertNotEqual(agreement['filename'].casefold(), annex['filename'].casefold())
+        for doc in batch['documents']:
+            self.assertRegex(doc['expected_sha256'], r'^[a-fA-F0-9]{64}$')
+
+    def test_examples_are_loopback_only_and_have_no_executable_or_secret(self):
+        entries = examples()
+        self.assertEqual({key.split('/')[0] for key in entries}, set(CLIENTS))
+        self.assertEqual(len(entries), 10)
+        for name, snippet in entries.items():
+            with self.subTest(client=name):
+                self.assertEqual(snippet.count(ENDPOINT), 1)
+                self.assertEqual(snippet.count(PLACEHOLDER), 1)
+                self.assertNotRegex(snippet, r'command|args|stdio|--pin|unattended|esemnbun-mcp')
+                if name.endswith('.toml'):
+                    self.assertIn('[mcp_servers.esemnbun]', snippet)
+                    self.assertIn('http_headers = { "Authorization"', snippet)
+                    continue
+                client = name.split('/')[0]
+                config = json.loads(snippet)
+                if client == 'opencode':
+                    server = config['mcp']['servers']['esemnbun']
+                    self.assertFalse(server['oauth'])
                 else:
-                    config = json.loads(text)
-                    if client == 'opencode':
-                        server = config['mcp']['servers']['esemnbun']
-                        self.assertEqual(server['command'][0], command)
-                        args = server['command'][1:]
-                    else:
-                        server = config['servers' if client == 'vscode' else 'mcpServers']['esemnbun']
-                        self.assertEqual(server['command'], command)
-                        args = server['args']
-                self.assertEqual(args, ['mcp', '--root', 'documents=' + root])
+                    server = config['context_servers' if client == 'zed' else 'mcpServers']['esemnbun']
+                self.assertEqual(server['headers']['Authorization'], PLACEHOLDER)
+                if client == 'copilot':
+                    self.assertEqual(server['tools'], ['*'])
+                key = {'gemini': 'httpUrl', 'antigravity': 'serverUrl'}.get(client, 'url')
+                self.assertEqual(server[key], ENDPOINT)
 
-    def test_posix_spaces_quotes_and_backslashes_round_trip(self):
-        for client in CLIENTS:
-            text = render(client, 'linux', '/opt/My App/esemnbun-mcp', '/home/me/a "quote" \\ and ș')
-            if client != 'codex':
-                self.assertIsInstance(json.loads(text), dict)
-            else:
-                self.assertEqual(json.loads(text.splitlines()[2].split(' = ', 1)[1]), ['--root', 'documents=/home/me/a "quote" \\ and ș'])
-
-    def test_broker_is_explicit_and_no_unattended_defaults(self):
-        for client in CLIENTS:
-            basic = render(client, 'linux', '/usr/bin/esemnbun-mcp', '/home/me/Signing')
-            configured = render(client, 'linux', '/usr/bin/esemnbun-mcp', '/home/me/Signing', '/home/me/Private Broker')
-            self.assertNotIn('--broker-directory', basic)
-            self.assertIn('--broker-directory', configured)
-            for forbidden in ['--allow-unattended-signing', '--pin-source', 'MSIGN_PIN', 'ESEMNBUN_AUTOMATION_PIN']:
-                self.assertNotIn(forbidden, configured)
-        self.assertEqual(json.loads(render('cline', 'linux', '/bin/helper', '/data'))['mcpServers']['esemnbun']['autoApprove'], [])
-        self.assertEqual(json.loads(render('roo', 'linux', '/bin/helper', '/data'))['mcpServers']['esemnbun']['alwaysAllow'], [])
-        self.assertFalse(json.loads(render('gemini', 'linux', '/bin/helper', '/data'))['mcpServers']['esemnbun']['trust'])
-
-    def test_non_absolute_or_control_character_paths_rejected(self):
-        for platform, path in [('linux', '~/Signing'), ('linux', 'relative'), ('macos', '/line\nbreak'), ('windows', r'C:relative'), ('windows', r'\\server\share')]:
-            with self.subTest(platform=platform, path=path), self.assertRaises(ValueError):
-                render('cursor', platform, path, path)
-
-    def test_never_replaces_existing_configuration(self):
-        with tempfile.TemporaryDirectory() as temp:
-            target = Path(temp) / 'existing'
-            target.mkdir()
-            config = target / 'config.toml'
-            config.write_text('keep my other servers')
-            with self.assertRaises(FileExistsError):
-                write_new(target, files('codex', 'linux', '/bin/helper', '/data'))
-            self.assertEqual(config.read_text(), 'keep my other servers')
-            self.assertEqual(list(target.iterdir()), [config])
-
-    def test_all_platform_packages_and_plugin_have_consistent_authority(self):
-        content = examples()
-        for client in CLIENTS:
-            for platform in ['macos', 'linux', 'windows']:
-                prefix = f'{client}/{platform}/'
-                self.assertIn(prefix + CLIENTS[client][1], content)
-                self.assertIn(prefix + CLIENTS[client][2], content)
-                if client == 'claude-code':
-                    self.assertEqual(content[prefix + '.mcp.json'], content[prefix + 'plugin/.mcp.json'])
-                    self.assertEqual(json.loads(content[prefix + 'plugin/.claude-plugin/plugin.json'])['name'], 'esemnbun')
-
-    def test_download_archive_is_deterministic_and_current(self):
-        with tempfile.TemporaryDirectory() as temp:
-            a, b = Path(temp) / 'a.zip', Path(temp) / 'b.zip'
-            archive(a)
-            archive(b)
-            self.assertEqual(hashlib.sha256(a.read_bytes()).digest(), hashlib.sha256(b.read_bytes()).digest())
-            published = Path(__file__).resolve().parents[2] / 'website/static/downloads/esemnbun-agent-integrations.zip'
-            self.assertEqual(a.read_bytes(), published.read_bytes(), 'Regenerate the public pack after changes')
-            with zipfile.ZipFile(a) as package:
-                self.assertEqual(set(package.namelist()), set(examples()))
-                for name, text in examples().items():
-                    self.assertEqual(package.read(name).decode(), text)
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_export_and_published_zip_have_only_current_examples_and_guides(self):
+        expected = examples()
+        for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
+            expected[name] = (ROOT / 'distribution/agents' / name).read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as directory:
+            generated = Path(directory) / 'integrations.zip'
+            archive(generated)
+            for path in (generated, PUBLISHED):
+                with self.subTest(path=path), zipfile.ZipFile(path) as bundle:
+                    self.assertEqual(bundle.namelist(), sorted(expected))
+                    self.assertEqual({name: bundle.read(name).decode() for name in bundle.namelist()}, expected)

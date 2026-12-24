@@ -22,15 +22,32 @@ public enum Validator {
         public var signingTime: String
         public var timestampTime: String?    // RFC3161 genTime if present
         public var level: String             // "PAdES-B-T" / "XAdES-C" etc.
+        // Keep the original CMS times for machine-readable reports. Display strings
+        // are localized and cannot be reliably converted back to UTC.
+        var cmsSigningTime: String?
+        var cmsTimestampTime: String?
+        var certificateValidity: X509Validity?
+        /// Why the content is not intact, or what the signature covers: English, for technical details.
+        public var details: [String] = []
 
+        /// Built piece by piece: as one expression it was more than the compilers of CI could type-check
+        /// (Swift 6.2 on Linux, the Xcode before the newest).
         public var summary: String {
             let ok = contentIntact && signatureValid
-            let status = missingDetachedReferences.isEmpty ? (ok ? "VALID" : "INVALID") : "INCOMPLETE"
-            return "\(name): \(status) — \(signer), \(level)" +
-                   ", signed \(signingTime)" + (timestampTime.map { ", tst \($0)" } ?? "") +
-                   ", chain \(chainTrusted ? "trusted" : "untrusted")" +
-                   (missingDetachedReferences.isEmpty ? (contentIntact ? "" : ", content modified!") : ", original document unavailable") +
-                   (signatureValid ? "" : ", bad signature!")
+            let complete = missingDetachedReferences.isEmpty
+            let status: String = complete ? (ok ? "VALID" : "INVALID") : "INCOMPLETE"
+            var text: String = "\(name): \(status) — \(signer), \(level)"
+            text += ", signed \(signingTime)"
+            if let timestampTime { text += ", tst \(timestampTime)" }
+            text += chainTrusted ? ", chain trusted" : ", chain untrusted"
+            if !complete {
+                text += ", original document unavailable"
+            } else if !contentIntact {
+                text += ", content modified!"
+            }
+            if !signatureValid { text += ", bad signature!" }
+            if !details.isEmpty { text += " (" + details.joined(separator: "; ") + ")" }
+            return text
         }
     }
 
@@ -48,7 +65,11 @@ public enum Validator {
     }
 
     static func certificateDetails(_ rawDER: Data) -> [String: String] {
-        guard let (header, length) = try? DER.header(rawDER, at: 0), header + length <= rawDER.count else { return [:] }
+        certificateInfo(rawDER).details
+    }
+
+    private static func certificateInfo(_ rawDER: Data) -> (details: [String: String], validity: X509Validity?) {
+        guard let (header, length) = try? DER.header(rawDER, at: 0), header + length <= rawDER.count else { return ([:], nil) }
         let der = Data(rawDER.prefix(header + length))
         let cert = SigningService.CertificateSummary(der: der)
         var details = ["Serial number": cert.serialDecimal, "SHA-256 fingerprint": der.sha256().hexString]
@@ -63,7 +84,8 @@ public enum Validator {
                 }
             }
         }
-        if let date = (try? X509Validity(der))?.notBefore { details["Valid from"] = date.formatted(date: .abbreviated, time: .standard) }
+        let validity = try? X509Validity(der)
+        if let date = validity?.notBefore { details["Valid from"] = date.formatted(date: .abbreviated, time: .standard) }
         if let date = cert.notAfter { details["Valid until"] = date.formatted(date: .abbreviated, time: .standard) }
         func children(_ data: Data) -> [(UInt8, Data)] {
             guard let (header, length) = try? DER.header(data, at: 0), header + length <= data.count else { return [] }
@@ -167,50 +189,98 @@ public enum Validator {
                 details["Certificate signature algorithm"] = algorithm == "1.2.840.113549.1.1.11" ? "SHA-256 with RSA" : algorithm
             }
         }
-        return details
+        return (details, validity)
     }
 
     // MARK: - PAdES
 
+    /// One report per CMS signer, with an invalid result for any unreadable PDF signature. The content counts as intact only when the range
+    /// starts at the beginning of the file, lies inside it, leaves out exactly one hexadecimal string that is
+    /// the value of a `/Contents` key (the signature is read from that string) and, for the signature that
+    /// reaches furthest, ends at the end of the file: hashing the two ranges alone would call a file valid
+    /// that was extended after signing, or a signed file placed inside another one. An earlier signature of
+    /// a counter-signed file ends before the end; it stays intact for the document as it was, and its report
+    /// says so. What this does not look at, and how the Kotlin and C# validators differ:
+    /// docs/05-offline-validation.md.
     public static func validatePDF(_ pdf: Data) -> [Report] {
-        let text = String(decoding: pdf, as: UTF8.self)
-        var reports: [Report] = []
-        // every SigDict: "/Contents<hex>" followed/followed-by "/ByteRange [a b c d]"
-        guard let re = try? NSRegularExpression(pattern: #"/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]"#) else { return [] }
-        let matches = re.matches(in: text, range: NSRange(text.startIndex..., in: text))
-        for (idx, m) in matches.enumerated() {
+        let pdf = Data(pdf)   // offsets below start at 0, whatever slice the caller passed
+        // Latin-1: one character per byte, so a place in the text is a place in the file.
+        guard let text = String(data: pdf, encoding: .isoLatin1),
+              let re = try? NSRegularExpression(pattern: #"/ByteRange\s*\[\s*([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s*\]"#) else { return [] }
+        let length = pdf.count
+        var found: [(report: Report, end: Int?)] = []
+        for (idx, m) in re.matches(in: text, range: NSRange(text.startIndex..., in: text)).enumerated() {
             guard let r0 = Range(m.range, in: text) else { continue }
-            let brText = String(text[r0])
-            let nums = (1...4).compactMap { g -> Int? in
-                Range(m.range(at: g), in: text).flatMap { Int(text[$0]) }
+            let name = fieldNameForSigObject(text: text, byteRangePos: r0.lowerBound) ?? "Signature\(idx + 1)"
+            // Never left out: a signature that cannot be read is a signature that does not verify.
+            func unreadable(_ why: String) {
+                var report = Report(kind: "PAdES", name: name, signer: "?", contentIntact: false, signatureValid: false,
+                                    chainTrusted: false, signingTime: "-", timestampTime: nil, level: "PAdES-B-B")
+                report.details = [why]
+                found.append((report, nil))
             }
-            guard nums.count == 4 else { continue }
-            // find the /Contents hex belonging to this ByteRange — within the SAME object
-            // (object text spans from the enclosing "N 0 obj" up to "endobj")
-            let name: String
-            var hexText: String? = nil
-            if let objEnd = text.range(of: "endobj", range: r0.upperBound..<text.endIndex) {
-                // a String, not a Substring: Linux Foundation has no NSRange ↔ Range conversion for Substring
-                let objRegion = String(text[r0.lowerBound..<objEnd.lowerBound])
-                if let cre = try? NSRegularExpression(pattern: #"/Contents\s*<([0-9A-Fa-f\s]+)>"#),
-                   let cm = cre.firstMatch(in: objRegion, range: NSRange(objRegion.startIndex..., in: objRegion)),
-                   let cr = Range(cm.range(at: 1), in: objRegion) {
-                    hexText = String(objRegion[cr]).replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
-                }
+            let nums = (1...4).compactMap { g -> Int? in Range(m.range(at: g), in: text).flatMap { Int(text[$0]) } }
+            guard nums.count == 4 else { unreadable("the ByteRange cannot be read"); continue }
+            let (a, b, c, d) = (nums[0], nums[1], nums[2], nums[3])
+            guard a == 0 else { unreadable("the ByteRange does not start at the beginning of the file"); continue }
+            // The numbers come from the file: compared with its length before anything is added or cut.
+            guard b > 0, b < c, c <= length, d <= length - c else { unreadable("the ByteRange does not fit the file"); continue }
+            guard followsContentsKey(pdf, at: b), let cms = signatureBytes(inGap: pdf.subdata(in: b..<c)) else {
+                unreadable("the ByteRange does not enclose a /Contents string")
+                continue
             }
-            if let fname = fieldNameForSigObject(text: text, byteRangePos: r0.lowerBound) {
-                name = fname
-            } else {
-                name = "Signature\(idx + 1)"
+            // After the signature the string holds only the zeros a signer leaves in the space it reserved.
+            let signature = stripDERPadding(cms)
+            guard !signature.isEmpty, cms.dropFirst(signature.count).allSatisfy({ $0 == 0 }) else {
+                unreadable("the /Contents string holds more than the signature")
+                continue
             }
-            guard let hex = hexText, let cms = Data(hexString: hex) else { continue }
-            // ByteRange content digest
-            var content = Data()
-            content += pdf.subdata(in: nums[0]..<(nums[0] + nums[1]))
-            content += pdf.subdata(in: nums[2]..<(nums[2] + nums[3]))
-            reports.append(validateCMS(cms, content: content, name: name, kind: "PAdES"))
+            var content = pdf.subdata(in: 0..<b)
+            content.append(pdf.subdata(in: c..<(c + d)))
+            let signers = cmsReports(signature, content: content, name: name, kind: "PAdES")
+            for report in signers { found.append((report, c + d)) }
         }
-        return reports
+        // The signature that reaches furthest answers for the whole file. Bytes after it are signed by nobody.
+        let furthest = found.compactMap(\.end).max()
+        for index in found.indices {
+            guard let end = found[index].end, end < length else { continue }
+            if end == furthest {
+                found[index].report.contentIntact = false
+                found[index].report.details.append("\(length - end) bytes after the signed range are not covered")
+            } else {
+                found[index].report.details.append("covers the document as it was before a later signature: the first \(end) of \(length) bytes")
+            }
+        }
+        return found.map(\.report)
+    }
+
+    /// The string that starts at `offset` is the value of a `/Contents` key: the key stands right before it, with
+    /// at most PDF white space between (iText writes `/Contents <…>`, this repo's signers `/Contents<…>`). This
+    /// looks at the key only; it does not check that the key is in the dictionary that holds the `/ByteRange`.
+    static func followsContentsKey(_ pdf: Data, at offset: Int) -> Bool {
+        let pdf = Data(pdf)
+        let key = Array("/Contents".utf8)
+        var end = min(max(offset, 0), pdf.count)
+        while end > 0, [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20].contains(pdf[end - 1]) { end -= 1 }
+        guard end >= key.count else { return false }
+        return pdf[(end - key.count)..<end].elementsEqual(key)
+    }
+
+    /// The signature of a gap that is exactly `<`, hexadecimal digits and `>`. White space between the digits
+    /// is PDF syntax; anything else in the gap would be bytes of the file that no signature covers.
+    static func signatureBytes(inGap gap: Data) -> Data? {
+        guard gap.count >= 4, gap.first == 0x3C, gap.last == 0x3E else { return nil }
+        var hex: [UInt8] = []
+        hex.reserveCapacity(gap.count)
+        for byte in gap.dropFirst().dropLast() {
+            switch byte {
+            case 0x30...0x39, 0x41...0x46, 0x61...0x66: hex.append(byte)
+            case 0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20: continue
+            default: return nil
+            }
+        }
+        guard !hex.isEmpty, hex.count % 2 == 0 else { return nil }
+        return Data(hexString: String(decoding: hex, as: UTF8.self))
     }
 
     // MARK: - XAdES
@@ -229,22 +299,40 @@ public enum Validator {
     // MARK: - CMS validation (shared by PAdES)
 
     static func validateCMS(_ cmsFull: Data, content: Data, name: String, kind: String) -> Report {
-        var r = Report(kind: kind, name: name, signer: "?", contentIntact: false,
-                       signatureValid: false, chainTrusted: false,
-                       signingTime: "-", timestampTime: nil, level: kind + "-B-B")
-        // DER total length -> strip zero padding
-        guard cmsFull.count > 4 else { return r }
-        let cms = stripDERPadding(cmsFull)
-        guard let parts = parseSignedData(cms) else { return r }
+        let reports = cmsReports(cmsFull, content: content, name: name, kind: kind)
+        guard reports.count == 1, let single = reports.first else { return invalidCMS(name, kind) }
+        return single
+    }
 
+    private static func invalidCMS(_ name: String, _ kind: String) -> Report {
+        Report(kind: kind, name: name, signer: "?", contentIntact: false,
+               signatureValid: false, chainTrusted: false,
+               signingTime: "-", timestampTime: nil, level: kind + "-B-B")
+    }
+
+    private static func cmsReports(_ cms: Data, content: Data, name: String, kind: String) -> [Report] {
+        guard let signers = try? CMSSigners.read(stripDERPadding(cms)), !signers.isEmpty else {
+            return [invalidCMS(name, kind)]
+        }
+        let digest = content.sha256()
+        return signers.map { signer in
+            guard let parts = signer else { return invalidCMS(name, kind) }
+            return report(parts, digest: digest, name: name, kind: kind)
+        }
+    }
+
+    private static func report(_ parts: CMSParts, digest: Data, name: String, kind: String) -> Report {
+        var r = invalidCMS(name, kind)
         // signer identity
         if let c = parts.cert {
             let subj = subjectCN(c)
             r.signer = subj ?? "?"
-            r.certificateDetails = certificateDetails(c)
+            (r.certificateDetails, r.certificateValidity) = certificateInfo(c)
         }
+        r.cmsSigningTime = parts.signingTime
+        r.cmsTimestampTime = parts.tstGenTime
         r.signingTime = readableDate(parts.signingTime ?? "-")
-        r.contentIntact = (parts.messageDigest == content.sha256())
+        r.contentIntact = (parts.messageDigest == digest)
         if parts.hasTimestamp {
             r.level = kind + "-B-T"
             r.timestampTime = parts.tstGenTime.map(readableDate)
@@ -295,50 +383,18 @@ public enum Validator {
         return ok1 && ok2
     }
 
-    private static func tlvPair(_ d: Data, _ off: Int) -> (Int, Int) {
-        let l1 = Int(d[off + 1])
-        if l1 < 0x80 { return (2, 2 + l1) }
-        if l1 == 0x81 { return (3, 3 + Int(d[off + 2])) }
-        if l1 == 0x82 { return (4, 4 + Int(d[off + 2]) * 256 + Int(d[off + 3])) }
-        return (5, 5 + Int(d[off + 2]) * 65536 + Int(d[off + 3]) * 256 + Int(d[off + 4]))
-    }
-
-    private static func tbsNames(_ tbs: Data) -> (Data, Data)? {
-        var pos = tlvPair(tbs, 0).0
-        guard pos < tbs.count else { return nil }
-        if tbs[pos] == 0xA0 { pos += tlvPair(tbs, pos).1 }
-        pos += tlvPair(tbs, pos).1
-        pos += tlvPair(tbs, pos).1
-        let (hi, li) = tlvPair(tbs, pos)
-        guard pos + li <= tbs.count else { return nil }
-        let issuer = tbs.subdata(in: pos..<(pos + li))
-        pos += li
-        pos += tlvPair(tbs, pos).1
-        let (hs, ls) = tlvPair(tbs, pos)
-        guard pos + ls <= tbs.count else { return nil }
-        return (issuer, tbs.subdata(in: pos..<(pos + ls)))
-    }
-
     private static func certBits(_ der: Data) -> (tbs: Data, issuerRaw: Data, sig: Data)? {
-        guard der.count > 8 else { return nil }
-        var pos = tlvPair(der, 0).0
-        guard pos < der.count else { return nil }
-        let (_, lt) = tlvPair(der, pos)
-        guard pos + lt <= der.count else { return nil }
-        let tbs = der.subdata(in: pos..<(pos + lt))
-        pos += lt
-        pos += tlvPair(der, pos).1
-        guard pos + 2 < der.count else { return nil }
-        let (hb, lb) = tlvPair(der, pos)
-        guard pos + lb <= der.count, lb - hb > 1 else { return nil }
-        let sig = der.subdata(in: (pos + hb + 1)..<(pos + lb))
-        guard let names = tbsNames(tbs) else { return nil }
-        return (tbs, names.0, sig)
+        guard let fields = try? CertFields(der), let outer = try? DER.element(der, at: 0),
+              let tbs = try? DER.element(der, at: outer.content.lowerBound),
+              let algorithm = try? DER.element(der, at: tbs.range.upperBound), algorithm.tag == 0x30,
+              let bits = try? DER.element(der, at: algorithm.range.upperBound), bits.tag == 0x03,
+              bits.range.upperBound == outer.content.upperBound, bits.content.count > 1,
+              der[bits.content.lowerBound] == 0 else { return nil }
+        return (der.subdata(in: tbs.range), fields.issuerDER, der.subdata(in: bits.content.dropFirst()))
     }
 
     private static func subjectDNData(_ der: Data) -> Data {
-        guard let (tbs, _, _) = certBits(der), let names = tbsNames(tbs) else { return Data() }
-        return names.1
+        (try? CertFields(der).subjectDER) ?? Data()
     }
 
     struct CMSParts {
@@ -351,115 +407,51 @@ public enum Validator {
         var tstGenTime: String?
     }
 
-    static func parseSignedData(_ d: Data) -> CMSParts? {
-        func tlv(_ off: Int) -> (Int, Int, Int) { // (tag, headerLen, contentLen)
-            let l1 = Int(d[off + 1])
-            if l1 < 0x80 { return (Int(d[off]), 2, l1) }
-            if l1 == 0x81 { return (Int(d[off]), 3, Int(d[off + 2])) }
-            if l1 == 0x82 { return (Int(d[off]), 4, Int(d[off + 2]) * 256 + Int(d[off + 3])) }
-            return (Int(d[off]), 5, Int(d[off + 2]) * 65536 + Int(d[off + 3]) * 256 + Int(d[off + 4]))
-        }
-        guard d.count > 8 else { return nil }
-        var pos = tlv(0).1                       // into ContentInfo SEQ
-        var (_, h, l) = tlv(pos); pos += h + l   // skip OID
-        _ = l; (_, h, _) = tlv(pos); pos += h    // into [0]
-        (_, h, l) = tlv(pos); pos += h           // into SignedData SEQ
-        var certDER: Data? = nil
-        var signerInfoRange: Range<Int>? = nil
-        let end = pos + l
-        pos += tlv(pos).1 + tlv(pos).2           // version
-        pos += tlv(pos).1 + tlv(pos).2           // digestAlgs
-        pos += tlv(pos).1 + tlv(pos).2           // encapContent
-        while pos < end {
-            let (tag, hh, ll) = tlv(pos)
-            if tag == 0xA0 && certDER == nil {   // certificates
-                certDER = d.subdata(in: (pos + hh)..<(pos + hh + Swift.min(ll, d.count - pos - hh)))
-            } else if tag == 0x31 {              // signerInfos
-                signerInfoRange = (pos + hh)..<(pos + hh + ll)
-            }
-            pos += hh + ll
-        }
-        guard let siRange = signerInfoRange else { return nil }
-        // SignerInfo SEQ -> children; find [0] signedAttrs, OCTET STRING sig, signingTime, unsignedAttrs
-        pos = siRange.lowerBound
-        var attrsContent = Data(), signature = Data(), md = Data()
-        var signingTime: String? = nil, hasTS = false, tstTime: String? = nil
-        let siEnd = siRange.upperBound
-        pos += tlv(pos).1                        // into SignerInfo content
-        pos += tlv(pos).1 + tlv(pos).2           // version
-        pos += tlv(pos).1 + tlv(pos).2           // sid
-        pos += tlv(pos).1 + tlv(pos).2           // digestAlg
-        if pos < siEnd {
-            let (tag, hh, ll) = tlv(pos)
-            if tag == 0xA0 {
-                attrsContent = d.subdata(in: (pos + hh)..<(pos + hh + ll))
-                let attrs = attrsContent
-                // messageDigest OID inside attrs
-                if let r = attrs.range(of: Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x04])) {
-                    var p = r.upperBound
-                    if attrs[p] == 0x31 { p += skipH(attrs, at: p) }
-                    if attrs[p] == 0x04 {
-                        let hl = skipH(attrs, at: p)
-                        let ml = tlvLen(attrs, at: p) - hl
-                        md = attrs.subdata(in: (p + hl)..<(p + hl + ml))
-                    }
-                }
-                if let r = attrs.range(of: Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x05])) {
-                    var p = r.upperBound
-                    if attrs[p] == 0x31 { p += skipH(attrs, at: p) }
-                    if attrs[p] == 0x17 || attrs[p] == 0x18 {
-                        let hl = skipH(attrs, at: p)
-                        let tl = tlvLen(attrs, at: p) - hl
-                        let s = String(decoding: attrs.subdata(in: (p + hl)..<(p + hl + tl)), as: UTF8.self)
-                        signingTime = s
-                    }
-                }
-                pos += hh + ll
-            }
-        }
-        pos += tlv(pos).1 + tlv(pos).2           // signatureAlg
-        if pos < siEnd {
-            let (tag, hh, ll) = tlv(pos)
-            if tag == 0x04 {
-                signature = d.subdata(in: (pos + hh)..<(pos + hh + ll))
-                pos += hh + ll
-            }
-        }
-        // unsignedAttrs [1]
-        if pos < siEnd, tlv(pos).0 == 0xA1 {
-            let (_, hh, ll) = tlv(pos)
-            let u = d.subdata(in: (pos + hh)..<(pos + hh + ll))
-            if u.contains(Data([0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x02, 0x0E])) {
-                hasTS = true
-                // genTime: first GeneralizedTime (0x18) after TSTInfo OID
-                if let r = u.range(of: Data([0x06, 0x0B, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x02, 0x04])),
-                   let t = u.range(of: Data([0x18]), in: r.upperBound..<u.endIndex) {
-                    let hl = skipH(u, at: t.lowerBound)
-                    let tl = tlvLen(u, at: t.lowerBound) - hl
-                    if tl > 0, tl < 30 {
-                        tstTime = String(decoding: u.subdata(in: (t.lowerBound + hl)..<(t.lowerBound + hl + tl)), as: UTF8.self)
-                    }
-                }
-            }
-        }
-        return CMSParts(messageDigest: md, signingTime: signingTime, attrsContent: attrsContent,
-                        signature: signature, cert: certDER, hasTimestamp: hasTS, tstGenTime: tstTime)
+    static func parseSignedData(_ data: Data) -> CMSParts? {
+        guard let parts = try? CMSSigners.read(stripDERPadding(data)), parts.count == 1 else { return nil }
+        return parts[0]
     }
 
-    private static func skipH(_ d: Data, at off: Int) -> Int {
-        let l1 = Int(d[off + 1])
-        if l1 < 0x80 { return 2 }
-        if l1 == 0x81 { return 3 }
-        if l1 == 0x82 { return 4 }
-        return 5
+    /// Read the reported RFC 3161 time without asserting trust in the token.
+    /// A message imprint can itself contain the byte for GeneralizedTime.
+    static func timestampMetadata(_ attributes: Data) -> (present: Bool, time: String?) {
+        var offset = 0
+        while offset < attributes.count {
+            guard let attribute = try? DER.element(attributes, at: offset), attribute.tag == 0x30,
+                  let type = try? DER.element(attributes, at: attribute.content.lowerBound),
+                  type.tag == 0x06, type.range.upperBound <= attribute.content.upperBound else { break }
+            if attributes[type.content].elementsEqual(PAdESSigner.oidTimeStampToken) {
+                return (true, timestampTime(attributes, in: type.range.upperBound..<attribute.content.upperBound))
+            }
+            offset = attribute.range.upperBound
+        }
+        return (false, nil)
     }
-    private static func tlvLen(_ d: Data, at off: Int) -> Int {
-        let l1 = Int(d[off + 1])
-        if l1 < 0x80 { return 2 + l1 }
-        if l1 == 0x81 { return 3 + Int(d[off + 2]) }
-        if l1 == 0x82 { return 4 + Int(d[off + 2]) * 256 + Int(d[off + 3]) }
-        return 2
+
+    private static func timestampTime(_ bytes: Data, in values: Range<Int>) -> String? {
+        // Walk only expected children, retaining the enclosing bounds at each level.
+        var remaining = values
+        func take(_ tag: UInt8, enter: Bool = false) -> Range<Int>? {
+            guard !remaining.isEmpty, let part = try? DER.element(bytes, at: remaining.lowerBound),
+                  part.tag == tag, part.range.upperBound <= remaining.upperBound else { return nil }
+            remaining = enter ? part.content : part.range.upperBound..<remaining.upperBound
+            return part.content
+        }
+        let infoOID: [UInt8] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x01, 0x04]
+        // Attribute values, ContentInfo, SignedData and its encapsulated TSTInfo.
+        guard take(0x31, enter: true) != nil, take(0x30, enter: true) != nil,
+              let type = take(0x06), bytes[type].elementsEqual(PAdESSigner.oidIdSignedData),
+              take(0xA0, enter: true) != nil, take(0x30, enter: true) != nil,
+              take(0x02) != nil, take(0x31) != nil, take(0x30, enter: true) != nil,
+              let oid = take(0x06), bytes[oid].elementsEqual(infoOID),
+              take(0xA0, enter: true) != nil, take(0x04, enter: true) != nil,
+              take(0x30, enter: true) != nil else { return nil }
+        // TSTInfo version, policy, messageImprint, serialNumber, genTime.
+        guard take(0x02) != nil, take(0x06) != nil, take(0x30) != nil, take(0x02) != nil,
+              let time = take(0x18), (15...30).contains(time.count) else { return nil }
+        return String(data: bytes.subdata(in: time), encoding: .ascii)
     }
+
     private static func lengthBytes(_ n: Int) -> Data {
         if n < 0x80 { return Data([UInt8(n)]) }
         if n < 0x100 { return Data([0x81, UInt8(n)]) }

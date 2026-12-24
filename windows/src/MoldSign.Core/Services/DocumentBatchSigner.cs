@@ -6,8 +6,10 @@ public interface IDocumentSigner
     SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
         PdfStampPlacement placement, string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null)
         => throw new CardException(CardErrorKind.Format, "Visible signatures are not supported by this signer");
+    /// <param name="reason">Written to a PDF signature (/Reason); null = the standard one. XAdES has no reason.</param>
     SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
-                    string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null);
+                    string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
+                    PdfSignatureReason? reason = null);
 }
 
 public sealed record SigningDocumentJob(string Path, SignatureFormat Format, PdfStampPlacement? Stamp = null);
@@ -23,7 +25,8 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
                                     XadesPackaging packaging, ConsentProvider authorize,
                                     Action<SigningDocumentJob, SignResult>? completed = null,
                                     CancellationToken cancellationToken = default,
-                                    Action<SigningDocumentJob, Exception>? failed = null)
+                                    Action<SigningDocumentJob, Exception>? failed = null,
+                                    PdfSignatureReason? reason = null)
     {
         var snapshot = jobs.ToArray();
         if (Interlocked.CompareExchange(ref _active, 1, 0) != 0) throw new DocumentBatchBusyException();
@@ -39,8 +42,9 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
                 try
                 {
                 var result = job.Stamp is not null && job.Format == SignatureFormat.PadesT
-                    ? signer.SignVisible(job.Path, job.Format, packaging, consent.Request, job.Stamp, reader: reader, expectedCertificateSha1: certificateSha1)
-                    : signer.Sign(job.Path, job.Format, packaging, consent.Request, reader: reader, expectedCertificateSha1: certificateSha1);
+                    // A stamp that names no reason of its own takes the batch's, as a signature without a stamp does.
+                    ? signer.SignVisible(job.Path, job.Format, packaging, consent.Request, job.Stamp with { Reason = job.Stamp.Reason ?? reason }, reader: reader, expectedCertificateSha1: certificateSha1)
+                    : signer.Sign(job.Path, job.Format, packaging, consent.Request, reader: reader, expectedCertificateSha1: certificateSha1, reason: reason);
                 results.Add(result);
                 completed?.Invoke(job, result);
                 }

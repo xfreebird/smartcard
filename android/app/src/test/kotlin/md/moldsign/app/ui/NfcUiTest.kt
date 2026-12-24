@@ -122,6 +122,35 @@ class NfcUiTest : AppUiTest() {
         }
     }
 
+    @Test fun existingCardWithoutPhotoCanStartAReadWithoutSigning() {
+        launch(capture = false).use { scenario ->
+            awaitTag("sign.readCard")
+            clickTag("sign.readCard")
+            awaitTag("identity.manual")
+            drawAll()
+            assertFalse(adapter.isInReaderMode)
+            assertEquals(null, app.container.consentBroker.pending.value)
+            assertTrue(vm(scenario).savedDetailIds.value.isEmpty())
+            assertEquals(identity.sha1Hex, vm(scenario).nfcIdentity.value?.sha1Hex)
+        }
+    }
+
+    @Test fun methodChangesAreSharedAcrossSettingsSignAndBrowser() {
+        launch(capture = false).use { scenario ->
+            awaitTag("sign.readCard")
+            navigate("settings")
+            clickTag("settings.signingMethod")
+            clickTag("settings.method.reader")
+            assertEquals(MainViewModel.SigningMethod.Reader, vm(scenario).signingMethod.value)
+            assertFalse(app.container.browserNfc.enabled.value)
+            navigate("browser")
+            clickTag("browser.authentication")
+            clickTag("browser.method.nfc")
+            assertTrue(app.container.browserNfc.enabled.value)
+            assertEquals(MainViewModel.SigningMethod.NFC, vm(scenario).signingMethod.value)
+        }
+    }
+
     @Test fun knownCardChoiceSavedCardsAndBrowserIdentity() {
         launch(capture = false).use { scenario ->
             clickTag("sign.pickFiles")
@@ -134,10 +163,13 @@ class NfcUiTest : AppUiTest() {
             clickTag("nfc.card")
             clickText(identity.commonName)
             assertEquals(identity.sha1Hex, vm(scenario).nfcIdentity.value?.sha1Hex)
-            clickTag("sign.cardDetails")
+            assertFalse(showsTag("sign.readCard"))
+            clickTag("nfc.help.open")
+            clickTag("help.cardDetails")
             awaitTag("settings.close")
             drawAll()
             clickTag("settings.close")
+            clickTag("nfc.help.close")
 
             navigate("browser")
             clickTag("browser.authentication")
@@ -152,10 +184,12 @@ class NfcUiTest : AppUiTest() {
 
             navigate("settings")
             clickTag("card.savedPins")
-            awaitText(string(R.string.card_forget))
+            awaitTag("saved_card_${identity.sha1Hex}")
+            clickTag("saved_card_${identity.sha1Hex}")
+            awaitTag("saved_card_remove")
             drawAll()
-            clickText(string(R.string.card_forget))
-            click(compose.onAllNodes(androidx.compose.ui.test.hasText(string(R.string.card_forget)) and androidx.compose.ui.test.hasClickAction())[1])
+            clickTag("saved_card_remove")
+            clickTag("saved_card_confirm_remove")
             until("the forgotten card") { vm(scenario).knownCards.value.isEmpty() }
             assertTrue(SavedCardIdentities(app).read().isEmpty())
         }

@@ -89,7 +89,16 @@ class BridgeService : Service() {
                 service = container.signingService,
                 errorMessage = { errorText(this, it) },
                 withSigningService = { card, request, consent, operation ->
-                    container.browserNfc.sign(card, request, consent, container.signingService, operation)
+                    try {
+                        container.browserNfc.sign(card, request, consent, container.signingService, operation).also {
+                            if (!container.isDemo) container.savedCardIdentities.save(it.certificate)
+                        }
+                    } catch (error: CardError.WrongPin) {
+                        // Reader and NFC both bind the certificate before sending a PIN.
+                        // Invalidate only that card's PIN and never retry a signing request.
+                        if (!container.isDemo) container.scope.launch { container.pinVault.delete(card.certificate.sha1Hex) }
+                        throw error
+                    }
                 },
                 cards = container::bridgeCards,
                 consent = consentWithNotification(container),

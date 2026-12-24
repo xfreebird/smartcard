@@ -46,6 +46,35 @@
           }
         },
         {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
+            ]
+          },
+          "panels": {
+            "en": 2,
+            "ro": 2,
+            "ru": 2
+          }
+        },
+        {
           "id": "signing",
           "labels": {
             "en": "Sign documents",
@@ -87,9 +116,9 @@
             ]
           },
           "panels": {
-            "en": 7,
-            "ro": 7,
-            "ru": 7
+            "en": 8,
+            "ro": 8,
+            "ru": 8
           }
         },
         {
@@ -227,9 +256,9 @@
             ]
           },
           "panels": {
-            "en": 2,
-            "ro": 2,
-            "ru": 2
+            "en": 3,
+            "ro": 3,
+            "ru": 3
           }
         },
         {
@@ -240,9 +269,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -259,9 +288,9 @@
             ]
           },
           "panels": {
-            "en": 4,
-            "ro": 4,
-            "ru": 4
+            "en": 5,
+            "ro": 5,
+            "ru": 5
           }
         },
         {
@@ -272,9 +301,9 @@
             "ru": "Используйте команды и автоматизацию"
           },
           "descriptions": {
-            "en": "Set up Siri, Spotlight, Handoff and the supported approval workflow.",
-            "ro": "Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv.",
-            "ru": "Настройте Siri, Spotlight, Handoff и поддерживаемое подтверждение."
+            "en": "Use Shortcuts, Siri, Spotlight and Handoff or connect an MCP client.",
+            "ro": "Folosește Scurtături, Siri, Spotlight și Handoff sau conectează un client MCP.",
+            "ru": "Используйте «Команды», Siri, Spotlight и Handoff или подключите клиент MCP."
           },
           "headings": {
             "en": [
@@ -294,9 +323,9 @@
             ]
           },
           "panels": {
-            "en": 0,
-            "ro": 0,
-            "ru": 0
+            "en": 3,
+            "ro": 3,
+            "ru": 3
           }
         },
         {
@@ -421,6 +450,7 @@
           "install-and-connect-your-reader": "setup/#install-and-connect-your-reader",
           "insert-the-card": "setup/#insert-the-card",
           "choose-the-identity-and-inspect-its-certificate": "setup/#choose-the-identity-and-inspect-its-certificate",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "add-documents-and-choose-their-format": "signing/#add-documents-and-choose-their-format",
           "place-a-visible-stamp-on-a-pdf": "signing/#place-a-visible-stamp-on-a-pdf",
           "authorize-the-displayed-batch": "signing/#authorize-the-displayed-batch",
@@ -454,6 +484,7 @@
           "instalează-aplicația-și-conectează-cititorul": "setup/#instalează-aplicația-și-conectează-cititorul",
           "introdu-cardul": "setup/#introdu-cardul",
           "alege-identitatea-și-verifică-certificatul": "setup/#alege-identitatea-și-verifică-certificatul",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "adaugă-documentele-și-alege-formatul": "signing/#adaugă-documentele-și-alege-formatul",
           "aplică-o-ștampilă-vizibilă-pe-pdf": "signing/#aplică-o-ștampilă-vizibilă-pe-pdf",
           "autorizează-lotul-afișat": "signing/#autorizează-lotul-afișat",
@@ -487,6 +518,7 @@
           "установите-приложение-и-подключите-считыватель": "setup/#установите-приложение-и-подключите-считыватель",
           "вставьте-удостоверение": "setup/#вставьте-удостоверение",
           "выберите-владельца-и-проверьте-сертификат": "setup/#выберите-владельца-и-проверьте-сертификат",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "добавьте-документы-и-выберите-формат": "signing/#добавьте-документы-и-выберите-формат",
           "разместите-видимый-штамп-в-pdf": "signing/#разместите-видимый-штамп-в-pdf",
           "подтвердите-показанный-пакет": "signing/#подтвердите-показанный-пакет",
@@ -542,17 +574,17 @@
           },
           "headings": {
             "en": [
-              "Connect the reader and insert your card",
+              "Use NFC or a USB reader",
               "Choose the identity that will sign",
               "Use a smaller or wider iPhone window"
             ],
             "ro": [
-              "Conectează cititorul și introdu cardul",
+              "Folosește NFC sau un cititor USB",
               "Alege identitatea care va semna",
               "Folosește o fereastră iPhone mai mică sau mai largă"
             ],
             "ru": [
-              "Подключите считыватель и вставьте карту",
+              "Использование NFC или USB-считывателя",
               "Выберите владельца подписи",
               "Используйте более узкое или широкое окно iPhone"
             ]
@@ -560,7 +592,36 @@
           "panels": {
             "en": 4,
             "ro": 4,
-            "ru": 5
+            "ru": 4
+          }
+        },
+        {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
+            ]
+          },
+          "panels": {
+            "en": 2,
+            "ro": 2,
+            "ru": 2
           }
         },
         {
@@ -737,9 +798,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -753,8 +814,8 @@
             ]
           },
           "panels": {
-            "en": 2,
-            "ro": 2,
+            "en": 1,
+            "ro": 1,
             "ru": 1
           }
         },
@@ -766,9 +827,9 @@
             "ru": "Используйте команды и автоматизацию"
           },
           "descriptions": {
-            "en": "Set up Siri, Spotlight, Handoff and the supported approval workflow.",
-            "ro": "Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv.",
-            "ru": "Настройте Siri, Spotlight, Handoff и поддерживаемое подтверждение."
+            "en": "Use Shortcuts, Siri, Spotlight and Handoff with your documents.",
+            "ro": "Folosește Scurtături, Siri, Spotlight și Handoff pentru documentele tale.",
+            "ru": "Используйте «Команды», Siri, Spotlight и Handoff для работы с документами."
           },
           "headings": {
             "en": [
@@ -782,9 +843,9 @@
             ]
           },
           "panels": {
-            "en": 1,
-            "ro": 1,
-            "ru": 1
+            "en": 0,
+            "ro": 0,
+            "ru": 0
           }
         },
         {
@@ -811,9 +872,9 @@
             ]
           },
           "panels": {
-            "en": 0,
-            "ro": 0,
-            "ru": 0
+            "en": 1,
+            "ro": 1,
+            "ru": 1
           }
         },
         {
@@ -877,9 +938,10 @@
       ],
       "anchors": {
         "en": {
-          "connect-the-reader-and-insert-your-card": "setup/#connect-the-reader-and-insert-your-card",
+          "use-nfc-or-a-usb-reader": "setup/#use-nfc-or-a-usb-reader",
           "choose-the-identity-that-will-sign": "setup/#choose-the-identity-that-will-sign",
           "use-a-smaller-or-wider-iphone-window": "setup/#use-a-smaller-or-wider-iphone-window",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "add-documents-and-choose-a-signature-format": "signing/#add-documents-and-choose-a-signature-format",
           "place-a-visible-stamp-in-a-pdf": "signing/#place-a-visible-stamp-in-a-pdf",
           "review-the-request-and-authorize-signing": "signing/#review-the-request-and-authorize-signing",
@@ -896,12 +958,14 @@
           "use-shortcuts-siri-spotlight-and-handoff": "automation/#use-shortcuts-siri-spotlight-and-handoff",
           "get-help-without-sharing-secrets": "help/#get-help-without-sharing-secrets",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
-          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file"
+          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
+          "connect-the-reader-and-insert-your-card": "setup/#use-nfc-or-a-usb-reader"
         },
         "ro": {
-          "conectează-cititorul-și-introdu-cardul": "setup/#conectează-cititorul-și-introdu-cardul",
+          "folosește-nfc-sau-un-cititor-usb": "setup/#folosește-nfc-sau-un-cititor-usb",
           "alege-identitatea-care-va-semna": "setup/#alege-identitatea-care-va-semna",
           "folosește-o-fereastră-iphone-mai-mică-sau-mai-largă": "setup/#folosește-o-fereastră-iphone-mai-mică-sau-mai-largă",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "adaugă-documente-și-alege-formatul-semnăturii": "signing/#adaugă-documente-și-alege-formatul-semnăturii",
           "plasează-o-ștampilă-vizibilă-într-un-pdf": "signing/#plasează-o-ștampilă-vizibilă-într-un-pdf",
           "verifică-cererea-și-autorizează-semnarea": "signing/#verifică-cererea-și-autorizează-semnarea",
@@ -918,12 +982,14 @@
           "folosește-scurtături-siri-spotlight-și-handoff": "automation/#folosește-scurtături-siri-spotlight-și-handoff",
           "cere-ajutor-fără-a-trimite-secrete": "help/#cere-ajutor-fără-a-trimite-secrete",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
-          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit"
+          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
+          "conectează-cititorul-și-introdu-cardul": "setup/#folosește-nfc-sau-un-cititor-usb"
         },
         "ru": {
-          "подключите-считыватель-и-вставьте-карту": "setup/#подключите-считыватель-и-вставьте-карту",
+          "использование-nfc-или-usb-считывателя": "setup/#использование-nfc-или-usb-считывателя",
           "выберите-владельца-подписи": "setup/#выберите-владельца-подписи",
           "используйте-более-узкое-или-широкое-окно-iphone": "setup/#используйте-более-узкое-или-широкое-окно-iphone",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "добавьте-документы-и-выберите-формат-подписи": "signing/#добавьте-документы-и-выберите-формат-подписи",
           "разместите-видимый-штамп-в-pdf": "signing/#разместите-видимый-штамп-в-pdf",
           "проверьте-запрос-и-разрешите-подписание": "signing/#проверьте-запрос-и-разрешите-подписание",
@@ -940,7 +1006,8 @@
           "используйте-команды-siri-spotlight-и-handoff": "automation/#используйте-команды-siri-spotlight-и-handoff",
           "получите-помощь-без-передачи-секретов": "help/#получите-помощь-без-передачи-секретов",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
-          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл"
+          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
+          "подключите-считыватель-и-вставьте-карту": "setup/#использование-nfc-или-usb-считывателя"
         }
       }
     },
@@ -986,7 +1053,36 @@
           "panels": {
             "en": 4,
             "ro": 4,
-            "ru": 5
+            "ru": 4
+          }
+        },
+        {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
+            ]
+          },
+          "panels": {
+            "en": 2,
+            "ro": 2,
+            "ru": 2
           }
         },
         {
@@ -1163,9 +1259,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -1179,8 +1275,8 @@
             ]
           },
           "panels": {
-            "en": 2,
-            "ro": 2,
+            "en": 1,
+            "ro": 1,
             "ru": 1
           }
         },
@@ -1192,9 +1288,9 @@
             "ru": "Используйте команды и автоматизацию"
           },
           "descriptions": {
-            "en": "Set up Siri, Spotlight, Handoff and the supported approval workflow.",
-            "ro": "Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv.",
-            "ru": "Настройте Siri, Spotlight, Handoff и поддерживаемое подтверждение."
+            "en": "Use Shortcuts, Siri, Spotlight and Handoff with your documents.",
+            "ro": "Folosește Scurtături, Siri, Spotlight și Handoff pentru documentele tale.",
+            "ru": "Используйте «Команды», Siri, Spotlight и Handoff для работы с документами."
           },
           "headings": {
             "en": [
@@ -1208,9 +1304,9 @@
             ]
           },
           "panels": {
-            "en": 1,
-            "ro": 1,
-            "ru": 1
+            "en": 0,
+            "ro": 0,
+            "ru": 0
           }
         },
         {
@@ -1237,9 +1333,9 @@
             ]
           },
           "panels": {
-            "en": 0,
-            "ro": 0,
-            "ru": 0
+            "en": 1,
+            "ro": 1,
+            "ru": 1
           }
         },
         {
@@ -1306,6 +1402,7 @@
           "connect-the-reader-and-insert-your-card": "setup/#connect-the-reader-and-insert-your-card",
           "choose-the-identity-that-will-sign": "setup/#choose-the-identity-that-will-sign",
           "use-ipad-windows-and-files-alongside-signing": "setup/#use-ipad-windows-and-files-alongside-signing",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "add-documents-and-choose-a-signature-format": "signing/#add-documents-and-choose-a-signature-format",
           "place-a-visible-stamp-in-a-pdf": "signing/#place-a-visible-stamp-in-a-pdf",
           "review-the-request-and-authorize-signing": "signing/#review-the-request-and-authorize-signing",
@@ -1328,6 +1425,7 @@
           "conectează-cititorul-și-introdu-cardul": "setup/#conectează-cititorul-și-introdu-cardul",
           "alege-identitatea-care-va-semna": "setup/#alege-identitatea-care-va-semna",
           "folosește-ferestrele-ipad-și-fișiere-alături-de-semnare": "setup/#folosește-ferestrele-ipad-și-fișiere-alături-de-semnare",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "adaugă-documente-și-alege-formatul-semnăturii": "signing/#adaugă-documente-și-alege-formatul-semnăturii",
           "plasează-o-ștampilă-vizibilă-într-un-pdf": "signing/#plasează-o-ștampilă-vizibilă-într-un-pdf",
           "verifică-cererea-și-autorizează-semnarea": "signing/#verifică-cererea-și-autorizează-semnarea",
@@ -1350,6 +1448,7 @@
           "подключите-считыватель-и-вставьте-карту": "setup/#подключите-считыватель-и-вставьте-карту",
           "выберите-владельца-подписи": "setup/#выберите-владельца-подписи",
           "используйте-окна-ipad-и-файлы-рядом-с-подписанием": "setup/#используйте-окна-ipad-и-файлы-рядом-с-подписанием",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "добавьте-документы-и-выберите-формат-подписи": "signing/#добавьте-документы-и-выберите-формат-подписи",
           "разместите-видимый-штамп-в-pdf": "signing/#разместите-видимый-штамп-в-pdf",
           "проверьте-запрос-и-разрешите-подписание": "signing/#проверьте-запрос-и-разрешите-подписание",
@@ -1394,16 +1493,45 @@
           },
           "headings": {
             "en": [
-              "Connect the reader and card",
+              "Use NFC or a USB reader",
               "Inspect or refresh the card"
             ],
             "ro": [
-              "Conectează cititorul și cardul",
+              "Folosește NFC sau un cititor USB",
               "Consultă sau recitește cardul"
             ],
             "ru": [
-              "Подключите считыватель и карту",
+              "Использование NFC или USB-считывателя",
               "Просмотрите или перечитайте карту"
+            ]
+          },
+          "panels": {
+            "en": 3,
+            "ro": 3,
+            "ru": 3
+          }
+        },
+        {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
             ]
           },
           "panels": {
@@ -1616,9 +1744,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -1727,8 +1855,9 @@
       ],
       "anchors": {
         "en": {
-          "1-connect-the-reader-and-card": "setup/#connect-the-reader-and-card",
+          "use-nfc-or-a-usb-reader": "setup/#use-nfc-or-a-usb-reader",
           "14-inspect-or-refresh-the-card": "setup/#inspect-or-refresh-the-card",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "2-add-files-and-prepare-a-batch": "signing/#add-files-and-prepare-a-batch",
           "3-choose-pdf-or-xml-signatures": "signing/#choose-pdf-or-xml-signatures",
           "4-place-an-optional-visible-stamp": "signing/#place-an-optional-visible-stamp",
@@ -1754,11 +1883,13 @@
           "15-language-appearance-demo-and-support": "preferences/#language-appearance-demo-and-support",
           "troubleshooting": "help/#troubleshooting",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
-          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file"
+          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
+          "1-connect-the-reader-and-card": "setup/#use-nfc-or-a-usb-reader"
         },
         "ro": {
-          "1-conectează-cititorul-și-cardul": "setup/#conectează-cititorul-și-cardul",
+          "folosește-nfc-sau-un-cititor-usb": "setup/#folosește-nfc-sau-un-cititor-usb",
           "14-consultă-sau-recitește-cardul": "setup/#consultă-sau-recitește-cardul",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "2-adaugă-fișiere-și-pregătește-un-lot": "signing/#adaugă-fișiere-și-pregătește-un-lot",
           "3-alege-semnătura-pdf-sau-xml": "signing/#alege-semnătura-pdf-sau-xml",
           "4-poziționează-ștampila-vizibilă": "signing/#poziționează-ștampila-vizibilă",
@@ -1784,11 +1915,13 @@
           "15-limbă-aspect-demonstrație-și-suport": "preferences/#limbă-aspect-demonstrație-și-suport",
           "rezolvarea-problemelor": "help/#rezolvarea-problemelor",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
-          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit"
+          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
+          "1-conectează-cititorul-și-cardul": "setup/#folosește-nfc-sau-un-cititor-usb"
         },
         "ru": {
-          "1-подключите-считыватель-и-карту": "setup/#подключите-считыватель-и-карту",
+          "использование-nfc-или-usb-считывателя": "setup/#использование-nfc-или-usb-считывателя",
           "14-просмотрите-или-перечитайте-карту": "setup/#просмотрите-или-перечитайте-карту",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "2-добавьте-файлы-и-подготовьте-пакет": "signing/#добавьте-файлы-и-подготовьте-пакет",
           "3-выберите-подпись-pdf-или-xml": "signing/#выберите-подпись-pdf-или-xml",
           "4-разместите-видимый-штамп": "signing/#разместите-видимый-штамп",
@@ -1814,7 +1947,8 @@
           "15-язык-оформление-демонстрация-и-поддержка": "preferences/#язык-оформление-демонстрация-и-поддержка",
           "решение-проблем": "help/#решение-проблем",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
-          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл"
+          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
+          "1-подключите-считыватель-и-карту": "setup/#использование-nfc-или-usb-считывателя"
         }
       }
     },
@@ -1842,16 +1976,45 @@
           },
           "headings": {
             "en": [
-              "Connect the reader and card",
+              "Use NFC or a USB reader",
               "Inspect or refresh the card"
             ],
             "ro": [
-              "Conectează cititorul și cardul",
+              "Folosește NFC sau un cititor USB",
               "Consultă sau recitește cardul"
             ],
             "ru": [
-              "Подключите считыватель и карту",
+              "Использование NFC или USB-считывателя",
               "Просмотрите или перечитайте карту"
+            ]
+          },
+          "panels": {
+            "en": 3,
+            "ro": 3,
+            "ru": 3
+          }
+        },
+        {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
             ]
           },
           "panels": {
@@ -2064,9 +2227,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -2175,8 +2338,9 @@
       ],
       "anchors": {
         "en": {
-          "1-connect-the-reader-and-card": "setup/#connect-the-reader-and-card",
+          "use-nfc-or-a-usb-reader": "setup/#use-nfc-or-a-usb-reader",
           "14-inspect-or-refresh-the-card": "setup/#inspect-or-refresh-the-card",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "2-add-files-and-prepare-a-batch": "signing/#add-files-and-prepare-a-batch",
           "3-choose-pdf-or-xml-signatures": "signing/#choose-pdf-or-xml-signatures",
           "4-place-an-optional-visible-stamp": "signing/#place-an-optional-visible-stamp",
@@ -2202,11 +2366,13 @@
           "15-language-appearance-demo-and-support": "preferences/#language-appearance-demo-and-support",
           "troubleshooting": "help/#troubleshooting",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
-          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file"
+          "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
+          "1-connect-the-reader-and-card": "setup/#use-nfc-or-a-usb-reader"
         },
         "ro": {
-          "1-conectează-cititorul-și-cardul": "setup/#conectează-cititorul-și-cardul",
+          "folosește-nfc-sau-un-cititor-usb": "setup/#folosește-nfc-sau-un-cititor-usb",
           "14-consultă-sau-recitește-cardul": "setup/#consultă-sau-recitește-cardul",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "2-adaugă-fișiere-și-pregătește-un-lot": "signing/#adaugă-fișiere-și-pregătește-un-lot",
           "3-alege-semnătura-pdf-sau-xml": "signing/#alege-semnătura-pdf-sau-xml",
           "4-poziționează-ștampila-vizibilă": "signing/#poziționează-ștampila-vizibilă",
@@ -2232,11 +2398,13 @@
           "15-limbă-aspect-demonstrație-și-suport": "preferences/#limbă-aspect-demonstrație-și-suport",
           "rezolvarea-problemelor": "help/#rezolvarea-problemelor",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
-          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit"
+          "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
+          "1-conectează-cititorul-și-cardul": "setup/#folosește-nfc-sau-un-cititor-usb"
         },
         "ru": {
-          "1-подключите-считыватель-и-карту": "setup/#подключите-считыватель-и-карту",
+          "использование-nfc-или-usb-считывателя": "setup/#использование-nfc-или-usb-считывателя",
           "14-просмотрите-или-перечитайте-карту": "setup/#просмотрите-или-перечитайте-карту",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "2-добавьте-файлы-и-подготовьте-пакет": "signing/#добавьте-файлы-и-подготовьте-пакет",
           "3-выберите-подпись-pdf-или-xml": "signing/#выберите-подпись-pdf-или-xml",
           "4-разместите-видимый-штамп": "signing/#разместите-видимый-штамп",
@@ -2262,7 +2430,8 @@
           "15-язык-оформление-демонстрация-и-поддержка": "preferences/#язык-оформление-демонстрация-и-поддержка",
           "решение-проблем": "help/#решение-проблем",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
-          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл"
+          "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
+          "1-подключите-считыватель-и-карту": "setup/#использование-nfc-или-usb-считывателя"
         }
       }
     },
@@ -2312,6 +2481,35 @@
           }
         },
         {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
+            ]
+          },
+          "panels": {
+            "en": 2,
+            "ro": 2,
+            "ru": 2
+          }
+        },
+        {
           "id": "signing",
           "labels": {
             "en": "Sign documents",
@@ -2356,9 +2554,9 @@
             ]
           },
           "panels": {
-            "en": 7,
-            "ro": 7,
-            "ru": 7
+            "en": 8,
+            "ro": 8,
+            "ru": 8
           }
         },
         {
@@ -2503,9 +2701,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -2531,22 +2729,22 @@
             ]
           },
           "panels": {
-            "en": 5,
-            "ro": 5,
-            "ru": 5
+            "en": 6,
+            "ro": 6,
+            "ru": 6
           }
         },
         {
           "id": "approval",
           "labels": {
-            "en": "Approve local signing",
-            "ro": "Aprobă semnarea locală",
-            "ru": "Подтвердите локальную подпись"
+            "en": "Review MCP requests",
+            "ro": "Verifică cererile MCP",
+            "ru": "Проверяйте запросы MCP"
           },
           "descriptions": {
-            "en": "Prepare a PDF and review its foreground approval request.",
-            "ro": "Pregătește un PDF și verifică cererea de aprobare în aplicație.",
-            "ru": "Подготовьте PDF и проверьте запрос подтверждения в приложении."
+            "en": "Review the PDF and its proposed stamp before approving in the desktop app.",
+            "ro": "Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop.",
+            "ru": "Перед подтверждением в настольном приложении проверьте PDF и предложенный штамп."
           },
           "headings": {
             "en": [
@@ -2687,6 +2885,7 @@
           "1-connect-a-reader": "setup/#connect-a-reader",
           "2-insert-the-card": "setup/#insert-the-card",
           "3-choose-the-intended-identity": "setup/#choose-the-intended-identity",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "4-add-documents-and-prepare-a-batch": "signing/#add-documents-and-prepare-a-batch",
           "5-choose-the-signature-format": "signing/#choose-the-signature-format",
           "6-place-an-optional-visible-pdf-stamp": "signing/#place-an-optional-visible-pdf-stamp",
@@ -2720,6 +2919,7 @@
           "1-conectează-cititorul": "setup/#conectează-cititorul",
           "2-introdu-cardul": "setup/#introdu-cardul",
           "3-alege-identitatea-corectă": "setup/#alege-identitatea-corectă",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "4-adaugă-documentele-lotului": "signing/#adaugă-documentele-lotului",
           "5-alege-formatul-semnăturii": "signing/#alege-formatul-semnăturii",
           "6-plasează-o-ștampilă-pdf-opțională": "signing/#plasează-o-ștampilă-pdf-opțională",
@@ -2753,6 +2953,7 @@
           "1-подключите-считыватель": "setup/#подключите-считыватель",
           "2-вставьте-карту": "setup/#вставьте-карту",
           "3-выберите-нужную-личность": "setup/#выберите-нужную-личность",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "4-добавьте-документы-пакета": "signing/#добавьте-документы-пакета",
           "5-выберите-формат-подписи": "signing/#выберите-формат-подписи",
           "6-разместите-необязательный-pdf-штамп": "signing/#разместите-необязательный-pdf-штамп",
@@ -2821,6 +3022,35 @@
             "en": 1,
             "ro": 1,
             "ru": 1
+          }
+        },
+        {
+          "id": "saved-cards",
+          "labels": {
+            "en": "Manage saved cards",
+            "ro": "Gestionează cardurile salvate",
+            "ru": "Управление сохранёнными картами"
+          },
+          "descriptions": {
+            "en": "Read and save a photo, manage your PIN or forget a card.",
+            "ro": "Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.",
+            "ru": "Считайте и сохраните фотографию, настройте PIN или удалите карту."
+          },
+          "headings": {
+            "en": [
+              "Your card, photo and PIN"
+            ],
+            "ro": [
+              "Cardul, fotografia și PIN-ul"
+            ],
+            "ru": [
+              "Карта, фотография и PIN"
+            ]
+          },
+          "panels": {
+            "en": 2,
+            "ro": 2,
+            "ru": 2
           }
         },
         {
@@ -2921,9 +3151,9 @@
             "ru": "Измените настройки"
           },
           "descriptions": {
-            "en": "Manage language, appearance, saved PINs, startup and updates.",
-            "ro": "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.",
-            "ru": "Настройте язык, оформление, сохранённые PIN, запуск и обновления."
+            "en": "Choose how to sign, customize your stamp and find diagnostics.",
+            "ro": "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.",
+            "ru": "Выберите способ подписания, настройте штамп и найдите средства диагностики."
           },
           "headings": {
             "en": [
@@ -2937,9 +3167,9 @@
             ]
           },
           "panels": {
-            "en": 3,
-            "ro": 3,
-            "ru": 3
+            "en": 4,
+            "ro": 4,
+            "ru": 4
           }
         },
         {
@@ -2974,14 +3204,14 @@
         {
           "id": "approval",
           "labels": {
-            "en": "Approve local signing",
-            "ro": "Aprobă semnarea locală",
-            "ru": "Подтвердите локальную подпись"
+            "en": "Review MCP requests",
+            "ro": "Verifică cererile MCP",
+            "ru": "Проверяйте запросы MCP"
           },
           "descriptions": {
-            "en": "Prepare a PDF and review its foreground approval request.",
-            "ro": "Pregătește un PDF și verifică cererea de aprobare în aplicație.",
-            "ru": "Подготовьте PDF и проверьте запрос подтверждения в приложении."
+            "en": "Review the PDF and its proposed stamp before approving in the desktop app.",
+            "ro": "Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop.",
+            "ru": "Перед подтверждением в настольном приложении проверьте PDF и предложенный штамп."
           },
           "headings": {
             "en": [
@@ -3120,6 +3350,7 @@
       "anchors": {
         "en": {
           "install-the-appropriate-edition": "setup/#install-the-appropriate-edition",
+          "your-card-photo-and-pin": "saved-cards/#your-card-photo-and-pin",
           "sign-documents-from-the-app-or-explorer": "signing/#sign-documents-from-the-app-or-explorer",
           "sign-with-the-card-on-your-phone": "signing/#sign-with-the-card-on-your-phone",
           "verify-and-inspect-activity": "verification/#verify-and-inspect-activity",
@@ -3134,6 +3365,7 @@
         },
         "ro": {
           "instalează-ediția-potrivită": "setup/#instalează-ediția-potrivită",
+          "cardul-fotografia-și-pin-ul": "saved-cards/#cardul-fotografia-și-pin-ul",
           "semnează-documente-din-aplicație-sau-explorer": "signing/#semnează-documente-din-aplicație-sau-explorer",
           "semnează-cu-cardul-de-la-telefon": "signing/#semnează-cu-cardul-de-la-telefon",
           "verifică-și-consultă-activitatea": "verification/#verifică-și-consultă-activitatea",
@@ -3148,6 +3380,7 @@
         },
         "ru": {
           "установите-подходящую-редакцию": "setup/#установите-подходящую-редакцию",
+          "карта-фотография-и-pin": "saved-cards/#карта-фотография-и-pin",
           "подпишите-документы-из-приложения-или-проводника": "signing/#подпишите-документы-из-приложения-или-проводника",
           "подписывайте-картой-с-телефона": "signing/#подписывайте-картой-с-телефона",
           "проверьте-подписи-и-просмотрите-действия": "verification/#проверьте-подписи-и-просмотрите-действия",
@@ -3212,19 +3445,19 @@
             "ru": "Подпишите документы"
           },
           "descriptions": {
-            "en": "Add files, choose the format and stamp, approve and save the output.",
-            "ro": "Adaugă fișiere, alege formatul și ștampila, aprobă și salvează rezultatul.",
-            "ru": "Добавьте файлы, выберите формат и штамп, подтвердите и сохраните результат."
+            "en": "Sign a PDF with an optional visible stamp or create an XML signature.",
+            "ro": "Semnează un PDF cu sau fără ștampilă vizibilă ori creează o semnătură XML.",
+            "ru": "Подпишите PDF с видимым штампом или без него либо создайте подпись XML."
           },
           "headings": {
             "en": [
-              "Sign PDF or create an XML signature"
+              "Sign a PDF or create an XML signature"
             ],
             "ro": [
-              "Semnează PDF sau creează o semnătură XML"
+              "Semnează un PDF sau creează o semnătură XML"
             ],
             "ru": [
-              "Подпишите PDF или создайте XML-подпись"
+              "Подписание PDF и создание подписи XML"
             ]
           },
           "panels": {
@@ -3241,9 +3474,9 @@
             "ru": "Проверьте подпись"
           },
           "descriptions": {
-            "en": "Verify a PDF or XML and inspect its signer and certificate.",
-            "ro": "Verifică un PDF sau XML și inspectează semnatarul și certificatul.",
-            "ru": "Проверьте PDF или XML, сведения о подписанте и сертификате."
+            "en": "Check a PDF or XML signature offline and read the exit code.",
+            "ro": "Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.",
+            "ru": "Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения."
           },
           "headings": {
             "en": [
@@ -3265,24 +3498,24 @@
         {
           "id": "mcp",
           "labels": {
-            "en": "Connect an agent with MCP",
-            "ro": "Conectează un agent prin MCP",
-            "ru": "Подключите агента через MCP"
+            "en": "Use MCP in the desktop app",
+            "ro": "Folosește MCP în aplicația desktop",
+            "ru": "Используйте MCP в настольном приложении"
           },
           "descriptions": {
-            "en": "Choose trusted folders and configure your MCP host.",
-            "ro": "Alege dosarele autorizate și configurează clientul MCP.",
-            "ru": "Выберите доверенные папки и настройте клиент MCP."
+            "en": "Use the desktop app to share a folder and review requests.",
+            "ro": "Alege un dosar în aplicația desktop și verifică cererile.",
+            "ru": "Выберите папку и проверяйте запросы в настольном приложении."
           },
           "headings": {
             "en": [
-              "Connect an MCP host with explicit file access"
+              "Where MCP runs"
             ],
             "ro": [
-              "Conectează un client MCP cu acces explicit"
+              "Unde rulează MCP"
             ],
             "ru": [
-              "Подключите MCP с явным доступом к файлам"
+              "Где работает MCP"
             ]
           },
           "panels": {
@@ -3294,24 +3527,24 @@
         {
           "id": "approval",
           "labels": {
-            "en": "Approve local signing",
-            "ro": "Aprobă semnarea locală",
-            "ru": "Подтвердите локальную подпись"
+            "en": "Review MCP requests",
+            "ro": "Verifică cererile MCP",
+            "ru": "Проверяйте запросы MCP"
           },
           "descriptions": {
-            "en": "Prepare a PDF and review its foreground approval request.",
-            "ro": "Pregătește un PDF și verifică cererea de aprobare în aplicație.",
-            "ru": "Подготовьте PDF и проверьте запрос подтверждения в приложении."
+            "en": "Review the PDF and its proposed stamp before approving in the desktop app.",
+            "ro": "Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop.",
+            "ru": "Перед подтверждением в настольном приложении проверьте PDF и предложенный штамп."
           },
           "headings": {
             "en": [
-              "Request signing with foreground Mac approval"
+              "Review requests on Mac"
             ],
             "ro": [
-              "Cere semnare cu aprobare pe Mac"
+              "Verifică cererile pe Mac"
             ],
             "ru": [
-              "Запросите подпись с подтверждением на Mac"
+              "Проверка запросов на Mac"
             ]
           },
           "panels": {
@@ -3323,24 +3556,24 @@
         {
           "id": "unattended",
           "labels": {
-            "en": "Configure unattended signing",
-            "ro": "Configurează semnarea nesupravegheată",
-            "ru": "Настройте подпись без присутствия"
+            "en": "Use the CLI in scripts",
+            "ro": "Folosește CLI în scripturi",
+            "ru": "Используйте CLI в скриптах"
           },
           "descriptions": {
-            "en": "Pin the certificate, choose a secret provider and restrict output.",
-            "ro": "Fixează certificatul, alege sursa secretului și restricționează rezultatele.",
-            "ru": "Закрепите сертификат, выберите источник секрета и ограничьте вывод."
+            "en": "Check the signer, supply private input and handle errors.",
+            "ro": "Verifică semnatarul, transmite datele private și tratează erorile.",
+            "ru": "Проверьте подписанта, передайте приватные данные и обработайте ошибки."
           },
           "headings": {
             "en": [
-              "Configure explicit unattended signing"
+              "Use the CLI in scripts"
             ],
             "ro": [
-              "Configurează semnarea nesupravegheată explicită"
+              "Folosește CLI în scripturi"
             ],
             "ru": [
-              "Явно настройте подпись без присутствия"
+              "Использование CLI в скриптах"
             ]
           },
           "panels": {
@@ -3528,47 +3761,59 @@
         "en": {
           "1-install-and-discover-what-your-executable-supports": "setup/#install-and-discover-what-your-executable-supports",
           "2-find-the-reader-and-check-the-certificate": "setup/#find-the-reader-and-check-the-certificate",
-          "3-sign-pdf-or-create-an-xml-signature": "signing/#sign-pdf-or-create-an-xml-signature",
+          "sign-a-pdf-or-create-an-xml-signature": "signing/#sign-a-pdf-or-create-an-xml-signature",
           "4-verify-and-interpret-the-result": "verification/#verify-and-interpret-the-result",
-          "5-connect-an-mcp-host-with-explicit-file-access": "mcp/#connect-an-mcp-host-with-explicit-file-access",
-          "6-request-signing-with-foreground-mac-approval": "approval/#request-signing-with-foreground-mac-approval",
-          "7-configure-explicit-unattended-signing": "unattended/#configure-explicit-unattended-signing",
+          "where-mcp-runs": "mcp/#where-mcp-runs",
+          "review-requests-on-mac": "approval/#review-requests-on-mac",
+          "use-the-cli-in-scripts": "unattended/#use-the-cli-in-scripts",
           "8-run-the-local-browser-connection": "service/#run-the-local-browser-connection",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
           "encrypt-for-a-certificate-holder": "encrypt-certificate/#encrypt-for-a-certificate-holder",
           "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
           "share-your-encryption-certificate": "share-certificate/#share-your-encryption-certificate",
-          "remove-a-local-file": "remove-file/#remove-a-local-file"
+          "remove-a-local-file": "remove-file/#remove-a-local-file",
+          "3-sign-pdf-or-create-an-xml-signature": "signing/#sign-a-pdf-or-create-an-xml-signature",
+          "5-connect-an-mcp-host-with-explicit-file-access": "mcp/#where-mcp-runs",
+          "6-request-signing-with-foreground-mac-approval": "approval/#review-requests-on-mac",
+          "7-configure-explicit-unattended-signing": "unattended/#use-the-cli-in-scripts"
         },
         "ro": {
           "1-instalează-și-descoperă-funcțiile-disponibile": "setup/#instalează-și-descoperă-funcțiile-disponibile",
           "2-găsește-cititorul-și-verifică-certificatul": "setup/#găsește-cititorul-și-verifică-certificatul",
-          "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-pdf-sau-creează-o-semnătură-xml",
+          "semnează-un-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-un-pdf-sau-creează-o-semnătură-xml",
           "4-verifică-și-interpretează-rezultatul": "verification/#verifică-și-interpretează-rezultatul",
-          "5-conectează-un-client-mcp-cu-acces-explicit": "mcp/#conectează-un-client-mcp-cu-acces-explicit",
-          "6-cere-semnare-cu-aprobare-pe-mac": "approval/#cere-semnare-cu-aprobare-pe-mac",
-          "7-configurează-semnarea-nesupravegheată-explicită": "unattended/#configurează-semnarea-nesupravegheată-explicită",
+          "unde-rulează-mcp": "mcp/#unde-rulează-mcp",
+          "verifică-cererile-pe-mac": "approval/#verifică-cererile-pe-mac",
+          "folosește-cli-în-scripturi": "unattended/#folosește-cli-în-scripturi",
           "8-rulează-conexiunea-locală-cu-browserul": "service/#rulează-conexiunea-locală-cu-browserul",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
           "criptează-pentru-titularul-unui-certificat": "encrypt-certificate/#criptează-pentru-titularul-unui-certificat",
           "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
           "distribuie-certificatul-tău-de-criptare": "share-certificate/#distribuie-certificatul-tău-de-criptare",
-          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local"
+          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local",
+          "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-un-pdf-sau-creează-o-semnătură-xml",
+          "5-conectează-un-client-mcp-cu-acces-explicit": "mcp/#unde-rulează-mcp",
+          "6-cere-semnare-cu-aprobare-pe-mac": "approval/#verifică-cererile-pe-mac",
+          "7-configurează-semnarea-nesupravegheată-explicită": "unattended/#folosește-cli-în-scripturi"
         },
         "ru": {
           "1-установите-и-проверьте-доступные-возможности": "setup/#установите-и-проверьте-доступные-возможности",
           "2-найдите-считыватель-и-проверьте-сертификат": "setup/#найдите-считыватель-и-проверьте-сертификат",
-          "3-подпишите-pdf-или-создайте-xml-подпись": "signing/#подпишите-pdf-или-создайте-xml-подпись",
+          "подписание-pdf-и-создание-подписи-xml": "signing/#подписание-pdf-и-создание-подписи-xml",
           "4-проверьте-документ-и-результат": "verification/#проверьте-документ-и-результат",
-          "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#подключите-mcp-с-явным-доступом-к-файлам",
-          "6-запросите-подпись-с-подтверждением-на-mac": "approval/#запросите-подпись-с-подтверждением-на-mac",
-          "7-явно-настройте-подпись-без-присутствия": "unattended/#явно-настройте-подпись-без-присутствия",
+          "где-работает-mcp": "mcp/#где-работает-mcp",
+          "проверка-запросов-на-mac": "approval/#проверка-запросов-на-mac",
+          "использование-cli-в-скриптах": "unattended/#использование-cli-в-скриптах",
           "8-запустите-локальное-соединение-с-браузером": "service/#запустите-локальное-соединение-с-браузером",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
           "зашифруйте-для-владельца-сертификата": "encrypt-certificate/#зашифруйте-для-владельца-сертификата",
           "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
           "поделитесь-сертификатом-шифрования": "share-certificate/#поделитесь-сертификатом-шифрования",
-          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл"
+          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл",
+          "3-подпишите-pdf-или-создайте-xml-подпись": "signing/#подписание-pdf-и-создание-подписи-xml",
+          "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#где-работает-mcp",
+          "6-запросите-подпись-с-подтверждением-на-mac": "approval/#проверка-запросов-на-mac",
+          "7-явно-настройте-подпись-без-присутствия": "unattended/#использование-cli-в-скриптах"
         }
       }
     },
@@ -3622,19 +3867,19 @@
             "ru": "Подпишите документы"
           },
           "descriptions": {
-            "en": "Add files, choose the format and stamp, approve and save the output.",
-            "ro": "Adaugă fișiere, alege formatul și ștampila, aprobă și salvează rezultatul.",
-            "ru": "Добавьте файлы, выберите формат и штамп, подтвердите и сохраните результат."
+            "en": "Sign a PDF with an optional visible stamp or create an XML signature.",
+            "ro": "Semnează un PDF cu sau fără ștampilă vizibilă ori creează o semnătură XML.",
+            "ru": "Подпишите PDF с видимым штампом или без него либо создайте подпись XML."
           },
           "headings": {
             "en": [
-              "Sign PDF or create an XML signature"
+              "Sign a PDF or create an XML signature"
             ],
             "ro": [
-              "Semnează PDF sau creează o semnătură XML"
+              "Semnează un PDF sau creează o semnătură XML"
             ],
             "ru": [
-              "Подпишите PDF или создайте XML-подпись"
+              "Подписание PDF и создание подписи XML"
             ]
           },
           "panels": {
@@ -3651,9 +3896,9 @@
             "ru": "Проверьте подпись"
           },
           "descriptions": {
-            "en": "Verify a PDF or XML and inspect its signer and certificate.",
-            "ro": "Verifică un PDF sau XML și inspectează semnatarul și certificatul.",
-            "ru": "Проверьте PDF или XML, сведения о подписанте и сертификате."
+            "en": "Check a PDF or XML signature offline and read the exit code.",
+            "ro": "Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.",
+            "ru": "Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения."
           },
           "headings": {
             "en": [
@@ -3675,53 +3920,53 @@
         {
           "id": "mcp",
           "labels": {
-            "en": "Connect an agent with MCP",
-            "ro": "Conectează un agent prin MCP",
-            "ru": "Подключите агента через MCP"
+            "en": "Use MCP in the desktop app",
+            "ro": "Folosește MCP în aplicația desktop",
+            "ru": "Используйте MCP в настольном приложении"
           },
           "descriptions": {
-            "en": "Choose trusted folders and configure your MCP host.",
-            "ro": "Alege dosarele autorizate și configurează clientul MCP.",
-            "ru": "Выберите доверенные папки и настройте клиент MCP."
+            "en": "Use the desktop app to share a folder and review requests.",
+            "ro": "Alege un dosar în aplicația desktop și verifică cererile.",
+            "ru": "Выберите папку и проверяйте запросы в настольном приложении."
           },
           "headings": {
             "en": [
-              "Connect an MCP host with explicit file access"
+              "Where MCP runs"
             ],
             "ro": [
-              "Conectează un client MCP cu acces explicit"
+              "Unde rulează MCP"
             ],
             "ru": [
-              "Подключите MCP с явным доступом к файлам"
+              "Где работает MCP"
             ]
           },
           "panels": {
-            "en": 2,
-            "ro": 2,
-            "ru": 2
+            "en": 1,
+            "ro": 1,
+            "ru": 1
           }
         },
         {
           "id": "unattended",
           "labels": {
-            "en": "Configure unattended signing",
-            "ro": "Configurează semnarea nesupravegheată",
-            "ru": "Настройте подпись без присутствия"
+            "en": "Use the CLI in scripts",
+            "ro": "Folosește CLI în scripturi",
+            "ru": "Используйте CLI в скриптах"
           },
           "descriptions": {
-            "en": "Pin the certificate, choose a secret provider and restrict output.",
-            "ro": "Fixează certificatul, alege sursa secretului și restricționează rezultatele.",
-            "ru": "Закрепите сертификат, выберите источник секрета и ограничьте вывод."
+            "en": "Check the signer, supply private input and handle errors.",
+            "ro": "Verifică semnatarul, transmite datele private și tratează erorile.",
+            "ru": "Проверьте подписанта, передайте приватные данные и обработайте ошибки."
           },
           "headings": {
             "en": [
-              "Configure explicit unattended signing"
+              "Use the CLI in scripts"
             ],
             "ro": [
-              "Configurează semnarea nesupravegheată explicită"
+              "Folosește CLI în scripturi"
             ],
             "ru": [
-              "Явно настройте подпись без присутствия"
+              "Использование CLI в скриптах"
             ]
           },
           "panels": {
@@ -3909,44 +4154,53 @@
         "en": {
           "1-install-and-discover-what-your-executable-supports": "setup/#install-and-discover-what-your-executable-supports",
           "2-find-the-reader-and-check-the-certificate": "setup/#find-the-reader-and-check-the-certificate",
-          "3-sign-pdf-or-create-an-xml-signature": "signing/#sign-pdf-or-create-an-xml-signature",
+          "sign-a-pdf-or-create-an-xml-signature": "signing/#sign-a-pdf-or-create-an-xml-signature",
           "4-verify-and-interpret-the-result": "verification/#verify-and-interpret-the-result",
-          "5-connect-an-mcp-host-with-explicit-file-access": "mcp/#connect-an-mcp-host-with-explicit-file-access",
-          "7-configure-explicit-unattended-signing": "unattended/#configure-explicit-unattended-signing",
+          "where-mcp-runs": "mcp/#where-mcp-runs",
+          "use-the-cli-in-scripts": "unattended/#use-the-cli-in-scripts",
           "8-run-the-local-browser-connection": "service/#run-the-local-browser-connection",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
           "encrypt-for-a-certificate-holder": "encrypt-certificate/#encrypt-for-a-certificate-holder",
           "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
           "share-your-encryption-certificate": "share-certificate/#share-your-encryption-certificate",
-          "remove-a-local-file": "remove-file/#remove-a-local-file"
+          "remove-a-local-file": "remove-file/#remove-a-local-file",
+          "3-sign-pdf-or-create-an-xml-signature": "signing/#sign-a-pdf-or-create-an-xml-signature",
+          "5-connect-an-mcp-host-with-explicit-file-access": "mcp/#where-mcp-runs",
+          "7-configure-explicit-unattended-signing": "unattended/#use-the-cli-in-scripts"
         },
         "ro": {
           "1-instalează-și-descoperă-funcțiile-disponibile": "setup/#instalează-și-descoperă-funcțiile-disponibile",
           "2-găsește-cititorul-și-verifică-certificatul": "setup/#găsește-cititorul-și-verifică-certificatul",
-          "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-pdf-sau-creează-o-semnătură-xml",
+          "semnează-un-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-un-pdf-sau-creează-o-semnătură-xml",
           "4-verifică-și-interpretează-rezultatul": "verification/#verifică-și-interpretează-rezultatul",
-          "5-conectează-un-client-mcp-cu-acces-explicit": "mcp/#conectează-un-client-mcp-cu-acces-explicit",
-          "7-configurează-semnarea-nesupravegheată-explicită": "unattended/#configurează-semnarea-nesupravegheată-explicită",
+          "unde-rulează-mcp": "mcp/#unde-rulează-mcp",
+          "folosește-cli-în-scripturi": "unattended/#folosește-cli-în-scripturi",
           "8-rulează-conexiunea-locală-cu-browserul": "service/#rulează-conexiunea-locală-cu-browserul",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
           "criptează-pentru-titularul-unui-certificat": "encrypt-certificate/#criptează-pentru-titularul-unui-certificat",
           "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
           "distribuie-certificatul-tău-de-criptare": "share-certificate/#distribuie-certificatul-tău-de-criptare",
-          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local"
+          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local",
+          "3-semnează-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-un-pdf-sau-creează-o-semnătură-xml",
+          "5-conectează-un-client-mcp-cu-acces-explicit": "mcp/#unde-rulează-mcp",
+          "7-configurează-semnarea-nesupravegheată-explicită": "unattended/#folosește-cli-în-scripturi"
         },
         "ru": {
           "1-установите-и-проверьте-доступные-возможности": "setup/#установите-и-проверьте-доступные-возможности",
           "2-найдите-считыватель-и-проверьте-сертификат": "setup/#найдите-считыватель-и-проверьте-сертификат",
-          "3-подпишите-pdf-или-создайте-xml-подпись": "signing/#подпишите-pdf-или-создайте-xml-подпись",
+          "подписание-pdf-и-создание-подписи-xml": "signing/#подписание-pdf-и-создание-подписи-xml",
           "4-проверьте-документ-и-результат": "verification/#проверьте-документ-и-результат",
-          "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#подключите-mcp-с-явным-доступом-к-файлам",
-          "7-явно-настройте-подпись-без-присутствия": "unattended/#явно-настройте-подпись-без-присутствия",
+          "где-работает-mcp": "mcp/#где-работает-mcp",
+          "использование-cli-в-скриптах": "unattended/#использование-cli-в-скриптах",
           "8-запустите-локальное-соединение-с-браузером": "service/#запустите-локальное-соединение-с-браузером",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
           "зашифруйте-для-владельца-сертификата": "encrypt-certificate/#зашифруйте-для-владельца-сертификата",
           "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
           "поделитесь-сертификатом-шифрования": "share-certificate/#поделитесь-сертификатом-шифрования",
-          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл"
+          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл",
+          "3-подпишите-pdf-или-создайте-xml-подпись": "signing/#подписание-pdf-и-создание-подписи-xml",
+          "5-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#где-работает-mcp",
+          "7-явно-настройте-подпись-без-присутствия": "unattended/#использование-cli-в-скриптах"
         }
       }
     },
@@ -3993,16 +4247,45 @@
           }
         },
         {
-          "id": "verification",
+          "id": "signing",
           "labels": {
-            "en": "Verify with MCP",
-            "ro": "Verifică prin MCP",
-            "ru": "Проверьте через MCP"
+            "en": "Sign documents",
+            "ro": "Semnează documente",
+            "ru": "Подпишите документы"
           },
           "descriptions": {
-            "en": "Verify a PDF or XML and inspect its signer and certificate.",
-            "ro": "Verifică un PDF sau XML și inspectează semnatarul și certificatul.",
-            "ru": "Проверьте PDF или XML, сведения о подписанте и сертификате."
+            "en": "Sign a PDF with an optional visible stamp or create an XML signature.",
+            "ro": "Semnează un PDF cu sau fără ștampilă vizibilă ori creează o semnătură XML.",
+            "ru": "Подпишите PDF с видимым штампом или без него либо создайте подпись XML."
+          },
+          "headings": {
+            "en": [
+              "Sign a PDF or create an XML signature"
+            ],
+            "ro": [
+              "Semnează un PDF sau creează o semnătură XML"
+            ],
+            "ru": [
+              "Подписание PDF и создание подписи XML"
+            ]
+          },
+          "panels": {
+            "en": 1,
+            "ro": 1,
+            "ru": 1
+          }
+        },
+        {
+          "id": "verification",
+          "labels": {
+            "en": "Check a signature",
+            "ro": "Verifică o semnătură",
+            "ru": "Проверьте подпись"
+          },
+          "descriptions": {
+            "en": "Check a PDF or XML signature offline and read the exit code.",
+            "ro": "Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.",
+            "ru": "Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения."
           },
           "headings": {
             "en": [
@@ -4024,24 +4307,24 @@
         {
           "id": "mcp",
           "labels": {
-            "en": "Connect an agent with MCP",
-            "ro": "Conectează un agent prin MCP",
-            "ru": "Подключите агента через MCP"
+            "en": "Use MCP in the desktop app",
+            "ro": "Folosește MCP în aplicația desktop",
+            "ru": "Используйте MCP в настольном приложении"
           },
           "descriptions": {
-            "en": "Choose trusted folders and configure your MCP host.",
-            "ro": "Alege dosarele autorizate și configurează clientul MCP.",
-            "ru": "Выберите доверенные папки и настройте клиент MCP."
+            "en": "Use the desktop app to share a folder and review requests.",
+            "ro": "Alege un dosar în aplicația desktop și verifică cererile.",
+            "ru": "Выберите папку и проверяйте запросы в настольном приложении."
           },
           "headings": {
             "en": [
-              "Connect an MCP host with explicit file access"
+              "Where MCP runs"
             ],
             "ro": [
-              "Conectează un client MCP cu acces explicit"
+              "Unde rulează MCP"
             ],
             "ru": [
-              "Подключите MCP с явным доступом к файлам"
+              "Где работает MCP"
             ]
           },
           "panels": {
@@ -4053,24 +4336,24 @@
         {
           "id": "unattended",
           "labels": {
-            "en": "Configure unattended signing",
-            "ro": "Configurează semnarea nesupravegheată",
-            "ru": "Настройте подпись без присутствия"
+            "en": "Use the CLI in scripts",
+            "ro": "Folosește CLI în scripturi",
+            "ru": "Используйте CLI в скриптах"
           },
           "descriptions": {
-            "en": "Pin the certificate, choose a secret provider and restrict output.",
-            "ro": "Fixează certificatul, alege sursa secretului și restricționează rezultatele.",
-            "ru": "Закрепите сертификат, выберите источник секрета и ограничьте вывод."
+            "en": "Check the signer, supply private input and handle errors.",
+            "ro": "Verifică semnatarul, transmite datele private și tratează erorile.",
+            "ru": "Проверьте подписанта, передайте приватные данные и обработайте ошибки."
           },
           "headings": {
             "en": [
-              "Configure explicit unattended signing"
+              "Use the CLI in scripts"
             ],
             "ro": [
-              "Configurează semnarea nesupravegheată explicită"
+              "Folosește CLI în scripturi"
             ],
             "ru": [
-              "Явно настройте подпись без присутствия"
+              "Использование CLI в скриптах"
             ]
           },
           "panels": {
@@ -4229,38 +4512,47 @@
         "en": {
           "1-install-and-discover-what-your-executable-supports": "setup/#install-and-discover-what-your-executable-supports",
           "2-find-the-reader-and-check-the-certificate": "setup/#find-the-reader-and-check-the-certificate",
+          "sign-a-pdf-or-create-an-xml-signature": "signing/#sign-a-pdf-or-create-an-xml-signature",
           "3-verify-and-interpret-the-result": "verification/#verify-and-interpret-the-result",
-          "4-connect-an-mcp-host-with-explicit-file-access": "mcp/#connect-an-mcp-host-with-explicit-file-access",
-          "5-configure-explicit-unattended-signing": "unattended/#configure-explicit-unattended-signing",
+          "where-mcp-runs": "mcp/#where-mcp-runs",
+          "use-the-cli-in-scripts": "unattended/#use-the-cli-in-scripts",
           "encrypt-a-file-with-a-password": "encrypt-password/#encrypt-a-file-with-a-password",
           "encrypt-for-a-certificate-holder": "encrypt-certificate/#encrypt-for-a-certificate-holder",
           "decrypt-a-received-file": "decrypt-file/#decrypt-a-received-file",
           "share-your-encryption-certificate": "share-certificate/#share-your-encryption-certificate",
-          "remove-a-local-file": "remove-file/#remove-a-local-file"
+          "remove-a-local-file": "remove-file/#remove-a-local-file",
+          "4-connect-an-mcp-host-with-explicit-file-access": "mcp/#where-mcp-runs",
+          "5-configure-explicit-unattended-signing": "unattended/#use-the-cli-in-scripts"
         },
         "ro": {
           "1-instalează-și-descoperă-funcțiile-disponibile": "setup/#instalează-și-descoperă-funcțiile-disponibile",
           "2-găsește-cititorul-și-verifică-certificatul": "setup/#găsește-cititorul-și-verifică-certificatul",
+          "semnează-un-pdf-sau-creează-o-semnătură-xml": "signing/#semnează-un-pdf-sau-creează-o-semnătură-xml",
           "3-verifică-și-interpretează-rezultatul": "verification/#verifică-și-interpretează-rezultatul",
-          "4-conectează-un-client-mcp-cu-acces-explicit": "mcp/#conectează-un-client-mcp-cu-acces-explicit",
-          "5-configurează-semnarea-nesupravegheată-explicită": "unattended/#configurează-semnarea-nesupravegheată-explicită",
+          "unde-rulează-mcp": "mcp/#unde-rulează-mcp",
+          "folosește-cli-în-scripturi": "unattended/#folosește-cli-în-scripturi",
           "criptează-un-fișier-cu-parolă": "encrypt-password/#criptează-un-fișier-cu-parolă",
           "criptează-pentru-titularul-unui-certificat": "encrypt-certificate/#criptează-pentru-titularul-unui-certificat",
           "decriptează-un-fișier-primit": "decrypt-file/#decriptează-un-fișier-primit",
           "distribuie-certificatul-tău-de-criptare": "share-certificate/#distribuie-certificatul-tău-de-criptare",
-          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local"
+          "elimină-un-fișier-local": "remove-file/#elimină-un-fișier-local",
+          "4-conectează-un-client-mcp-cu-acces-explicit": "mcp/#unde-rulează-mcp",
+          "5-configurează-semnarea-nesupravegheată-explicită": "unattended/#folosește-cli-în-scripturi"
         },
         "ru": {
           "1-установите-и-проверьте-доступные-возможности": "setup/#установите-и-проверьте-доступные-возможности",
           "2-найдите-считыватель-и-проверьте-сертификат": "setup/#найдите-считыватель-и-проверьте-сертификат",
+          "подписание-pdf-и-создание-подписи-xml": "signing/#подписание-pdf-и-создание-подписи-xml",
           "3-проверьте-документ-и-результат": "verification/#проверьте-документ-и-результат",
-          "4-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#подключите-mcp-с-явным-доступом-к-файлам",
-          "5-явно-настройте-подпись-без-присутствия": "unattended/#явно-настройте-подпись-без-присутствия",
+          "где-работает-mcp": "mcp/#где-работает-mcp",
+          "использование-cli-в-скриптах": "unattended/#использование-cli-в-скриптах",
           "зашифруйте-файл-паролем": "encrypt-password/#зашифруйте-файл-паролем",
           "зашифруйте-для-владельца-сертификата": "encrypt-certificate/#зашифруйте-для-владельца-сертификата",
           "расшифруйте-полученный-файл": "decrypt-file/#расшифруйте-полученный-файл",
           "поделитесь-сертификатом-шифрования": "share-certificate/#поделитесь-сертификатом-шифрования",
-          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл"
+          "удалите-локальный-файл": "remove-file/#удалите-локальный-файл",
+          "4-подключите-mcp-с-явным-доступом-к-файлам": "mcp/#где-работает-mcp",
+          "5-явно-настройте-подпись-без-присутствия": "unattended/#использование-cli-в-скриптах"
         }
       }
     }

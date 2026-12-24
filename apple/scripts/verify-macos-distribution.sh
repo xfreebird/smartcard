@@ -4,6 +4,11 @@ set -euo pipefail
 variant=${1:?Usage: verify-macos-distribution.sh store|desktop /path/eSemnBun.app}
 app=${2:?Supply an application bundle}
 case "$variant" in store|desktop) ;; *) echo 'Unknown distribution' >&2; exit 2;; esac
+legacy_mcp=$(find "$app" -iname 'esemnbun-mcp' -print)
+if [[ -n "$legacy_mcp" ]]; then
+    echo 'Stale standalone MCP executable in the signed app bundle' >&2
+    exit 1
+fi
 codesign --verify --deep --strict "$app"
 entitlements=$(mktemp -t esemnbun-entitlements)
 trap 'rm -f "$entitlements"' EXIT
