@@ -88,6 +88,9 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             "help" -> R.string.nfc_how_it_works
             else -> R.string.about_title
         })
+        if (page == "computer") androidx.compose.runtime.DisposableEffect(vm) {
+            onDispose { vm.clearComputerCardRead() }
+        }
         FocusedTaskSheet(title, onDismiss = { onPageChange("settings") }) {
             when (page) {
                 "computer" -> ComputerSigningScreen(vm)

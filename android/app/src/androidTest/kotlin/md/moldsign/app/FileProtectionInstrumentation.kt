@@ -23,12 +23,13 @@ class FileProtectionInstrumentation : Instrumentation() {
         waitForIdleSync()
         val result = Bundle()
         try {
-            require(suite == null || suite == "journeys" || suite == "protection" || suite == "browser-locale" || suite == "bridge-name" || suite == "browser-identity" || suite == "nfc-preparation" || suite == "saved-identities" || suite == "identity-portrait" || suite == "identity-scan" || suite == "browser-authentication" || suite == "edge-to-edge") { "Unknown integration suite: $suite" }
+            require(suite == null || suite == "journeys" || suite == "protection" || suite == "browser-locale" || suite == "bridge-name" || suite == "browser-identity" || suite == "nfc-preparation" || suite == "saved-identities" || suite == "identity-portrait" || suite == "identity-rotation" || suite == "identity-scan" || suite == "browser-authentication" || suite == "edge-to-edge") { "Unknown integration suite: $suite" }
             require(suite == null || phase == null) { "A journey suite cannot select a persistence phase" }
             val message = when {
                 suite == "edge-to-edge" -> EdgeToEdgeUIIntegration(this).run(edgeCase)
                 suite == "browser-authentication" -> BrowserAuthenticationUIIntegration(this).run()
                 suite == "saved-identities" -> SavedIdentityRemovalIntegration(this).run()
+                suite == "identity-rotation" -> IdentityRotationIntegration(this).run()
                 suite == "identity-scan" -> IdentityScanIntegration(targetContext).run()
                 suite == "identity-portrait" -> IdentityPortraitIntegration(targetContext).run()
                 suite == "nfc-preparation" -> NfcPreparationIntegration(this).run()

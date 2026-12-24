@@ -278,11 +278,12 @@ class MainViewModel @JvmOverloads constructor(
 
     fun cancelNfc() { container.nfc.cancel() }
 
-    private fun learned(certificate: CertificateSummary) {
-        if (!directory.save(certificate)) return
+    private fun learned(certificate: CertificateSummary): Boolean {
+        if (!directory.save(certificate)) return false
         applyDefault(certificate.sha1Hex)
         _signingMethod.value = SigningMethod.NFC
         container.browserNfc.setEnabled(true)
+        return nfcIdentity.value?.der?.contentEquals(certificate.der) == true
     }
 
     // Only an explicit read from the identity sheet reaches the document applet.
@@ -688,10 +689,24 @@ class MainViewModel @JvmOverloads constructor(
     /** `esemnbun://pair?…` from a scanned connection code. True when it was one, valid or not. */
     fun receivePairingLink(url: String): Boolean = !container.isDemo && container.phoneSigner.receive(url)
 
+    // The Settings sheet covers the main snackbar. Report the result where the scan started.
+    enum class ComputerCardRead(val label: Int) {
+        Reading(R.string.computer_card_read), Ready(R.string.computer_card_ready),
+        Lost(R.string.computer_card_lost), Timeout(R.string.computer_card_timeout),
+        Disabled(R.string.nfc_enable), Unsupported(R.string.nfc_unsupported),
+        Invalid(R.string.computer_card_failed), SaveFailed(R.string.eidui_failed_save)
+    }
+    private val _computerCardRead = MutableStateFlow<ComputerCardRead?>(null)
+    val computerCardRead = _computerCardRead.asStateFlow()
+    fun clearComputerCardRead() {
+        if (_computerCardRead.value != ComputerCardRead.Reading) _computerCardRead.value = null
+    }
+
     /** Reads the public certificate of a card held to the phone, so a computer can be told which card signs. */
     fun identifyNfcCard() {
         if (container.isDemo || working.value || container.busy.value || !container.nfc.available) return
-        if (!container.nfc.enabled) { _message.value = UiMessage.Text(R.string.nfc_enable); return }
+        if (!container.nfc.enabled) { _computerCardRead.value = ComputerCardRead.Disabled; return }
+        _computerCardRead.value = ComputerCardRead.Reading
         viewModelScope.launch {
             container.whileBusy {
                 try {
@@ -702,10 +717,21 @@ class MainViewModel @JvmOverloads constructor(
                         }
                     }
                     // Public metadata only: the card stays chosen after the app is closed, until it is forgotten.
-                    learned(certificate)
+                    _computerCardRead.value = if (learned(certificate)) ComputerCardRead.Ready else ComputerCardRead.SaveFailed
                 } catch (_: CardError.Cancelled) {
-                    // The owner closed the scan.
-                } catch (error: Exception) { show(error) }
+                    _computerCardRead.value = null
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    AppDiagnostics.shown(error)
+                    _computerCardRead.value = when (error) {
+                        is md.moldsign.app.nfc.NfcConnectionLost -> ComputerCardRead.Lost
+                        is md.moldsign.app.nfc.NfcScanTimeout -> ComputerCardRead.Timeout
+                        is md.moldsign.app.nfc.NfcUnavailable -> ComputerCardRead.Disabled
+                        is md.moldsign.app.nfc.NfcUnsupportedCard -> ComputerCardRead.Unsupported
+                        else -> ComputerCardRead.Invalid
+                    }
+                }
             }
         }
     }

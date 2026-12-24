@@ -543,6 +543,10 @@ eSemnBun</string>
   <string name="computer_card_none">No card chosen</string>
   <string name="computer_card_none_hint">The computer needs to know which card signs. No PIN is required.</string>
   <string name="computer_card_read">Read the card</string>
+  <string name="computer_card_ready">Card saved and selected for signing.</string>
+  <string name="computer_card_lost">NFC connection lost. Try again and hold the card still until the name appears.</string>
+  <string name="computer_card_timeout">No card detected. Move it closer to the NFC antenna and try again.</string>
+  <string name="computer_card_failed">Couldn’t read the signing certificate. Check that you’re using your electronic ID card and try again.</string>
   <string name="computer_section_computers">Computers</string>
   <string name="computer_connected_badge">Connected</string>
   <string name="computer_paired_on">Added on %1$s</string>

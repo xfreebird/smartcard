@@ -50,9 +50,14 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     preview?.let { sample -> DemoIdentityDialog(sample) { preview = null } }
     val window = androidx.compose.ui.platform.LocalConfiguration.current
     val sideBySide = !compact && window.screenWidthDp >= 680 && window.screenHeightDp < 500
-    val identityHome: @Composable () -> Unit = {
-        SigningIdentityHome(vm, nfc, idle = enabled && !help && !methods, onOpenCard = onOpenCard)
+    // Move the existing card and its dialog between layouts. Recreating it would
+    // discard a scan in progress or repeat the biometric prompt on rotation.
+    val identityHome = remember(vm) {
+        movableContentOf { useNfc: Boolean, idle: Boolean, openCard: () -> Unit ->
+            SigningIdentityHome(vm, useNfc, idle, openCard)
+        }
     }
+    val identityIdle = enabled && !help && !methods
     val controls: @Composable () -> Unit = {
         if (!compact) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -102,14 +107,14 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val bodyModifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
     if (sideBySide) {
         Row(bodyModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1.12f)) { identityHome() }
+            Box(Modifier.weight(1.12f)) { identityHome(nfc, identityIdle, onOpenCard) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
         }
     } else {
         Column(bodyModifier, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else if (phoneHome) 8.dp else 24.dp)) {
-            if (!compact) identityHome()
+            if (!compact) identityHome(nfc, identityIdle, onOpenCard)
             controls()
         }
     }

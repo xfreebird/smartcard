@@ -171,6 +171,38 @@ class ComputerSigningViewModelTest {
         assertArrayEquals(card.certificate, session().second.certificate)
     }
 
+    @Test fun interruptedComputerCardReadHasAnInlineErrorAndOnlySavesOnExplicitRetry() {
+        start(nfc = true, paired = false)
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        container.nfc.resumed(activity)
+        val interrupted = card.transport()
+        var exchanges = 0
+        nfcRadio.cardOnEnable = FakeTag("interrupted", FakeIsoDep {
+            if (++exchanges == 8) throw java.io.IOException("field lost")
+            interrupted.transmit(it)
+        })
+        vm.identifyNfcCard()
+        awaitMain { vm.computerCardRead.value == MainViewModel.ComputerCardRead.Lost && !container.busy.value }
+        assertEquals(8, exchanges)
+        assertNull(vm.message.value)
+        assertNull(vm.computerCard.value)
+        assertTrue(SavedCardIdentities(app).read().isEmpty())
+
+        repeat(2) {
+            val transport = card.transport()
+            nfcRadio.representOnIgnore = FakeTag("again", FakeIsoDep { transport.transmit(it) })
+            vm.identifyNfcCard()
+            awaitMain { vm.computerCardRead.value == MainViewModel.ComputerCardRead.Ready && !container.busy.value }
+            val saved = SavedCardIdentities(app)
+            assertArrayEquals(card.certificate, saved.read().single().der)
+            assertEquals(saved.defaultCardId.value, vm.computerCard.value?.certificate?.sha1Hex)
+            assertEquals(saved.defaultCardId.value, vm.browserNfc.certificate.value?.sha1Hex)
+            vm.clearComputerCardRead()
+            assertNull(vm.computerCardRead.value)
+        }
+        assertEquals(0, card.pinAttempts)
+    }
+
     @Test fun theCardReadOverNfcBecomesTheCardForComputers() {
         start(nfc = true)
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
@@ -185,6 +217,7 @@ class ComputerSigningViewModelTest {
         nfcRadio.cardOnEnable = FakeTag("eid", FakeIsoDep { transport.transmit(it) })
         vm.identifyNfcCard()
         awaitMain { vm.computerCard.value != null && !container.busy.value }
+        assertEquals(MainViewModel.ComputerCardRead.Ready, vm.computerCardRead.value)
         assertNull(vm.computerCard.value?.readerId)
         assertArrayEquals(card.certificate, vm.computerCard.value?.certificate?.der)
         // Reading who the card belongs to needs no PIN; the public identity is remembered.
@@ -201,7 +234,7 @@ class ComputerSigningViewModelTest {
         vm.consumeMessage()
         nfcRadio.enabled = false
         vm.identifyNfcCard()
-        assertEquals(UiMessage.Text(R.string.nfc_enable), vm.message.value)
+        assertEquals(MainViewModel.ComputerCardRead.Disabled, vm.computerCardRead.value)
         vm.consumeMessage()
         nfcRadio.enabled = true
         nfcRadio.cardOnEnable = null
@@ -210,6 +243,7 @@ class ComputerSigningViewModelTest {
         awaitMain { container.nfc.phase.value == NfcSigningController.Phase.Waiting }
         container.nfc.cancel()
         awaitMain { !container.busy.value && container.nfc.phase.value == null }
+        assertNull(vm.computerCardRead.value)
         assertNull(vm.message.value)
     }
 

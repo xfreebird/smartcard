@@ -12,6 +12,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
+import md.moldsign.app.nfc.FakeIsoDep
+import md.moldsign.app.nfc.FakeNfcRadio
+import md.moldsign.app.nfc.FakeTag
+import md.moldsign.app.nfc.NfcSigningController
 import md.moldsign.app.application.AppContainer
 import md.moldsign.app.phonesigner.ComputerSide
 import md.moldsign.app.phonesigner.FakeRadio
@@ -57,11 +61,12 @@ class ComputerSigningUiTest : AppUiTest() {
      * The real app without a radio. [paired]: the phone already knows the computer, as the app reads its list of
      * computers when it starts.
      */
-    private fun install(paired: Boolean = false) {
+    private fun install(paired: Boolean = false, nfc: FakeNfcRadio? = null) {
         org.robolectric.shadows.ShadowNfcAdapter.setNfcHardwareExists(false)
         FakeMediaStore.install()
         if (paired) { store.identity(); store.save(listOf(office.peer(pairedAt = 1_700_000_000_000))) }
         installContainer(AppContainer(app, signingFactory = { reader }, readerFactory = { _, _ -> FakeReaderGateway() },
+            nfcFactory = { if (nfc == null) NfcSigningController(it) else NfcSigningController(nfc, it) },
             phoneSignerStore = { store },
             phoneSignerRadio = { { availability, accepted -> FakeRadio(availability, accepted).also { it.state = bluetooth; radio = it } } }))
     }
@@ -81,6 +86,29 @@ class ComputerSigningUiTest : AppUiTest() {
         navigate("settings")
         clickTag("settings.computer")
         awaitTag("computer.screen")
+    }
+
+    @Test fun computerCardSectionShowsLostContactAndAllowsExplicitRetryWithoutPin() {
+        val nfc = FakeNfcRadio()
+        install(nfc = nfc)
+        launch(capture = false).use {
+            openPage()
+            nfc.cardOnEnable = FakeTag("lost", FakeIsoDep { throw java.io.IOException("lost") })
+            clickTag("computer.readCard")
+            awaitTag("computer.card.result")
+            assertTrue(shows(string(R.string.computer_card_lost)))
+            assertTrue(shows(string(R.string.action_retry)))
+            assertTrue(shows(string(R.string.computer_card_none)))
+
+            val transport = card.transport()
+            nfc.representOnIgnore = FakeTag("eid", FakeIsoDep { transport.transmit(it) })
+            clickTag("computer.readCard")
+            until("card saved and visible in the sheet") {
+                shows(string(R.string.computer_card_ready)) && shows("Ana Semnatar")
+            }
+            assertFalse(shows(string(R.string.computer_card_lost)))
+            assertEquals(0, card.pinAttempts)
+        }
     }
 
     /** Answers the system's permission question the screen just asked. */

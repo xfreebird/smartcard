@@ -18755,6 +18755,42 @@
     },
     {
       "platform": "android",
+      "key": "computer_card_ready",
+      "translations": {
+        "ro": "Card salvat și selectat pentru semnare.",
+        "en": "Card saved and selected for signing.",
+        "ru": "Карта сохранена и выбрана для подписания."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_lost",
+      "translations": {
+        "ro": "Conexiunea NFC s-a întrerupt. Încearcă din nou și ține cardul nemișcat până apare numele.",
+        "en": "NFC connection lost. Try again and hold the card still until the name appears.",
+        "ru": "Связь NFC прервалась. Повторите попытку и не двигайте карту, пока не появится имя."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_timeout",
+      "translations": {
+        "ro": "Cardul nu a fost detectat. Apropie-l de antena NFC și încearcă din nou.",
+        "en": "No card detected. Move it closer to the NFC antenna and try again.",
+        "ru": "Карта не обнаружена. Поднесите её ближе к антенне NFC и повторите попытку."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_card_failed",
+      "translations": {
+        "ro": "Certificatul de semnare nu a putut fi citit. Verifică dacă folosești cartea de identitate electronică și încearcă din nou.",
+        "en": "Couldn’t read the signing certificate. Check that you’re using your electronic ID card and try again.",
+        "ru": "Не удалось прочитать сертификат подписи. Убедитесь, что используете электронное удостоверение личности, и повторите попытку."
+      }
+    },
+    {
+      "platform": "android",
       "key": "computer_section_computers",
       "translations": {
         "ro": "Computere",

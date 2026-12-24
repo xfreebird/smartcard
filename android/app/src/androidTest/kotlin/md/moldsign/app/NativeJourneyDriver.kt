@@ -24,6 +24,7 @@ internal class NativeJourneyDriver(private val runner: Instrumentation) {
             val text = node.text?.toString() ?: node.contentDescription?.toString() ?: node.viewIdResourceName ?: node.className ?: return@mapNotNull null
             "$text [id=${node.viewIdResourceName}, visible=${node.isVisibleToUser}, clickable=${node.isClickable}, enabled=${node.isEnabled}, scrollable=${node.isScrollable}, actions=${node.actionList.map { it.id }}]"
         }.take(40).joinToString(" | ")
+    fun firstEditable() = currentNodes().firstOrNull { it.isVisibleToUser && it.isEditable && !it.isPassword }
     fun text(value: String) = currentNodes().firstOrNull {
         it.isVisibleToUser && (it.text?.toString()?.lines()?.contains(value) == true || it.contentDescription?.toString()?.lines()?.contains(value) == true)
     }
