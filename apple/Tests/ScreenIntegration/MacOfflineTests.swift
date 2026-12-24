@@ -54,6 +54,71 @@ final class MacOfflineTests: XCTestCase {
                        access: access, previews: previews)
     }
 
+    func testIdentityIntroductionOffersAllThreeMethodsWhileCameraSetupIsBlocked() async throws {
+        let f = try makeFixture()
+        XCTAssertFalse(f.model.hasStoredIdentityPreview(certID: f.id))
+        XCTAssertFalse(f.model.hasStoredIdentityAccess(certID: f.id))
+
+        let started = expectation(description: "Camera setup started")
+        let resume = DispatchSemaphore(value: 0)
+        let setup = Task {
+            await IdentityCameraSetup.perform {
+                started.fulfill()
+                return !Thread.isMainThread && resume.wait(timeout: .now() + 5) == .success
+            }
+        }
+        await fulfillment(of: [started], timeout: 2)
+
+        // Ask SwiftUI to build the in-process accessibility tree even without a
+        // screen reader. Never press Camera or Choose, which could open system UI.
+        let sheet = IdentityDocumentSheet(card: f.slot).environment(\.accessibilityEnabled, true)
+        MacScreenFixture.render(sheet, model: f.model, width: 582) { host in
+            var actions = Set<String>()
+            for child in host.accessibilityChildren() ?? [] {
+                // SwiftUI supplies virtual elements as well as AppKit controls.
+                let element = child as AnyObject
+                guard let id = element.accessibilityIdentifier?(), id.hasPrefix("identity."),
+                      let role = element.accessibilityRole?(), role == .button || role == .link,
+                      element.isAccessibilityEnabled?() == true else { continue }
+                actions.insert(id)
+            }
+            XCTAssertEqual(actions, ["identity.camera", "identity.choose", "identity.method"])
+        }
+        XCTAssertNil(f.model.pinRequest)
+        XCTAssertNil(f.model.identityDocument(for: f.slot))
+        resume.signal()
+        let finished = await setup.value
+        XCTAssertEqual(finished, true, "The sheet must render before camera setup finishes")
+    }
+
+    func testCameraSetupTimesOutAndIgnoresLateResults() async {
+        let resume = DispatchSemaphore(value: 0)
+        let timedOut = await IdentityCameraSetup.perform(timeout: .milliseconds(100)) {
+            _ = resume.wait(timeout: .now() + 3)
+            return "late"
+        }
+        XCTAssertNil(timedOut)
+        resume.signal()
+        let retry = await IdentityCameraSetup.perform { "new" }
+        XCTAssertEqual(retry, "new")
+    }
+
+    func testClosingSheetCancelsCameraSetupWithoutWaitingForService() async {
+        let started = expectation(description: "Camera setup started")
+        let resume = DispatchSemaphore(value: 0)
+        let setup = Task {
+            await IdentityCameraSetup.perform {
+                started.fulfill()
+                return resume.wait(timeout: .now() + 5) == .success
+            }
+        }
+        await fulfillment(of: [started], timeout: 2)
+        setup.cancel()
+        let result = await setup.value
+        XCTAssertNil(result)
+        resume.signal()
+    }
+
     private final class ProbeToken: CardTransport {
         let readerName = "Synthetic reader with private serial ABCDEF0123"
         let atr: Data?

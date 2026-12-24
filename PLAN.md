@@ -2664,3 +2664,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Close screenshot files on success and validation failure. A late file warning from the rejected Android tablet screenshot had contaminated the Microsoft Store credential test’s error output in CI. Keep the credential check intact. All 240 automation tests passed with resource warnings enabled and no unclosed file warnings.
 - Give the Android release demo stub a distinct filename so JaCoCo cannot assign debug lines to it by package and filename. Release Kotlin compilation and all 143 CI tooling tests passed, including a new check for matching debug and release filenames.
+
+### 2026-12-24 — Mac card details camera hang (PR #33)
+
+- The 107-second hang report showed the SwiftUI method picker waiting for the default camera via AVFoundation in all 31 samples, before a card read. Only discover cameras after the user chooses Use camera. Run discovery and input setup on a serial background queue, expose plain names and IDs to SwiftUI and abandon stalled requests after ten seconds. Ignore late replies on dismissal or camera change.
+- All 29 Mac screen integration tests passed. The offline fixture holds a camera request open while checking that Use camera, photo import and manual entry are enabled. Additional tests cover timeout, a subsequent request and cancellation. The fixtures do not access a physical camera or card.

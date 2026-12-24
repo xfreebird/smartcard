@@ -3,6 +3,33 @@ import AVFoundation
 import CoreImage
 import Combine
 
+/// Camera discovery and session creation can wait indefinitely on the system
+/// camera service. Closing the sheet or timing out must not wait for that IPC.
+enum IdentityCameraSetup {
+    private static let queue = DispatchQueue(label: "md.esemnbun.camera-setup", qos: .userInitiated)
+
+    static func perform<T: Sendable>(timeout: Duration = .seconds(10),
+                                     _ work: @escaping @Sendable () -> T) async -> T? {
+        guard !Task.isCancelled else { return nil }
+        let (results, reply) = AsyncStream<T>.makeStream()
+        let request = DispatchWorkItem {
+            reply.yield(work())
+            reply.finish()
+        }
+        queue.async(execute: request)
+        let timer = Task {
+            do { try await Task.sleep(for: timeout) } catch { return }
+            reply.finish()
+        }
+        defer {
+            request.cancel()
+            timer.cancel()
+        }
+        var iterator = results.makeAsyncIterator()
+        return await iterator.next()
+    }
+}
+
 /// Camera defaults can mirror a front-facing preview independently of its video output.
 /// Keep the printed text readable in both the preview and the image used for OCR.
 private func keepTextReadable(_ connection: AVCaptureConnection?) {
@@ -16,6 +43,7 @@ private func keepTextReadable(_ connection: AVCaptureConnection?) {
 private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "md.esemnbun.card-camera", qos: .userInitiated)
+    private let input: AVCaptureDeviceInput?
     private let output = AVCaptureVideoDataOutput()
     // All mutable state belongs to queue, including delegate delivery.
     private lazy var context = CIContext(options: [.cacheIntermediates: false])
@@ -26,11 +54,18 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var nextScan = DispatchTime.now()
     private var stopped = false
 
-    func start(device: AVCaptureDevice, expectedHolderID: String?,
+    init(deviceID: String) {
+        // Finish potentially slow input setup before the view decides whether
+        // it is still visible and should start capturing.
+        input = AVCaptureDevice(uniqueID: deviceID).flatMap { try? AVCaptureDeviceInput(device: $0) }
+        super.init()
+    }
+
+    func start(expectedHolderID: String?,
                ready: @escaping @MainActor (Bool) -> Void,
                recognized: @escaping @MainActor (IdentityDocumentScan.Fields) -> Void) {
         queue.async { [self] in
-            guard !stopped, let input = try? AVCaptureDeviceInput(device: device),
+            guard !stopped, let input,
                   session.canAddInput(input) else { return DispatchQueue.main.async { ready(false) } }
             session.addInput(input)
             if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
@@ -137,17 +172,26 @@ private struct CameraPreview: NSViewRepresentable {
 }
 
 struct IdentityCamera: View {
+    /// Read device properties during discovery, never during SwiftUI layout.
+    private struct Camera: Identifiable, Sendable {
+        let id: String
+        let name: String
+
+        init(_ device: AVCaptureDevice) {
+            id = device.uniqueID
+            name = device.localizedName
+        }
+    }
+
     let expectedHolderID: String?
     let recognized: (IdentityDocumentScan.Fields) -> Void
     let capture: (CGImage) -> Void
     let failed: (L10n.Key) -> Void
-    @State private var devices: [AVCaptureDevice] = []
+    @State private var devices: [Camera] = []
     @State private var selection = ""
     @State private var stream: CameraStream?
     @State private var ready = false
     @State private var taking = false
-
-    static var available: Bool { AVCaptureDevice.default(for: .video) != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -175,8 +219,8 @@ struct IdentityCamera: View {
             HStack {
                 if devices.count > 1 {
                     Picker(L10n.text(.identity_camera_select), selection: $selection) {
-                        ForEach(devices, id: \.uniqueID) { device in
-                            Text(verbatim: device.localizedName).tag(device.uniqueID)
+                        ForEach(devices) { camera in
+                            Text(verbatim: camera.name).tag(camera.id)
                         }
                     }.frame(maxWidth: 320).disabled(taking)
                 }
@@ -196,6 +240,15 @@ struct IdentityCamera: View {
             }
         }
         .task {
+            let cameras = await IdentityCameraSetup.perform {
+                AVCaptureDevice.DiscoverySession(
+                    deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+                    mediaType: .video, position: .unspecified).devices.map(Camera.init)
+            }
+            guard !Task.isCancelled else { return }
+            guard let cameras, let device = cameras.first, NSApp.isActive else {
+                return failed(.identity_camera_failed)
+            }
             let allowed = await AVCaptureDevice.requestAccess(for: .video)
             guard !Task.isCancelled else { return }
             guard allowed else { return failed(.identity_camera_denied) }
@@ -205,20 +258,19 @@ struct IdentityCamera: View {
             }
             guard !Task.isCancelled else { return }
             guard NSApp.isActive else { return failed(.identity_camera_failed) }
-            devices = AVCaptureDevice.DiscoverySession(
-                deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video,
-                position: .unspecified).devices
-            guard let device = devices.first else { return failed(.identity_camera_failed) }
-            selection = device.uniqueID
+            devices = cameras
+            selection = device.id
         }
-        .onChange(of: selection) { _, id in
+        .task(id: selection) { [id = selection] in
+            guard !id.isEmpty else { return }
             stop()
-            guard NSApp.isActive, let device = devices.first(where: { $0.uniqueID == id }) else {
+            let session = await IdentityCameraSetup.perform { CameraStream(deviceID: id) }
+            guard !Task.isCancelled, selection == id else { return }
+            guard NSApp.isActive, let next = session, devices.contains(where: { $0.id == id }) else {
                 return failed(.identity_camera_failed)
             }
-            let next = CameraStream()
             stream = next
-            next.start(device: device, expectedHolderID: expectedHolderID) { [weak next] success in
+            next.start(expectedHolderID: expectedHolderID) { [weak next] success in
                 guard let next, next === stream else { return }
                 if success { ready = true } else { stop(); failed(.identity_camera_failed) }
             } recognized: { [weak next] fields in
@@ -227,10 +279,10 @@ struct IdentityCamera: View {
                 recognized(fields)
             }
         }
-        .task(id: selection.isEmpty ? nil : (ready && !taking ? nil : selection)) {
-            guard !selection.isEmpty, !ready || taking else { return }
+        .task(id: ready && !taking ? nil : stream.map(ObjectIdentifier.init)) {
+            guard let expected = stream, !ready || taking else { return }
             do { try await Task.sleep(for: .seconds(10)) } catch { return }
-            if stream != nil && (!ready || taking) { stop(); failed(.identity_camera_failed) }
+            if !Task.isCancelled, stream === expected, !ready || taking { stop(); failed(.identity_camera_failed) }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification).receive(on: DispatchQueue.main)) { event in
             if stream != nil, let device = event.object as? AVCaptureDevice, device.uniqueID == selection {

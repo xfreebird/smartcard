@@ -226,16 +226,15 @@ struct IdentityDocumentSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.text(.identity_back)).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
-                        if IdentityCamera.available {
-                            Button {
-                                message = nil
-                                camera = true
-                            } label: {
-                                Label(L10n.text(.identity_camera), systemImage: "camera")
-                            }
-                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                            .accessibilityIdentifier("identity.camera")
+                        // Camera discovery can block on a system service. Only start it on request.
+                        Button {
+                            message = nil
+                            camera = true
+                        } label: {
+                            Label(L10n.text(.identity_camera), systemImage: "camera")
                         }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("identity.camera")
                         Button(L10n.text(.identity_choose)) { choosing = true }
                             .accessibilityIdentifier("identity.choose")
                     }.controlSize(.large)

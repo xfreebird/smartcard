@@ -30,7 +30,8 @@ enum MacScreenFixture {
     }
 
     @discardableResult
-    static func render(_ screen: some View, model: AppModel, width: CGFloat, height: CGFloat? = nil) -> NSSize {
+    static func render(_ screen: some View, model: AppModel, width: CGFloat, height: CGFloat? = nil,
+                       inspect: (NSView) -> Void = { _ in }) -> NSSize {
         let host = NSHostingView(rootView: screen.environment(model).appPreferences()
             .frame(width: width, height: height))
         let size = host.fittingSize
@@ -41,6 +42,7 @@ enum MacScreenFixture {
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()
+        inspect(host)
         window.contentView = nil
         window.close()
         return size
