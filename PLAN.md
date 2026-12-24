@@ -2635,3 +2635,4 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Reproduce the hidden-window PIN hang with Ubuntu 24.04 and libadwaita 1.5. A closing prompt now denies an unanswered request, including when Trust was checked. The 321 GNOME cases passed across local runs and targeted reruns. The 90 affected Fedora checks also passed.
 - Validate 30 localized guide overviews, 351 task pages and 861 illustrated panels. The three-language production website passed 80 tests, search checks and download checks. The documentation and publishing tooling passed 171 tests.
 - Skip automatic CLI feed regeneration when the Release workflow holds GitHub downloads for local signing. Exercise held, published and manual paths in the workflow tests.
+- Keep the Linux desktop update feed on the latest app installer when only newer CLI packages are available.

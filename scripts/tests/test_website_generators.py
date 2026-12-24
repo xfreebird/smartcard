@@ -224,6 +224,8 @@ class UpdateManifestTests(TempCase):
     def test_each_platform_uses_its_newest_installer(self):
         data = self.tmp / 'release.json'
         data.write_text(json.dumps({'assets': [{'name': 'eSemnBun-1.10.0.msi'}, {'name': 'eSemnBun-1.9.3.msi'},
+                                               {'name': 'esemnbun-cli_1.3.0-1_amd64.deb'},
+                                               {'name': 'esemnbun-cli-1.3.0-1.x86_64.rpm'},
                                                {'name': 'esemnbun_1.2.0_amd64.deb'}, {'name': 'notes-1.11.0.txt'}]}))
         run('website/scripts/generate-update-manifests.py', '--version', '2.0.0', '--release-data', data, '--out', self.tmp / 'u')
         self.assertEqual(json.loads((self.tmp / 'u/windows.json').read_text())['version'], '1.10.0')
