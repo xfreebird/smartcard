@@ -2637,3 +2637,4 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Skip automatic CLI feed regeneration when the Release workflow holds GitHub downloads for local signing. Exercise held, published and manual paths in the workflow tests.
 - Keep the Linux desktop update feed on the latest app installer when only newer CLI packages are available.
 - Include OpenJPEG in the GNOME DEB and RPM builds and check the staged decoder. All four Fedora portrait tests passed, including a synthetic JPEG 2000 image and truncated input.
+- Run the Apple package suites with one build worker (295 passed). Account for the iOS 26 Files Recents root and dismiss the native share sheet outside the status bar. Keep the picker, share and dismissal assertions.

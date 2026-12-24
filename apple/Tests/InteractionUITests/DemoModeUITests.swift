@@ -37,12 +37,14 @@ final class DemoModeUITests: XCTestCase {
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.exists)
         share.tap()
-        let nativeShare = app.otherElements["ActivityListView"]
-        let shareVisible = nativeShare.waitForPresence(timeout: 8) || app.buttons["Copy"].exists || app.buttons["Save to Files"].exists
-        XCTAssertTrue(shareVisible, "The native share sheet must actually appear before capturing it")
+        let nativeShare = app.otherElements["ActivityListView"].firstMatch
+        let shareList = nativeShare.waitForPresence(timeout: 8)
+        let shareMarker = shareList ? nativeShare : app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Copy", "Save to Files"])).firstMatch
+        XCTAssertTrue(shareMarker.exists, "The native share sheet must actually appear before capturing it")
         attach(app, "04-share-sample")
         // Relaunching under the remote share sheet stalled XCTest's termination of the app on CI.
-        dismissShareSheet(nativeShare, in: app)
+        dismissShareSheet(shareMarker, in: app)
         navigate("Verify", in: app)
         app.buttons["verify.sample"].tapWhenReady()
         XCTAssertTrue(app.staticTexts["Demo verification — simulated result"].waitForPresence(timeout: 8))
@@ -84,28 +86,32 @@ final class DemoModeUITests: XCTestCase {
         attach(app, "07-live-documents")
     }
 
-    /// Wide phone and tablet layouts present the share sheet in a popover; compact phones present a sheet.
-    private func dismissShareSheet(_ sheet: XCUIElement, in app: XCUIApplication) {
-        let outside = app.otherElements["PopoverDismissRegion"]
-        let close = app.buttons["Close"].firstMatch
-        if outside.waitForPresence(timeout: 3) {
-            // Tap the system's dismissal region where the popover does not cover it.
-            let region = outside.frame
-            let offsets = [CGVector(dx: 0.5, dy: 0.97), CGVector(dx: 0.5, dy: 0.03),
-                           CGVector(dx: 0.03, dy: 0.5), CGVector(dx: 0.97, dy: 0.5)]
-            let uncovered = offsets.first { offset in
-                !sheet.frame.contains(CGPoint(x: region.minX + region.width * offset.dx,
-                                              y: region.minY + region.height * offset.dy))
-            } ?? offsets[0]
-            outside.coordinate(withNormalizedOffset: uncovered).tap()
-        } else if close.exists {
+    private func dismissShareSheet(_ marker: XCUIElement, in app: XCUIApplication) {
+        // A compact share sheet can expose both Close and PopoverDismissRegion.
+        // Its thin uncovered strip may be entirely inside the system status bar.
+        let closeButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Close"))
+        if let close = closeButtons.allElementsBoundByIndex.first(where: { $0.isHittable }) {
             close.tapWhenReady()
         } else {
-            sheet.swipeDown()
+            let sheet = app.otherElements["ActivityListView"].firstMatch
+            let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+            if sheet.exists, outside.exists {
+                let region = outside.frame
+                let panel = sheet.frame.insetBy(dx: -12, dy: -12)
+                let safe = app.frame.insetBy(dx: 24, dy: 76)
+                let offsets = [CGVector(dx: 0.10, dy: 0.5), CGVector(dx: 0.90, dy: 0.5),
+                               CGVector(dx: 0.5, dy: 0.16), CGVector(dx: 0.5, dy: 0.84)]
+                if let point = offsets.first(where: { offset in
+                    let target = CGPoint(x: region.minX + region.width * offset.dx,
+                                         y: region.minY + region.height * offset.dy)
+                    return safe.contains(target) && !panel.contains(target)
+                }) {
+                    outside.coordinate(withNormalizedOffset: point).tap()
+                }
+            }
+            if !marker.waitForNonExistence(timeout: 2), sheet.exists { sheet.swipeDown() }
         }
-        let closed = NSPredicate { _, _ in !sheet.exists }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: closed, object: nil)], timeout: 10),
-                       .completed, "The share sheet must close before the app relaunches")
+        XCTAssertTrue(marker.waitForNonExistence(timeout: 10), "The native share sheet must close before navigating")
     }
 
     /// Simulated results and the offline browser must disappear on returning to live mode.

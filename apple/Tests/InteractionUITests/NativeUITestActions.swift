@@ -36,7 +36,14 @@ extension XCUIApplication {
         #endif
     }
 
-    var filePicker: XCUIElement { otherElements["Browse View (Picker)"].firstMatch }
+    // iOS 26 presents Files at Recents with a location-specific root. The root
+    // changes as the user navigates. iOS 27 exposes a stable named container.
+    var filePicker: XCUIElement {
+        otherElements.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@ OR identifier BEGINSWITH %@",
+            "Browse View (Picker)", "Browse View (Picker)", "DOC.browsingRoot"
+        )).firstMatch
+    }
     private var toolbarOverflow: XCUIElement {
         buttons.matching(NSPredicate(format: "identifier IN %@",
             ["TopOverflowBarButtonItem", "OverflowBarButtonItem"])).firstMatch

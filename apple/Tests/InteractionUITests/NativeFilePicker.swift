@@ -135,7 +135,9 @@ struct NativeFilePicker {
         if picker.exists { return try picker.snapshot() }
         let root = try app.snapshot()
         // Retain a fallback for OS versions whose named-root query is unavailable.
-        if descendants(of: root).contains(where: { $0.identifier == "Browse View (Picker)" }) { return root }
+        if descendants(of: root).contains(where: {
+            $0.identifier == "Browse View (Picker)" || $0.identifier.hasPrefix("DOC.browsingRoot")
+        }) { return root }
         return nil
     }
 
