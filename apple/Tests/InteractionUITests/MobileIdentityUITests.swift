@@ -344,7 +344,7 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
     }
 
-    func testIdentityPhotoExportCanBeCancelled() {
+    func testIdentityPhotoExportCanBeCancelled() throws {
         let app = launch("home")
         openSavedIdentity(in: app)
         let export = app.buttons["identity.export"]
@@ -356,7 +356,7 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save to Photos"].isHittable)
         capture(app, "identity-export-destinations")
         files.tapWhenReady()
-        cancelPhotoExport(in: app)
+        try cancelPhotoExport(in: app)
 
         wait { export.exists && export.isEnabled && export.isHittable }
         XCTAssertEqual(export.label, "Export photo…")
@@ -446,13 +446,17 @@ final class MobileIdentityUITests: XCTestCase {
         wait { button.label == "Copy \(title)" }
     }
 
-    private func cancelPhotoExport(in app: XCUIApplication) {
+    private func cancelPhotoExport(in app: XCUIApplication) throws {
         // On some iOS versions the export toolbar sits outside the remote Browse subtree.
         let save = app.buttons["Save"].firstMatch
         XCTAssertTrue(save.waitForPresence(timeout: 30), "Files must present the photo export panel")
         capture(app, "identity-export-panel")
+        // The iPad sidebar's Cancel is in remote Files, while the presenting
+        // card's Close stays in the app tree behind it.
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
-        if cancel.exists && cancel.isHittable {
+        if app.filePicker.buttons["Cancel"].firstMatch.exists {
+            try NativeFilePicker(app: app).cancel()
+        } else if cancel.exists && cancel.isHittable {
             cancel.tapWhenReady()
         } else {
             // Inside a folder Files can show only Back and Save. Dismiss using the sheet grabber.
@@ -492,6 +496,14 @@ final class MobileIdentityUITests: XCTestCase {
         enter("15031990", in: "identity_birth", app: app)
         XCTAssertFalse(read.isEnabled)
         enter("15032035", in: "identity_expiry", app: app)
+        // iPad can present the numeric keypad in a popover over the form.
+        // The keypad can cover any field. Tap the neutral sheet title first.
+        let keypad = app.popovers.keys["1"].firstMatch
+        if keypad.exists {
+            app.navigationBars.containing(.button, identifier: "settings.sheet.done").firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            wait { !keypad.exists }
+        }
         // Dismiss only the keyboard's Done, never the sheet's confirmation action.
         let done = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
                                                     ["Done", "Gata"], "settings.sheet.done")).firstMatch

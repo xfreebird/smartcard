@@ -116,11 +116,6 @@ struct IdentitySession: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                #if DEBUG && targetEnvironment(simulator)
-                if model.identitySample != nil {
-                    Text(L10n.text(.demo_mode_title)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                }
-                #endif
                 if let copy {
                     details(copy).accessibilityElement(children: .contain).accessibilityIdentifier("identity.result")
                 } else if page == .list {
