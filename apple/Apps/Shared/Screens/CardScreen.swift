@@ -107,13 +107,14 @@ struct CardScreen: View {
         .sheet(item: $savingPINFor) { card in
             SaveSigningPINSheet(card: card)
         }
-        #else
-        .navigationTitle(L10n.text(detailsOnly ? .card_details_title : .settings_card_reader))
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
         .sheet(item: $changingPINFor) { card in
             ChangePINView(card: card).environment(model).appPreferences()
         }
+        #else
+        .navigationTitle(L10n.text(detailsOnly ? .card_details_title : .settings_card_reader))
+        .navigationBarTitleDisplayMode(.inline)
+        .pinChangeDestination($changingPINFor)
+        #endif
         .toolbar {
             if showsReaderCard {
                 ToolbarItem(placement: .primaryAction) {

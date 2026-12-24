@@ -165,6 +165,7 @@ struct RegisteredMobileCardView: View {
     @State private var viewer: CardViewer?
     @State private var demoSample: MobileDemoCard?
     @State private var pinRequest: MobilePINRequest?
+    @State private var changingPINFor: CardSlot?
     @State private var defaultFailed = false
 
     var body: some View {
@@ -234,6 +235,14 @@ struct RegisteredMobileCardView: View {
                             Text(L10n.text(card.hasPIN ? .card_pin_saved : .card_pin_not_saved))
                         } label: { rowTitle(.ui_pin, icon: "key") }
                     }
+                    if let slot = model.pinChangeCard, let live = slot.certificate,
+                       live.sha1Hex == id, model.demoMode || live.der == card.certificateDER {
+                        Button { changingPINFor = slot } label: {
+                            Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+                        }
+                        .disabled(!model.canChangeCardPIN(for: slot))
+                        .accessibilityIdentifier("savedCard.changePIN.\(id)")
+                    }
                     if card.hasPIN {
                         Button(role: .destructive) { removal = .pin(id) } label: {
                             MobileCardRemovalLabel(title: .card_pin_remove)
@@ -273,6 +282,7 @@ struct RegisteredMobileCardView: View {
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
         .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
         .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
+        .pinChangeDestination($changingPINFor)
     }
 
     private func rowTitle(_ title: L10n.Key, icon: String, suffix: String? = nil) -> some View {

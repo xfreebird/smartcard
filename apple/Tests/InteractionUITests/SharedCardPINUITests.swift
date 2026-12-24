@@ -80,6 +80,7 @@ final class SharedCardPINUITests: XCTestCase {
         firstCard.tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete.\(first)"].waitForPresence(timeout: 5))
         capture(app, "saved-card-detail")
+        XCTAssertFalse(app.buttons["savedCard.changePIN.\(first)"].exists)
         app.buttons["savedPIN.delete.\(first)"].tapWhenReady()
         app.alerts.firstMatch.buttons["Delete saved PIN"].tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete.\(first)"].waitForNonExistence(timeout: 5))

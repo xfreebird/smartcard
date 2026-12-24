@@ -1,6 +1,21 @@
 import SwiftUI
 import MoldSignKit
 
+#if os(iOS)
+extension View {
+    /// Keep the captured insertion and the destination alive even when the reader
+    /// becomes busy and the button that opened the form disappears.
+    func pinChangeDestination(_ target: Binding<CardSlot?>) -> some View {
+        navigationDestination(isPresented: Binding(
+            get: { target.wrappedValue != nil },
+            set: { if !$0 { target.wrappedValue = nil } }
+        )) {
+            if let card = target.wrappedValue { ChangePINView(card: card) }
+        }
+    }
+}
+#endif
+
 /// Change the PIN of the card in the reader: the current PIN, the new one twice, then the card's own steps.
 /// The PINs live only in this view while it is open.
 struct ChangePINView: View {
@@ -30,20 +45,21 @@ struct ChangePINView: View {
 
     var body: some View {
         #if os(iOS)
-        NavigationStack {
-            content
-                .navigationTitle(L10n.text(.pin_change_title))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if outcome?.isFinal == true {
-                        ToolbarItem(placement: .confirmationAction) { doneButton }
-                    } else {
-                        ToolbarItem(placement: .cancellationAction) { cancelButton }
-                        ToolbarItem(placement: .confirmationAction) { submitButton }
-                    }
+        content
+            .navigationTitle(L10n.text(.pin_change_title))
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden()
+            .toolbar(.visible, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+            .toolbar {
+                if outcome?.isFinal == true {
+                    ToolbarItem(placement: .confirmationAction) { doneButton }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) { cancelButton }
+                    ToolbarItem(placement: .confirmationAction) { submitButton }
                 }
-        }
-        .interactiveDismissDisabled(running)
+            }
+            .interactiveDismissDisabled(running)
         #else
         VStack(spacing: 0) {
             Text(L10n.text(.pin_change_title)).font(.headline).padding(.top, Theme.Space.l)

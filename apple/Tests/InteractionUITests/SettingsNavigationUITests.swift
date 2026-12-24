@@ -28,6 +28,8 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 20))
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
         XCTAssertTrue(app.buttons["signing.nfc.help"].isHittable)
+        let readerChange = app.buttons["reader.changePIN"]
+        XCTAssertFalse(readerChange.exists)
         capture(app, "sign-portrait-illustration")
         let methodY = app.buttons["signing.method"].frame.minY
         let documentActionY = app.buttons["sign.pickFiles"].frame.minY
@@ -42,6 +44,7 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
         XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+        openAndCancelPINChange(from: readerChange, in: app)
         selectTab("Settings", in: app)
         let method = app.buttons["settings.signingMethod"]
         assertSelection("Card reader", in: method)
@@ -62,6 +65,10 @@ final class SettingsNavigationUITests: XCTestCase {
         let cardID = "14" + String(repeating: "0", count: 37) + "1"
         app.buttons["savedCard.identity." + cardID].tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete." + cardID].waitForPresence(timeout: 5))
+        let savedChange = app.buttons["savedCard.changePIN." + cardID]
+        reveal(savedChange, in: app)
+        capture(app, "settings-saved-card-change-pin")
+        openAndCancelPINChange(from: savedChange, in: app)
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         XCTAssertTrue(method.waitForPresence(timeout: 5))
@@ -199,6 +206,15 @@ final class SettingsNavigationUITests: XCTestCase {
 
     private func selectTab(_ title: String, in app: XCUIApplication) {
         app.selectMainTab(title)
+    }
+
+    private func openAndCancelPINChange(from button: XCUIElement, in app: XCUIApplication) {
+        button.tapWhenReady()
+        let current = app.secureTextFields["pinChange.current"]
+        XCTAssertTrue(current.waitForPresence(timeout: 5))
+        app.buttons["pinChange.cancel"].tapWhenReady()
+        XCTAssertTrue(current.waitForNonExistence(timeout: 5))
+        _ = button.waitUntilReady()
     }
 
     private func assertSelection(_ text: String, in control: XCUIElement) {
