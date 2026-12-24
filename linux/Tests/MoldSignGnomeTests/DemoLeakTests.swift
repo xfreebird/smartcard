@@ -11,7 +11,7 @@ final class DemoLeakTests: GnomeTestCase {
     private static let demoOnly: [L10n.Key] = [
         .ui_demo_data_no_real_card_pin_or_signatures, .ui_demo_data_cryptographic_verification_was_not_performed,
         .ui_demo_result_document_is_unsigned, .ui_demo_request_cancelled, .ui_demo_mode_signing_is_disabled,
-        .ui_demo_data_could_not_be_prepared,
+        .ui_demo_data_could_not_be_prepared, .demo_card_source,
     ]
 
     private func demoPhrases() -> [String] {

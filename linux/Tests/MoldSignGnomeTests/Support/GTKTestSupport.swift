@@ -58,23 +58,25 @@ enum GTKTest {
 
     // MARK: - Main loop
 
+    // Modal windows can keep a source ready indefinitely. Return to the predicate
+    // and the monotonic deadline after each GLib dispatch, even under constant load.
+    private static func dispatch() {
+        if g_main_context_iteration(nil, 0) == 0 { usleep(2_000) }
+    }
+
     /// Runs pending main-loop work (idle callbacks, timers, frames) for about `seconds`.
     static func pump(_ seconds: Double = 0.05) {
-        let deadline = Date().addingTimeInterval(seconds)
-        repeat {
-            while g_main_context_iteration(nil, 0) != 0 {}
-            usleep(2_000)
-        } while Date() < deadline
+        let deadline = g_get_monotonic_time() + gint64(seconds * 1_000_000)
+        repeat { dispatch() } while g_get_monotonic_time() < deadline
     }
 
     /// Iterates the main loop until `condition` holds (true) or the timeout expires (false).
     @discardableResult
     static func pump(until condition: () -> Bool, timeout: Double = 5) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = g_get_monotonic_time() + gint64(timeout * 1_000_000)
         while !condition() {
-            guard Date() < deadline else { return false }
-            while g_main_context_iteration(nil, 0) != 0 {}
-            usleep(2_000)
+            guard g_get_monotonic_time() < deadline else { return false }
+            dispatch()
         }
         return true
     }
@@ -189,10 +191,19 @@ enum GTKTest {
     }
 
     /// Closes every dialog and extra toplevel the test opened over `window`.
-    static func dismissDialogs(_ window: UnsafeMutablePointer<GtkWindow>) {
+    static func dismissDialogs(_ window: UnsafeMutablePointer<GtkWindow>,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = g_get_monotonic_time() + 5_000_000
         while let dialog = visibleDialog(window) {
+            guard g_get_monotonic_time() < deadline else {
+                return XCTFail("Timed out after 5 s dismissing \(typeName(dialog)) on \(typeName(window))",
+                               file: file, line: line)
+            }
             adw_dialog_force_close(dialog)
             pump()
+            // libadwaita 1.5 may ignore a close during the opening animation.
+            // Let that animation complete before attempting to close the same sheet again.
+            pump(until: { visibleDialog(window) != dialog }, timeout: 0.5)
         }
     }
 
@@ -235,9 +246,12 @@ enum GTKTest {
     /// Delivers an AdwAlertDialog response as if its button was pressed.
     static func respond(_ dialog: UnsafeMutablePointer<AdwDialog>?, _ response: String) {
         guard let dialog else { return XCTFail("No dialog to respond to") }
+        // A response handler can close its own window synchronously.
+        _ = g_object_ref(dialog.raw)
+        defer { g_object_unref(dialog.raw) }
         adw_alert_dialog_set_response_enabled(dialog.cast(), response, 1)
         emit(dialog, "response::\(response)", [string(response)])
-        adw_dialog_force_close(dialog)
+        if gtk_widget_get_root(dialog.widget) != nil { adw_dialog_force_close(dialog) }
         pump()
     }
 

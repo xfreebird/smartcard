@@ -472,7 +472,7 @@ final class IdentitySheet {
             append(body, picture)
         } else { append(body, centered(L10n.text(.identity_photo_unavailable))) }
         if !controller.isDemo || !DemoMode.screenshotCapture {
-            let source: L10n.Key = controller.isDemo ? .ui_demo_data_no_real_card_pin_or_signatures :
+            let source: L10n.Key = controller.isDemo ? .demo_card_source :
                 (saved ? .identity_preview_source : phone ? .phone_preview_source : .identity_chip)
             append(body, centered(L10n.text(source)))
         }

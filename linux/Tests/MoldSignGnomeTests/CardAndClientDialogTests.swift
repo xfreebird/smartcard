@@ -145,6 +145,7 @@ final class CardAndClientDialogTests: GnomeTestCase {
         GTKTest.click(try XCTUnwrap(GTKTest.button(sheet, labelled: second.certificate.holder)))
         let copyNumber = localized(.identity_copy_value, L10n.text(.identity_number))
         XCTAssertTrue(GTKTest.contains(sheet, text: second.document.documentNumber))
+        XCTAssertTrue(GTKTest.contains(sheet, text: L10n.text(.demo_card_source)))
         XCTAssertTrue(GTKTest.buttons(sheet, tooltip: copyNumber).isEmpty)
         XCTAssertTrue(GTKTest.buttons(sheet, labelled: L10n.text(.identity_export)).isEmpty)
         try click(.linux_cards_save, on: sheet)

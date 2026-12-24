@@ -18,12 +18,22 @@ private func addResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, _ id: String
 }
 
 /// Calls `handler` with the response id once (button, Escape → close response).
-private func onResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, _ handler: @escaping (String) -> Void) {
+private func onResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, ifUnanswered: (() -> Void)? = nil,
+                        _ handler: @escaping (String) -> Void) {
     var done = false
     onSignal(dialog, "response") { response in
         guard !done else { return }
         done = true
         handler(response.map { String(cString: $0.assumingMemoryBound(to: CChar.self)) } ?? "")
+    }
+    if let ifUnanswered {
+        // On libadwaita 1.5, closing the standalone host window can destroy
+        // the prompt without a response. Deny without touching its disposed fields.
+        onSignal(dialog, "destroy") {
+            guard !done else { return }
+            done = true
+            ifUnanswered()
+        }
     }
 }
 
@@ -31,8 +41,10 @@ private func onResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, _ handler: @e
 /// leave the main window behind the browser, along with any sheet embedded in it.
 /// Give a background request its own modal window so the compositor can focus it.
 private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, parent: Widget, fromBrowser: Bool) {
+    // GTK can keep the last window active after it is hidden. A sheet embedded
+    // there would never be visible, receive focus or finish its opening animation.
     guard fromBrowser, let root = gtk_widget_get_root(parent),
-          gtk_window_is_active(root.cast()) == 0 else {
+          gtk_widget_get_mapped(root.widget) == 0 || gtk_window_is_active(root.cast()) == 0 else {
         adw_dialog_present(dialog, parent)
         return
     }
@@ -104,7 +116,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
         adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", (4...8).contains(digits.count) ? 1 : 0)
     }
 
-    onResponse(dialog) { response in
+    onResponse(dialog, ifUnanswered: { completion(nil) }) { response in
         let pin = String(cString: gtk_editable_get_text(entry.opaque))
         gtk_editable_set_text(entry.opaque, "")
         guard response == "sign", (4...8).contains(pin.count) else { return completion(nil) }
@@ -145,7 +157,7 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     gtk_list_box_append(list.opaque, trust)
     adw_alert_dialog_set_extra_child(dialog.cast(), list)
 
-    onResponse(dialog) { response in
+    onResponse(dialog, ifUnanswered: { completion(false, false) }) { response in
         completion(response == "sign", response == "sign" && adw_switch_row_get_active(trust.opaque) != 0)
     }
     presentSigningPrompt(dialog, parent: parent, fromBrowser: true)

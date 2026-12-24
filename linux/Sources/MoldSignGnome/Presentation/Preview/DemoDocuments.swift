@@ -15,9 +15,9 @@ final class DemoDocuments {
         directory = root.appendingPathComponent("esemnbun-demo-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
-        input = directory.appendingPathComponent("Contract.pdf")
+        input = directory.appendingPathComponent(DemoMode.screenshotCapture ? "Contract.pdf" : "contract.pdf")
         result = directory.appendingPathComponent(DemoMode.screenshotCapture ? "Contract-result.pdf" : "demo-result-UNSIGNED.pdf")
-        text = directory.appendingPathComponent("Declaration.txt")
+        text = directory.appendingPathComponent(DemoMode.screenshotCapture ? "Declaration.txt" : "note.txt")
         let pdf = Self.pdf()
         try pdf.write(to: input)
         try pdf.write(to: result)

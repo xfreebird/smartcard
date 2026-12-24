@@ -81,7 +81,8 @@ final class DialogTests: GnomeTestCase {
     // MARK: - Consent
 
     private func browserDialog() throws -> UnsafeMutablePointer<AdwDialog> {
-        GTKTest.pump()
+        // libadwaita 1.5 ignores closing a dialog that is still opening.
+        GTKTest.pump(0.5)
         if let sheet = GTKTest.visibleDialog(window) { return sheet }
         let prompt = try XCTUnwrap(GTKTest.toplevels().first {
             gtk_window_get_transient_for($0.cast()) == window
@@ -112,6 +113,25 @@ final class DialogTests: GnomeTestCase {
         gtk_window_close(prompt)
         GTKTest.pump(until: { cancelled > 0 }, timeout: 2)
         XCTAssertEqual(cancelled, 1)
+    }
+
+    func testClosingBackgroundConsentDeniesEvenWithTrustSelected() throws {
+        gtk_widget_set_visible(window.widget, 0)
+        GTKTest.pump()
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
+                                    documentName: "contract.pdf", format: "PAdES-T", pinIncluded: false)
+        var answers: [(Bool, Bool)] = []
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) {
+            answers.append(($0, $1))
+        }
+        let consent = try browserDialog()
+        let prompt = try XCTUnwrap(gtk_widget_get_root(consent.widget)?.cast(GtkWindow.self))
+        XCTAssertNotEqual(prompt, window)
+        GTKTest.setActive(GTKTest.row(consent.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)), true)
+        gtk_window_close(prompt)
+        GTKTest.pump(until: { !answers.isEmpty }, timeout: 2)
+        XCTAssertEqual(answers.map(\.0), [false])
+        XCTAssertEqual(answers.map(\.1), [false])
     }
 
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
