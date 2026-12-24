@@ -287,7 +287,7 @@ class AppGalleryTests(TempCase):
 
     def publish(self, responses, *flags, upload=None, credential=None):
         apk = self.tmp / 'app.apk'
-        # The AppGallery edition: a package whose code has no in-app browser.
+        # These tests isolate the HTTP client. test_appgallery.py checks the actual ZIP and DEX boundary.
         with zipfile.ZipFile(apk, 'w') as archive:
             archive.writestr('classes.dex', b'dex fixture')
         self.apk = apk.read_bytes()
@@ -301,6 +301,7 @@ class AppGalleryTests(TempCase):
             'fileInfoList': [{'fileName': 'stored.apk', 'fileDestUlr': 'https://dest'}], 'ifSuccess': 'True'}}})
         with patch.dict(os.environ, {'HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON': credential or json.dumps(self.account)}), \
                 patch('sys.argv', argv), patch('sys.stdout', out), \
+                patch.object(self.gallery.android_edition, 'edition', return_value='appgallery'), \
                 patch.object(self.gallery, 'Gallery', return_value=api) as gallery, \
                 patch.object(self.gallery.requests, 'post', return_value=reply) as post, \
                 patch.object(self.gallery.time, 'sleep'):

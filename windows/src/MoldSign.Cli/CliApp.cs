@@ -122,7 +122,7 @@ internal static class CliApp
             if (discoveryCommand == "capabilities") DebugCommand("capabilities");
             return Capabilities(args, discoveryCommand, host);
         }
-        if (FileProtectionCommand.Handles(args.FirstOrDefault()))
+        if (args.Count > 0 && FileProtectionCommand.Handles(args[0]))
         {
             DebugCommand(args[0]);
             return FileProtectionCommand.Run(args, host, mode);

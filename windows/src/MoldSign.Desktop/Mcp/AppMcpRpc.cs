@@ -129,7 +129,7 @@ public static class AppMcpRpc
     private static string? Text(Dictionary<string, JsonElement> fields, string key) =>
         fields.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static JsonNode Definition(string name, bool takesFile, bool readOnly, bool openWorld, string description)
+    private static JsonObject Definition(string name, bool takesFile, bool readOnly, bool openWorld, string description)
     {
         var argument = takesFile ? "filename" : "job_id";
         var properties = new JsonObject

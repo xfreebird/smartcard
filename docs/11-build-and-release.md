@@ -14,7 +14,7 @@ Both Apple app targets copy the existing vendor `swift/MoldSignKit/Resources/loc
 | Swift core, Linux code paths (on macOS) | `scripts/test-portable-macos.sh` (OpenSSL + POSIX sockets; needs `brew install openssl@3`) | — | — | — |
 | macOS app | `xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS build` | `bundle exec fastlane mac_signing` then `scripts/package-macos.sh` | `macos/eSemnBun-<ver>.dmg` (notarized + stapled), `eSemnBun.xcarchive` | `MACOS_SIGN_IDENTITY` (`Developer ID Application`), `MACOS_TEAM_ID`, notarization: `ASC_KEY_ID` + `ASC_ISSUER_ID` + `ASC_KEY_PATH`/`ASC_KEY_P8`, or `NOTARY_PROFILE` |
 | iOS app | `xcodebuild … -scheme eSemnBun-iOS -destination 'generic/platform=iOS Simulator' build` | `bundle exec fastlane ios_release` (TestFlight + ad hoc); unsigned: `scripts/package-ios.sh` | `ios/eSemnBun-<ver>-appstore.ipa`, `-adhoc.ipa`, `eSemnBun-iOS.xcarchive` | `ASC_*`, `MATCH_PASSWORD`, `BUILD_NUMBER` (fastlane/SIGNING.md) |
-| Android | `cd android && ./gradlew :core:test :transport-usb:testDebugUnitTest :app:assembleDebug` | `scripts/package-android.sh` | `android/eSemnBun-<ver>*.apk`, `*.aab`, `android/appgallery/eSemnBun-<ver>-appgallery*.apk` (Huawei, no in-app browser) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
+| Android | `cd android && ./gradlew :core:test :transport-usb:testDebugUnitTest :app:assembleDebug` | `scripts/package-android.sh` | `android/eSemnBun-<ver>*.apk`, `*.aab`, `android/appgallery/eSemnBun-<ver>-appgallery*.apk` (Huawei APK only) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
 | Windows (core + CLI) | `cd windows && dotnet test MoldSign.Portable.slnf` (works on macOS/Linux) | part of `windows/scripts/package-windows.ps1` **on Windows** (Native AOT) | `bin\esemnbun.exe` inside the installers | Authenticode (WIN-08) |
 | Windows app + installers | Visual Studio / `dotnet build src/MoldSign.App` **on Windows** | `windows/scripts/package-windows.ps1` (CI job `windows`; `-SelfSignForTesting` for local MSIX installs) | `eSemnBun-<ver>-x64.msi` (WiX v5, per machine, `Program Files\eSemnBun`, `bin\` on PATH, optional start at sign-in), `eSemnBun-<ver>-x64.msix` (startup task), `winget/<ver>/eSemnBun.eSemnBun*.yaml`, `SHA256SUMS.txt` | certificate thumbprint or Azure Trusted Signing via env vars; unsigned otherwise (an unsigned MSIX won't install) |
 | Linux CLI + GNOME app | see `linux/README.md` (Swift 6 toolchain + `libadwaita-1-dev libwebkitgtk-6.0-dev libsecret-1-dev libpcsclite-dev libssl-dev zlib1g-dev libgdk-pixbuf-2.0-0`) | `scripts/package-linux.sh` (skips formats whose tools are missing; CI job `linux`) | `esemnbun_<ver>-1_<arch>.deb` + `esemnbun-cli_…deb`, `esemnbun-<ver>-1.<arch>.rpm` + `esemnbun-cli-…rpm`, `eSemnBun-<ver>.flatpak`, `esemnbun-<ver>-linux-<arch>.tar.gz` | Flathub / GPG for repos |
@@ -109,9 +109,12 @@ The [reader-only CLI](../spec/cli.md) ships as `esemnbun` or `esemnbun.exe`. No 
   `proguard-android-optimize.txt`, plus resource shrinking (AND-10). AndroidX/Compose supply their
   consumer keep rules; add app-specific rules only for demonstrated dynamic entry points. Bridge
   resources use absolute classpath paths so obfuscation cannot change their lookup package.
-  Retain `android/app/build/outputs/mapping/release/mapping.txt` with each exact build for crash
-  retracing. Validate the optimized Release APK as well as Debug before publishing; inspect the new
-  AAB's DEX metrics in Play Console rather than assuming that enabling R8 meets every threshold.
+  The standard edition and the [AppGallery edition](../android/README.md#appgallery-edition) both include
+  the in-app browser and eID login. Packaging checks the edition marker and browser resources
+  before and after signing. Retain each build’s `outputs/mapping/release/mapping.txt` for crash
+  retracing under `android/app/build/` (standard) or `android/app/build/appgallery/` (Huawei).
+  Validate the optimized Release APK as well as Debug before publishing. Check the new AAB’s
+  DEX metrics in Play Console to confirm that the bundle meets each threshold.
 * **Windows Native AOT** cannot cross-compile: build `win-x64` / `win-arm64` on Windows (or CI). A
   non-AOT single-file exe can be produced anywhere with `--self-contained -p:PublishSingleFile=true`.
 * **Linux**: build on Linux (or CI in the `swift:6.x` image). On macOS, `scripts/test-portable-macos.sh`

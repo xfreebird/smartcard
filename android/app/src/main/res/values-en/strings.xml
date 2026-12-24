@@ -515,6 +515,8 @@ eSemnBun</string>
   <string name="browser_enter_address">Enter or paste an address</string>
   <string name="browser_save_page">Save this page</string>
   <string name="browser_start_service">Start browser service?</string>
+  <string name="browser_start">Start</string>
+  <string name="browser_service_disclosure">While the service is on, allowed sites and local apps can request your signing certificates before you enter a PIN. This includes the certificate of a saved NFC card you select.\n\nFor sign-in or signing, they can see your name and any IDNP or phone number on the certificate. Signing requires your approval. The developer does not collect this data.</string>
   <string name="browser_start_and_open">Start and open</string>
   <string name="browser_service">Browser service</string>
   <string name="browser_needs_attention">Needs attention</string>

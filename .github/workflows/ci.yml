@@ -316,10 +316,15 @@ jobs:
           scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease :app:bundleRelease :app:lintRelease
           python3 scripts/ci/android_build_policy.py --aab android/app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/android-release-optimization.json"
           cat "$RUNNER_TEMP/android-release-optimization.json"
-      # The edition for Huawei has no in-app browser. It builds into its own directory, beside the outputs above.
+      # Both editions include browser sign-in. Validate the separately built Huawei APK beside the standard packages.
       - name: Validate the AppGallery edition (no signing or publishing)
         run: |
-          scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process -PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' :app:assembleRelease
+          scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
+            -PappGallery=true :app:testDebugUnitTest \
+            --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' \
+            --tests 'md.moldsign.app.ui.DesktopLoginUiTest' \
+            --tests 'md.moldsign.app.infrastructure.DesktopLoginPolicyTest' \
+            :app:assembleRelease
           python3 scripts/android_edition.py --expect standard android/app/build/outputs/apk/release/app-release-unsigned.apk
           python3 scripts/android_edition.py --expect standard android/app/build/outputs/bundle/release/app-release.aab
           python3 scripts/android_edition.py --expect appgallery android/app/build/appgallery/outputs/apk/release/app-release-unsigned.apk

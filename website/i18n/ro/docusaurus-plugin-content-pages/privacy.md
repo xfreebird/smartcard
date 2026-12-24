@@ -79,7 +79,13 @@ Poți revoca accesul unui client sau opri serviciul. Dacă schimbi sau uiți dos
 
 Marcarea temporală trimite un hash criptografic al semnăturii către serviciul public de timp (tsp.pki.gov.md). Verificările OCSP/CRL folosesc identificatori de certificate și liste publice de revocare. Aceste solicitări nu trimit conținutul documentului. Operatorii de rețea pot vedea datele conexiunii, precum adresa IP.
 
-Site-urile deschise în browser au propriile politici. Dacă încarci un document pe un site, site-ul îl primește. Semnarea din browser returnează rezultatul autorizat site-ului solicitant. Nu există garanția acceptării documentului pentru orice scop administrativ sau juridic. Ediția AppGallery deschide linkurile într-un browser separat.
+Site-urile deschise în browser au propriile politici. Dacă încarci un document pe un site, site-ul îl primește. Semnarea din browser returnează rezultatul autorizat site-ului solicitant. Nu există garanția acceptării documentului pentru orice scop administrativ sau juridic. Începând cu versiunea 0.2.21, ediția AppGallery permite folosirea browserului integrat sau a celui de pe telefon.
+
+Cât timp conexiunea cu browserul este activă, un site autorizat, precum mpass.gov.md sau msign.gov.md, poate solicita certificatele publice disponibile pentru autentificare cu cartea de identitate electronică sau pentru semnare. Și aplicațiile compatibile de pe același dispozitiv pot solicita certificatele. Pe Android, certificatul selectat pentru NFC poate fi disponibil fără să apropii din nou cardul salvat. Browserul integrat pe Android permite cookie-uri de la terți.
+
+Destinatarul poate primi certificatul complet înainte să introduci PIN-ul sau să aprobi semnarea. Acesta conține numele tău și poate include numărul de identificare de stat (IDNP), numărul de telefon, regiunea și alte date. Dezvoltatorul eSemnBun nu colectează aceste date prin această conexiune. Site-ul sau aplicația care le primește aplică propria politică de confidențialitate.
+
+Cererea de certificat nu transmite PIN-ul, cheia privată sau fotografia salvată. Aplicația îți arată ce site cere semnătura și o trimite numai după ce aprobi cererea sau grupul de cereri. Poți opri conexiunea cu browserul din aplicație.
 
 Versiunea curentă nu include raportare Sentry, publicitate sau analiză de utilizare către dezvoltator. Rapoartele trimise de tine prin e-mail sau GitHub conțin datele pe care alegi să le comunici; serviciile respective au propriile politici. Rapoarte autorizate din versiuni anterioare pot rămâne la fostul furnizor de diagnosticare; contactează dezvoltatorul pentru acces sau ștergere.
 

@@ -53,6 +53,9 @@ internal class BrowserAuthenticationUIIntegration(private val runner: Instrument
                 }
             }
             ui.await("browser authentication entry") { ui.id(authentication) != null }
+            ui.await("both browser destinations available") {
+                ui.id("browser.embedded")?.isEnabled == true && ui.id("browser.external")?.isEnabled == true
+            }
             val serial = "${activity.getString(R.string.card_serial)}: ${card.serialHex}"
             val choices = activity.getString(R.string.browser_nfc_saved_cards)
             ui.clickIdAndAwait(authentication, "known-card choices") { ui.text(choices) != null }

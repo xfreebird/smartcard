@@ -31,7 +31,7 @@ Marketing version is shared across Apple project settings, `windows/Directory.Bu
 | `windows-store-credentials.yml` | Read-only OAuth/app-access validation |
 | `android-build.yml` | Build/sign Android; optional artifact-only upload, no track promotion |
 | `android-play-publish.yml` | Reuse exact signed Android-build/Release artifact: upload only, submit one existing closed track, or full production rollout (`expected_version` required) |
-| `huawei-appgallery.yml` | Upload/draft operations; active-review guard applies |
+| `huawei-appgallery.yml` | AppGallery edition, privacy tags and reviewer text in [stores.md](references/stores.md#huawei-appgallery). Check active reviews before uploading. |
 | `website.yml` | Regenerates downloads/update manifests from latest GitHub release, tests/builds/deploys Pages |
 
 `release.yml` store side effects require explicit manual `upload_ios_testflight`, `upload_android_play` or `submit_windows_store` inputs; all default false and tag pushes do not enable them. Windows submission additionally requires all four Store secrets. A platform rerun may replace only its public assets; maintain the others.

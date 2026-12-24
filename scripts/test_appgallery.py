@@ -12,19 +12,50 @@ import android_edition
 import appgallery
 
 
-def write_apk(path, code=b'dex fixture'):
+def dex(method=b'loadUrl', owner=android_edition.WEB_VIEW):
+    """Construct only the tables used by the package check. Both names appear even in sandbox-only code."""
+    names = [owner, b'getCurrentWebViewPackage', b'loadUrl']
+    data = bytearray(112)
+    data[:8] = b'dex\n038\0'
+
+    def table(header, rows):
+        struct.pack_into('<II', data, header, len(rows), len(data))
+        data.extend(b''.join(rows))
+
+    table(56, [bytes(4)] * len(names))
+    table(64, [struct.pack('<I', 0)])
+    table(88, [struct.pack('<HHI', 0, 0, names.index(method))])
+    for i, name in enumerate(names):
+        struct.pack_into('<I', data, 112 + 4 * i, len(data))
+        data.extend(bytes([len(name)]) + name + b'\0')
+    struct.pack_into('<III', data, 32, len(data), 112, 0x12345678)
+    return bytes(data)
+
+
+def write_apk(path, marker=b'appgallery\n', code=None, skip=None):
+    bundle = path.suffix == '.aab'
+    resources = 'base/root/' if bundle else ''
+    entries = {
+        ('base/manifest/' if bundle else '') + 'AndroidManifest.xml': b'fixture manifest',
+        ('base/dex/' if bundle else '') + 'classes.dex': dex() if code is None else code,
+        resources + 'md/moldsign/core/localhost.p12': b'fixture identity',
+        resources + 'md/moldsign/core/allowed-origins.properties': b'fixture origins',
+        ('base/' if bundle else '') + 'assets/esemnbun-edition.txt': marker,
+    }
     with zipfile.ZipFile(path, 'w') as archive:
-        archive.writestr('classes.dex', code)
+        for name, value in entries.items():
+            if name != skip:
+                archive.writestr(name, value)
 
 
 class PublishingTests(unittest.TestCase):
-    def run_publish(self, api, draft=False, defer=False, code=b'dex fixture'):
+    def run_publish(self, api, draft=False, defer=False, marker=b'appgallery\n', code=None):
         with tempfile.TemporaryDirectory() as folder:
             apk = Path(folder) / 'app.apk'
-            if code is None:
+            if marker is None:
                 apk.write_bytes(b'not a package')
             else:
-                write_apk(apk, code)
+                write_apk(apk, marker, code)
             with patch.dict(os.environ, {'HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON': '{}'}), \
                  patch('sys.argv', ['appgallery.py', '--apk', str(apk), '--version-code', '112'] + (['--draft'] if draft else []) + (['--defer-if-reviewing'] if defer else [])), \
                  patch.object(appgallery, 'Gallery', return_value=api):
@@ -90,85 +121,92 @@ class PublishingTests(unittest.TestCase):
             self.run_publish(api)
         self.assertFalse(any(call.args[1] == 'app-submit' for call in api.call.call_args_list))
 
-    def test_only_the_edition_without_the_in_app_browser_is_uploaded(self):
-        for code, message in ((b'\x18' + android_edition.WEB_VIEW + b'\x00', 'has the in-app browser'),
-                              (None, 'cannot read app.apk')):
+    def test_only_marked_huawei_packages_with_the_browser_reach_upload(self):
+        for marker, code, message in (
+            (b'standard\n', dex(), 'standard edition'),
+            (b'appgallery\n', dex(b'getCurrentWebViewPackage'), 'missing in-app browser'),
+            (b'', dex(), 'invalid distribution marker'),
+            (None, None, 'cannot read app.apk'),
+        ):
             with self.subTest(message=message):
                 api = Mock()
                 api.call.return_value = {'appInfo': {'versionCode': 111, 'releaseState': 1}}
                 with patch.object(appgallery.requests, 'post') as post, self.assertRaisesRegex(RuntimeError, message):
-                    self.run_publish(api, draft=True, code=code)
+                    self.run_publish(api, draft=True, marker=marker, code=code)
                 post.assert_not_called()
                 self.assertEqual(api.call.call_count, 1)
 
 
 class EditionTests(unittest.TestCase):
-    @staticmethod
-    def sandbox_dex(extra_method=None, result=b'Landroid/content/pm/PackageInfo;', parameters=0):
-        """Small DEX table fixture for the isolated portrait decoder's package lookup."""
-        names = [android_edition.WEB_VIEW, result, b'getCurrentWebViewPackage',
-                 android_edition.SANDBOX_SERVICE, b'loadUrl', b'<init>']
-        dex = bytearray(112)
-        dex[:8] = b'dex\n038\0'
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.apk = Path(folder.name) / 'app.apk'
 
-        def table(header, rows):
-            struct.pack_into('<II', dex, header, len(rows), len(dex))
-            dex.extend(b''.join(rows))
+    def test_marker_is_independent_of_filename_and_browser_code(self):
+        for filename, label in [('standard.apk', 'appgallery'), ('appgallery.apk', 'standard'), ('app.aab', 'standard')]:
+            path = self.apk.with_name(filename)
+            write_apk(path, (label + '\n').encode('ascii'))
+            self.assertEqual(android_edition.edition(path), label)
 
-        table(56, [bytes(4)] * len(names))
-        table(64, [struct.pack('<I', i) for i in (0, 1)])
-        table(72, [struct.pack('<III', 0, 1, parameters)])
-        methods = [struct.pack('<HHI', 0, 0, 2)]
-        if extra_method:
-            methods.append(struct.pack('<HHI', 0, 0, names.index(extra_method)))
-        table(88, methods)
-        for i, name in enumerate(names):
-            struct.pack_into('<I', dex, 112 + 4 * i, len(dex))
-            dex.extend(bytes([len(name)]) + name + b'\0')
-        struct.pack_into('<III', dex, 32, len(dex), 112, 0x12345678)
-        return bytes(dex)
+    def test_require_one_exact_marker_in_the_right_location(self):
+        for marker in (b'', b'APPGALLERY\n', b'appgallery', b'appgallery\nstandard\n', b' ' * 50):
+            write_apk(self.apk, marker)
+            with self.assertRaisesRegex(ValueError, 'invalid distribution marker'):
+                android_edition.edition(self.apk)
+        bundle = self.apk.with_suffix('.aab')
+        write_apk(bundle)
+        with self.assertRaisesRegex(ValueError, 'invalid distribution marker'):
+            android_edition.edition(bundle)
+        for path, marker in [(self.apk, 'assets/esemnbun-edition.txt'), (bundle, 'base/assets/esemnbun-edition.txt')]:
+            write_apk(path, b'standard\n', skip=marker)
+            with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+                android_edition.edition(path)
+            write_apk(path, b'standard\n')
+            with zipfile.ZipFile(path, 'a') as archive:
+                archive.writestr('feature/assets/esemnbun-edition.txt', b'appgallery\n')
+            with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+                android_edition.edition(path)
+        write_apk(self.apk)
+        with zipfile.ZipFile(self.apk, 'a') as archive, self.assertWarns(UserWarning):
+            archive.writestr('assets/esemnbun-edition.txt', b'standard\n')
+        with self.assertRaisesRegex(ValueError, 'duplicate package entries'):
+            android_edition.edition(self.apk)
 
-    def test_only_the_sandbox_package_lookup_is_allowed(self):
-        with tempfile.TemporaryDirectory() as folder:
-            apk = Path(folder) / 'app.apk'
-            lookup = self.sandbox_dex()
-            write_apk(apk, lookup)
-            self.assertEqual('appgallery', android_edition.edition(apk))
-            with zipfile.ZipFile(apk, 'a') as archive:
-                archive.writestr('classes2.dex', self.sandbox_dex(b'loadUrl'))
-            self.assertEqual('standard', android_edition.edition(apk))
+    def test_require_browser_in_actual_code_even_with_portrait_decoder(self):
+        for path in (self.apk, self.apk.with_suffix('.aab')):
+            write_apk(path, b'standard\n', dex(b'getCurrentWebViewPackage'))
+            with zipfile.ZipFile(path, 'a') as archive:
+                archive.writestr('assets/classes.dex', dex())
+            with self.assertRaisesRegex(ValueError, 'missing in-app browser'):
+                android_edition.edition(path)
+            with zipfile.ZipFile(path, 'a') as archive:
+                archive.writestr(('base/dex/' if path.suffix == '.aab' else '') + 'classes16.dex', dex())
+            self.assertEqual(android_edition.edition(path), 'standard')
+        write_apk(self.apk, code=dex(owner=b'Landroid/webkit/WebViewClient;'))
+        with self.assertRaisesRegex(ValueError, 'missing in-app browser'):
+            android_edition.edition(self.apk)
 
-            damaged = bytearray(lookup)
-            struct.pack_into('<I', damaged, 92, 0xffffffff)
-            for label, code in [
-                ('browser constructor', self.sandbox_dex(b'<init>')),
-                ('browser method', self.sandbox_dex(b'loadUrl')),
-                ('wrong return type', self.sandbox_dex(result=b'V')),
-                ('wrong parameters', self.sandbox_dex(parameters=120)),
-                ('no sandbox', lookup.replace(android_edition.SANDBOX_SERVICE, b'x' * len(android_edition.SANDBOX_SERVICE))),
-                ('invalid method table', damaged),
-                ('truncated', lookup[:-1]),
-            ]:
-                with self.subTest(label=label):
-                    write_apk(apk, code)
-                    self.assertEqual('standard', android_edition.edition(apk))
-
-    def test_edition_follows_the_web_view_in_any_dex_of_an_apk_or_a_bundle(self):
-        with tempfile.TemporaryDirectory() as folder:
-            package = Path(folder) / 'app.aab'
-            with zipfile.ZipFile(package, 'w') as archive:
-                archive.writestr('base/dex/classes.dex', b'Landroid/webkit/WebViewClient;Landroid/webkit/MimeTypeMap;')
-                archive.writestr('base/dex/classes2.dex', b'plain')
-                archive.writestr('base/assets/classes-notes.txt', android_edition.WEB_VIEW)
-            self.assertEqual(android_edition.edition(package), 'appgallery')
-            with zipfile.ZipFile(package, 'a') as archive:
-                archive.writestr('base/dex/classes3.dex', b'\x18' + android_edition.WEB_VIEW + b'\x00')
-            self.assertEqual(android_edition.edition(package), 'standard')
-            empty = Path(folder) / 'empty.apk'
-            with zipfile.ZipFile(empty, 'w') as archive:
-                archive.writestr('AndroidManifest.xml', b'')
-            with self.assertRaisesRegex(ValueError, 'no DEX code'):
-                android_edition.edition(empty)
+    def test_reject_broken_packages_and_missing_bridge_files(self):
+        for name in ('classes.dex', 'AndroidManifest.xml', 'md/moldsign/core/localhost.p12',
+                     'md/moldsign/core/allowed-origins.properties'):
+            with self.subTest(name=name):
+                write_apk(self.apk, skip=name)
+                with self.assertRaises(ValueError):
+                    android_edition.edition(self.apk)
+        damaged = bytearray(dex())
+        struct.pack_into('<I', damaged, 92, 0xffffffff)
+        bad_reference = bytearray(dex())
+        method_start = struct.unpack_from('<I', bad_reference, 92)[0]
+        struct.pack_into('<I', bad_reference, method_start + 4, 0xffffffff)
+        for code in (dex()[:-1], damaged, bad_reference):
+            write_apk(self.apk, code=code)
+            with self.assertRaisesRegex(ValueError, 'invalid DEX'):
+                android_edition.edition(self.apk)
+        write_apk(self.apk)
+        self.apk.write_bytes(self.apk.read_bytes().replace(b'fixture origins', b'corrupt origins'))
+        with self.assertRaisesRegex(ValueError, 'corrupt package entry'):
+            android_edition.edition(self.apk)
 
     def test_cli_reports_the_edition_and_fails_on_another_one(self):
         with tempfile.TemporaryDirectory() as folder:

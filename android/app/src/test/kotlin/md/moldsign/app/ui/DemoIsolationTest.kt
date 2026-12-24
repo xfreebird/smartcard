@@ -106,6 +106,7 @@ class DemoIsolationTest : AppUiTest() {
             navigate("browser")
             awaitText(string(R.string.demo_browser_title))
             awaitText(string(R.string.demo_browser_description))
+            assertFalse(shows(string(R.string.browser_service_disclosure)))
             assertFalse(vm.bridgeRunning.value)
         }
     }

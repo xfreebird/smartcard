@@ -192,29 +192,77 @@ class StoreMetadataTests(TempCase):
         self.assertEqual(listing['platform'], 'windows')
         self.assertLessEqual(len(listing['searchTerms']), 7)
         self.assertNotIn('platformNotes', listing)
-        self.assertNotIn('appGalleryCopy', listing)
+        self.assertNotIn('appGallery', listing)
         self.assertIn('Built-in browser for compatible portals', listing['features'])
-        # Huawei gets the edition without the in-app browser, and a listing that does not promise one.
-        google = (self.tmp / 'distribution/google/metadata/android/en-US/full_description.txt').read_text()
-        self.assertIn('Compatible portals are available in the built-in browser;', google)
-        huawei = json.loads((self.tmp / 'distribution/huawei/listings/en.json').read_text())
-        self.assertEqual(huawei['platform'], 'android')
-        self.assertNotIn('appGalleryCopy', huawei)
-        self.assertEqual(huawei['description'], google.rstrip('\n').replace(
-            'Compatible portals are available in the built-in browser;', 'Compatible portals open in your browser;'))
-        self.assertEqual(huawei['features'][3], 'Bookmarks for compatible portals')
-        self.assertTrue(huawei['promotionalText'].endswith('open compatible services in your browser.'))
-        # The notes change with every release, so only the rule is checked: they are there and promise no in-app browser.
-        self.assertTrue(huawei['releaseNotes'])
-        self.assertNotRegex(huawei['releaseNotes'], r'built-in browser|in-app browser|in the app or')
-        for lang in ('ro', 'ru'):
-            text = (self.tmp / f'distribution/huawei/listings/{lang}.json').read_text()
-            self.assertNotRegex(text, r'browserul integrat|în aplicație sau|встроенн|в приложении или')
         self.assertEqual(run('scripts/prepare-store-metadata.py', '--check', root=self.tmp).code, 0)
         (self.tmp / 'distribution/metadata/ro.json').write_text('{}')
         drift = run('scripts/prepare-store-metadata.py', '--check', root=self.tmp)
         self.assertEqual(drift.code, 1)
         self.assertIn('distribution/metadata/ro.json', drift.stderr)
+
+    def test_huawei_sign_in_notice_is_localized_and_separate_from_other_stores(self):
+        self.checkout()
+        result = run('scripts/prepare-store-metadata.py', root=self.tmp)
+        self.assertEqual(result.code, 0, result.stderr)
+        catalog = json.loads((self.tmp / 'localization/catalog.json').read_text())['storeMetadata']
+        exports = self.tmp / 'distribution'
+        locales = {
+            'en': ('en-US', 'built-in browser', 'name', 'does not collect', 'phone number',
+                   'apps', 'before PIN entry', 'separate approval'),
+            'ro': ('ro', 'browserul integrat', 'numele', 'nu colectează', 'numărul de telefon',
+                   'aplicațiile', 'înainte de', 'confirmare separată'),
+            'ru': ('ru-RU', 'встроенном браузере', 'имя', 'не собирает', 'номер телефона',
+                   'приложения', 'до ввода PIN', 'отдельное подтверждение'),
+        }
+        for lang, (locale, browser, name, collection, phone, apps, timing, approval) in locales.items():
+            with self.subTest(language=lang):
+                copy = catalog[lang]['appGallery']
+                listing = json.loads((exports / f'huawei/listings/{lang}.json').read_text())
+                reviewer = (exports / f'huawei/review-notes/{lang}.txt').read_text().strip()
+                self.assertEqual(listing['platform'], 'android')
+                self.assertEqual(listing['languageCode'], locale)
+                self.assertNotIn('appGallery', listing)
+                self.assertNotIn('reviewNotes', listing)
+                self.assertIn(browser, listing['description'])
+                self.assertIn(copy['websiteSignIn'], listing['description'])
+                self.assertEqual(listing['releaseNotes'], copy['releaseNotes'])
+                self.assertEqual(reviewer, copy['reviewNotes'])
+                self.assertIn('NFC', copy['websiteSignIn'])
+                self.assertIn(approval, copy['websiteSignIn'])
+                for value in (copy['websiteSignIn'], reviewer):
+                    self.assertIn(phone, value)
+                    self.assertIn(apps, value)
+                    self.assertIn(timing, value)
+                    self.assertIn(collection, value)
+                    self.assertIn(name, value)
+                    self.assertIn('IDNP', value)
+                    self.assertIn('PIN', value)
+        # A change to any of the three AppGallery fields must leave the other storefronts byte-identical.
+        def other_stores():
+            return {p: p.read_bytes() for store in ('apple', 'google', 'microsoft')
+                    for p in (exports / store).rglob('*') if p.is_file()}
+        before = other_stores()
+        def edit_copy(metadata):
+            for lang in locales:
+                copy = metadata[lang]['appGallery']
+                for field in copy:
+                    copy[field] = copy[field].upper()
+        self.checkout(edit_copy)
+        result = run('scripts/prepare-store-metadata.py', root=self.tmp)
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(before, other_stores())
+
+    def test_huawei_remarks_accept_10_to_300_characters(self):
+        for length in (9, 10, 300, 301):
+            with self.subTest(length=length):
+                note = 'IDNP' + 'я' * (length - 4)
+                self.checkout(lambda metadata: metadata['ru']['appGallery'].update(reviewNotes=note))
+                result = run('scripts/prepare-store-metadata.py', root=self.tmp)
+                if 10 <= length <= 300:
+                    self.assertEqual(result.code, 0, result.stderr)
+                    self.assertEqual((self.tmp / 'distribution/huawei/review-notes/ru.txt').read_text().strip(), note)
+                else:
+                    self.assertIn('ru/huawei/reviewNotes', str(result.code))
 
     def test_missing_submission_urls_fail_check(self):
         self.checkout(config={'privacyPolicyURL': ''})
@@ -239,10 +287,14 @@ class StoreMetadataTests(TempCase):
             'mentions another platform (Android)': set_notes('ios', 'Now on Android too'),
             'en/android/changelog': set_notes('android', 'a' * 501),
             'search term exceeds 40': long_term,
-            'en/huawei/promotionalText: the AppGallery edition has no in-app browser (built-in browser)':
-                set_field('en', 'promotionalText', 'Sign, then open portals in the built-in browser.'),
-            'ro/huawei: appGalleryCopy no longer matches the Android text: text that is gone':
-                lambda metadata: metadata['ro']['appGalleryCopy'].append(['text that is gone', 'anything']),
+            'ro/huawei/websiteSignIn: missing IDNP notice':
+                lambda metadata: metadata['ro']['appGallery'].update(websiteSignIn='Autentificare'),
+            'ru/huawei/reviewNotes: missing IDNP notice':
+                lambda metadata: metadata['ru']['appGallery'].update(reviewNotes='Вход на сайт'),
+            'en/huawei/releaseNotes':
+                lambda metadata: metadata['en']['appGallery'].update(releaseNotes=''),
+            'en/huawei/description':
+                lambda metadata: metadata['en']['appGallery'].update(websiteSignIn='IDNP' * 900),
         }
         for message, mutate in cases.items():
             with self.subTest(message=message):

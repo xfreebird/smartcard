@@ -182,7 +182,7 @@ same way.
 | macOS | menu bar status, Settings → Browser connection | router exception for `localhost.cts.md`; `127.0.0.1 localhost.cts.md` in `/etc/hosts`; the app's Browser |
 | Windows | tray status, Settings → Browser connection | router exception; the same line in `C:\Windows\System32\drivers\etc\hosts`; the app's Browser |
 | Linux (GNOME) | banner in the window, Preferences | router exception; the line in `/etc/hosts` |
-| Android | Browser screen with "External browser" chosen | router exception; Private DNS in the phone's settings (for example `dns.google`); the in-app browser (not in the AppGallery edition) |
+| Android | Browser screen with "External browser" chosen | Choose **In app** for eID login in either Android edition, including Huawei AppGallery. For an external browser, try a router exception or Private DNS in the phone’s settings (for example `dns.google`). |
 
 The check runs when the bridge starts, when the network changes (the Browser screen coming forward on Android)
 and on "Check again". iPhone has no browser outside the app that can reach the bridge, so it has no notice.

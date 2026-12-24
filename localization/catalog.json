@@ -18449,6 +18449,24 @@
     },
     {
       "platform": "android",
+      "key": "browser_start",
+      "translations": {
+        "ro": "Pornește",
+        "en": "Start",
+        "ru": "Запустить"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_service_disclosure",
+      "translations": {
+        "ro": "Cât timp serviciul este activ, site-urile permise și aplicațiile de pe dispozitiv pot solicita certificatele de semnare înainte să introduci PIN-ul, inclusiv certificatul cardului NFC salvat pe care l-ai selectat.\\n\\nPentru autentificare sau semnare, acestea pot vedea numele tău și, dacă apar în certificat, IDNP-ul sau numărul de telefon. Semnarea necesită aprobarea ta. Dezvoltatorul nu colectează aceste date.",
+        "en": "While the service is on, allowed sites and local apps can request your signing certificates before you enter a PIN. This includes the certificate of a saved NFC card you select.\\n\\nFor sign-in or signing, they can see your name and any IDNP or phone number on the certificate. Signing requires your approval. The developer does not collect this data.",
+        "ru": "Пока служба включена, разрешённые сайты и приложения на устройстве могут запросить сертификаты подписи до ввода PIN-кода, в том числе сертификат выбранной сохранённой NFC-карты.\\n\\nДля входа или подписания им доступны ваше имя и указанные в сертификате IDNP или номер телефона. Подписание требует вашего подтверждения. Разработчик не собирает эти данные."
+      }
+    },
+    {
+      "platform": "android",
       "key": "browser_start_and_open",
       "translations": {
         "ro": "Pornește și deschide",
@@ -28965,20 +28983,11 @@
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
       },
-      "appGalleryCopy": [
-        [
-          "Portalurile compatibile sunt accesibile în browserul integrat;",
-          "Portalurile compatibile se deschid în browserul tău;"
-        ],
-        [
-          "folosește servicii publice în browserul integrat.",
-          "deschide servicii publice în browserul tău."
-        ],
-        [
-          "Browser integrat pentru portaluri compatibile",
-          "Marcaje pentru portaluri compatibile"
-        ]
-      ]
+      "appGallery": {
+        "websiteSignIn": "AUTENTIFICARE ȘI SEMNARE PE SITE-URI\nDezvoltatorul aplicației eSemnBun nu colectează date din certificate. Cât timp serviciul browserului este activ, site-urile autorizate și aplicațiile compatibile de pe acest dispozitiv pot solicita certificate publice eID pentru autentificare sau semnare pe site-uri. eSemnBun trimite certificatul complet direct solicitantului, chiar și înainte de introducerea PIN-ului. Dacă ai selectat un certificat NFC salvat, acesta este disponibil chiar și fără card. Certificatul conține numele și prenumele titularului și poate include IDNP-ul, numărul de telefon și alte date. Aplicația nu trimite PIN-ul sau fotografia salvată. Semnarea necesită o confirmare separată. Poți opri serviciul din Browser.",
+        "releaseNotes": "În browserul integrat te poți autentifica și poți semna documente pe site-urile compatibile folosind cartea electronică de identitate. Serviciul browserului poate transmite certificatul public complet, care conține numele și prenumele și poate include IDNP-ul și numărul de telefon. Poți salva datele cardului pe dispozitiv și folosi propria imagine în ștampila PDF.",
+        "reviewNotes": "Dezvoltatorul nu colectează date din certificate. Cu serviciul browserului activ, site-urile permise și aplicațiile locale pot cere certificate publice eID pentru autentificare sau semnare înainte de PIN. Ele conțin numele și pot include IDNP-ul și numărul de telefon. PIN-ul și poza rămân private."
+      }
     },
     "en": {
       "name": "eSemnBun",
@@ -29029,20 +29038,11 @@
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
       },
-      "appGalleryCopy": [
-        [
-          "Compatible portals are available in the built-in browser;",
-          "Compatible portals open in your browser;"
-        ],
-        [
-          "access compatible services in the built-in browser.",
-          "open compatible services in your browser."
-        ],
-        [
-          "Built-in browser for compatible portals",
-          "Bookmarks for compatible portals"
-        ]
-      ]
+      "appGallery": {
+        "websiteSignIn": "WEBSITE SIGN-IN AND SIGNING\nThe developer of eSemnBun does not collect your certificate data. While the browser service is on, allowed websites and compatible apps on this device can request public eID certificates for website sign-in or signing. eSemnBun sends each full certificate directly to the requester, even before PIN entry. This includes a selected saved NFC certificate even when the card is absent. Each certificate contains your name and may include your personal identification number (IDNP), phone number and other fields. Your PIN and saved photo stay private. Signing requires separate approval. You can turn off the service in Browser.",
+        "releaseNotes": "You can sign in and sign documents on supported websites with your eID in the built-in browser. The browser service can share the full public certificate, including your name and any IDNP or phone number it contains. You can also save card details on your device and use your own image in a PDF stamp.",
+        "reviewNotes": "The developer does not collect certificate data. With Browser service on, allowed sites and local apps can request public eID certificates for login or signing before PIN entry. These contain a name and may include an IDNP and phone number. PIN and photo stay private. Demo mode needs no card."
+      }
     },
     "ru": {
       "name": "eSemnBun",
@@ -29093,20 +29093,11 @@
       "nameByPlatform": {
         "macos": "eSemnBun Desktop"
       },
-      "appGalleryCopy": [
-        [
-          "Совместимые порталы доступны во встроенном браузере;",
-          "Совместимые порталы открываются в вашем браузере;"
-        ],
-        [
-          "открывайте сервисы во встроенном браузере.",
-          "открывайте сервисы в вашем браузере."
-        ],
-        [
-          "Браузер для совместимых порталов",
-          "Закладки совместимых порталов"
-        ]
-      ]
+      "appGallery": {
+        "websiteSignIn": "ВХОД НА САЙТЫ И ПОДПИСАНИЕ ДОКУМЕНТОВ\nРазработчик eSemnBun не собирает данные сертификатов. Пока служба браузера включена, разрешённые сайты и совместимые приложения на этом устройстве могут запросить открытые сертификаты eID для входа на сайты или подписания документов на них. eSemnBun передаёт весь сертификат напрямую сайту или приложению, в том числе до ввода PIN-кода. Если вы выбрали сохранённый NFC-сертификат, его можно получить даже без карты. В сертификате указаны имя и фамилия владельца. Он также может содержать IDNP, номер телефона и другие данные. Приложение не отправляет PIN-код и сохранённую фотографию. Для подписания нужно отдельное подтверждение. Службу можно отключить на вкладке «Браузер».",
+        "releaseNotes": "Во встроенном браузере можно входить на поддерживаемые сайты и подписывать документы с помощью электронного удостоверения личности. Служба браузера может передать открытый сертификат целиком. В нём указаны имя и фамилия, а также могут быть указаны IDNP и номер телефона. Можно сохранять данные карты на устройстве и добавлять своё изображение в штамп PDF.",
+        "reviewNotes": "Разработчик не собирает данные сертификатов. Пока служба браузера включена, разрешённые сайты и приложения на устройстве могут запросить открытый сертификат eID для входа или подписи до ввода PIN. Он содержит имя и может включать IDNP и номер телефона. PIN и фото не передаются. Деморежим без карты."
+      }
     }
   },
   "storeCreative": {

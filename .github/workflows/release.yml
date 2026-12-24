@@ -245,7 +245,7 @@ jobs:
             dist/android/*.aab
             dist/android/optimization/
           if-no-files-found: error
-      # The edition without the in-app browser, for Huawei AppGallery only: never a public download.
+      # The separately marked Huawei APK stays out of public downloads and Google Play.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: esemnbun-android-appgallery

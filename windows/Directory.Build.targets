@@ -7,8 +7,12 @@
                                  $(MoldSignRepoRoot)/swift/MoldSignKit/Sources/**/*.h;
                                  $(MoldSignRepoRoot)/apple/Apps/**/*.swift;
                                  $(MoldSignRepoRoot)/apple/Helpers/**/*.swift;
+                                 $(MoldSignRepoRoot)/apple/ShareExtension/**/*.swift;
+                                 $(MoldSignRepoRoot)/apple/WidgetExtension/**/*.swift;
                                  $(MoldSignRepoRoot)/linux/Sources/**/*.swift;
                                  $(MoldSignRepoRoot)/android/*/src/main/**/*.kt;
+                                 $(MoldSignRepoRoot)/android/app/src/embeddedBrowser/**/*.kt;
+                                 $(MoldSignRepoRoot)/android/app/src/release/**/*.kt;
                                  $(MoldSignRepoRoot)/windows/src/MoldSign.App/**/*.cs;
                                  $(MoldSignRepoRoot)/windows/src/MoldSign.App/**/*.xaml"
                        Exclude="$(MoldSignRepoRoot)/windows/src/MoldSign.App/bin/**;$(MoldSignRepoRoot)/windows/src/MoldSign.App/obj/**" />

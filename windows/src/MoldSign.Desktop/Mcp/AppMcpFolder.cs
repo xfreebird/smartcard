@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -22,6 +23,7 @@ public sealed class AppMcpFolder : IDisposable
 {
     public const int InputLimit = 32 * 1024 * 1024;
     private const string Unavailable = "The folder is not available";
+    private static readonly SearchValues<char> InvalidNameCharacters = SearchValues.Create("/\\:*?\"<>|");
     private readonly List<SafeFileHandle> _pinned = [];
     private readonly string _root;
 
@@ -94,7 +96,7 @@ public sealed class AppMcpFolder : IDisposable
     {
         ArgumentNullException.ThrowIfNull(name);
         if (name.StartsWith('.') || !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || AppMcpText.HasForbiddenScalar(name) ||
-            name.AsSpan().ContainsAny("/\\:*?\"<>|") || Encoding.UTF8.GetByteCount(name) > 255) return false;
+            name.AsSpan().ContainsAny(InvalidNameCharacters) || Encoding.UTF8.GetByteCount(name) > 255) return false;
         // CON.pdf, COM1.old.pdf and the like name a device.
         var stem = name[..name.IndexOf('.')].TrimEnd(' ').ToUpperInvariant();
         return !(stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||

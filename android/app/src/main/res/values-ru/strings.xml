@@ -521,6 +521,8 @@ eSemnBun</string>
   <string name="browser_enter_address">Введите или вставьте адрес</string>
   <string name="browser_save_page">Сохранить эту страницу</string>
   <string name="browser_start_service">Запустить службу браузера?</string>
+  <string name="browser_start">Запустить</string>
+  <string name="browser_service_disclosure">Пока служба включена, разрешённые сайты и приложения на устройстве могут запросить сертификаты подписи до ввода PIN-кода, в том числе сертификат выбранной сохранённой NFC-карты.\n\nДля входа или подписания им доступны ваше имя и указанные в сертификате IDNP или номер телефона. Подписание требует вашего подтверждения. Разработчик не собирает эти данные.</string>
   <string name="browser_start_and_open">Запустить и открыть</string>
   <string name="browser_service">Служба браузера</string>
   <string name="browser_needs_attention">Требуется внимание</string>

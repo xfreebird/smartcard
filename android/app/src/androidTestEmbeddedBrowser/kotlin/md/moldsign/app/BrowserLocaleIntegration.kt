@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
     private val html = """<!doctype html><html><body>Locale fixture<script>
         window.atBoot = {language:navigator.language, languages:navigator.languages,
+          nativeLanguage:Reflect.get(Navigator.prototype, 'language', navigator),
+          nativeLanguages:Reflect.get(Navigator.prototype, 'languages', navigator),
           state:JSON.parse(localStorage.getItem('vuex') || '{}')};
         </script></body></html>"""
     private lateinit var web: WebView
@@ -88,7 +90,15 @@ internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
 
     private fun checkBoot(language: String): JSONObject {
         val boot = JSONObject(JSONTokener(evaluate("JSON.stringify(window.atBoot)")).nextValue() as String)
-        check(boot.getString("language") == language) { "Browser locale at first script: $boot" }
+        // The shared locale script preserves an already matching browser locale, including
+        // its region and fallback list. Only a different language gets replaced.
+        val native = boot.getString("nativeLanguage")
+        val preserve = native.substringBefore('-').equals(language, ignoreCase = true)
+        val expected = if (preserve) native else language
+        val expectedList = if (preserve) boot.getJSONArray("nativeLanguages") else org.json.JSONArray().put(language)
+        check(boot.getString("language") == expected && boot.getJSONArray("languages").toString() == expectedList.toString()) {
+            "Browser locale at first script: $boot"
+        }
         check(boot.getJSONObject("state").getJSONObject("language").getString("culture") == language) {
             "MSign locale at first script: $boot"
         }

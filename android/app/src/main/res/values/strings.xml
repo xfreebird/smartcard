@@ -518,6 +518,8 @@ eSemnBun</string>
   <string name="browser_enter_address">Introdu sau lipește o adresă</string>
   <string name="browser_save_page">Salvează această pagină</string>
   <string name="browser_start_service">Pornești serviciul browserului?</string>
+  <string name="browser_start">Pornește</string>
+  <string name="browser_service_disclosure">Cât timp serviciul este activ, site-urile permise și aplicațiile de pe dispozitiv pot solicita certificatele de semnare înainte să introduci PIN-ul, inclusiv certificatul cardului NFC salvat pe care l-ai selectat.\n\nPentru autentificare sau semnare, acestea pot vedea numele tău și, dacă apar în certificat, IDNP-ul sau numărul de telefon. Semnarea necesită aprobarea ta. Dezvoltatorul nu colectează aceste date.</string>
   <string name="browser_start_and_open">Pornește și deschide</string>
   <string name="browser_service">Serviciu browser</string>
   <string name="browser_needs_attention">Necesită atenție</string>

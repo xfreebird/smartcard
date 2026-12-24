@@ -47,18 +47,9 @@
   "nameByPlatform": {
     "macos": "eSemnBun Desktop"
   },
-  "appGalleryCopy": [
-    [
-      "Compatible portals are available in the built-in browser;",
-      "Compatible portals open in your browser;"
-    ],
-    [
-      "access compatible services in the built-in browser.",
-      "open compatible services in your browser."
-    ],
-    [
-      "Built-in browser for compatible portals",
-      "Bookmarks for compatible portals"
-    ]
-  ]
+  "appGallery": {
+    "websiteSignIn": "WEBSITE SIGN-IN AND SIGNING\nThe developer of eSemnBun does not collect your certificate data. While the browser service is on, allowed websites and compatible apps on this device can request public eID certificates for website sign-in or signing. eSemnBun sends each full certificate directly to the requester, even before PIN entry. This includes a selected saved NFC certificate even when the card is absent. Each certificate contains your name and may include your personal identification number (IDNP), phone number and other fields. Your PIN and saved photo stay private. Signing requires separate approval. You can turn off the service in Browser.",
+    "releaseNotes": "You can sign in and sign documents on supported websites with your eID in the built-in browser. The browser service can share the full public certificate, including your name and any IDNP or phone number it contains. You can also save card details on your device and use your own image in a PDF stamp.",
+    "reviewNotes": "The developer does not collect certificate data. With Browser service on, allowed sites and local apps can request public eID certificates for login or signing before PIN entry. These contain a name and may include an IDNP and phone number. PIN and photo stay private. Demo mode needs no card."
+  }
 }

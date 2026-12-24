@@ -64,7 +64,7 @@ GH_HOST=github.com gh workflow run apple-testflight.yml -R xfreebird/smartcard \
 GH_HOST=github.com gh workflow run android-build.yml -R xfreebird/smartcard -f upload_play=false
 ```
 
-`only=desktop` keeps store builds out of Release. The Apple store packages come from Apple TestFlight. Android is built once by Android build, so Google Play and the website serve the same APK and bundle. The same run also builds the AppGallery edition for Huawei: the same version code and signing key, without the in-app browser, in the artifact `esemnbun-android-appgallery`. `only=all` also builds iOS and Android inside Release. Google Play accepts such a Release run as its source, but the Huawei workflow accepts only an Android build run.
+`only=desktop` keeps store builds out of Release. The Apple store packages come from Apple TestFlight. Android is built once by Android build, so Google Play and the website serve the same APK and bundle. The same run produces the separately marked Huawei APK in `esemnbun-android-appgallery`. It shares the version code, signing key and browser features with the standard edition. `only=all` also builds iOS and Android inside Release. Google Play accepts such a Release run as its source, but the Huawei workflow accepts only an Android build run.
 
 Identify each run by its workflow, inputs and head commit, and keep the Android build's run ID: the store steps reuse its artifact.
 
@@ -151,7 +151,7 @@ The publisher checks the APK identity and upload certificate, then uploads the b
 - `deferred_review`: an existing review was preserved and nothing was submitted.
 - `submitted`: sent for Google review. The Play Console's Publishing overview shows the approval.
 
-**Huawei AppGallery.** Huawei gets the AppGallery edition, which opens every site in the phone's browser. Stage that APK from the same run as a draft, then submit it for review with the owner's API credentials:
+**Huawei AppGallery.** Stage the AppGallery APK as a draft. Check the version code and signing certificate, the localized descriptions and release notes, the reviewer remarks and both privacy scenarios before submitting the new build.
 
 ```sh
 GH_HOST=github.com gh workflow run huawei-appgallery.yml -R xfreebird/smartcard -f android_run_id=ANDROID_RUN
@@ -159,7 +159,7 @@ GH_HOST=github.com gh run download ANDROID_RUN -R xfreebird/smartcard --name ese
 python3 scripts/appgallery.py --apk appgallery/eSemnBun-X.Y.Z-appgallery.apk --version-code CODE   # HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON set
 ```
 
-Both steps refuse a package that has the in-app browser.
+Both steps require the AppGallery edition marker, embedded browser code and browser connection resources. The APK upload preserves the existing store text and privacy tags. For browser sign-in and signing, disclose **Name**, **ID card** and **Phone number** under **App functionality** and **Disclosure to third parties**. Explain that the developer does not collect those certificate fields. While the browser connection is on, an allowed website can request a certificate containing these fields before PIN entry.
 
 The draft workflow defers without changes while an older review is active. The script reports when the build is already uploaded or superseded.
 

@@ -14,13 +14,13 @@ on macOS, Windows, Linux, iOS and Android. This policy explains what information
 ## Summary
 
 - eSemnBun has no user accounts, advertising or cross-app tracking.
-- Files selected for local signing and verification are processed on your device and ID card. If you upload a file to a website in the embedded browser, that website receives it. Browser signing also returns the requested result to the requesting website after authorization.
+- Files selected for local signing and verification are processed on your device and ID card. If you upload a file to a website in the embedded browser, that website receives it. When the browser connection is on, a permitted site can request your public certificate before you enter a PIN. The site receives a signature only after you approve signing.
 - For timestamped signatures and online certificate-status checks, the app contacts public trust services. These requests contain cryptographic hashes and certificate identifiers. They do not include document contents. This does not guarantee that a document or signature will be accepted for every legal or administrative use.
 
 ## Information the app processes on your device
 
-- The certificate on your ID card (your name, certificate number, issuer, validity): read from the card to show which
-  card is selected and to create signatures. It is read through a compatible reader or NFC on supported mobile devices. It is not sent to the developer. NFC signing does not read a card photograph, fingerprints or passport travel records.
+- The app reads the certificate on your ID card to identify the selected card and create signatures.
+  It contains your name, certificate number, issuer and validity dates. It may also include your IDNP, phone number and region. It is read through a compatible reader or NFC on supported mobile devices. It is not sent to the developer. NFC signing does not read a card photograph, fingerprints or passport travel records.
 - After signing or adding a card, eSemnBun can keep its public signing certificate or a fingerprint of it
   locally to identify the card even if you do not save a PIN. Settings → Saved cards may show the name
   from a certificate without a PIN. Signing does not require a chip portrait, identity fields or a saved copy.
@@ -130,18 +130,24 @@ The app connects to the following services:
 - Certificate status (OCSP) and revocation lists (CRL) (mdqsign.ocsp.pki.md, pki.md): for signature formats that embed
   validation data, the app asks whether a certificate is still valid. The OCSP request contains the certificate's
   serial number and identifiers of its issuer. Revocation lists are public files that are downloaded.
-- Browser connection (optional): the app can run a local service on your own device (127.0.0.1, not reachable from
-  other devices) so that government e-signature websites such as msign.gov.md can ask for a signature. Only websites
-  on the official MoldSign allow-list are accepted. The app requests authorization for the signing operation or a scoped batch and shows which website is asking and
-  what will be signed. The resulting signature is returned only to that website, after your confirmation. You can
-  switch this feature off in the app.
+- The optional browser connection runs on your device (127.0.0.1). While it is on, a website on the
+  MoldSign allow-list, such as mpass.gov.md or msign.gov.md, can request the full public signing certificates
+  of available cards for eID sign-in or signing. Compatible apps on the same device can also request them.
+  On Android, the selected NFC certificate may be available from a saved card without a fresh tap.
+- The recipient can see your name, personal identification number (IDNP) if present and any other fields
+  in the certificate, such as a phone number or region, before you enter a PIN or approve a signature.
+  The eSemnBun developer does not collect these details through this connection. The receiving website or
+  app handles the information under its own privacy policy.
+- The app shows which site is asking you to sign. It returns the signature to that site only after you
+  approve the request or a batch of requests. The certificate request does not send your PIN, private key
+  or saved card photo. You can turn off the browser connection in the app.
 - On Apple devices where iCloud is available, browser bookmarks can sync through iCloud. These
   records include titles, web addresses and icon choices. The app excludes browsing history, cookies
   and page contents from bookmark sync. Remove a bookmark in the bookmarks list to delete it.
 - Standalone desktop editions can check esemnbun.md for updates. The web host receives ordinary
   network information such as the requesting IP address. The check sends no document or card data.
 - Websites you open through eSemnBun receive ordinary web requests. Each site’s own privacy policy
-  applies. The AppGallery edition opens links in a separate browser.
+  applies. The built-in Android browser allows third-party cookies. From version 0.2.21, the AppGallery edition supports both the built-in browser and the phone’s browser.
 
 The public trust services are operated by Moldovan public institutions. Their privacy policies apply to their processing.
 

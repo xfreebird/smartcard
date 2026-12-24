@@ -136,13 +136,15 @@ public sealed class IdentityUnlockSession
             if (!keep)
             {
                 CryptographicOperations.ZeroMemory(value);
-                grant.Revocation.Cancel();
+                var revocation = grant.Revocation.CancelAsync();
+                // Invalidate the grant before yielding so a silent refresh cannot reuse a failed read.
                 if (ReferenceEquals(_grants.GetValueOrDefault(scope), grant))
                 {
                     _grants.Remove(scope);
                     ScheduleExpiration();
                     Announce(grant);
                 }
+                await revocation;
             }
         }
     }

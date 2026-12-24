@@ -169,6 +169,23 @@ public class IdentityUnlockSessionTests
     }
 
     [Fact]
+    public async Task AFailedSilentReadRevokesAccessBeforeExpiryHandlersRun()
+    {
+        var session = Create();
+        await Read(session, s_first);
+        Task<bool>? refresh = null;
+        session.Expired += certificate =>
+        {
+            Assert.False(session.Contains(certificate));
+            refresh = Read(session, certificate, silent: true);
+        };
+        Assert.Null(await session.LoadAsync(s_first, "first", (_, _) => Task.FromResult<byte[]?>(null), silent: true));
+        Assert.NotNull(refresh);
+        await Cancelled(() => refresh);
+        Assert.False(await Read(session, s_first));
+    }
+
+    [Fact]
     public async Task ALateReplyAfterLockForgetExpiryOrCancellationIsDiscardedAndCleared()
     {
         foreach (var end in (Action<IdentityUnlockSession, CancellationTokenSource>[])[

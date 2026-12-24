@@ -141,7 +141,7 @@ class WorkflowContracts(unittest.TestCase):
             self.assertLess(block.index('"GITHUB_ACTIONS"'), block.index('mavenCentral()'))
             self.assertIn('"https://maven-central.storage-download.googleapis.com/maven2"', block)
 
-    def test_huawei_gets_only_the_edition_without_the_in_app_browser(self):
+    def test_huawei_gets_only_the_separate_browser_enabled_appgallery_edition(self):
         flows = ROOT/'.github/workflows'
         package = (ROOT/'scripts/package-android.sh').read_text()
         self.assertIn('-PappGallery=true :app:assembleRelease', package)
@@ -165,27 +165,43 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn('gh run download "$SOURCE_RUN" --name esemnbun-android --dir',
                       (flows/'android-play-publish.yml').read_text())
         ci = (flows/'ci.yml').read_text()
-        self.assertIn("-PappGallery=true :app:testDebugUnitTest --tests 'md.moldsign.app.ui.BrowserAndLayoutUiTest' "
-                      ":app:assembleRelease", ci)
+        gallery_step = ci.split('-PappGallery=true :app:testDebugUnitTest', 1)[1].split(':app:assembleRelease', 1)[0]
+        for check in ('ui.BrowserAndLayoutUiTest', 'ui.DesktopLoginUiTest', 'infrastructure.DesktopLoginPolicyTest'):
+            self.assertIn(f"--tests 'md.moldsign.app.{check}'", gallery_step)
         for edition, package in (('standard', 'outputs/apk/release/app-release-unsigned.apk'),
                                  ('standard', 'outputs/bundle/release/app-release.aab'),
                                  ('appgallery', 'appgallery/outputs/apk/release/app-release-unsigned.apk')):
             self.assertIn(f'python3 scripts/android_edition.py --expect {edition} android/app/build/{package}\n', ci)
         gradle = (ROOT/'android/app/build.gradle.kts').read_text()
-        self.assertIn('if (!appGallery) implementation(libs.androidx.webkit)', gradle)
-        self.assertNotRegex(gradle, r'(?m)^\s*implementation\(libs\.androidx\.webkit\)')
+        self.assertRegex(gradle, r'(?m)^\s*implementation\(libs\.androidx\.webkit\)')
+        self.assertIn('getByName("main").kotlin.srcDir("src/embeddedBrowser/kotlin")', gradle)
+        self.assertNotIn('src/externalBrowser', gradle)
+        self.assertIn('if (appGallery) "src/appgallery/assets" else "src/standard/assets"', gradle)
+        for edition in ('standard', 'appgallery'):
+            marker = ROOT / 'android/app/src' / edition / 'assets/esemnbun-edition.txt'
+            self.assertEqual(marker.read_bytes(), (edition + '\n').encode('ascii'))
+        upload = huawei.index('python scripts/appgallery.py --apk')
+        for gate in ('/apksigner" verify', '"$package" == md.esemnbun.app', '"$version_code" =~ ^[1-9][0-9]*$'):
+            self.assertLess(huawei.index(gate), upload)
 
     def test_sonar_analyzes_only_shipped_runtime_code(self):
         settings = dict(line.split('=', 1) for line in (ROOT/'.sonarcloud.properties').read_text().splitlines()
                         if line.startswith('sonar.'))
         runtime = ('swift/MoldSignKit/Sources/', 'apple/Apps/', 'apple/Helpers/', 'apple/ShareExtension/',
                    'apple/WidgetExtension/', 'linux/Sources/', 'android/core/src/main/', 'android/transport-usb/src/main/',
-                   'android/app/src/main/', 'android/app/src/embeddedBrowser/', 'android/app/src/externalBrowser/',
+                   'android/app/src/main/', 'android/app/src/embeddedBrowser/',
                    'android/app/src/release/', 'windows/src/', 'website/src/')
         inclusions = settings['sonar.inclusions'].split(',')
         self.assertEqual(sorted(entry.removesuffix('**') for entry in inclusions), sorted(runtime))
         for entry in inclusions:
             self.assertTrue((ROOT/entry.removesuffix('/**')).is_dir(), entry)
+        # The .NET scanner can only include Swift and Kotlin roots MSBuild passes to it.
+        targets = (ROOT/'windows/Directory.Build.targets').read_text()
+        for entry in runtime:
+            if entry.startswith(('apple/', 'android/')):
+                root = 'android/*/src/main/' if entry.endswith('/src/main/') else entry
+                suffix = 'swift' if entry.startswith('apple/') else 'kt'
+                self.assertIn(f'$(MoldSignRepoRoot)/{root}**/*.{suffix}', targets)
         self.assertEqual(settings['sonar.test.exclusions'], '**/*')
         self.assertNotIn('sonar.tests', settings)
         workflow = (ROOT/'.github/workflows/sonar-coverage.yml').read_text()

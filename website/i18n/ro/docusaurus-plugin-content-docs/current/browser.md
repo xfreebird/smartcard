@@ -17,7 +17,7 @@ Deschide **Browser**, alege o dală sau introdu adresa unui site, apoi deschide 
 | --- | --- |
 | iPhone | Site-urile se deschid în eSemnBun. Apasă indicatorul NFC sau Cititor de carduri de lângă Marcaje pentru a schimba metoda sau a verifica un avertisment. Câmpul de adresă se află deasupra filelor aplicației. |
 | iPad și iPhone Duo deschis | Alege **În aplicație** sau **Alături de aplicație**. Pentru semnare în browserul extern, menține eSemnBun vizibilă lângă acesta. Adresa rămâne în bara de sus a browserului. |
-| Android | Alege **În aplicație** sau **Browser extern**. Ediția din Huawei AppGallery nu are această alegere: fiecare site se deschide în browserul telefonului. Comutatorul serviciului de browser controlează conexiunea separat. Când apare solicitarea, **Pornește și deschide** continuă către site-ul ales. |
+| Android | Alege **În aplicație** pentru a te autentifica în MPass cu cartea de identitate electronică direct în eSemnBun. Opțiunea este disponibilă și în versiunea din Huawei AppGallery. Alege **Browser extern** pentru a deschide site-urile în browserul preferat. Controlezi separat conexiunea cu ajutorul comutatorului **Serviciu browser**. Dacă ți se cere, apasă **Pornește și deschide**. |
 | macOS | Alege browserul integrat sau extern. Secțiunea Card din bara laterală afișează cititoarele și identitățile. Apasă **⌘L** pentru a selecta adresa în bara de instrumente de sus. |
 | Windows | Alege browserul integrat sau implicit. Dacă serviciul este oprit, **Pornește și deschide** îl pornește înainte de a deschide site-ul. Apasă **Ctrl+L** pentru a selecta adresa în bara de instrumente de sus. |
 | Linux | Site-urile se deschid în browserul implicit. Gestionează marcajele aplicației din Browser în eSemnBun. |
