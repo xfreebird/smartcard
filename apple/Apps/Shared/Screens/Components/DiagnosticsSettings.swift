@@ -103,13 +103,36 @@ struct TextFile: FileDocument, Transferable {
     }
 }
 
+/// A retry must retire the old report before another device can answer.
+/// Otherwise unplugging the reader can leave a shareable report beside a failure.
+@MainActor @Observable
+final class DeviceReportSession {
+    private(set) var report: String?
+    private(set) var failed = false
+    private(set) var reading = false
+
+    func read(using model: AppModel) async {
+        guard !reading else { return }
+        reading = true
+        failed = false
+        report = nil
+        defer { reading = false }
+        let result = await model.deviceReport()
+        guard !Task.isCancelled else { return }
+        report = result
+        failed = result == nil
+    }
+}
+
 /// Reads the device in the reader with read-only commands and shows the report before anything is shared.
 struct DeviceReportSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var report: String?
-    @State private var failed = false
-    @State private var reading = false
+    @State private var session: DeviceReportSession
+
+    init(session: DeviceReportSession? = nil) {
+        _session = State(initialValue: session ?? DeviceReportSession())
+    }
     #if os(macOS)
     @State private var saving = false
     #endif
@@ -120,15 +143,15 @@ struct DeviceReportSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L10n.text(.diag_probe_detail)).font(.callout).foregroundStyle(.secondary)
                     Button {
-                        Task { await read() }
+                        Task { await session.read(using: model) }
                     } label: {
-                        if reading { ProgressView().controlSize(.small) } else { Text(L10n.text(.diag_probe_run)) }
-                    }.buttonStyle(.borderedProminent).disabled(reading).accessibilityIdentifier("deviceReport.read")
-                    if failed {
+                        if session.reading { ProgressView().controlSize(.small) } else { Text(L10n.text(.diag_probe_run)) }
+                    }.buttonStyle(.borderedProminent).disabled(session.reading).accessibilityIdentifier("deviceReport.read")
+                    if session.failed {
                         Text(L10n.text(.diag_probe_none)).font(.callout).foregroundStyle(.red)
                             .accessibilityIdentifier("deviceReport.failed")
                     }
-                    if let report {
+                    if let report = session.report {
                         Text(verbatim: report).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
@@ -159,14 +182,5 @@ struct DeviceReportSheet: View {
         #if os(macOS)
         .frame(width: 560, height: 520)
         #endif
-    }
-
-    private func read() async {
-        reading = true
-        failed = false
-        defer { reading = false }
-        let result = await model.deviceReport()
-        report = result
-        failed = result == nil
     }
 }

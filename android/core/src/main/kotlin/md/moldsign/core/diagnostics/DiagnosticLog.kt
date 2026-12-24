@@ -160,8 +160,11 @@ class DiagnosticLog {
                 taken++
                 out.append(if (isWord(point) || point == 0x2E || point == 0x5F) point.toChar() else '-')
             }
-            return if (out.isEmpty()) "unknown" else out.toString()
+            // Some PC/SC names include a serial number alongside the reader model.
+            return if (out.isEmpty()) "unknown" else readerSerial.replace(out, "redacted")
         }
+
+        private val readerSerial = Regex("(?i)(?:serial|s-n|sn)[-_.]+[a-z0-9_.-]+|[a-f0-9]{8,}")
 
         /** The code of an error: its kind and, for a card, the status word. */
         fun codeFor(error: Throwable): String = when (error) {

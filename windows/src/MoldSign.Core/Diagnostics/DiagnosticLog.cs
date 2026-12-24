@@ -45,7 +45,7 @@ public readonly struct DiagnosticValue
 /// computer until its owner shares it.
 /// </para>
 /// </summary>
-public sealed class DiagnosticLog
+public sealed partial class DiagnosticLog
 {
     public static DiagnosticLog Shared { get; } = new();
     public const int Schema = 1;
@@ -150,8 +150,13 @@ public sealed class DiagnosticLog
             var value = rune.Value;
             result.Append(IsWord(value) || value is 0x2E or 0x5F ? (char)value : '-');
         }
-        return result.Length == 0 ? "unknown" : result.ToString();
+        return result.Length == 0 ? "unknown" : ReaderSerial().Replace(result.ToString(), "redacted");
     }
+
+    // Some PC/SC names include a serial number alongside the reader model.
+    [System.Text.RegularExpressions.GeneratedRegex("(?i)(?:serial|s-n|sn)[-_.]+[a-z0-9_.-]+|[a-f0-9]{8,}",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant, 100)]
+    private static partial System.Text.RegularExpressions.Regex ReaderSerial();
 
     /// <summary>The code of an error: its kind and, for a card, the status word.</summary>
     public static string CodeFor(Exception error)

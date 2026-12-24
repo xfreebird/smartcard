@@ -54,6 +54,66 @@ final class MacOfflineTests: XCTestCase {
                        access: access, previews: previews)
     }
 
+    private final class ProbeToken: CardTransport {
+        let readerName = "Synthetic reader with private serial ABCDEF0123"
+        let atr: Data?
+        private(set) var commands = [Data]()
+        private(set) var disconnected = false
+
+        init(atr: String) { self.atr = Data(hex: atr) }
+        func transmit(_ apdu: Data) throws -> Data {
+            commands.append(apdu)
+            return Data([0x6A, 0x82])
+        }
+        func disconnect() { disconnected = true }
+    }
+
+    func testDiagnosticsRecognizeTokensWithoutEnablingSigningOrLeavingAStaleReport() async throws {
+        let model = try makeFixture().model
+        let session = DeviceReportSession()
+        func renderReport() {
+            MacScreenFixture.render(DeviceReportSheet(session: session), model: model, width: 560, height: 520)
+        }
+        let form = Form { DiagnosticsSettings(showsReport: .constant(false)) }
+            .deviceReportSheet(isPresented: .constant(false))
+        MacScreenFixture.render(form, model: model, width: 540, height: 480)
+        renderReport()
+        XCTAssertNil(session.report)
+        XCTAssertFalse(session.failed)
+        XCTAssertFalse(AppDiagnostics.isRecording)
+
+        for (atr, match) in [("3BD518008131FE7D68BF81AA4547", "exact"),
+                             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked")] {
+            let token = ProbeToken(atr: atr)
+            model.service.transportFactory = { _ in token }
+            await session.read(using: model)
+            XCTAssertFalse(session.reading)
+            XCTAssertFalse(session.failed)
+            let text = try XCTUnwrap(session.report)
+            XCTAssertTrue(text.contains("atr-match " + match))
+            XCTAssertTrue(text.contains("token-signing unsupported"))
+            XCTAssertFalse(text.uppercased().contains("A1B2C3D4"))
+            XCTAssertFalse(text.contains("ABCDEF0123"))
+            XCTAssertFalse(token.commands.isEmpty)
+            XCTAssertTrue(token.commands.allSatisfy(DeviceProbe.allows))
+            XCTAssertTrue(token.disconnected)
+            XCTAssertNil(model.pinRequest)
+            renderReport()
+            let attachment = TextFile(data: Data(text.utf8))
+            XCTAssertEqual(attachment.name, "esemnbun-device-report.txt")
+            XCTAssertEqual(String(decoding: attachment.data, as: UTF8.self), text)
+        }
+
+        model.service.transportFactory = { _ in throw CardError.noReader }
+        await session.read(using: model)
+        XCTAssertTrue(session.failed)
+        XCTAssertFalse(session.reading)
+        XCTAssertNil(session.report, "An unplugged token must not leave its predecessor available to share")
+        renderReport()
+        XCTAssertFalse(AppDiagnostics.isRecording)
+        XCTAssertNil(model.pinRequest)
+    }
+
     func testOlderScanAndSavedCopyConvergeOnlyAfterSuccessfulUnlock() async throws {
         let f = try makeFixture()
         let model = f.model

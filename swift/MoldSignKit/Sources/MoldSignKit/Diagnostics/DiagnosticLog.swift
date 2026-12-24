@@ -97,7 +97,10 @@ public final class DiagnosticLog: @unchecked Sendable {
                 || value == 0x2E || value == 0x5F
             out.unicodeScalars.append(keep ? scalar : "-")
         }
-        return out.isEmpty ? "unknown" : out
+        // Some PC/SC names include a serial number alongside the reader model.
+        if out.isEmpty { return "unknown" }
+        return out.replacingOccurrences(of: "(?i)(?:serial|s-n|sn)[-_.]+[a-z0-9_.-]+|[a-f0-9]{8,}",
+                                        with: "redacted", options: .regularExpression)
     }
 
     /// The code of an error: its kind and, for a card, the status word.

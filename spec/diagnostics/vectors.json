@@ -706,8 +706,20 @@
       "name" : "ACS ACR39U ICC Reader 00 00"
     },
     {
-      "code" : "Gemalto-PC-Twin-Reader--A1B2C3D4--00-00",
+      "code" : "Gemalto-PC-Twin-Reader--redacted--00-00",
       "name" : "Gemalto PC Twin Reader (A1B2C3D4) 00 00"
+    },
+    {
+      "code" : "Reader-redacted-slot-1",
+      "name" : "Reader 123456789012 slot 1"
+    },
+    {
+      "code" : "Reader-redacted",
+      "name" : "Reader S/N: Z9Q65XP1"
+    },
+    {
+      "code" : "Reader-redacted",
+      "name" : "Reader Serial: GFZ71392"
     },
     {
       "code" : "unknown",

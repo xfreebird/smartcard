@@ -55,6 +55,26 @@ final class MobileScreensTests: XCTestCase {
         XCTAssertFalse(preview.unlocking)
     }
 
+    @MainActor func testDiagnosticsAndPINSetupCannotReadOrSaveDemoCredentials() async throws {
+        let model = try wallet()
+        let preview = MobileIdentityPreview()
+        let certificate = try XCTUnwrap(model.cards.first?.certificate)
+        let selection = model.selectedCard
+        let before = model.registeredCards.map(\.id)
+        XCTAssertFalse(AppDiagnostics.isRecording)
+        let form = Form { DiagnosticsSettings(showsReport: .constant(false)) }
+            .deviceReportSheet(isPresented: .constant(false))
+        try await mount(form, model, preview)
+        XCTAssertFalse(AppDiagnostics.isRecording)
+        XCTAssertFalse(model.canSaveMobilePIN(for: certificate))
+        try await mount(MobileSavePINSheet(certificate: certificate), model, preview)
+        XCTAssertThrowsError(try model.saveMobilePIN("1234", for: certificate))
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+        XCTAssertEqual(model.selectedCard, selection)
+        XCTAssertEqual(model.registeredCards.map(\.id), before)
+        XCTAssertNil(preview.copy)
+    }
+
     @MainActor func testSavedSettingsListAndDetailReflectDefaultAndPINRemoval() async throws {
         let model = try wallet()
         let preview = MobileIdentityPreview()
