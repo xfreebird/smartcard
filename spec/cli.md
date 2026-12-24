@@ -48,7 +48,8 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
 | `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
 | `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
-| `--experimental-tokens` | Recognize supported USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` has the same effect. Token signing is unavailable. |
+| `--experimental-tokens` | Recognize supported USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` has the same effect. Standard builds do not sign with tokens. |
+| `--epass2003` | Swift CLI only. With `cert --experimental-tokens --reader NAME`, use the [ePass2003 pilot](../docs/epass2003.md) to read the signing certificate for the confirmed STISC profile. Exclusive access, no PIN or fallback. |
 
 Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply a PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
 

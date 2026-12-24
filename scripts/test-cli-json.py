@@ -68,6 +68,12 @@ def main():
             (['xades', 'XAdES-BES', unsigned, protected], ''),
             (['xades', 'XAdES-BES', unsigned, 'ignored', '--nfc'], ''),
             (['cert', '--phone'], ''),
+            (['cert', '--epass2003', '--reader', 'test'], ''),
+            (['cert', '--epass2003', '--experimental-tokens'], ''),
+            (['cert', '--epass2003', '--experimental-tokens', '--reader', 'test', '--pin-stdin'], ''),
+            (['cert', '--diagnostic-log', '--epass2003', '--experimental-tokens', '--reader', 'test'], ''),
+            (['sign', unsigned, '--experimental-tokens', '--reader', 'test', '--epass2003'], ''),
+            (['sign-hex', '00', '--experimental-tokens', '--reader', 'test', '--epass2003'], ''),
             (['sign-hex', '00', '--nfc'], ''),
             (['server', '--phone'], ''),
         ]

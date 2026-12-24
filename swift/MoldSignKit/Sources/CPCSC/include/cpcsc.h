@@ -36,9 +36,16 @@ extern int32_t c_scard_reader_atr(void *ctx, const char *reader, uint8_t *atr, u
 /// 1 when the PC/SC stack is usable on this platform build.
 extern int32_t c_scard_available(void);
 
-// ICAO 9303 BAC only. Fixed zero IV, input already padded to a multiple of 8. Returns zero on success.
+// ICAO 9303 BAC and the ePass2003 challenge response. Fixed zero IV, input already padded to a multiple of 8. Returns zero on success.
 extern int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
                               const uint8_t *input, size_t length, uint8_t *output);
+
+// Fails before EXTERNAL AUTHENTICATE if either legacy primitive is unavailable.
+extern int32_t c_epass_answer(const uint8_t *pin, size_t pin_len, const uint8_t challenge[8], uint8_t out[8]);
+
+// ePass2003 AES-128 CBC with no padding. Caller supplies exactly length bytes of output.
+extern int32_t c_epass_aes_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
+                               const uint8_t *iv, const uint8_t *input, size_t length, uint8_t *output);
 
 // ---- AES-256 (CommonCrypto on Apple, OpenSSL libcrypto on Linux or with MOLDSIGN_OPENSSL) ----
 extern int32_t c_aes256_ecb_encrypt(const uint8_t *key, uint32_t key_len, const uint8_t *in, uint8_t *out);

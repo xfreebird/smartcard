@@ -5,7 +5,7 @@
 #include <CommonCrypto/CommonCryptor.h>
 #endif
 
-// ICAO Doc 9303-11, BAC. One short APDU per call. The final block on decrypt
+// ICAO Doc 9303-11 BAC and ePass2003. One short APDU per call. The final block on decrypt
 // is checked and unpadded by the caller only after authenticating the message.
 int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
                        const uint8_t *input, size_t length, uint8_t *output) {
@@ -16,7 +16,7 @@ int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
     if (!ctx) return -1;
     int used = 0, last = 0;
     uint8_t final[EVP_MAX_BLOCK_LENGTH];
-    int ok = EVP_CipherInit_ex(ctx, EVP_des_ede3_cbc(), NULL, key, iv, encrypt) == 1 // NOSONAR S5547: ICAO 9303-11 BAC only
+    int ok = EVP_CipherInit_ex(ctx, EVP_des_ede3_cbc(), NULL, key, iv, encrypt) == 1 // NOSONAR S5547: ICAO BAC and ePass2003 protocols
           && EVP_CIPHER_CTX_set_padding(ctx, 0) == 1
           && EVP_CipherUpdate(ctx, output, &used, input, (int)length) == 1
           && EVP_CipherFinal_ex(ctx, final, &last) == 1
