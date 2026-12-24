@@ -27,4 +27,4 @@ Your private key stays on the card. An incorrect PIN is never retried automatica
 
 eSemnBun is an independent app. It does not represent the Government of Moldova or public-service operators. Portal availability and authentication methods are controlled by their providers.
 
-The Mac App Store version uses CryptoTokenKit and App Sandbox. Export results to a chosen location. The external card-insertion helper, vendor-app process control and browser routes accepting arbitrary filesystem paths are not included.
+The Mac App Store version uses CryptoTokenKit and App Sandbox. Export results to a chosen location. In General settings, you can enable a sandboxed helper that reopens the app when you insert a card. Browser requests cannot specify arbitrary file paths.

@@ -7,7 +7,7 @@ Checked 1 November 2026 against the official requirements below. This is a local
 Official source: [MSIX screenshots, images and trailers](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images).
 
 - Four native desktop screenshots per Romanian, English and Russian listing. PNG, at least 1366 × 768 pixels, below 50 MB each. Captures use DWM visible window bounds, avoiding unrelated desktop content.
-- Screenshots contain actual app UI with fictional cards and synthetic documents. No promotional overlay or extra logo is added. The source capture flag suppresses only the demo banner in Debug screenshot fixtures; normal demo mode remains labelled.
+- Screenshots contain actual app UI with fictional cards and synthetic documents. No promotional overlay or extra logo is added. Demo mode uses fictional data without a persistent banner. Keep capture fixtures separate from physical cards and personal files.
 - Localized captions are separate JSON entries, each below 200 characters. The Store uploads screenshots/captions per locale.
 - Optional hero art is 1920 × 1080 PNG, without text, app UI, device imagery, national/political imagery or flags. It uses a document/signature motif. Do not upload the contact sheet as a listing image.
 - The optional app tile is 300 × 300 PNG from the app's existing artwork.

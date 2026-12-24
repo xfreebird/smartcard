@@ -8,11 +8,29 @@ using System;using System.Runtime.InteropServices;
 public static class StoreWindow {
  [StructLayout(LayoutKind.Sequential)] public struct RECT {public int Left,Top,Right,Bottom;}
  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out RECT rect,int size);
+ public static RECT GetBounds(IntPtr window) {
+    RECT rect;
+    Marshal.ThrowExceptionForHR(DwmGetWindowAttribute(window,9,out rect,Marshal.SizeOf(typeof(RECT))));
+    return rect;
+ }
  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int hgt,bool repaint);
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int cmd);
 }
 '@
+function Wait-StoreControl([IntPtr]$Window, [string]$AutomationId) {
+ $condition = [System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $AutomationId)
+ $deadline = (Get-Date).AddSeconds(10)
+ do {
+  $element = [System.Windows.Automation.AutomationElement]::FromHandle($Window)
+  $control = $element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  if ($control -and $control.Current.IsEnabled -and !$control.Current.IsOffscreen) { return $control }
+  Start-Sleep -Milliseconds 150
+ } while ((Get-Date) -lt $deadline)
+ throw "No visible control with AutomationId '$AutomationId' on $page ($locale)"
+}
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $audit=@();$launched=$null
 try {
@@ -26,25 +44,28 @@ try {
    $deadline=(Get-Date).AddSeconds(40)
    while(!(Test-Path $ready) -and (Get-Date)-lt $deadline){Start-Sleep -Milliseconds 200;$launched.Refresh();if($launched.HasExited){throw "QA app exited $($launched.ExitCode)"}}
    if(!(Test-Path $ready)){throw "Ready timeout $page"}
-   $launched.Refresh();$h=$launched.MainWindowHandle
-   if(!$h){throw 'No QA main window'}
+   $marker=Get-Content -LiteralPath $ready -Raw | ConvertFrom-Json
+   if($marker.ProcessId -ne $launched.Id -or $marker.Page -ne $page -or $marker.Scenario -ne '2' -or !$marker.Window) {
+    throw "Unexpected demo capture marker for $page ($locale)"
+   }
+   $h=[IntPtr]::new([long]$marker.Window)
+   if([System.Windows.Automation.AutomationElement]::FromHandle($h).Current.ProcessId -ne $launched.Id) {
+    throw 'Unexpected QA window owner'
+   }
    [StoreWindow]::ShowWindow($h,9)|Out-Null;[StoreWindow]::MoveWindow($h,20,20,1382,916,$true)|Out-Null;[StoreWindow]::SetForegroundWindow($h)|Out-Null;Start-Sleep -Milliseconds 1500
    if($page -eq 'card') {
-    $element=[System.Windows.Automation.AutomationElement]::FromHandle($h)
-    $condition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'SettingsCardDetails')
-    $button=$element.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
-    if(!$button){throw 'Cards and readers action is missing from Settings'}
+    $button=Wait-StoreControl $h 'SettingsCardDetails'
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 1200
+    $null=Wait-StoreControl $h 'CardScroll'
    }
    if($page -eq 'sign') {
-    $element=[System.Windows.Automation.AutomationElement]::FromHandle($h)
-    $condition=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)
-    $buttons=$element.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)
-    foreach($button in $buttons){if($button.Current.Name -match 'Alege|Choose|\u0412\u044b\u0431'){try{$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();break}catch{}}}
-    Start-Sleep -Milliseconds 1800
+    $button=Wait-StoreControl $h 'ChooseDocuments'
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null=Wait-StoreControl $h 'SignFileOptions'
    }
-   $rect=[StoreWindow+RECT]::new();[StoreWindow]::DwmGetWindowAttribute($h,9,[ref]$rect,16)|Out-Null
+   Start-Sleep -Milliseconds 600
+   if([StoreWindow]::GetForegroundWindow() -ne $h){throw "Lost focus before $page capture ($locale)"}
+   $rect=[StoreWindow]::GetBounds($h)
    $width=$rect.Right-$rect.Left;$height=$rect.Bottom-$rect.Top
    if($width -lt 1366 -or $height -lt 768){throw "Native screenshot is too small: $width x $height"}
    $bitmap=[Drawing.Bitmap]::new($width,$height);$g=[Drawing.Graphics]::FromImage($bitmap);$g.CopyFromScreen($rect.Left,$rect.Top,0,0,$bitmap.Size);$target=Join-Path $folder "$page.png";$bitmap.Save($target,[Drawing.Imaging.ImageFormat]::Png);$g.Dispose();$bitmap.Dispose()

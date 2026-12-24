@@ -27,4 +27,4 @@ Cheia privată rămâne pe card. Un PIN greșit nu este reîncercat automat. Mod
 
 eSemnBun este o aplicație independentă și nu reprezintă Guvernul Republicii Moldova sau operatorii serviciilor publice. Disponibilitatea portalurilor și metodele de autentificare depind de furnizorii lor.
 
-Versiunea Mac App Store folosește CryptoTokenKit și sandbox. Rezultatele se exportă într-o locație aleasă. Helperul extern de pornire la inserarea cardului, controlul aplicației furnizorului și rutele web cu căi arbitrare de fișiere nu sunt incluse.
+Versiunea din Mac App Store folosește CryptoTokenKit și App Sandbox. Exportă rezultatele în locul ales. În configurările generale poți activa un serviciu izolat care redeschide aplicația când introduci un card. Cererile din browser nu pot indica căi arbitrare către fișiere.

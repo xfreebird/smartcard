@@ -1,36 +1,21 @@
-# eSemnBun agent integration pack
+# eSemnBun desktop MCP examples
 
-User setup and official sources: [Connect your AI agent](../../website/docs/integrations/mcp-agents.md).
-The shared [document skill](skills/esemnbun-documents/SKILL.md) is the source for all client
-instructions. It is a user-facing signing/verification skill, separate from repository
-maintenance skills under `.agents/skills/`.
+Start with [Connect an AI agent](../../website/docs/integrations/mcp-agents.md). The eSemnBun desktop app hosts the MCP server on macOS, Windows and Linux. The standalone CLI only works with a card reader for card operations.
 
-`scripts/agents/export_integrations.py` exports MCP configuration fragments plus a native
-skill, rule, workflow or instruction file for ten clients on three desktop platforms.
-Claude Code additionally gets a local plugin containing its MCP configuration and skill.
-No binaries, credentials, hooks or automatic signing permissions are bundled. Inspect and merge
-exports into existing settings; do not replace personal configuration files wholesale.
-The exporter requires a new destination directory and never installs or launches clients.
-Downloaded examples use fictional paths that must be customized.
+In eSemnBun, select a dedicated folder for PDFs, enable MCP and add a client. Copy its configuration into that client's private local settings. The bearer token is a secret. Never paste it into a prompt, commit it to a repository or use a shared team configuration. Each client needs its own token. Revoke the client in eSemnBun if its configuration leaks.
 
-After modifying the shared skill or exporter, regenerate the checked-in public ZIP:
+The [document skill](skills/esemnbun-documents/SKILL.md) explains verification, stamp suggestions, approval and cancellation. It can be installed separately in a compatible client. No approval rule in a client can replace your confirmation in the desktop app.
+
+## Maintaining the examples
+
+The public ZIP contains ten example configurations for local HTTP clients, with a placeholder in place of the token. The same files work across all three desktop systems. It contains no credentials, executables or installed skills. Only the running app can grant access. The exporter never installs or launches clients.
+
+From the repository root, regenerate the ZIP and check the examples with these commands.
 
 ```sh
-python3 scripts/agents/generate-web-data.py
 python3 scripts/agents/export_integrations.py \
   --archive website/static/downloads/esemnbun-agent-integrations.zip
 python3 -m unittest discover -s scripts/agents -p 'test_*.py' -v
 ```
 
-The ZIP has deterministic file order, timestamps and permissions. Focused checks cover all
-30 client/platform combinations, Windows argument escaping, explicit broker selection,
-conservative unattended/approval defaults, existing-directory refusal and archive freshness.
-They do not establish end-to-end client compatibility or real-card signing.
-
-When changing vendor configuration shapes, verify the official sources linked in the guide.
-When changing tool names, inputs or lifecycle, reconcile the shared skill with `spec/mcp.md`
-and the actual Swift/Windows server contracts. Update the guide, pack and `PLAN.md` together.
-Do not install these exports into the maintainer's personal agent settings as part of packaging.
-
-The browser configurator reads `website/src/data/agent-integrations.json`, generated from the
-same client catalog and skill. Regenerate it when changing either, then run the website tests.
+The tests check the configuration shapes, absence of obsolete command options and archive contents. They do not exercise installed clients or a physical card. Check the [MCP contract](../../spec/mcp.md) and current native server implementations when changing tools, inputs, permissions or request lifetimes.

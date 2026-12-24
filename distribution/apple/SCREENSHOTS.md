@@ -21,7 +21,7 @@ Current official sources checked 1 November 2026:
 
 ## Reproduce
 
-Use a current Debug application with presentation fixtures. The isolated capture flags require all of: Debug, mock card fixture, `md.esemnbun.qa.*` preferences, `MSIGN_QA_NO_HARDWARE=1`, and `MSIGN_SCREENSHOT_CAPTURE=1` to suppress the demo notice. Ordinary demo sessions and Release builds retain the notice. Capture never starts hardware monitoring or submits a PIN.
+Use a current Debug application with presentation fixtures. For isolated screenshots, use a Debug build with a mock card fixture, `md.esemnbun.qa.*` preferences, `MSIGN_QA_NO_HARDWARE=1` and `MSIGN_SCREENSHOT_CAPTURE=1`. Demo mode has no persistent banner. Capture never starts hardware monitoring or submits a PIN.
 
 The all-platform entry point is `python3 distribution/tools/create-store-screenshots.py --output /path/output`. Apple alone: `python3 distribution/tools/apple_capture_all.py --output /path/output`. It builds current SDK applications, chooses the latest installed stable iOS 26 runtime, creates task-owned simulators and deletes only those simulators after capture. Manifests record the exact runtime and SDK; iOS 18 captures are rejected so the real system Liquid Glass tab bar is retained.
 

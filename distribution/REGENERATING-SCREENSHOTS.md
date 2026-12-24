@@ -6,7 +6,7 @@ From the repository root:
 python3 distribution/tools/create-store-screenshots.py --output "$HOME/Desktop/esemnbun-store-submission/current"
 ```
 
-The entry point builds and captures isolated mock applications, sequentially runs Apple, Windows and Android capture drivers, renders localized presentations, validates the Apple upload slots and metadata, and writes `pack-manifest.json` with source revision and image hashes. It never uses physical cards or PINs. Demo banners are suppressed only in guarded Debug capture fixtures. Normal interactive demo mode remains labelled.
+The entry point builds and captures isolated mock applications, sequentially runs Apple, Windows and Android capture drivers, renders localized presentations, validates the Apple upload slots and metadata, and writes `pack-manifest.json` with source revision and image hashes. It never uses physical cards or PINs. The app uses fictional demo cards without persistent banners. The capture drivers use isolated fixtures to keep personal cards and documents out of the screenshots.
 
 Select platforms with `--platforms apple,windows,android`. Use `--dry-run` to inspect the exact argv pipeline without launching anything, or `--render-only` to reuse an existing pack's raw captures. Driver failures stop the pipeline; they are not silently replaced by old images.
 

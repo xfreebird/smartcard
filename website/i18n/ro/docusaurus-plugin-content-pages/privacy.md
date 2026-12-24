@@ -3,7 +3,7 @@ title: Politica de confidențialitate
 ---
 # Politica de confidențialitate
 
-În vigoare: 1 noiembrie 2026. Dezvoltator: Nicolae Ghimbovschi, Republica Moldova. Contact: nicolae.ghimbovschi@gmail.com.
+În vigoare: 1 noiembrie 2026. Actualizată la 24 decembrie 2026. Dezvoltator: Nicolae Ghimbovschi, Republica Moldova. Contact: nicolae.ghimbovschi@gmail.com.
 
 eSemnBun permite semnarea și verificarea documentelor cu certificatul de pe cartea de identitate electronică. Nu are conturi proprii, publicitate sau urmărire între aplicații.
 
@@ -11,23 +11,25 @@ eSemnBun permite semnarea și verificarea documentelor cu certificatul de pe car
 
 Aplicația citește certificatul (nume, număr, emitent, valabilitate) pentru afișare și semnare. Îl citește prin cititor sau prin NFC pe dispozitivele mobile compatibile și nu îl trimite dezvoltatorului. Semnarea prin NFC nu citește fotografia, amprentele sau datele de călătorie din pașaport. Documentele sunt prelucrate local pentru calcularea și verificarea semnăturilor. Copiile semnate sunt salvate lângă original, unde este permis, sau în spațiul aplicației; exportarea și distribuirea folosesc destinațiile alese de tine.
 
-Pe iOS și macOS, după o semnare reușită, eSemnBun păstrează pe dispozitiv certificatul public de semnare, chiar dacă nu salvezi PIN-ul. Aplicația păstrează certificatul corespunzător și când citești fotografia și datele de pe card sau identifici cardul pentru semnarea prin NFC. În Setări → Carduri salvate poți vedea fără PIN numele din certificat. Când semnezi, aplicația nu citește fotografia sau câmpurile documentului și nu deschide o copie salvată.
+După ce semnezi sau adaugi un card, eSemnBun poate păstra local certificatul public de semnare sau amprenta lui pentru a recunoaște cardul, chiar dacă nu salvezi PIN-ul. În Setări → Carduri salvate poți vedea fără PIN numele din certificat. Semnarea nu necesită fotografia sau datele de pe cip.
 
-Pe un iPhone compatibil, deschide Setări → Carduri salvate → Citește cardul și alege NFC sau un cititor compatibil. Scanează spatele cardului, alege o fotografie a acestuia sau introdu numărul documentului, data nașterii și data expirării documentului. Aplicația citește fotografia și datele de identitate de pe cip doar la cererea ta. Pentru această citire nu ai nevoie de PIN-ul de semnare. Dacă alegi NFC, aplicația încearcă apoi să citească certificatul public de pe același card. Poți vedea fotografia și datele chiar dacă aplicația nu obține un certificat corespunzător.
+## Fotografia și datele cardului
 
-Poți alege să salvezi fotografia și datele fiecărui card în Portchei, doar pe acest iPhone. Aplicația nu salvează automat o copie și nu păstrează separat cele trei date de acces. Pentru a previzualiza un card salvat pe ecranul principal al aplicației, autentifică-te pe iPhone, de exemplu prin Face ID. Fotografia și datele salvate rămân ascunse până la autentificare. Un buton separat deschide detaliile. Nu ai nevoie de cardul fizic.
+Pentru a citi fotografia și datele de pe cip, deschide Setări → Carduri salvate. Folosește un cititor compatibil sau NFC pe un dispozitiv mobil care acceptă această opțiune. Introdu numărul documentului, data nașterii și data expirării. Dacă opțiunea este disponibilă, poți scana spatele cardului sau alege o fotografie a acestuia. Aplicația prelucrează imaginea local și poate folosi și IDNP-ul pentru a identifica certificatul corespunzător. Simplul fapt că introduci cardul în cititor nu declanșează citirea fotografiei. Nu ai nevoie de PIN-ul de semnare. Aplicația poate citi și certificatul public de pe card.
+
+Tu alegi dacă păstrezi pe dispozitiv o copie protejată a fotografiei și a datelor. Dispozitivele Apple folosesc Portchei, iar Android criptează datele cu o cheie din Android Keystore. Windows folosește protecția datelor pentru utilizatorul conectat. Linux folosește un serviciu de păstrare a secretelor compatibil cu Secret Service, precum GNOME Keyring. Aplicația îți poate cere să te autentifici pentru a afișa un card salvat pe ecranul principal. Poți deschide copia fără a citi din nou cardul.
 
 Pe iPhone și iPad, cardurile pentru care ai salvat fotografia și datele apar în „Carduri salvate” chiar și fără un certificat de semnătură. Pentru a păstra asocierile confirmate după actualizare, aplicația folosește amprenta certificatului, stocată în Portchei doar pe acest dispozitiv. Poate asocia certificatul cu o copie când recunoaște același document. Simpla potrivire a numelui nu este suficientă. Dacă numele provine din copia protejată, aplicația îl poate afișa cât timp copia este deblocată.
 
-Pe ecranul cu detalii, poți copia câte o valoare în clipboardul local al iPhone-ului, de unde o pot citi și alte aplicații. Poți exporta fotografia la rezoluție completă ca fișier PNG în Fișiere sau în Poze. Aplicația cere permisiunea de a adăuga o fotografie doar dacă alegi Poze. Tu controlezi copia exportată.
+Dacă alegi să copiezi o valoare în clipboard, aceasta poate fi citită și de alte aplicații. Pe iPhone și iPad poți exporta fotografia la rezoluție completă ca fișier PNG în Fișiere sau în Poze. Aplicația cere permisiunea de a adăuga o fotografie doar dacă alegi Poze. Pentru a selecta o singură imagine nu trebuie să dai acces la toată fototeca.
 
 Pe macOS poți folosi un cititor cu contact pentru a vedea fotografia și datele din cartea de identitate. Această opțiune este separată de semnare și nu folosește PIN-ul de semnare. Poți introduce manual numărul documentului, data nașterii și data expirării documentului. Alternativ, poți arăta spatele cardului unei camere conectate la Mac sau să alegi o fotografie a acestuia. Tehnologia Vision de la Apple citește din imagine aceste date și codul personal (IDNP) direct pe Mac. Aplicația compară IDNP-ul cu cel din certificatul de pe card.
 
 Fotografia de pe cip apare pe cardul afișat în aplicație. Apasă pe „Vezi detaliile” pentru a vedea date precum numele, cetățenia, IDNP-ul, locul nașterii și domiciliul, dacă sunt disponibile. Aplicația prelucrează local imaginea și datele, fără a le încărca pe servere sau a le transmite prin conexiunea cu browserul. Nu salvează fotografia cu spatele cardului.
 
-De pe Mac poți cere unui iPhone asociat fotografia și datele salvate pentru cardul selectat. La fiecare cerere, verifică numele Mac-ului în eSemnBun pe iPhone, aprobă transferul și autentifică-te pe iPhone. Abia atunci iPhone-ul trimite copia aleasă direct către acel Mac prin conexiunea Bluetooth autentificată și criptată. Titularul documentului trebuie să fie cel din certificatul de semnare. Asocierea dispozitivelor și semnarea nu declanșează transferul.
+Un computer asociat cu macOS, Windows sau Linux poate cere unui telefon compatibil copia salvată a cardului selectat. La fiecare cerere, verifică pe telefon numele computerului, aprobă transferul și autentifică-te dacă ți se cere. Telefonul trimite copia direct către acel computer prin conexiunea Bluetooth criptată. Asocierea dispozitivelor și semnarea nu autorizează transferul.
 
-Mac-ul primește fotografia integrală și câmpurile documentului, printre care numele, IDNP-ul, numărul documentului, data nașterii, data expirării și adresa, dacă este disponibilă. iPhone-ul nu trimite PIN-ul de semnare sau imaginea scanată a spatelui cardului. Dezvoltatorul nu primește niciuna dintre aceste date.
+Computerul poate salva propria copie. Primește fotografia integrală și câmpurile documentului, inclusiv numele, IDNP-ul, numărul documentului, data nașterii, data expirării și adresa, dacă este disponibilă. Telefonul nu trimite PIN-ul de semnare sau imaginea scanată a spatelui cardului. Aplicația nu transmite fotografia și datele de pe cip dezvoltatorului, site-urilor sau clienților MCP în timpul citirii, salvării sau transferului copiei.
 
 După citirea cipului sau după transfer, poți alege „Salvează fotografia și datele” pentru a păstra o copie în Portchei pe acest Mac. Aplicația nu salvează copia automat. În Setări → Carduri salvate, alege „Previzualizare” pentru a deschide copia fără card, chiar dacă aplicația nu mai are certificatul acestuia. Dacă ai introdus același card în cititor, poți alege și „Deblochează datele”. Aplicația îți poate cere să deblochezi copia de pe Mac și când telefonul conectat transmite același certificat de semnare. Când ți se cere, autentifică-te cu Touch ID sau cu parola Mac-ului. Aplicația deschide copia locală fără să citească cipul sau să ceară un transfer.
 
@@ -39,23 +41,45 @@ Dacă alegi „Citește de pe cip” cu același card în cititor, aplicația po
 
 Dacă ai salvat în trecut doar cele trei valori, le poți debloca în continuare pentru a citi același card. Când deblochezi sau salvezi o copie, aplicația șterge înregistrarea separată dacă poate confirma cele trei valori și certificatul aceluiași card.
 
+## Semnare și stocare locală
+
 Când semnezi, aplicația trimite PIN-ul doar cardului, prin canalul criptat. Dacă alegi memorarea, este păstrat în mecanismul securizat al platformei (Keychain, Android Keystore, stocarea de acreditări Windows sau GNOME Keyring), legat de card. Protecția și confirmările diferă între platforme. Dacă memorezi PIN-ul, aplicația păstrează local și detaliile certificatului, ca să recunoască ulterior cardul. Același PIN memorat poate fi folosit prin NFC sau cu cititorul pe dispozitivele compatibile. Îl poți șterge din Setări. Sistemul de operare efectuează verificările prin Face ID, Touch ID și Windows Hello. Aplicația nu primește datele biometrice folosite pentru aceste verificări.
 
-Pe macOS poți salva PIN-ul înainte de semnare. În ecranul Card, alege „Salvează PIN-ul” și introdu-l de două ori. Aplicația verifică dacă cele două valori coincid. Cardul verifică PIN-ul doar când îl folosești pentru a semna.
+Salvarea PIN-ului în aplicație nu modifică PIN-ul cardului fizic. Cardul verifică PIN-ul când îl folosești pentru a semna.
+
+Dacă alegi o imagine personalizată pentru ștampilă, aplicația o poate păstra local în configurări. Imaginea devine vizibilă oricui primește un PDF care conține ștampila.
 
 Lista de activitate (nume de fișiere, date, rezultate) și setările rămân local. Browserul integrat păstrează cookie-uri, cache și date de site prin WebView. Poți șterge separat datele browserului și istoricul. Ștergerea cookie-urilor poate încheia sesiunile, dar nu șterge documentele sau PIN-urile salvate.
 
+Dacă activezi căutarea documentelor pe iOS sau macOS, numele și datele fișierelor semnate eligibile din biblioteca aplicației devin disponibile pentru căutarea în sistem și scurtături. Widgetul iOS poate afișa până la trei nume de fișiere recente. Aplicația partajează cu widgetul numele și identificatorii printr-un grup de aplicații, fără conținutul documentelor, datele de autentificare sau datele cardului.
+
+Pe Mac, un serviciu opțional poate detecta conectarea cititorului sau introducerea cardului și redeschide aplicația. Versiunea din Mac App Store partajează cu acest serviciu opțiunea pentru modul demonstrativ. Introducerea cardului nu autorizează semnarea. Dacă alegi un dosar pentru export automat, copiile semnate pot rămâne acolo și după ce ștergi documentele din aplicație.
+
+Pe dispozitivele Apple cu iCloud, semnele de carte pot fi sincronizate prin iCloud. Se sincronizează titlurile, adresele web și pictogramele. Sincronizarea nu include istoricul de navigare, cookie-urile sau conținutul paginilor. Poți șterge un semn de carte din listă.
+
+Versiunile desktop instalate direct pot verifica actualizările pe esemnbun.md. Gazda primește informații obișnuite despre conexiune, precum adresa IP. Verificarea nu transmite documente sau datele cardului.
+
+Jurnalul de diagnosticare este opțional și dezactivat inițial. Poate include ore, versiuni, modelul cititorului, tipul cardului, tipul și dimensiunea comenzilor, codurile de răspuns și rezultatul cererilor de rețea. Nu include PIN-ul, numele tău, conținutul documentelor, numele fișierelor sau adrese web. Îl poți șterge din Setări. La cerere, aplicația poate genera și un raport despre dispozitiv fără a folosi PIN-ul. Raportul ascunde nume și numere de serie, dar poate identifica modelul. Tu decizi dacă trimiți jurnalul sau raportul.
+
 Dacă alegi să semnezi pe un computer folosind telefonul, dispozitivele schimbă între ele numele lor, certificatul cardului selectat, numele fișierelor, site-ul solicitant (dacă este cazul), un hash criptografic al datelor de semnat și semnătura rezultată. Dispozitivele criptează schimbul prin Bluetooth cu cheile create la asociere. Telefonul nu primește fișierele pe care le semnezi. Introduci PIN-ul pe telefon, iar acesta ajunge doar la card. Fiecare dispozitiv păstrează local numele și cheia publică a celuilalt până când îl uiți din Setări. Mac-ul păstrează și ultimul certificat transmis de telefon pentru a-l afișa în timpul reconectării. Acest certificat memorat nu este suficient pentru a deschide o copie salvată. Dezvoltatorul nu primește niciuna dintre aceste date.
 
-Aplicația folosește Bluetooth (pe Android, permisiunea „Dispozitive din apropiere”) pentru a conecta un telefon la un computer pentru semnare. Cu acordul tău, un iPhone asociat poate trimite pe Mac fotografia și datele salvate de pe card. Doar computerele asociate se pot conecta la telefon și doar cât timp eSemnBun este deschis pe ecran. Computerul caută telefonul doar în timpul asocierii sau când alegi opțiunea Telefon. Aplicația nu folosește Bluetooth pentru localizare sau pentru a găsi alte dispozitive.
+Aplicația folosește Bluetooth (pe Android, permisiunea „Dispozitive din apropiere”) pentru semnarea cu telefonul și pentru transferul aprobat al fotografiei și datelor salvate. Doar computerele asociate pot solicita aceste operații și numai cât timp eSemnBun este deschis pe ecranul telefonului. Computerul caută telefonul la asociere sau când alegi opțiunea Telefon. Aplicația nu folosește Bluetooth pentru localizare.
 
-Accesul la cameră este opțional. Pe macOS, când alegi „Folosește camera”, aplicația caută automat în cadrele video cele trei rânduri de pe spatele cardului. Oprește camera când IDNP-ul citit corespunde celui din certificatul cardului selectat. Fără acces la cameră, poți alege o fotografie sau poți introduce datele manual. Pe iPhone, eSemnBun cere acces la cameră doar dacă alegi să scanezi spatele cardului. Poți introduce datele și manual. Pe Android, camera scanează codul de conectare al unui computer doar la cererea ta. Aplicația prelucrează imaginile de la cameră pe dispozitiv, în memorie, fără a le salva sau a le încărca pe servere. Pe iPhone și iPad, aplicația Cameră a sistemului scanează codul de conectare. Pentru această operație, eSemnBun nu cere acces la cameră. Aplicația nu cere acces la microfon.
+Accesul la cameră este opțional. Pe dispozitivele compatibile poți scana spatele cardului sau introduce datele manual. Aplicația prelucrează imaginile local. Windows poate crea un fișier temporar la fotografiere, iar după prelucrare eSemnBun cere ștergerea lui. Pe Android, aplicația folosește un modul de recunoaștere a textului inclus în aplicație și poate scana cu camera codul de asociere al unui computer. Pe iPhone și iPad, codul este scanat de aplicația Cameră a sistemului. eSemnBun nu cere acces la microfon.
+
+## Clienți MCP locali
+
+Pe macOS, Windows și Linux poți activa un serviciu MCP local pentru alte programe, inclusiv asistenți AI. Serviciul acceptă conexiuni doar de pe acest computer. Alege un dosar separat pentru fișiere PDF. eSemnBun păstrează dosarul ales, numele clienților și amprentele criptografice ale cheilor de acces. Configurația copiată include cheia secretă. Păstreaz-o în siguranță. Clienții autorizați pot verifica local, fără o nouă confirmare, un PDF al cărui nume îl cunosc din acel dosar. Rezultatul poate include amprenta fișierului, numărul de semnături și rezultatul verificării.
+
+Clientul poate cere o semnătură și poate propune o ștampilă. Verifici cererea în eSemnBun. După ce o aprobi, aplicația scrie copia semnată în dosarul ales. Clientul poate primi identificatorul și starea cererii, numele fișierului rezultat și amprentele fișierelor. Instrumentele MCP nu returnează conținutul PDF-ului, datele cardului, PIN-ul sau metoda de semnare. Un client care are separat permisiunea de a citi fișierele poate accesa dosarul. Datele transmise de acel program în afara computerului sunt supuse politicii furnizorului său.
+
+Poți revoca accesul unui client sau opri serviciul. Dacă schimbi sau uiți dosarul, toate autorizările se revocă. Istoricul cererilor rămâne doar în memorie. Revocarea nu șterge fișiere și nu anulează semnături.
 
 ## Conexiuni de rețea
 
 Marcarea temporală trimite un hash criptografic al semnăturii către serviciul public de timp (tsp.pki.gov.md). Verificările OCSP/CRL folosesc identificatori de certificate și liste publice de revocare. Aceste solicitări nu trimit conținutul documentului. Operatorii de rețea pot vedea datele conexiunii, precum adresa IP.
 
-Site-urile deschise în browser au propriile politici. Dacă încarci un document pe un site, site-ul îl primește. Semnarea din browser returnează rezultatul autorizat site-ului solicitant. Nu există garanția acceptării documentului pentru orice scop administrativ sau juridic.
+Site-urile deschise în browser au propriile politici. Dacă încarci un document pe un site, site-ul îl primește. Semnarea din browser returnează rezultatul autorizat site-ului solicitant. Nu există garanția acceptării documentului pentru orice scop administrativ sau juridic. Ediția AppGallery deschide linkurile într-un browser separat.
 
 Versiunea curentă nu include raportare Sentry, publicitate sau analiză de utilizare către dezvoltator. Rapoartele trimise de tine prin e-mail sau GitHub conțin datele pe care alegi să le comunici; serviciile respective au propriile politici. Rapoarte autorizate din versiuni anterioare pot rămâne la fostul furnizor de diagnosticare; contactează dezvoltatorul pentru acces sau ștergere.
 
@@ -63,7 +87,7 @@ Versiunea curentă nu include raportare Sentry, publicitate sau analiză de util
 
 Pe iOS și macOS, la actualizare, PIN-urile și copiile protejate rămân la locul lor. Aplicația adaugă un certificat mai vechi în Carduri salvate doar dacă găsește PIN-ul sau alte date salvate pentru acel card. Dacă verificarea eșuează, înregistrarea inițială rămâne pe dispozitiv.
 
-Pe iPhone, când treci aplicația în fundal sau blochezi telefonul, aplicația închide documentul deblocat. Dacă pe ecranul principal era afișat cardul în modul NFC, imaginea cardului cu fotografia ta poate rămâne vizibilă în comutatorul de aplicații. Poți șterge fiecare copie salvată din aplicație. Șterge separat fotografiile exportate în Fișiere sau în Poze.
+Pe iPhone, cardul și fotografia afișate în modul NFC pot rămâne vizibile în comutatorul de aplicații. Pe Android, datele deschise pot rămâne în memorie când treci la altă aplicație, până la stingerea ecranului. Șterge separat fotografiile exportate, inclusiv din fototecă.
 
 Când scoți cardul sau deconectezi telefonul, aplicația șterge previzualizarea respectivă din memoria Mac-ului. Aplicația poate păstra autorizarea macOS pe durata rămasă din intervalul ales, în aceeași sesiune pe Mac. Dacă reintroduci cardul sau reconectezi un telefon asociat care transmite exact același certificat de semnare, aplicația poate redeschide copia din Portchei fără o nouă autentificare.
 
