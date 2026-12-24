@@ -27,53 +27,44 @@ private struct CardViewer: Identifiable {
     let id = UUID()
 }
 
-/// Use the same identity header in the list and in card details. Keep the
-/// holder readable when the name and the accessory need separate lines.
+/// Keep the accessory at the trailing edge while the holder's details wrap.
 private struct SavedCardHeading<Accessory: View>: View {
     let name: String
     let reference: String?
     var summary: String? = nil
     @ViewBuilder let accessory: () -> Accessory
 
-    private var identity: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(name).font(.headline)
-            if let reference { Text(reference).font(.caption).foregroundStyle(.secondary) }
-        }
-    }
-
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: "person.text.rectangle")
                 .font(.title2).foregroundStyle(Theme.brand).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        identity.fixedSize(horizontal: true, vertical: true)
-                        Spacer(minLength: 0)
-                        accessory().fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        identity
-                        accessory()
-                    }
-                }
+                Text(name).font(.headline)
+                if let reference { Text(reference).font(.caption).foregroundStyle(.secondary) }
                 if let summary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            accessory()
+                .fixedSize(horizontal: false, vertical: true)
         }.padding(.vertical, 4)
     }
 }
 
 private struct DefaultCardBadge: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "checkmark").font(.caption2.bold())
-            Text(L10n.text(.signing_default_badge))
+            if !typeSize.isAccessibilitySize {
+                Text(L10n.text(.signing_default_badge))
+            }
         }
         .font(.caption.weight(.semibold))
+        .fixedSize()
         .foregroundStyle(Theme.brand)
-        .padding(.horizontal, 9).padding(.vertical, 5)
+        .padding(.horizontal, 7).padding(.vertical, 5)
         .background(Theme.brand.opacity(0.10), in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.text(.signing_default_card))
@@ -112,6 +103,7 @@ struct SavedCardPINsView: View {
                                 if isDefault { DefaultCardBadge() }
                             }
                         }
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                         .accessibilityIdentifier("savedCard.identity.\(card.id)")
                     }
                 }
