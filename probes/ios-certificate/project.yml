@@ -24,6 +24,15 @@ targets:
       base:
         INFOPLIST_FILE: CertificateProbe/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+    postBuildScripts:
+      - name: Include Apple policy modules in unsigned analysis builds
+        basedOnDependencyAnalysis: false
+        script: |
+          # CodeQL only tries SwiftPM when its Xcode build fails. Keep the Mac modules in the scan.
+          if [ "$CODE_SIGNING_ALLOWED" = NO ]; then
+            unset SDKROOT IPHONEOS_DEPLOYMENT_TARGET
+            exec /usr/bin/xcrun --sdk macosx swift build --package-path "$SRCROOT/../../apple" --scratch-path "$PROJECT_TEMP_DIR/ApplePolicies"
+          fi
 schemes:
   CertificateProbe:
     build:

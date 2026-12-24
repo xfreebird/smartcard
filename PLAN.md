@@ -2781,3 +2781,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 ### 2026-12-24 — Certificate checks on PIN operations (PR #27)
 
 - Both Swift PIN APIs now check exact certificate bytes when the caller selects a card. Apple and GNOME pass the selected certificate and keep existing saved-PIN accounts. The simulator regression checks that a mismatch stops before any PIN attempt.
+
+### 2026-12-24 — CodeQL Swift autobuild (PR #27)
+
+- Swift analysis on the old PR and on `main` fell back to SwiftPM after the direct CertificateProbe target build missed `CPCSC.modulemap` and the resource bundle. The probe and its package used different product directories and configurations.
+- A standalone workspace selects the shared Debug scheme. The unsigned probe build also compiles the Apple policy package for macOS to retain the previous fallback coverage. Signed device builds skip this step. The repository keeps GitHub's default scanning setup.

@@ -7,6 +7,8 @@ separate iPhone and iPad runners together after the macOS job finishes or is ski
 the mobile jobs from queuing behind a long Mac UI run. A macOS failure still allows both mobile
 jobs to run unless the workflow was cancelled. Actual overlap depends on runner availability.
 
+GitHub manages CodeQL through default setup. Its Swift autobuilder discovers the [certificate probe workspace](../probes/ios-certificate/README.md#unsigned-analysis-builds) and builds the shared scheme. The unsigned build also compiles the Apple policy package for macOS because CodeQL stops after the first successful Xcode build. Check the Swift autobuild log for both the probe and the Mac package. A successful analysis alone can hide an Xcode failure followed by a successful SwiftPM fallback.
+
 ## Choose the smallest operation
 
 | Need | Workflow and inputs | What changes externally |
