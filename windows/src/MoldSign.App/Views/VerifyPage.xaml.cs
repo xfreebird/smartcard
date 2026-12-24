@@ -171,7 +171,6 @@ public sealed partial class VerifyPage : Page
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });
-        content.Children.Add(new TextBlock { Text = "Author: " + report.Signer, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         if (report.SignerIDNP is { } idnp) content.Children.Add(new TextBlock { Text = "IDNP: " + idnp, IsTextSelectionEnabled = true });
         content.Children.Add(Field("Verify_Signer", report.Signer));
         content.Children.Add(Field("Verify_SigningTime", FormatTime(report.SigningTime)));

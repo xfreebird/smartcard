@@ -50,7 +50,8 @@ class AppleUISingleSessionTests(unittest.TestCase):
                 'import os,sys\n'
                 'failure = os.environ["FAILURE"]\n'
                 'reports = " ".join(sys.stdin.read().split())\n'
-                'with open(os.environ["CALLS"], "a") as f: f.write(f"result {chr(32).join(sys.argv[1:])} <- {reports}\\n")\n'
+                'arguments = " ".join(sys.argv[1:])\n'
+                'with open(os.environ["CALLS"], "a") as f: f.write(f"result {arguments} <- {reports}\\n")\n'
                 'if sys.argv[1] == "--retry-plan": sys.exit(0 if failure.startswith("lost") else 1)\n'
                 'if sys.argv[1] == "--skip-list": print("VerificationJourneyUITests/testA\\nMockWorkflowUITests/testB")\n'
                 'sys.exit(int(failure == "result" or (failure == "lost-combined" and sys.argv[1] == "--combined")))\n')

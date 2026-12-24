@@ -20,6 +20,8 @@ GET STARTED
 
 Sign PDFs with PAdES and other files with XAdES. Verify signatures and view certificate details. Manage cards and saved PINs in Settings. The same card identity and saved PIN work with NFC and a reader. Choose Romanian, English or Russian and a light or dark appearance. Compatible portals are available in the built-in browser; NFC document signing does not imply NFC login support for every portal.
 
+You can save the photo and details from a supported ID card on this device. You decide whether to share a copy with a paired computer. Signing works without reading the photo. Customize the stamp on your PDFs with your own image.
+
 You need a supported Moldovan electronic identity card with an active signing certificate and its PIN. NFC signing requires a compatible contactless card and an NFC-capable device. Card generations and devices can differ; a compatible external reader remains available. Internet access is needed for timestamps, online certificate checks and portals.
 
 The private key stays on your card. An incorrect PIN is never retried automatically. Demo mode uses fictional data and does not create real signatures.

@@ -1,5 +1,6 @@
 """A failing first suite must not hide the second suite or turn the batch green."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,8 +28,14 @@ if [[ "$FAIL_FIRST" == 1 && "$name" == VerificationJourneyUITests ]]; then exit 
             checks = root / 'scripts/ci'
             checks.mkdir(parents=True)
             # The runner pipes each suite's xcresulttool summary into the checker with the expected count.
+            test_root = ROOT / 'apple/Tests/InteractionUITests'
+            counts = {file.stem: len(re.findall(r'^\s*func test\w+\(', file.read_text(), re.MULTILINE))
+                      for file in test_root.glob('*UITests.swift')}
             (checks / 'check-xctest-result.py').write_text(
-                'import sys\nassert sys.argv[1] in ("1", "2", "3", "4", "5", "6", "8", "18")\n'
+                'import os, sys\n'
+                f'counts = {counts!r}\n'
+                'with open(os.environ["CALLS"]) as f: suite = f.read().splitlines()[-1]\n'
+                'assert int(sys.argv[1]) == counts[suite] > 0, suite\n'
                 'assert sys.stdin.read().startswith("summary ")\n')
             binaries = root / 'bin'
             binaries.mkdir()

@@ -8,6 +8,8 @@ Cartea ta de identitate. Documentele tale. Semnare simplă, pas cu pas.
 
 Semnează PDF-uri cu PAdES și alte fișiere cu XAdES. Verifică semnăturile și consultă certificatele. Gestionează cardurile și PIN-urile salvate în Setări. Identitatea cardului și PIN-ul salvat sunt comune pentru NFC și cititor. Alege româna, engleza sau rusa și aspectul luminos sau întunecat. Portalurile compatibile sunt accesibile în browserul integrat; semnarea documentelor prin NFC nu garantează autentificarea NFC pe orice portal.
 
+Poți salva pe acest dispozitiv fotografia și datele de pe o carte de identitate compatibilă. Tu decizi dacă trimiți o copie către un calculator asociat. Poți semna fără să citești fotografia. Personalizează ștampila PDF cu propria imagine.
+
 Ai nevoie de o carte de identitate electronică moldovenească acceptată, cu certificat de semnare valabil, și de PIN-ul ei. Semnarea NFC necesită un card fără contact compatibil și un dispozitiv cu NFC. Compatibilitatea poate varia între generațiile de carduri și dispozitive; poți folosi în continuare un cititor extern compatibil. Internetul este necesar pentru mărci temporale, verificări online ale certificatelor și portaluri.
 
 Cheia privată rămâne pe card. Un PIN incorect nu este reîncercat automat. Modul demonstrativ folosește date fictive și nu creează semnături reale.

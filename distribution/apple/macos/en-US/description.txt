@@ -3,7 +3,7 @@ Your electronic ID. Your documents. A straightforward signing workflow.
 eSemnBun helps you sign PDFs and other files using the certificate on your Moldovan electronic identity card.
 
 GET STARTED
-1. Connect a compatible reader and insert your card.
+1. Insert your card into a compatible reader or connect a phone running eSemnBun.
 2. Choose your card and add documents.
 3. Approve the signing request and authorize PIN use.
 4. Verify the result, then save or share your signed files.
@@ -16,9 +16,12 @@ WHAT YOU CAN DO
 • Open MSign, EVO, eVMS and MPay from service shortcuts.
 • Choose Romanian, English or Russian and a light or dark appearance.
 • Manage saved PINs and separately clear browser cache, cookies or history.
+• Save an optional local copy of a supported card’s portrait and details. Approve any transfer from a paired phone on that phone.
+• Choose the pages, position and image of your PDF stamp.
+• Give a local MCP client access to a folder of PDFs. Clients can check signatures offline. Each signing request requires your approval in eSemnBun.
 
 REQUIREMENTS
-You need an active Moldovan electronic identity card, a valid signing certificate and a compatible card reader. Use an appropriate adapter for your device when needed. Internet access is needed for portals, timestamps and online certificate checks.
+Signing requires a Moldovan electronic ID with a valid signing certificate, its PIN and either a compatible reader or a paired phone that can read the card. Internet access is needed for portals, timestamps and online certificate checks.
 
 Your private key stays on the card. An incorrect PIN is never retried automatically. Demo mode lets you explore the interface without hardware; its outputs are not real signatures.
 
