@@ -2777,3 +2777,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Rebased the PIN change on `96b9a6eb`. Updated the mobile entry points and tests for the current card screens. The new reader-only Change PIN case brings the optional mobile UI batch to 60 cases per device.
 - After macOS finishes or is skipped, CI requests two Xcode 27 runners together. Each runs the Swift core and app policy unit tests on its own simulator and uploads its own results. A failure on one device leaves the other running. Both must pass.
 - The mobile UI pause and the real-card release gates PIN-09 and PIN-10 remain in place.
+
+### 2026-12-24 — Certificate checks on PIN operations (PR #27)
+
+- Both Swift PIN APIs now check exact certificate bytes when the caller selects a card. Apple and GNOME pass the selected certificate and keep existing saved-PIN accounts. The simulator regression checks that a mismatch stops before any PIN attempt.

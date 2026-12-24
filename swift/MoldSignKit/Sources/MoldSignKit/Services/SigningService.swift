@@ -416,15 +416,13 @@ public final class SigningService: @unchecked Sendable {
     }
 
     /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
-    /// `expectedCertificateSHA1`: the card the question is about; a different card fails with `.cardChanged`.
-    public func pinStatus(reader: String? = nil, expectedCertificateSHA1: String? = nil) throws -> CardPINStatus {
+    /// When the caller has selected a card, require its exact certificate before reading the counters.
+    public func pinStatus(reader: String? = nil, expectedCertificateDER: Data? = nil) throws -> CardPINStatus {
         try withCard(reader: reader) { card in
-            if let expected = expectedCertificateSHA1 {
+            if let expectedCertificateDER {
                 try card.selectMF()
                 try card.selectGenericADF()
-                guard try card.readCertificate().sha1().hexString.lowercased() == expected.lowercased() else {
-                    throw CardError.cardChanged
-                }
+                guard try card.readCertificate() == expectedCertificateDER else { throw CardError.cardChanged }
             }
             return try card.readPINStatus()
         }
@@ -433,11 +431,11 @@ public final class SigningService: @unchecked Sendable {
     /// Changes the holder's PIN on the card (`CosmoXCard.changePIN`): all three PIN objects, vendor order,
     /// nothing retried. Failures after the first change are `PINChangeError`s that say how far it got.
     @discardableResult
-    public func changePIN(current: String, new: String, reader: String? = nil, expectedCertificateSHA1: String? = nil,
+    public func changePIN(current: String, new: String, reader: String? = nil, expectedCertificateDER: Data? = nil,
                           progress: ((PINChangeStep) -> Void)? = nil) throws -> CardPINStatus? {
         try CardPINRules.validateChange(current: current, new: new)
         return try withCard(reader: reader) { card in
-            try card.changePIN(current: current, new: new, expectedCertificateSHA1: expectedCertificateSHA1, progress: progress)
+            try card.changePIN(current: current, new: new, expectedCertificateDER: expectedCertificateDER, progress: progress)
         }
     }
 

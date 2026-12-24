@@ -219,7 +219,7 @@ extension CosmoXCard {
     ///
     /// - Returns: the counters after the change, nil when the card could not be read once more.
     @discardableResult
-    public func changePIN(current: String, new: String, expectedCertificateSHA1: String?,
+    public func changePIN(current: String, new: String, expectedCertificateDER: Data?,
                           progress: ((PINChangeStep) -> Void)? = nil) throws -> CardPINStatus? {
         try CardPINRules.validateChange(current: current, new: new)
         let currentBytes = Data(current.utf8), newBytes = Data(new.utf8)
@@ -228,9 +228,7 @@ extension CosmoXCard {
         try selectMF()
         try selectGenericADF()
         let certificate = try readCertificate()
-        if let expected = expectedCertificateSHA1, certificate.sha1().hexString.lowercased() != expected.lowercased() {
-            throw CardError.cardChanged
-        }
+        if let expectedCertificateDER, certificate != expectedCertificateDER { throw CardError.cardChanged }
         let before = try readPINStatus()
         guard !before.isBlocked else { throw PINChangeError.blocked(at: .main, changed: []) }
 

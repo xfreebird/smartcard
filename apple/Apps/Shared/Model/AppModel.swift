@@ -2259,7 +2259,7 @@ final class AppModel {
         do {
             let counters = try await Task.detached {
                 try service.changePIN(current: current, new: new, reader: card.reader,
-                                      expectedCertificateSHA1: certID) { [weak self] step in
+                                      expectedCertificateDER: certificate.der) { [weak self] step in
                     Task { @MainActor in self?.pinChangeStep = step }
                 }
             }.value

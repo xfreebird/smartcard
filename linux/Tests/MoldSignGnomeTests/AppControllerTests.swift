@@ -335,15 +335,17 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - PIN change
 
+    private typealias PINChangeCall = (current: String, new: String, reader: String, certificateDER: Data)
+
     /// Runs a change against a stand-in for the card and returns how the controller reported it.
     private func changePIN(_ h: ControllerHarness, current: String = "12345678", new: String = "87651234",
                            card: @escaping () throws -> CardPINStatus? = { CardPINStatus(triesLeft: 10, maxTries: 10) })
-        -> (outcome: AppController.PINChangeOutcome?, sent: [[String]], steps: [PINChangeStep]) {
-        var sent: [[String]] = [], steps: [PINChangeStep] = [], outcome: AppController.PINChangeOutcome?
+        -> (outcome: AppController.PINChangeOutcome?, sent: [PINChangeCall], steps: [PINChangeStep]) {
+        var sent: [PINChangeCall] = [], steps: [PINChangeStep] = [], outcome: AppController.PINChangeOutcome?
         // GTK coalesces renders. Hold the fake card on each step until the main loop has shown it.
         let rendered = DispatchSemaphore(value: 0)
-        h.controller.pinChanger = { current, new, reader, certID, progress in
-            sent.append([current, new, reader, certID])
+        h.controller.pinChanger = { current, new, reader, certificateDER, progress in
+            sent.append((current, new, reader, certificateDER))
             let deadline = DispatchTime.now() + 2
             _ = rendered.wait(timeout: deadline)
             progress(.changing(.signature))
@@ -367,7 +369,11 @@ final class AppControllerTests: GnomeTestCase {
         let h = make(cards: 2)
         h.vault.stored = ["cert0": "12345678", "cert1": "55556666"]
         let run = changePIN(h)
-        XCTAssertEqual(run.sent, [["12345678", "87651234", Fixtures.readers[0], "cert0"]])
+        XCTAssertEqual(run.sent.count, 1)
+        XCTAssertEqual(run.sent.first?.current, "12345678")
+        XCTAssertEqual(run.sent.first?.new, "87651234")
+        XCTAssertEqual(run.sent.first?.reader, Fixtures.readers[0])
+        XCTAssertEqual(run.sent.first?.certificateDER, Fixtures.certificate().der)
         guard case .changed(let counters, let saved)? = run.outcome else { return XCTFail("\(String(describing: run.outcome))") }
         XCTAssertEqual(counters, CardPINStatus(triesLeft: 10, maxTries: 10))
         XCTAssertEqual(saved, .replace)

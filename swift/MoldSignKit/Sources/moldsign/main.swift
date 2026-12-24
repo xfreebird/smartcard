@@ -521,7 +521,7 @@ case "pin":
         let card = try openCard()
         defer { card.disconnect() }
         try card.authenticate()
-        let status = try card.changePIN(current: pins.current, new: pins.new, expectedCertificateSHA1: nil)
+        let status = try card.changePIN(current: pins.current, new: pins.new, expectedCertificateDER: nil)
         print("PIN changed.")
         if let status { print("PIN: \(status.triesLeft) of \(status.maxTries) attempts left") }
     } catch let error as PINChangeError {

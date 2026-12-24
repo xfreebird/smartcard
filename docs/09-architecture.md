@@ -147,7 +147,7 @@ the encryption PIN in the Generic ADF. The vendor software keeps the three PINs 
 ```
 readPINStatus()   SELECT MF → GET DATA 00CB3FFF (4D 08 70 06 BF81 <id> 02 A0 80) for 03 and 04
                   → triesLeft/maxTries of the PIN, and of the PUK. Spends no try
-changePIN(current, new, expectedCertificateSHA1?)
+changePIN(current, new, expectedCertificate?)
                   1. both PINs checked first: current = 8 characters, new = 8 digits, different
                   2. certificate read and compared (3.1b) → readPINStatus, stop when the main PIN is blocked
                   3. SELECT Generic ADF → VERIFY 03 current          (the only place a wrong PIN costs a try)
@@ -155,6 +155,10 @@ changePIN(current, new, expectedCertificateSHA1?)
                        select its home → CHANGE REFERENCE DATA 0024 00 (id|80) current‖new → VERIFY new
                   5. readPINStatus again → the counters shown after the change
 ```
+
+The Swift PIN status and change APIs compare the selected certificate's complete DER before reading
+the counters or verifying the PIN. They still use the existing account ID for saved PINs. The Windows
+and Android APIs take the selected certificate fingerprint.
 
 Nothing is repeated. Each failure says how far the change got (`changed`), so the app can tell which PIN signs now:
 

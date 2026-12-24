@@ -832,7 +832,7 @@ final class AppController {
     private(set) var pinChangeStep: PINChangeStep?
 
     /// The card's side of a PIN change; nil = the signing service's (tests answer without a card).
-    var pinChanger: ((_ current: String, _ new: String, _ reader: String, _ certificateSHA1: String,
+    var pinChanger: ((_ current: String, _ new: String, _ reader: String, _ certificateDER: Data,
                       _ progress: @escaping (PINChangeStep) -> Void) throws -> CardPINStatus?)?
 
     /// Never for a card on a paired phone: the change is several commands in one session, with the card in a reader.
@@ -859,8 +859,8 @@ final class AppController {
         let service = self.service, vault = self.vault, demo = isDemo, certID = cert.sha1Hex
         // A browser batch must not send the old PIN after the card changes it.
         if !demo { bridge.forgetCard(certificateSHA1: certID) }
-        let change = pinChanger ?? { current, new, reader, certID, progress in
-            try service.changePIN(current: current, new: new, reader: reader, expectedCertificateSHA1: certID, progress: progress)
+        let change = pinChanger ?? { current, new, reader, certificateDER, progress in
+            try service.changePIN(current: current, new: new, reader: reader, expectedCertificateDER: certificateDER, progress: progress)
         }
         let report: (PINChangeStep) -> Void = { [weak self] step in onMain { self?.pinChangeStep = step; self?.changed() } }
         cardQueue.async { [weak self] in
@@ -873,7 +873,7 @@ final class AppController {
                 }
                 result = .success(CardPINStatus(triesLeft: 10, maxTries: 10))
             } else {
-                result = Result { try change(current, new, card.reader, certID, report) }
+                result = Result { try change(current, new, card.reader, cert.der, report) }
             }
             var wanted = SavedPINAction.keep
             switch result {

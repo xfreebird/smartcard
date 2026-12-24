@@ -29,8 +29,6 @@ final class CardPINChangeTests: XCTestCase {
         return Array(simulated.executed[(last + 1)...])
     }
 
-    private func sha1(_ identity: TestIdentity = .shared) -> String { identity.certDER.sha1().hexString }
-
     // MARK: Status
 
     func testStatusReadsTriesWithoutSpendingOne() throws {
@@ -49,7 +47,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         let (card, simulated) = try makeCard(state)
         var steps: [PINChangeStep] = []
-        let status = try card.changePIN(current: current, new: new, expectedCertificateSHA1: sha1()) { steps.append($0) }
+        let status = try card.changePIN(current: current, new: new, expectedCertificateDER: TestIdentity.shared.certDER) { steps.append($0) }
         XCTAssertEqual(afterCertificate(simulated), wholeChange)
         for reference: UInt8 in [0x03, 0x0A, 0x0B] { XCTAssertEqual(state.value(of: reference), new) }
         XCTAssertEqual(status, CardPINStatus(triesLeft: 10, maxTries: 10, pukTriesLeft: 5, pukMaxTries: 5))
@@ -60,7 +58,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         let service = SigningService()
         service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
-        XCTAssertEqual(try service.changePIN(current: current, new: new, expectedCertificateSHA1: sha1())?.triesLeft, 10)
+        XCTAssertEqual(try service.changePIN(current: current, new: new, expectedCertificateDER: TestIdentity.shared.certDER)?.triesLeft, 10)
         XCTAssertThrowsError(try service.withCard { try $0.prepareForSigning(pin: self.current, expectedCertificateSHA1: nil) }) {
             guard case CardError.wrongPIN(remaining: 9) = $0 else { return XCTFail("\($0)") }
         }
@@ -78,7 +76,7 @@ final class CardPINChangeTests: XCTestCase {
             (current, current, .newPINSameAsCurrent),
         ]
         for (old, fresh, expected) in cases {
-            XCTAssertThrowsError(try card.changePIN(current: old, new: fresh, expectedCertificateSHA1: nil)) {
+            XCTAssertThrowsError(try card.changePIN(current: old, new: fresh, expectedCertificateDER: nil)) {
                 XCTAssertEqual($0 as? PINChangeError, expected)
             }
         }
@@ -89,7 +87,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         let other = try TestIdentity(commonName: "ALT TITULAR")
         let (card, simulated) = try makeCard(state, identity: other)
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: sha1())) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: TestIdentity.shared.certDER)) {
             guard case CardError.cardChanged = $0 else { return XCTFail("\($0)") }
         }
         XCTAssertEqual(afterCertificate(simulated), [])
@@ -100,7 +98,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         state.set(0x03, triesLeft: 0)
         let (card, _) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .blocked(at: .main, changed: []))
         }
         XCTAssertEqual(state.verifyAttempts + state.changeAttempts, 0)
@@ -111,7 +109,7 @@ final class CardPINChangeTests: XCTestCase {
     func testAWrongCurrentPINCostsOneTryOnTheMainPINAndChangesNothing() throws {
         let state = SimulatedCardState(pin: current, tries: 10)
         let (card, simulated) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: "11112222", new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: "11112222", new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .wrongPIN(remaining: 9))
         }
         XCTAssertEqual(afterCertificate(simulated).last, "20 00 03 8")
@@ -124,7 +122,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         state.set(0x03, triesLeft: 1)
         let (card, _) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: "11112222", new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: "11112222", new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .blocked(at: .main, changed: []))
         }
         XCTAssertEqual(state.changeAttempts, 0)
@@ -136,7 +134,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         state.set(0x0A, value: "55556666")
         let (card, simulated) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .differentPIN(at: .signature, remaining: 8, changed: []))
         }
         XCTAssertEqual(Array(afterCertificate(simulated).suffix(3)), ["A4 04 04 15", "24 00 8A 16", "20 00 8A 8"])
@@ -148,7 +146,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         state.set(0x0A, value: "55556666", triesLeft: 2)
         let (card, simulated) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .differentPIN(at: .signature, remaining: 1, changed: []))
         }
         XCTAssertEqual(afterCertificate(simulated).last, "24 00 8A 16")
@@ -159,7 +157,7 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         state.set(0x0B, triesLeft: 0)
         let (card, _) = try makeCard(state)
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
             let error = $0 as? PINChangeError
             XCTAssertEqual(error, .blocked(at: .encryption, changed: [.signature]))
             XCTAssertEqual(error?.mainPINMayHaveChanged, false)
@@ -176,7 +174,7 @@ final class CardPINChangeTests: XCTestCase {
             let state = SimulatedCardState(pin: current, tries: 10)
             let (card, simulated) = try makeCard(state)
             simulated.fault = { $0 == 0x24 && $1 == p2 ? .lostAfter : nil }
-            XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+            XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
                 let error = $0 as? PINChangeError
                 XCTAssertEqual(error, .outcomeUnknown(at: reference, changed: changedBefore))
                 XCTAssertEqual(error?.mainPINMayHaveChanged, reference == .main)
@@ -192,11 +190,11 @@ final class CardPINChangeTests: XCTestCase {
                 let state = SimulatedCardState(pin: current, tries: 10)
                 let (first, simulated) = try makeCard(state)
                 simulated.fault = { $0 == 0x24 && $1 == p2 ? fault : nil }
-                XCTAssertThrowsError(try first.changePIN(current: current, new: new, expectedCertificateSHA1: nil))
+                XCTAssertThrowsError(try first.changePIN(current: current, new: new, expectedCertificateDER: nil))
                 XCTAssertEqual(state.value(of: 0x03), current, "the main PIN goes last")
 
                 let (second, _) = try makeCard(state)
-                XCTAssertNoThrow(try second.changePIN(current: current, new: new, expectedCertificateSHA1: nil))
+                XCTAssertNoThrow(try second.changePIN(current: current, new: new, expectedCertificateDER: nil))
                 for reference: UInt8 in [0x03, 0x0A, 0x0B] {
                     XCTAssertEqual(state.value(of: reference), new)
                     XCTAssertEqual(state.triesLeft(of: reference), 10)
@@ -213,7 +211,7 @@ final class CardPINChangeTests: XCTestCase {
             if instruction == 0x24 && p2 == 0x8A { signatureChanged = true }
             return signatureChanged && instruction == 0xA4 ? .lostBefore : nil   // the Generic application for the encryption PIN
         }
-        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
             XCTAssertEqual($0 as? PINChangeError, .stopped(before: .encryption, changed: [.signature]))
         }
         XCTAssertEqual(state.changeAttempts, 1)
@@ -227,7 +225,7 @@ final class CardPINChangeTests: XCTestCase {
             if instruction == 0x24 && p2 == 0x83 { mainChanged = true; return nil }
             return mainChanged ? .lostBefore : nil
         }
-        XCTAssertNil(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil))
+        XCTAssertNil(try card.changePIN(current: current, new: new, expectedCertificateDER: nil))
         for reference: UInt8 in [0x03, 0x0A, 0x0B] { XCTAssertEqual(state.value(of: reference), new) }
     }
 
@@ -236,7 +234,7 @@ final class CardPINChangeTests: XCTestCase {
             let state = SimulatedCardState(pin: current, tries: 10)
             let (card, simulated) = try makeCard(state)
             simulated.fault = { $0 == 0x24 && $1 == 0x8B ? .bare(status) : nil }
-            XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateSHA1: nil)) {
+            XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
                 XCTAssertEqual($0 as? PINChangeError, .refused(at: .encryption, status: status, changed: [.signature]))
             }
             XCTAssertEqual(state.changeAttempts, 1)
@@ -250,11 +248,16 @@ final class CardPINChangeTests: XCTestCase {
         let state = SimulatedCardState(pin: current, tries: 10)
         let service = SigningService()
         service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
-        XCTAssertEqual(try service.pinStatus(expectedCertificateSHA1: sha1()).triesLeft, 10)
-        XCTAssertThrowsError(try service.pinStatus(expectedCertificateSHA1: String(repeating: "0", count: 40))) {
+        XCTAssertEqual(try service.pinStatus(expectedCertificateDER: TestIdentity.shared.certDER).triesLeft, 10)
+        var different = TestIdentity.shared.certDER
+        different[different.index(before: different.endIndex)] ^= 1
+        XCTAssertThrowsError(try service.pinStatus(expectedCertificateDER: different)) {
             guard case CardError.cardChanged = $0 else { return XCTFail("\($0)") }
         }
-        XCTAssertEqual(state.verifyAttempts, 0)
+        XCTAssertThrowsError(try service.changePIN(current: current, new: new, expectedCertificateDER: different)) {
+            guard case CardError.cardChanged = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(state.verifyAttempts + state.changeAttempts, 0)
     }
 
     // MARK: Object descriptions
