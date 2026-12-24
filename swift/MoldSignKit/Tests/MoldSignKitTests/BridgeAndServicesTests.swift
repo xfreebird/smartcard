@@ -2,6 +2,24 @@ import XCTest
 @testable import MoldSignKit
 
 final class BridgeOriginPolicyTests: XCTestCase {
+    func testBrowserCLIOnlyPromptsAsAFallbackAndNeverForFiles() {
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData,
+                                    documentName: nil, format: nil, pinIncluded: false)
+        var calls = 0
+        let answer = BridgeDecision.browserCLI(for: request, configuredPIN: "", silent: false) {
+            calls += 1
+            return "1234"
+        }
+        guard case .allow("1234", nil, nil) = answer else { return XCTFail("Expected local PIN prompt") }
+        let native = BridgeRequest(origin: nil, operation: .signFile, documentName: nil, format: nil, pinIncluded: true)
+        let denied = BridgeDecision.browserCLI(for: native, configuredPIN: "1234", silent: false) {
+            calls += 1
+            return nil
+        }
+        guard case .deny = denied else { return XCTFail("No native CLI file requests") }
+        XCTAssertEqual(calls, 1)
+    }
+
     func testVendorListMatchesSpec() throws {
         let url = VectorTests.repoRoot.appendingPathComponent("spec/bridge/allowed-origins.properties")
         let fromSpec = BridgeOriginPolicy(propertiesText: try String(contentsOf: url, encoding: .utf8))
@@ -9,7 +27,7 @@ final class BridgeOriginPolicyTests: XCTestCase {
     }
 
     func testOrigins() {
-        let p = BridgeOriginPolicy.vendorPolicy(environment: [:])
+        let p = BridgeOriginPolicy.vendorDefault
         XCTAssertTrue(p.allows(origin: "https://msign.gov.md", moldSignHeader: nil))
         XCTAssertTrue(p.allows(origin: "https://mpass.gov.md", moldSignHeader: nil))
         XCTAssertTrue(p.allows(origin: "https://sgre.micb.md", moldSignHeader: nil))
@@ -21,54 +39,36 @@ final class BridgeOriginPolicyTests: XCTestCase {
         XCTAssertFalse(p.allows(origin: nil, moldSignHeader: nil))
     }
 
-    func testOnlyFullyQualifiedHTTPSOriginsMatchVendorPatternsByDefault() {
-        let policy = BridgeOriginPolicy(patterns: BridgeOriginPolicy.vendorPatterns)
+    func testVendorHTTPAndIntranetOrigins() {
+        let policy = BridgeOriginPolicy.vendorDefault
+        for origin in ["http://docker1.moldlis.mda.sinergise.com", "http://bic.infodebit.md",
+                       "http://localhost", "http://moldlislocal", "http://dms", "https://dev-dms"] {
+            XCTAssertTrue(policy.allows(origin: origin), origin)
+        }
+        for origin in ["https://docker1.moldlis.mda.sinergise.com", "http://localhost:8000",
+                       "http://moldlislocal.example", "https://unlisted", "null"] {
+            XCTAssertFalse(policy.allows(origin: origin, moldSignHeader: "DesktopSuiteClient"), origin)
+        }
+    }
+
+    func testVendorWildcardsMatchTheWholeOriginIncludingTheScheme() {
+        let policy = BridgeOriginPolicy.vendorDefault
+        // The vendor's *.gov.md also matches HTTP. Its https://*.maib.md requires HTTPS.
+        XCTAssertTrue(policy.allows(origin: "http://msign.gov.md"))
         XCTAssertTrue(policy.allows(origin: "https://nested.portal.gov.md"))
         XCTAssertTrue(policy.allows(origin: "https://portal.maib.md"))
-        for origin in ["http://siaas.gov.md", "http://msign.gov.md", "http://localhost",
-                       "https://dms", "https://dev-dms", "null", "https://gov.md",
-                       "https://-portal.gov.md", "https://portal..gov.md", "https://.gov.md",
-                       "https://user@msign.gov.md", "https://example.org/portal.gov.md",
-                       "https://msign.gov.md:8443", "https://msign.gov.md/",
-                       "https://other.example https://msign.gov.md"] {
-            XCTAssertFalse(policy.allows(origin: origin, moldSignHeader: "DesktopSuiteClient"), origin)
-        }
-    }
-
-    func testLegacyPortalsRequireExactVendorAndOperatorEntries() {
-        let policy = BridgeOriginPolicy.vendorPolicy(environment: [
-            "MSIGN_LEGACY_BRIDGE_ORIGINS": "http://siaas.gov.md, https://dms, http://localhost, https://msign.gov.md"
-        ])
-        for origin in ["http://siaas.gov.md", "http://SIAAS.gov.md", "https://dms", "http://localhost"] {
-            XCTAssertTrue(policy.allows(origin: origin), origin)
-            XCTAssertTrue(policy.isLegacyOrigin(origin), origin)
-        }
-        for origin in ["https://msign.gov.md", "https://mpass.gov.md", "https://siaas.gov.md"] {
-            XCTAssertTrue(policy.allows(origin: origin), origin)
-            XCTAssertFalse(policy.isLegacyOrigin(origin), origin)
-        }
-        for origin in ["http://dms", "https://dev-dms", "http://bic.infodebit.md",
-                       "http://sub.siaas.gov.md", "http://siaas.gov.md.example"] {
+        for origin in ["http://portal.maib.md", "https://maib.md", "https://portal.maib.md.example",
+                       "https://msign.gov.md:8443", "https://msign.gov.md/"] {
             XCTAssertFalse(policy.allows(origin: origin), origin)
-            XCTAssertFalse(policy.isLegacyOrigin(origin), origin)
         }
     }
 
-    func testLegacyConfigurationCannotWidenWildcardsOrOverrideHostRestrictions() {
-        let rejected = ["*", "*.gov.md", "http://*.gov.md", "http://msign.gov.md",
-                        "http://another.gov.md", "http://unlisted.example", "https://unlisted", "null",
-                        "http://test.infodebit.md/", "http://test.infodebit.md", "https://dms:443",
-                        "http://siaas.gov.md:80", "http://siaas.gov.md:8080", "http://siaas.gov.md/",
-                        "http://user@siaas.gov.md", "http://siaas.gov.md?query", "http://siaas.gov.md#fragment"]
-        let policy = BridgeOriginPolicy(patterns: BridgeOriginPolicy.vendorPatterns, legacyOrigins: rejected)
-        for origin in rejected + ["http://siaas.gov.md", "https://dms"] {
-            XCTAssertFalse(policy.allows(origin: origin, moldSignHeader: "DesktopSuiteClient"), origin)
-            XCTAssertFalse(policy.isLegacyOrigin(origin), origin)
-        }
-        let restricted = BridgeOriginPolicy(patterns: ["*.gov.md", "http://unlisted.example"],
-                                            legacyOrigins: ["http://siaas.gov.md", "http://unlisted.example"])
-        XCTAssertFalse(restricted.allows(origin: "http://siaas.gov.md"))
-        XCTAssertFalse(restricted.allows(origin: "http://unlisted.example"))
+    func testVendorQuestionMarkMatchesZeroOrOneCharacter() {
+        let policy = BridgeOriginPolicy(patterns: ["https://portal?.example"])
+        XCTAssertTrue(policy.allows(origin: "https://portal.example"))
+        XCTAssertTrue(policy.allows(origin: "https://portal1.example"))
+        XCTAssertFalse(policy.allows(origin: "https://portal12.example"))
+        XCTAssertFalse(policy.allows(origin: "https://portal1-example"))
     }
 
     func testRequestRequiresOneLocalHostWithTheListenerPortAndAtMostOneOrigin() {

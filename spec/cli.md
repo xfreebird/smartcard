@@ -31,7 +31,7 @@ esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--dige
                                                    XAdES signature (detached, SHA-256 by default; SHA-1 only where a
                                                    relying party asks for it, like the portal's Xml/Text contents)
 esemnbun verify [--json] <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
-esemnbun server [<port> [<https_port>]]            Interactive browser bridge on macOS/Linux only (HTTP 18480, HTTPS 18443)
+esemnbun server [<port> [<https_port>]]            Browser bridge on macOS/Linux only (HTTP 18480, HTTPS 18443)
 esemnbun server --unattended [<port> [<https_port>]] [--silent]
                                                    Linux only, local clients with systemd credentials
 esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
@@ -58,19 +58,21 @@ Use at most one output mode, including aliases. In silent mode, redirect input u
 
 ### Browser bridge on macOS and Linux
 
-Run `esemnbun server` in the foreground with an interactive terminal. The command rejects redirected
-stdin, `--pin-stdin` and silent mode (`--silent`, `--quiet`, `-q`). It ignores `MSIGN_PIN`.
-Stop it with Ctrl+C. Only one bridge can use a given pair of ports.
+Run `esemnbun server` with a connected reader. It works with or without an interactive terminal.
+Only one listener can use a given pair of ports. Use Ctrl+C to stop a foreground instance.
 
-For each signing request, compare the displayed origin, byte count, SHA-256 digest, format and
-certificate with the expected document and card. Type `SIGN` to approve once, then enter the PIN.
-Both prompts hide input. Press Enter at either empty prompt to decline. The CLI refuses requests
-that supply a PIN. A portal batch still requires approval and PIN entry for every signature.
+For a new signature the browser server uses a PIN sent by the portal first, then `MSIGN_PIN`.
+If both are missing, macOS can show a password dialog. Linux and silent mode (`--silent`,
+`--quiet`, `-q`) decline the request when neither PIN is available. The server does not read
+`--pin-stdin` or require a separate confirmation. Portals may retain a successful batch for
+five minutes on the same origin and card.
 
-The CLI exposes certificate listing and signing of document bytes through `/sign/data`.
-It disables native desktop access and all file-path routes. Use `esemnbun verify` for local
-verification. See the [Swift bridge protocol](../docs/04-server-replica.md#request-origin-and-cors)
-for the HTTPS origin and loopback `Host` requirements.
+**Setting `MSIGN_PIN` lets matching requests sign automatically.** A local program can claim a
+website origin. Use the app for a consent dialog or the Linux service below for per-client access.
+
+The browser command exposes certificate listing and document bytes through `/sign/data`.
+Native desktop access and filesystem routes are disabled. Use `esemnbun verify` for local
+verification. See [website and Host checks](../docs/04-server-replica.md#request-origin-and-cors).
 
 ### Unattended service on Linux
 
@@ -187,7 +189,7 @@ Use `--json` once with at most one output mode. Reader and PIN options are rejec
 ## PIN
 
 Direct commands that need a PIN check `--pin-stdin`, then `MSIGN_PIN`, then prompt **without echo**.
-The [browser bridge](#browser-bridge-on-macos-and-linux) always requires interactive input.
+The [browser bridge](#browser-bridge-on-macos-and-linux) handles PINs per web request.
 The PIN is never accepted as a command-line argument (it would land in shell history and `ps`).
 Never retry automatically after a wrong PIN.
 

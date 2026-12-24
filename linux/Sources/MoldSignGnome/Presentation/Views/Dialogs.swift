@@ -140,7 +140,7 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     let dialog = alert(heading: localized(.linux_consent_heading, consent.originHost), body: operation)
     addResponse(dialog, "deny", L10n.text(.ui_refuse))
     addResponse(dialog, "sign", L10n.text(.ui_sign), ADW_RESPONSE_SUGGESTED)
-    adw_alert_dialog_set_default_response(dialog.cast(), "deny")
+    adw_alert_dialog_set_default_response(dialog.cast(), consent.trustOrigin == nil ? "deny" : "sign")
     adw_alert_dialog_set_close_response(dialog.cast(), "deny")
 
     let list = boxedList()
@@ -161,7 +161,7 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
                                                icon: "auth-smartcard-symbolic"))
     if consent.usesPagePIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_pin_entered_on_the_page), icon: "dialog-password-symbolic"))
-    } else if consent.hasStoredPIN && !request.requiresManualPIN {
+    } else if consent.hasStoredPIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring), icon: "dialog-password-symbolic"))
     }
     var trustRow: Widget?

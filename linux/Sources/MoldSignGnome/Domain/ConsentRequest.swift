@@ -14,11 +14,11 @@ struct ConsentRequest {
     var trustOrigin: String? {
         guard let localCertificateID, !localCertificateID.isEmpty,
               request.certificateSHA1 == nil || request.certificateSHA1 == localCertificateID,
-              !hasStoredPIN, !request.pinIncluded, !request.requiresManualPIN, !request.requiresNativePIN,
-              !request.remoteCard, !request.contactlessCard, request.operation == .signData, request.batchSession == nil,
+              !request.requiresNativePIN, !request.remoteCard, !request.contactlessCard,
+              request.operation == .signData, request.batchSession == nil,
               request.inputPaths.isEmpty, request.outputPath == nil,
-              let origin = request.origin, origin.hasPrefix("https://"),
-              BridgeOriginPolicy.vendorDefault.allows(origin: origin) else { return nil }
+              let origin = request.origin,
+              BridgeOriginPolicy.vendorDefault.allows(origin: origin, moldSignHeader: nil) else { return nil }
         return origin
     }
 
@@ -33,7 +33,6 @@ struct ConsentRequest {
     }
 
     var usesPagePIN: Bool {
-        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && !request.requiresManualPIN
-            && request.inputPaths.isEmpty
+        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && request.inputPaths.isEmpty
     }
 }

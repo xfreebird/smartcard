@@ -5,21 +5,65 @@ Optional genuine synthetic detached fixtures can be exported by the Swift missin
 Usage: python3 scripts/test-cli-json.py /path/esemnbun --detached-fixtures /path/fixtures
 """
 import argparse
+import http.client
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
+import time
 
 
-def check_bridge_credentials(cli, root, platform):
+def check_browser_bridge(cli, root, env, mode, origin):
+    """Probe browser startup without an attached terminal, signing or enumerating cards."""
+    # Reserve both ports together so they cannot be the same. Release them just before exec.
+    with socket.socket() as plain, socket.socket() as tls:
+        plain.bind(('127.0.0.1', 0))
+        tls.bind(('127.0.0.1', 0))
+        port, tls_port = plain.getsockname()[1], tls.getsockname()[1]
+    child = subprocess.Popen([str(cli), 'server', str(port), str(tls_port), *mode],
+                             cwd=root, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 5
+        while child.poll() is None and time.monotonic() < deadline:
+            connection = http.client.HTTPConnection('127.0.0.1', port, timeout=1)
+            try:
+                connection.request('OPTIONS', '/hello', headers={
+                    'Origin': origin, 'Access-Control-Request-Method': 'GET'})
+                response = connection.getresponse()
+                assert response.status == 200 and response.getheader('Access-Control-Allow-Origin') == origin
+                assert response.read() == b''
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.05)
+            finally:
+                connection.close()
+        else:
+            raise AssertionError(f'CLI bridge failed to start in mode {mode}')
+    finally:
+        if child.poll() is None:
+            child.terminate()
+        try:
+            output, errors = child.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            output, errors = child.communicate(timeout=2)
+    assert 'private-value' not in output + errors
+    if '--silent' in mode:
+        assert not output
+
+
+def check_bridge_credentials(cli, root, platform, bridge_env):
     """Exercise startup rejection only. These files contain no valid signing credentials."""
     missing = 'Missing or unsafe bridge credentials'
     malformed = 'Invalid bridge credential contents'
+    count = 0
 
     def reject(directory, expected=missing, options=('--silent',)):
-        env = {'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value-env',
-               'XDG_DATA_HOME': str(root), 'HOME': str(root)}
+        nonlocal count
+        env = bridge_env.copy()
         if directory is not None:
             env['CREDENTIALS_DIRECTORY'] = str(directory)
         result = subprocess.run([str(cli), 'server', '--unattended', *options], cwd=root, env=env,
@@ -28,10 +72,11 @@ def check_bridge_credentials(cli, root, platform):
         assert 'private-value' not in result.stderr and str(root) not in result.stderr
         if expected in (missing, malformed):
             assert 'restart the service' in result.stderr
+        count += 1
 
     if platform != 'linux':
         reject(None, 'only on Linux')
-        return
+        return count
 
     reject(None)
     reject(None, 'Omit --pin-stdin', ('--pin-stdin',))
@@ -76,6 +121,7 @@ def check_bridge_credentials(cli, root, platform):
         reject(directory)
         path.unlink()
         saved.rename(path)
+    return count
 
 
 def main():
@@ -111,8 +157,17 @@ def main():
         assert capability['data']['signingMethods'] == ['card-reader']
         assert 'mcp' not in capability['data']['commands']
         assert not capability['data']['mcpServerAvailable']
-        check_bridge_credentials(cli, root, capability['data']['platform'])
-        for command in ('mcp', '--phone', '--nfc'):
+        # Never load an installed TLS identity or inherit real service credentials.
+        tls_stub = root / 'test.p12'
+        tls_stub.write_bytes(b'not a TLS identity')
+        bridge_env = {'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value-env',
+                      'MSIGN_TLS_P12': str(tls_stub), 'XDG_DATA_HOME': str(root), 'HOME': str(root)}
+        credential_checks = check_bridge_credentials(cli, root, capability['data']['platform'], bridge_env)
+        browser_modes = [((), 'https://msign.gov.md'), (('--silent',), 'https://mpass.gov.md')]
+        for mode, origin in browser_modes:
+            check_browser_bridge(cli, root, bridge_env, mode, origin)
+        unsupported = ('mcp', '--phone', '--nfc')
+        for command in unsupported:
             rejected = subprocess.run([str(cli), command, 'ignored'], cwd=root,
                                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
             assert rejected.returncode == 1 and b'Usage' in rejected.stdout + rejected.stderr
@@ -140,8 +195,6 @@ def main():
             (['cert', '--phone'], ''),
             (['sign-hex', '00', '--nfc'], ''),
             (['server', '--phone'], ''),
-            (['server'], 'SIGN\nprivate-value\n'),
-            (['server', '--pin-stdin'], 'private-value\n'),
         ]
         for words, lines in cases:
             rejected = subprocess.run([str(cli), *map(str, words)], cwd=root, input=lines, text=True,
@@ -149,14 +202,8 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
-        # Neither piped approval nor an inherited PIN may start the bridge unattended.
-        for mode in ([], ['--silent'], ['--quiet'], ['--verbose']):
-            result = subprocess.run([str(cli), 'server', *mode], cwd=root, input='SIGN\nprivate-value\n',
-                                    text=True, capture_output=True, timeout=5,
-                                    env={'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value'})
-            assert result.returncode == 1 and 'interactive terminal' in result.stderr
-            assert not result.stdout and 'private-value' not in result.stderr
-        print(f'CLI input checks passed: {len(cases) + 7}')
+        input_checks = len(cases) + len(unsupported) + credential_checks + len(browser_modes)
+        print(f'CLI input checks passed: {input_checks}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
             verbose = flag in ('--verbose', '--debug', '-v')
@@ -188,7 +235,7 @@ def main():
         if hasattr(os, 'openpty'):
             master, terminal = os.openpty()
             try:
-                for words in (['server'], ['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
+                for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
                               ['encrypt', protected, 'ignored', '--password-stdin'],
                               ['pin', 'change'], ['pin', 'change', '--pin-stdin'],
                               ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):

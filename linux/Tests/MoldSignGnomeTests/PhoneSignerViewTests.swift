@@ -564,7 +564,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertFalse(prompt.request.hasStoredPIN)
         XCTAssertNil(prompt.request.trustOrigin)
         prompt.answer(.sign)
-        guard case .allow(nil, let id)? = answer else { return XCTFail("Only the phone should handle its PIN") }
+        guard case .allow(nil, let id, nil)? = answer else { return XCTFail("Only the phone should handle its PIN") }
         XCTAssertEqual(id, cert.sha1Hex)
         h.bridge.onSignResult?(request, nil)
 

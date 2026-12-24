@@ -761,7 +761,7 @@ public final class MoldSignServer {
     private func remoteBatch(session: String, usePinSession: String?, origin: String?, remote: RemoteCard) throws -> String {
         batchLock.lock(); defer { batchLock.unlock() }
         guard retainBatch(for: remote.certificate.sha1Hex) else { throw Denied() }
-        guard let origin, !requiresFreshHostPIN, !policy.isLegacyOrigin(origin) else { return session }
+        guard let origin, !requiresFreshHostPIN else { return session }
         if let usePinSession, let approval = retainedBatch(usePinSession, origin: origin, remote: remote) {
             rememberBatch(session, approval)
             return approval.originalID
@@ -851,7 +851,7 @@ public final class MoldSignServer {
         }
         guard let authorize else { throw Denied() }
         let auth: Authorization
-        if !requiresFreshHostPIN, !request.requiresManualPIN, let origin = request.origin, let session,
+        if !requiresFreshHostPIN, let origin = request.origin, let session,
            let entry = batchLock.withLock({ retainedBatch(session, origin: origin) }), let pin = entry.pin {
             request.batchSession = entry.originalID
             auth = Authorization(pin: pin, certificateSHA1: entry.certificate.sha1Hex,
@@ -872,14 +872,18 @@ public final class MoldSignServer {
             request.certificateSHA1 == nil || $0.sha1Hex == request.certificateSHA1?.lowercased()
         }
         var authorizationRequest = request
-        authorizationRequest.requiresNativePIN = requiresFreshHostPIN || request.requiresManualPIN || request.origin == nil || selected != nil
+        authorizationRequest.requiresNativePIN = requiresFreshHostPIN || request.origin == nil || selected != nil
         if let selected {
             authorizationRequest.contactlessCard = true
             authorizationRequest.certificateSHA1 = selected.sha1Hex
             authorizationRequest.certificateHolder = selected.holder
         }
-        guard case let .allow(hostPIN, hostCert) = authorize(authorizationRequest) else { throw Denied() }
-        let deadline = request.origin != nil && !requiresFreshHostPIN && !request.requiresManualPIN ? batchNow() + .seconds(Self.pinSessionTTL) : nil
+        guard case let .allow(hostPIN, hostCert, trustDeadline) = authorize(authorizationRequest) else { throw Denied() }
+        let now = batchNow()
+        if let trustDeadline, trustDeadline <= now { throw Denied() }
+        // A new batch near the end of site trust cannot renew that permission.
+        let batchLimit = now + .seconds(Self.pinSessionTTL)
+        let deadline = request.origin != nil && !requiresFreshHostPIN ? min(batchLimit, trustDeadline ?? batchLimit) : nil
         if let selected {
             guard let hostPIN, !hostPIN.isEmpty,
                   hostCert == nil || hostCert == selected.sha1Hex else { throw Denied() }
@@ -918,8 +922,6 @@ public final class MoldSignServer {
             guard let self = self else { return }
             var request = request
             request.contentSHA256 = raw.sha256().hexString
-            request.requiresManualPIN = caller.map(self.policy.isLegacyOrigin) ?? false
-            if request.requiresManualPIN { request.batchSession = nil }
             do {
                 let placement = contentType.lowercased() == "pdf" ? try self.stampPlacement(request, raw, batch: request.batchSession ?? id) : nil
                 if self.unattended == nil, let remote = try self.remoteTarget(request) {
@@ -1056,7 +1058,7 @@ public final class MoldSignServer {
                     guard certificate == nil || certificate == remote.certificate.der,
                           ("Local app → " + output).unicodeScalars.count <= PhoneSigner.maxNameLength,
                           let authorize = self.authorize,
-                          case .allow(nil, let selected) = authorize(request),
+                          case .allow(nil, let selected, nil) = authorize(request),
                           selected?.lowercased() == remote.certificate.sha1Hex else { throw Denied() }
                     auth = nil
                 } else {

@@ -6,19 +6,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timp de 10 minute, cere-mi doar PIN-ul pe acest site"
+            "value": "Ai încredere în site 10 minute"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For 10 minutes, ask only for my PIN on this site"
+            "value": "Trust this site for 10 minutes"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "10 минут запрашивать на этом сайте только мой PIN-код"
+            "value": "Доверять сайту 10 минут"
           }
         }
       }

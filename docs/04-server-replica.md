@@ -28,16 +28,14 @@ Every Swift listener requires exactly one `Host` header. Use `127.0.0.1`, `local
 `localhost.cts.md` with the listener's explicit port, for example `localhost.cts.md:18443`.
 The same check applies to preflights, native requests and result polls.
 
-By default, browser requests need one fully qualified HTTPS `Origin` matching the
-[vendor list](../spec/bridge/allowed-origins.properties). A wildcard such as `*.gov.md` matches
-HTTPS subdomains only. Explicit ports, credentials, paths and `null` are rejected. Invalid hosts
-and disallowed origins receive `403` without CORS headers. The desktop header cannot override this check.
+Browser requests need one `Origin` matching the [vendor list](../spec/bridge/allowed-origins.properties)
+with the v0.2.21 rules. This includes HTTP and intranet sites such as `http://bic.infodebit.md`
+and `http://dms` without additional configuration. The wildcard `*.gov.md` includes both HTTP and
+HTTPS, while `https://*.maib.md` requires HTTPS. A disallowed origin or invalid listener host
+receives `403` without CORS headers. The desktop header cannot override these checks.
 
-If a provider requires HTTP or a single-label site, set `MSIGN_LEGACY_BRIDGE_ORIGINS` before
-starting the host. Each comma-separated origin must also appear literally in the vendor list.
-Wildcards cannot enable an exception. HTTP offers no protection against page modification.
-Each legacy request requires fresh consent and PIN entry. Saved PINs, caller PINs, site trust
-and batch reuse are unavailable for these origins.
+Prefer HTTPS where available. A page loaded over HTTP can be modified in transit. A local program
+can also send an Origin header, so the allow-list alone cannot authenticate local clients.
 
 The bridge echoes the approved origin. Its CORS allow and expose lists include `Origin`,
 `x-requested-with`, `content-type`, `accept`, `error` and `Location`. An approved `OPTIONS` request returns `200` with
@@ -115,16 +113,19 @@ first input name. Choose a different name if the destination already exists.
 
 ## Approval and PIN entry
 
-Apple and GNOME ask for approval for each new web request or portal batch. A user can explicitly
-trust the same HTTPS origin and local certificate for ten minutes. This skips only the consent
-sheet. Each new request still shows the origin and requires a freshly typed PIN. A saved or
-portal-supplied PIN always requires full approval. A paired phone handles its own approvals and
-PIN entry. Native desktop signing always requires separate approval on the computer.
+Apple and GNOME ask for approval for a new website and card. Choosing **Trust this site for
+10 minutes** skips the consent sheet for subsequent requests from that exact origin and certificate.
+The permission is held in memory. Reuse never extends it. Card changes and bridge shutdown clear it.
 
-The interactive [Swift CLI](../spec/cli.md#browser-bridge-on-macos-and-linux) requires a foreground terminal.
-For each signature, check the origin and document hash, type `SIGN` and enter the PIN without echo.
-Press Enter at either prompt to decline. The CLI rejects `--silent`, `--pin-stdin` and requests
-containing a PIN. It ignores `MSIGN_PIN` and never reuses an earlier approval.
+The saved-PIN flow is the same as in v0.2.21. Apple still authenticates the device owner when
+reading the saved PIN. With an unlocked GNOME keyring, a trusted site can sign without another
+prompt. Without a saved or page-supplied PIN the host still asks for one. Trust does not save
+the PIN. The paired phone handles its own web approvals. Native desktop files require separate
+approval on the computer for each operation.
+
+The [Swift CLI](../spec/cli.md#browser-bridge-on-macos-and-linux) accepts a page PIN, then
+`MSIGN_PIN`, then a macOS password dialog unless silent. The CLI has no separate approval step.
+Use the authenticated Linux service for client-specific authorization.
 
 ## Browser frontend map (chunk-4385ef64 on msign.gov.md)
 
@@ -140,11 +141,11 @@ containing a PIN. It ignores `MSIGN_PIN` and never reuses an earlier approval.
      "Introduceți PIN-ul semnăturii".
   4. **One** `GET` on `Location` (+ `?keep_pin_session=1` for the first of several documents) → `base64File`.
   5. `POST MoldNationalSign/Signature?id=…` with `base64File` → expects `"Signature received"`, then the next document.
-- In Swift apps, the first successful signature can start a web batch only if its result poll
+- In the Swift browser bridge, the first successful signature can start a web batch only if its result poll
   explicitly requests `keep_pin_session=1`. Later `POST /sign/data?use_pin_session=<first sessionId>`
   requests can reuse that approval for the same origin and card until **five minutes from the
   original approval**. A later ID works only after its own successful retention poll. All IDs
-  share the original deadline. There is no document-count cap. The bridge keeps state in memory and
+  share the original deadline. A batch started under site trust expires with that trust if sooner. There is no document-count cap. The bridge keeps state in memory and
   clears it on `stop()`. A reader still verifies the PIN for every document.
 - `algorithm` (portal default `"SHA-1"`) is honoured for **XAdES** (R-11), like the vendor
   (`SignFileInputModel.signAlgorithm = SignDataInputModel.algorithm`): `rsa-sha1` + SHA-1 reference,
@@ -179,7 +180,7 @@ first replica:
 
 | Change | Why |
 |---|---|
-| `BridgeOriginPolicy` and `BridgeRequestSource` check the origin, listener address and port | HTTPS origins on the list work by default. Legacy origins and native access require explicit opt-in. |
+| `BridgeOriginPolicy` and `BridgeRequestSource` check the origin, listener address and port | Browser origins follow the vendor patterns. Native access requires explicit opt-in. |
 | **Bound to 127.0.0.1** via `requiredLocalEndpoint` | `NWListener(on:)` listened on all interfaces → LAN-reachable |
 | Preflight answers `Access-Control-Allow-Private-Network: true` | Chrome/Edge Private Network / Local Network Access |
 | Card work on its own queue; result polls are **long-polls** answered when the session finishes; failures → `400` + `error` header | Matches the vendor (`Future.get()`); consent + PIN may take long. (0.1.0 used 0.5 s/303 and broke browser signing) |

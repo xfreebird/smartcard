@@ -206,20 +206,18 @@ to share an existing saved copy.
 
 ### Browser bridge
 
-Enable **Preferences → Conexiune browser** in GNOME or run `esemnbun server` in a foreground
-terminal with a local reader. Run only one bridge at a time. The GNOME app, CLI and MoldSign
-Desktop all use ports 18480 and 18443 by default. Stop the optional
-[unattended service](#unattended-signing-for-local-clients) before switching to a browser bridge.
+Enable **Preferences → Conexiune browser** in GNOME or run `esemnbun server` with a local reader.
+Run only one bridge per port pair. GNOME, the CLI and MoldSign Desktop all default to ports 18480
+and 18443. Stop the [unattended service](#unattended-signing-for-local-clients) before reusing its ports.
 
-The foreground [CLI bridge](../spec/cli.md#browser-bridge-on-macos-and-linux) requires an interactive terminal.
-For each signature, check the displayed origin and SHA-256 digest, type `SIGN` and enter the PIN
-without echo. Press Enter to decline. The command rejects `--silent`, `--pin-stdin` and PINs from
-the caller. It ignores `MSIGN_PIN` and disables all filesystem routes.
+The [CLI browser bridge](../spec/cli.md#browser-bridge-on-macos-and-linux) accepts a PIN sent by the
+portal or falls back to `MSIGN_PIN`. Without either, a new request is declined. No terminal or separate
+confirmation is required. Setting `MSIGN_PIN` allows automatic signing for matching requests.
+Use the separate unattended service for per-client authorization.
 
-Both Swift browser hosts default to approved, fully qualified HTTPS origins. Each request needs a
-single `Host` naming `127.0.0.1`, `localhost` or `localhost.cts.md` with the listener's port.
-An operator can opt into [specific legacy sites](../docs/04-server-replica.md#request-origin-and-cors)
-that require fresh consent and PIN entry. For portal signing, send document bytes to `/sign/data`.
+GNOME and the CLI use the [vendor origin patterns](../docs/04-server-replica.md#request-origin-and-cors),
+including listed HTTP and intranet sites. Each request needs a single `Host` naming `127.0.0.1`,
+`localhost` or `localhost.cts.md` with the listener's port. Send document bytes to `/sign/data`.
 
 GNOME's optional [legacy desktop client](../docs/04-server-replica.md#optional-legacy-desktop-client)
 can list certificates through the vendor chooser and request `/sign/pdf` and `/sign/file` without
@@ -434,15 +432,13 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
 * **PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
-  A wrong or blocked PIN deletes the stored one, and the PIN is never retried automatically. The Secret
-  Service has no per-read user-presence gate, so a stored PIN is always used after a confirmation dialog.
-  That dialog is the consent step.
-* **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. GNOME asks for
-  approval for each new signing request or portal batch. Opting into ten-minute trust skips the
-  consent dialog only for the same HTTPS site and local certificate with fresh PIN entry. Saved
-  and portal-supplied PINs always require explicit approval. A portal can continue a batch only
-  after a successful first poll with `keep_pin_session=1`, for the same origin and card. Later
-  requests share the original five-minute deadline. For a paired phone, the phone handles web
+  A wrong or blocked PIN deletes the stored one. The app never retries it automatically.
+* **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. **Trust this site
+  for 10 minutes** lets that exact origin and card reuse a saved or page-supplied PIN without
+  another consent dialog. An unlocked keyring can therefore allow silent signing. If neither
+  source supplies the PIN, GNOME asks for it. A portal can continue a batch only after a successful
+  first poll with `keep_pin_session=1` for the same origin and card. A batch lasts at most five
+  minutes and cannot extend a trust window. For a paired phone, the phone handles web
   approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
   `g_application_hold()` keeps the process (and the bridge) alive, and the app asks the Background portal

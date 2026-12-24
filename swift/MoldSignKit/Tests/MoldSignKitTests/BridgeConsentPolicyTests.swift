@@ -2,7 +2,7 @@ import XCTest
 @testable import MoldSignKit
 
 final class BridgeConsentPolicyTests: XCTestCase {
-    func testShortcutRequiresTheSameHTTPSPortalAndCardAndDoesNotSlide() {
+    func testTrustRequiresTheSamePortalAndCardAndDoesNotSlide() {
         var instant = ContinuousClock.now
         var policy = BridgeConsentPolicy(now: { instant })
         let portal = "https://msign.gov.md"
@@ -17,7 +17,12 @@ final class BridgeConsentPolicyTests: XCTestCase {
         policy.trust(origin: portal, certificate: "first")
         policy.reset()
         XCTAssertTrue(policy.requiresConsent(origin: portal, certificate: "first"))
-        for value in ["", "null", "http://msign.gov.md", "https://example.org"] {
+        for value in ["http://msign.gov.md", "http://dms", "https://dms"] {
+            policy.trust(origin: value, certificate: "first")
+            XCTAssertEqual(policy.trustedUntil(origin: value, certificate: "first"), instant + .seconds(600))
+            XCTAssertTrue(policy.requiresConsent(origin: portal, certificate: "first"))
+        }
+        for value in ["", "null", "http://unlisted.example", "https://example.org"] {
             policy.trust(origin: value, certificate: "first")
             XCTAssertTrue(policy.requiresConsent(origin: value, certificate: "first"))
         }

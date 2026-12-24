@@ -275,28 +275,79 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertEqual(card.verifyAttempts, 0)
     }
 
-    func testExplicitLegacyOriginNeedsManualPINForEveryRequest() throws {
+    func testVendorHTTPPortalCanUsePagePINAndRetainItsBatchWithoutConfiguration() throws {
         let origin = "http://siaas.gov.md"
-        let policy = BridgeOriginPolicy(patterns: [origin], legacyOrigins: [origin])
         let port = 28786
-        let server = MoldSignServer(policy: policy, tlsP12: nil, httpPort: UInt16(port), httpsPort: 28787)
-        var consents = 0
+        let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28787,
+                                    allowsFileSystemRoutes: false)
+        var decisions = 0
         server.authorize = { request in
-            XCTAssertTrue(request.requiresManualPIN && request.requiresNativePIN)
-            XCTAssertNil(request.batchSession)
-            consents += 1
-            return consents == 1 ? .allow(pin: "1234") : .deny
+            XCTAssertFalse(request.requiresNativePIN)
+            XCTAssertTrue(request.pinIncluded)
+            XCTAssertEqual(request.origin, origin)
+            decisions += 1
+            // The page PIN takes priority over a configured fallback.
+            return .browserCLI(for: request, configuredPIN: "9999", silent: true) {
+                XCTFail("The CLI must not prompt")
+                return nil
+            }
         }
         try server.start()
         defer { server.stop() }
-        let data = try JSONSerialization.data(withJSONObject: ["data": Data("test".utf8).base64EncodedString(),
-            "contentType": "Xml", "pin": "ignored", "signFormat": "XAdES-BES"])
+        var fields = ["data": "PGRvYy8+", "contentType": "Xml", "pin": "1234", "signFormat": "XAdES-BES"]
+        let data = try JSONSerialization.data(withJSONObject: fields)
         let first = try location(post("/sign/data", data, port: port, origin: origin))
         XCTAssertTrue(try get(first + "?keep_pin_session=1", port: port, origin: origin).hasPrefix("HTTP/1.1 200"))
         let id = try XCTUnwrap(URLComponents(string: first)?.path.split(separator: "/").dropLast().last)
-        let next = try location(post("/sign/data?use_pin_session=\(id)", data, port: port, origin: origin))
-        XCTAssertTrue(try get(next, port: port, origin: origin).hasPrefix("HTTP/1.1 400"))
-        XCTAssertEqual(consents, 2)
+        fields["pin"] = nil
+        let second = try JSONSerialization.data(withJSONObject: fields)
+        let next = try location(post("/sign/data?use_pin_session=\(id)", second, port: port, origin: origin))
+        XCTAssertTrue(try get(next, port: port, origin: origin).hasPrefix("HTTP/1.1 200"))
+        XCTAssertEqual(decisions, 1)
+        XCTAssertEqual(card.verifyAttempts, 2)
+    }
+
+    func testBrowserCLIUsesConfiguredPINAndDeniesMissingSilentCredential() throws {
+        let port = 28788
+        let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28789,
+                                    allowsFileSystemRoutes: false)
+        var calls = 0
+        server.authorize = { request in
+            calls += 1
+            return .browserCLI(for: request, configuredPIN: calls == 1 ? "1234" : nil, silent: true) {
+                XCTFail("Silent mode must not prompt")
+                return nil
+            }
+        }
+        try server.start()
+        defer { server.stop() }
+        let first = try submitBatchDocument(port: port)
+        XCTAssertTrue(try get(first.location, port: port).hasPrefix("HTTP/1.1 200"))
+        let next = try submitBatchDocument(port: port)
+        XCTAssertTrue(try get(next.location, port: port).hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(card.verifyAttempts, 1)
+    }
+
+    func testBatchCannotExtendWebsiteTrustOrUseExpiredApproval() throws {
+        let port = 28790
+        let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28791)
+        var now = ContinuousClock.now
+        let limit = now + .seconds(30)
+        var calls = 0
+        server.batchNow = { now }
+        server.authorize = { _ in
+            calls += 1
+            return .allow(pin: "1234", trustDeadline: limit)
+        }
+        server.onLocalCardSigned = { _ in now = limit }
+        try server.start()
+        defer { server.stop() }
+        let first = try submitBatchDocument(port: port)
+        XCTAssertTrue(try get(first.location + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
+        let next = try submitBatchDocument(port: port, reusing: first.id)
+        XCTAssertTrue(try get(next.location, port: port).hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(calls, 2)
         XCTAssertEqual(card.verifyAttempts, 1)
     }
 
@@ -488,7 +539,7 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(try request("/hello").hasSuffix("Hello world"))
         let portal = "Origin: https://msign.gov.md"
         for headers in [["Origin: https://evil.example"], ["Origin: null"], ["Origin:"], ["Sec-Fetch-Site: cross-site"],
-                        ["Sec-Fetch-Mode: cors", desktop], ["Origin: http://msign.gov.md", desktop],
+                        ["Sec-Fetch-Mode: cors", desktop], ["Origin: http://unlisted.example", desktop],
                         [portal, "origin: https://mpass.gov.md"], [portal, "Host: other.example:\(port)"]] {
             let response = try request("/hello", headers: headers)
             XCTAssertTrue(response.hasPrefix("HTTP/1.1 403"), response)

@@ -26,6 +26,10 @@ final class AppModel {
     var status: ReaderStatus = .noReader
     var cards: [CardSlot] = [] {
         didSet {
+            // Reader names may be reused after removal. Do not carry trust across insertions.
+            if oldValue.contains(where: { $0.certificate != nil && !cards.contains($0) }) {
+                authorization.resetTrust()
+            }
             #if os(macOS)
             discardStaleIdentityDocument()
             #endif
@@ -35,6 +39,7 @@ final class AppModel {
     var displayedCards: [CardSlot] { signingCards ?? cards }
     var selectedReaderName: String? {
         didSet {
+            if selectedReaderName != oldValue { authorization.resetTrust() }
             #if os(macOS)
             discardStaleIdentityDocument()
             #endif
@@ -171,6 +176,7 @@ final class AppModel {
         if !demoMode {
             guard !fixtureMode, !identityOffline, savedCardIdentities.setDefaultSigningCard(known.der) else { return false }
         }
+        if signingMethod == .nfc, nfcCertificate?.der != known.der { authorization.resetTrust() }
         defaultNFCAccount = known.sha1Hex
         nfcChoice = .selected(known)
         explicitReader = nil
@@ -416,6 +422,7 @@ final class AppModel {
     }
     func useAnotherNFCCard() {
         guard canChangeSigningMethod else { return }
+        authorization.resetTrust()
         nfcChoice = .another
         browserNFC.error = nil
         lastError = nil
@@ -549,6 +556,7 @@ final class AppModel {
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
         guard canChangeSigningMethod, signingSource != source else { return }
+        authorization.resetTrust()
         signingSource = source
         discardStaleIdentityDocument()
         AppPreferencesStore.defaults.set(source.rawValue, forKey: "signingSource")
@@ -2187,8 +2195,7 @@ final class AppModel {
     // MARK: - PIN
 
     private func obtainPIN(certID: String?, holder: String, allowRemember: Bool,
-                           documentNames: [String] = [], origin: String? = nil,
-                           manualOnly: Bool = false) async -> (pin: String, remember: Bool)? {
+                           documentNames: [String] = [], origin: String? = nil) async -> (pin: String, remember: Bool)? {
         #if os(macOS)
         guard !readingIdentityDocument else { return nil }
         #else
@@ -2206,7 +2213,7 @@ final class AppModel {
         }
         #endif
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
-                                           documentNames: documentNames, origin: origin, manualOnly: manualOnly,
+                                           documentNames: documentNames, origin: origin,
                                            vault: vault, attemptsLeft: lastAttemptsLeft,
                                            present: { [weak self] in self?.presentAuthUI?() })
     }
@@ -2678,7 +2685,7 @@ final class AppModel {
             guard let session = phoneSigner.liveSession, session.isOpen, let selected = phoneSigner.certificate,
                   selected.sha1Hex == request.certificateSHA1, session.certificate == selected.der else { return .deny }
             let result = await authorization.authorize(request, target: selected, vault: vault,
-                present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _, _ in nil })
+                present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _ in nil })
             guard usesPhone, phoneSigner.liveSession === session, session.isOpen,
                   session.certificate == selected.der else { return .deny }
             return result
@@ -2688,10 +2695,9 @@ final class AppModel {
         #endif
         return await authorization.authorize(request, target: target, vault: vault,
             present: { [weak self] in self?.presentAuthUI?() },
-            obtainPIN: { [weak self] certID, holder, manualOnly in
+            obtainPIN: { [weak self] certID, holder in
                 await self?.obtainPIN(certID: certID, holder: holder, allowRemember: false,
-                                      documentNames: request.documentNames, origin: request.origin,
-                                      manualOnly: manualOnly)?.pin
+                                      documentNames: request.documentNames, origin: request.origin)?.pin
             })
     }
 

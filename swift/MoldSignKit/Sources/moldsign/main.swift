@@ -353,8 +353,8 @@ func usage(_ status: Int32 = 1) -> Never {
     Utilities
       capabilities [--json]                    supported commands and formats
       server [<port> [<https_port>]]           browser bridge for in-memory documents only
-                                               approve each request and enter its PIN in the terminal
-                                               ignores MSIGN_PIN and refuses website PINs, --silent and --pin-stdin\(serviceUsage)
+                                               website PIN, MSIGN_PIN or macOS dialog unless --silent
+                                               MSIGN_PIN allows automatic signing for approved sites\(serviceUsage)
       sign-hex <digestinfo_hex>                raw card signature
       cms-for-hash <sha256_hex>                detached CMS for a content digest
       probe [--out <file>]                     read-only device report without a PIN
@@ -728,9 +728,6 @@ case "server":
     }
     let ports = arguments.compactMap { UInt16($0) }
     guard arguments.count <= 2, ports.count == arguments.count, !ports.contains(0) else { usage() }
-    guard unattended || (outputMode != .silent && !pinFromStdin && Terminal.interactive) else {
-        commandFailure("INVALID_ARGUMENT", "The bridge needs an interactive terminal for each approval and PIN. Omit --silent and --pin-stdin.")
-    }
     let server = MoldSignServer(httpPort: ports.first ?? MoldSignServer.defaultHTTPPort,
                                 httpsPort: ports.dropFirst().first ?? MoldSignServer.defaultHTTPSPort,
                                 allowsFileSystemRoutes: false)
@@ -745,8 +742,11 @@ case "server":
         }
         #endif
     } else {
-        server.requiresFreshHostPIN = true
-        server.authorize = Terminal.authorize
+        let configuredPIN = ProcessInfo.processInfo.environment["MSIGN_PIN"]
+        let silent = outputMode == .silent
+        server.authorize = { request in
+            .browserCLI(for: request, configuredPIN: configuredPIN, silent: silent, prompt: Terminal.browserPIN)
+        }
     }
     if outputMode == .standard {
         print(unattended ? "Starting the unattended bridge for authorized clients."

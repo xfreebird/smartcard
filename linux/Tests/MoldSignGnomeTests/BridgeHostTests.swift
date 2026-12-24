@@ -68,7 +68,7 @@ final class BridgeHostTests: GnomeTestCase {
         bridge.authorize = { _, answer in onMainThread = Thread.isMainThread; answer(.allow(pin: "1234", certificateSHA1: "aa")) }
         bridge.previewPDFEnabled = { true }
         bridge.previewPDF = { _, bytes, answer in answer(bytes.isEmpty ? .cancel : .proceed(nil)) }
-        guard case .allow(let pin, _)? = onWorker({ server.authorize?(request) }) else { return XCTFail("Expected allow") }
+        guard case .allow(let pin, _, _)? = onWorker({ server.authorize?(request) }) else { return XCTFail("Expected allow") }
         XCTAssertEqual(pin, "1234")
         XCTAssertTrue(onMainThread)
         XCTAssertEqual(onWorker({ server.previewPDFEnabled?() }), true)

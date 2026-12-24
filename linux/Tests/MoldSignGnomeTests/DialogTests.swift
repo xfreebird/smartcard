@@ -186,13 +186,17 @@ final class DialogTests: GnomeTestCase {
     }
 
     func testTemporaryTrustRequiresSwitchAndExplicitApproval() throws {
-        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
-                                    format: "XAdES-T", pinIncluded: false)
-        let consent = ConsentRequest(request: request, holder: "ION", hasStoredPIN: false, localCertificateID: "cert0")
         var answers: [ConsentAnswer] = []
-        for (enable, response) in [(false, "sign"), (true, "deny"), (true, "sign")] {
+        for (pagePIN, stored, enable, response) in [(false, false, false, "sign"), (true, false, true, "deny"),
+                                                    (false, true, true, "sign")] {
+            let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
+                                        format: "XAdES-T", pinIncluded: pagePIN)
+            let consent = ConsentRequest(request: request, holder: "ION", hasStoredPIN: stored, localCertificateID: "cert0")
             presentConsentDialog(parent: window.widget, consent: consent) { answers.append($0) }
             let prompt = try browserDialog()
+            XCTAssertEqual(adw_alert_dialog_get_default_response(prompt.cast()).map { String(cString: $0) }, "sign")
+            if pagePIN { XCTAssertTrue(GTKTest.contains(prompt.cast(), text: L10n.text(.ui_pin_entered_on_the_page))) }
+            if stored { XCTAssertTrue(GTKTest.contains(prompt.cast(), text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring))) }
             let row = try XCTUnwrap(GTKTest.row(prompt.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)))
             XCTAssertEqual(adw_switch_row_get_active(row.opaque), 0)
             if enable { GTKTest.setActive(row, true) }
@@ -235,6 +239,8 @@ final class DialogTests: GnomeTestCase {
         }
         let consent = try browserDialog()
         for path in paths + [output] { XCTAssertTrue(GTKTest.contains(consent.cast(), text: path)) }
+        XCTAssertEqual(adw_alert_dialog_get_default_response(consent.cast()).map { String(cString: $0) }, "deny")
+        XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
         XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.bridge_output_path)))
         GTKTest.respond(consent, "deny")
         XCTAssertEqual(approved, .deny)

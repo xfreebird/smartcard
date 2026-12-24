@@ -41,38 +41,28 @@ enum Terminal {
         return display.summary
     }
 
-    // Only a foreground process with an attached controlling terminal may ask
-    // for bridge approval. A pipe, environment variable or website is never input.
-    static var interactive: Bool {
-        isatty(STDIN_FILENO) == 1 && tcgetpgrp(STDIN_FILENO) == getpgrp()
-    }
-
-    static func authorize(_ request: BridgeRequest) -> BridgeDecision {
-        guard interactive, !request.pinIncluded, request.operation == .signData,
-              let origin = request.origin, !origin.isEmpty, origin.utf8.count <= 256,
-              let size = request.contentBytes, let hash = request.contentSHA256 else { return .deny }
-
-        let name = request.documentName ?? "unnamed data"
-        let format = request.format ?? "unknown"
-        let card = request.certificateSHA1 ?? "first available card"
-        let prompt = """
-
-        Browser signature request
-        Claimed origin    "\(field(origin))"
-        Document          "\(field(name))" (\(size) bytes)
-        Data SHA-256      \(field(hash))
-        Requested format  "\(field(format))"
-        Certificate       \(field(card))
-        Check the document hash before signing. Type SIGN to approve once or press Enter to deny (input hidden):
-        """
-        guard hidden(prompt + " ") == "SIGN", interactive,
-              let pin = hidden("PIN QSCD (hidden, Enter cancels): "), !pin.isEmpty else { return .deny }
-        return .allow(pin: pin, certificateSHA1: request.certificateSHA1)
-    }
-
-    private static func hidden(_ prompt: String) -> String? {
-        guard let bytes = getpass(prompt) else { return nil }
+    /// The browser command's existing macOS fallback. Never echo a PIN on the terminal.
+    static func browserPIN() -> String? {
+        #if os(macOS)
+        let script = #"display dialog "Enter PIN QSCD for signing:" default answer "" with hidden answer buttons {"Cancel", "OK"} default button "OK" with title "MoldSign Mac""#
+        let dialog = Process()
+        dialog.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        dialog.arguments = ["-e", script, "-e", "text returned of result"]
+        let result = Pipe()
+        dialog.standardOutput = result
+        dialog.standardError = FileHandle.nullDevice
+        do { try dialog.run() } catch { return nil }
+        let data = result.fileHandleForReading.readDataToEndOfFile()
+        dialog.waitUntilExit()
+        guard dialog.terminationStatus == 0 else { return nil }
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { return text }
+        guard isatty(STDIN_FILENO) == 1, tcgetpgrp(STDIN_FILENO) == getpgrp(),
+              let bytes = getpass("PIN QSCD required for signing: ") else { return nil }
         defer { memset(bytes, 0, strlen(bytes)) }
         return String(cString: bytes)
+        #else
+        return nil
+        #endif
     }
 }

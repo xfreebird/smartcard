@@ -1,26 +1,19 @@
 import Foundation
 
-/// Portal access defaults to fully qualified HTTPS origins on the published list.
-/// Legacy portals require an explicit entry in both the vendor list and the host configuration.
+/// Match the entire website Origin using the vendor's AllowedSites patterns.
+/// The server handles native desktop requests separately when the host opts in.
 public struct BridgeOriginPolicy {
     public let patterns: [String]
-    private let hosts: Set<String>
-    private let suffixes: [String]
-    private let legacyOrigins: Set<String>
+    private let regexes: [NSRegularExpression]
 
-    public init(patterns: [String], legacyOrigins: [String] = []) {
+    public init(patterns: [String]) {
         self.patterns = patterns
-        let secure = patterns.compactMap { pattern -> String? in
-            if pattern.hasPrefix("https://") { return String(pattern.dropFirst(8)).lowercased() }
-            return pattern.hasPrefix("*.") ? pattern.lowercased() : nil
+        regexes = patterns.compactMap { p in
+            let rx = p.replacingOccurrences(of: ".", with: "\\.")
+                .replacingOccurrences(of: "?", with: ".?")
+                .replacingOccurrences(of: "*", with: ".*")
+            return try? NSRegularExpression(pattern: "^(?:" + rx + ")$")
         }
-        hosts = Set(secure.filter { !$0.hasPrefix("*.") })
-        // A suffix always begins with the dot separating complete host labels.
-        suffixes = secure.filter { $0.hasPrefix("*.") }.map { String($0.dropFirst()) }
-        // Never expand a wildcard for HTTP or a single-label site. A restricted host
-        // policy can further narrow the eligible vendor entries.
-        let requested = legacyOrigins.filter { $0.utf8.allSatisfy { $0 < 128 } }.map { $0.lowercased() }
-        self.legacyOrigins = Set(Self.vendorPatterns).intersection(patterns).intersection(requested)
     }
 
     /// Parses `key=value` lines (vendor `allowedURL.properties` format). All values count, even duplicate keys.
@@ -32,46 +25,15 @@ public struct BridgeOriginPolicy {
         })
     }
 
-    /// The desktop header cannot grant portal access. Keep the argument for existing callers.
     public func allows(origin: String?, moldSignHeader _: String? = nil) -> Bool {
-        guard let origin else { return false }
-        return access(for: origin) != .denied
-    }
-
-    /// These grants require fresh consent and cannot use a trusted site or a retained batch.
-    public func isLegacyOrigin(_ origin: String) -> Bool {
-        access(for: origin) == .legacy
-    }
-
-    private enum Access { case denied, standard, legacy }
-
-    private func access(for origin: String) -> Access {
-        guard origin.utf8.count <= 261, origin.utf8.allSatisfy({ $0 < 128 }) else { return .denied }
-        let https = origin.hasPrefix("https://")
-        guard https || origin.hasPrefix("http://") else { return .denied }
-        // Browsers omit the default port. Only a DNS name may follow the scheme.
-        let host = origin.dropFirst(https ? 8 : 7).lowercased()
-        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard host.utf8.count <= 253, labels.allSatisfy({ label in
-            (1...63).contains(label.utf8.count) && label.first != "-" && label.last != "-"
-                && label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
-        }) else { return .denied }
-        guard https, labels.count >= 2 else {
-            return legacyOrigins.contains(origin.lowercased()) ? .legacy : .denied
-        }
-        let allowed = hosts.contains(host) || suffixes.contains { host.hasSuffix($0) }
-        return allowed ? .standard : .denied
-    }
-
-    public static let vendorDefault = vendorPolicy(environment: ProcessInfo.processInfo.environment)
-
-    static func vendorPolicy(environment: [String: String]) -> BridgeOriginPolicy {
-        let legacy = (environment["MSIGN_LEGACY_BRIDGE_ORIGINS"] ?? "").split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        return BridgeOriginPolicy(patterns: vendorPatterns, legacyOrigins: legacy)
+        guard let origin, !origin.isEmpty else { return false }
+        let range = NSRange(origin.startIndex..., in: origin)
+        return regexes.contains { $0.firstMatch(in: origin, range: range) != nil }
     }
 
     /// Vendor list, kept identical to `spec/bridge/allowed-origins.properties` (a test enforces it).
+    public static let vendorDefault = BridgeOriginPolicy(patterns: vendorPatterns)
+
     static let vendorPatterns = [
         "*.cts.md",
         "*.infosec.md",

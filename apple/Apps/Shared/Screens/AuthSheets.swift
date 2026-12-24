@@ -263,7 +263,7 @@ struct ConsentView: View {
                 Button {
                     onAnswer(true, consent.canTrust && trust)
                 } label: {
-                    Label(L10n.text(.ui_sign), systemImage: "signature")
+                    Label(L10n.text(.ui_sign), systemImage: consent.hasStoredPIN ? "touchid" : "lock")
                 }
                 .nativeButtonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)

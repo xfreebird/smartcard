@@ -294,7 +294,7 @@ inherited namespaces, expand empties, and prefix-strip URIs only for lookup, not
 Browser facts (msign.gov.md frontend):
 * Server prefix comes from `GET /api/direct/GetInstrumentConfig` →
   `https://localhost.cts.md:18443` (resolves to 127.0.0.1).
-* Swift requires a loopback Host and defaults to fully qualified HTTPS Origins on the vendor list. See docs/04 for exact legacy opt-ins and the optional native desktop chooser. Its public header never authorizes signing.
+* Swift requires a loopback Host and follows the v0.2.21 vendor Origin patterns including HTTP and intranet sites. See docs/04 for the optional native desktop chooser. Its public header never authorizes signing.
 * Async signing: `POST` → `201 Created` + **`Location` with ABSOLUTE URL**
   (relative paths get resolved against the portal by axios — this was a real bug).
   The result `GET` is a **long-poll** (vendor `Future.get()`): held until the signature exists, then `200`
@@ -309,9 +309,9 @@ Browser facts (msign.gov.md frontend):
   signatureType, certificate{...base64...}, pin` → `{"base64File": "..."}`;
   `/sign/pdf` → `{"path": "..."}`; verify → `<valid>true|false</valid>`.
 * Jersey serializes lists as repeated tags (`<filesToSign><filesToSign>x</...>`) — parse leaf pairs only.
-* Swift apps require approval for a new browser request. Optional ten-minute trust for a site and card still needs a fresh manual PIN. The interactive CLI requires a terminal, a fresh
-  `SIGN` confirmation and hidden PIN entry per request. It ignores the environment PIN and
-  refuses caller PINs. Native desktop file access requires host approval for each operation,
+* Swift apps support ten-minute trust for an exact website origin and card. Keep normal saved-PIN and portal PIN behavior. A batch cannot extend the trust it relies on.
+* The CLI browser server accepts a portal PIN or `MSIGN_PIN`, then offers the macOS dialog unless silent. It needs no terminal and has no file routes.
+* Native desktop file access requires host approval for each operation,
   including signatures made on a phone. Existing files cannot be overwritten.
 * Linux `server --unattended` signs only for explicitly configured local clients using systemd credentials and the exact configured certificate. See linux/README.md. Never run a real-card PIN test through this service without explicit authorization.
 

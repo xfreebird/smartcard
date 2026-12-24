@@ -785,9 +785,9 @@ enum L10n {
     "ru": "Сначала добавьте документы"
   },
   "ui_trust_this_site_for_10_minutes": {
-    "ro": "Timp de 10 minute, cere-mi doar PIN-ul pe acest site",
-    "en": "For 10 minutes, ask only for my PIN on this site",
-    "ru": "10 минут запрашивать на этом сайте только мой PIN-код"
+    "ro": "Ai încredere în site 10 minute",
+    "en": "Trust this site for 10 minutes",
+    "ru": "Доверять сайту 10 минут"
   },
   "bridge_output_path": {
     "ro": "Fișier de ieșire",
