@@ -31,7 +31,7 @@ test('each MCP setup guide includes the client helper, examples, stamp option an
   for (const locale of locales) {
     const text = setup(locale);
     assert.match(text, /<AgentConfigurator\s*\/>/);
-    assert.ok(text.includes('](/downloads/esemnbun-agent-integrations.zip)'));
+    assert.ok(text.includes('](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip)'));
     assert.ok(text.includes('`"stamp": {}`'));
     for (const name of ['mcp', 'mcp-client', 'mcp-review']) {
       const url = `/img/guide/macos/${locale}/${name}.png`;

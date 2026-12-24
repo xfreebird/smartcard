@@ -29,7 +29,7 @@ Ieși din modul demonstrativ. Alege un dosar dedicat și activează MCP. Orice c
 
 <AgentConfigurator />
 
-[Descarcă cele zece exemple de configurare (ZIP)](/downloads/esemnbun-agent-integrations.zip) pentru a compara formatele. Exemplele folosesc o valoare fictivă. Doar aplicația poate genera tokenul tău privat.
+[Descarcă cele zece exemple de configurare (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) pentru a compara formatele. Exemplele folosesc o valoare fictivă. Doar aplicația poate genera tokenul tău privat.
 
 Alege **Creează și copiază**. Adaugă în configurația privată a clientului doar secțiunea eSemnBun, păstrând celelalte servere. Codex folosește TOML, iar celelalte configurări folosesc JSON. Pentru alt client, introdu adresa `http://127.0.0.1:18481/mcp` și lipește în antetul `Authorization` valoarea copiată, inclusiv prefixul `Bearer`. Reîncarcă aplicația client și verifică lista de instrumente.
 

@@ -29,7 +29,7 @@ Select **Add Client…** in eSemnBun. The presets are Google Antigravity CLI, Cl
 
 <AgentConfigurator />
 
-[Download the ten example configurations (ZIP)](/downloads/esemnbun-agent-integrations.zip) to compare client formats. The examples use a placeholder. Only the app can issue your private token.
+[Download the ten example configurations (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) to compare client formats. The examples use a placeholder. Only the app can issue your private token.
 
 Choose **Create and Copy**. Merge the generated eSemnBun entry into your client's private configuration, preserving other servers. Codex uses TOML and the other presets use JSON. For **Other**, set the URL to `http://127.0.0.1:18481/mcp` and paste the copied value, including the `Bearer` prefix, into the `Authorization` header. Reload the client and list its tools.
 
