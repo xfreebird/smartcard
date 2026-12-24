@@ -18,7 +18,9 @@ const config = {
       {to: '/downloads', label: 'Downloads', position: 'right'},
       {to: '/docs/platforms', label: 'Guides', position: 'right'},
       {type: 'docSidebar', sidebarId: 'developers', label: 'Developers', position: 'right'},
-      {to: '/docs/mcp-moldsign', label: 'MCP', position: 'right'},
+      {label: 'MCP', position: 'right', items: [
+        {to: '/docs/mcp-moldsign', label: 'MCP overview'},
+        {to: '/docs/integrations/mcp-agents', label: 'Connect an agent'}]},
       {to: '/devices', label: 'Devices', position: 'right'},
       {to: '/support', label: 'Support', position: 'right'},
       {href: 'https://github.com/xfreebird/smartcard', label: 'Source', position: 'right'}]},
