@@ -55,8 +55,10 @@ jobs:
           bash scripts/ci/test-apple-screens.sh "$RUNNER_TEMP/screen-tests" iOS
       - name: Measure Swift core, CLI and Apple app coverage
         run: |
-          bash scripts/ci/sonar-swift-coverage.sh swift/MoldSignKit swift/MoldSignKit/Sources "$RUNNER_TEMP/coverage/core.xml" "$RUNNER_TEMP/core-coverage-build"
+          # MacMCPTests exercise MoldSignKit through the app. Include those hits in
+          # the core report while keeping a single report per source file.
           bash scripts/ci/sonar-swift-coverage.sh apple apple "$RUNNER_TEMP/coverage/apple.xml" "$RUNNER_TEMP/apple-coverage-build" "$RUNNER_TEMP/screen-tests"/ScreenTests*.lcov
+          bash scripts/ci/sonar-swift-coverage.sh swift/MoldSignKit swift/MoldSignKit/Sources "$RUNNER_TEMP/coverage/core.xml" "$RUNNER_TEMP/core-coverage-build" "$RUNNER_TEMP/apple-coverage-build/combined.lcov"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonar-swift

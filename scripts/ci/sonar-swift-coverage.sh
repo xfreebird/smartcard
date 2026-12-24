@@ -57,7 +57,7 @@ fi
         grep -q '^DA:[0-9]*,[1-9]' "$extra" || { echo "Empty coverage: $extra" >&2; exit 1; }
         cat "$extra" || exit 1
     done
-} | python3 scripts/ci/sonar-lcov.py "$repo" "$source" "$report"
+} | tee "$scratch/combined.lcov" | python3 scripts/ci/sonar-lcov.py "$repo" "$source" "$report"
 
 if [[ -n "$cli_run" ]]; then
     # Never accept a core-only report when the instrumented executable was required.

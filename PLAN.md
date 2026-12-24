@@ -2710,3 +2710,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - The owner asked to defer the mobile mock UI journeys on the PR and main. With APPLE_UI_TESTS=true and IOS_UI_TESTS=false, only the iPhone and iPad UI fixture setup and gesture runs are paused. Set IOS_UI_TESTS=true to resume them. The job names show the pause. Both mobile builds, Swift core and app unit tests and their evidence remain required. Other platforms retain their UI coverage.
 - The last hosted iPhone job in 51607696622 stopped when XCTest hung before connecting to the simulator for core tests. The revised reader picker gesture still needs a completed hosted Duo run after UI journeys resume. Local checks passed for 143 CI automation tests, 23 release tooling tests and all 19 journey step references.
+
+### 2026-12-24 — Include shared core coverage from Apple tests after PR #33
+
+- PR #33 passed and merged at `9d8dcb91`. The first main analysis measured 79.7% new-code coverage. The Apple report kept only Apple files, so it dropped execution of shared Swift sources by the desktop MCP tests.
+- Export the combined Apple LCOV in the build scratch directory and include it in the core conversion. The existing importer merges hits by source path and line. Neither the coverage threshold nor the source scope changed.
+- Local checks passed for 314 Apple tests, the Swift core suite (389 tests, 8 skipped), CLI process checks, 143 CI tooling tests and actionlint. Comparison against the main workflow report found 354 additional covered lines, the same 11,946 core lines and no duplicate file or line entries.
