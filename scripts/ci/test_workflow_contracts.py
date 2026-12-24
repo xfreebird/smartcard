@@ -55,6 +55,16 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn('TAG: ${{ needs.tag.outputs.tag }}',publish)
         self.assertNotIn('git/refs',publish)
 
+    def test_release_can_hold_assets_for_local_signing(self):
+        release = (ROOT / '.github/workflows/release.yml').read_text()
+        dispatch, jobs = release.split('\njobs:\n', 1)
+        hold = dispatch.split('      hold_publication:\n', 1)[1].split('      tag:', 1)[0]
+        self.assertIn('type: boolean', hold)
+        self.assertIn('default: false', hold)
+        builds, publish = jobs.split('\n  release:\n', 1)
+        self.assertNotIn('hold_publication', builds)
+        self.assertIn("needs.tag.result == 'success' && !inputs.hold_publication", publish.split('    steps:')[0])
+
     def test_windows_checksum_file_keeps_unix_line_endings(self):
         packages=(ROOT/'.github/workflows/cli-packages.yml').read_text()
         self.assertIn("open('SHA256SUMS.txt','w',newline='\\n')",packages)

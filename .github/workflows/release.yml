@@ -41,6 +41,10 @@ on:
         description: Submit the Windows MSIX to the Store (requires a new build number)
         type: boolean
         default: false
+      hold_publication:
+        description: Reserve the tag and keep downloads in Actions for local signing before GitHub publication. Explicit store uploads still run.
+        type: boolean
+        default: false
       tag:
         description: Release tag (default v<MARKETING_VERSION> from the Xcode project)
         type: string
@@ -427,7 +431,7 @@ jobs:
       contents: write
     name: GitHub Release
     # publish whatever was built, even when a platform failed (it is named in the notes and can be re-run alone)
-    if: ${{ !cancelled() && needs.tag.result == 'success' }}
+    if: ${{ !cancelled() && needs.tag.result == 'success' && !inputs.hold_publication }}
     needs: [tag, macos, ios, android, linux, flatpak, windows]
     runs-on: ubuntu-24.04
     steps:
