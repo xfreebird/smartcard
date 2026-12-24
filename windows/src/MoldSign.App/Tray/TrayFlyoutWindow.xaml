@@ -172,6 +172,7 @@
                 Grid.Column="2"
                 MinWidth="0"
                 AutomationProperties.Name="Conexiune browser"
+                IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}"
                 IsOn="{x:Bind State.BridgeEnabled, Mode=OneWay}"
                 OffContent=""
                 OnContent=""

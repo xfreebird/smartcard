@@ -1259,7 +1259,7 @@ final class AppModel {
         return cards.contains { $0.problem == nil }
     }
 
-    /// Only isolated Debug screenshot fixtures may hide the UI notice; real demo mode stays labelled.
+    /// Only isolated Debug fixtures can present staged results in the live screen layout.
     var isScreenshotCapture: Bool {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
@@ -1692,8 +1692,10 @@ final class AppModel {
             if ["fixture", "fixture-single"].contains(files), isScreenshotCapture {
                 let inputs = (try? demoFiles.inputs()) ?? []
                 addFiles(files == "fixture-single" ? Array(inputs.prefix(1)) : inputs)
-            } else {
-                addFiles(files.split(separator: ":").map { URL(filePath: String($0)) })
+            } else if isScreenshotCapture {
+                // Only the isolated guide harness supplies prebuilt, named PDF fixtures.
+                // User-selected, dropped or shared files always go through addFiles.
+                signItems = files.split(separator: ":").map { SignItem(url: URL(filePath: String($0))) }
             }
         }
         let selected = ProcessInfo.processInfo.environment["MSIGN_DEMO_SELECTED"].flatMap(Int.init) ?? 0
@@ -1841,7 +1843,20 @@ final class AppModel {
 
     // MARK: - Signing
 
+    func addDemoInputs() {
+        guard demoMode else { return }
+        do { addFiles(try demoFiles.inputs()) }
+        catch { lastError = Self.describe(error) }
+    }
+
+    func rejectDemoInput() {
+        guard demoMode else { return }
+        lastError = PresentedError(messageText: .localized(.demo_fixture_only),
+                                   recoveryText: .localized(.demo_settings_description))
+    }
+
     func addFiles(_ urls: [URL]) {
+        guard !demoMode || demoFiles.acceptsInputs(urls) else { rejectDemoInput(); return }
         signItems += DocumentImportPolicy.newFiles(urls, excluding: signItems.map(\.url)).map(SignItem.init)
     }
 
@@ -2279,7 +2294,21 @@ final class AppModel {
     var verificationGeneration: UUID { verification.generation }
     func clearVerification() { verification.clear() }
 
+    var verificationSampleName: String { demoFiles.samplePDF.lastPathComponent }
+
+    /// A simulated check does not open, name, or record the caller's document.
+    func verifySample() {
+        guard demoMode else { return }
+        verification.clear()
+        let sample = demoFiles.samplePDF
+        verification.file = sample
+        verification.reports = []
+        verification.documents = [(sample, [])]
+        log(ActivityItem(title: verificationSampleName, subtitle: L10n.text(.demo_verify_success), ok: true))
+    }
+
     func verifyFiles(_ urls: [URL]) async {
+        if demoMode { verifySample(); return }
         await verification.verify(urls, using: documentVerifier) { [weak self] url, reports in
             let verdict = Verdict(reports)
             self?.log(ActivityItem(title: url.lastPathComponent, subtitle: L10n.text(.ui_verified),

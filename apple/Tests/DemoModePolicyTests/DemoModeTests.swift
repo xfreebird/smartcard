@@ -62,6 +62,20 @@ final class DemoModeTests: XCTestCase {
         XCTAssertFalse(capture.simulatedResults)
     }
 
+    func testDemoQueueRejectsExternalFilesAndSameNamedFilesFromOtherSessions() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = DemoDocumentFiles(directory: root, notice: "Sample")
+        let samples = try files.inputs()
+        XCTAssertEqual(samples.map(\.lastPathComponent), ["contract.pdf", "note.txt"])
+        XCTAssertTrue(files.acceptsInputs(samples))
+        let foreign = root.appendingPathComponent("other/contract.pdf")
+        XCTAssertFalse(files.acceptsInputs([foreign]))
+        XCTAssertFalse(files.acceptsInputs([samples[0], foreign]))
+        XCTAssertFalse(files.acceptsInputs([root.appendingPathComponent("private.pdf")]))
+        XCTAssertFalse(files.acceptsInputs([try files.output()]))
+    }
+
     func testDemoSamplesStayOutsideTheUsersDocuments() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

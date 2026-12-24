@@ -133,7 +133,6 @@ struct CardSelector: View {
     var showsConnectionHelp = true
     #if os(iOS)
     var homeDocument: IdentityDocument?
-    var homeIllustration: CGImage?
     var homeDetails: MobileIdentityDisclosure?
     #endif
     @State private var showGuide = false
@@ -336,11 +335,12 @@ struct CardSelector: View {
         let portrait = IdentityDisplayPrivacy.shared.isActive ? document?.portrait : nil
         #else
         let wraps = false
-        let document = card == model.selectedCard ? homeDocument : nil
+        let sample = MobileDemoCard(card.certificate, model: model)
+        let document = sample?.document ?? (card == model.selectedCard ? homeDocument : nil)
         let showAction = homeDetails != nil && card == model.selectedCard
         let actionWidth = showAction ? (homeDetails?.width ?? cardWidth * 0.35) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
-        let illustration = model.demoMode && card == model.selectedCard ? homeIllustration : nil
+        let illustration = sample?.illustration
         let portrait = illustration == nil ? document?.portrait : nil
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,

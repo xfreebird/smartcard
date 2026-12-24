@@ -909,15 +909,18 @@ documents.copy(source, target)
 
     // ---------------------------------------------------------------- Verifică
 
+    /** A demo preview never opens a supplied file or writes a verification event to history. */
+    fun showVerificationSample() {
+        if (!demoMode) return
+        _verifyDoc.value = container.previewData.verificationInput()
+        _verifyDetached.value = emptyList()
+        _verifyOutcome.value = VerifyOutcome.Sample
+    }
+
     /** Picking a file verifies it at once (offline, no card, no PIN); the result stays on screen. */
     fun pickForVerify(uri: Uri?) {
         uri ?: return
-        if (demoMode) {
-            _verifyDoc.value = container.previewData.verificationInput()
-            _verifyDetached.value = emptyList()
-            _verifyOutcome.value = VerifyOutcome(container.signingService.verify(documentData.document(container.previewData.verificationInput())))
-            return
-        }
+        if (demoMode) return showVerificationSample()
         documents.keepAccess(uri)
         verifyJob?.cancel()
         verifyJob = viewModelScope.launch {
@@ -1008,7 +1011,7 @@ documents.copy(source, target)
 
     /** Re-read the current file for the details sheet, without changing Verify or appending history. */
     suspend fun inspectSavedDocument(uri: Uri, detached: List<Uri> = emptyList()): VerifyOutcome =
-        withContext(Dispatchers.IO) {
+        if (demoMode) VerifyOutcome.Sample else withContext(Dispatchers.IO) {
             val doc = documents.describe(uri)
             val companions = detached.map { companion ->
                 val described = documents.describe(companion)

@@ -70,7 +70,10 @@ fun VerifyScreen(vm: MainViewModel, padding: PaddingValues) {
         }
     }
 
-    val choose = { picker.launch(arrayOf("application/pdf", "text/xml", "application/xml")) }
+    val choose = {
+        if (vm.demoMode) vm.showVerificationSample()
+        else picker.launch(arrayOf("application/pdf", "text/xml", "application/xml"))
+    }
     val hasDocuments = verifiedDocuments.isNotEmpty() || doc != null
     Column(Modifier.fillMaxSize().padding(padding).semantics { testTagsAsResourceId = true }
         .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget),
@@ -81,7 +84,8 @@ fun VerifyScreen(vm: MainViewModel, padding: PaddingValues) {
                     val current = doc
                     if (verifiedDocuments.isEmpty() && current == null) {
                         DocumentPickZone(onPick = choose, modifier = Modifier.testTag("verify.dropZone"),
-                            title = stringResource(R.string.action_choose_document), body = stringResource(R.string.verify_hint))
+                            title = stringResource(if (vm.demoMode) R.string.demo_verify_sample else R.string.action_choose_document),
+                            body = stringResource(if (vm.demoMode) R.string.demo_verify_sample_hint else R.string.verify_hint))
                     } else {
                         if (current != null) key(current.uri) {
                             VerificationFile(current, outcome, onRemove = vm::clearVerifyDoc,
@@ -97,11 +101,15 @@ fun VerifyScreen(vm: MainViewModel, padding: PaddingValues) {
                 }
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        if (!vm.demoMode || !hasDocuments) Surface(color = MaterialTheme.colorScheme.surface) {
             Button(onClick = choose, modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 12.dp).heightIn(min = 56.dp)
                 .testTag("verify.pickFiles")) {
-                Text(stringResource(if (hasDocuments) R.string.verify_choose_another else R.string.guided_choose),
+                Text(stringResource(when {
+                    vm.demoMode -> R.string.demo_verify_sample
+                    hasDocuments -> R.string.verify_choose_another
+                    else -> R.string.guided_choose
+                }),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }

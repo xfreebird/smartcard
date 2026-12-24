@@ -25,7 +25,6 @@ final class DemoModeUITests: XCTestCase {
         waitForValue("1", on: toggle)
         navigate("Sign", in: app)
         XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
-        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
         let expand = app.buttons["sign.expandBatch"]
         if expand.exists && !app.buttons["sign.options.contract.pdf"].exists { expand.tap() }
         XCTAssertTrue(app.buttons["sign.options.contract.pdf"].waitForPresence(timeout: 5))
@@ -33,7 +32,6 @@ final class DemoModeUITests: XCTestCase {
         app.buttons["sign.submit"].tap()
         XCTAssertTrue(app.staticTexts["Sample created"].firstMatch.waitForPresence(timeout: 10))
         XCTAssertFalse(app.secureTextFields.firstMatch.exists, "Simulation must not request a real PIN")
-        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
         XCTAssertFalse(app.staticTexts["Sample document — not a valid electronic signature"].exists)
         attach(app, "03-demo-completed")
         let share = app.buttons["Share"].firstMatch
@@ -45,10 +43,16 @@ final class DemoModeUITests: XCTestCase {
         attach(app, "04-share-sample")
         // Relaunching under the remote share sheet stalled XCTest's termination of the app on CI.
         dismissShareSheet(nativeShare, in: app)
+        navigate("Verify", in: app)
+        app.buttons["verify.sample"].tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Demo verification — simulated result"].waitForPresence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["No document or signature was verified."].exists)
+        navigate("Browser", in: app)
+        let offline = NSPredicate(format: "label CONTAINS %@", "Browser unavailable")
+        XCTAssertTrue(app.descendants(matching: .any).matching(offline).firstMatch.waitForPresence(timeout: 8))
         // XCTest restarts the app on launch, preserving the fixture's preferences.
         app.launch()
         XCTAssertTrue(app.buttons["sign.submit"].waitForPresence(timeout: 10))
-        XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists)
         XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         attach(app, "05-persisted-demo")
         navigate("Settings", in: app)
@@ -63,14 +67,18 @@ final class DemoModeUITests: XCTestCase {
         }
         waitForValue("0", on: persisted)
         navigate("Sign", in: app)
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "demo.banner").firstMatch.exists)
         XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 5))
         XCTAssertFalse(app.buttons["sign.submit"].exists)
         assertNoDemoWording(in: app)
         attach(app, "06-return-to-live-mock")
+        navigate("Verify", in: app)
+        XCTAssertTrue(app.buttons["verify.pickFiles"].waitForPresence(timeout: 8))
+        assertNoDemoWording(in: app)
+        navigate("Browser", in: app)
+        assertNoDemoWording(in: app)
         // The simulated output stayed in the demo library; the live documents never list it.
         navigate("Documents", in: app)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'DEMO-result'")).firstMatch
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'DEMO-result'")).firstMatch
             .waitForPresence(timeout: 2))
         assertNoDemoWording(in: app)
         attach(app, "07-live-documents")
@@ -100,10 +108,10 @@ final class DemoModeUITests: XCTestCase {
                        .completed, "The share sheet must close before the app relaunches")
     }
 
-    /// Demo banner text, sample-output notice, simulated completion and fictional-data wording are demo-only.
+    /// Simulated results and the offline browser must disappear on returning to live mode.
     private func assertNoDemoWording(in app: XCUIApplication) {
-        let demoOnly = NSPredicate(format: "label CONTAINS[c] 'fictional' OR label CONTAINS[c] 'Sample document' OR label CONTAINS[c] 'Demo signing' OR label CONTAINS[c] 'Demo mode'")
-        XCTAssertFalse(app.staticTexts.containing(demoOnly).firstMatch.exists, app.debugDescription)
+        let demoOnly = NSPredicate(format: "label CONTAINS[c] 'fictional' OR label CONTAINS[c] 'Sample document' OR label CONTAINS[c] 'Demo signing' OR label CONTAINS[c] 'Demo mode' OR label CONTAINS[c] 'Sample created' OR label CONTAINS[c] 'Browser unavailable' OR label CONTAINS[c] 'Demo verification'")
+        XCTAssertFalse(app.descendants(matching: .any).matching(demoOnly).firstMatch.exists, app.debugDescription)
     }
 
     private func navigate(_ title: String, in app: XCUIApplication) {

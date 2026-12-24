@@ -32,10 +32,11 @@ struct DemoServices: DemoServiceProviding {
         return (0..<max(0, count)).map { index in
             let reader = index == 0 ? "bit4id miniLector POCKET EVO" : "bit4id miniLector POCKET EVO 0\(index)"
             let holder = holders[index % holders.count]
-            let sha = String(format: "%02x", Int(UInt8(truncatingIfNeeded: index * 97 + 20))) + String(repeating: "0", count: 38)
+            let sha = String(format: "%02x", Int(UInt8(truncatingIfNeeded: index * 97 + 20)))
+                + String(format: "%038x", index + 1)
             let certificate = SigningService.CertificateSummary(
                 der: Data(), holder: holder, subjectDN: "CN=\(holder),C=MD",
-                issuer: "CN=MDQSign,C=MD", issuerName: "MDQSign", serialDecimal: "129807421487749921073812555453694\(index + 1)",
+                issuer: "CN=DEMO ONLY,C=MD", issuerName: "DEMO ONLY", serialDecimal: "129807421487749921073812555453694\(index + 1)",
                 sha1Hex: sha, notAfter: expiry)
             return CardSlot(reader: reader, generation: 1,
                             certificate: certificates.flatMap { index < $0.count ? $0[index] : nil } ?? certificate)

@@ -226,8 +226,10 @@
   <data name="File_SizeKB" xml:space="preserve"><value>{0} KB</value></data>
   <data name="File_SizeMB" xml:space="preserve"><value>{0} MB</value></data>
   <data name="demo_settings_title" xml:space="preserve"><value>Demo mode</value></data>
+  <data name="demo_card_source" xml:space="preserve"><value>Sample card</value></data>
+  <data name="demo_browser_title" xml:space="preserve"><value>Browser unavailable</value></data>
+  <data name="demo_browser_description" xml:space="preserve"><value>Turn off demo mode in Settings to visit websites.</value></data>
   <data name="demo_settings_description" xml:space="preserve"><value>Explore with fictional cards and sample documents without hardware. Outputs are not valid signatures.</value></data>
-  <data name="demo_banner" xml:space="preserve"><value>Demo mode — fictional data</value></data>
   <data name="demo_output_notice" xml:space="preserve"><value>Sample document — not a valid electronic signature</value></data>
   <data name="demo_simulation_complete" xml:space="preserve"><value>Demo signing completed</value></data>
   <data name="demo_switch_unavailable" xml:space="preserve"><value>Finish or cancel the current operation before changing modes.</value></data>

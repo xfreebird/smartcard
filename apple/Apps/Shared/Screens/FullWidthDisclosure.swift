@@ -42,6 +42,9 @@ struct FullWidthDisclosure<Title: View, Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            .id(captureKey ?? "section")
+            #endif
             .accessibilityValue(L10n.text(expanded ? .disclosure_expanded : .disclosure_collapsed))
             .accessibilityIdentifier("verify.disclosure." + (captureKey ?? "section"))
             if expanded {

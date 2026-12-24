@@ -56,7 +56,7 @@ function Navigate([string]$name){
    $pattern=$null
    if($node.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)){
     $pattern.Select()
-    $pageId=if($name -eq $strings['NavSign.Content']){'SignPageTitle'}elseif($name -eq $strings['NavVerify.Content']){'VerifyPageTitle'}elseif($name -eq $strings['NavActivity.Content']){'DocumentsActions'}else{'SettingsPageTitle'}
+    $pageId=if($name -eq $strings['NavSign.Content']){'SignPageTitle'}elseif($name -eq $strings['NavVerify.Content']){'VerifyPageTitle'}elseif($name -eq $strings['NavActivity.Content']){'DocumentsActions'}elseif($name -eq $strings['ui_browser']){'BrowserAddress'}else{'SettingsPageTitle'}
     $null=Find $pageId
     return
    }
@@ -64,13 +64,17 @@ function Navigate([string]$name){
  };throw "Missing native navigation $name"
 }
 function Read-Prefs {Get-Content $prefs -Raw|ConvertFrom-Json}
-# Demo-only wording: results, banners, sample notices and simulated output names. The Settings switch may still
+# Demo-only wording: simulated results, preview sources, browser explanations and output names. The Settings switch may still
 # describe demo mode (demo_mode_title/description), but nothing may claim fictional data or simulated signatures.
-$demoOnly=@('demo_sign_success','demo_verify_success','demo_mode_disclaimer','demo_banner','demo_output_notice','demo_mode_result','demo_simulation_complete','demo_fixture_only'|ForEach-Object {$strings[$_]})+@('DEMO-NOT-SIGNED','FICTIONAL DEMO','Fictional demonstration card','DEMO ONLY','DEMO CA')
+$demoOnly=@('demo_sign_success','demo_verify_success','demo_card_source','demo_browser_title','demo_browser_description','demo_fixture_only'|ForEach-Object {
+ if([string]::IsNullOrWhiteSpace($strings[$_])){throw "Missing demo resource $_"}
+ $strings[$_]
+})+@('DEMO-NOT-SIGNED','FICTIONAL DEMO','Fictional demonstration card','DEMO ONLY','DEMO CA')
 function Assert-NoDemoUi([string]$phase){
- $pages=@($strings['NavSign.Content'],$strings['NavVerify.Content'],$strings['NavActivity.Content'],$strings['SettingsPageTitle.Text'])
+ $pages=@($strings['NavSign.Content'],$strings['NavVerify.Content'],$strings['NavActivity.Content'],$strings['ui_browser'],$strings['SettingsPageTitle.Text'])
  foreach($page in $pages){
   Navigate $page;Start-Sleep -Milliseconds 300
+  if($page -eq $strings['ui_browser'] -and -not (Find 'BrowserAddress').Current.IsEnabled){throw "Browser still disabled outside demo mode ($phase)"}
   foreach($node in (Find-AppAutomationElements $process ([System.Windows.Automation.Condition]::TrueCondition))){
    try{$name=$node.Current.Name}catch [System.Windows.Automation.ElementNotAvailableException]{continue}
    if([string]::IsNullOrEmpty($name)){continue}
@@ -78,12 +82,12 @@ function Assert-NoDemoUi([string]$phase){
   }
  }
 }
-function Wait-Demo([bool]$enabled){
+function Wait-Demo([bool]$enabled,[string]$previousToggle=''){
  for($i=0;$i -lt 180;$i++){
   if((Read-Prefs).DemoModeEnabled -eq $enabled){
-   $banner=@(Elements ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'DemoModeBanner')
-   if(@($banner|Where-Object {-not $_.Current.IsOffscreen}).Count){throw 'Unexpected permanent demo banner'}
    foreach($node in (Elements ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'DemoModeToggle')){
+    # Saving the preference precedes replacing app services and navigating to a new Settings page.
+    if($previousToggle -and ($node.GetRuntimeId() -join ':') -eq $previousToggle){continue}
     $pattern=$null
     if($node.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$pattern) -and
        ([int]$pattern.Current.ToggleState -eq [int]$enabled)){return}
@@ -124,12 +128,23 @@ try{
  Toggle $toggle;$null=Find 'DemoModeConfirmation';Capture 'release-demo-confirmation';Invoke (Find 'CloseButton')
  for($i=0;$i -lt 100 -and $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne 0;$i++){Start-Sleep -Milliseconds 100}
  if((Read-Prefs).DemoModeEnabled){throw 'Cancel changed demo preference'}
- Toggle $toggle;$null=Find 'DemoModeConfirmation';Invoke (Find 'PrimaryButton');Wait-Demo $true
+ $previous=$toggle.GetRuntimeId() -join ':'
+ Toggle $toggle;$null=Find 'DemoModeConfirmation';Invoke (Find 'PrimaryButton');Wait-Demo $true $previous
  Capture 'release-demo-settings'
  if(-not (Read-Prefs).RememberPin){throw 'Demo changed real PIN preference'}
  $sandbox=@(Get-ChildItem $env:TEMP -Directory -Filter eSemnBun-Demo-*|Where-Object {$_.FullName -notin $beforeDirs}|Sort-Object LastWriteTime -Descending)[0].FullName
  $originalHash=(Get-FileHash (Join-Path $sandbox 'contract.pdf')).Hash
- Navigate $strings['NavSign.Content'];Invoke (Find 'ChooseDocuments');$sign=Find 'SignDocuments'
+ Navigate $strings['ui_browser']
+ $null=Text $strings['demo_browser_title'];$null=Text $strings['demo_browser_description']
+ foreach($control in 'BrowserAddress','BrowserGo','BrowserBookmarks'){
+  if((Find $control).Current.IsEnabled){throw "Available browser action in demo: $control"}
+ }
+ Navigate $strings['NavSign.Content'];Invoke (Find 'SignCardDetails')
+ if((Find 'CardDetailsSource').Current.Name -ne $strings['demo_card_source']){throw 'Fictional card has the wrong source'}
+ Invoke (Find 'CloseButton')
+ $choose=Find 'ChooseDocuments'
+ for($i=0;$i -lt 100 -and -not $choose.Current.IsEnabled;$i++){Start-Sleep -Milliseconds 100}
+ Invoke $choose;$sign=Find 'SignDocuments'
  for($i=0;$i -lt 100 -and -not $sign.Current.IsEnabled;$i++){Start-Sleep -Milliseconds 100}
  Invoke $sign;$null=Text $strings['demo_sign_success'];Scroll 100;Capture 'release-demo-sign-result'
  $outputs=@(Get-ChildItem $sandbox -File -Filter '*-DEMO-NOT-SIGNED*')
@@ -142,7 +157,8 @@ try{
  Start-Sleep -Milliseconds 500
  $connections=@(Get-NetTCPConnection -OwningProcess $process.Id -ErrorAction SilentlyContinue)
  if($connections.Count -ne 0){throw 'Demo unexpectedly opened a network connection'}
- Scroll 0;Toggle (Find 'DemoModeToggle');Wait-Demo $false;Capture 'release-normal-restored'
+ Scroll 0;$toggle=Find 'DemoModeToggle';$previous=$toggle.GetRuntimeId() -join ':'
+ Toggle $toggle;Wait-Demo $false $previous;Capture 'release-normal-restored'
  Assert-NoDemoUi 'after-demo'
  Stop-Owned;Launch;Navigate $strings['SettingsPageTitle.Text'];Wait-Demo $false;Assert-NoDemoUi 'after-restart'
  if(-not (Read-Prefs).RememberPin){throw 'Real-mode preferences changed unexpectedly'}

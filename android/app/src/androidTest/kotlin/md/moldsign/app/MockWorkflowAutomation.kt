@@ -23,7 +23,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
                 check(app.container.consentBroker.pending.value == null)
                 check((app.container.activity.signedDocuments.value.map { it.id }.toSet() - before).size == successes)
                 if (successes > 0) {
-                    val output = if (scenario == "success") "DEMO-contract-NOT-SIGNED.pdf" else "DEMO-request-NOT-SIGNED.pdf"
+                    val output = if (scenario == "success") "DEMO-contract-NOT-SIGNED.pdf" else "DEMO-note-NOT-SIGNED.pdf"
                     ui.await("saved output on screen") { ui.text(output) != null }
                     val saved = app.container.activity.signedDocuments.value.filter { it.title.contains("NOT-SIGNED") }
                     check(saved.size >= successes)

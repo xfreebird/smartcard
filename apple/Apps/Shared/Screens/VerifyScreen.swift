@@ -29,30 +29,39 @@ struct VerifyScreen: View {
     }
 
     var body: some View {
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        if model.isScreenshotCapture, let target = ProcessInfo.processInfo.environment["MSIGN_CAPTURE_EXPAND"],
+           ["certificate", "technical"].contains(target) {
+            ScrollViewReader { proxy in
+                workspace.task {
+                    // The signature section mounts the requested disclosure on its next layout pass.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if !Task.isCancelled { proxy.scrollTo(target, anchor: .top) }
+                }
+            }
+        } else {
+            workspace
+        }
+        #else
+        workspace
+        #endif
+    }
+
+    private var workspace: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: shortViewport ? 12 : 24) {
-                #if os(iOS)
-                if model.verifiedDocuments.isEmpty && model.verifyFile == nil {
-                    // Centered like the Sign tab's introduction: the icon, then the title and the hint under it.
-                    VStack(spacing: 14) {
-                        Image(systemName: "checkmark.seal")
-                            .font(.system(size: 28, weight: .medium)).foregroundStyle(Theme.brand)
-                            .frame(width: 56, height: 56)
-                            .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: 15))
-                            .accessibilityHidden(true)
-                        Text(L10n.text(.ui_choose_the_signed_document)).font(.title.bold())
-                            .multilineTextAlignment(.center)
-                        Text(L10n.text(.ui_or_drop_it_here_signed_pdf_or_xades_signature_xml))
-                            .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if model.demoNotices.simulatedResults {
+                    if model.verifiedDocuments.isEmpty {
+                        Button { model.verifySample() } label: {
+                            Label(L10n.text(.ui_verify) + " · " + model.verificationSampleName, systemImage: "doc.text")
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .accessibilityIdentifier("verify.sample")
                     }
-                    .padding(20).frame(maxWidth: .infinity)
-                    .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
-                    .accessibilityIdentifier("verify.dropZone")
+                } else {
+                    chooser
                 }
-                #else
-                DropZone(verification: true, compact: compactChooser, short: compactChooser, targeted: dropTargeted) { shortcutPDFOnly = false; importing = true }
-                    .accessibilityIdentifier("verify.dropZone")
-                #endif
                 if let file = model.verifyFile, model.verifyReports == nil {
                     ProgressView(L10n.text(.ui_verifying) + " · " + file.lastPathComponent)
                 }
@@ -67,11 +76,7 @@ struct VerifyScreen: View {
                         .id(model.verificationGeneration)
                 }
             }
-            #if os(iOS)
             .frame(maxWidth: 680)
-            #else
-            .frame(maxWidth: 680)
-            #endif
             .padding(shortViewport ? 12 : 24)
             .frame(maxWidth: .infinity)
         }
@@ -80,14 +85,7 @@ struct VerifyScreen: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { shortcutPDFOnly = false; importing = true } label: {
-                Text(L10n.text(model.verifiedDocuments.isEmpty ? .guided_choose : .ui_choose_another_document))
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule).tint(Theme.brand)
-            .accessibilityIdentifier("verify.pickFiles")
-            .frame(maxWidth: 680).padding(.horizontal, 24).padding(.vertical, 12)
-            .frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
+            if !model.demoNotices.simulatedResults { pickFiles }
         }
         #endif
         .navigationTitle(L10n.text(.ui_verify))
@@ -109,6 +107,7 @@ struct VerifyScreen: View {
             }
         }
         .onDrop(of: [.fileURL, .pdf, .xml, .data, .item], isTargeted: $dropTargeted) { providers in
+            guard !model.demoMode else { return false }
             Task {
                 let urls = await DroppedDocumentLoader.load(providers)
                 if !urls.isEmpty { await model.verifyFiles(urls) }
@@ -147,4 +146,42 @@ struct VerifyScreen: View {
             activeShortcutSelection = nil
         })
     }
+
+    @ViewBuilder private var chooser: some View {
+        #if os(iOS)
+        if model.verifiedDocuments.isEmpty && model.verifyFile == nil {
+            // Centered like the Sign tab's introduction: the icon, then the title and the hint under it.
+            VStack(spacing: 14) {
+                Image(systemName: "checkmark.seal")
+                    .font(.system(size: 28, weight: .medium)).foregroundStyle(Theme.brand)
+                    .frame(width: 56, height: 56)
+                    .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: 15))
+                    .accessibilityHidden(true)
+                Text(L10n.text(.ui_choose_the_signed_document)).font(.title.bold())
+                    .multilineTextAlignment(.center)
+                Text(L10n.text(.ui_or_drop_it_here_signed_pdf_or_xades_signature_xml))
+                    .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .padding(20).frame(maxWidth: .infinity)
+            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
+            .accessibilityIdentifier("verify.dropZone")
+        }
+        #else
+        DropZone(verification: true, compact: compactChooser, short: compactChooser, targeted: dropTargeted) { shortcutPDFOnly = false; importing = true }
+            .accessibilityIdentifier("verify.dropZone")
+        #endif
+    }
+
+    #if os(iOS)
+    private var pickFiles: some View {
+        Button { shortcutPDFOnly = false; importing = true } label: {
+            Text(L10n.text(model.verifiedDocuments.isEmpty ? .guided_choose : .ui_choose_another_document))
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule).tint(Theme.brand)
+        .accessibilityIdentifier("verify.pickFiles")
+        .frame(maxWidth: 680).padding(.horizontal, 24).padding(.vertical, 12)
+        .frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
+    }
+    #endif
 }

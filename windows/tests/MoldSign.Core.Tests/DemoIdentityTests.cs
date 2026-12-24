@@ -32,8 +32,9 @@ public sealed class DemoIdentityTests
         Assert.False(document.PortraitIsJpeg2000);
         // The card's face and its details name the same day.
         Assert.Equal(document.ExpiryDate, DemoIdentity.ExpiryOf(Certificate(digit)));
-        // Never a number a person could have.
-        Assert.StartsWith("0000", document.PersonalNumber, StringComparison.Ordinal);
+        Assert.Equal("DEMO CA", certificate.IssuerName);
+        Assert.Equal($"TEST-0{person}", document.PersonalNumber);
+        Assert.Equal($"Strada Exemplu {person}, Chișinău", document.Address);
     }
 
     [Fact]

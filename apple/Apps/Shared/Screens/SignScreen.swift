@@ -29,6 +29,15 @@ struct SignScreen: View {
     private var groupedFiles: Bool { false }
     #endif
 
+    private func chooseDocuments() {
+        if model.demoNotices.simulatedResults {
+            model.addDemoInputs()
+        } else {
+            shortcutPDFOnly = false
+            importing = true
+        }
+    }
+
     var body: some View {
         Group {
             #if os(iOS)
@@ -64,7 +73,7 @@ struct SignScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 10) {
                     if model.signItems.isEmpty {
-                        Button { shortcutPDFOnly = false; importing = true } label: {
+                        Button { chooseDocuments() } label: {
                             Text(L10n.text(.guided_choose)).font(.headline).frame(maxWidth: .infinity, minHeight: 32)
                         }.buttonStyle(.borderedProminent).accessibilityIdentifier("sign.pickFiles")
                     } else {
@@ -129,6 +138,7 @@ struct SignScreen: View {
         .navigationTitle(L10n.text(.ui_sign))
         #endif
         .onDrop(of: [.fileURL, .pdf, .xml, .data, .item], isTargeted: $dropTargeted) { providers in
+            guard !model.demoMode else { model.rejectDemoInput(); return false }
             Task { model.addFiles(await DroppedDocumentLoader.load(providers)) }
             return !providers.isEmpty
         }
@@ -219,7 +229,7 @@ struct SignScreen: View {
             .accessibilityLabel(L10n.text(stackExpanded ? .batch_collapse : .batch_expand))
             .accessibilityIdentifier("sign.expandBatch")
             Menu {
-                Button { shortcutPDFOnly = false; importing = true } label: {
+                Button { chooseDocuments() } label: {
                     Label(L10n.text(.guided_add), systemImage: "plus")
                 }.accessibilityIdentifier("sign.addFiles")
                 Divider()
@@ -281,7 +291,7 @@ struct SignScreen: View {
                     ForEach(visibleFiles) { item in
                         #if os(iOS)
                         SwipeFileRow(onRemove: { if model.currentStep == nil { model.remove(item) } }) {
-                            DocumentRow(item: item, onAddDocument: { shortcutPDFOnly = false; importing = true }).padding(12)
+                            DocumentRow(item: item, onAddDocument: { chooseDocuments() }).padding(12)
                         }
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(.secondary.opacity(0.22), lineWidth: 1))
@@ -295,7 +305,7 @@ struct SignScreen: View {
                 }
             }
             #if os(macOS)
-            DropZone(compact: !model.signItems.isEmpty || shortViewport, short: shortViewport, targeted: dropTargeted) { shortcutPDFOnly = false; importing = true }
+            DropZone(compact: !model.signItems.isEmpty || shortViewport, short: shortViewport, targeted: dropTargeted) { chooseDocuments() }
             #endif
             #if os(macOS)
             if !model.signItems.isEmpty {

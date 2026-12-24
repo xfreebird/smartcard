@@ -212,6 +212,11 @@ fun BrowserScreen(vm: MainViewModel) {
         header(null, null, null)
         ScreenColumn(PaddingValues(0.dp), scrollState = scroll) {
             Column(Modifier.fillMaxWidth().then(Gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (vm.demoMode) {
+                    Text(stringResource(R.string.demo_browser_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.demo_browser_description), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 BrowserServiceSwitch(running, !starting && !vm.demoMode, compact = false, onChange = setService)
                 if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed || timeout) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)

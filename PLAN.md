@@ -380,10 +380,9 @@ iOS/iPadOS share-extension code copies shared files into an App Group inbox for 
   Swift parsing, XAML well-formedness and whitespace checks passed; native builds and UI checks remain.
 
 - [x] DEMO-01 Add a persisted, user-controlled demo mode to macOS, iOS, Android and Windows settings.
-  Switching uses isolated mock services and safe simulated outputs, with a visible demo disclaimer.
-- [x] DEMO-02 Linux automated screenshot fixtures suppress demo disclaimers only when explicitly capturing;
-  ordinary interactive mock runs remain labelled. Debug/Release builds, 13 policy tests and native Fedora
-  screenshots verified both modes without real card/PIN operations.
+  Switching requires confirmation. Isolated mock services produce sample files and simulated results.
+- [x] DEMO-02 Linux keeps fictional cards and files in a separate session. Both interactive and automated
+  previews omit workspace banners. The preview uses no real cards or PINs.
 - [x] DEMO-03 Center the empty saved-PIN message in macOS settings and separate Open/Quit tray actions.
 - [x] DEMO-04 Validate switching, persistence, isolation and screenshots using mock data; keep evidence on Desktop.
 
@@ -2628,3 +2627,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Remove persistent demo banners across the native apps, refresh fictional cards and sample files, and exercise the updated screens through the native UI suites.
 - Limit the reviewed legacy algorithm exceptions to the ICAO BAC operations documented in docs/01-card-protocol.md. Retain the other scanning rules and protocol tests.
 - On GNOME, give browser consent and PIN prompts their own modal window when the main window is inactive. The focused test run passed 78 cases. An isolated Firefox check on Fedora Wayland verified the prompts and keyboard focus with synthetic requests.
+
+- Identify simulated verification results explicitly and keep sample card sources separate from real chip and Keychain records. Keep the browser offline during interactive demos.
+- Refresh the three language editions of the setup, signing and MCP guides, including new native desktop and mobile captures. Explain when the stamp editor opens and how a client asks for a signature.
+- Allow the release workflow to hold downloads for local Windows signing while retaining the build artifacts for the stores. The manual publication step checks the signed files before releasing them.

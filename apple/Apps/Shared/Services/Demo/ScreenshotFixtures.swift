@@ -20,7 +20,7 @@ enum ScreenshotFixtures {
         report.level = report.kind == "PAdES" ? "PAdES-B-T" : "XAdES-T"
         report.missingDetachedReferences = scenario.contains("incomplete") ? ["contract.pdf"] : []
         report.certificateDetails = ["Subject · Name": "Popescu Ion", "Subject · Country": "MD",
-            "Issuer · Name": "MDQSign", "Serial number": "1298074214877499210738125554536941",
+            "Issuer · Name": "DEMO ONLY", "Serial number": "1298074214877499210738125554536941",
             "Public key": "RSA 4096 bits", "SHA-256 fingerprint": String(repeating: "AB", count: 32),
             "Valid from": "7 Nov 2026", "Valid until": "29 May 2030"]
         if scenario.contains("multiple") {

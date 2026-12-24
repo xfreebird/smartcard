@@ -234,6 +234,8 @@ enum L10n {
         case ui_pdf_format
         case ui_addresses
         case demo_settings_title
+        case demo_card_source
+        case demo_verify_description
         case demo_settings_description
         case demo_browser_title
         case demo_browser_description

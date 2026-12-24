@@ -5,6 +5,12 @@ platform=${1:?Usage: capture-screenshots.sh macos|ios APP_PATH OUTPUT_DIR [SIMUL
 app=${2:?APP_PATH required}
 out=${3:?OUTPUT_DIR required}
 root=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ "$platform" == macos && "$app" == --guide ]]; then
+    # Native panels, Settings, and the website story, including screens that
+    # aren't available as standard preview windows. No screen-recording access.
+    shift 3
+    exec python3 "$root/website/scripts/capture-macos-guide.py" "$out" "$@"
+fi
 files=${MSIGN_CAPTURE_FILES:-"$root/swift/MoldSignKit/Resources/test.pdf"}
 # Reject release binaries before launch: mock captures must never fall through to real hardware.
 if [[ "$platform" == macos ]]; then binary="$app/Contents/MacOS/eSemnBun"; else binary="$app/eSemnBun"; fi

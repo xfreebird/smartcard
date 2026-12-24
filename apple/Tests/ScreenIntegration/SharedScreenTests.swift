@@ -75,6 +75,9 @@ final class SharedScreenTests: XCTestCase {
         let first = try XCTUnwrap(model.cards.first)
         let second = try XCTUnwrap(model.cards.last)
         XCTAssertNotEqual(first.reader, second.reader)
+        XCTAssertEqual([first.certificate?.holder, second.certificate?.holder], ["Popescu Ion", "Rusu Ana"])
+        XCTAssertEqual(first.certificate?.issuerName, "DEMO ONLY")
+        XCTAssertNotEqual(first.certificate?.sha1Hex.suffix(8), second.certificate?.sha1Hex.suffix(8))
         model.selectCard(first.reader)
         #if os(macOS)
         let screen = CardScreen(inSettings: true)
@@ -149,6 +152,22 @@ final class SharedScreenTests: XCTestCase {
         return try XCTUnwrap(pdf.dataRepresentation())
     }
 
+    @MainActor func testDemoVerificationReplacesInputAndNeverRecordsAVerdict() async throws {
+        let model = try wallet()
+        let external = FileManager.default.temporaryDirectory.appendingPathComponent("private.pdf")
+        await model.verify(external)
+        XCTAssertEqual(model.verifyFile?.lastPathComponent, "contract.pdf")
+        XCTAssertEqual(model.verifiedDocuments.count, 1)
+        XCTAssertTrue(try XCTUnwrap(model.verifyReports).isEmpty)
+        XCTAssertEqual(model.activity.first?.title, "contract.pdf")
+        XCTAssertEqual(model.activity.first?.subtitle, L10n.text(.demo_verify_success))
+        XCTAssertNil(model.activity.first?.fileURL)
+        XCTAssertTrue(model.savedDocuments.isEmpty)
+        model.clearVerification()
+        XCTAssertTrue(model.verifiedDocuments.isEmpty)
+        XCTAssertNil(model.verifyFile)
+    }
+
     @MainActor func testSignQueueAndMixedOrientationStampEditor() async throws {
         let model = try wallet()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -171,8 +190,14 @@ final class SharedScreenTests: XCTestCase {
         try await host(SignScreen(), model: model, size: compact) {
             XCTAssertTrue(model.signItems.isEmpty)
             model.addFiles([mixed, single])
+            XCTAssertTrue(model.signItems.isEmpty)
+            XCTAssertEqual(model.lastError?.message, L10n.text(.demo_fixture_only))
+            model.addDemoInputs()
             await Task.yield()
-            model.addFiles([mixed])
+            model.addDemoInputs()
+            XCTAssertEqual(model.signItems.map { $0.url.lastPathComponent }, ["contract.pdf", "note.txt"])
+            // Only the test harness can inject these synthetic, mixed-layout PDFs into the editor.
+            model.signItems = [mixed, single].map(SignItem.init)
             XCTAssertEqual(model.signItems.map(\.url), [mixed, single])
         }
         var editing = StampEditing(PDFStampPlacement(page: 1, otherPages: [0]))

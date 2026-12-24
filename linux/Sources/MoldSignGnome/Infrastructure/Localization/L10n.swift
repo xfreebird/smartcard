@@ -187,6 +187,7 @@ enum L10n {
         case ui_moldsign_https_identity
         case ui_allow_government_websites_e_g_msign_gov_md_to_request_signatures_each_request_needs_your
         case ui_demo_data_no_real_card_pin_or_signatures
+        case demo_card_source
         case ui_demo_data_cryptographic_verification_was_not_performed
         case ui_demo_result_document_is_unsigned
         case ui_demo_request_cancelled
@@ -1654,6 +1655,11 @@ enum L10n {
     "ro": "Date demonstrative — fără card, PIN sau semnături reale",
     "en": "Demo data — no real card, PIN or signatures",
     "ru": "Демонстрационные данные — без настоящей карты, PIN-кода и подписей"
+  },
+  "demo_card_source": {
+    "ro": "Card de exemplu",
+    "en": "Sample card",
+    "ru": "Образец карты"
   },
   "ui_demo_data_cryptographic_verification_was_not_performed": {
     "ro": "Date demonstrative; verificarea criptografică nu a fost executată",

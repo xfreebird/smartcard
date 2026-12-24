@@ -101,11 +101,10 @@ struct MacDemoDocumentSheet: View {
                 Label(L10n.text(.identity_details), systemImage: "person.text.rectangle")
                     .font(.title2.weight(.semibold))
                 Spacer()
-                Label(L10n.text(saved ? .identity_preview_source : .identity_chip),
-                      systemImage: saved ? "lock.open.fill" : "checkmark.circle.fill")
-                    .font(.callout.weight(.medium)).foregroundStyle(saved ? Theme.brand : Theme.success)
+                Label(L10n.text(.demo_card_source), systemImage: "person.text.rectangle")
+                    .font(.callout.weight(.medium)).foregroundStyle(Theme.brand)
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(saved ? Theme.brandSoft : Theme.successSoft, in: Capsule())
+                    .background(Theme.brandSoft, in: Capsule())
             }
             MacIdentityValues(certificateExpiry: cert?.notAfter, message: $message) {
                 model.demoMode ? model.demoIdentity.documents[account] : nil

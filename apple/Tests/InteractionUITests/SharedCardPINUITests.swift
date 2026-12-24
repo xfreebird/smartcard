@@ -23,8 +23,8 @@ final class SharedCardPINUITests: XCTestCase {
         XCTAssertTrue(picker.waitForPresence(timeout: 10))
         XCTAssertTrue(picker.label.contains("Rusu Ana"))
         picker.tapWhenReady()
-        let first = "14" + String(repeating: "0", count: 38)
-        let second = "75" + String(repeating: "0", count: 38)
+        let first = "14" + String(repeating: "0", count: 37) + "1"
+        let second = "75" + String(repeating: "0", count: 37) + "2"
         XCTAssertFalse(app.buttons["signing.nfc.identity.\(first)"].exists)
         XCTAssertTrue(app.buttons["signing.nfc.identity.\(second)"].exists)
         app.buttons["signing.nfc.anotherCard"].tapWhenReady()
@@ -68,8 +68,8 @@ final class SharedCardPINUITests: XCTestCase {
         let saved = app.buttons["card.savedPINs"]
         reveal(saved, in: app)
         saved.tapWhenReady()
-        let first = "14" + String(repeating: "0", count: 38)
-        let second = "75" + String(repeating: "0", count: 38)
+        let first = "14" + String(repeating: "0", count: 37) + "1"
+        let second = "75" + String(repeating: "0", count: 37) + "2"
         let firstCard = app.buttons["savedCard.identity.\(first)"]
         let secondCard = app.buttons["savedCard.identity.\(second)"]
         XCTAssertTrue(firstCard.waitForPresence(timeout: 5))

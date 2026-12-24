@@ -80,15 +80,21 @@ public partial class DemoPresentationTests
     [Fact]
     public void Every_demo_string_uses_the_demo_key_prefix()
     {
-        var checkedStrings = 0;
         foreach (var language in Languages())
-            foreach (var (key, text) in Strings(language).Where(entry => DemoWording().IsMatch(entry.Value)))
+        {
+            var strings = Strings(language);
+            foreach (var (key, text) in strings.Where(entry => DemoWording().IsMatch(entry.Value)))
             {
-                checkedStrings++;
                 Assert.True(key.StartsWith(OutcomeMessages.DemoKeyPrefix, StringComparison.OrdinalIgnoreCase),
                     $"{language}: '{key}' has demo wording without the {OutcomeMessages.DemoKeyPrefix} prefix: {text}");
             }
-        Assert.True(checkedStrings >= 3 * 10, "The demo strings were not found");
+            Assert.Matches(DemoWording(), strings["demo_sign_success"]);
+            Assert.False(string.IsNullOrWhiteSpace(strings["demo_browser_title"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["demo_browser_description"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["demo_card_source"]));
+            Assert.NotEqual(strings["identity_preview_source"], strings["demo_card_source"]);
+            Assert.NotEqual(strings["identity_chip"], strings["demo_card_source"]);
+        }
     }
 
     /// <summary>
@@ -107,8 +113,12 @@ public partial class DemoPresentationTests
             ["Views/VerifyPage.xaml.cs"] = ["demo_fixture_only"],
             ["Presentation/DocumentSelectionProvider.cs"] = ["demo_fixture_only"],
             ["Services/AppServices.cs"] = ["demo_fixture_only"],
-            // Browser connection status while the bridge is replaced by the demo preview.
-            ["Services/BrowserConnectionController.cs"] = ["demo_mode_disclaimer"],
+            // Demo browser and bridge have no connection, even when the real preference is enabled.
+            ["Services/BrowserConnectionController.cs"] = ["demo_browser_title"],
+            ["Views/BrowserPage.xaml.cs"] = ["demo_browser_title", "demo_browser_description"],
+            // Neither the saved cards list nor the details dialog identifies a sample as a saved or physical card.
+            ["Views/SavedCardsPanel.cs"] = ["demo_card_source"],
+            ["Views/CardDetailsDialog.cs"] = ["demo_card_source"],
             // The switch itself, its confirmation and its busy message.
             ["Views/SettingsPage.xaml.cs"] = ["demo_mode_title", "demo_mode_description", "demo_enable_title",
                 "demo_mode_confirm", "demo_mode_enable", "demo_switch_busy"],

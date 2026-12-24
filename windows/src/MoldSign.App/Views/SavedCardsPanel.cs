@@ -101,7 +101,7 @@ internal sealed class SavedCardsPanel : StackPanel
         var title = Text(name);
         title.FontWeight = FontWeights.SemiBold;
         titles.Children.Add(title);
-        titles.Children.Add(Text(Loc.Get((card.HasPin, card.HasDetails) switch
+        titles.Children.Add(Text(Loc.Get(_services.IsDemo ? "demo_card_source" : (card.HasPin, card.HasDetails) switch
         {
             (true, true) => "card_pin_and_photo", (true, false) => "card_saved_no_photo", (false, true) => "card_photo_no_pin", _ => "card_registered",
         }), caption: true));
@@ -144,14 +144,14 @@ internal sealed class SavedCardsPanel : StackPanel
         return item;
     }
 
-    private static Grid Line(string title, string detail, params Button[] buttons)
+    private static Grid Line(string title, string? detail, params Button[] buttons)
     {
         var line = new Grid { ColumnSpacing = 12 };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(Text(title));
-        texts.Children.Add(Text(detail, caption: true));
+        if (detail is not null) texts.Children.Add(Text(detail, caption: true));
         line.Children.Add(texts);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in buttons) actions.Children.Add(button);
@@ -174,8 +174,9 @@ internal sealed class SavedCardsPanel : StackPanel
                 : reader is not null ? new CardDetailsTarget(certificate, Reader: reader) : new CardDetailsTarget(certificate, Phone: phone));
             Show();
         };
+        // The demo header already identifies this sample. No saved copy exists.
         var detail = card.HasDetails ? "identity_preview_ready" : button.IsEnabled ? "identity_preview_explain" : "card_insert_same";
-        return Line(Loc.Get("card_photo_details"), Loc.Get(detail), button);
+        return Line(Loc.Get("card_photo_details"), _services.IsDemo ? null : Loc.Get(detail), button);
     }
 
     private Grid PinRow(SavedCard card, CertificateSummary? certificate)

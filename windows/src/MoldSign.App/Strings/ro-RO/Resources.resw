@@ -226,8 +226,10 @@
   <data name="File_SizeKB" xml:space="preserve"><value>{0} KB</value></data>
   <data name="File_SizeMB" xml:space="preserve"><value>{0} MB</value></data>
   <data name="demo_settings_title" xml:space="preserve"><value>Mod demonstrativ</value></data>
+  <data name="demo_card_source" xml:space="preserve"><value>Card de exemplu</value></data>
+  <data name="demo_browser_title" xml:space="preserve"><value>Browser indisponibil</value></data>
+  <data name="demo_browser_description" xml:space="preserve"><value>Dezactivează modul demonstrativ în Setări pentru a accesa site-uri.</value></data>
   <data name="demo_settings_description" xml:space="preserve"><value>Explorează aplicația cu carduri și documente fictive, fără cititor. Rezultatele nu sunt semnături valide.</value></data>
-  <data name="demo_banner" xml:space="preserve"><value>Mod demonstrativ — date fictive</value></data>
   <data name="demo_output_notice" xml:space="preserve"><value>Document demonstrativ — nu este o semnătură electronică validă</value></data>
   <data name="demo_simulation_complete" xml:space="preserve"><value>Semnarea demonstrativă s-a încheiat</value></data>
   <data name="demo_switch_unavailable" xml:space="preserve"><value>Finalizează sau anulează operațiunea curentă înainte de a schimba modul.</value></data>

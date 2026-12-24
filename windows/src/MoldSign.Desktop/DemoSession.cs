@@ -58,7 +58,7 @@ public sealed class DemoSession : IDocumentSigner, IDocumentVerifier, IDisposabl
                 TimestampImprintValid = true, TimestampSignatureValidated = false, RevocationValidated = false,
                 CertificateDetails = new Dictionary<string, string>
                 {
-                    ["Subject · Name"] = "POPESCU ION", ["Issuer · Name"] = "Autoritate de test",
+                    ["Subject · Name"] = "POPESCU ION", ["Issuer · Name"] = "DEMO CA",
                     ["Serial number"] = "01", ["Public key"] = "RSA 4096 bits",
                     ["Valid from"] = "01.01.2025", ["Valid until"] = "01.01.2030",
                 },

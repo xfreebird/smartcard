@@ -1,8 +1,8 @@
 # User-controlled demo mode
 
-macOS: Settings → General → Demo mode. iOS/iPadOS: Card → Settings → Demo mode.
-Enabling presents an explicit disclaimer. Cancel leaves the mode off; acceptance persists the
-choice, installs fictional cards/sample documents immediately, and displays a visible demo banner.
+On macOS, open **Settings → General → Demo mode**. On iPhone or iPad, open **Settings → Demo mode**.
+Confirm to load fictional cards and sample documents. Cancel leaves the mode off. The switch
+shows the current mode between launches, and the regular screens have no persistent banner.
 The setting is available in normal Release builds and the Mac App Store configuration.
 
 Demo signing simulates progress and creates new, unsigned PDF samples marked `DEMO SAMPLE` and
@@ -24,7 +24,7 @@ exit, and resumes normal behavior on the next reader/card insertion.
 
 ## Implementation boundaries
 
-- `Screens/Components/DemoModeSettings.swift`: shared native toggle, disclaimer, banner.
+- `Screens/Components/DemoModeSettings.swift` provides the shared toggle and confirmation.
 - `Services/Demo/DemoHardwareGate.swift`: synchronous connection/transition interlock.
 - `Services/Demo/DemoDocumentFiles.swift`: deterministic unsigned PDF/sample inputs.
 - `Services/Demo/DemoServices.swift`: injectable demo-session provider; `DemoDocumentSigner.swift`, `DemoDocumentVerifier.swift` and `GatedCardTransport.swift` contain the individual adapters.

@@ -258,12 +258,13 @@ public sealed class AppState : INotifyPropertyChanged
     public string BridgeSummary => _bridgeNameBlocked ? Loc.Get("BridgeName_Blocked") : _bridgeStatus;
 
     public bool IsDemo => _isDemo;
+    public bool BrowserAvailable => !_isDemo;
     public void ResetSession(bool demo)
     {
         _wallet.Apply([]); _busy = false; _step = null; _isDemo = demo;
         Activity.Clear(); SignedDocuments.Clear(); RecentDocuments.Clear(); _recentsClearedAt = DateTimeOffset.MinValue;
         BridgeEnabled = false; BridgeStatus = ""; BridgeNameBlocked = false;
-        Refresh(); Raise(nameof(IsDemo));
+        Refresh(); Raise(nameof(IsDemo)); Raise(nameof(BrowserAvailable));
     }
 
     // MARK: - Mutations (UI thread)

@@ -62,7 +62,7 @@ struct MobileDemoCardSheet: View {
         let doc = sample.document
         NavigationStack {
             List {
-                IDCardFace(card: .mobile(doc, saved: true), illustration: sample.illustration)
+                IDCardFace(card: .mobile(doc, saved: true, sample: true), illustration: sample.illustration)
                     .frame(maxWidth: 400).frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 Section(L10n.text(.identity_details)) {

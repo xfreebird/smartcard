@@ -59,7 +59,7 @@ final class SettingsNavigationUITests: XCTestCase {
         closeSheet(app, returningTo: help)
         if !app.buttons["card.savedPINs"].isHittable { app.swipeDown() }
         app.buttons["card.savedPINs"].tapWhenReady()
-        let cardID = "14" + String(repeating: "0", count: 38)
+        let cardID = "14" + String(repeating: "0", count: 37) + "1"
         app.buttons["savedCard.identity." + cardID].tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete." + cardID].waitForPresence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tapWhenReady()
@@ -117,8 +117,8 @@ final class SettingsNavigationUITests: XCTestCase {
         let saved = app.buttons["card.savedPINs"]
         reveal(saved, in: app)
         saved.tapWhenReady()
-        let first = "14" + String(repeating: "0", count: 38)
-        let second = "75" + String(repeating: "0", count: 38)
+        let first = "14" + String(repeating: "0", count: 37) + "1"
+        let second = "75" + String(repeating: "0", count: 37) + "2"
         app.buttons["savedCard.identity." + second].tapWhenReady()
         let makeDefault = app.buttons["savedCard.makeDefault." + second]
         makeDefault.tapWhenReady()
@@ -145,7 +145,7 @@ final class SettingsNavigationUITests: XCTestCase {
         assertSelection("Cititor de carduri", in: authentication)
         authentication.tapWhenReady()
         app.buttons["NFC"].firstMatch.tapWhenReady()
-        let second = "75" + String(repeating: "0", count: 38)
+        let second = "75" + String(repeating: "0", count: 37) + "2"
         app.buttons["browser.nfc.identity." + second].tapWhenReady()
         app.buttons["Gata"].firstMatch.tapWhenReady()
         assertSelection("NFC", in: authentication)

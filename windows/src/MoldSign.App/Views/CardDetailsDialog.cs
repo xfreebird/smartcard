@@ -161,7 +161,7 @@ internal sealed class CardDetailsDialog
 
     private ImageSource? Portrait => _target.Saved is not null && !_services.IsDemo ? _localPortrait : _services.PortraitFor(_target.Reader, _target.Certificate);
 
-    private string SourceKey => _services.IsDemo ? "identity_preview_source" : _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate) is { FromSavedCopy: false } ? "identity_chip" : "identity_preview_source"
+    private string SourceKey => _services.IsDemo ? "demo_card_source" : _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate) is { FromSavedCopy: false } ? "identity_chip" : "identity_preview_source"
         : _target.Phone is not null && _services.Phone.Preview.Source == PhoneIdentityPreview.Origin.Phone ? "phone_preview_source" : "identity_preview_source";
 
     private void OnWalletChanged(object? sender, EventArgs args)
@@ -447,7 +447,14 @@ internal sealed class CardDetailsDialog
     private void ShowDocument(IdentityDocument document)
     {
         var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        status.Children.Add(new FontIcon { Glyph = SourceKey == "identity_chip" ? "\uE73E" : SourceKey == "phone_preview_source" ? "\uE8EA" : "\uE785", FontSize = 14 });
+        var glyph = SourceKey switch
+        {
+            "demo_card_source" => "\uE779",
+            "identity_chip" => "\uE73E",
+            "phone_preview_source" => "\uE8EA",
+            _ => "\uE785",
+        };
+        status.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14 });
         var source = Text(Loc.Get(SourceKey));
         AutomationProperties.SetAutomationId(source, "CardDetailsSource");
         status.Children.Add(source);

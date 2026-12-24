@@ -128,7 +128,9 @@ final class ScreenshotReviewUITests: XCTestCase {
                 app.launchArguments = ["-appTheme", theme, "-appLanguage", "ro", "-AppleLanguages", "(ro)", "-bridgeEnabled", "NO"]
                 app.launch()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
-                XCTAssertFalse(app.descendants(matching: .any)["demo.banner"].exists, "Capture must hide only the demo banner")
+                if scenario.tab == "verify" {
+                    XCTAssertTrue(app.buttons["verify.pickFiles"].waitForPresence(timeout: 10))
+                }
                 if scenario.action == "stamp" {
                     guard app.buttons["Aplică"].waitForExistence(timeout: 10) else {
                         print("MSIGN_CAPTURE_SKIP \(deviceName)|\(scenario.name)|\(theme)|stamp-editor-unavailable")

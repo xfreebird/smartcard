@@ -45,18 +45,24 @@ public sealed partial class BrowserPage : Page
         Label(Back, "browser_back");
         Label(Forward, "browser_forward");
         Label(Reload, "browser_reload");
+        if (Services.IsDemo)
+        {
+            // Keep the explanation in the launcher. No bookmark store, address entry or web view in the sandbox.
+            Address.IsEnabled = Go.IsEnabled = Bookmarks.IsEnabled = false;
+            Destination.Visibility = Visibility.Collapsed;
+            BookmarksHeading.Text = T("demo_browser_title");
+            Empty.Text = T("demo_browser_description");
+            Empty.TextWrapping = TextWrapping.Wrap;
+            Empty.Visibility = Visibility.Visible;
+            return;
+        }
         try
         {
             var file = Path.Combine(Path.GetDirectoryName(AppSettings.PreferencesPath)!, "browser-bookmarks.json");
-            _bookmarks = new BrowserBookmarks(Services.IsDemo && !AppSettings.IsolatedTestPreferences ? null : file);
+            _bookmarks = new BrowserBookmarks(file);
             DrawTiles();
         }
         catch (Exception error) { Report(error); Bookmarks.IsEnabled = false; }
-        if (Services.IsDemo)
-        {
-            Go.IsEnabled = false;
-            Address.IsEnabled = false;
-        }
         Unloaded += (_, _) => CloseWeb();
     }
 

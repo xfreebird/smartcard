@@ -318,8 +318,7 @@ public sealed partial class AppServices : IAsyncDisposable
         if (!IsDemo) Updates.Start();
         StartDetails();
         if (!IsDemo) Mcp.Start();
-        if (!IsDemo) _ = SetBridgeEnabledAsync(Settings.BridgeEnabled);
-        else _ = CheckBridgeNameAsync();
+        _ = SetBridgeEnabledAsync(!IsDemo && Settings.BridgeEnabled);
     }
 
     // MARK: - Bridge name (WIN-13)

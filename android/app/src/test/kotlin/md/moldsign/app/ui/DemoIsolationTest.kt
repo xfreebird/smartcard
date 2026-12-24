@@ -27,8 +27,10 @@ import org.junit.Test
 class DemoIsolationTest : AppUiTest() {
     private val destinations = listOf("sign", "verify", "activity", "browser", "settings")
     private val demoNotices get() = listOf(
-        string(R.string.demo_mode_disclaimer), string(R.string.demo_mode_result), string(R.string.demo_banner),
-        string(R.string.demo_output_notice), string(R.string.demo_sign_success), string(R.string.demo_verify_success),
+        string(R.string.demo_mode_disclaimer), string(R.string.demo_mode_result), string(R.string.demo_card_source),
+        string(R.string.demo_verify_success), string(R.string.demo_verify_description),
+        string(R.string.demo_verify_sample), string(R.string.demo_verify_sample_hint),
+        string(R.string.demo_browser_title), string(R.string.demo_browser_description),
         "DEMO", "NOT-SIGNED", "NOT A VALID SIGNATURE",
     )
 
@@ -61,7 +63,10 @@ class DemoIsolationTest : AppUiTest() {
             awaitTag("saved_card_${"1".repeat(40)}")
             clickTag("saved_card_${"1".repeat(40)}")
             awaitText("EA000001")
-            assertFalse(shows(string(R.string.demo_banner)))
+            awaitText(string(R.string.demo_card_source))
+            awaitText("TEST-01")
+            clickText(string(R.string.eidui_certificate_heading))
+            awaitText("DEMO ONLY")
             assertFalse(showsTag("saved_card_remove"))
             assertFalse(showsTag("identity.save"))
             assertTrue(model.savedDetailIds.value.isEmpty())
@@ -78,13 +83,40 @@ class DemoIsolationTest : AppUiTest() {
         }
     }
 
+    @Test fun demoVerificationIsClearlySimulatedAndDoesNotOpenOrValidateFiles() {
+        assertTrue(app.changeDemoMode(true))
+        launch(capture = false).use { scenario ->
+            val vm = viewModel(scenario)
+            navigate("verify")
+            awaitText(string(R.string.demo_verify_sample))
+            awaitText(string(R.string.demo_verify_sample_hint))
+            clickTag("verify.pickFiles")
+            awaitText(string(R.string.demo_verify_success))
+            awaitText(string(R.string.demo_verify_description))
+            assertFalse(shows(string(R.string.verdict_valid)))
+            assertFalse(shows(string(R.string.verdict_valid_body)))
+            assertFalse(shows(string(R.string.sig_chain)))
+            assertTrue(requireNotNull(vm.verifyOutcome.value).reports.isEmpty())
+            val external = android.net.Uri.parse("content://unreadable/private.pdf")
+            vm.pickMultipleForVerify(listOf(external))
+            assertEquals("contract.pdf", vm.verifyDoc.value?.name)
+            assertTrue(requireNotNull(vm.verifyOutcome.value).simulated)
+            assertTrue(kotlinx.coroutines.runBlocking { vm.inspectSavedDocument(external) }.simulated)
+            assertTrue(app.container.activity.entries.value.isEmpty())
+            navigate("browser")
+            awaitText(string(R.string.demo_browser_title))
+            awaitText(string(R.string.demo_browser_description))
+            assertFalse(vm.bridgeRunning.value)
+        }
+    }
+
     @Test fun demoModeLabelsOutputsWithoutPersistentBanners() {
         assertTrue(app.changeDemoMode(true))
         launch(capture = false).use { scenario ->
             destinations.forEach { navigate(it); assertFalse("$it shows a persistent demo banner", shows(string(R.string.demo_mode_disclaimer))) }
             navigate("sign")
             val vm = viewModel(scenario)
-            assertEquals(listOf("contract.pdf", "request.pdf"), vm.signItems.value.map { it.doc.name })
+            assertEquals(listOf("contract.pdf", "note.txt"), vm.signItems.value.map { it.doc.name })
             md.moldsign.app.testing.awaitReadyCard(app.container)
             vm.sign()
             awaitMain(30_000) { !vm.working.value && vm.signedResults.value.isNotEmpty() }

@@ -158,6 +158,7 @@
                 x:Name="BridgeToggle"
                 x:Uid="SettingsBridgeToggle"
                 Header="Conexiune browser (compatibilă MoldSign Server)"
+                IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}"
                 IsOn="{x:Bind State.BridgeEnabled, Mode=OneWay}"
                 Toggled="OnBridgeToggled" />
             <TextBlock Style="{StaticResource MsCaptionTextStyle}" Text="{x:Bind State.BridgeStatus, Mode=OneWay}" />
@@ -186,7 +187,8 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-            <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <Expander x:Name="BrowserAdvanced" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      IsEnabled="{x:Bind State.BrowserAvailable, Mode=OneWay}">
                 <StackPanel Spacing="16">
             <ToggleSwitch x:Name="LegacyClientToggle" Toggled="OnLegacyClientToggled" />
             <TextBlock x:Name="LegacyClientDescription" TextWrapping="Wrap" />

@@ -80,7 +80,7 @@ internal sealed class BrowserConnectionController(BridgeHost bridge, AppSettings
     private async Task ApplyEnabledAsync(bool enabled)
     {
         _portBusy = false;
-        if (preview) { publish(enabled, Loc.Get("demo_mode_disclaimer")); return; }
+        if (preview) { publish(false, Loc.Get("demo_browser_title")); return; }
         string status;
         try
         {

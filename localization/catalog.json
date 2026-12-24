@@ -7046,6 +7046,15 @@
     },
     {
       "platform": "linux",
+      "key": "demo_card_source",
+      "translations": {
+        "ro": "Card de exemplu",
+        "en": "Sample card",
+        "ru": "Образец карты"
+      }
+    },
+    {
+      "platform": "linux",
       "key": "ui_demo_data_cryptographic_verification_was_not_performed",
       "translations": {
         "ro": "Date demonstrative; verificarea criptografică nu a fost executată",
@@ -8027,6 +8036,24 @@
     },
     {
       "platform": "apple",
+      "key": "demo_card_source",
+      "translations": {
+        "ro": "Card de exemplu",
+        "en": "Sample card",
+        "ru": "Образец карты"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "demo_verify_description",
+      "translations": {
+        "ro": "Nu s-a verificat niciun document și nicio semnătură.",
+        "en": "No document or signature was verified.",
+        "ru": "Проверка документа и подписи не выполнялась."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "demo_settings_description",
       "translations": {
         "ro": "Explorează aplicația cu carduri și documente fictive, fără cititor. Rezultatele nu sunt semnături valide.",
@@ -8189,38 +8216,65 @@
     },
     {
       "platform": "android",
+      "key": "demo_card_source",
+      "translations": {
+        "ro": "Card de exemplu",
+        "en": "Sample card",
+        "ru": "Образец карты"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "demo_verify_sample",
+      "translations": {
+        "ro": "Previzualizează verificarea",
+        "en": "Preview verification",
+        "ru": "Пример проверки"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "demo_verify_sample_hint",
+      "translations": {
+        "ro": "Vezi cum funcționează verificarea folosind un fișier de exemplu.",
+        "en": "See how verification works with a sample file.",
+        "ru": "Посмотрите, как работает проверка на примере файла."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "demo_verify_description",
+      "translations": {
+        "ro": "Nu s-a verificat niciun document și nicio semnătură.",
+        "en": "No document or signature was verified.",
+        "ru": "Проверка документа и подписи не выполнялась."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "demo_browser_title",
+      "translations": {
+        "ro": "Browser indisponibil",
+        "en": "Browser unavailable",
+        "ru": "Браузер недоступен"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "demo_browser_description",
+      "translations": {
+        "ro": "Dezactivează modul demonstrativ în Setări pentru a accesa site-uri.",
+        "en": "Turn off demo mode in Settings to visit websites.",
+        "ru": "Отключите демонстрационный режим в настройках, чтобы открывать сайты."
+      }
+    },
+    {
+      "platform": "android",
       "key": "demo_settings_description",
       "translations": {
         "ro": "Explorează aplicația cu carduri și documente fictive, fără cititor. Rezultatele nu sunt semnături valide.",
         "en": "Explore with fictional cards and sample documents without hardware. Outputs are not valid signatures.",
         "ru": "Изучайте приложение с вымышленными картами и документами без считывателя. Результаты не являются действительными подписями."
-      }
-    },
-    {
-      "platform": "android",
-      "key": "demo_banner",
-      "translations": {
-        "ro": "Mod demonstrativ — date fictive",
-        "en": "Demo mode — fictional data",
-        "ru": "Демонстрационный режим — вымышленные данные"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "demo_output_notice",
-      "translations": {
-        "ro": "Document demonstrativ — nu este o semnătură electronică validă",
-        "en": "Sample document — not a valid electronic signature",
-        "ru": "Демонстрационный документ — не является действительной электронной подписью"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "demo_simulation_complete",
-      "translations": {
-        "ro": "Semnarea demonstrativă s-a încheiat",
-        "en": "Demo signing completed",
-        "ru": "Демонстрационное подписание завершено"
       }
     },
     {
@@ -8279,24 +8333,6 @@
     },
     {
       "platform": "android",
-      "key": "demo_fixture_only",
-      "translations": {
-        "ro": "Alege doar documente demonstrative",
-        "en": "Choose sample documents only",
-        "ru": "Выбирайте только демонстрационные документы"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "demo_sign_success",
-      "translations": {
-        "ro": "Semnare simulată. Rezultatul nu este o semnătură validă.",
-        "en": "Signing simulated. The result is not a valid signature.",
-        "ru": "Подписание имитировано. Результат не является действительной подписью."
-      }
-    },
-    {
-      "platform": "android",
       "key": "demo_verify_success",
       "translations": {
         "ro": "Verificare demonstrativă — rezultat simulat",
@@ -8342,20 +8378,38 @@
     },
     {
       "platform": "windows",
+      "key": "demo_card_source",
+      "translations": {
+        "ro": "Card de exemplu",
+        "en": "Sample card",
+        "ru": "Образец карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "demo_browser_title",
+      "translations": {
+        "ro": "Browser indisponibil",
+        "en": "Browser unavailable",
+        "ru": "Браузер недоступен"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "demo_browser_description",
+      "translations": {
+        "ro": "Dezactivează modul demonstrativ în Setări pentru a accesa site-uri.",
+        "en": "Turn off demo mode in Settings to visit websites.",
+        "ru": "Отключите демонстрационный режим в настройках, чтобы открывать сайты."
+      }
+    },
+    {
+      "platform": "windows",
       "key": "demo_settings_description",
       "translations": {
         "ro": "Explorează aplicația cu carduri și documente fictive, fără cititor. Rezultatele nu sunt semnături valide.",
         "en": "Explore with fictional cards and sample documents without hardware. Outputs are not valid signatures.",
         "ru": "Изучайте приложение с вымышленными картами и документами без считывателя. Результаты не являются действительными подписями."
-      }
-    },
-    {
-      "platform": "windows",
-      "key": "demo_banner",
-      "translations": {
-        "ro": "Mod demonstrativ — date fictive",
-        "en": "Demo mode — fictional data",
-        "ru": "Демонстрационный режим — вымышленные данные"
       }
     },
     {

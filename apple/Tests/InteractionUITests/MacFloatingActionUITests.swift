@@ -22,7 +22,7 @@ final class MacFloatingActionUITests: XCTestCase {
             let position = sign.frame
             let workspace = app.scrollViews["signing.workspace"].firstMatch
             XCTAssertTrue(workspace.exists)
-            let lastFile = app.descendants(matching: .any)["sign.options.Sample-request.txt"].firstMatch
+            let lastFile = app.descendants(matching: .any)["sign.options.note.txt"].firstMatch
             XCTAssertTrue(lastFile.exists)
             let filePosition = lastFile.frame.minY
             workspace.scroll(byDeltaX: 0, deltaY: -600)

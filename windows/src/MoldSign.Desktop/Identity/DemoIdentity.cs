@@ -6,7 +6,7 @@ namespace MoldSign.Desktop.Identity;
 
 /// <summary>
 /// The made-up details behind the demo's fictional cards, with a drawn portrait. Nothing is read, unlocked or stored:
-/// the document exists only while the demo shows it. Its sample IDNP starts with 0.
+/// the document exists only while the demo shows it. The sample IDNP is deliberately nonnumeric.
 /// </summary>
 public static class DemoIdentity
 {
@@ -40,10 +40,10 @@ public static class DemoIdentity
     public static IdentityDocument? Document(CertificateSummary certificate, byte[] portrait)
     {
         if (Person(certificate) is not { } person) return null;
-        var (sex, place) = person == 1 ? ("M", "CHIȘINĂU") : ("F", "BĂLȚI");
+        var sex = person == 1 ? "M" : "F";
         const string birth = "19900915";
         string[] fields = [$"EA00000{person}", certificate.Surname ?? "", certificate.GivenName ?? "", "MDA", "MDA", sex, birth[2..], ExpiryDate,
-            place, "", $"000000000000{person}", certificate.CommonName, birth];
+            "Chișinău", $"Strada Exemplu {person}, Chișinău", $"TEST-0{person}", certificate.CommonName, birth];
         // The layout of a saved copy, made for a certificate of one byte: the demo cards have none.
         byte[] binding = [(byte)person];
         using var copy = new MemoryStream();

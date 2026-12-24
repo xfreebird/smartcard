@@ -675,8 +675,8 @@ private extension View {
 }
 
 extension IdentityCardContent {
-    static func mobile(_ document: IdentityDocument, saved: Bool) -> IdentityCardContent {
-        let source = L10n.text(saved ? .identity_preview_source : .identity_chip)
+    static func mobile(_ document: IdentityDocument, saved: Bool, sample: Bool = false) -> IdentityCardContent {
+        let source = L10n.text(sample ? .demo_card_source : (saved ? .identity_preview_source : .identity_chip))
         let labels = IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
                                         validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
                                         selected: source, reading: source, signing: source, ready: source)

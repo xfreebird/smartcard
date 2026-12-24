@@ -5,6 +5,22 @@ import XCTest
 final class MockWorkflowUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    func testInteractiveDemoVerificationUsesOnlyASampleAndClearsIt() {
+        let app = launch("ready", tab: "verify", capture: false)
+        defer { app.finishMockScenario() }
+        let sample = app.buttons["verify.sample"].firstMatch
+        XCTAssertTrue(sample.waitForPresence(timeout: 15))
+        XCTAssertTrue(sample.label.contains("contract.pdf"))
+        sample.activateControl()
+        let result = app.staticTexts["Demo verification — simulated result"].firstMatch
+        XCTAssertTrue(result.waitForPresence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["No document or signature was verified."].firstMatch.exists)
+        XCTAssertFalse(app.buttons["verify.disclosure.signature"].exists)
+        app.buttons["verify.clearResults"].firstMatch.activateControl()
+        XCTAssertTrue(result.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sample.waitForPresence(timeout: 5))
+    }
+
     func testSigningSuccessMixedFailureAndFatalStop() {
         for (scenario, outputs, queued) in [("sign-success", 2, 0), ("sign-mixed", 1, 1), ("sign-fatal", 0, 2)] {
             let app = launch(scenario)
@@ -25,7 +41,7 @@ final class MockWorkflowUITests: XCTestCase {
                 XCTAssertTrue(app.descendants(matching: .any)["sign.options.contract.pdf"].exists)
             }
             if scenario == "sign-mixed" {
-                XCTAssertFalse(app.descendants(matching: .any)["sign.options.Sample-request.txt"].exists)
+                XCTAssertFalse(app.descendants(matching: .any)["sign.options.note.txt"].exists)
             }
             attach(app, name: scenario)
         }
@@ -42,7 +58,7 @@ final class MockWorkflowUITests: XCTestCase {
         XCTAssertTrue(remove.waitForPresence(timeout: 5))
         remove.activateControl()
         wait("removed document", in: app) { !options.exists }
-        XCTAssertTrue(app.descendants(matching: .any)["sign.options.Sample-request.txt"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["sign.options.note.txt"].firstMatch.exists)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sign.result").count, 0)
         attach(app, name: "remove-queue-item")
     }
@@ -62,7 +78,7 @@ final class MockWorkflowUITests: XCTestCase {
             selectXMLFormat(in: app)
         }
         XCTAssertTrue(app.descendants(matching: .any)["sign.selectedFormat.xadesBES"].firstMatch.waitForPresence(timeout: 5))
-        for name in ["contract.pdf", "Sample-request.txt"] {
+        for name in ["contract.pdf", "note.txt"] {
             let options = app.descendants(matching: .any)["sign.options." + name].firstMatch
             XCTAssertTrue(options.exists)
             options.activateControl()
@@ -160,15 +176,15 @@ final class MockWorkflowUITests: XCTestCase {
     private func attach(_ app: XCUIApplication, name: String) {
         let image = XCTAttachment(screenshot: app.workspaceScreenshot()); image.name = name; image.lifetime = .keepAlways; add(image)
     }
-    private func launch(_ scenario: String, fixture: String = "ready", tab: String = "sign") -> XCUIApplication {
+    private func launch(_ scenario: String, fixture: String = "ready", tab: String = "sign", capture: Bool = true) -> XCUIApplication {
         #if os(macOS)
         let app = makeMacTestApplication()
         #else
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         XCUIDevice.shared.orientation = .portrait
         #endif
-        app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1", "MSIGN_DEMO_PREVIEW": "0",
-            "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_FILES": "fixture", "MSIGN_DEMO_TAB": tab,
+        app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": capture ? "1" : "0", "MSIGN_DEMO_PREVIEW": "0",
+            "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_FILES": capture ? "fixture" : ":", "MSIGN_DEMO_TAB": tab,
             "MSIGN_DEMO_SCENARIO": fixture, "MSIGN_UI_TEST_SCENARIO": scenario,
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.workflows.\(UUID().uuidString)"]
         app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-bridgeEnabled", "NO", "-mainSection", tab]

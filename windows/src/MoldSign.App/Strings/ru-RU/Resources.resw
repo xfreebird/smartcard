@@ -226,8 +226,10 @@
   <data name="File_SizeKB" xml:space="preserve"><value>{0} КБ</value></data>
   <data name="File_SizeMB" xml:space="preserve"><value>{0} МБ</value></data>
   <data name="demo_settings_title" xml:space="preserve"><value>Демонстрационный режим</value></data>
+  <data name="demo_card_source" xml:space="preserve"><value>Образец карты</value></data>
+  <data name="demo_browser_title" xml:space="preserve"><value>Браузер недоступен</value></data>
+  <data name="demo_browser_description" xml:space="preserve"><value>Отключите демонстрационный режим в настройках, чтобы открывать сайты.</value></data>
   <data name="demo_settings_description" xml:space="preserve"><value>Изучайте приложение с вымышленными картами и документами без считывателя. Результаты не являются действительными подписями.</value></data>
-  <data name="demo_banner" xml:space="preserve"><value>Демонстрационный режим — вымышленные данные</value></data>
   <data name="demo_output_notice" xml:space="preserve"><value>Демонстрационный документ — не является действительной электронной подписью</value></data>
   <data name="demo_simulation_complete" xml:space="preserve"><value>Демонстрационное подписание завершено</value></data>
   <data name="demo_switch_unavailable" xml:space="preserve"><value>Завершите или отмените текущую операцию перед сменой режима.</value></data>

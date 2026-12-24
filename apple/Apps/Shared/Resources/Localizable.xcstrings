@@ -5083,6 +5083,50 @@
         }
       }
     },
+    "demo_card_source": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card de exemplu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sample card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Образец карты"
+          }
+        }
+      }
+    },
+    "demo_verify_description": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-a verificat niciun document și nicio semnătură."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No document or signature was verified."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка документа и подписи не выполнялась."
+          }
+        }
+      }
+    },
     "demo_settings_description": {
       "localizations": {
         "ro": {

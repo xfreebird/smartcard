@@ -56,7 +56,7 @@ struct MobileIdentityHome: View {
         let sample = MobileDemoCard(certificate, model: model)
         let document = result?.document ?? sample?.document
         let liveFace = nfc ? document.map {
-            NFCFace(content: .mobile($0, saved: true), portrait: $0.portrait)
+            NFCFace(content: .mobile($0, saved: true, sample: sample != nil), portrait: $0.portrait)
         } : nil
         let face = phase == .active ? liveFace : (nfc && eligible ? switcherFace : nil)
         let details = sample.map { item in
@@ -70,7 +70,7 @@ struct MobileIdentityHome: View {
                                portrait: sample?.illustration == nil ? face.portrait : nil,
                                illustration: sample?.illustration, allowsSwitcherPreview: true)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(L10n.text(.identity_preview_source))
+                        .accessibilityLabel(face.content.accessibilityLabel)
                         .overlay { details?.onCard }
                         .padding(4).frame(maxWidth: 400)
                 } else if let details {
@@ -82,7 +82,6 @@ struct MobileIdentityHome: View {
             // Reserve the same space for both methods and keep reader paging stable.
             CardSelector(size: sizeClass == .compact ? .phone : .large,
                          homeDocument: nfc ? nil : document,
-                         homeIllustration: nfc ? nil : sample?.illustration,
                          homeDetails: nfc ? nil : details)
                 .frame(maxWidth: 400)
                 .opacity(nfc ? 0 : 1)
