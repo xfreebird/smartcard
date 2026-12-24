@@ -60,4 +60,4 @@ Never report approval or availability from an upload response. Reuse an exact si
 - [JSON document catalog](https://esemnbun.md/discovery.json)
 - [This page as Markdown](https://esemnbun.md/markdown/developers/agents.md)
 
-Developer references are exported in English from the same source as the rendered pages. The catalog lists canonical HTML and Markdown URLs. It is a documentation format, not a remote MCP service. For using eSemnBun tools as a client, read [MCP agents](../integrations/mcp-agents.md).
+Developer references are exported in English from the same source as the rendered pages. The catalog lists canonical HTML and Markdown URLs. It is a documentation format, not a remote MCP service. For using eSemnBun tools as a client, read [MCP agents](/docs/integrations/mcp-agents/).

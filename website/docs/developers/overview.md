@@ -22,7 +22,7 @@ This handbook explains the implementation for contributors and curious readers. 
 | Choose one packaging or store operation | [Release and store delivery](releasing.md) |
 | Edit, preview and publish this website | [Website development and publishing](website.md) |
 | Choose between CLI scripting and desktop MCP | [CLI and MCP](formats-and-bridge.md#cli-and-mcp) |
-| Authorize a local client to request PDF signatures | [Connect an AI agent](../integrations/mcp-agents.md) |
+| Authorize a local client to request PDF signatures | [Connect an AI agent](/docs/integrations/mcp-agents/) |
 | Work with a coding agent | [Agent reference](agents.md) |
 | Look up an unfamiliar abbreviation | [Glossary](glossary.md) |
 

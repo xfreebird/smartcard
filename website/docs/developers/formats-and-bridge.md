@@ -111,4 +111,4 @@ The macOS, Windows and Linux apps host **Streamable HTTP** at `http://127.0.0.1:
 2. `prepare_signing` snapshots one PDF and opens native approval. Send just `filename` to request a signature without a visible stamp. Include `"stamp": {}` for an editable stamp on the last page, or specify pages and positions inside `stamp`.
 3. `get_job` reports `pending` until a final state. `completed` includes the output filename and digest. `cancel_job` requests cancellation. Never automatically resubmit a signing request.
 
-See [Connect an AI agent](../integrations/mcp-agents.md) for configuration and [the MCP contract](https://esemnbun.md/packages/mcp.md) for schemas, limits and errors. The website's `llms.txt`, Markdown exports and `discovery.json` describe the tools. They cannot sign documents.
+See [Connect an AI agent](/docs/integrations/mcp-agents/) for configuration and [the MCP contract](https://esemnbun.md/packages/mcp.md) for schemas, limits and errors. The website's `llms.txt`, Markdown exports and `discovery.json` describe the tools. They cannot sign documents.

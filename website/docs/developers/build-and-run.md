@@ -38,7 +38,7 @@ Once you deliberately want to inspect attached hardware, `esemnbun readers` enum
 
 ### Desktop automation
 
-To test [local MCP](../integrations/mcp-agents.md), run the native desktop app outside demo mode and configure a dedicated folder and client in its settings. Start with `verify_pdf` on a synthetic document. The CLI's `capabilities --json` reports `mcpServerAvailable:false` because the listener belongs to the app. The CLI can sign through an attached reader without opening the desktop app.
+To test [local MCP](/docs/integrations/mcp-agents/), run the native desktop app outside demo mode and configure a dedicated folder and client in its settings. Start with `verify_pdf` on a synthetic document. The CLI's `capabilities --json` reports `mcpServerAvailable:false` because the listener belongs to the app. The CLI can sign through an attached reader without opening the desktop app.
 
 ## macOS native application
 
