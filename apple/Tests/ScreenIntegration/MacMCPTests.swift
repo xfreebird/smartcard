@@ -14,15 +14,22 @@ final class MacMCPTests: XCTestCase {
     @MainActor
     private final class Review {
         var job: MacMCPJob?
+        var reviewedBytes: Data?
+        var filenames = [String]()
         var cancellations = 0
         var reply: CheckedContinuation<Data, Error>?
 
         func review(_ job: MacMCPJob, _ bytes: Data) async throws -> Data {
+            XCTAssertEqual(job.hash, bytes.sha256().hexString)
+            reviewedBytes = bytes
+            return try await decision(job)
+        }
+
+        func decision(_ job: MacMCPJob) async throws -> Data {
             guard self.job == nil else {
                 XCTFail("A second review was opened")
                 throw CancellationError()
             }
-            XCTAssertEqual(job.hash, bytes.sha256().hexString)
             self.job = job
             job.cancelReview = { [weak self] in self?.cancellations += 1 }
             return try await withCheckedThrowingContinuation { reply = $0 }
@@ -64,6 +71,11 @@ final class MacMCPTests: XCTestCase {
         }
 
         func tool(_ name: String, _ args: Object, as credential: String? = nil) async throws -> Fields {
+            let result = try await object(name, args, as: credential)
+            return try XCTUnwrap(result as? Fields)
+        }
+
+        func object(_ name: String, _ args: Object, as credential: String? = nil) async throws -> Object {
             let (status, data) = try await post(["jsonrpc": "2.0", "id": "review-ș", "method": "tools/call",
                                                   "params": ["name": name, "arguments": args]], as: credential)
             XCTAssertEqual(status, 200)
@@ -72,7 +84,7 @@ final class MacMCPTests: XCTestCase {
             let result = try XCTUnwrap(envelope["result"] as? Object)
             let content = try XCTUnwrap(result["content"] as? [Fields])
             let text = try XCTUnwrap(content.first?["text"])
-            let fields = try JSONDecoder().decode(Fields.self, from: Data(text.utf8))
+            let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? Object)
             XCTAssertEqual(result["isError"] as? Bool, fields["error"] != nil)
             return fields
         }
@@ -104,8 +116,80 @@ final class MacMCPTests: XCTestCase {
         let folder = try MacMCPFolder(bookmark: MacMCPFolder.select(url: url))
         let owner = try MacMCPClient.issue(name: "Editor")
         let other = try MacMCPClient.issue(name: "Editor")
-        let jobs = MacMCPJobs(folder: folder, clients: [owner.0, other.0], sign: review.review)
+        let jobs = MacMCPJobs(folder: folder, clients: [owner.0, other.0], signBatch: { job, documents, _ in
+            review.filenames = documents.map(\.filename)
+            _ = try await review.decision(job)
+            XCTFail("The batch cancellation fixture must never sign")
+        }, sign: review.review)
         return Session(folder: url, jobs: jobs, review: review, token: owner.1, other: other)
+    }
+
+    func testCancellingTheWholeBatchWithdrawsOneReviewAndWritesNothing() async throws {
+        let s = try session()
+        let annex = "Anexă două.pdf"
+        let source = s.folder.appendingPathComponent("review.pdf")
+        let bytes = try Data(contentsOf: source)
+        try bytes.write(to: s.folder.appendingPathComponent(annex))
+        let names = [annex, "review.pdf"]
+        let docs = names.map { ["filename": $0] }
+        let pending = try await s.object("prepare_signing_batch", ["documents": docs])
+        let lookup = ["job_id": try XCTUnwrap(pending["job_id"] as? String)]
+        let summary = names.map { ["filename": $0, "input_sha256": bytes.sha256().hexString] }
+        XCTAssertEqual(pending["documents"] as? [Fields], summary)
+        try await s.waitUntil { s.review.reply != nil }
+        XCTAssertEqual(s.review.filenames, names)
+        XCTAssertNil(s.review.reviewedBytes)
+        let denied = try await s.tool("cancel_job", lookup, as: s.other.1)
+        XCTAssertEqual(denied, ["error": "JOB_NOT_FOUND"])
+        XCTAssertEqual(s.review.cancellations, 0)
+        let cancelling = try await s.object("cancel_job", lookup)
+        XCTAssertEqual(cancelling["documents"] as? [Fields], summary)
+        XCTAssertEqual(s.review.cancellations, 1)
+        s.review.finish()
+        try await s.waitUntil { s.review.job?.state == "cancelled" }
+        let result = try await s.object("get_job", lookup)
+        XCTAssertEqual(result["state"] as? String, "cancelled")
+        XCTAssertEqual(result["documents"] as? [Fields], summary)
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: s.folder.path)), Set(names))
+    }
+
+    func testClientStagesAnAttachmentInTheDiscoveredFolderAndReviewsOnlyMatchingBytes() async throws {
+        let s = try session()
+        let info = try await s.tool("get_pdf_folder", [:])
+        let path = try XCTUnwrap(info["folder_path"])
+        XCTAssertTrue(path.hasPrefix("/"))
+        let folder = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+        guard folder.path == s.folder.path else { return XCTFail("Unexpected staging folder") }
+        XCTAssertEqual(info["max_pdf_bytes"], "33554432")
+        XCTAssertFalse(try XCTUnwrap(info["next_step"]).isEmpty)
+
+        let name = "Contract școlar 100%.pdf"
+        let attachment = try Data(contentsOf: s.folder.appendingPathComponent("review.pdf"))
+        let digest = attachment.sha256().hexString
+        let args: Object = ["filename": name, "expected_sha256": digest.lowercased(), "stamp": ["pages": "last"]]
+        let target = folder.appendingPathComponent(name)
+        let wrong = Data("%PDF-1.7\ndifferent attachment\n%%EOF\n".utf8)
+        try wrong.write(to: target)
+        let mismatch = try await s.tool("prepare_signing", args)
+        XCTAssertEqual(Set(mismatch.keys), ["error", "next_step"])
+        XCTAssertEqual(mismatch["error"], "PDF_MISMATCH")
+        XCTAssertFalse(try XCTUnwrap(mismatch["next_step"]).isEmpty)
+        XCTAssertNil(s.review.job)
+
+        try attachment.write(to: target, options: .atomic)
+        let pending = try await s.tool("prepare_signing", args)
+        XCTAssertEqual(pending["state"], "pending")
+        XCTAssertEqual(pending["input_sha256"], digest)
+        try wrong.write(to: target, options: .atomic)
+        try await s.waitUntil { s.review.reply != nil }
+        let job = try XCTUnwrap(s.review.job)
+        XCTAssertEqual(job.filename, name)
+        XCTAssertEqual(job.stamp?.stampedPages(pageCount: 2), [1])
+        XCTAssertEqual(job.stamp?.documentSHA256, digest)
+        XCTAssertEqual(s.review.reviewedBytes, attachment)
+        s.review.finish()
+        try await s.waitUntil { job.state == "cancelled" }
+        XCTAssertEqual(try Data(contentsOf: target), wrong)
     }
 
     func testValidationFailuresAndUnsignedVerificationDoNotOpenReview() async throws {
@@ -120,17 +204,26 @@ final class MacMCPTests: XCTestCase {
         XCTAssertNil(notification.1)
         let checks: [Object] = [
             ["filename": "subfolder/review.pdf"], ["filename": "review.pdf", "reader": "specific"],
+            ["filename": "review.pdf", "expected_sha256": String(repeating: "0", count: 63)],
+            ["filename": "review.pdf", "expected_sha256": String(repeating: "F", count: 65)],
+            ["filename": "review.pdf", "expected_sha256": String(repeating: "Ａ", count: 64)],
+            ["filename": "review.pdf", "expected_sha256": String(repeating: "X", count: 64)],
             ["filename": "review.pdf", "stamp": ["pages": "1,1"]],
             ["filename": "review.pdf", "stamp": ["width": 0.75, "x": 0.5]]
         ]
         for args in checks {
             let result = try await s.tool("prepare_signing", args)
             XCTAssertNotNil(result["error"])
+            XCTAssertNotEqual(result["error"], "PDF_MISMATCH", "Malformed input should fail before file comparison")
         }
         let outside = try await s.tool("prepare_signing", ["filename": "review.pdf", "stamp": ["pages": "3"]])
         XCTAssertEqual(outside, ["error": "INVALID_STAMP"])
         let missing = try await s.tool("verify_pdf", ["filename": "absent.pdf"])
-        XCTAssertEqual(missing, ["error": "PDF_UNAVAILABLE"])
+        XCTAssertEqual(Set(missing.keys), ["error", "next_step"])
+        XCTAssertEqual(missing["error"], "PDF_UNAVAILABLE")
+        let hint = try XCTUnwrap(missing["next_step"])
+        XCTAssertTrue(hint.contains("get_pdf_folder"))
+        XCTAssertFalse(hint.contains(s.folder.path))
         let report = try await s.tool("verify_pdf", file)
         XCTAssertEqual(report["signature_count"], "0")
         XCTAssertEqual(report["status"], "no_recognized_signature")
@@ -181,7 +274,22 @@ final class MacMCPTests: XCTestCase {
         XCTAssertEqual(completed["output_sha256"], synthetic.sha256().hexString)
         let name = try XCTUnwrap(completed["output_filename"])
         XCTAssertNotEqual(name, "review.pdf")
-        XCTAssertEqual(try Data(contentsOf: s.folder.appendingPathComponent(name)), synthetic)
+        let output = s.folder.appendingPathComponent(name)
+        let path = try XCTUnwrap(completed["output_path"])
+        XCTAssertTrue(path.hasPrefix("/"))
+        XCTAssertEqual(URL(fileURLWithPath: path).resolvingSymlinksInPath().path, output.resolvingSymlinksInPath().path)
+        XCTAssertTrue(try XCTUnwrap(completed["next_step"]).contains("output_sha256"))
+        XCTAssertEqual(try Data(contentsOf: output), synthetic)
+        let cancellation = try await s.tool("cancel_job", lookup)
+        XCTAssertEqual(cancellation["state"], "completed")
+        XCTAssertNil(cancellation["output_path"])
+        try FileManager.default.removeItem(at: output)
+        let missing = try await s.tool("get_job", lookup)
+        XCTAssertEqual(missing["state"], "completed")
+        XCTAssertEqual(missing["output_filename"], name)
+        XCTAssertEqual(missing["output_sha256"], synthetic.sha256().hexString)
+        XCTAssertNil(missing["output_path"])
+        XCTAssertFalse(try XCTUnwrap(missing["next_step"]).contains(s.folder.path))
     }
 
     func testRevocationCancelsPendingReviewAndInvalidatesItsCredential() async throws {
@@ -192,9 +300,13 @@ final class MacMCPTests: XCTestCase {
         XCTAssertEqual(s.review.cancellations, 1)
         s.review.finish()
         try await s.waitUntil { s.review.job?.state == "cancelled" }
-        let response = try await s.post(["jsonrpc": "2.0", "id": 1, "method": "ping"])
-        XCTAssertEqual(response.0, 401)
-        XCTAssertNil(response.1)
+        let discovery: Object = ["jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                 "params": ["name": "get_pdf_folder", "arguments": Object()]]
+        for credential in [s.token, "invalid"] {
+            let response = try await s.post(discovery, as: credential)
+            XCTAssertEqual(response.0, 401)
+            XCTAssertNil(response.1)
+        }
     }
 
     func testListenerRejectsInvalidFramingBeforeDispatch() {

@@ -38,7 +38,7 @@ Indexarea Spotlight este opțională și limitată; un fișier scris lângă sur
 
 Opțiunea este disponibilă în ediția independentă și în cea din Mac App Store. Este dezactivată implicit și funcționează doar cât timp eSemnBun rulează cu modul demonstrativ oprit. Nu ai nevoie de CLI.
 
-1. Deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Apasă **Alege un dosar…** și selectează un dosar separat. Toți clienții folosesc acest dosar. Pune PDF-urile direct în el, de cel mult 32 MiB fiecare.
+1. Deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Apasă **Alege un dosar…** și selectează un dosar separat. Pune PDF-ul direct în dosar (cel mult 32 MiB). Clienții autorizați pot afla calea absolută a dosarului prin `get_pdf_folder` și pot verifica un PDF după nume prin `verify_pdf` fără altă confirmare. MCP nu listează fișierele.
 2. Selectează **Activează MCP pe acest Mac**. Așteaptă să apară **Pornit** înainte de a conecta un client.
 3. Apasă **Adaugă un client…** și alege aplicația din meniul **Aplicație client**. În câmpul **Numele clientului**, introdu un nume unic pe care îl vei recunoaște în cererile de semnare sau păstrează numele sugerat, dacă apare.
 4. Urmează instrucțiunile de mai jos pentru aplicația ta. eSemnBun copiază tokenul secret o singură dată și îl șterge din clipboard după 60 de secunde. Nu îl trimite în conversații și nu îl salva în fișiere partajate.
@@ -50,16 +50,18 @@ Implicit, semnătura nu are ștampilă vizibilă. Dacă ceri una, clientul poate
 
 > Pregătește `Contract.pdf` pentru semnare. Pune ștampila în stânga jos pe ultima pagină, astfel încât să ocupe 40% din lățimea paginii.
 
+Pentru 2–10 PDF-uri de cel mult 32 MiB în total, cere clientului să apeleze `prepare_signing_batch` o singură dată. Verifică fiecare PDF și ajustează ștampila separat. O singură aprobare acoperă întreaga listă.
+
 ### Verifică o cerere de semnare prin MCP
 
 1. În fereastra **Verifică cererea de semnare** de pe Mac, verifică numele clientului, fiecare pagină a PDF-ului și identitatea semnatarului. Apasă **Vezi detaliile** pentru a consulta amprentele SHA-256 ale PDF-ului și certificatului de semnare. Ai cinci minute pentru aprobare.
 2. Dacă clientul a propus o ștampilă, o poți modifica direct în previzualizare. Schimbă paginile, trage ștampila pentru a o muta sau trage de un colț pentru a o redimensiona. Aplicația folosește imaginea aleasă pe Mac și motivul standard de semnare, dacă nu alegi alt motiv. Dezactivează **Arată ștampila în PDF** pentru a semna fără ea.
 3. Apasă **Respinge** dacă nu aștepți cererea. Pentru a semna, apasă **Aprobă semnarea** și urmează instrucțiunile din eSemnBun. Dacă ai ales **Telefon**, confirmă și introdu PIN-ul pe telefon.
-4. Caută copia `Contract-semnat-<job_id>.pdf` lângă original. Fișierele existente rămân intacte. Dacă rezultatul nu este clar, verifică dosarul înainte de a cere o nouă semnătură.
+4. Verifică în `get_job` numele fiecărei copii salvate (`output_filename`). Dacă primește `output_path`, agentul trebuie să verifice amprenta fișierului folosind `output_sha256` înainte să ți-l ofere. Chiar dacă semnarea a eșuat sau a fost anulată, unele copii pot fi deja semnate. Verifică dosarul și nu retrimite automat cererea.
 
 Doar clientul care a trimis cererea îi poate verifica starea sau poate solicita anularea. Starea rămâne `pending` până la rezultatul final. Anularea nu poate opri o semnare deja începută.
 
-Metoda de semnare, starea dispozitivului și cea a PIN-ului rămân în eSemnBun. MCP nu transmite clientului PIN-ul sau conținutul PDF-ului. Clientul poate transmite furnizorului său numele fișierelor, valorile hash și rezultatele.
+Metoda de semnare, starea dispozitivului și cea a PIN-ului rămân în eSemnBun. MCP nu transmite clientului PIN-ul sau conținutul PDF-ului. Clientul poate transmite furnizorului său căile locale, numele fișierelor, valorile hash și rezultatele.
 
 Deconectează clientul când termini. Dacă pierzi tokenul, apasă **Revocă…** și adaugă din nou clientul. Dacă schimbi dosarul sau alegi **Uită dosarul…**, MCP se oprește și toți clienții pierd accesul.
 

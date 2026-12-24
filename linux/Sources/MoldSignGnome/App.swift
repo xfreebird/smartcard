@@ -97,6 +97,10 @@ final class MoldSignApp {
                 done(.proceed($0))
             }
         }
+        controller.askAgentBatch = { [unowned self] items, holder, requester, details, done in
+            presentStampReview(parent: window.window, items: items, holder: holder, requester: requester, details: details,
+                               memory: controller.stampMemory, cancelled: { done(nil) }) { done($0) }
+        }
         controller.askPIN = { request, done in
             presentPINDialog(parent: window.window.widget, request: request, completion: done)
         }

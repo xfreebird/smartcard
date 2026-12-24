@@ -154,7 +154,7 @@ Choose a filename to inspect its signing details. The buttons beside it open the
 
 Use the desktop app with demo mode off. Keep it open while your client is connected.
 
-1. Open **Settings → Local automation**. Select a dedicated folder. All authorized clients can check a PDF in this folder by name without another prompt.
+1. Open **Settings → Local automation**. Select a dedicated folder. Authorized clients can use `get_pdf_folder` to see the absolute folder path and `verify_pdf` to check a PDF by name without another prompt. MCP cannot list the folder.
 2. Put `Contract.pdf` directly in that folder. Use a regular PDF up to 32 MiB. Enable MCP and wait for the server to start.
 3. Add a client. Choose a preset and give the client a name you’ll recognize. The presets cover Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode and Zed.
 4. Create and copy the configuration. Merge the eSemnBun entry into the client’s private settings. For another Streamable HTTP client, use `http://127.0.0.1:18481/mcp` and paste the copied value, including `Bearer`, into its `Authorization` header.
@@ -164,9 +164,11 @@ Use the desktop app with demo mode off. Keep it open while your client is connec
 
 ### Review an MCP signing request
 
-1. Try `verify_pdf` with `Contract.pdf` first. To sign, choose a card reader or paired phone in eSemnBun. Ask the client to prepare the file with `prepare_signing`. Send only the filename for a signature without a visible stamp.
+1. Try `verify_pdf` with `Contract.pdf` first. To sign, choose a card reader or paired phone in eSemnBun. Ask the client to prepare the file with `prepare_signing`. Give the exact filename without a folder path.
+   For 2–10 PDFs totaling up to 32 MiB, ask the client to use `prepare_signing_batch` once. Preview each PDF and adjust its stamp separately. One approval covers the entire list.
 2. You have five minutes to review the client name, document, pages and signer. If the client proposed a stamp, adjust its pages, size or position before approving. Reject any unexpected request.
-3. Approve in eSemnBun. If using a phone, confirm on that phone. Never send a PIN to the client. Check the PDF folder for the new signed copy before requesting another signature.
+3. Approve in eSemnBun. If using a phone, confirm on that phone. Never send a PIN to the client.
+4. Check `get_job` for each saved `output_filename`. When `output_path` is available, have the agent verify the file against `output_sha256` before returning it. If a batch fails or is cancelled, some files may already be signed. Check the folder and never resubmit automatically.
 
 Revoke individual clients to end their access. Changing or forgetting the folder revokes all clients and leaves your files in place.
 

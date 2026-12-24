@@ -99,7 +99,7 @@ final class FolderTests: XCTestCase {
         try manager.moveItem(at: original, to: moved)
         try manager.createSymbolicLink(at: original, withDestinationURL: other)
         XCTAssertEqual(try folder.readPDF(named: "a.pdf"), pdf)
-        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: UUID())
+        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: UUID()).name
         XCTAssertEqual(try Data(contentsOf: moved.appendingPathComponent(name)), signed)
         XCTAssertEqual(try manager.contentsOfDirectory(atPath: other.path), ["a.pdf"])
     }
@@ -110,7 +110,7 @@ final class FolderTests: XCTestCase {
         let id = UUID()
         let input = root.appendingPathComponent("a.pdf")
         try pdf.write(to: input)
-        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: id)
+        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: id).name
         XCTAssertEqual(name, "a-semnat-\(id.uuidString).pdf")
         let output = root.appendingPathComponent(name)
         let attributes = try manager.attributesOfItem(atPath: output.path)

@@ -9994,19 +9994,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash."
+            "value": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers."
+            "value": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results with their providers."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов."
+            "value": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты."
           }
         }
       }
@@ -10038,19 +10038,151 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse."
+            "value": "Clienții autorizați văd calea dosarului pentru a copia aici PDF-uri atașate. Pot verifica PDF-uri, cere semnături și primi calea fiecărei copii semnate din dosar. Subdosarele sunt excluse."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private."
+            "value": "Authorized clients see the folder path to copy PDF attachments here. They can verify PDFs, request signatures and get the path to each signed copy saved here. Subfolders are excluded."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны."
+            "value": "Клиенты с доступом видят путь к папке для копирования PDF-вложений. Они могут проверять PDF, запрашивать подписи и получать пути к подписанным копиям в этой папке. Подпапки недоступны."
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examinează %lld PDF-uri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review %lld PDFs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр PDF (%lld)"
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_review": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică fiecare PDF și eventualele ștampile înainte de a aproba întreaga cerere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review each PDF and any stamp before approving the whole request."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед одобрением всего запроса проверьте каждый PDF и его штамп, если он есть."
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_approve": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnează toate (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign all (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписать все (%lld)"
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_document": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentul %lld din %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document %lld of %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ %lld из %lld"
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_next": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF-ul următor"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next PDF"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующий PDF"
+          }
+        }
+      }
+    },
+    "automation_mcp_batch_previous": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF-ul anterior"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous PDF"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущий PDF"
           }
         }
       }

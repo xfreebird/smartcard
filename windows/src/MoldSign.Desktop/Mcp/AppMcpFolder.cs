@@ -27,7 +27,9 @@ public sealed class AppMcpFolder : IDisposable
     private readonly List<SafeFileHandle> _pinned = [];
     private readonly string _root;
 
-    /// <summary>The path as the app displays it. Never sent to a client.</summary>
+    private readonly string _identity;
+
+    /// <summary>The path as the app displays it. Client responses must use VerifiedPath.</summary>
     public string Path { get; }
 
     /// <summary>Throws <see cref="IOException"/> when the folder is missing, a link, on a network path, or not the one chosen.</summary>
@@ -38,13 +40,15 @@ public sealed class AppMcpFolder : IDisposable
         _root = OperatingSystem.IsWindows() ? @"\\?\" + Path : Path;
         try
         {
-            if (Pin() != selection.Identity) throw new IOException(Unavailable);
+            _identity = Pin();
+            if (_identity != selection.Identity) throw new IOException(Unavailable);
         }
         catch { Dispose(); throw; }
     }
 
     private AppMcpFolder(string path)
     {
+        _identity = string.Empty;
         Path = Checked(path);
         _root = OperatingSystem.IsWindows() ? @"\\?\" + Path : Path;
     }
@@ -72,17 +76,38 @@ public sealed class AppMcpFolder : IDisposable
         return System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(path));
     }
 
-    private string Pin()
+    internal sealed record Output(string Name, string Identity, long Size);
+
+    // Open an independent chain and compare its identity with the original pinned directory.
+    // Never disclose even a non-redirecting reparse point to a client that may interpret it differently.
+    internal string? VerifiedPath(Output? saved = null)
+    {
+        try
+        {
+            using var current = new AppMcpFolder(Path);
+            if (current.Pin(strict: true) != _identity || !current.CanSave) return null;
+            if (saved is null) return Path;
+            using var output = current.OpenInput(saved.Name, strict: true);
+            if (output.Length != saved.Size || OutputIdentity(output.SafeFileHandle) != saved.Identity) return null;
+            return System.IO.Path.Combine(Path, saved.Name);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
+    private string Pin(bool strict = false)
     {
         if (OperatingSystem.IsWindows())
         {
             var current = _root[..7]; // \\?\C:\
             Native.Information info;
-            _pinned.Add(Native.Open(current, directory: true, out info));
+            _pinned.Add(Native.Open(current, directory: true, out info, strict));
             foreach (var part in _root[7..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
             {
                 current = System.IO.Path.Combine(current, part);
-                _pinned.Add(Native.Open(current, directory: true, out info));
+                _pinned.Add(Native.Open(current, directory: true, out info, strict));
             }
             return string.Create(CultureInfo.InvariantCulture, $"{info.Volume:x8}-{info.IndexHigh:x8}{info.IndexLow:x8}");
         }
@@ -115,12 +140,12 @@ public sealed class AppMcpFolder : IDisposable
     }
 
     /// <summary>The bytes of one PDF. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>.</summary>
-    public byte[] ReadPdf(string name)
+    public byte[] ReadPdf(string name, int remaining = InputLimit)
     {
         if (!IsPdfName(name)) throw Invalid();
         using var stream = OpenInput(name);
         var length = stream.Length;
-        if (length is <= 0 or > InputLimit) throw Invalid();
+        if (length is <= 0 or > InputLimit || length > remaining) throw Invalid();
         var bytes = new byte[length];
         stream.ReadExactly(bytes);
         // Nobody can write to the file while it is open here on Windows; elsewhere a change of size is refused.
@@ -128,12 +153,12 @@ public sealed class AppMcpFolder : IDisposable
         return bytes;
     }
 
-    private FileStream OpenInput(string name)
+    private FileStream OpenInput(string name, bool strict = false)
     {
         var path = System.IO.Path.Combine(_root, name);
         if (OperatingSystem.IsWindows())
         {
-            var handle = Native.Open(path, directory: false, out var info);
+            var handle = Native.Open(path, directory: false, out var info, strict);
             try
             {
                 // Another spelling, a short 8.3 name included, is not the name the person reviews.
@@ -152,7 +177,9 @@ public sealed class AppMcpFolder : IDisposable
     /// Saves next to the original as <c>&lt;stem&gt;-semnat-&lt;id&gt;.pdf</c>, private to the user, and never over another file.
     /// Returns the name. The file appears under it only once it is complete.
     /// </summary>
-    public string SaveSignedPdf(byte[] signed, string originalName, Guid id)
+    public string SaveSignedPdf(byte[] signed, string originalName, Guid id) => SaveOutput(signed, originalName, id).Name;
+
+    internal Output SaveOutput(byte[] signed, string originalName, Guid id)
     {
         // Only the app's signer supplies these bytes. A stamp on many pages can add several MiB to an input already at the limit.
         ArgumentNullException.ThrowIfNull(signed);
@@ -163,10 +190,8 @@ public sealed class AppMcpFolder : IDisposable
         var temporary = System.IO.Path.Combine(_root, $".esemnbun-{Guid.NewGuid():D}.tmp");
         var target = System.IO.Path.Combine(_root, name);
         if (OperatingSystem.IsWindows())
-        {
-            Native.Save(temporary, target, signed);
-            return name;
-        }
+            return new Output(name, Native.Save(temporary, target, signed), signed.LongLength);
+        string identity;
         try
         {
             using (var stream = new FileStream(temporary, new FileStreamOptions
@@ -177,14 +202,19 @@ public sealed class AppMcpFolder : IDisposable
             {
                 stream.Write(signed);
                 stream.Flush(flushToDisk: true);
+                identity = OutputIdentity(stream.SafeFileHandle);
             }
             // File.Exists follows a link; a dangling one must not be replaced either.
             if (new FileInfo(target).LinkTarget is not null) throw new IOException("The file already exists");
             File.Move(temporary, target, overwrite: false);
         }
         finally { File.Delete(temporary); }
-        return name;
+        return new Output(name, identity, signed.LongLength);
     }
+
+    private static string OutputIdentity(SafeFileHandle handle) => OperatingSystem.IsWindows()
+        ? Native.OutputIdentity(handle)
+        : File.GetCreationTimeUtc(handle).Ticks.ToString(CultureInfo.InvariantCulture);
 
     private static bool IsPdf(byte[] bytes) => bytes.AsSpan().StartsWith("%PDF-"u8);
     private static IOException Invalid() => new("The PDF is not available");
@@ -212,21 +242,21 @@ public sealed class AppMcpFolder : IDisposable
         internal static bool IsHidden(Information info) => (info.Attributes & (Hidden | System)) != 0;
 
         /// <summary>Opens the thing itself, not what a link points to. Folders allow writes inside; files allow no writer.</summary>
-        internal static SafeFileHandle Open(string path, bool directory, out Information info)
+        internal static SafeFileHandle Open(string path, bool directory, out Information info, bool strict)
         {
             var handle = CreateFileW(path, GenericRead, directory ? ShareRead | ShareWrite : ShareRead, 0, OpenExisting,
                                      OpenReparsePoint | (directory ? BackupSemantics : 0), 0);
             info = default;
             if (!handle.IsInvalid && GetFileInformationByHandle(handle, out info) &&
-                (info.Attributes & IsDirectory) != 0 == directory && !Redirects(handle, info) &&
+                (info.Attributes & IsDirectory) != 0 == directory && !Redirects(handle, info, strict) &&
                 (directory || (info.Attributes & (Offline | RecallOnOpen | RecallOnData)) == 0)) return handle;
             handle.Dispose();
             throw new IOException("The item is not available");
         }
 
         // Symbolic links and junctions stand for another name. A OneDrive folder is a reparse point too, and is itself.
-        private static bool Redirects(SafeFileHandle handle, Information info) => (info.Attributes & ReparsePoint) != 0 &&
-            (!GetFileInformationByHandleEx(handle, AttributeTagInfo, out var tag, (uint)Marshal.SizeOf<AttributeTag>()) || (tag.Tag & NameSurrogate) != 0);
+        private static bool Redirects(SafeFileHandle handle, Information info, bool strict) => (info.Attributes & ReparsePoint) != 0 &&
+            (strict || !GetFileInformationByHandleEx(handle, AttributeTagInfo, out var tag, (uint)Marshal.SizeOf<AttributeTag>()) || (tag.Tag & NameSurrogate) != 0);
 
         internal static string? FinalName(SafeFileHandle handle)
         {
@@ -243,7 +273,14 @@ public sealed class AppMcpFolder : IDisposable
             return !handle.IsInvalid;
         }
 
-        internal static void Save(string temporary, string target, byte[] bytes)
+        internal static string OutputIdentity(SafeFileHandle handle)
+        {
+            if (!GetFileInformationByHandle(handle, out var info)) throw Invalid();
+            return string.Create(CultureInfo.InvariantCulture,
+                $"{info.Volume:x8}-{info.IndexHigh:x8}{info.IndexLow:x8}-{info.CreationHigh:x8}{info.CreationLow:x8}");
+        }
+
+        internal static string Save(string temporary, string target, byte[] bytes)
         {
             using var identity = WindowsIdentity.GetCurrent();
             var owner = identity.User ?? throw new IOException("The user is not known");
@@ -262,11 +299,13 @@ public sealed class AppMcpFolder : IDisposable
             {
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
+                var savedIdentity = OutputIdentity(stream.SafeFileHandle);
                 // Renames the open file itself, whatever stands at its temporary name now, and fails if the target exists.
                 var rename = RenameRequest(target);
                 if (!SetFileInformationByHandle(stream.SafeFileHandle, RenameInfo, rename, (uint)rename.Length))
                     throw new IOException("The signed file was not saved", new Win32Exception(Marshal.GetLastPInvokeError()));
                 published = true;
+                return savedIdentity;
             }
             finally
             {

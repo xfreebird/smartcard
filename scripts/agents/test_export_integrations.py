@@ -1,12 +1,38 @@
 import json
 from pathlib import Path
+import re
+import tempfile
 import unittest
 import zipfile
 
-from export_integrations import CLIENTS, ENDPOINT, PLACEHOLDER, examples
+from export_integrations import CLIENTS, ENDPOINT, PLACEHOLDER, archive, examples
+
+ROOT = Path(__file__).resolve().parents[2]
+PUBLISHED = ROOT / 'website/static/downloads/esemnbun-agent-integrations.zip'
+
+
+def json_blocks(markdown):
+    return [json.loads(block) for block in re.findall(r'```json\n(.*?)\n```', markdown, re.DOTALL)]
 
 
 class DesktopClientsTests(unittest.TestCase):
+    def test_distributed_batch_example_binds_every_pdf_and_stamps_only_the_agreement(self):
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        self.assertIn('`prepare_signing_batch`', skill)
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        batch, = [example for example in json_blocks(skill) if 'documents' in example]
+        self.assertIn({'name': 'prepare_signing_batch', 'arguments': batch},
+                      [call['params'] for call in json_blocks(contract) if call.get('method') == 'tools/call'])
+        self.assertEqual(set(batch), {'documents'})
+        agreement, annex = batch['documents']
+        self.assertEqual(set(agreement), {'filename', 'expected_sha256', 'stamp'})
+        self.assertEqual(set(annex), {'filename', 'expected_sha256'})
+        self.assertEqual(agreement['stamp'], {'pages': 'last'})
+        self.assertNotEqual(agreement['filename'].casefold(), annex['filename'].casefold())
+        for doc in batch['documents']:
+            self.assertRegex(doc['expected_sha256'], r'^[a-fA-F0-9]{64}$')
+
     def test_examples_are_loopback_only_and_have_no_executable_or_secret(self):
         entries = examples()
         self.assertEqual({key.split('/')[0] for key in entries}, set(CLIENTS))
@@ -28,11 +54,19 @@ class DesktopClientsTests(unittest.TestCase):
                 else:
                     server = config['context_servers' if client == 'zed' else 'mcpServers']['esemnbun']
                 self.assertEqual(server['headers']['Authorization'], PLACEHOLDER)
+                if client == 'copilot':
+                    self.assertEqual(server['tools'], ['*'])
                 key = {'gemini': 'httpUrl', 'antigravity': 'serverUrl'}.get(client, 'url')
                 self.assertEqual(server[key], ENDPOINT)
 
-    def test_published_zip_has_only_current_examples(self):
-        published = Path(__file__).resolve().parents[2] / 'website/static/downloads/esemnbun-agent-integrations.zip'
-        with zipfile.ZipFile(published) as archive:
-            self.assertEqual(archive.namelist(), sorted(examples()))
-            self.assertEqual({name: archive.read(name).decode() for name in archive.namelist()}, examples())
+    def test_export_and_published_zip_have_only_current_examples_and_guides(self):
+        expected = examples()
+        for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
+            expected[name] = (ROOT / 'distribution/agents' / name).read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as directory:
+            generated = Path(directory) / 'integrations.zip'
+            archive(generated)
+            for path in (generated, PUBLISHED):
+                with self.subTest(path=path), zipfile.ZipFile(path) as bundle:
+                    self.assertEqual(bundle.namelist(), sorted(expected))
+                    self.assertEqual({name: bundle.read(name).decode() for name in bundle.namelist()}, expected)

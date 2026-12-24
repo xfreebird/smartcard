@@ -1,4 +1,4 @@
-"""The public ZIP contains inert templates. Client enrollment belongs to the app."""
+"""The public ZIP contains inert templates and two public guides. Client enrollment belongs to the app."""
 import io
 import sys
 from unittest.mock import patch
@@ -17,7 +17,12 @@ class ExportCommandTests(TempCase):
         with patch('sys.argv', ['export_integrations.py', '--archive', str(output)]):
             self.exporter.main()
         with zipfile.ZipFile(output) as archive:
-            self.assertEqual(archive.namelist(), sorted(self.exporter.examples()))
+            expected = self.exporter.examples()
+            for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
+                expected[name] = (self.exporter.GUIDES / name).read_text(encoding='utf-8')
+            self.assertEqual(archive.namelist(), sorted(expected))
+            for name, text in expected.items():
+                self.assertEqual(archive.read(name), text.encode('utf-8'))
 
     def test_legacy_command_setup_cannot_emit_a_working_configuration(self):
         output = self.tmp / 'clients.zip'

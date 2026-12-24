@@ -389,7 +389,15 @@ negotiated packet size, discovery time, and that the device entry disappears fro
 
 Open **Preferences → General → Local automation → Local MCP server**. Select a dedicated PDF folder, enable MCP and use **Add Client…** to copy a private configuration. Keep the GNOME app running. The listener in [Infrastructure/MCP](Sources/MoldSignGnome/Infrastructure/MCP) accepts authenticated Streamable HTTP requests at `http://127.0.0.1:18481/mcp`. No CLI helper is involved.
 
-`verify_pdf` returns an offline verdict. `prepare_signing` opens the captured PDF for native review with an optional editable stamp suggestion. `AppController.signAgentPDF` follows the selected reader or paired phone. In phone mode, authorization and PIN entry take place on the phone after desktop review. The client sees only the job state and result metadata. Use `get_job` after `cancel_job` to check the final outcome. Never retry a signing request automatically.
+Authorized clients can call the read-only `get_pdf_folder` to obtain the selected absolute path and size limit. MCP provides no directory listing or file transfer. Use the client’s own local permissions to copy one requested attachment under a fresh visible basename without overwriting or deleting files. Compare `input_sha256` from `verify_pdf` with the original digest. Pass that original digest as `expected_sha256` to `prepare_signing` or the corresponding batch item. Stop on any mismatch.
+
+`verify_pdf` returns an offline verdict. `prepare_signing` opens the captured PDF for native review with an optional editable stamp suggestion. `AppController.signAgentPDF` follows the selected reader or paired phone. In phone mode, authorization and PIN entry take place on the phone after desktop review. The app keeps the signing method private. Use `get_job` after `cancel_job` to check the final outcome. Never retry a signing request automatically.
+
+For 2–10 PDFs totaling at most 32 MiB, call `prepare_signing_batch` once. Its only argument is an ordered `documents` array. Each item requires a unique `filename` and can include its own `expected_sha256` and `stamp`. All inputs must pass preflight before one job opens for review. The user previews each PDF, edits individual stamps and approves the entire batch once.
+
+Batch results place per-file fields in `documents` in the same order. Each entry has `filename` and `input_sha256`. Check every entry for `output_filename` and `output_sha256` even after `failed` or `cancelled`. Some signed copies may already exist. Never resubmit automatically.
+
+Use `get_job` to obtain the absolute `output_path` for each saved file when available. Verify the signed bytes against `output_sha256` before sharing the file or a local link in the requesting session. If the path is stale or missing, ask the user to check `output_filename` locally. Never sign again to recover a path or automatically forward the file.
 
 [Setup and client presets](../website/docs/integrations/mcp-agents.md) · [MCP contract](../spec/mcp.md)
 

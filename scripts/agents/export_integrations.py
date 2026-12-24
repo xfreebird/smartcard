@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Build placeholder examples of the private client snippets issued by the desktop apps."""
+"""Package the desktop configuration examples and optional document skill.
+
+From the repository root:
+    python3 scripts/agents/export_integrations.py --archive website/static/downloads/esemnbun-agent-integrations.zip
+    python3 -m unittest discover -s scripts/agents -p 'test_*.py' -v
+"""
 import argparse
 import json
 from pathlib import Path
@@ -8,6 +13,7 @@ import zipfile
 ENDPOINT = 'http://127.0.0.1:18481/mcp'
 PLACEHOLDER = 'Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN'
 CLIENTS = ('antigravity', 'claude', 'cline', 'codex', 'cursor', 'gemini', 'copilot', 'kiro', 'opencode', 'zed')
+GUIDES = Path(__file__).resolve().parents[2] / 'distribution/agents'
 
 
 def examples():
@@ -41,9 +47,13 @@ def examples():
 
 
 def archive(destination):
+    entries = examples()
+    # Only these public files belong in the download. Do not collect local client settings.
+    for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
+        entries[name] = (GUIDES / name).read_text(encoding='utf-8')
     destination.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(destination, 'w', zipfile.ZIP_DEFLATED) as output:
-        for name, value in sorted(examples().items()):
+        for name, value in sorted(entries.items()):
             item = zipfile.ZipInfo(name, (2026, 11, 8, 0, 0, 0))
             item.compress_type = zipfile.ZIP_DEFLATED
             item.external_attr = 0o100644 << 16

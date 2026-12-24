@@ -460,6 +460,12 @@ enum L10n {
         case automation_mcp_scope
         case automation_mcp_folder
         case automation_mcp_folder_hint
+        case automation_mcp_batch_title
+        case automation_mcp_batch_review
+        case automation_mcp_batch_approve
+        case automation_mcp_batch_document
+        case automation_mcp_batch_next
+        case automation_mcp_batch_previous
         case automation_mcp_forget
         case automation_mcp_folder_error
         case automation_mcp_forget_question

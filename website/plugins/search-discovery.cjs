@@ -93,7 +93,7 @@ module.exports = function searchDiscovery({i18n, siteDir}) {
           transport: 'streamable-http', remoteEndpoint: null,
           localEndpoint: 'http://127.0.0.1:18481/mcp',
           authentication: 'bearer', signingApproval: 'desktop-app',
-          tools: ['verify_pdf', 'prepare_signing', 'get_job', 'cancel_job'],
+          tools: ['get_pdf_folder', 'verify_pdf', 'prepare_signing', 'prepare_signing_batch', 'get_job', 'cancel_job'],
           documentation: new URL('docs/mcp-moldsign/', root).href,
           setup: new URL('docs/integrations/mcp-agents/', root).href,
         },

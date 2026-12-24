@@ -36,7 +36,21 @@ final class MCPService {
             return
         }
         guard let folder = try? MCPFolder(selection: selection), folder.canSave else { return }
-        let session = MCPJobs(folder: folder, clients: controller.settings.mcp.clients) { [weak controller] job, pdf, done in
+        let batch: MCPJobs.SignBatch = { [weak controller] job, documents, mayStart, save, done in
+            guard let controller else { done(CancellationError()); return }
+            job.cancelReview = { [weak controller] in controller?.cancelAgentPreview() }
+            controller.signAgentBatch(documents, folder: URL(fileURLWithPath: selection.path), client: job.client.name,
+                                      authorized: { job.authorized }, willSign: { job.signingStarted() },
+                                      mayStart: mayStart, save: save) { error in
+                if let error, case AppController.AgentSigningError.cancelled = error {
+                    done(CancellationError())
+                } else {
+                    done(error)
+                }
+            }
+        }
+        let session = MCPJobs(folder: folder, clients: controller.settings.mcp.clients,
+                              signBatch: batch) { [weak controller] job, pdf, done in
             guard let controller else { done(.failure(CancellationError())); return }
             job.cancelReview = { [weak controller] in controller?.cancelAgentPreview() }
             controller.signAgentPDF(pdf, name: job.filename, stagingURL: URL(fileURLWithPath: selection.path)

@@ -218,15 +218,106 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
                            cancelled: (() -> Void)? = nil,
                            applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
                            completion: @escaping (PDFStampPlacement?) -> Void) -> () -> Void {
+    presentStampReview(parent: parent, items: [item], holder: holder, requester: requester,
+                       memory: memory, cancelled: cancelled, applyQueue: applyQueue) { completion($0[0]) }
+}
+
+/// A batch has one modal review. Only the current PDF has a live Poppler document and GTK tree.
+/// Keep per-document edits, including an explicitly disabled stamp, when stepping back and forth.
+func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignItem], holder: String,
+                        requester: String?, details: [String] = [], memory: StampEditorMemory,
+                        cancelled: (() -> Void)? = nil, applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
+                        completion: @escaping ([PDFStampPlacement?]) -> Void) -> () -> Void {
+    let count = items.count
+    let multiple = count > 1
+    guard count > 0, !multiple || (details.count == count && items.allSatisfy({ $0.previewPDF != nil })) else {
+        cancelled?()
+        return {}
+    }
     let window = gtk_window_new()!
-    gtk_window_set_title(window.cast(), L10n.text(.stamp_title))
+    let title = multiple ? String(format: L10n.text(.automation_mcp_batch_title), count) : L10n.text(.stamp_title)
+    gtk_window_set_title(window.cast(), title)
     gtk_window_set_default_size(window.cast(), 860, 700)
     gtk_window_set_modal(window.cast(), 1)
     if let parent { gtk_window_set_transient_for(window.cast(), parent) }
-    let content = vbox(spacing: 16); margins(content, 20)
+    let content = vbox(spacing: 12); margins(content, 20)
     gtk_window_set_child(window.cast(), content)
     var answered = false
-    if let requester { append(content, label(requester, wrap: true)) }
+    var active: StampState?
+    var edits = [StampEditing?](repeating: nil, count: count)
+    var enabled = items.map(\.startsWithStamp)
+    func cancel() {
+        guard !answered else { return }
+        answered = true
+        active?.changed = nil
+        cancelled?()
+        gtk_window_destroy(window.cast())
+    }
+    func show(_ index: Int) {
+        active?.changed = nil
+        clearBox(content)
+        var navigation: Widget?
+        if multiple {
+            let heading = [requester, holder].compactMap { $0 }.joined(separator: " · ")
+            append(content, label(heading, classes: ["heading"], wrap: true))
+            append(content, label(L10n.text(.automation_mcp_batch_review), classes: ["dim-label"], wrap: true))
+            let position = String(format: L10n.text(.automation_mcp_batch_document), index + 1, count)
+            let expander = gtk_expander_new(position)!
+            gtk_expander_set_child(expander.opaque, label(details[index], classes: ["caption"], wrap: true, selectable: true))
+            gtk_widget_set_hexpand(expander, 1)
+            let bar = hbox(spacing: 12, [expander])
+            append(content, bar)
+            navigation = bar
+        } else if let requester {
+            append(content, label(requester, wrap: true))
+        }
+        let last = index + 1 == count
+        var action = L10n.text(.stamp_save)
+        if multiple {
+            action = last ? String(format: L10n.text(.automation_mcp_batch_approve), count)
+                          : L10n.text(.automation_mcp_batch_next)
+        }
+        let item = items[index]
+        guard let state = StampState(item: item, look: memory.look), state.pageCount > 0 else {
+            append(content, label(L10n.text(.stamp_unavailable), wrap: true))
+            append(content, button(L10n.text(.ui_cancel)) { cancel() })
+            return
+        }
+        active = state
+        state.enabled = enabled[index]
+        if let edit = edits[index] { state.editing = edit }
+        installStampWorkspace(window: window, content: content, item: item, holder: holder, state: state,
+                              memory: memory, action: action, navigation: navigation, last: last, hasPrevious: index > 0,
+                              offersQueue: applyQueue != nil,
+                              cancel: cancel) { back, apply in
+            guard !answered, state === active else { return }
+            edits[index] = state.editing
+            enabled[index] = state.enabled
+            if back { show(index - 1); return }
+            if !last { show(index + 1); return }
+            answered = true
+            state.changed = nil
+            let placements: [PDFStampPlacement?] = edits.indices.map { enabled[$0] ? edits[$0]?.saved : nil }
+            if !multiple, let placement = placements[0] { memory.remember(placement) }
+            completion(placements)
+            if apply { applyQueue?(placements[0]) }
+            gtk_window_destroy(window.cast())
+        }
+    }
+    show(0)
+    onSignalBool(window, "close-request") {
+        active?.changed = nil
+        if !answered { answered = true; cancelled?() }
+        return false
+    }
+    gtk_window_present(window.cast())
+    return cancel
+}
+
+private func installStampWorkspace(window: Widget, content: Widget, item: SignItem, holder: String, state: StampState,
+                                   memory: StampEditorMemory, action: String, navigation: Widget?, last: Bool,
+                                   hasPrevious: Bool, offersQueue: Bool,
+                                   cancel: @escaping () -> Void, navigate: @escaping (Bool, Bool) -> Void) {
     func switchRow(_ title: String, active: Bool = false) -> Widget {
         let row = adw_switch_row_new()!
         adw_preferences_row_set_title(row.cast(), title)
@@ -234,11 +325,9 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         adw_switch_row_set_active(row.opaque, active ? 1 : 0)
         return row
     }
-    let visible = switchRow(L10n.text(.stamp_visible), active: item.startsWithStamp)
-    let queue = switchRow(L10n.text(.stamp_queue))
-    let state = StampState(item: item, look: memory.look)
-    if let state {
-        state.enabled = item.startsWithStamp
+    let visible = switchRow(L10n.text(.stamp_visible), active: state.enabled)
+    let queue = offersQueue ? switchRow(L10n.text(.stamp_queue)) : nil
+    do {
         let pageCount = state.pageCount
         let previewColumn = vbox(spacing: 16); margins(previewColumn, 16)
         var previews: [StampPreview] = []
@@ -277,7 +366,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         // Shown while the stamp is on more than one page. Off: each page's stamp is moved by itself.
         let samePlace = switchRow(L10n.text(.stamp_same_place), active: state.editing.samePlace)
         gtk_list_box_append(scopeRows.opaque, samePlace)
-        if applyQueue != nil { gtk_list_box_append(scopeRows.opaque, queue) }
+        if let queue { gtk_list_box_append(scopeRows.opaque, queue) }
         let pagesNote = label(L10n.text(.stamp_pages_hint), classes: ["caption"], wrap: true)
         append(options, pagesNote)
         let placeNote = label(L10n.text(.stamp_own_place_hint), classes: ["caption", "dim-label"], wrap: true)
@@ -317,22 +406,29 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
         gtk_scrolled_window_set_child(optionsScroll.opaque, options)
         gtk_widget_set_hexpand(optionsScroll, 1); gtk_widget_set_vexpand(optionsScroll, 1)
 
-        let save = button(L10n.text(.stamp_save), classes: ["suggested-action"]) {
-            // A list of pages that cannot be read is never saved (the button is off as well).
+        let save = button(action, classes: last ? ["suggested-action"] : []) {
             guard !state.enabled || state.pages.isValid else { return }
-            answered = true
-            var value: PDFStampPlacement?
-            if state.enabled {
-                let stamp = state.editing.saved
-                memory.remember(stamp)
-                value = stamp
-            }
-            completion(value)
-            if adw_switch_row_get_active(queue.opaque) != 0 { applyQueue?(value) }
-            state.changed = nil; gtk_window_destroy(window.cast())
+            navigate(false, queue.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false)
         }
-        let cancel = button(L10n.text(.ui_cancel)) { answered = true; cancelled?(); state.changed = nil; gtk_window_destroy(window.cast()) }
-        let footer = hbox(spacing: 12, [cancel, save]); gtk_widget_set_halign(footer, GTK_ALIGN_END)
+        let footer = hbox(spacing: 12, [button(L10n.text(.ui_cancel)) { cancel() }])
+        // Navigation stays at the top. A double-click on Next must never activate Sign all.
+        if let navigation {
+            let previous = button(L10n.text(.automation_mcp_batch_previous)) { navigate(true, false) }
+            setSensitive(previous, hasPrevious)
+            gtk_widget_set_valign(previous, GTK_ALIGN_START)
+            append(navigation, previous)
+            if !last {
+                gtk_widget_set_valign(save, GTK_ALIGN_START)
+                append(navigation, save)
+            } else {
+                let next = button(L10n.text(.automation_mcp_batch_next)) {}
+                setSensitive(next, false)
+                gtk_widget_set_valign(next, GTK_ALIGN_START)
+                append(navigation, next)
+            }
+        }
+        if last { append(footer, save) }
+        gtk_widget_set_halign(footer, GTK_ALIGN_END)
         gtk_widget_set_margin_end(footer, 16)
         let side = vbox(spacing: 12, [optionsScroll, footer])
         let workspace = hbox(spacing: 0, [scroll, side]); gtk_widget_set_vexpand(workspace, 1)
@@ -445,19 +541,5 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
             update()
         }
         update()
-    } else {
-        append(content, label(L10n.text(.stamp_unavailable), wrap: true))
-        append(content, button(L10n.text(.ui_cancel)) { answered = true; cancelled?(); gtk_window_destroy(window.cast()) })
-    }
-
-    onSignalBool(window, "close-request") {
-        state?.changed = nil
-        if !answered { answered = true; cancelled?() }
-        return false
-    }
-    gtk_window_present(window.cast())
-    return {
-        guard !answered else { return }
-        answered = true; cancelled?(); state?.changed = nil; gtk_window_destroy(window.cast())
     }
 }

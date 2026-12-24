@@ -416,6 +416,37 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertEqual(service.status, .off)
     }
 
+    func testAgentBatchReviewsOnceAndCancelsOnePINForAllDocuments() async throws {
+        let fixture = try makeFixture()
+        let model = fixture.model
+        let names = ["First.pdf", "Second.pdf", "Third.pdf"]
+        var reviews = 0, prompts = 0
+        var cancel: (() -> Void)?
+        model.presentAuthUI = { [weak model] in
+            prompts += 1
+            XCTAssertEqual(model?.pinRequest?.documentNames, names)
+            XCTAssertEqual(model?.pinRequest?.canRemember, false)
+            if let cancel { cancel() } else { XCTFail("Missing cancellation handler"); model?.cancelPIN() }
+        }
+        defer { model.presentAuthUI = nil }
+        do {
+            try await model.signAgentDocuments(names.map { ($0, Data()) }, approve: { certificate in
+                reviews += 1
+                XCTAssertEqual(certificate, fixture.certificate)
+                XCTAssertFalse(model.canChangeSigningMethod)
+                return .approvedBatch([nil, nil, nil])
+            }, stillAuthorized: { true }, trackPIN: { cancel = $0 }, willSign: {
+                XCTFail("A cancelled PIN request must never start signing")
+            }, signed: { _, _ in XCTFail("No PDF should have been signed") })
+            XCTFail("A cancelled batch must not succeed")
+        } catch AppModel.AgentSigningError.cancelled {}
+        XCTAssertEqual(reviews, 1)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertNil(cancel)
+        XCTAssertNil(model.pinRequest)
+        XCTAssertTrue(model.canChangeSigningMethod)
+    }
+
     func testAgentCancellationStopsBeforeAnyPINOrCardOperation() async throws {
         let f = try makeFixture()
         let model = f.model

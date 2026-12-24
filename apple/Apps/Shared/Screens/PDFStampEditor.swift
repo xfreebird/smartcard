@@ -49,11 +49,12 @@ struct PDFStampEditor: View {
     @State private var renderedKey: String?
     @State private var zoom: CGFloat = 1
 
-    init(reviewData: Data, filename: String, initial: PDFStampPlacement, holder: String,
+    init(reviewData: Data, filename: String, initial: PDFStampPlacement, holder: String, stampEnabled: Bool = true,
          onReviewChange: @escaping (Bool, PDFStampPlacement?) -> Void) {
         source = .review(reviewData, filename: filename, changed: onReviewChange)
         self.initial = initial
         self.holder = holder
+        _enabled = State(initialValue: stampEnabled)
         _editing = State(initialValue: StampEditing(initial))
     }
     #endif

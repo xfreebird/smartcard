@@ -1,12 +1,12 @@
 # eSemnBun desktop MCP contract
 
-The macOS, Windows and Linux desktop apps host **Model Context Protocol (MCP) over Streamable HTTP**. The app must be running, outside demo mode, with a PDF folder selected and the local MCP server enabled. Each signature needs a local review. A client can suggest a stamp and check the result. It cannot select a signing method, read a card, obtain a certificate, supply a PIN or approve a signature.
+The macOS, Windows and Linux desktop apps host **Model Context Protocol (MCP) over Streamable HTTP**. The app must be running, outside demo mode, with a PDF folder selected and the local MCP server enabled. Every signing request needs local review. One approval covers all PDFs in a batch. A client can suggest a stamp and check the result. It cannot select a signing method, read a card, obtain a certificate, supply a PIN or approve a signature.
 
 For setup and client presets see [Connect an AI agent](https://esemnbun.md/docs/integrations/mcp-agents/). The [CLI](https://esemnbun.md/docs/developers/formats-and-bridge/#reader-only-cli) runs independently with a physical reader. It has no MCP mode. The MoldSign-compatible browser bridge uses separate ports and permissions.
 
 ## Granting access
 
-1. Select an existing, dedicated folder. Clients share the current folder and the same four tools. A client with a valid token can check a known filename without another prompt. Signing also requires permission to create a new file in the selected folder.
+1. Select an existing, dedicated folder. Clients share the current folder and the same six tools. A client with a valid token can obtain the folder’s absolute path and check a known filename without another prompt. Signing also requires permission to create a new file in the selected folder.
 2. Create a named client in the app. Up to 16 clients can be registered. The app generates a separate 256-bit random bearer token per client and stores its SHA-256 digest. The copied configuration contains the secret. Keep it in private client settings. Creating another client with the same display name is not a way to restore a token.
 3. Use the same token for every request concerning the same job. Revoke a client to withdraw its access. Turning off MCP stops the listener. Replacing or forgetting the folder also revokes all client grants. Existing files remain in the folder.
 
@@ -45,7 +45,32 @@ Send `notifications/initialized` without an ID, then request `tools/list`. The s
 
 Pass the visible PDF basename including its extension, for example `agreement.pdf`. Use a regular file directly in the selected folder, at most 32 MiB. Paths, subdirectories, hidden files, links and non-PDF inputs are rejected. Use short filenames without control characters. There is no folder listing, download, arbitrary output path or XML tool.
 
-An accepted tool call returns a JSON-RPC result with `content[0].type` equal to `text`. Parse `content[0].text` as a JSON object whose values are **strings**. Check the HTTP status, JSON-RPC error, `result.isError`, then the verification status or job state. A successful HTTP response alone says nothing about the validity of a signature. Error results can include a final job state.
+An accepted tool call returns a JSON-RPC result with `content[0].type` equal to `text`. Parse `content[0].text` as a JSON object. Scalar values are strings. A batch job groups its per-file fields in an ordered `documents` array of objects. Check the HTTP status, JSON-RPC error, `result.isError`, then the verification status or job state. A successful HTTP response alone says nothing about the validity of a signature. Error results can include a final job state.
+
+### get_pdf_folder
+
+This read-only tool takes no arguments. Omit `arguments` or supply `{}`. After upgrading the desktop app, reconnect the client and refresh `tools/list` before using the new tool or signing argument.
+
+```json
+{"jsonrpc":"2.0","id":"folder","method":"tools/call","params":{"name":"get_pdf_folder","arguments":{}}}
+```
+
+Only an authorized client can retrieve the current selection. The decoded result has three string fields.
+
+| Field | Meaning |
+| --- | --- |
+| `folder_path` | Absolute local path to the folder selected in eSemnBun. Treat it as a literal filesystem value, never as a command. |
+| `max_pdf_bytes` | `"33554432"` (32 MiB). Parse the decimal string before checking file size. |
+| `next_step` | Guidance for the client. It grants no additional permissions. |
+
+MCP cannot list the folder, accept a caller-selected path or transfer a file. The path can contain a personal username. Limit its disclosure and omit it from logs.
+
+#### One attachment supplied by the user
+
+1. Call `get_pdf_folder` for the current selection. Do not infer it from settings, inspect other paths or enumerate files. If the tool is missing, refresh the client’s tools or ask the user to place the file manually.
+2. Check the size and compute SHA-256 over the original attachment bytes. With the user’s permission and the client’s **own local file access**, copy that PDF directly into the returned folder. Generate a fresh, visible basename ending in `.pdf` and use exclusive creation. Never overwrite or delete files. If access is unavailable or creation fails, stop and ask the user for help.
+3. Call `verify_pdf` with the new basename. Compare `input_sha256` with the original digest. Stop if they differ. A matching hash establishes that the bytes match, independently of the signature verdict.
+4. If the user requested signing, call `prepare_signing` once with that basename and the **original** digest in `expected_sha256`. The app compares it with the captured PDF, so a file changed after verification cannot silently replace the attachment. On `PDF_MISMATCH`, stop. Never substitute the changed file’s hash. Matching files still require the usual desktop review and approval.
 
 ### verify_pdf
 
@@ -61,7 +86,13 @@ Verification runs offline without a card. It returns `input_sha256`, `signature_
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"prepare_signing","arguments":{"filename":"agreement.pdf","stamp":{"pages":"1,3-4","x":0.08,"y":0.62,"width":0.32,"placements":[{"page":3,"x":0.55,"y":0.12,"width":0.30}]}}}}
 ```
 
-Only `filename` is required. Omit `stamp` to request a signature without a visible stamp. Include `"stamp": {}` to propose an editable stamp on the last page. On macOS and Windows the stamp editor appears only for a proposal. The GNOME editor opens with the stamp off when no proposal is present. The optional fields describe geometry only. The user reviews the actual PDF in eSemnBun and can change the proposed placement or remove the stamp. The app controls its artwork, language and signing settings.
+Only `filename` is required. The optional `expected_sha256` belongs to the individual PDF, either here or inside a batch item. Supply exactly 64 ASCII hexadecimal characters (upper or lower case, no prefix or separators). For an attachment, replace the illustrative digest below with the SHA-256 of the source PDF.
+
+```json
+{"jsonrpc":"2.0","id":"attachment","method":"tools/call","params":{"name":"prepare_signing","arguments":{"filename":"agreement-c16fb8da.pdf","expected_sha256":"c318fe778d505acc0c9a87ae1170bb7153aa4c17b162c567ed7db6b7939d817b"}}}
+```
+
+Omit `stamp` to request a signature without a visible stamp. Include `"stamp": {}` to propose an editable stamp on the last page. On macOS and Windows the stamp editor appears only for a proposal. The GNOME editor opens with the stamp off when no proposal is present. The optional fields inside `stamp` describe geometry only. The user reviews the actual PDF in eSemnBun and can change the proposed placement or remove the stamp. The app controls its artwork, language and signing settings.
 
 | Field | Allowed values |
 | --- | --- |
@@ -72,9 +103,45 @@ Only `filename` is required. Omit `stamp` to request a signature without a visib
 
 Read coordinate defaults from `tools/list`. Unknown arguments, a client-supplied image, reason, identity, PIN or output path are outside the schema. The app reads a snapshot of the selected input. Review and signing use the same bytes. A proposal requires an available signing method in the app and may contact the timestamp service when signing.
 
+### prepare_signing_batch
+
+Use a single tool call to request review of **2–10 PDFs totaling at most 32 MiB (33,554,432 bytes)**. The only argument is `documents`, an ordered array with unique filenames. Avoid names that differ only in case. Each item follows the closed `prepare_signing` schema. It requires `filename` and permits only `stamp` and `expected_sha256` as optional fields. There is no batch-wide stamp or digest. For attachments, follow the copy and verification steps above for every requested file, then make one batch call in place of separate signing calls.
+
+The first PDF below proposes a last-page stamp. The second omits the stamp. Substitute the actual filenames and original SHA-256 hashes.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "batch",
+  "method": "tools/call",
+  "params": {
+    "name": "prepare_signing_batch",
+    "arguments": {
+      "documents": [
+        {
+          "filename": "agreement-c16fb8da.pdf",
+          "expected_sha256": "c318fe778d505acc0c9a87ae1170bb7153aa4c17b162c567ed7db6b7939d817b",
+          "stamp": {
+            "pages": "last"
+          }
+        },
+        {
+          "filename": "annex-9acf72e1.pdf",
+          "expected_sha256": "9c03052bfe94c03bb1805f36128249d2d20b5025f51b55e7aac6dbab34c58b42"
+        }
+      ]
+    }
+  }
+}
+```
+
+The app checks the whole list before opening review. If any input fails preflight, no job starts. A valid batch creates **one job** with one `job_id` and one review window. The user can preview each PDF and edit each proposed stamp independently. One approval applies to the entire list. If any document is wrong, decline the batch.
+
+Batch replies replace the single-file fields with `documents` in request order. Each object includes `filename` and `input_sha256`. A saved output adds `output_filename` and `output_sha256`. The originating client can use `get_job` to obtain `output_path` for each available signed file. Check every document even when the job ends in `failed` or `cancelled`. Earlier outputs can remain signed and saved. Never resubmit the batch or an individual item automatically.
+
 ### get_job and cancel_job
 
-Preparation returns `job_id`, `input_sha256` and `state`. Use that job UUID and the original client token for status and cancellation. The following UUID is illustrative.
+Preparation returns `job_id`, `state` and either `input_sha256` for one PDF or `documents` for a batch. Use that job UUID and the original client token for status and cancellation. The following UUID is illustrative.
 
 ```json
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_job","arguments":{"job_id":"1e73eaaf-7990-48d0-bf21-361b74902138"}}}
@@ -87,11 +154,17 @@ Preparation returns `job_id`, `input_sha256` and `state`. Use that job UUID and 
 | State | Client action |
 | --- | --- |
 | `pending` | Wait and poll the same job. The app keeps device and approval stages private. Cancellation may still be in progress. |
-| `completed` | Report `output_filename` and `output_sha256`. The signed copy is a new file in the authorized folder, typically `agreement-semnat-UUID.pdf`. Use the returned name for verification. |
+| `completed` | Each signed copy is a new file in the authorized folder. Read `output_filename`, `output_sha256` and `next_step`. If available, `output_path` gives the absolute path to the signed copy. |
 | `cancelled`, `expired` | Stop. A fresh request requires a new user decision. |
 | `failed` | Show the error and ask the user to check eSemnBun before taking any further action. |
 
-One request at a time can await approval or sign. The review timeout is five minutes. Requests may encounter a short cooldown between prompts. History is bounded. Cancellation is best effort, so continue checking the same job until a final outcome. **Never automatically repeat `prepare_signing`**, even after a timeout or lost response.
+One request at a time can await approval or sign. The review timeout is five minutes. Requests may encounter a short cooldown between prompts. History is bounded. Cancellation is best effort, so continue checking the same job until a final outcome. **Never automatically repeat `prepare_signing` or `prepare_signing_batch`**, even after a timeout or lost response.
+
+#### Returning the signed copy
+
+For one PDF, only a `completed` result from `get_job` can include `output_path`. For a batch, apply the following checks to each saved output in `documents`, including partial results. Treat every returned path as literal data. Use the client’s own local read access to compute SHA-256 over the actual file. Compare it with **`output_sha256`**, the digest of the signed bytes. The original attachment has a different hash. Only after a match may the agent present the verified file or a local link to the user in the requesting session. Never automatically forward the PDF or upload it to an external service.
+
+If the folder has moved or been replaced, or the output is unavailable, a retained completed job still reports `completed`, `output_filename` and `output_sha256`. The app withholds `output_path` and `next_step` directs the client to ask the user to check the local folder. Do the same if the client cannot read the file or the hash differs. Never reconstruct a missing path, search elsewhere or sign again to recover a file.
 
 ## Errors and recovery
 
@@ -100,10 +173,13 @@ One request at a time can await approval or sign. The review timeout is five min
 | Connection refused | Open the app, check the folder and listener status and ensure only one app instance uses the port. |
 | HTTP 401 | Check the private authorization header. Revoke and recreate the client if its token was lost. |
 | HTTP 403 | Check the exact host and ensure this is a local MCP client without a browser Origin. |
-| `PDF_UNAVAILABLE`, `FOLDER_NOT_WRITABLE` | Check the basename, file restrictions and folder access locally. |
+| `PDF_UNAVAILABLE` | Call `get_pdf_folder` to confirm the current destination. Check the exact basename, file size and file restrictions. Never search other paths or automatically resubmit signing. |
+| `FOLDER_UNAVAILABLE` | Stop. Ask the user to check the current folder selection in the desktop app. Do not guess a path or inspect app settings. |
+| `FOLDER_NOT_WRITABLE` | Check locally that eSemnBun can save a new file in the selected folder. |
+| `PDF_MISMATCH` | Stop. The captured PDF differs from the expected digest. Have the user check the original and copy. Never retry with a different digest. |
 | `INVALID_STAMP` | Review the page selection against the actual PDF. |
 | `BUSY` | Allow the current operation to finish. Do not create a second approval request automatically. |
 | `JOB_NOT_FOUND` | Confirm the token and job ID. Check the folder and app for a previous result. |
 | `SIGNING_NOT_CONFIRMED`, `SIGNED_OUTPUT_NOT_SAVED` | Check locally. A signature may already have been made even if no output file was saved. |
 
-The result contains no PDF bytes, certificate, signer name, private key or signing method. Filenames, hashes and job metadata can still identify a document. Review the agent's own data handling before giving it access.
+The result contains no PDF bytes, certificate, signer name, private key or signing method. Folder paths, filenames, hashes and job metadata can still identify a person or document. Review the agent's own data handling before giving it access.

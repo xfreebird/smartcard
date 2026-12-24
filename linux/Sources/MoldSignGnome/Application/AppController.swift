@@ -107,6 +107,8 @@ final class AppController {
     // UI hooks, installed by MainWindow (all called on the main thread).
     var askPIN: ((PinRequest, @escaping (PinEntry?) -> Void) -> Void)?
     var askStamp: ((SignItem, String, String?, @escaping (PDFStampDecision) -> Void) -> (() -> Void))?
+    /// One editor, one consent. A nil answer cancels, a nil element signs that PDF without a stamp.
+    var askAgentBatch: (([SignItem], String, String, [String], @escaping ([PDFStampPlacement?]?) -> Void) -> (() -> Void))?
     private var cancelStamp: (() -> Void)?
     var askConsent: ((ConsentRequest, @escaping (_ approved: Bool, _ trust: Bool) -> Void) -> Void)?
     var askAgentApproval: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
@@ -941,47 +943,99 @@ final class AppController {
                       client: String? = nil, suggestion: PDFStampPlacement? = nil,
                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
                       completion: @escaping (Result<Data, Error>) -> Void) {
-        guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy, let askStamp, let askAgentApproval, authorized() else {
-            completion(.failure(AgentSigningError.unavailable)); return
+        let document = MCPDocument(filename: name, hash: pdf.sha256().hexString, stamp: suggestion, bytes: pdf)
+        // The single-file MCP adapter receives bytes on completion. The worker has finished writing
+        // this value before handing completion back to the main loop.
+        var output: Data?
+        signAgentDocuments([document], urls: [stagingURL], client: client, authorized: authorized, willSign: willSign,
+                           mayStart: { true }, save: { _, bytes in output = bytes }) { error in
+            if let output { completion(.success(output)) }
+            else { completion(.failure(error ?? AgentSigningError.unavailable)) }
         }
-        if usesPhone {
-            signAgentPDFWithPhone(pdf, name: name, stagingURL: stagingURL, client: client,
-                                  suggestion: suggestion, authorized: authorized,
-                                  willSign: willSign, completion: completion)
-            return
+    }
+
+    func signAgentBatch(_ documents: [MCPDocument], folder: URL, client: String,
+                        authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
+                        mayStart: @escaping () -> Bool, save: @escaping (Int, Data) throws -> Void,
+                        done: @escaping (Error?) -> Void) {
+        guard (2...10).contains(documents.count) else { done(AgentSigningError.unavailable); return }
+        let urls = documents.map { folder.appendingPathComponent($0.filename) }
+        signAgentDocuments(documents, urls: urls, client: client, authorized: authorized, willSign: willSign,
+                           mayStart: mayStart, save: save, done: done)
+    }
+
+    /// Freeze both the source and the certificate while the user reviews the captured bytes.
+    /// The URLs are display names only. Neither preview nor signing reopens a client's file.
+    private func signAgentDocuments(_ documents: [MCPDocument], urls: [URL], client: String?,
+                                    authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
+                                    mayStart: @escaping () -> Bool, save: @escaping (Int, Data) throws -> Void,
+                                    done: @escaping (Error?) -> Void) {
+        let multiple = documents.count > 1
+        let hasUI = multiple ? askAgentBatch != nil : askStamp != nil && askAgentApproval != nil
+        guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy, hasUI, authorized() else {
+            done(AgentSigningError.unavailable); return
         }
-        guard let card = selectedCard, let cert = card.certificate else {
-            completion(.failure(AgentSigningError.noCard)); return
+        let viaPhone = usesPhone
+        // Nothing looks for the phone behind a closed window.
+        if viaPhone { presentWindow?() }
+        let card = viaPhone ? nil : selectedCard
+        guard let cert = viaPhone ? phone.certificate : card?.certificate else {
+            done(AgentSigningError.noCard); return
         }
-        isSigning = true; changed(); presentWindow?()
-        func finish(_ result: Result<Data, Error>) {
-            if case .success = result { self.identityCards.register(cert.sha1Hex) }
-            self.isSigning = false; self.readers.refreshSnapshot(); self.changed(); completion(result)
-        }
-        let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
-        let staged = agentPreview(url: stagingURL, pdf: pdf, suggestion: suggestion)
-        let requester = client.map { localized(.automation_mcp_from, $0) + " · " + name }
-        cancelStamp = askStamp(staged, cert.holder, requester) { [weak self] decision in
-            guard let self else { return }
-            self.cancelStamp = nil
-            guard case .proceed(let placement) = decision, authorized() else {
-                finish(.failure(AgentSigningError.cancelled)); return
+        isSigning = true
+        if viaPhone { lookForPhoneDuringReview() }
+        changed()
+        if !viaPhone { presentWindow?() }
+        func finish(_ count: Int, _ error: Error?) {
+            if count > 0 { self.identityCards.register(cert.sha1Hex) }
+            self.isSigning = false
+            if viaPhone {
+                self.currentStep = nil
+                self.phoneSession = nil
+                self.phoneCancel = nil
+                self.withdrawAgentPhoneRequest = nil
+                self.phone.report(nil)
+                self.applyPhoneWanted()
+            } else {
+                self.readers.refreshSnapshot()
             }
-            askAgentApproval(requester ?? L10n.text(.automation_approve_title),
-                localized(.automation_mcp_approval, name, cert.holder, hash, certificateHash),
-                L10n.text(.automation_approve)) { approved in
-                guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
-                self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder, purpose: name,
-                               confirmStored: nil, allowRemember: false) { entry in
-                    guard let entry, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
+            self.changed()
+            done(error)
+        }
+
+        let certificateHash = cert.der.sha256().hexString
+        let items = zip(documents, urls).map { document, url in
+            agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp)
+        }
+        let details = documents.map { document in
+            var text = localized(.automation_mcp_approval, document.filename, cert.holder, document.hash, certificateHash)
+            if viaPhone, let device = phone.phones.first?.name {
+                text += "\n\n" + localized(.automation_approve_phone, device)
+            }
+            return text
+        }
+        let purpose = multiple ? String(format: L10n.text(.automation_mcp_batch_approve), documents.count) : documents[0].filename
+        func reviewed(_ answer: [PDFStampPlacement?]?) {
+            self.cancelStamp = nil
+            guard let placements = answer, placements.count == documents.count, authorized() else {
+                finish(0, AgentSigningError.cancelled); return
+            }
+            if let card {
+                self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder, purpose: purpose,
+                               confirmStored: nil, allowRemember: false, isCurrent: authorized) { entry in
+                    guard let entry, authorized() else { finish(0, AgentSigningError.cancelled); return }
                     willSign()
                     let service = self.service
                     self.cardQueue.async {
-                        let result = Result { try service.signPDF(pdf, pin: entry.pin, reader: card.reader,
-                            expectedCertificateSHA1: cert.sha1Hex, appearance: placement,
-                            expectedCertificateSHA256: certificateHash) }
+                        let result = Self.signReviewedPDFs(documents, placements: placements, mayStart: mayStart, save: save) { pdf, placement in
+                            try service.signPDF(pdf, askingPIN: {
+                                guard mayStart() else { throw CancellationError() }
+                                return entry.pin
+                            }, reader: card.reader, expectedCertificateSHA1: cert.sha1Hex,
+                               appearance: placement, expectedCertificateSHA256: certificateHash)
+                        }
                         onMain {
-                            if case .failure(let error) = result {
+                            if let error = result.error {
                                 switch error {
                                 case CardError.wrongPIN, CardError.pinBlocked:
                                     self.vault.delete(certID: cert.sha1Hex)
@@ -989,110 +1043,96 @@ final class AppController {
                                 default: break
                                 }
                             }
-                            finish(result)
+                            finish(result.completed, result.error)
                         }
                     }
                 }
+            } else {
+                self.signAgentWithPhone(documents, placements: placements, cert: cert, willSign: willSign,
+                                        mayStart: mayStart, save: save, done: finish)
             }
+        }
+
+        if multiple, let askAgentBatch {
+            let requester = client.map { localized(.automation_mcp_from, $0) } ?? L10n.text(.automation_approve_title)
+            cancelStamp = askAgentBatch(items, cert.holder, requester, details, reviewed)
+        } else if let askStamp, let askAgentApproval {
+            let requester = client.map { localized(.automation_mcp_from, $0) + " · " + documents[0].filename }
+            cancelStamp = askStamp(items[0], cert.holder, requester) { decision in
+                self.cancelStamp = nil
+                guard case .proceed(let placement) = decision, authorized() else { reviewed(nil); return }
+                askAgentApproval(requester ?? L10n.text(.automation_approve_title), details[0], L10n.text(.automation_approve)) {
+                    reviewed($0 ? [placement] : nil)
+                }
+            }
+        } else {
+            finish(0, AgentSigningError.unavailable)
         }
     }
 
-    /// "Phone" is chosen (PS-13): the document is shown and approved here as with a reader; the phone then
-    /// asks its owner again and takes the PIN there, so no PIN is asked for, used or deleted on this computer.
-    /// `willSign` is reported once the phone's owner approved. Until then `cancelAgentPreview` withdraws the
-    /// request from the phone; after that its outcome is kept.
-    private func signAgentPDFWithPhone(_ pdf: Data, name: String, stagingURL: URL,
-                                       client: String?, suggestion: PDFStampPlacement?,
-                                       authorized: @escaping () -> Bool, willSign: @escaping () -> Void,
-                                       completion: @escaping (Result<Data, Error>) -> Void) {
-        guard let askStamp, let askAgentApproval else {
-            completion(.failure(AgentSigningError.unavailable)); return
-        }
-        // Nothing looks for the phone behind a closed window: open it, so that the phone is found while the
-        // document is reviewed, or by the next request when this one cannot go on.
-        presentWindow?()
-        // The card the phone announced, or the one it had when it was last here.
-        guard let cert = phone.certificate else {
-            completion(.failure(AgentSigningError.noCard)); return
-        }
-        isSigning = true
-        lookForPhoneDuringReview()
-        changed()
-        func finish(_ result: Result<Data, Error>) {
-            if case .success = result { self.identityCards.register(cert.sha1Hex) }
-            self.isSigning = false
-            self.currentStep = nil
-            self.phoneSession = nil
-            self.phoneCancel = nil
-            self.withdrawAgentPhoneRequest = nil
-            self.phone.report(nil)
-            self.applyPhoneWanted()   // the window may have been closed meanwhile
-            self.changed()
-            completion(result)
-        }
-        let hash = pdf.sha256().hexString, certificateHash = cert.der.sha256().hexString
-        var details = localized(.automation_mcp_approval, name, cert.holder, hash, certificateHash)
-        if let device = phone.phones.first?.name {
-            details += "\n\n" + localized(.automation_approve_phone, device)
-        }
-        let staged = agentPreview(url: stagingURL, pdf: pdf, suggestion: suggestion)
-        let requester = client.map { localized(.automation_mcp_from, $0) + " · " + name }
-        cancelStamp = askStamp(staged, cert.holder, requester) { [weak self] decision in
-            guard let self else { return }
-            self.cancelStamp = nil
-            guard case .proceed(let placement) = decision, authorized() else {
-                finish(.failure(AgentSigningError.cancelled)); return
+    /// On the signing worker, publish each output before the next signature. A revoked grant,
+    /// rejected PIN, failed write or other error ends the batch without retrying or skipping a file.
+    static func signReviewedPDFs(_ documents: [MCPDocument], placements: [PDFStampPlacement?],
+                                 mayStart: () -> Bool, save: (Int, Data) throws -> Void,
+                                 sign: (Data, PDFStampPlacement?) throws -> Data) -> (completed: Int, error: Error?) {
+        guard documents.count == placements.count else { return (0, AgentSigningError.unavailable) }
+        var completed = 0
+        do {
+            for index in documents.indices {
+                guard mayStart() else { throw CancellationError() }
+                let signed = try sign(documents[index].bytes, placements[index])
+                try save(index, signed)
+                completed += 1
             }
-            askAgentApproval(requester ?? L10n.text(.automation_approve_title), details, L10n.text(.automation_approve)) { approved in
-                guard approved, authorized() else { finish(.failure(AgentSigningError.cancelled)); return }
-                // The phone may have gone, or announced another card, while the document was reviewed.
-                guard let session = self.phone.liveSession else {
-                    finish(.failure(AgentSigningError.noCard)); return
-                }
-                guard self.phone.certificate?.der == cert.der else {
-                    finish(.failure(CardError.cardChanged)); return
-                }
-                let cancel = PhoneSigningCancel()
-                self.phoneCancel = cancel
-                self.phoneSession = session
-                self.withdrawAgentPhoneRequest = {
-                    cancel.set()
-                    session.cancelPending()
-                }
-                self.changed()
-                let service = self.service
-                let batch = PhoneSignerBatch(documents: [name])
-                // Runs on the main thread, once: the phone's owner approved, the job can no longer be withdrawn.
-                let approvedOnPhone: () -> Void = { [weak self] in
-                    guard let self, self.withdrawAgentPhoneRequest != nil else { return }
-                    self.withdrawAgentPhoneRequest = nil
-                    willSign()
-                }
-                self.phoneQueue.async {
-                    let result = Result<Data, Error> {
-                        try service.signPDF(pdf, certificateDER: cert.der, appearance: placement) { digestInfo in
-                            if cancel.isSet { throw CancellationError() }
-                            let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
-                                onMain {
-                                    self.phone.report(stage)
-                                    if stage == .waitingForCard || stage == .signing { approvedOnPhone() }
-                                }
-                            }
-                            onMain { approvedOnPhone() }
-                            return signature
+            return (completed, nil)
+        } catch {
+            return (completed, error)
+        }
+    }
+
+    /// One phone batch and one PIN on the phone. A client can withdraw only up to the phone's approval.
+    private func signAgentWithPhone(_ documents: [MCPDocument], placements: [PDFStampPlacement?],
+                                    cert: SigningService.CertificateSummary, willSign: @escaping () -> Void,
+                                    mayStart: @escaping () -> Bool, save: @escaping (Int, Data) throws -> Void,
+                                    done: @escaping (Int, Error?) -> Void) {
+        guard let session = phone.liveSession else { done(0, AgentSigningError.noCard); return }
+        guard phone.certificate?.der == cert.der else { done(0, CardError.cardChanged); return }
+        let cancel = PhoneSigningCancel()
+        phoneCancel = cancel
+        phoneSession = session
+        withdrawAgentPhoneRequest = {
+            cancel.set()
+            session.cancelPending()
+        }
+        changed()
+        let service = self.service
+        let batch = PhoneSignerBatch(documents: documents.map(\.filename))
+        let approvedOnPhone: () -> Void = { [weak self] in
+            guard let self, self.withdrawAgentPhoneRequest != nil else { return }
+            self.withdrawAgentPhoneRequest = nil
+            willSign()
+        }
+        phoneQueue.async { [phone] in
+            let result = Self.signReviewedPDFs(documents, placements: placements, mayStart: mayStart, save: save) { pdf, placement in
+                if cancel.isSet { throw CancellationError() }
+                return try service.signPDF(pdf, certificateDER: cert.der, appearance: placement) { digestInfo in
+                    if cancel.isSet || !mayStart() { throw CancellationError() }
+                    let signature = try session.signature(for: digestInfo, certificateDER: cert.der, batch: batch) { stage in
+                        onMain {
+                            phone.report(stage)
+                            if stage == .waitingForCard || stage == .signing { approvedOnPhone() }
                         }
                     }
-                    onMain {
-                        switch result {
-                        case .success: finish(result)
-                        case .failure(let error):
-                            switch PhoneSignerAgentFailure(error) {
-                            case .cancelled?: finish(.failure(AgentSigningError.cancelled))
-                            case .code(let code)?: finish(.failure(AgentSigningError.phone(code)))
-                            case nil: finish(result)
-                            }
-                        }
-                    }
+                    onMain { approvedOnPhone() }
+                    return signature
+                }
+            }
+            onMain {
+                guard let error = result.error else { done(result.completed, nil); return }
+                switch PhoneSignerAgentFailure(error) {
+                case .cancelled?: done(result.completed, AgentSigningError.cancelled)
+                case .code(let code)?: done(result.completed, AgentSigningError.phone(code))
+                case nil: done(result.completed, error)
                 }
             }
         }

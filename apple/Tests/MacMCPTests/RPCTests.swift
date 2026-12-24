@@ -51,6 +51,10 @@ final class RPCTests: XCTestCase {
             let result = try XCTUnwrap(response["result"] as? Object)
             XCTAssertEqual(result["protocolVersion"] as? String, version == "future" ? "2025-11-25" : version)
             XCTAssertEqual((result["serverInfo"] as? Object)?["name"] as? String, "eSemnBun")
+            let instructions = try XCTUnwrap(result["instructions"] as? String)
+            for term in ["get_pdf_folder", "verify_pdf", "input_sha256", "expected_sha256", "prepare_signing_batch", "get_job", "output_sha256", "output_path"] {
+                XCTAssertTrue(instructions.contains(term))
+            }
             let capabilities = try XCTUnwrap(result["capabilities"] as? Object)
             XCTAssertEqual(Array(capabilities.keys), ["tools"])
             if version != "future" {
@@ -75,7 +79,7 @@ final class RPCTests: XCTestCase {
         XCTAssertTrue(calls.isEmpty)
     }
 
-    func testOnlyFourToolsWithClosedSchemas() async throws {
+    func testOnlySixToolsWithClosedSchemas() async throws {
         let response = try await request("tools/list", ["_meta": Object()])
         let listing = String(decoding: try JSONSerialization.data(withJSONObject: response, options: .withoutEscapingSlashes),
                              as: UTF8.self).lowercased()
@@ -84,16 +88,33 @@ final class RPCTests: XCTestCase {
             XCTAssertFalse(listing.contains(term), "Tool discovery mentions \(term)")
         }
         let tools = try XCTUnwrap((response["result"] as? Object)?["tools"] as? [Object])
-        XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["verify_pdf", "prepare_signing", "get_job", "cancel_job"])
+        XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["get_pdf_folder", "verify_pdf", "prepare_signing",
+                                                                "prepare_signing_batch", "get_job", "cancel_job"])
         for tool in tools {
             let name = try XCTUnwrap(tool["name"] as? String)
             let argument = name.hasSuffix("_job") ? "job_id" : "filename"
             let schema = try XCTUnwrap(tool["inputSchema"] as? Object)
             XCTAssertEqual(schema["type"] as? String, "object")
             XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
-            XCTAssertEqual(schema["required"] as? [String], [argument])
             let properties = try XCTUnwrap(schema["properties"] as? [String: Object])
-            XCTAssertEqual(Set(properties.keys), name == "prepare_signing" ? [argument, "stamp"] : [argument])
+            switch name {
+            case "get_pdf_folder":
+                XCTAssertEqual(schema["required"] as? [String], [])
+                XCTAssertTrue(properties.isEmpty)
+                XCTAssertEqual((tool["annotations"] as? Object)?["readOnlyHint"] as? Bool, true)
+                continue
+            case "prepare_signing_batch":
+                XCTAssertEqual(schema["required"] as? [String], ["documents"])
+                XCTAssertEqual(Set(properties.keys), ["documents"])
+                let array = try XCTUnwrap(properties["documents"])
+                XCTAssertEqual(array["minItems"] as? Int, 2)
+                XCTAssertEqual(array["maxItems"] as? Int, 10)
+                XCTAssertEqual(array["items"] as? NSDictionary, tools[2]["inputSchema"] as? NSDictionary)
+                continue
+            default: break
+            }
+            XCTAssertEqual(schema["required"] as? [String], [argument])
+            XCTAssertEqual(Set(properties.keys), name == "prepare_signing" ? [argument, "stamp", "expected_sha256"] : [argument])
             XCTAssertEqual(properties[argument]?["type"] as? String, "string")
             if name == "prepare_signing" {
                 let stamp = try XCTUnwrap(properties["stamp"])
@@ -151,7 +172,7 @@ final class RPCTests: XCTestCase {
                         "card", "signer", "nfc", "bluetooth", "saved_pin"] {
                 let extra = try await tool(name, [argument: value, key: "PRIVATE-\(key)-FIXTURE"], fails: true)
                 XCTAssertEqual(extra, ["error": name == "prepare_signing"
-                    ? "Provide the filename string and optionally a stamp object."
+                    ? "Provide the filename string and optionally a stamp object and expected_sha256."
                     : "Provide only the required \(argument) string."])
             }
         }
@@ -179,6 +200,32 @@ final class RPCTests: XCTestCase {
             XCTAssertEqual(fields, ["error": "Check stamp pages, positions and widths."])
         }
         XCTAssertEqual(calls.count, 2)
+    }
+
+    func testFolderDiscoveryAndBatchValidateBeforeDispatch() async throws {
+        _ = try await request("tools/call", ["name": "get_pdf_folder"])
+        _ = try await tool("get_pdf_folder", [:])
+        _ = try await tool("get_pdf_folder", ["path": "/private"], fails: true)
+        let hash = String(repeating: "A0", count: 32)
+        let a = ["filename": "a.pdf", "expected_sha256": hash]
+        let b: Object = ["filename": "b.pdf", "stamp": ["pages": "last"]]
+        _ = try await tool("prepare_signing_batch", ["documents": [a as Object, b]])
+        let suggestion = try XCTUnwrap(MacMCPStamp(["pages": "last"]))
+        XCTAssertEqual(calls, [.getPDFFolder, .getPDFFolder, .prepareSigningBatch([
+            .init(filename: "a.pdf", expectedSHA256: hash.lowercased()), .init(filename: "b.pdf", stamp: suggestion)])])
+        let badLists: [Any] = [[], [a], [a, a], [a, ["filename": "a.pdf"]], [a, ["filename": "A.PDF"]], [a, ["filename": "../b.pdf"]],
+                               [a, ["filename": "b.pdf", "output_path": "/private"]], [a, false],
+                               (0...10).map { ["filename": "item-\($0).pdf"] }]
+        for list in badLists {
+            _ = try await tool("prepare_signing_batch", ["documents": list], fails: true)
+        }
+        _ = try await tool("prepare_signing_batch", ["documents": [a as Object, b], "approve": true], fails: true)
+        for invalid in [true, NSNull(), "abc", hash + "1", String(repeating: "z", count: 64)] as [Any] {
+            let bad: Object = ["filename": "x.pdf", "expected_sha256": invalid]
+            _ = try await tool("prepare_signing", bad, fails: true)
+            _ = try await tool("prepare_signing_batch", ["documents": [a as Object, bad]], fails: true)
+        }
+        XCTAssertEqual(calls.count, 3)
     }
 
     func testMalformedEnvelopeAndBatch() async throws {

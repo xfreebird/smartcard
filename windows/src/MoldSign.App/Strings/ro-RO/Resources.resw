@@ -677,9 +677,15 @@ eSemnBun</value></data>
   <data name="automation_mcp_off" xml:space="preserve"><value>Oprit</value></data>
   <data name="automation_mcp_unavailable" xml:space="preserve"><value>Indisponibil</value></data>
   <data name="automation_mcp_retry" xml:space="preserve"><value>Serverul nu a pornit. Dezactivează și reactivează MCP pentru a încerca din nou.</value></data>
-  <data name="automation_mcp_scope" xml:space="preserve"><value>Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate.</value></data>
   <data name="automation_mcp_folder" xml:space="preserve"><value>Alege un dosar pentru PDF-uri</value></data>
-  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse.</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Clienții autorizați văd calea dosarului pentru a copia aici PDF-uri atașate. Pot verifica PDF-uri, cere semnături și primi calea fiecărei copii semnate din dosar. Subdosarele sunt excluse.</value></data>
+  <data name="automation_mcp_batch_title" xml:space="preserve"><value>Examinează {0} PDF-uri</value></data>
+  <data name="automation_mcp_batch_review" xml:space="preserve"><value>Verifică fiecare PDF și eventualele ștampile înainte de a aproba întreaga cerere.</value></data>
+  <data name="automation_mcp_batch_approve" xml:space="preserve"><value>Semnează toate ({0})</value></data>
+  <data name="automation_mcp_batch_document" xml:space="preserve"><value>Documentul {0} din {1}</value></data>
+  <data name="automation_mcp_batch_next" xml:space="preserve"><value>PDF-ul următor</value></data>
+  <data name="automation_mcp_batch_previous" xml:space="preserve"><value>PDF-ul anterior</value></data>
   <data name="automation_mcp_forget" xml:space="preserve"><value>Uită dosarul…</value></data>
   <data name="automation_mcp_folder_error" xml:space="preserve"><value>Nu se poate folosi acest dosar. Alege un dosar în care poți citi și scrie fișiere.</value></data>
   <data name="automation_mcp_forget_question" xml:space="preserve"><value>Uiți dosarul pentru PDF-uri?</value></data>

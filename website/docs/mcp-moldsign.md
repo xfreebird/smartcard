@@ -6,7 +6,7 @@ sidebar_label: "MoldSign MCP"
 
 # Review and sign PDFs from an AI agent
 
-With **eSemnBun running on your computer**, a local agent can check a PDF or bring it to you for signing. You choose which folder it can use. Every signature needs your approval in the desktop app. eSemnBun is an independent MoldSign alternative with no official affiliation to STISC.
+With **eSemnBun running on your computer**, a local agent can check a PDF or bring it to you for signing. You choose which folder it can use. Every signing request needs your approval in the desktop app. eSemnBun is an independent MoldSign alternative with no official affiliation to STISC.
 
 [Connect your agent](./integrations/mcp-agents.md) · [Download the desktop app](/downloads/)
 
@@ -14,14 +14,20 @@ With **eSemnBun running on your computer**, a local agent can check a PDF or bri
 
 | Tool | What happens |
 | --- | --- |
+| `get_pdf_folder` | Returns the absolute path of your selected PDF folder to authorized clients. It cannot list files or grant file access. |
 | `verify_pdf` | Checks the named PDF offline. Returns the signature count, file hash and verdict without a card or a prompt. |
 | `prepare_signing` | Opens one PDF for review. The agent can suggest pages and a visible stamp position. You can edit the stamp, approve or decline. |
-| `get_job` | Reports progress and the final outcome of that client's request. |
+| `prepare_signing_batch` | Opens one review for 2–10 PDFs totaling up to 32 MiB. Preview each file and edit its stamp. Your approval covers the whole list. |
+| `get_job` | Shows the status of that client’s request. When signing completes, it returns the signed filename, hash and, when available, the absolute path. |
 | `cancel_job` | Requests cancellation. A signature already made cannot be undone. |
 
 Use a dedicated folder and put only PDFs you intend to share with authorized clients there. The agent must know the filename. It cannot browse folders or retrieve the PDF through MCP. A completed signature creates a new file beside the original. Check the returned filename before opening or verifying it.
 
-**Keep your PIN and card details out of chat.** You choose a card reader or a paired phone in eSemnBun. The agent cannot choose or see that method. Its service provider may receive document names, hashes and results through the client.
+An agent with its own local file permissions can copy one attachment you choose into this folder under a new name. It can use `expected_sha256` in `prepare_signing` to check that the app received exactly that attachment. If the content differs, signing stops. After approval, have the agent check the signed file against `output_sha256` before returning it in this session. Sharing it elsewhere needs your permission.
+
+A `failed` or `cancelled` batch can still contain signed files. Check each item in `documents` before taking further action. Never resubmit automatically.
+
+**Keep your PIN and card details out of chat.** You choose a card reader or a paired phone in eSemnBun. The agent cannot choose or see that method. Its service provider may receive local paths, document names, hashes and results through the client.
 
 ## Which interface should I use?
 

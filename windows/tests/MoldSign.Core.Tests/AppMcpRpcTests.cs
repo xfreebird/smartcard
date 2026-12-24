@@ -15,7 +15,7 @@ public sealed class AppMcpRpcTests
         var reply = await AppMcpRpc.RespondAsync(Encoding.UTF8.GetBytes(body), version, call =>
         {
             _calls.Add(call);
-            return Task.FromResult<IReadOnlyDictionary<string, string>>(_reply);
+            return Task.FromResult(JsonSerializer.SerializeToNode(_reply)!.AsObject());
         });
         return (reply.Status, reply.Body is { } bytes ? JsonNode.Parse(bytes)!.AsObject() : null);
     }
@@ -52,7 +52,14 @@ public sealed class AppMcpRpcTests
     {
         var response = await Request("initialize",
             $$$"""{"protocolVersion":"{{{asked}}}","capabilities":{"roots":{"listChanged":true}},"clientInfo":{"name":"test","version":"1.0"}}""");
-        Assert.True(JsonNode.DeepEquals(response["result"], JsonNode.Parse(
+        var result = response["result"]!.AsObject();
+        var instructions = (string)result["instructions"]!;
+        Assert.Contains("get_pdf_folder", instructions);
+        foreach (var term in new[] { "exclusive creation", "verify_pdf", "input_sha256", "expected_sha256", "prepare_signing_batch",
+                                     "get_job", "output_path", "output_sha256", "Never retry" })
+            Assert.Contains(term, instructions);
+        result.Remove("instructions");
+        Assert.True(JsonNode.DeepEquals(result, JsonNode.Parse(
             $$$"""{"protocolVersion":"{{{given}}}","capabilities":{"tools":{}},"serverInfo":{"name":"eSemnBun","version":"1"}}""")));
         if (asked == given) Assert.Empty((await Request("ping", version: asked))["result"]!.AsObject());
         else Assert.Equal((400, null), await Post("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", asked));
@@ -68,7 +75,7 @@ public sealed class AppMcpRpcTests
     }
 
     [Fact]
-    public async Task Four_tools_with_closed_schemas_that_mention_no_device()
+    public async Task Six_tools_with_closed_schemas_that_mention_no_device()
     {
         var response = await Request("tools/list", """{"_meta":{}}""");
         var listing = response.ToJsonString().ToLowerInvariant();
@@ -76,19 +83,34 @@ public sealed class AppMcpRpcTests
                                      "pc/sc", "certificate", "credential", "biometric", "windows hello" })
             Assert.DoesNotContain(term, listing, StringComparison.Ordinal);
         var tools = response["result"]!["tools"]!.AsArray();
-        Assert.Equal(["verify_pdf", "prepare_signing", "get_job", "cancel_job"], tools.Select(tool => (string?)tool!["name"]));
+        Assert.Equal(["get_pdf_folder", "verify_pdf", "prepare_signing", "prepare_signing_batch", "get_job", "cancel_job"], tools.Select(tool => (string?)tool!["name"]));
         foreach (var tool in tools)
         {
             var name = (string)tool!["name"]!;
-            var argument = name.EndsWith("_job", StringComparison.Ordinal) ? "job_id" : "filename";
             var schema = tool["inputSchema"]!;
             Assert.False((bool)schema["additionalProperties"]!);
-            Assert.Equal([argument], schema["required"]!.AsArray().Select(value => (string?)value));
-            Assert.Equal(name == "prepare_signing" ? ["filename", "stamp"] : [argument], schema["properties"]!.AsObject().Select(member => member.Key));
-            Assert.Equal(name is "verify_pdf" or "get_job", (bool)tool["annotations"]!["readOnlyHint"]!);
-            Assert.Equal(name == "prepare_signing", (bool)tool["annotations"]!["openWorldHint"]!);
+            string[] required = name switch
+            {
+                "get_pdf_folder" => [],
+                "verify_pdf" or "prepare_signing" => ["filename"],
+                "prepare_signing_batch" => ["documents"],
+                _ => ["job_id"],
+            };
+            Assert.Equal(required, schema["required"]!.AsArray().Select(value => (string?)value));
+            Assert.Equal(name == "prepare_signing" ? ["filename", "stamp", "expected_sha256"] : required,
+                         schema["properties"]!.AsObject().Select(member => member.Key));
+            Assert.Equal(name is "get_pdf_folder" or "verify_pdf" or "get_job", (bool)tool["annotations"]!["readOnlyHint"]!);
+            Assert.Equal(name is "prepare_signing" or "prepare_signing_batch", (bool)tool["annotations"]!["openWorldHint"]!);
         }
-        var stamp = tools[1]!["inputSchema"]!["properties"]!["stamp"]!;
+        Assert.Contains("expected_sha256", (string)tools[0]!["description"]!);
+        Assert.Contains("output_sha256", (string)tools[4]!["description"]!);
+        var batch = tools[3]!["inputSchema"]!["properties"]!["documents"]!;
+        Assert.Equal(2, (int)batch["minItems"]!);
+        Assert.Equal(10, (int)batch["maxItems"]!);
+        Assert.True(JsonNode.DeepEquals(tools[2]!["inputSchema"], batch["items"]));
+        var properties = tools[2]!["inputSchema"]!["properties"]!;
+        Assert.Equal("^[0-9A-Fa-f]{64}$", (string?)properties["expected_sha256"]!["pattern"]);
+        var stamp = properties["stamp"]!;
         Assert.True(JsonNode.DeepEquals(stamp["properties"], JsonNode.Parse("""
             {"pages":{"type":"string","default":"last","maxLength":1024,"description":"last, all, or up to 64 one-based entries such as 1,3-5. Select up to 512 pages without repeats."},
              "x":{"type":"number","minimum":0,"maximum":0.9,"default":0.06},"y":{"type":"number","minimum":0,"exclusiveMaximum":1,"default":0.72},
@@ -97,6 +119,53 @@ public sealed class AppMcpRpcTests
               "items":{"type":"object","required":["page","x","y","width"],"additionalProperties":false,"properties":{"page":{"type":"integer","minimum":1},
                "x":{"type":"number","minimum":0,"maximum":0.9},"y":{"type":"number","minimum":0,"exclusiveMaximum":1},"width":{"type":"number","minimum":0.1,"maximum":1}}}}}
             """)));
+    }
+
+    [Fact]
+    public async Task Folder_lookup_takes_only_empty_or_omitted_arguments()
+    {
+        await Tool("get_pdf_folder", "{}");
+        var reply = await Request("tools/call", """{"name":"get_pdf_folder"}""");
+        Assert.False((bool)reply["result"]!["isError"]!);
+        await Tool("get_pdf_folder", """{"path":"private"}""", fails: true);
+        foreach (var parameters in new[]
+        {
+            """{"name":"get_pdf_folder","arguments":null}""", """{"name":"get_pdf_folder","arguments":[]}""",
+            """{"name":"get_pdf_folder","extra":true}""", """{"name":"prepare_signing"}""",
+        }) Assert.Equal(-32602, (int)(await Request("tools/call", parameters))["error"]!["code"]!);
+        Assert.Equal([new AppMcpCall.GetPdfFolder(), new AppMcpCall.GetPdfFolder()], _calls);
+    }
+
+    [Fact]
+    public async Task Only_signing_accepts_an_optional_exact_ASCII_sha256()
+    {
+        var valid = new string('A', 64);
+        foreach (var invalid in new object?[] { null, 12, false, "", valid[1..], valid + "0", valid[1..] + "Ｇ", valid[1..] + "g", valid + "\n" })
+        {
+            var args = JsonSerializer.Serialize(new { filename = "a.pdf", expected_sha256 = invalid });
+            await Tool("prepare_signing", args, fails: true);
+        }
+        var arguments = $$"""{"filename":"a.pdf","expected_sha256":"{{valid}}"}""";
+        await Tool("verify_pdf", arguments, fails: true);
+        await Tool("get_pdf_folder", $$"""{"expected_sha256":"{{valid}}"}""", fails: true);
+        await Tool("prepare_signing", arguments);
+        Assert.Equal(new AppMcpCall.PrepareSigning("a.pdf", ExpectedSha256: valid.ToLowerInvariant()), Assert.Single(_calls));
+    }
+
+    [Fact]
+    public async Task A_batch_has_two_to_ten_unique_documents_and_no_extra_fields()
+    {
+        const string batch = "prepare_signing_batch";
+        static string Files(int count) => JsonSerializer.Serialize(new { documents = Enumerable.Range(1, count).Select(i => new { filename = $"{i}.pdf" }) });
+        foreach (var bad in new[] { Files(0), Files(1), Files(11), """{"documents":[{"filename":"A.pdf"},{"filename":"a.pdf"}]}""",
+                     """{"documents":[{},{}],"unknown":true}""", """{"documents":[null,1]}""" })
+            Assert.Equal("INVALID_ARGUMENTS", (await Tool(batch, bad, fails: true))["error"]);
+        await Tool(batch, """{"documents":[{"filename":"1.pdf"},{"filename":"2.pdf","extra":"PRIVATE"}]}""", fails: true);
+        await Tool(batch, """{"documents":[{"filename":"1.pdf"},{"filename":"../2.pdf"}]}""", fails: true);
+        await Tool(batch, Files(10));
+        var parsed = Assert.IsType<AppMcpCall.PrepareSigningBatch>(Assert.Single(_calls));
+        Assert.Equal(10, parsed.Documents.Count);
+        Assert.Equal("10.pdf", parsed.Documents[^1].FileName);
     }
 
     [Fact]
@@ -134,7 +203,7 @@ public sealed class AppMcpRpcTests
             var argument = name.EndsWith("_job", StringComparison.Ordinal) ? "job_id" : "filename";
             var value = argument == "job_id" ? Guid.NewGuid().ToString() : "a.pdf";
             foreach (var key in new[] { "method", "source", "phone", "reader", "pin", "certificate", "card", "output" })
-                Assert.Equal(name == "prepare_signing" ? "Provide the filename string and optionally a stamp object." : $"Provide only the required {argument} string.",
+                Assert.Equal(name == "prepare_signing" ? "Provide filename and optionally stamp and expected_sha256." : $"Provide only the required {argument} string.",
                     (await Tool(name, $$"""{"{{argument}}":"{{value}}","{{key}}":"PRIVATE"}""", fails: true))["error"]);
         }
         Assert.Empty(_calls);

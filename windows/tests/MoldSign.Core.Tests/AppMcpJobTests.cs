@@ -30,7 +30,7 @@ public sealed class AppMcpJobTests : IDisposable
     private string At(string name) => Path.Combine(_folder, name);
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private void Open(TimeSpan? timeout = null, byte[]? pdf = null)
+    private void Open(TimeSpan? timeout = null, byte[]? pdf = null, AppMcpSignBatch? signBatch = null)
     {
         File.WriteAllBytes(At("review.pdf"), pdf ?? Original);
         _jobs = new AppMcpJobs(new AppMcpFolder(AppMcpFolder.Select(_folder)), [_owner.Client, _other.Client], (job, bytes, withdrawn) =>
@@ -41,7 +41,7 @@ public sealed class AppMcpJobTests : IDisposable
             withdrawn.Register(() => _withdrawn.TrySetResult());
             _presented.TrySetResult();
             return _answer.Task;
-        }, timeout);
+        }, timeout, signBatch);
     }
 
     public void Dispose()
@@ -95,6 +95,266 @@ public sealed class AppMcpJobTests : IDisposable
     }
 
     [Fact]
+    public async Task Only_currently_authorized_clients_can_locate_the_folder()
+    {
+        Open();
+        const string tool = "get_pdf_folder";
+        Assert.Equal(new AppMcpReply(401), await Post(tool, "{}", AppMcpClient.Issue("Editor").Token));
+        var fields = await Call(tool, "{}");
+        Same(fields, ("folder_path", _folder), ("max_pdf_bytes", "33554432"), ("next_step", fields["next_step"]));
+        Assert.Contains("expected_sha256", fields["next_step"]);
+        Assert.Contains("verify_pdf", fields["next_step"]);
+        _jobs!.UpdateClients([_other.Client]);
+        Assert.Equal(new AppMcpReply(401), await Post(tool, "{}"));
+        Assert.Equal(fields, await Call(tool, "{}", _other.Token));
+        Assert.Equal(0, _reviews);
+    }
+
+    [Fact]
+    public async Task Moving_replacing_or_linking_a_folder_cannot_disclose_a_path()
+    {
+        Open();
+        var moved = _folder + "-moved";
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.ThrowsAny<IOException>(() => Directory.Move(_folder, moved));
+            return;
+        }
+
+        async Task Refused()
+        {
+            var fields = await Call("get_pdf_folder", "{}");
+            Assert.Contains("reselect", fields["next_step"]);
+            Same(fields, ("error", "FOLDER_UNAVAILABLE"), ("next_step", fields["next_step"]));
+            Assert.DoesNotContain(_folder, fields["next_step"]);
+        }
+
+        Directory.Move(_folder, moved);
+        try
+        {
+            await Refused();
+            Directory.CreateDirectory(_folder);
+            await Refused();
+            Directory.Delete(_folder);
+            Directory.CreateSymbolicLink(_folder, moved);
+            await Refused();
+        }
+        finally
+        {
+            if (Directory.Exists(_folder)) Directory.Delete(_folder);
+            Directory.Move(moved, _folder);
+        }
+    }
+
+    [Fact]
+    public async Task Existing_filename_with_different_bytes_cannot_trigger_review()
+    {
+        Open();
+        var attachment = TestPdf.Pages(1);
+        var hash = Hash(attachment).ToLowerInvariant();
+        var mismatch = await Call("prepare_signing", $$"""{"filename":"review.pdf","expected_sha256":"{{hash}}"}""");
+        Assert.Contains("Stop", mismatch["next_step"]);
+        Same(mismatch, ("error", "PDF_MISMATCH"), ("next_step", mismatch["next_step"]));
+        Assert.Null(_job);
+        Assert.Equal(0, _reviews);
+        Assert.Equal(Original, File.ReadAllBytes(At("review.pdf")));
+
+        var copy = $"attachment-{Guid.NewGuid():N}.pdf";
+        File.WriteAllBytes(At(copy), attachment);
+        var ready = await Call("prepare_signing", $$$"""{"filename":"{{{copy}}}","expected_sha256":"{{{hash}}}","stamp":{"pages":"last"}}""");
+        Same(ready, State(ready["job_id"], "pending", attachment));
+        await _presented.Task.WaitAsync(Patience);
+        Assert.Equal(Hash(attachment), _job!.Stamp!.DocumentSHA256);
+        Assert.Equal(attachment, _bytes);
+        Assert.Equal(1, _reviews);
+    }
+
+    private async Task<JsonObject> BatchCall(string arguments, string? id = null)
+    {
+        var response = id is null ? await Post("prepare_signing_batch", arguments) : await Post("get_job", Job(id));
+        Assert.Equal(200, response.Status);
+        var result = JsonNode.Parse(response.Body!)!["result"]!;
+        var fields = JsonNode.Parse((string)result["content"]![0]!["text"]!)!.AsObject();
+        Assert.Equal(fields.ContainsKey("error"), (bool)result["isError"]!);
+        return fields;
+    }
+
+    [Fact]
+    public async Task Batch_cancellation_withdraws_the_whole_review()
+    {
+        Open(pdf: TestPdf.Pages(1), signBatch: async (job, _, withdrawn) =>
+        {
+            _job = job;
+            _presented.SetResult();
+            await Task.Delay(Patience, withdrawn);
+        });
+        File.WriteAllBytes(At("another.pdf"), TestPdf.Pages(2));
+        var pending = await BatchCall("""{"documents":[{"filename":"review.pdf"},{"filename":"another.pdf"}]}""");
+        var id = (string)pending["job_id"]!;
+        await _presented.Task.WaitAsync(Patience);
+        Same(await Call("cancel_job", Job(id), _other.Token), ("error", "JOB_NOT_FOUND"));
+        Assert.True(_job!.Authorized);
+        Assert.Equal(200, (await Post("cancel_job", Job(id))).Status);
+        Assert.False(_job.Authorized);
+        using var limit = new CancellationTokenSource(Patience);
+        JsonObject result;
+        do
+        {
+            await Task.Delay(10, limit.Token);
+            result = await BatchCall("", id);
+        } while ((string?)result["state"] == "pending");
+        Assert.Equal("cancelled", (string?)result["state"]);
+        Assert.All(result["documents"]!.AsArray(), item => Assert.Null(item!["output_filename"]));
+        Assert.Equal(2, Directory.GetFiles(_folder).Length);
+    }
+
+    [Fact]
+    public async Task Revocation_keeps_the_in_flight_signature_but_stops_the_next_one()
+    {
+        var inFlight = new TaskCompletionSource<AppMcpJob>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sign = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var signatures = 0;
+        Open(pdf: TestPdf.Pages(1), signBatch: async (job, pdfs, _) =>
+        {
+            if (!job.TryStartSigning(pdfs)) throw new InvalidOperationException();
+            Interlocked.Increment(ref signatures);
+            inFlight.SetResult(job);
+            await sign.Task.WaitAsync(Patience);
+            try
+            {
+                job.SaveSignedPdf(0, pdfs[0]);
+                Interlocked.Increment(ref signatures);
+                job.SaveSignedPdf(1, pdfs[1]);
+            }
+            finally { stopped.SetResult(); }
+        });
+        File.WriteAllBytes(At("second.pdf"), TestPdf.Pages(2));
+        var pending = await BatchCall("""{"documents":[{"filename":"review.pdf"},{"filename":"second.pdf"}]}""");
+        var job = await inFlight.Task.WaitAsync(Patience);
+        _jobs!.UpdateClients([_other.Client]);
+        sign.SetResult();
+        await stopped.Task.WaitAsync(Patience);
+        Assert.ThrowsAny<OperationCanceledException>(job.ThrowIfRevoked);
+        Assert.Equal(1, signatures);
+        var output = Assert.Single(Directory.GetFiles(_folder, "*-semnat-*.pdf"));
+        Assert.Equal(File.ReadAllBytes(At("review.pdf")), File.ReadAllBytes(output));
+        var request = Job((string)pending["job_id"]!);
+        Assert.Equal(new AppMcpReply(401), await Post("get_job", request));
+        Same(await Call("get_job", request, _other.Token), ("error", "JOB_NOT_FOUND"));
+    }
+
+    [Fact]
+    public async Task Nothing_is_submitted_until_every_batch_input_passes()
+    {
+        Open(pdf: TestPdf.Pages(1), signBatch: (_, _, _) =>
+        {
+            Interlocked.Increment(ref _reviews);
+            return Task.CompletedTask;
+        });
+        static string Batch(string second) => $$"""{"documents":[{{File1}},{{second}}]}""";
+        var file = At("second.pdf");
+        const string second = """{"filename":"second.pdf"}""";
+        Assert.Equal("PDF_UNAVAILABLE", (await Call("prepare_signing_batch", Batch(second)))["error"]);
+        File.WriteAllBytes(file, Original); // PDF header but no readable pages
+        Assert.Equal("PDF_UNAVAILABLE", (await Call("prepare_signing_batch", Batch(second)))["error"]);
+        Assert.Equal("INVALID_STAMP", (await Call("prepare_signing_batch", Batch("""{"filename":"second.pdf","stamp":{}}""")))["error"]);
+        File.WriteAllBytes(file, TestPdf.Pages(1));
+        var mismatch = $$"""{"filename":"second.pdf","expected_sha256":"{{Hash(Original)}}"}""";
+        Assert.Equal("PDF_MISMATCH", (await Call("prepare_signing_batch", Batch(mismatch)))["error"]);
+        Assert.Equal("INVALID_STAMP", (await Call("prepare_signing_batch", Batch("""{"filename":"second.pdf","stamp":{"pages":"2"}}""")))["error"]);
+        using (var stream = File.OpenWrite(file)) stream.SetLength(AppMcpFolder.InputLimit);
+        Assert.Equal("PDF_UNAVAILABLE", (await Call("prepare_signing_batch", Batch(second)))["error"]);
+        Assert.Equal(0, _reviews);
+    }
+
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("failed")]
+    [InlineData("cancelled")]
+    [InlineData("save failed")]
+    public async Task One_approval_covers_the_ordered_snapshots_and_preserves_partial_outputs(string scenario)
+    {
+        var first = TestPdf.Pages(2);
+        var second = TestPdf.Pages(1);
+        var authorize = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstSaved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reviewed = new TaskCompletionSource<(AppMcpJob, IReadOnlyList<byte[]>)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Open(pdf: first, signBatch: async (job, pdfs, withdrawn) =>
+        {
+            Interlocked.Increment(ref _reviews);
+            reviewed.SetResult((job, pdfs));
+            await authorize.Task.WaitAsync(Patience, withdrawn);
+            if (!job.TryStartSigning(pdfs)) throw new OperationCanceledException(withdrawn);
+            job.SaveSignedPdf(0, pdfs[0]);
+            firstSaved.SetResult();
+            await resume.Task.WaitAsync(Patience, withdrawn);
+            if (scenario == "failed") throw new IOException("PRIVATE");
+            if (scenario == "cancelled") throw new OperationCanceledException(withdrawn);
+            job.SaveSignedPdf(1, scenario == "save failed" ? [] : pdfs[1]);
+        });
+        File.WriteAllBytes(At("second.pdf"), second);
+        var pending = await BatchCall($$$"""
+            {"documents":[{"filename":"review.pdf","expected_sha256":"{{{Hash(first)}}}","stamp":{"pages":"last"}},
+                          {"filename":"second.pdf","expected_sha256":"{{{Hash(second)}}}"}]}
+            """);
+        var id = (string)pending["job_id"]!;
+        Assert.Equal("pending", (string?)pending["state"]);
+        Assert.False(pending.ContainsKey("input_sha256"));
+        Assert.Equal(2, pending["documents"]!.AsArray().Count);
+        var (job, snapshots) = await reviewed.Task.WaitAsync(Patience);
+        Assert.Equal(1, _reviews);
+        Assert.Equal(["review.pdf", "second.pdf"], job.Documents.Select(doc => doc.FileName));
+        Assert.Equal([1], job.Documents[0].Stamp!.StampedPages(2));
+        Assert.Null(job.Documents[1].Stamp);
+        Assert.False(job.TryStartSigning(first));
+        Assert.False(job.TryStartSigning([second, first]));
+        Assert.False(job.TryStartSigning([first]));
+        Same(await Call("get_job", Job(id), _other.Token), ("error", "JOB_NOT_FOUND"));
+        File.WriteAllBytes(At("second.pdf"), Original);
+        Assert.Equal(second, snapshots[1]);
+        authorize.SetResult();
+        await firstSaved.Task.WaitAsync(Patience);
+        try
+        {
+            Assert.True(JsonNode.DeepEquals(pending, await BatchCall("", id)));
+            var cancel = await Post("cancel_job", Job(id));
+            var content = JsonNode.Parse(cancel.Body!)!["result"]!["content"]![0]!["text"]!;
+            Assert.True(JsonNode.DeepEquals(pending, JsonNode.Parse(content.GetValue<string>())));
+        }
+        finally { resume.SetResult(); }
+
+        using var limit = new CancellationTokenSource(Patience);
+        JsonObject result;
+        do
+        {
+            await Task.Delay(10, limit.Token);
+            result = await BatchCall("", id);
+        } while ((string?)result["state"] == "pending");
+        Assert.Equal(scenario == "save failed" ? "failed" : scenario, (string?)result["state"]);
+        if (scenario == "save failed") Assert.Equal("SIGNED_OUTPUT_NOT_SAVED", (string?)result["error"]);
+        Assert.Contains("output_sha256", (string)result["next_step"]!);
+        Assert.DoesNotContain("PRIVATE", result.ToJsonString());
+        var documents = result["documents"]!.AsArray();
+        Assert.Equal(2, documents.Count);
+        for (var i = 0; i < documents.Count; i++)
+        {
+            var document = documents[i]!;
+            Assert.Equal(job.Documents[i].FileName, (string?)document["filename"]);
+            Assert.Equal(Hash(snapshots[i]), (string?)document["input_sha256"]);
+            if (i == 1 && scenario != "completed") Assert.Null(document["output_path"]);
+            else
+            {
+                var path = At((string)document["output_filename"]!);
+                Assert.Equal(path, (string?)document["output_path"]);
+                Assert.Equal(Hash(File.ReadAllBytes(path)), (string?)document["output_sha256"]);
+                Assert.Equal(snapshots[i], File.ReadAllBytes(path));
+            }
+        }
+    }
+
+    [Fact]
     public async Task An_approved_document_is_saved_from_the_captured_bytes()
     {
         Open();
@@ -111,10 +371,26 @@ public sealed class AppMcpJobTests : IDisposable
         _answer.SetResult(signed);
         var output = $"review-semnat-{id}.pdf";
         (string, string)[] expected = [.. State(id, "completed"), ("output_filename", output), ("output_sha256", Hash(signed))];
-        Same(await Final(id), expected);
+        var result = await Final(id);
+        Assert.Equal(At(output), result["output_path"]);
+        Assert.Contains("output_sha256", result["next_step"]);
+        Same(result, [.. expected, ("output_path", At(output)), ("next_step", result["next_step"])]);
         Assert.Equal(signed, File.ReadAllBytes(At(output)));
         Assert.Equal(replacement, File.ReadAllBytes(At("review.pdf")));
         Same(await Call("cancel_job", Job(id)), expected);
+        File.Move(At(output), At("elsewhere.pdf"));
+        File.WriteAllBytes(At(output), new byte[signed.Length]);
+        var replaced = await Final(id);
+        Assert.False(replaced.ContainsKey("output_path"));
+        File.Delete(At(output));
+        var missing = await Final(id);
+        Assert.Contains("Never sign again", missing["next_step"]);
+        Same(missing, [.. expected, ("next_step", missing["next_step"])]);
+        if (OperatingSystem.IsWindows())
+            Assert.True(AppMcpTestFolder.CreateHardLinkW(At(output), At("review.pdf"), 0));
+        else
+            File.CreateSymbolicLink(At(output), At("review.pdf"));
+        Same(await Final(id), [.. expected, ("next_step", missing["next_step"])]);
     }
 
     [Fact]
@@ -284,7 +560,12 @@ public sealed class AppMcpJobTests : IDisposable
     public async Task Verification_returns_counts_only_and_never_prompts()
     {
         Open();
-        Same(await Call("prepare_signing", """{"filename":"missing.pdf"}"""), ("error", "PDF_UNAVAILABLE"));
+        foreach (var tool in new[] { "prepare_signing", "verify_pdf" })
+        {
+            var fields = await Call(tool, """{"filename":"missing.pdf"}""");
+            Assert.Contains("get_pdf_folder", fields["next_step"]);
+            Same(fields, ("error", "PDF_UNAVAILABLE"), ("next_step", fields["next_step"]));
+        }
         Same(await Call("verify_pdf", File1), ("status", "no_recognized_signature"), ("signature_count", "0"), ("input_sha256", Hash(Original)));
         var invalid = "%PDF-1.7\n1 0 obj\n<< /Name (Synthetic) /ByteRange [0 1 9999 2] >>\nendobj\n%%EOF\n"u8.ToArray();
         File.WriteAllBytes(At("review.pdf"), invalid);
@@ -302,6 +583,10 @@ public sealed class AppMcpJobTests : IDisposable
         {
             Assert.Equal(Hash(Original), (await Call("verify_pdf", File1))["input_sha256"]);
             Same(await Call("prepare_signing", File1), ("error", "FOLDER_NOT_WRITABLE"));
+            Same(await Call("prepare_signing", """{"filename":"missing.pdf"}"""), ("error", "FOLDER_NOT_WRITABLE"));
+            var unavailable = await Call("get_pdf_folder", "{}");
+            Assert.Equal("FOLDER_UNAVAILABLE", unavailable["error"]);
+            Assert.False(unavailable.ContainsKey("folder_path"));
         }
         finally { File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
     }

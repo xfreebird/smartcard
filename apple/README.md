@@ -58,10 +58,20 @@ individual clients in Settings. Replacing or forgetting the folder revokes every
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
+| `get_pdf_folder` | Omit arguments or send `{}` | Current absolute `folder_path`, `max_pdf_bytes` as `"33554432"` and `next_step` |
 | `verify_pdf` | `filename` | Offline signature status, count and input SHA-256 |
-| `prepare_signing` | `filename`, optional `stamp` | A `job_id` for review of the captured PDF in eSemnBun |
-| `get_job` | `job_id` | State and hashes, plus `output_filename` on completion |
+| `prepare_signing` | `filename`, optional `stamp` and `expected_sha256` | A `job_id` for review of the captured PDF in eSemnBun |
+| `prepare_signing_batch` | `documents` in review order | One `job_id` for one review and approval covering all PDFs |
+| `get_job` | `job_id` | State and hashes, plus saved filenames and available output paths |
 | `cancel_job` | `job_id` | Requests cancellation. Poll the same job for its final state |
+
+After upgrading, reconnect and refresh `tools/list`. Authorized clients can read the folder path.
+MCP cannot list the folder or transfer files. A client with its own local file permissions can
+copy the requested attachment under a new, unique, visible basename. Treat paths as literal data.
+Never overwrite, delete or search other paths. Compare `input_sha256` from `verify_pdf` with the
+source hash. Pass the original hash (64 ASCII hexadecimal digits) in `expected_sha256` when
+requesting signing. Stop on `PDF_MISMATCH`. On `PDF_UNAVAILABLE`, call `get_pdf_folder`. For
+`FOLDER_UNAVAILABLE`, ask the user to check the selection in eSemnBun.
 
 All clients share the chosen folder. Use the exact filename of a regular, visible PDF directly
 in that folder, up to 32 MiB. Only the requesting client can query or cancel its jobs. Approval
@@ -74,9 +84,39 @@ Neither result is a reason to retry automatically. Signing requires review on th
 card or paired phone. Cancellation cannot undo signing already in progress. Check uncertain
 outcomes before retrying.
 
-The app writes `<stem>-semnat-<job_id>.pdf` beside the original without overwriting existing
-files. Long names use `document` as the stem. MCP returns metadata only. PINs and PDF bytes
-stay out of the protocol.
+The app saves a new signed copy beside each original. Use the returned `output_filename`.
+When `get_job` includes an absolute `output_path`, verify the signed bytes against
+`output_sha256` before presenting a link or file in the requesting session. If the path is
+unavailable, follow `next_step` and ask the user to check the folder. Never sign again to
+recover a path or automatically forward the file. MCP returns no PINs or PDF contents.
+
+### Review several PDFs together
+
+Send `prepare_signing_batch` once with 2–10 distinct filenames totaling at most 32 MiB.
+The only argument is `documents`. Each entry takes the same fields as `prepare_signing`.
+The app checks all inputs before opening one review. Preview each PDF and edit its stamp
+separately. Approval covers the entire list. Replace the example hashes with the originals.
+
+```json
+{
+  "documents": [
+    {
+      "filename": "agreement-c16fb8da.pdf",
+      "expected_sha256": "c318fe778d505acc0c9a87ae1170bb7153aa4c17b162c567ed7db6b7939d817b",
+      "stamp": {"pages": "last"}
+    },
+    {
+      "filename": "annex-9acf72e1.pdf",
+      "expected_sha256": "9c03052bfe94c03bb1805f36128249d2d20b5025f51b55e7aac6dbab34c58b42"
+    }
+  ]
+}
+```
+
+Batch replies put per-file fields inside `documents`, in request order. Each entry includes
+`filename` and `input_sha256`. Saved copies add `output_filename` and `output_sha256`, with
+`output_path` when available through `get_job`. Inspect individual results even after `failed`
+or `cancelled`. Some signed copies may already exist. Never resubmit automatically.
 
 ### Suggest a visible stamp
 

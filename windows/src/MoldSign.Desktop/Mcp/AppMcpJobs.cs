@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using MoldSign.Core;
 
 namespace MoldSign.Desktop.Mcp;
@@ -9,6 +10,11 @@ namespace MoldSign.Desktop.Mcp;
 /// Throw <see cref="OperationCanceledException"/> when the person declines. No other error's text or type reaches the client.
 /// </summary>
 public delegate Task<byte[]> AppMcpSign(AppMcpJob job, byte[] pdf, CancellationToken withdrawn);
+
+/// <summary>Review once, authorize the exact ordered snapshots, and publish each signed PDF through the job.</summary>
+public delegate Task AppMcpSignBatch(AppMcpJob job, IReadOnlyList<byte[]> pdfs, CancellationToken withdrawn);
+
+public sealed record AppMcpDocument(string FileName, string Hash, PdfStampPlacement? Stamp);
 
 /// <summary>One signing request. It holds metadata only: the captured bytes go straight to the signer, and a status
 /// query cannot fetch the PDF, a certificate or a PIN. Safe to use from any thread.</summary>
@@ -21,21 +27,25 @@ public sealed class AppMcpJob
     private Task _withdrawal = Task.CompletedTask;
     private readonly long _deadline;
     private State _state;
+    private volatile bool _revoked;
     private State _afterCancelling;
-    private (string Key, string Value)[] _outcome = [];
+    private string? _error;
 
     public Guid Id { get; } = Guid.NewGuid();
     /// <summary>Who asks. The name was typed by the person in this app.</summary>
     public AppMcpClient Client { get; }
-    public string FileName { get; }
+    private sealed record Output(AppMcpFolder.Output File, string Hash);
+    private readonly AppMcpFolder _folder;
+    private readonly List<Output> _outputs = [];
+    public IReadOnlyList<AppMcpDocument> Documents { get; }
+    public string FileName => Documents[0].FileName;
     /// <summary>SHA-256 of the captured bytes, uppercase hex.</summary>
-    public string Hash { get; }
-    /// <summary>The suggested geometry, bound to <see cref="Hash"/>. The artwork and the reason are this computer's.</summary>
-    public PdfStampPlacement? Stamp { get; }
+    public string Hash => Documents[0].Hash;
+    public PdfStampPlacement? Stamp => Documents[0].Stamp;
 
-    internal AppMcpJob(AppMcpClient client, string fileName, string hash, TimeSpan timeout, PdfStampPlacement? stamp)
+    internal AppMcpJob(AppMcpClient client, IReadOnlyList<AppMcpDocument> documents, TimeSpan timeout, AppMcpFolder folder)
     {
-        (Client, FileName, Hash, Stamp) = (client, fileName, hash, stamp);
+        (Client, Documents, _folder) = (client, documents, folder);
         _deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
     }
 
@@ -44,19 +54,30 @@ public sealed class AppMcpJob
 
     /// <summary>Whether the person may still approve.</summary>
     public bool Authorized { get { lock (_lock) return IsAuthorized; } }
-    private bool IsAuthorized => _state == State.AwaitingUser && Environment.TickCount64 < _deadline;
+    private bool IsAuthorized => !_revoked && _state == State.AwaitingUser && Environment.TickCount64 < _deadline;
 
     /// <summary>
     /// Call right before the card is used, with the bytes about to be signed. False when the request was withdrawn or
     /// expired meanwhile, or when the bytes are not the captured ones: then nothing may be signed. After true the request
     /// can no longer be cancelled.
     /// </summary>
-    public bool TryStartSigning(ReadOnlySpan<byte> pdf)
+    public bool TryStartSigning(ReadOnlySpan<byte> pdf) =>
+        Documents.Count == 1 && Convert.ToHexString(SHA256.HashData(pdf)) == Hash && Authorize();
+
+    public bool TryStartSigning(IReadOnlyList<byte[]> pdfs)
     {
-        var unchanged = Convert.ToHexString(SHA256.HashData(pdf)) == Hash;
+        ArgumentNullException.ThrowIfNull(pdfs);
+        if (pdfs.Count != Documents.Count) return false;
+        for (var index = 0; index < pdfs.Count; index++)
+            if (Convert.ToHexString(SHA256.HashData(pdfs[index])) != Documents[index].Hash) return false;
+        return Authorize();
+    }
+
+    private bool Authorize()
+    {
         lock (_lock)
         {
-            if (!unchanged || !IsAuthorized) return false;
+            if (!IsAuthorized) return false;
             _state = State.Signing;
             return true;
         }
@@ -74,22 +95,97 @@ public sealed class AppMcpJob
     internal bool IsSigning { get { lock (_lock) return _state == State.Signing; } }
 
     /// <summary>Every unfinished request looks the same to a client; device-specific stages stay in the app.</summary>
-    internal Dictionary<string, string> Result
+    internal JsonObject Result => Describe(includePaths: false);
+
+    internal JsonObject Describe(bool includePaths)
     {
-        get
+        var fields = new JsonObject { ["job_id"] = Id.ToString("D").ToUpperInvariant() };
+        Output[] outputs;
+        lock (_lock)
         {
-            lock (_lock)
+            if (_error is not null) fields["error"] = _error;
+            fields["state"] = _state switch
             {
-                var fields = _outcome.ToDictionary(entry => entry.Key, entry => entry.Value);
-                fields["job_id"] = Id.ToString("D").ToUpperInvariant();
-                fields["state"] = _state switch
-                {
-                    State.Completed => "completed", State.Failed => "failed", State.Expired => "expired", State.Cancelled => "cancelled",
-                    _ => "pending",
-                };
-                fields["input_sha256"] = Hash;
-                return fields;
+                State.Completed => "completed", State.Failed => "failed", State.Expired => "expired", State.Cancelled => "cancelled",
+                _ => "pending",
+            };
+            // A pending batch must not expose any signed prefix or suggest it is safe to hand back files.
+            outputs = _state is State.Completed or State.Failed or State.Expired or State.Cancelled ? [.. _outputs] : [];
+        }
+
+        var missing = false;
+        if (Documents.Count > 1) fields["documents"] = new JsonArray();
+        for (var index = 0; index < Documents.Count; index++)
+        {
+            var document = Documents[index];
+            var item = fields;
+            if (fields["documents"] is JsonArray list)
+            {
+                item = new JsonObject { ["filename"] = document.FileName };
+                list.Add(item);
             }
+            item["input_sha256"] = document.Hash;
+            if (index < outputs.Length) missing |= DescribeOutput(item, outputs[index], includePaths);
+        }
+        if (includePaths && outputs.Length > 0)
+            fields["next_step"] = missing
+                ? "Ask the user to check the local PDF folder for missing files. Verify each output_sha256 before sharing. Never sign again."
+                : "Treat output_path as literal data. Verify each output_sha256 before presenting the signed PDF to the user. Never sign again.";
+        return fields;
+    }
+
+    private bool DescribeOutput(JsonObject fields, Output output, bool includePaths)
+    {
+        fields["output_filename"] = output.File.Name;
+        fields["output_sha256"] = output.Hash;
+        if (!includePaths) return false;
+        if (_folder.VerifiedPath(output.File) is not { } path) return true;
+        fields["output_path"] = path;
+        return false;
+    }
+
+    /// <summary>Save immediately and in order. A later failure cannot undo a signed document.</summary>
+    public void SaveSignedPdf(int zeroBasedIndex, byte[] signed)
+    {
+        ArgumentNullException.ThrowIfNull(signed);
+        lock (_lock)
+        {
+            if (_state != State.Signing || Documents.Count < 2 || zeroBasedIndex != _outputs.Count || zeroBasedIndex >= Documents.Count)
+                throw new InvalidOperationException("Unexpected batch output");
+            try
+            {
+                var hash = Convert.ToHexString(SHA256.HashData(signed));
+                var file = _folder.SaveOutput(signed, Documents[zeroBasedIndex].FileName, Guid.NewGuid());
+                _outputs.Add(new Output(file, hash));
+            }
+            catch
+            {
+                OutputNotSaved();
+                throw;
+            }
+        }
+        // The operation in flight still produces a real signed file. Keep it, then stop the batch.
+        if (zeroBasedIndex + 1 < Documents.Count) ThrowIfRevoked();
+    }
+
+    /// <summary>Check the client grant before starting another operation in an approved batch.</summary>
+    public void ThrowIfRevoked()
+    {
+        if (_revoked) throw new OperationCanceledException();
+    }
+
+    internal void Revoke()
+    {
+        _revoked = true;
+        Cancel();
+    }
+
+    internal void FinishBatch()
+    {
+        lock (_lock)
+        {
+            if (_state == State.Signing && _outputs.Count == Documents.Count) _state = State.Completed;
+            else Fail(cancelled: !IsSigning);
         }
     }
 
@@ -117,8 +213,19 @@ public sealed class AppMcpJob
         _withdrawn.Dispose();
     }
 
-    internal void Finish(string output, string hash) => End(State.Completed, ("output_filename", output), ("output_sha256", hash));
-    internal void OutputNotSaved() => End(State.Failed, ("error", "SIGNED_OUTPUT_NOT_SAVED"));
+    internal void Finish(AppMcpFolder.Output output, string hash)
+    {
+        lock (_lock)
+        {
+            _outputs.Add(new Output(output, hash));
+            _state = State.Completed;
+        }
+    }
+
+    internal void OutputNotSaved()
+    {
+        lock (_lock) (_state, _error) = (State.Failed, "SIGNED_OUTPUT_NOT_SAVED");
+    }
 
     internal void Fail(bool cancelled)
     {
@@ -126,15 +233,12 @@ public sealed class AppMcpJob
         lock (_lock)
         {
             if (_state == State.Cancelling) _state = _afterCancelling;
+            else if (_state == State.Signing && cancelled && Documents.Count > 1) _state = State.Cancelled;
             // Never a hardware error, even one that looks like a safe code.
-            else if (_state is State.AwaitingUser or State.Signing) (_state, _outcome) = (State.Failed, [("error", "SIGNING_NOT_CONFIRMED")]);
+            else if (_state is State.AwaitingUser or State.Signing) (_state, _error) = (State.Failed, "SIGNING_NOT_CONFIRMED");
         }
     }
 
-    private void End(State state, params (string, string)[] outcome)
-    {
-        lock (_lock) (_state, _outcome) = (state, outcome);
-    }
 }
 
 /// <summary>A running listener owns one set of jobs and one folder. Changing the folder ends the whole session,
@@ -148,6 +252,7 @@ public sealed class AppMcpJobs
     private readonly Lock _lock = new();
     private readonly AppMcpFolder _folder;
     private readonly AppMcpSign _sign;
+    private readonly AppMcpSignBatch? _signBatch;
     private readonly TimeSpan _timeout;
     private readonly List<AppMcpJob> _history = [];
     private IReadOnlyList<AppMcpClient> _clients;
@@ -156,8 +261,8 @@ public sealed class AppMcpJobs
     private long _nextPrompt = long.MinValue;
 
     /// <summary>Takes over <paramref name="folder"/>: it is released after <see cref="Close"/>, once nothing uses it.</summary>
-    public AppMcpJobs(AppMcpFolder folder, IReadOnlyList<AppMcpClient> clients, AppMcpSign sign, TimeSpan? timeout = null) =>
-        (_folder, _clients, _sign, _timeout) = (folder, clients, sign, timeout ?? DefaultTimeout);
+    public AppMcpJobs(AppMcpFolder folder, IReadOnlyList<AppMcpClient> clients, AppMcpSign sign, TimeSpan? timeout = null, AppMcpSignBatch? signBatch = null) =>
+        (_folder, _clients, _sign, _signBatch, _timeout) = (folder, clients, sign, signBatch, timeout ?? DefaultTimeout);
 
     /// <summary>Withdraws and forgets the requests of clients that are gone. A signature already being made is finished and saved.</summary>
     public void UpdateClients(IReadOnlyList<AppMcpClient> clients)
@@ -169,7 +274,7 @@ public sealed class AppMcpJobs
             orphan = _active is { } active && !Owns(active.Client) ? active : null;
             _history.RemoveAll(job => !Owns(job.Client));
         }
-        orphan?.Cancel();
+        orphan?.Revoke();
     }
 
     public void Close()
@@ -196,13 +301,36 @@ public sealed class AppMcpJobs
         return OwnsNow(client) ? reply : new(401);
     }
 
-    private static Dictionary<string, string> Error(string code) => new() { ["error"] = code };
+    private static JsonObject Error(string code) => new() { ["error"] = code };
 
-    private async Task<IReadOnlyDictionary<string, string>> ExecuteAsync(AppMcpCall call, AppMcpClient client, CancellationToken cancellation)
+    private static JsonObject PdfUnavailable() => new()
+    {
+        ["error"] = "PDF_UNAVAILABLE",
+        ["next_step"] = "Use get_pdf_folder to check the selected folder. Do not guess paths or retry automatically.",
+    };
+
+    private JsonObject FolderInfo()
+    {
+        if (_folder.VerifiedPath() is not { } path)
+            return new()
+            {
+                ["error"] = "FOLDER_UNAVAILABLE",
+                ["next_step"] = "Ask the user to reselect the PDF folder in eSemnBun. Do not guess paths or retry automatically.",
+            };
+        return new()
+        {
+            ["folder_path"] = path,
+            ["max_pdf_bytes"] = AppMcpFolder.InputLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["next_step"] = AppMcpRpc.AttachmentSteps,
+        };
+    }
+
+    private async Task<JsonObject> ExecuteAsync(AppMcpCall call, AppMcpClient client, CancellationToken cancellation)
     {
         switch (call)
         {
-            case AppMcpCall.GetJob query: return Find(query.Id, client)?.Result ?? Error("JOB_NOT_FOUND");
+            case AppMcpCall.GetPdfFolder: return FolderInfo();
+            case AppMcpCall.GetJob query: return Find(query.Id, client)?.Describe(includePaths: true) ?? Error("JOB_NOT_FOUND");
             case AppMcpCall.CancelJob query:
                 if (Find(query.Id, client) is not { } job) return Error("JOB_NOT_FOUND");
                 job.Cancel();
@@ -212,14 +340,18 @@ public sealed class AppMcpJobs
         {
             if (!Owns(client)) return Error("ACCESS_REVOKED");
             // Bounds both the number of documents in memory and the prompts the person sees.
-            if (_reading || call is AppMcpCall.PrepareSigning && (_active is not null || Environment.TickCount64 < _nextPrompt)) return Error("BUSY");
+            if (_reading || call is not AppMcpCall.VerifyPdf && (_active is not null || Environment.TickCount64 < _nextPrompt)) return Error("BUSY");
             _reading = true;
         }
         try
         {
-            return await Task.Run(() => call is AppMcpCall.VerifyPdf file
-                ? Verify(file.FileName, client, cancellation)
-                : Prepare((AppMcpCall.PrepareSigning)call, client, cancellation), CancellationToken.None).ConfigureAwait(false);
+            return await Task.Run(() => call switch
+            {
+                AppMcpCall.VerifyPdf file => Verify(file.FileName, client, cancellation),
+                AppMcpCall.PrepareSigning single => Prepare([single], client, cancellation),
+                AppMcpCall.PrepareSigningBatch batch => Prepare(batch.Documents, client, cancellation),
+                _ => throw new InvalidOperationException("Unexpected MCP call"),
+            }, CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
@@ -238,17 +370,17 @@ public sealed class AppMcpJobs
         }
     }
 
-    private byte[]? Read(string name)
+    private byte[]? Read(string name, int remaining = AppMcpFolder.InputLimit)
     {
-        try { return _folder.ReadPdf(name); }
+        try { return _folder.ReadPdf(name, remaining); }
         catch (Exception) { return null; }
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private Dictionary<string, string> Verify(string name, AppMcpClient client, CancellationToken cancellation)
+    private JsonObject Verify(string name, AppMcpClient client, CancellationToken cancellation)
     {
-        if (Read(name) is not { } pdf) return Error("PDF_UNAVAILABLE");
+        if (Read(name) is not { } pdf) return PdfUnavailable();
         var reports = Validator.ValidatePdf(pdf);
         var status = reports.Count == 0 ? "no_recognized_signature"
             : reports.Any(report => report.Verdict == Verdict.Invalid) ? "invalid"
@@ -261,46 +393,81 @@ public sealed class AppMcpJobs
         };
     }
 
-    private Dictionary<string, string> Prepare(AppMcpCall.PrepareSigning call, AppMcpClient client, CancellationToken cancellation)
+    private static JsonObject? Validate(AppMcpCall.PrepareSigning call, byte[] pdf, List<AppMcpDocument> documents, bool batch)
     {
-        if (Read(call.FileName) is not { } pdf) return Error("PDF_UNAVAILABLE");
-        if (cancellation.IsCancellationRequested || !OwnsNow(client)) return Error("CANCELLED");
-        if (!_folder.CanSave) return Error("FOLDER_NOT_WRITABLE");
         var hash = Hash(pdf);
+        if (call.ExpectedSha256 is { } expected && !hash.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            return new()
+            {
+                ["error"] = "PDF_MISMATCH",
+                ["next_step"] = "Stop. The PDF differs from the requested attachment. Do not sign, overwrite, delete or retry.",
+            };
         PdfStampPlacement? stamp = null;
-        if (call.Stamp is { } suggestion)
+        if (batch || call.Stamp is not null)
         {
-            // "last" and page ranges are resolved against the very bytes to be reviewed.
-            if (PdfStampDocument.PageSizes(pdf) is not { } sizes || suggestion.Placement(sizes.Count) is not { } placement) return Error("INVALID_STAMP");
-            stamp = placement with { DocumentSHA256 = hash };
+            // A malformed later PDF must not leave the first PDF signed.
+            if (PdfStampDocument.PageSizes(pdf) is not { Count: > 0 } sizes)
+                return call.Stamp is null ? PdfUnavailable() : Error("INVALID_STAMP");
+            if (call.Stamp is { } suggestion)
+            {
+                if (suggestion.Placement(sizes.Count) is not { } placement) return Error("INVALID_STAMP");
+                stamp = placement with { DocumentSHA256 = hash };
+            }
+        }
+        documents.Add(new AppMcpDocument(call.FileName, hash, stamp));
+        return null;
+    }
+
+    private JsonObject Prepare(IReadOnlyList<AppMcpCall.PrepareSigning> calls, AppMcpClient client, CancellationToken cancellation)
+    {
+        if (!_folder.CanSave) return Error("FOLDER_NOT_WRITABLE");
+        var documents = new List<AppMcpDocument>();
+        var pdfs = new List<byte[]>();
+        var remaining = AppMcpFolder.InputLimit;
+        foreach (var call in calls)
+        {
+            if (cancellation.IsCancellationRequested || !OwnsNow(client)) return Error("CANCELLED");
+            if (Read(call.FileName, remaining) is not { } pdf) return PdfUnavailable();
+            if (Validate(call, pdf, documents, calls.Count > 1) is { } error) return error;
+            remaining -= pdf.Length;
+            pdfs.Add(pdf);
         }
         AppMcpJob job;
         lock (_lock)
         {
             if (cancellation.IsCancellationRequested || !Owns(client)) return Error("CANCELLED");
-            job = new AppMcpJob(client, call.FileName, hash, _timeout, stamp);
+            job = new AppMcpJob(client, documents.AsReadOnly(), _timeout, _folder);
             _nextPrompt = Environment.TickCount64 + (long)BetweenPrompts.TotalMilliseconds;
             _active = job;
             if (_history.Count >= MaxHistory) _history.RemoveAt(0);
             _history.Add(job);
         }
-        _ = Task.Run(() => RunAsync(job, pdf), CancellationToken.None);
-        return job.Result;
+        var pending = job.Result;
+        _ = Task.Run(() => RunAsync(job, pdfs.AsReadOnly()), CancellationToken.None);
+        return pending;
     }
 
-    private async Task RunAsync(AppMcpJob job, byte[] pdf)
+    private async Task RunAsync(AppMcpJob job, IReadOnlyList<byte[]> pdfs)
     {
         try
         {
             using var expiry = new Timer(_ => job.Cancel(), null, Math.Max(0, job.Deadline - Environment.TickCount64), Timeout.Infinite);
             if (!job.Authorized) { job.Fail(cancelled: true); return; }
+            if (pdfs.Count > 1)
+            {
+                if (_signBatch is null) { job.Fail(cancelled: false); return; }
+                await _signBatch(job, pdfs, job.Withdrawn).ConfigureAwait(false);
+                job.FinishBatch();
+                return;
+            }
+            var pdf = pdfs[0];
             var signed = await _sign(job, pdf, job.Withdrawn).ConfigureAwait(false);
             // A result nobody reported as started was not approved in time: it is not saved.
             if (!job.IsSigning) { job.Fail(cancelled: true); return; }
             // The signer got the captured bytes; if they are other bytes now, it is not known what was signed.
             if (Hash(pdf) != job.Hash) { job.Fail(cancelled: false); return; }
-            string output;
-            try { output = _folder.SaveSignedPdf(signed, job.FileName, job.Id); }
+            AppMcpFolder.Output output;
+            try { output = _folder.SaveOutput(signed, job.FileName, job.Id); }
             catch (Exception) { job.OutputNotSaved(); return; }
             job.Finish(output, Hash(signed));
         }

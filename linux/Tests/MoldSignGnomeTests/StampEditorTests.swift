@@ -31,6 +31,39 @@ final class StampEditorTests: GnomeTestCase {
 
     private func shown(_ widget: Widget) -> Bool { gtk_widget_get_visible(widget) != 0 }
 
+    func testBatchReviewUsesOneWindowAndRetainsPerDocumentEditsUntilApproval() throws {
+        let url = try Fixtures.pdf(pages: 2, in: folder)
+        var first = SignItem(url: url)
+        first.previewPDF = try Data(contentsOf: url)
+        first.startsWithStamp = false
+        var second = SignItem(url: folder.appendingPathComponent("second.pdf"))
+        second.previewPDF = first.previewPDF
+        second.stamp = PDFStampPlacement(page: 1)
+        try FileManager.default.removeItem(at: url)
+        var answers: [[PDFStampPlacement?]] = []
+        let cancel = presentStampReview(parent: parent, items: [first, second], holder: "ION", requester: "Editor",
+                                        details: ["First", "Second"], memory: StampEditorMemory()) { answers.append($0) }
+        defer { cancel() }
+        let title = String(format: L10n.text(.automation_mcp_batch_title), 2)
+        let window = try XCTUnwrap(GTKTest.toplevel(titled: title)).widget
+        GTKTest.setActive(try row(window, .stamp_visible), true)
+        GTKTest.select(try row(window, .stamp_scope), 1)
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.automation_mcp_batch_next)))
+        GTKTest.setActive(try row(window, .stamp_visible), false)
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.automation_mcp_batch_previous)))
+        XCTAssertEqual(GTKTest.selected(try row(window, .stamp_scope)), 1)
+        GTKTest.click(GTKTest.button(window, labelled: L10n.text(.automation_mcp_batch_next)))
+        XCTAssertTrue(answers.isEmpty)
+        GTKTest.click(GTKTest.button(window, labelled: String(format: L10n.text(.automation_mcp_batch_approve), 2)))
+        XCTAssertEqual(answers.count, 1)
+        let stamps = try XCTUnwrap(answers.first)
+        XCTAssertEqual(stamps.count, 2)
+        let firstStamp = try XCTUnwrap(stamps.first ?? nil)
+        XCTAssertTrue(firstStamp.allPages)
+        XCTAssertNil(stamps.last ?? nil)
+        XCTAssertNil(GTKTest.toplevel(titled: title))
+    }
+
     func testDraggingResizingAndSavingAStampForAllPages() throws {
         let pdf = try Fixtures.pdf(in: folder)
         var saved: [PDFStampPlacement?] = []

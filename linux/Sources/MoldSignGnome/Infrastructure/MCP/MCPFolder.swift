@@ -4,10 +4,11 @@ import Glibc
 import Darwin
 #endif
 import Foundation
+import MoldSignKit
 
 /// The person chooses a directory in the app. A client can only name a single PDF in it.
 /// Keep the directory open so a rename or replacement at the original path cannot redirect I/O.
-final class MCPFolder: Sendable {
+final class MCPFolder: MCPInputFolder {
     private enum Failure: Error { case folderUnavailable, invalidPDF, saveFailed }
     struct Selection: Codable, Equatable {
         let path: String
@@ -15,7 +16,15 @@ final class MCPFolder: Sendable {
         let inode: UInt64
     }
 
-    private static let inputLimit = 32 * 1024 * 1024
+    struct Output: Sendable {
+        let name: String
+        fileprivate let device: dev_t
+        fileprivate let inode: ino_t
+        fileprivate let size: off_t
+    }
+
+    static let inputLimit = MCPPreflight.inputLimit
+    private let selection: Selection
     private let directory: Int32
 
     static func select(url: URL) throws -> Selection {
@@ -30,17 +39,39 @@ final class MCPFolder: Sendable {
     }
 
     init(selection: Selection) throws {
-        let fd = try Self.openDirectory(selection.path)
+        directory = try Self.openMatchingDirectory(selection)
+        self.selection = selection
+    }
+
+    deinit { close(directory) }
+
+    private static func openMatchingDirectory(_ selection: Selection) throws -> Int32 {
+        let fd = try openDirectory(selection.path)
         var info = stat()
         guard fstat(fd, &info) == 0, UInt64(info.st_ino) == selection.inode,
               UInt64(truncatingIfNeeded: info.st_dev) == selection.device else {
             close(fd)
             throw Failure.folderUnavailable
         }
-        directory = fd
+        return fd
     }
 
-    deinit { close(directory) }
+    // I/O stays on the original handle. Disclose a path only while it still
+    // reaches that directory through physical components at the time of the call.
+    var validatedPath: String? {
+        guard let fd = try? Self.openMatchingDirectory(selection) else { return nil }
+        defer { close(fd) }
+        return faccessat(fd, ".", W_OK | X_OK, 0) == 0 ? selection.path : nil
+    }
+
+    func validatedPath(for output: Output) -> String? {
+        var entry = stat()
+        guard fstatat(directory, output.name, &entry, AT_SYMLINK_NOFOLLOW) == 0,
+              entry.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), entry.st_nlink == 1,
+              entry.st_dev == output.device, entry.st_ino == output.inode, entry.st_size == output.size,
+              let path = validatedPath else { return nil }
+        return path + (path.hasSuffix("/") ? "" : "/") + output.name
+    }
 
     private static func openDirectory(_ path: String) throws -> Int32 {
         guard path.hasPrefix("/"), !path.utf8.contains(0) else { throw Failure.folderUnavailable }
@@ -70,21 +101,21 @@ final class MCPFolder: Sendable {
     }
 
     static func isPDFName(_ name: String) -> Bool {
-        let forbidden = CharacterSet(charactersIn: "/\\:").union(.controlCharacters).union(.newlines)
-        return name.utf8.count <= 255 && !name.utf8.starts(with: ".".utf8) &&
-            name.suffix(4).lowercased() == ".pdf" && !name.unicodeScalars.contains { forbidden.contains($0) || $0.properties.isBidiControl }
+        MCPRPC.isPDFName(name)
     }
 
     var canSave: Bool { faccessat(directory, ".", W_OK | X_OK, 0) == 0 }
 
-    func readPDF(named name: String) throws -> Data {
+    func readPDF(named name: String, remainingBytes: Int = MCPFolder.inputLimit) throws -> Data {
         guard Self.isPDFName(name) else { throw Failure.invalidPDF }
         let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { throw Failure.invalidPDF }
         defer { close(fd) }
         var before = stat()
         guard fstat(fd, &before) == 0, before.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), before.st_nlink == 1,
-              before.st_size > 0, before.st_size <= Self.inputLimit else { throw Failure.invalidPDF }
+              before.st_size > 0 else { throw Failure.invalidPDF }
+        // Check the shared batch budget before reserving or reading any bytes.
+        guard before.st_size <= min(Self.inputLimit, remainingBytes) else { throw Failure.invalidPDF }
         #if !os(Linux)
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard before.st_flags & UInt32(UF_HIDDEN) == 0, fcntl(fd, F_GETPATH, &path) == 0,
@@ -107,7 +138,7 @@ final class MCPFolder: Sendable {
         return data
     }
 
-    func saveSignedPDF(_ data: Data, originalName: String, id: UUID) throws -> String {
+    func saveSignedPDF(_ data: Data, originalName: String, id: UUID) throws -> Output {
         // Only the app's signer supplies these bytes. A stamp on many pages can
         // legitimately add several MiB to an input already at the read limit.
         guard Self.isPDFName(originalName), data.starts(with: "%PDF-".utf8) else { throw Failure.invalidPDF }
@@ -136,6 +167,6 @@ final class MCPFolder: Sendable {
               linkat(directory, temporary, directory, name, 0) == 0
         else { throw Failure.saveFailed }
         guard belongsToOutput(name) else { throw Failure.saveFailed }
-        return name
+        return Output(name: name, device: written.st_dev, inode: written.st_ino, size: written.st_size)
     }
 }

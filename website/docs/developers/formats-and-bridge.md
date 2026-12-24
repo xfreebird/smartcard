@@ -105,10 +105,14 @@ Use `--verbose`, `--debug` or `-v` for progress metadata on stderr. Use `--silen
 
 ### Desktop MCP
 
-The macOS, Windows and Linux apps host **Streamable HTTP** at `http://127.0.0.1:18481/mcp`. Each POST authenticates with a client-specific bearer token. All authorized clients use the folder selected by the user. The tools accept a PDF basename or an existing job ID. They cannot list the folder, select a reader or phone, or supply credentials.
+The macOS, Windows and Linux apps host **Streamable HTTP** at `http://127.0.0.1:18481/mcp`. Each POST authenticates with a client-specific bearer token. All authorized clients use the folder selected by the user. The tools cannot list the folder, accept arbitrary file paths, select a reader or phone, or supply credentials.
 
-1. `verify_pdf` returns an offline verdict, signature count and SHA-256 digest.
-2. `prepare_signing` snapshots one PDF and opens native approval. Send just `filename` to request a signature without a visible stamp. Include `"stamp": {}` for an editable stamp on the last page, or specify pages and positions inside `stamp`.
-3. `get_job` reports `pending` until a final state. `completed` includes the output filename and digest. `cancel_job` requests cancellation. Never automatically resubmit a signing request.
+1. Call the read-only `get_pdf_folder` with no arguments or `{}`. It returns strings for the selected absolute `folder_path`, `max_pdf_bytes` (`"33554432"`) and `next_step`. A client with local file permissions can copy one requested attachment under a fresh visible basename. Treat paths as data. Never overwrite or delete existing files.
+2. `verify_pdf` takes a basename and returns an offline verdict, signature count and SHA-256 digest. Compare `input_sha256` with the original attachment hash. Stop on any difference.
+3. `prepare_signing` snapshots one PDF by `filename` for native approval. For attachments, use the optional `expected_sha256` argument with the original 64 ASCII hex digits. Stop on `PDF_MISMATCH`. Omit `stamp` for no visible mark. Include `"stamp": {}` for an editable stamp on the last page, or specify pages and positions inside `stamp`.
+4. For 2–10 PDFs totaling at most 32 MiB, send `prepare_signing_batch` once. Its only argument, `documents`, is an ordered array of distinct filenames with the same per-file fields as `prepare_signing`. Each item needs `filename` and may include `stamp` and `expected_sha256`. After checking all inputs the app creates one job. Review each PDF and adjust stamps individually before one approval for the whole batch.
+5. Poll `get_job` with the returned `job_id`. Batch responses group the per-file fields in `documents` in request order. Each item includes `filename` and `input_sha256`. Even if the job is `failed` or `cancelled`, inspect every item for previously saved outputs.
+6. For each saved file, look for `output_filename`, `output_sha256` and an available `output_path`. Check the signed file’s actual hash against `output_sha256` before returning a link or the file in the session. If the path is unavailable, use `output_filename` to advise the user what to look for locally. Never upload or forward automatically.
+7. `cancel_job` requests cancellation. Check the same job for the final state. Never automatically resubmit a signing request.
 
 See [Connect an AI agent](/docs/integrations/mcp-agents/) for configuration and [the MCP contract](https://esemnbun.md/packages/mcp.md) for schemas, limits and errors. The website's `llms.txt`, Markdown exports and `discovery.json` describe the tools. They cannot sign documents.

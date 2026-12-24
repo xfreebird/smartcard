@@ -1,21 +1,25 @@
 # eSemnBun desktop MCP examples
 
-Start with [Connect an AI agent](../../website/docs/integrations/mcp-agents.md). The eSemnBun desktop app hosts the MCP server on macOS, Windows and Linux. The standalone CLI only works with a card reader for card operations.
+Start with [Connect an AI agent](https://esemnbun.md/docs/integrations/mcp-agents/). The eSemnBun desktop app hosts the MCP server on macOS, Windows and Linux. Keep the app open while using the agent.
 
 In eSemnBun, select a dedicated folder for PDFs, enable MCP and add a client. Copy its configuration into that client's private local settings. The bearer token is a secret. Never paste it into a prompt, commit it to a repository or use a shared team configuration. Each client needs its own token. Revoke the client in eSemnBun if its configuration leaks.
 
-The [document skill](skills/esemnbun-documents/SKILL.md) explains verification, stamp suggestions, approval and cancellation. It can be installed separately in a compatible client. No approval rule in a client can replace your confirmation in the desktop app.
+The ZIP contains ten example configurations with placeholder tokens and an optional [document skill](skills/esemnbun-documents/SKILL.md). Follow your client's instructions to install the skill if supported. Opening the ZIP grants no access. Every signing request requires your approval in eSemnBun.
 
-## Maintaining the examples
+## Using a PDF attachment
 
-The public ZIP contains ten example configurations for local HTTP clients, with a placeholder in place of the token. The same files work across all three desktop systems. It contains no credentials, executables or installed skills. Only the running app can grant access. The exporter never installs or launches clients.
+All authenticated clients can discover the selected folder's absolute path with `get_pdf_folder`. A local path may include your username. MCP does not grant the client filesystem permissions or transfer the PDF. Use a folder dedicated to files you intend to share with these clients.
 
-From the repository root, regenerate the ZIP and check the examples with these commands.
+If the client can access the attachment and the selected folder, it can copy the requested PDF there under a unique name. The copy stays in that folder. If the client cannot do this, place the PDF there yourself and give it the exact filename. Keep the PDF directly inside the folder and within 32 MiB.
 
-```sh
-python3 scripts/agents/export_integrations.py \
-  --archive website/static/downloads/esemnbun-agent-integrations.zip
-python3 -m unittest discover -s scripts/agents -p 'test_*.py' -v
-```
+For example, ask the agent to “Check the attached PDF, then ask me to sign that exact copy with a stamp on the last page.” The skill compares the files' SHA-256 hashes and sends the checked digest with the signing request. Review the PDF and the stamp in eSemnBun.
 
-The tests check the configuration shapes, absence of obsolete command options and archive contents. They do not exercise installed clients or a physical card. Check the [MCP contract](../../spec/mcp.md) and current native server implementations when changing tools, inputs, permissions or request lifetimes.
+## Signing several PDFs together
+
+Ask the agent to “Prepare the agreement and its annex for signing together. Put a stamp on the last page of the agreement only.” The agent can use `prepare_signing_batch` for 2–10 PDFs with distinct filenames, up to 32 MiB in total. The app checks all files, then opens one review. Preview each PDF and adjust its stamp. One approval signs the entire list.
+
+## Finding signed copies
+
+The agent checks each returned `output_path` against its `output_sha256` before giving you a link or file here. If the path is unavailable or the check fails, look for the returned filename in your selected folder. If signing stops early, some PDFs may already be signed. Check the reported copies before deciding what to do next. The skill never resubmits the batch automatically.
+
+[MCP contract and limits](https://esemnbun.md/packages/mcp.md)

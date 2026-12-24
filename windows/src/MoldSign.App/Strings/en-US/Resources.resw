@@ -677,9 +677,15 @@ eSemnBun</value></data>
   <data name="automation_mcp_off" xml:space="preserve"><value>Off</value></data>
   <data name="automation_mcp_unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="automation_mcp_retry" xml:space="preserve"><value>The server couldn’t start. Turn MCP off and back on to try again.</value></data>
-  <data name="automation_mcp_scope" xml:space="preserve"><value>You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results with their providers.</value></data>
   <data name="automation_mcp_folder" xml:space="preserve"><value>Choose a folder for your PDFs</value></data>
-  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Authorized clients see the folder path to copy PDF attachments here. They can verify PDFs, request signatures and get the path to each signed copy saved here. Subfolders are excluded.</value></data>
+  <data name="automation_mcp_batch_title" xml:space="preserve"><value>Review {0} PDFs</value></data>
+  <data name="automation_mcp_batch_review" xml:space="preserve"><value>Review each PDF and any stamp before approving the whole request.</value></data>
+  <data name="automation_mcp_batch_approve" xml:space="preserve"><value>Sign all ({0})</value></data>
+  <data name="automation_mcp_batch_document" xml:space="preserve"><value>Document {0} of {1}</value></data>
+  <data name="automation_mcp_batch_next" xml:space="preserve"><value>Next PDF</value></data>
+  <data name="automation_mcp_batch_previous" xml:space="preserve"><value>Previous PDF</value></data>
   <data name="automation_mcp_forget" xml:space="preserve"><value>Forget Folder…</value></data>
   <data name="automation_mcp_folder_error" xml:space="preserve"><value>Can’t use this folder. Choose one where you can read and write files.</value></data>
   <data name="automation_mcp_forget_question" xml:space="preserve"><value>Forget the PDF folder?</value></data>

@@ -85,7 +85,7 @@ for (const locale of locales) {
   assert.equal(manifest.mcp.localEndpoint, 'http://127.0.0.1:18481/mcp');
   assert.equal(manifest.mcp.authentication, 'bearer');
   assert.equal(manifest.mcp.signingApproval, 'desktop-app');
-  assert.deepEqual(manifest.mcp.tools, ['verify_pdf', 'prepare_signing', 'get_job', 'cancel_job']);
+  assert.deepEqual(manifest.mcp.tools, ['get_pdf_folder', 'verify_pdf', 'prepare_signing', 'prepare_signing_batch', 'get_job', 'cancel_job']);
   assert.equal(manifest.mcp.setup, absolute(locale, 'docs/integrations/mcp-agents/'));
   assert.equal(manifest.mcp.remoteEndpoint, null);
   assert.equal(manifest.mcp.documentation, absolute(locale, 'docs/mcp-moldsign/'));

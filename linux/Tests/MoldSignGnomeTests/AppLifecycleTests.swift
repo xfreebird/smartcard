@@ -27,6 +27,7 @@ final class AppLifecycleTests: GnomeTestCase {
             // The app's dialog hooks capture its window, which owns the controller: break the cycle.
             let controller = harness.controller
             controller.askPIN = nil; controller.askStamp = nil; controller.askConsent = nil
+            controller.askAgentBatch = nil
             controller.askAgentApproval = nil; controller.askConfirm = nil; controller.toast = nil
             controller.toastWithAction = nil; controller.reveal = nil; controller.presentWindow = nil
             controller.requestDemoMode = nil; controller.configureLoginStartup = nil
@@ -178,6 +179,14 @@ final class AppLifecycleTests: GnomeTestCase {
         GTKTest.pump(0.2)
         cancel?()
         guard case .cancel? = stamp else { return XCTFail("Cancelling the editor answers cancel") }
+        var item = SignItem(url: pdf)
+        item.previewPDF = try Data(contentsOf: pdf)
+        var batchCancelled = false
+        let cancelBatch = harness.controller.askAgentBatch?([item, item], "ION", "Editor", ["One", "Two"]) {
+            batchCancelled = $0 == nil
+        }
+        cancelBatch?()
+        XCTAssertTrue(batchCancelled)
         var loginAnswer: Bool?
         harness.controller.configureLoginStartup?(false) { loginAnswer = $0 }
         XCTAssertEqual(loginAnswer, true)

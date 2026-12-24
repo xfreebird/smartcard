@@ -6,6 +6,16 @@ import MoldSignKit
 enum MacAgentDecision {
     case rejected
     case approved(PDFStampPlacement?)
+    case approvedBatch([PDFStampPlacement?])
+
+    /// An absent stamp is valid. An absent decision for even one PDF is not.
+    func stamps(for count: Int) -> [PDFStampPlacement?]? {
+        switch self {
+        case .approved(let stamp) where count == 1: return [stamp]
+        case .approvedBatch(let stamps) where count > 1 && stamps.count == count: return stamps
+        default: return nil
+        }
+    }
 }
 
 /// Every MCP signing request requires an explicit decision in the Mac app.
@@ -20,6 +30,21 @@ final class MacAgentApproval {
     func cancel() {
         review?.reject()
         cancelPINAcquisition?()
+    }
+
+    func signBatch(documents: [MacMCPDocument], client: String,
+                   authorized: () -> Bool, willSign: () -> Void,
+                   signed: @escaping @MainActor (Int, Data) async throws -> Void) async throws {
+        guard (2...10).contains(documents.count) else { throw CocoaError(.fileReadCorruptFile) }
+        defer { cancelPINAcquisition = nil }
+        try await model.signAgentDocuments(documents.map { ($0.filename, $0.bytes) }, approve: { certificate in
+            guard authorized() else { return .rejected }
+            let window = MacMCPReview(documents: documents, client: client, holder: certificate.holder,
+                                      certificateHash: certificate.der.sha256().hexString,
+                                      phone: self.model.cardIsOnPhone ? self.model.phoneSigner.phone?.name : nil)
+            return await self.present(window)
+        }, stillAuthorized: authorized, trackPIN: { self.cancelPINAcquisition = $0 },
+           willSign: willSign, signed: signed)
     }
 
     func sign(pdf: Data, name: String, hash: String, client: String, stamp: PDFStampPlacement? = nil,
@@ -42,10 +67,14 @@ final class MacAgentApproval {
                                       certificateHash: certificate.der.sha256().hexString,
                                       phone: self.model.cardIsOnPhone ? self.model.phoneSigner.phone?.name : nil,
                                       stampedPDF: initial.map { (pdf, $0) })
-            self.review = window
-            defer { window.close(); self.review = nil }
-            return await window.present()
+            return await self.present(window)
         }, stillAuthorized: authorized, trackPIN: { self.cancelPINAcquisition = $0 },
            willSign: willSign)
+    }
+
+    private func present(_ window: MacMCPReview) async -> MacAgentDecision {
+        review = window
+        defer { window.close(); review = nil }
+        return await window.present()
     }
 }

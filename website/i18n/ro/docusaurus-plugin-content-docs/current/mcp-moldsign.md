@@ -6,7 +6,7 @@ sidebar_label: "MoldSign MCP"
 
 # Verifică și semnează PDF-uri cu un agent AI
 
-Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un PDF sau îți poate propune să îl semnezi. Tu alegi dosarul la care au acces clienții. Aprobi fiecare semnare în aplicația pentru calculator. eSemnBun este o alternativă independentă la MoldSign, fără afiliere oficială cu STISC.
+Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un PDF sau îți poate propune să îl semnezi. Tu alegi dosarul la care au acces clienții. Aprobi fiecare cerere de semnare în aplicația pentru calculator. eSemnBun este o alternativă independentă la MoldSign, fără afiliere oficială cu STISC.
 
 [Conectează agentul](./integrations/mcp-agents.md) · [Descarcă aplicația](/downloads/)
 
@@ -14,14 +14,20 @@ Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un 
 
 | Instrument | Ce se întâmplă |
 | --- | --- |
+| `get_pdf_folder` | Trimite clienților autorizați calea absolută a dosarului ales pentru PDF-uri. Nu listează fișierele și nu acordă acces la ele. |
 | `verify_pdf` | Verifică offline PDF-ul indicat. Returnează numărul de semnături, amprenta fișierului și rezultatul. Nu cere cardul sau aprobarea ta. |
 | `prepare_signing` | Deschide un PDF pentru examinare. Agentul poate propune paginile și poziția ștampilei vizibile. Poți modifica ștampila, aproba sau refuza cererea. |
-| `get_job` | Arată starea și rezultatul cererii acelui client. |
+| `prepare_signing_batch` | Deschide 2–10 PDF-uri de cel mult 32 MiB în total într-o singură fereastră. Verifici fiecare fișier și ajustezi ștampila. Aprobi întreaga listă o singură dată. |
+| `get_job` | Arată starea cererii acelui client. După semnare, returnează numele fișierului semnat, amprenta și, dacă este disponibilă, calea absolută. |
 | `cancel_job` | Cere anularea. O semnătură deja aplicată nu poate fi retrasă. |
 
 Alege un dosar separat și pune în el doar PDF-urile destinate clienților autorizați. Agentul trebuie să cunoască numele fișierului. Prin MCP nu poate explora dosare sau descărca PDF-ul. La semnare se creează o copie în același dosar. Verifică numele primit înainte de a o deschide.
 
-**Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client numele fișierelor, amprentele și rezultatele.
+Dacă are deja permisiuni locale, agentul poate copia în acest dosar un singur atașament ales de tine, sub un nume nou. Prin `expected_sha256` în `prepare_signing` poate verifica dacă aplicația a primit exact acel fișier. Dacă diferă conținutul, semnarea se oprește. După aprobare, cere-i agentului să verifice fișierul semnat folosind `output_sha256` înainte să ți-l ofere în această sesiune. Trimiterea lui în altă parte necesită acordul tău.
+
+Chiar dacă cererea pentru mai multe PDF-uri are starea `failed` sau `cancelled`, unele fișiere pot fi deja semnate. Verifică fiecare element din `documents`. Nu retrimite automat cererea.
+
+**Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client căile locale, numele fișierelor, amprentele și rezultatele.
 
 ## Ce interfață aleg?
 

@@ -709,6 +709,135 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - Automation (agent) signing
 
+    private func agentPDFs(_ count: Int = 2) -> [MCPDocument] {
+        (0..<count).map { index in
+            let bytes = Data("%PDF-1.4 document \(index)".utf8)
+            return MCPDocument(filename: "file-\(index).pdf", hash: bytes.sha256().hexString,
+                               stamp: index == 0 ? PDFStampPlacement(page: 0) : nil, bytes: bytes)
+        }
+    }
+
+    func testAgentBatchReviewsSnapshotsTogetherAndAsksOnceForPIN() throws {
+        let h = make(transport: { _ in throw CardError.wrongPIN(remaining: 1) })
+        let documents = agentPDFs()
+        var reviews = 0, starts = 0
+        var failure: Error?
+        var approve: (([PDFStampPlacement?]?) -> Void)?
+        h.controller.askAgentBatch = { items, _, client, details, answer in
+            reviews += 1
+            XCTAssertTrue(client.contains("Editor"))
+            XCTAssertEqual(items.compactMap(\.previewPDF), documents.map(\.bytes))
+            XCTAssertEqual(items.map(\.startsWithStamp), [true, false])
+            XCTAssertEqual(details.count, documents.count)
+            for (text, document) in zip(details, documents) {
+                XCTAssertTrue(text.contains(document.hash))
+                XCTAssertTrue(text.contains(document.filename))
+            }
+            approve = answer
+            return { answer(nil) }
+        }
+        h.controller.signAgentBatch(documents, folder: folder, client: "Editor", authorized: { true },
+                                    willSign: { starts += 1 }, mayStart: { true },
+                                    save: { _, _ in XCTFail("Wrong PIN") }) { error in
+            failure = error
+        }
+        XCTAssertTrue(h.controller.isSigning)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        approve?([nil, nil])
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }, timeout: 3))
+        let pin = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertFalse(pin.request.canRemember)
+        pin.answer(PinEntry(pin: "9999", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        guard case CardError.wrongPIN? = failure else { return XCTFail("Expected wrong PIN") }
+        XCTAssertEqual(h.vault.deleted, ["cert0"])
+        XCTAssertEqual(starts, 1)
+        XCTAssertEqual(reviews, 1)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertTrue(h.stamps.isEmpty && h.approvals.isEmpty && h.controller.signItems.isEmpty)
+    }
+
+    func testAgentBatchCanBeWithdrawnBeforeOrAfterReviewAndRejectsMissingPlacements() throws {
+        let h = make()
+        var approve: (([PDFStampPlacement?]?) -> Void)?
+        var authorized = true, cancelled = 0
+        h.controller.askAgentBatch = { _, _, _, _, answer in
+            approve = answer
+            return { answer(nil) }
+        }
+        func start() {
+            h.controller.signAgentBatch(agentPDFs(), folder: folder, client: "Editor", authorized: { authorized },
+                                        willSign: { XCTFail("No signing permitted") }, mayStart: { true },
+                                        save: { _, _ in XCTFail("No signing permitted") }) { error in
+                guard case AppController.AgentSigningError.cancelled? = error else { return XCTFail("Expected cancellation") }
+                cancelled += 1
+            }
+        }
+        start()
+        h.controller.cancelAgentPreview()
+        start()
+        approve?([nil])
+        XCTAssertEqual(cancelled, 2)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        start()
+        approve?([nil, nil])
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }, timeout: 3))
+        authorized = false
+        let pin = try XCTUnwrap(h.pinRequests.first)
+        pin.answer(PinEntry(pin: "9999", remember: false))
+        XCTAssertEqual(cancelled, 3)
+        XCTAssertFalse(h.controller.isSigning)
+    }
+
+    func testAgentBatchUsesReviewedPlacementsAndStopsAtFirstFailure() {
+        let documents = agentPDFs(3)
+        let stamp = PDFStampPlacement(page: 2)
+        var visited: [Data] = []
+        var saved: [Data] = []
+        let partial = AppController.signReviewedPDFs(documents, placements: [nil, stamp, nil], mayStart: { true },
+                                                     save: { _, data in saved.append(data) }) { bytes, placement in
+            XCTAssertEqual(saved.count, visited.count, "Publish each signature before starting another")
+            visited.append(bytes)
+            if visited.count == 2 {
+                XCTAssertEqual(placement?.page, 2)
+                throw CardError.cardChanged
+            }
+            XCTAssertNil(placement)
+            return bytes + Data("signed".utf8)
+        }
+        XCTAssertEqual(visited, documents.prefix(2).map(\.bytes))
+        XCTAssertEqual(partial.completed, 1)
+        XCTAssertEqual(saved, [documents[0].bytes + Data("signed".utf8)])
+        guard case CardError.cardChanged? = partial.error else { return XCTFail("Expected card change") }
+        saved.removeAll()
+        let complete = AppController.signReviewedPDFs(documents, placements: [nil, nil, nil], mayStart: { true }, save: { index, data in
+            XCTAssertEqual(index, saved.count)
+            saved.append(data)
+        }) { bytes, _ in bytes }
+        XCTAssertNil(complete.error)
+        XCTAssertEqual(complete.completed, 3)
+        XCTAssertEqual(saved, documents.map(\.bytes))
+    }
+
+    func testAgentBatchStopsOnRevocationOrWriteFailureBeforeNextSignature() {
+        let documents = agentPDFs(3)
+        for revoke in [false, true] {
+            var permitted = true, signed = 0
+            let result = AppController.signReviewedPDFs(documents, placements: [nil, nil, nil], mayStart: { permitted },
+                                                         save: { index, _ in
+                XCTAssertEqual(index, 0)
+                if revoke { permitted = false } else { throw CocoaError(.fileWriteNoPermission) }
+            }) { bytes, _ in
+                signed += 1
+                return bytes
+            }
+            XCTAssertEqual(signed, 1)
+            XCTAssertEqual(result.completed, revoke ? 1 : 0)
+            XCTAssertNotNil(result.error)
+            XCTAssertEqual(result.error is CancellationError, revoke)
+        }
+    }
+
     func testAgentSigningIsRefusedWithoutApprovalUIOrCard() {
         let h = make(cards: 0)
         var results: [Result<Data, Error>] = []

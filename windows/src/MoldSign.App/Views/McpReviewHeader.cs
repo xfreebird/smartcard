@@ -9,7 +9,7 @@ namespace MoldSign.App.Views;
 /// <summary>What a client's signing request says above its options: the file, who asks, who signs, and the hashes.</summary>
 internal static class McpReviewHeader
 {
-    internal static UIElement Create(McpReviewRequest review)
+    internal static UIElement Create(McpReviewRequest review, bool batch = false)
     {
         TextBlock Text(string text, double opacity = 1, double size = 14) =>
             new() { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = opacity, FontSize = size };
@@ -25,7 +25,7 @@ internal static class McpReviewHeader
         signer.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         AutomationProperties.SetAutomationId(signer, "McpReviewSigner");
         panel.Children.Add(signer);
-        panel.Children.Add(Text(Loc.Get("automation_mcp_review"), .7));
+        panel.Children.Add(Text(Loc.Get(batch ? "automation_mcp_batch_review" : "automation_mcp_review"), .7));
         if (review.Phone is { } phone) panel.Children.Add(Text(Loc.Format("automation_approve_phone", phone), .7));
 
         var hashes = new StackPanel { Spacing = 8 };

@@ -33,6 +33,7 @@ public sealed class AppMcpService
     private readonly IAppMcpStore _store;
     private readonly Func<bool> _demo;
     private readonly AppMcpSign _sign;
+    private readonly AppMcpSignBatch? _signBatch;
     private readonly int _port;
     private Configuration _configuration;
     private AppMcpJobs? _jobs;
@@ -46,10 +47,12 @@ public sealed class AppMcpService
     /// <param name="demo">Whether demo mode is on. The server never runs then. Call <see cref="Refresh"/> when it changes.</param>
     /// <param name="sign">The review and the signature, see <see cref="AppMcpSign"/>.</param>
     /// <param name="port">Another port for tests; the client configurations always name the default one.</param>
-    public AppMcpService(IAppMcpStore store, Func<bool> demo, AppMcpSign sign, int port = AppMcpListener.DefaultPort)
+    /// <param name="signBatch">Reviews all captured PDFs together before signing.</param>
+    public AppMcpService(IAppMcpStore store, Func<bool> demo, AppMcpSign sign, int port = AppMcpListener.DefaultPort, AppMcpSignBatch? signBatch = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         (_store, _demo, _sign, _port) = (store, demo, sign, port);
+        _signBatch = signBatch;
         _configuration = Load(store);
         if (_configuration.Folder is not { } folder) return;
         try { using var opened = new AppMcpFolder(folder); _folderPath = opened.Path; }
@@ -87,7 +90,7 @@ public sealed class AppMcpService
                 {
                     var folder = new AppMcpFolder(selection);
                     _folderPath = folder.Path;
-                    _jobs = jobs = new AppMcpJobs(folder, _configuration.Clients, SignAsync);
+                    _jobs = jobs = new AppMcpJobs(folder, _configuration.Clients, SignAsync, signBatch: SignBatchAsync);
                     session = _session;
                     _status = AppMcpStatus.Starting;
                 }
@@ -104,6 +107,9 @@ public sealed class AppMcpService
 
     private Task<byte[]> SignAsync(AppMcpJob job, byte[] pdf, CancellationToken withdrawn) =>
         _demo() ? Task.FromException<byte[]>(new OperationCanceledException()) : _sign(job, pdf, withdrawn);
+
+    private Task SignBatchAsync(AppMcpJob job, IReadOnlyList<byte[]> pdfs, CancellationToken withdrawn) =>
+        _demo() || _signBatch is null ? Task.FromException(new OperationCanceledException()) : _signBatch(job, pdfs, withdrawn);
 
     private async Task ListenAsync(AppMcpJobs jobs, int session)
     {

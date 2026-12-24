@@ -687,6 +687,12 @@ enum L10n {
         case automation_mcp_scope
         case automation_mcp_folder
         case automation_mcp_folder_hint
+        case automation_mcp_batch_title
+        case automation_mcp_batch_review
+        case automation_mcp_batch_approve
+        case automation_mcp_batch_document
+        case automation_mcp_batch_next
+        case automation_mcp_batch_previous
         case automation_mcp_forget
         case automation_mcp_folder_error
         case automation_mcp_forget_question
@@ -4142,9 +4148,9 @@ enum L10n {
     "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
   },
   "automation_mcp_scope": {
-    "ro": "Aprobi fiecare semnătură. Metoda de semnare, PIN-ul și PDF-urile rămân private. Clienții pot transmite furnizorilor lor rezultate, nume de fișiere și valori hash.",
-    "en": "You approve every signature. Your signing method, PIN and PDFs stay private. Clients may share results, filenames and hashes with their providers.",
-    "ru": "Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов."
+    "ro": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate.",
+    "en": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results with their providers.",
+    "ru": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты."
   },
   "automation_mcp_folder": {
     "ro": "Alege un dosar pentru PDF-uri",
@@ -4152,9 +4158,39 @@ enum L10n {
     "ru": "Выберите папку для PDF"
   },
   "automation_mcp_folder_hint": {
-    "ro": "Clienții pot verifica PDF-urile direct din acest dosar și pot cere semnarea lor. Copiile semnate se salvează aici. Subdosarele sunt excluse.",
-    "en": "Clients can verify PDFs in this folder and request signatures. Signed copies go here too. Subfolders stay private.",
-    "ru": "Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны."
+    "ro": "Clienții autorizați văd calea dosarului pentru a copia aici PDF-uri atașate. Pot verifica PDF-uri, cere semnături și primi calea fiecărei copii semnate din dosar. Subdosarele sunt excluse.",
+    "en": "Authorized clients see the folder path to copy PDF attachments here. They can verify PDFs, request signatures and get the path to each signed copy saved here. Subfolders are excluded.",
+    "ru": "Клиенты с доступом видят путь к папке для копирования PDF-вложений. Они могут проверять PDF, запрашивать подписи и получать пути к подписанным копиям в этой папке. Подпапки недоступны."
+  },
+  "automation_mcp_batch_title": {
+    "ro": "Examinează %d PDF-uri",
+    "en": "Review %d PDFs",
+    "ru": "Просмотр PDF (%d)"
+  },
+  "automation_mcp_batch_review": {
+    "ro": "Verifică fiecare PDF și eventualele ștampile înainte de a aproba întreaga cerere.",
+    "en": "Review each PDF and any stamp before approving the whole request.",
+    "ru": "Перед одобрением всего запроса проверьте каждый PDF и его штамп, если он есть."
+  },
+  "automation_mcp_batch_approve": {
+    "ro": "Semnează toate (%d)",
+    "en": "Sign all (%d)",
+    "ru": "Подписать все (%d)"
+  },
+  "automation_mcp_batch_document": {
+    "ro": "Documentul %d din %d",
+    "en": "Document %d of %d",
+    "ru": "Документ %d из %d"
+  },
+  "automation_mcp_batch_next": {
+    "ro": "PDF-ul următor",
+    "en": "Next PDF",
+    "ru": "Следующий PDF"
+  },
+  "automation_mcp_batch_previous": {
+    "ro": "PDF-ul anterior",
+    "en": "Previous PDF",
+    "ru": "Предыдущий PDF"
   },
   "automation_mcp_forget": {
     "ro": "Uită dosarul…",

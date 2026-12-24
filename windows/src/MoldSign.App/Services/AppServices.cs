@@ -57,7 +57,8 @@ public sealed partial class AppServices : IAsyncDisposable
         Readers = demoScenario is { } scenario ? new DemoReaderSource(scenario) : dependencies.Readers ?? new ReaderWatcher();
         Pins = IsDemo ? new DemoPinVault() : dependencies.Pins ?? new PinVault(ownerWindow);
         Cards = new SavedCards(Path.Combine(AppSettings.DataFolder, "Cards"), Pins, UserDataProtection.ProtectDetails, UserDataProtection.UnprotectDetails);
-        Mcp = new AppMcpService(new AppMcpFileStore(Path.Combine(AppSettings.DataFolder, "local-mcp.json")), () => IsDemo, SignForClientAsync);
+        Mcp = new AppMcpService(new AppMcpFileStore(Path.Combine(AppSettings.DataFolder, "local-mcp.json")), () => IsDemo,
+            SignForClientAsync, signBatch: SignBatchForClientAsync);
         Consent = new ConsentCoordinator(ui, Pins, Settings);
         // Every operation names its PC/SC reader (the wallet selection); null = the first reader with a card.
         _demo = IsDemo ? new DemoSession() : null;

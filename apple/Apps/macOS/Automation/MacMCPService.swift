@@ -56,27 +56,18 @@ final class MacMCPService {
         do {
             let folder = try MacMCPFolder(bookmark: bookmark)
             folderURL = folder.url
-            let session = MacMCPJobs(folder: folder, clients: clients) { [weak model] job, pdf in
-                guard let model, !model.demoMode else { throw CancellationError() }
-                let review = MacAgentApproval(model: model)
-                job.cancelReview = { review.cancel() }
-                defer { job.cancelReview = nil }
-                do {
-                    return try await review.sign(pdf: pdf, name: job.filename, hash: job.hash,
-                                                 client: job.client.name, stamp: job.stamp,
-                                                 authorized: { job.authorized },
-                                                 willSign: { job.signingStarted() })
-                } catch AppModel.AgentSigningError.cancelled {
-                    throw CancellationError()
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    if case AppModel.AgentSigningError.noCard = error {
-                        model.lastError = PresentedError(messageText: .localized(.automation_mcp_no_signer),
-                                                         recoveryText: .verbatim(""))
-                    }
-                    // Only the local app may see the original signing error.
-                    throw ConfigurationError.unavailable
+            let session = MacMCPJobs(folder: folder, clients: clients, signBatch: { [weak model] job, documents, save in
+                try await Self.withReview(model, job: job) { review in
+                    try await review.signBatch(documents: documents, client: job.client.name,
+                                               authorized: { job.authorized },
+                                               willSign: { job.signingStarted() }, signed: save)
+                }
+            }) { [weak model] job, pdf in
+                try await Self.withReview(model, job: job) { review in
+                    try await review.sign(pdf: pdf, name: job.filename, hash: job.hash,
+                                          client: job.client.name, stamp: job.stamp,
+                                          authorized: { job.authorized },
+                                          willSign: { job.signingStarted() })
                 }
             }
             jobs = session
@@ -92,6 +83,28 @@ final class MacMCPService {
             if jobs == nil { folderURL = nil }
             stop()
             status = .unavailable
+        }
+    }
+
+    private static func withReview<Result>(_ model: AppModel?, job: MacMCPJob,
+                                           _ body: (MacAgentApproval) async throws -> Result) async throws -> Result {
+        guard let model, !model.demoMode else { throw CancellationError() }
+        let review = MacAgentApproval(model: model)
+        job.cancelReview = { review.cancel() }
+        defer { job.cancelReview = nil }
+        do {
+            return try await body(review)
+        } catch AppModel.AgentSigningError.cancelled {
+            throw CancellationError()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if case AppModel.AgentSigningError.noCard = error {
+                model.lastError = PresentedError(messageText: .localized(.automation_mcp_no_signer),
+                                                 recoveryText: .verbatim(""))
+            }
+            // Only the local app may see the original signing error.
+            throw ConfigurationError.unavailable
         }
     }
 

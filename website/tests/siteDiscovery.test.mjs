@@ -112,7 +112,7 @@ test('discovery files describe every localized document and pass the SEO verifie
   await buildSite(root);
   const manifest = JSON.parse(await readFile(path.join(root, 'ro/discovery.json'), 'utf8'));
   assert.equal(manifest.description, catalog.seoDescription.ro);
-  assert.deepEqual(manifest.mcp.tools, ['verify_pdf', 'prepare_signing', 'get_job', 'cancel_job']);
+  assert.deepEqual(manifest.mcp.tools, ['get_pdf_folder', 'verify_pdf', 'prepare_signing', 'prepare_signing_batch', 'get_job', 'cancel_job']);
   assert.equal(manifest.mcp.setup, absolute('ro', 'docs/integrations/mcp-agents/'));
   for (const locale of locales) {
     const guide = await readFile(path.join(root, prefix(locale), 'markdown/integrations/mcp-agents.md'), 'utf8');

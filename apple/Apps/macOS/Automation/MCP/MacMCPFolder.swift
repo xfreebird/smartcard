@@ -1,17 +1,26 @@
 #if os(macOS)
 import Darwin
 import Foundation
+import MoldSignKit
 
 /// The person chooses a directory in the app. A client can only name a single PDF in it.
 /// Keep the directory open so a rename or replacement at the original path cannot redirect I/O.
-final class MacMCPFolder: Sendable {
+final class MacMCPFolder: MCPInputFolder {
     private enum Failure: Error { case folderUnavailable, invalidPDF, saveFailed }
     private struct Selection: Codable {
         let bookmark: Data
         let inode: ino_t
     }
 
-    private static let inputLimit = 32 * 1024 * 1024
+    struct Output: Sendable {
+        let name: String
+        fileprivate let device: dev_t
+        fileprivate let inode: ino_t
+        fileprivate let size: off_t
+        fileprivate let modified: timespec
+    }
+
+    static let inputLimit = MCPPreflight.inputLimit
     private let directory: Int32
     let url: URL
 
@@ -80,21 +89,40 @@ final class MacMCPFolder: Sendable {
     }
 
     static func isPDFName(_ name: String) -> Bool {
-        let forbidden = CharacterSet(charactersIn: "/\\:").union(.controlCharacters).union(.newlines)
-        return name.utf8.count <= 255 && !name.utf8.starts(with: ".".utf8) &&
-            name.suffix(4).lowercased() == ".pdf" && !name.unicodeScalars.contains { forbidden.contains($0) || $0.properties.isBidiControl }
+        MacMCPRPC.isPDFName(name)
+    }
+
+    // A bookmark may outlive the path a client would use. Verify the public path
+    // against the pinned directory, even though app I/O still uses its descriptor.
+    var currentPath: String? {
+        guard url.path.hasPrefix("/"), let current = try? Self.openDirectory(url) else { return nil }
+        defer { close(current) }
+        var pinned = stat(), live = stat()
+        guard fstat(directory, &pinned) == 0, fstat(current, &live) == 0,
+              pinned.st_dev == live.st_dev, pinned.st_ino == live.st_ino else { return nil }
+        return url.path
+    }
+
+    func path(for output: Output) -> String? {
+        var entry = stat()
+        guard fstatat(directory, output.name, &entry, AT_SYMLINK_NOFOLLOW) == 0,
+              entry.st_mode & S_IFMT == S_IFREG, entry.st_nlink == 1, entry.st_flags & UInt32(UF_HIDDEN) == 0,
+              entry.st_dev == output.device, entry.st_ino == output.inode, entry.st_size == output.size,
+              entry.st_mtimespec.tv_sec == output.modified.tv_sec, entry.st_mtimespec.tv_nsec == output.modified.tv_nsec,
+              currentPath != nil else { return nil }
+        return url.appendingPathComponent(output.name).path
     }
 
     var canSave: Bool { faccessat(directory, ".", W_OK | X_OK, 0) == 0 }
 
-    func readPDF(named name: String) throws -> Data {
+    func readPDF(named name: String, remainingBytes: Int = MacMCPFolder.inputLimit) throws -> Data {
         guard Self.isPDFName(name) else { throw Failure.invalidPDF }
         let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { throw Failure.invalidPDF }
         defer { close(fd) }
         var before = stat()
         guard fstat(fd, &before) == 0, before.st_mode & S_IFMT == S_IFREG, before.st_nlink == 1, before.st_flags & UInt32(UF_HIDDEN) == 0,
-              before.st_size > 0, before.st_size <= Self.inputLimit else { throw Failure.invalidPDF }
+              before.st_size > 0, before.st_size <= min(remainingBytes, Self.inputLimit) else { throw Failure.invalidPDF }
         // APFS commonly accepts a different case. Check the actual spelling on the opened file.
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &path) == 0,
@@ -117,7 +145,7 @@ final class MacMCPFolder: Sendable {
         return data
     }
 
-    func saveSignedPDF(_ data: Data, originalName: String, id: UUID) throws -> String {
+    func saveSignedPDF(_ data: Data, originalName: String, id: UUID) throws -> Output {
         // Only the app's signer supplies these bytes. A stamp on many pages can
         // legitimately add several MiB to an input already at the read limit.
         guard Self.isPDFName(originalName), data.starts(with: "%PDF-".utf8) else { throw Failure.invalidPDF }
@@ -148,7 +176,8 @@ final class MacMCPFolder: Sendable {
         else { throw Failure.saveFailed }
         published = true
         guard belongsToOutput(name) else { throw Failure.saveFailed }
-        return name
+        return Output(name: name, device: written.st_dev, inode: written.st_ino,
+                      size: written.st_size, modified: written.st_mtimespec)
     }
 }
 #endif

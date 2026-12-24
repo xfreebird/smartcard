@@ -677,9 +677,15 @@ eSemnBun</value></data>
   <data name="automation_mcp_off" xml:space="preserve"><value>Выкл.</value></data>
   <data name="automation_mcp_unavailable" xml:space="preserve"><value>Недоступен</value></data>
   <data name="automation_mcp_retry" xml:space="preserve"><value>Не удалось запустить сервер. Выключите и снова включите MCP.</value></data>
-  <data name="automation_mcp_scope" xml:space="preserve"><value>Вы одобряете каждую подпись. Клиенты не видят способ подписания, PIN и содержимое PDF. Они могут передавать поставщикам услуг результаты, имена и хеши файлов.</value></data>
+  <data name="automation_mcp_scope" xml:space="preserve"><value>Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты.</value></data>
   <data name="automation_mcp_folder" xml:space="preserve"><value>Выберите папку для PDF</value></data>
-  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Клиенты могут проверять PDF в этой папке и запрашивать подписи. Подписанные копии сохраняются здесь же. Вложенные папки недоступны.</value></data>
+  <data name="automation_mcp_folder_hint" xml:space="preserve"><value>Клиенты с доступом видят путь к папке для копирования PDF-вложений. Они могут проверять PDF, запрашивать подписи и получать пути к подписанным копиям в этой папке. Подпапки недоступны.</value></data>
+  <data name="automation_mcp_batch_title" xml:space="preserve"><value>Просмотр PDF ({0})</value></data>
+  <data name="automation_mcp_batch_review" xml:space="preserve"><value>Перед одобрением всего запроса проверьте каждый PDF и его штамп, если он есть.</value></data>
+  <data name="automation_mcp_batch_approve" xml:space="preserve"><value>Подписать все ({0})</value></data>
+  <data name="automation_mcp_batch_document" xml:space="preserve"><value>Документ {0} из {1}</value></data>
+  <data name="automation_mcp_batch_next" xml:space="preserve"><value>Следующий PDF</value></data>
+  <data name="automation_mcp_batch_previous" xml:space="preserve"><value>Предыдущий PDF</value></data>
   <data name="automation_mcp_forget" xml:space="preserve"><value>Забыть папку…</value></data>
   <data name="automation_mcp_folder_error" xml:space="preserve"><value>Не удалось использовать папку. Выберите папку с доступом для чтения и записи.</value></data>
   <data name="automation_mcp_forget_question" xml:space="preserve"><value>Забыть папку для PDF?</value></data>

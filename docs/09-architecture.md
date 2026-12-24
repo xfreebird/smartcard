@@ -298,7 +298,15 @@ Per-platform hosting:
 
 Each desktop app hosts its own optional [MCP listener](../spec/mcp.md) on `http://127.0.0.1:18481/mcp`. The user selects one folder for visible PDFs and issues a separate token per client. The app checks the token on each request and restricts job status and cancellation to the originating client. Replacing the folder revokes the existing clients.
 
-`verify_pdf` works offline. `prepare_signing` captures one PDF and opens native review. A client can suggest pages and placement. The user can edit or remove the stamp before approving. The app uses its selected reader or paired phone, and only the app knows which. A signed copy receives a new filename in the same folder. `get_job` and `cancel_job` expose the outcome without the PIN, certificate, device or PDF contents.
+The read-only `get_pdf_folder` discloses the selected absolute path and size limit to authorized clients. MCP cannot list files, accept arbitrary paths or grant filesystem access. A client with its own local permissions can copy a user-selected attachment under a fresh visible basename, then compare the offline `verify_pdf` digest with the source. For that workflow, pass the original digest as `expected_sha256` to `prepare_signing`. The app compares it with the captured PDF before review. A mismatch stops the request with `PDF_MISMATCH`.
+
+`prepare_signing_batch` accepts one ordered `documents` array of 2–10 PDFs, each with a distinct `filename` and its own optional `expected_sha256` and `stamp`. The 32 MiB limit covers all inputs together. All documents must pass preflight before the app creates one job. One review lets the user preview each PDF and edit each stamp. One approval covers the entire batch.
+
+Review and signing use the same captured bytes. A client can suggest pages and placement. The user can edit or remove the stamp before approving. The app privately uses its selected reader or paired phone. `get_job` and `cancel_job` keep the PIN, certificate, device and PDF contents private.
+
+For batches, the ordered `documents` response replaces the single-file fields. Every item contains `filename` and `input_sha256`. Check each item for `output_filename`, `output_sha256` and any available `output_path` from `get_job`, even on `failed` or `cancelled`. Earlier files can remain signed. Never resubmit the batch automatically.
+
+A signed copy receives a new filename in the same folder. For a completed job, `get_job` can return the absolute `output_path` to the requesting client. Verify the actual signed bytes against `output_sha256` before presenting a local link or file in the session. An unavailable path leaves the completed state, filename and digest intact. Ask the user to check the folder. Never automatically sign again or forward the file.
 
 The native [CLI](../spec/cli.md) is a separate process with no MCP entry point or desktop approval dependency. It supports reader-based signing, file protection, a PIN-free optional card details read and offline PDF/XML verification. Only the Swift CLI also offers `server` for the browser bridge.
 

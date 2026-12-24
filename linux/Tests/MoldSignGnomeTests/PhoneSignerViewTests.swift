@@ -651,6 +651,47 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertFalse(h.controller.canCancelSigning)
     }
 
+    func testAgentBatchAsksPhoneForWholeListAndStopsOnFirstInvalidSignature() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Telefon", certificate: card)])
+        let directory = TestEnvironment.directory()
+        let bytes = try Data(contentsOf: Fixtures.pdf(in: directory))
+        let documents = ["first.pdf", "second.pdf"].map {
+            MCPDocument(filename: $0, hash: bytes.sha256().hexString, stamp: nil, bytes: bytes)
+        }
+        let asked = Locked<[PhoneSignerSignRequest]>([])
+        var host = phoneHost()
+        host.sign = { request, _, progress in
+            asked.value.append(request)
+            progress(.waitingForCard)
+            return Data(repeating: 0x5A, count: 512)
+        }
+        connect(h, phoneKey: key, host: host)
+        var review: (([PDFStampPlacement?]?) -> Void)?
+        h.controller.askAgentBatch = { _, _, _, details, answer in
+            XCTAssertTrue(details.allSatisfy { $0.contains("Telefon") })
+            review = answer
+            return { answer(nil) }
+        }
+        var started = 0
+        var finished = false
+        h.controller.signAgentBatch(documents, folder: directory, client: "Editor", authorized: { true },
+                                    willSign: { started += 1 }, mayStart: { true },
+                                    save: { _, _ in XCTFail("Expected invalid signature") }) { error in
+            XCTAssertNotNil(error)
+            finished = true
+        }
+        XCTAssertTrue(asked.value.isEmpty)
+        review?([nil, nil])
+        XCTAssertTrue(h.settle(until: { finished }, timeout: 10))
+        XCTAssertEqual(started, 1)
+        XCTAssertEqual(asked.value.count, 1)
+        XCTAssertEqual(asked.value.first?.documents, documents.map(\.filename))
+        XCTAssertEqual(asked.value.first?.index, 0)
+        XCTAssertTrue(h.pinRequests.isEmpty && h.approvals.isEmpty)
+        XCTAssertFalse(h.controller.isSigning)
+    }
+
     /// PS-13: a local agent's request follows the chosen source. The document is reviewed and approved here,
     /// then the phone asks its owner; this computer asks for no PIN.
     func testAnAgentsRequestIsReviewedHereAndThenSentToThePhone() throws {

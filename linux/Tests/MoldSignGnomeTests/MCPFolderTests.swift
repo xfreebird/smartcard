@@ -88,6 +88,26 @@ final class MCPFolderTests: XCTestCase {
         XCTAssertThrowsError(try folder.readPDF(named: "invalid.pdf"))
     }
 
+    func testPathDisclosureRejectsAReplacedAncestorEvenIfLinkReachesSameDirectory() throws {
+        let root = try makeDirectory()
+        let old = root.appendingPathComponent("parent")
+        let moved = root.appendingPathComponent("moved")
+        let child = old.appendingPathComponent("selected")
+        try manager.createDirectory(at: child, withIntermediateDirectories: true)
+        let folder = try MCPFolder(selection: MCPFolder.select(url: child))
+        let output = try folder.saveSignedPDF(signed, originalName: "form.pdf", id: UUID())
+        XCTAssertEqual(folder.validatedPath, child.path)
+        XCTAssertEqual(folder.validatedPath(for: output), child.appendingPathComponent(output.name).path)
+        try manager.moveItem(at: old, to: moved)
+        try manager.createSymbolicLink(at: old, withDestinationURL: moved)
+        XCTAssertNil(folder.validatedPath)
+        XCTAssertNil(folder.validatedPath(for: output))
+        try manager.removeItem(at: old)
+        try manager.createDirectory(at: child, withIntermediateDirectories: true)
+        XCTAssertNil(folder.validatedPath)
+        XCTAssertNil(folder.validatedPath(for: output))
+    }
+
     func testReplacingSelectedPathCannotRedirectReadsOrWrites() throws {
         let root = try makeDirectory()
         let original = root.appendingPathComponent("selected")
@@ -100,7 +120,7 @@ final class MCPFolderTests: XCTestCase {
         try manager.moveItem(at: original, to: moved)
         try manager.createSymbolicLink(at: original, withDestinationURL: other)
         XCTAssertEqual(try folder.readPDF(named: "a.pdf"), pdf)
-        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: UUID())
+        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: UUID()).name
         XCTAssertEqual(try Data(contentsOf: moved.appendingPathComponent(name)), signed)
         XCTAssertEqual(try manager.contentsOfDirectory(atPath: other.path), ["a.pdf"])
     }
@@ -111,7 +131,7 @@ final class MCPFolderTests: XCTestCase {
         let id = UUID()
         let input = root.appendingPathComponent("a.pdf")
         try pdf.write(to: input)
-        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: id)
+        let name = try folder.saveSignedPDF(signed, originalName: "a.pdf", id: id).name
         XCTAssertEqual(name, "a-semnat-\(id.uuidString).pdf")
         let output = root.appendingPathComponent(name)
         let attributes = try manager.attributesOfItem(atPath: output.path)
