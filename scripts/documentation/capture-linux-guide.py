@@ -58,9 +58,10 @@ def main():
    tmp=Path(LOCAL_CAPTURE.name)/'capture.png';subprocess.run(['scp','-q',AIR+':'+shlex.quote(AIR_CAPTURE+'/capture.png'),str(tmp)],check=True)
    with Image.open(tmp) as im:
     box={'en':(1197,178,1378,333),'ro':(1205,178,1371,333),'ru':(1185,178,1396,333)}[lang] if name=='menu' else (250,126,1350,906)
-    im.crop(box).save(target,optimize=True)
+    shot=im.crop(box)
+    shot.save(target,optimize=True)
    evidence=[entry for entry in evidence if entry['path']!=str(target.relative_to(ROOT))]
-   evidence.append({'path':str(target.relative_to(ROOT)),'locale':lang,'scenario':scenario or 'baseline','cards':cards,'page':page,'ready':info,'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'dimensions':list(Image.open(target).size)})
+   evidence.append({'path':str(target.relative_to(ROOT)),'locale':lang,'scenario':scenario or 'baseline','cards':cards,'page':page,'ready':info,'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'dimensions':list(shot.size)})
    print(lang,name,flush=True)
  (ROOT/'docs/user-guide/linux-capture-records.json').write_text(json.dumps(evidence,indent=2)+'\n')
  guest("pkill -f "+shlex.quote("^"+re.escape(BIN)+"$")+" || true")

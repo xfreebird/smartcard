@@ -66,7 +66,8 @@ try:
     with tempfile.TemporaryDirectory(prefix='esemnbun-store-') as temporaryDirectory:
      temporary=pathlib.Path(temporaryDirectory)/'capture.png'
      run('xcrun','simctl','io',d,'screenshot','--display='+a.display,str(temporary));shutil.move(str(temporary),str(dest))
-   sourceSize=Image.open(dest).size
+   with Image.open(dest) as image:
+    sourceSize=image.size
    if a.family=='duo-expanded' and sourceSize!=(2853,2007):
     dest.unlink();raise RuntimeError('Expected expanded landscape Duo, got '+str(sourceSize))
    if a.family=='duo-compact' and sourceSize!=(1398,2034):

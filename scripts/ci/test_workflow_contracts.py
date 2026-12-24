@@ -215,6 +215,17 @@ class WorkflowContracts(unittest.TestCase):
         self.assertNotIn('python.coverage', workflow)
         self.assertNotIn("--test-coverage-include='website/scripts", workflow)
 
+    def test_android_debug_coverage_cannot_match_release_only_sources(self):
+        # JaCoCo identifies Kotlin files by package and basename, without the source set.
+        def source_keys(variant):
+            keys = set()
+            for path in (ROOT/'android/app/src'/variant).rglob('*.kt'):
+                package = re.search(r'(?m)^\s*package\s+([\w.]+)', path.read_text())
+                keys.add((package[1] if package else '', path.name))
+            return keys
+
+        self.assertFalse(source_keys('debug') & source_keys('release'))
+
     def test_every_native_job_runs_mock_ui_and_remains_required(self):
         ci = (ROOT/'.github/workflows/ci.yml').read_text()
         commands = {

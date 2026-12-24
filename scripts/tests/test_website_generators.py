@@ -300,12 +300,13 @@ class ScreenshotClockTests(TempCase):
 
     def test_clock_and_status_bar_edits_stay_inside_their_rectangles(self):
         screenshot, manifest = self.fixture(status_bar=True, alpha=True)
-        before = Image.open(screenshot).convert('RGB')
+        with Image.open(screenshot) as original:
+            before = original.convert('RGB')
         self.assertIn('1 images normalized', self.normalize())
-        after = Image.open(screenshot)
-        self.assertEqual(after.mode, 'RGBA')
-        self.assertEqual(after.convert('RGB').getpixel((50, 2)), (1, 2, 3))
-        self.assertEqual(after.convert('RGB').getpixel((59, 29)), before.getpixel((59, 29)))
+        with Image.open(screenshot) as after:
+            self.assertEqual(after.mode, 'RGBA')
+            self.assertEqual(after.convert('RGB').getpixel((50, 2)), (1, 2, 3))
+            self.assertEqual(after.convert('RGB').getpixel((59, 29)), before.getpixel((59, 29)))
         row = json.loads(manifest.read_text())['images'][0]
         self.assertEqual(row['sha256'], self.clocks.sha(screenshot))
         self.assertIn('0 images normalized', self.normalize('--check'))

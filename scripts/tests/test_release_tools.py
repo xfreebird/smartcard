@@ -185,8 +185,8 @@ class AppIconTests(TempCase):
             return fake_rsvg(command) if command[0] == self.icons.RSVG else completed(command)
         with patch.object(self.icons.subprocess, 'run', subprocess_run), patch('sys.stdout', io.StringIO()) as out:
             self.icons.main()
-        ios = Image.open(self.tmp / 'apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png')
-        self.assertEqual((ios.size, ios.mode), ((1024, 1024), 'RGB'))
+        with Image.open(self.tmp / 'apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png') as ios:
+            self.assertEqual((ios.size, ios.mode), ((1024, 1024), 'RGB'))
         mac = json.loads((self.tmp / 'apple/Apps/macOS/Assets.xcassets/AppIcon.appiconset/Contents.json').read_text())
         self.assertEqual(len(mac['images']), 10)
         self.assertEqual(image_size(self.tmp / 'apple/Apps/macOS/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png'),

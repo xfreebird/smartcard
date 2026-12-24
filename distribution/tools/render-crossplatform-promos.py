@@ -42,14 +42,14 @@ for lang in COPY:
   for name in ANDROID_STORIES:
    source=a.android_raw/lang/family/name
    if not source.is_file():raise SystemExit(f'Missing Android source: {source}')
-   image=Image.open(source)
    expected=(1920,1080) if family=='ten-inch' else (1080,1920)
-   if image.size!=expected:raise SystemExit(f'Wrong Android source size {source}: {image.size}, expected {expected}')
+   with Image.open(source) as image:
+    if image.size!=expected:raise SystemExit(f'Wrong Android source size {source}: {image.size}, expected {expected}')
  for name in (('01-sign.png','02-card.png','03-verify.png','04-settings.png') if 'windows' in selected else ()):
   source=a.windows_raw/lang/name
   if not source.is_file():raise SystemExit(f'Missing Windows source: {source}')
-  image=Image.open(source)
-  if image.width<1366 or image.height<768:raise SystemExit(f'Windows source below Store size: {source}')
+  with Image.open(source) as image:
+   if image.width<1366 or image.height<768:raise SystemExit(f'Windows source below Store size: {source}')
 manifest=[]
 for store,raw in [('android',a.android_raw),('windows',a.windows_raw)]:
  if store not in selected:continue

@@ -24,7 +24,7 @@ import java.util.TimeZone
 
 /**
  * DEBUG-ONLY demo mode: fake readers and cards so the wallet can be screenshotted on an emulator without
- * hardware. This file is in `src/debug`; release builds compile `src/release/.../DemoMode.kt`, a no-op, so
+ * hardware. This file is in `src/debug`; release builds compile `src/release/.../ReleaseDemoMode.kt`, a no-op, so
  * neither the fake cards nor the intent extra exist there.
  *
  * ```
