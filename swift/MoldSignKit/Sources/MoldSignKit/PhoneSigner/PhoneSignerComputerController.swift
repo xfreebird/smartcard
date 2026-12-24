@@ -176,7 +176,9 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         let id = certID.lowercased()
         func removeMatches(from peers: inout [PhoneSignerPeer]) -> Bool {
             var changed = false
-            for i in peers.indices where peers[i].certificate?.sha1().hexString.lowercased() == id {
+            for i in peers.indices {
+                guard let der = peers[i].certificate,
+                      SigningService.CertificateSummary(der: der).sha1Hex == id else { continue }
                 peers[i].certificate = nil
                 changed = true
             }

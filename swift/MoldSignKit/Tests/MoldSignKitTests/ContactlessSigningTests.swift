@@ -50,6 +50,20 @@ final class ContactlessSigningTests: XCTestCase {
         XCTAssertTrue(state.signedDigestInfos.isEmpty)
     }
 
+    func testBatchRequiresExactCertificateEvenWhenTheRoutingIDMatches() throws {
+        let state = SimulatedCardState()
+        let card = CosmoXCard(transport: ContactlessSimulator(state: state))
+        let routingID = TestIdentity.shared.certDER.sha1().hexString
+        let approved = try TestIdentity(commonName: "PREVIOUS SYNTHETIC CARD")
+        try card.authenticate()
+        XCTAssertThrowsError(try card.prepareForSigning(pin: "1234", expectedCertificateSHA1: routingID,
+                                                       expectedCertificateDER: approved.certDER)) {
+            guard case CardError.cardChanged = $0 else { return XCTFail("Unexpected error: \($0)") }
+        }
+        XCTAssertEqual(state.verifyAttempts, 0)
+        XCTAssertTrue(state.signedDigestInfos.isEmpty)
+    }
+
     func testWrongPINIsSentOnce() throws {
         let state = SimulatedCardState()
         let card = CosmoXCard(transport: ContactlessSimulator(state: state))

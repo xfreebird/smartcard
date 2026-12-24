@@ -617,7 +617,7 @@ public final class MoldSignServer {
     /// Memory only, same origin only, dropped after `pinSessionTTL` idle seconds or when the server stops.
     private struct PinSession {
         let pin: String
-        let certificateSHA1: String     // the card that accepted it: a swapped card must not get it
+        let certificate: SigningService.CertificateSummary
         let origin: String?
         var lastUse: Date
         var contactless: Bool = false
@@ -632,7 +632,7 @@ public final class MoldSignServer {
         guard !id.isEmpty else { return }
         batchLock.withLock {
             activeWork?.forgotten.insert(id)
-            pinSessions = pinSessions.filter { $0.value.certificateSHA1 != id }
+            pinSessions = pinSessions.filter { $0.value.certificate.sha1Hex != id }
             remoteBatches = remoteBatches.filter { $0.value.certificateSHA1 != id }
             stampSessions = stampSessions.filter { $0.value.requestedCard != id && $0.value.signingCard != id }
         }
@@ -657,7 +657,8 @@ public final class MoldSignServer {
         guard var entry = pinSessions[session], entry.origin == origin else { return nil }
         entry.lastUse = now
         pinSessions[session] = entry
-        return Authorization(pin: entry.pin, certificateSHA1: entry.certificateSHA1, contactless: entry.contactless)
+        return Authorization(pin: entry.pin, certificateSHA1: entry.certificate.sha1Hex, contactless: entry.contactless,
+                             approvedDER: entry.certificate.der)
     }
 
     private func forgetPIN(session: String) {
@@ -758,6 +759,14 @@ public final class MoldSignServer {
         /// The approved card, if the host or a previous document in the batch selected one.
         let certificateSHA1: String?
         var contactless: Bool = false
+        var approvedDER: Data?
+
+        // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
+        func expectedDER(requested: Data?) throws -> Data? {
+            let supplied = requested?.isEmpty == true ? nil : requested
+            if let approvedDER, let supplied, approvedDER != supplied { throw CardError.cardChanged }
+            return approvedDER ?? supplied
+        }
     }
 
     /// Keep the approved card with this request through completion, even when the
@@ -792,7 +801,7 @@ public final class MoldSignServer {
         if let selected {
             guard let hostPIN, !hostPIN.isEmpty,
                   hostCert == nil || hostCert == selected.sha1Hex else { throw Denied() }
-            return Authorization(pin: hostPIN, certificateSHA1: selected.sha1Hex, contactless: true)
+            return Authorization(pin: hostPIN, certificateSHA1: selected.sha1Hex, contactless: true, approvedDER: selected.der)
         }
         if let pin = requestPIN, !pin.isEmpty { return Authorization(pin: pin, certificateSHA1: hostCert) }
         if let pin = hostPIN, !pin.isEmpty { return Authorization(pin: pin, certificateSHA1: hostCert) }
@@ -1017,14 +1026,14 @@ public final class MoldSignServer {
                     return
                 }
                 let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: pinField)
-                let signed = try self.withBridgeCard(reader: try self.reader(for: auth, request), expectedDER: certB64.flatMap { Data(base64Encoded: $0) }) { card -> SignedOutput in
+                let expectedDER = try auth.expectedDER(requested: certB64.flatMap { Data(base64Encoded: $0) })
+                let signed = try self.withBridgeCard(reader: try self.reader(for: auth, request), expectedDER: expectedDER) { card -> SignedOutput in
                     let cardCert = try card.prepareForSigning(pin: auth.pin,
-                                                              expectedCertificateSHA1: auth.certificateSHA1 ?? request.certificateSHA1)
-                    let cert: Data
-                    if let b64 = certB64, !b64.isEmpty, let c = Data(base64Encoded: b64) { cert = c } else { cert = cardCert }
+                                                              expectedCertificateSHA1: auth.certificateSHA1 ?? request.certificateSHA1,
+                                                              expectedCertificateDER: expectedDER)
                     let signer = XAdESSigner()
                     let output = try signer.sign(files: files.map { URL(fileURLWithPath: $0) }, format: format,
-                                           type: sigType, digest: digest, certDER: cert, chainDER: [ChainCerts.mdQSign],
+                                           type: sigType, digest: digest, certDER: cardCert, chainDER: [ChainCerts.mdQSign],
                                            signBlock: { bytes in try self.bridgeSignature(card, digestInfo: digest.digestInfo(of: bytes), contactless: false) },
                                            tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                            ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
@@ -1156,10 +1165,11 @@ public final class MoldSignServer {
     }
 
     private func completeLocalSignature(_ output: SignedOutput, auth: Authorization, session: String, request: BridgeRequest) {
-        let id = output.certificateDER.sha1().hexString.lowercased()
+        let certificate = SigningService.CertificateSummary(der: output.certificateDER)
+        let id = certificate.sha1Hex
         let retained = batchLock.withLock {
             guard retainBatch(for: id) else { return false }
-            pinSessions[session] = PinSession(pin: auth.pin, certificateSHA1: id, origin: request.origin,
+            pinSessions[session] = PinSession(pin: auth.pin, certificate: certificate, origin: request.origin,
                                               lastUse: Date(), contactless: auth.contactless)
             return true
         }
@@ -1173,10 +1183,11 @@ public final class MoldSignServer {
         let pdf = try Data(contentsOf: inURL)
         try appearance?.validate(document: pdf)
         if let appearance, !StampPDF.canApply(appearance, to: pdf) { throw StampPDF.fail() }
-        let expected = auth.certificateSHA1 ?? certJSON.map { $0.sha1().hexString.lowercased() }
-        let out = try withBridgeCard(reader: reader, expectedDER: certJSON) { card -> SignedOutput in
-            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: expected)
-            let signed = try PAdESSigner().signPDF(pdf, certDER: certJSON ?? cardCert, appearance: appearance) { di in
+        let expectedDER = try auth.expectedDER(requested: certJSON)
+        let out = try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
+            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
+                                                      expectedCertificateDER: expectedDER)
+            let signed = try PAdESSigner().signPDF(pdf, certDER: cardCert, appearance: appearance) { di in
                 try self.bridgeSignature(card, digestInfo: di, contactless: reader?.hasPrefix("nfc:") == true)
             }
             return SignedOutput(data: signed, certificateDER: cardCert)
@@ -1191,12 +1202,13 @@ public final class MoldSignServer {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("msa-xades-\(UUID().uuidString).xml")
         try raw.write(to: tmp)
         defer { try? FileManager.default.removeItem(at: tmp) }
-        let expected = auth.certificateSHA1 ?? certJSON.map { $0.sha1().hexString.lowercased() }
-        return try withBridgeCard(reader: reader, expectedDER: certJSON) { card -> SignedOutput in
-            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: expected)
+        let expectedDER = try auth.expectedDER(requested: certJSON)
+        return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
+            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
+                                                      expectedCertificateDER: expectedDER)
             // the portal asks for signatureType "Embedded" (enveloping): a detached signature carries no content
             let xml = try XAdESSigner().sign(files: [tmp], format: format, type: embedded ? .enveloping : .detached,
-                                             digest: digest, certDER: certJSON ?? cardCert, chainDER: [ChainCerts.mdQSign],
+                                             digest: digest, certDER: cardCert, chainDER: [ChainCerts.mdQSign],
                                              signBlock: { bytes in try self.bridgeSignature(card, digestInfo: digest.digestInfo(of: bytes), contactless: reader?.hasPrefix("nfc:") == true) },
                                              tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                              ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })

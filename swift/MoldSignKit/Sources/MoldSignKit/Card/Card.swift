@@ -399,9 +399,14 @@ public final class CosmoXCard {
     /// The certificate is read before the PIN goes out, so a swapped card never receives another card's PIN.
     @discardableResult
     public func prepareForSigning(pin: String, expectedCertificateSHA1: String?) throws -> Data {
+        try prepareForSigning(pin: pin, expectedCertificateSHA1: expectedCertificateSHA1, expectedCertificateDER: nil)
+    }
+
+    func prepareForSigning(pin: String, expectedCertificateSHA1: String?, expectedCertificateDER: Data?) throws -> Data {
         try selectMF()
         try selectGenericADF()
         let cert = try readCertificate()
+        if let expectedCertificateDER, cert != expectedCertificateDER { throw CardError.cardChanged }
         if let expected = expectedCertificateSHA1, cert.sha1().hexString.lowercased() != expected.lowercased() {
             throw CardError.cardChanged
         }
