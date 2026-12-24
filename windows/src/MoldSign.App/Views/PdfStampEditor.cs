@@ -120,6 +120,7 @@ internal static class PdfStampEditor
         if (requester is not null) options.Children.Add(new TextBlock { Text=requester, TextWrapping=TextWrapping.Wrap });
         options.Children.Add(error);
         var editor = new Window { Title=Loc.Get(review is null ? "Stamp_Title" : "automation_mcp_review_title") };
+        editor.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         var completion = new TaskCompletionSource<bool>();
         var apply = new Button { Content=Loc.Get(review is null ? "Stamp_Save" : "automation_approve"), MinWidth=100, IsEnabled=false, Style=(Style)Application.Current.Resources["AccentButtonStyle"] };
         var cancel = new Button { Content=Loc.Get(review is null ? "Action_Cancel" : "automation_reject"), MinWidth=100 };
