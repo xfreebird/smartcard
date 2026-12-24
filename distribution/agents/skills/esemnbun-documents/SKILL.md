@@ -34,6 +34,8 @@ Use the overall result even if every displayed entry passes. The `signatures` ar
 
 When the user asks for details, refer to the one-based `index`, `kind`, optional `level` and individual `status`. Use the booleans `content_intact`, `signature_valid` and `chain_trusted` to explain the checks separately. Report only available fields. If asked, `signer_name` is the common name on the embedded certificate. Its optional `certificate` object can show the issuer common name (`issuer`), decimal string `serial_number`, uppercase hexadecimal fingerprint `sha256`, `valid_from` and `valid_until`. Never infer an IDNP or contact details.
 
+When asked who signed, compare each valid signer’s certificate SHA-256 fingerprint with an independently trusted list supplied by the user. A name alone cannot establish a match. Flag missing, unexpected and repeated signers. A renewed certificate requires independent confirmation. If results are truncated, unconfirmed or invalid, do not claim that everyone signed. Earlier signatures can cover earlier revisions.
+
 Verification uses `mode` equal to `"offline"`. Both `revocation_checked` and `timestamp_signature_checked` are `false`. Treat `signing_time` and `timestamp_time` as reported metadata. Dates are ISO 8601 UTC. Explain that the offline report cannot establish current revocation status, timestamp authenticity or legal validity.
 
 ## Request signing

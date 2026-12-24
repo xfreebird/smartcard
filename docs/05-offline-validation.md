@@ -5,7 +5,7 @@ no SecTrust (it hangs fetching missing intermediates), no revocation calls.
 
 ## PAdES: `Validator.validatePDF`
 
-1. **Locate signatures**: every `/ByteRange [a b c d]` in the file gives one report. The file is read as
+1. **Locate signatures**: each `/ByteRange [a b c d]` gives a report for each CMS signer. An unreadable signature still produces a failed report. The file is read as
    Latin-1, one character per byte, so a place in the text is a byte offset. Names are resolved within a
    ±6000-char window looking for `/T(...Signature...)` (note iText's space: `/T (Signature1)`). A range
    that cannot be used is reported as a signature that does not verify; it is never left out.
@@ -22,7 +22,9 @@ no SecTrust (it hangs fetching missing intermediates), no revocation calls.
      the document as it was, and its report says which part of the file that is.
 3. **Digest**: SHA-256 over the two ranges, compared with the CMS signedAttrs `messageDigest`
    (`contentIntact`, together with step 2).
-4. **RSA verify**: extract signedAttrs `[0]` region from SignerInfo; hash it as a SET
+4. **Signer and RSA verification**. In Swift, resolve each SignerInfo by its issuer and serial number or subject key identifier. Check the first signed `signingCertificateV2` reference against the SHA-256 fingerprint when present. If the match is missing or ambiguous, report failure and omit the signer details. Certificate ordering is irrelevant. See [RFC 5652 §5.3](https://www.rfc-editor.org/rfc/rfc5652#section-5.3) and [RFC 5035 §3](https://www.rfc-editor.org/rfc/rfc5035#section-3).
+
+   Extract signedAttrs `[0]` region from SignerInfo; hash it as a SET
    (`0x31 + len + content — the IMPLICIT tag swapped back); verify card signature with
    `SecKeyVerifySignature(key, .rsaSignatureDigestPKCS1v15SHA256, attrsHash, sig)`.
 5. **Chain, manually** (this replaces SecTrust on purpose):
@@ -32,8 +34,7 @@ no SecTrust (it hangs fetching missing intermediates), no revocation calls.
    SecTrust tried to fetch the missing intermediates for Econom Natalia's older chain and
    hung for minutes; the manual ladder is instant and deterministic — embed the exact
    intermediates you trust.
-6. **Timestamp**: unsignedAttr OID `…16.2.14` present? first `GeneralizedTime(0x18)` after
-   `id-smime-ct-TSTInfo` in the TST token = TST genTime → report level `PAdES-B-T` vs `-B-B`.
+6. **Timestamp**. When the unsigned timestamp attribute is present, report `PAdES-B-T` and read the time from the token’s TSTInfo `genTime` field when available. The offline report does not authenticate the timestamp or check revocation.
 
 ## XAdES: `Validator.validateXAdES`
 
@@ -71,8 +72,7 @@ no SecTrust (it hangs fetching missing intermediates), no revocation calls.
   answer do not ask for a trusted chain (see "Report shape"), so a file that someone signed again with a
   certificate of their own reads VALID there, with `chain untrusted` on that line. The apps, `--json`
   and the MCP tool call such a file unconfirmed.
-- `parseSignedData` reads the CMS with unchecked indexes: a damaged signature inside a well-formed
-  string can end the process instead of giving a report. Not changed here.
+- Swift’s `CMSSignerIdentityTests` use synthetic keys and certificates to cover issuer and serial matching, key identifiers, reordered certificates, missing and ambiguous identities, conflicting signed references and two signers for one revision.
 - Tested: `PDFValidationCoverageTests` (Swift; bytes added after one signature and after a counter-signed
   file, a changed signed byte, a range moved off the start, a gap one byte wider on either side, a
   string that is not a `/Contents` value, bytes after the signature inside its string, numbers outside
