@@ -24,3 +24,9 @@ Open **Browser**, choose a tile or enter a website address, then open the site. 
 | Linux | Sites open in your default browser. Manage the app’s saved sites from Browser in eSemnBun. |
 
 Keep eSemnBun running when signing with an external browser. Check the website address, selected identity and signing request before authorizing. For connection settings, see the [Mac browser setup](./platforms/macos/browser.md).
+
+## Check the signer and stamp
+
+On supported phones, changing the signing method or NFC card in Browser also changes the default in Sign. On a computer, selecting Phone routes the website request to the paired phone. Verify the site, identity and requested action before approving.
+
+To see a stamp preview for supported PDF requests, turn on the website option in **Settings → Stamp**. Choose the pages and move the stamp away from text. The standard signing reason applies. A website login alone does not need a PDF stamp.

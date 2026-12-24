@@ -2,7 +2,7 @@
 title: "Semnează documente — iPad"
 sidebar_label: "Semnează documente"
 description: "Adaugă fișiere, alege formatul și ștampila, aprobă și salvează rezultatul."
-pagination_prev: "platforms/ipad/setup"
+pagination_prev: "platforms/ipad/saved-cards"
 pagination_next: "platforms/ipad/verification"
 ---
 
@@ -18,11 +18,11 @@ Adaugă fișiere, alege formatul și ștampila, aprobă și salvează rezultatul
 
 ### Alege cum semnezi
 
-Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **Cu un cititor de carduri** în **Semnează** și introdu cardul. Dacă sunt mai multe carduri conectate, selectează titularul dorit înainte de a continua. Cu un cititor USB, lasă cititorul conectat și cardul introdus până se finalizează semnarea și aplicarea mărcii temporale.
+Cu un cititor USB, lasă cititorul conectat și cardul introdus până se finalizează semnarea și aplicarea mărcii temporale.
 
 Deschide Semnează și alege fișiere din Fișiere sau dintr-un furnizor cloud. Descarcă întâi documentele disponibile doar în cloud dacă accesul eșuează. Poți trimite fișiere și din meniul de partajare al altei aplicații către extensia eSemnBun. Extinde lista, verifică numele, elimină fișierele nedorite din opțiunile lor și alege formatul cerut. PDF-urile folosesc PAdES-T; celelalte fișiere folosesc XAdES. XML-ul detașat trebuie păstrat împreună cu originalul nemodificat. XAdES-BES nu are marcă temporală, T o adaugă, iar C include referințe la certificate și stare. XML-ul încorporat include conținutul original. Formatele cu marcă temporală necesită serviciile publice de încredere.
 
-<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Confirmă titularul selectat înainte de semnare." steps={[{"text": "Confirmă titularul selectat înainte de semnare.", "x": 20, "y": 16}, {"text": "Alege fișiere sau adaugă alte documente în listă.", "x": 85, "y": 30}, {"text": "Deschide opțiunile unui fișier pentru format, ștampilă sau eliminare.", "x": 93, "y": 16}, {"text": "Verifică întreaga listă, apoi apasă butonul flotant Semnează din partea de jos.", "x": 85, "y": 95}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Confirmă titularul selectat înainte de semnare." steps={[{"text": "Confirmă titularul selectat înainte de semnare.", "x": 20, "y": 16}, {"text": "Deschide meniul pentru a adăuga documente.", "x": 85, "y": 30}, {"text": "Extinde lista și deschide opțiunile unui document pentru a alege formatul sau a adăuga o ștampilă.", "x": 93, "y": 16}, {"text": "Verifică lista, apoi apasă Continuă.", "x": 85, "y": 95}]} />
 
 ## Plasează o ștampilă vizibilă într-un PDF
 
@@ -32,7 +32,13 @@ Textul ștampilei urmează limba aleasă în aplicație (română, engleză sau 
 
 În **Setări → Ștampilă**, alege motivul semnării PDF-urilor în aplicație și dacă vrei să apară rândul „Semnat cu eSemnBun”. Poți folosi stema Republicii Moldova, alege **Fără imagine** sau selecta un fișier SVG, PNG ori JPEG din Fișiere. Poți alege o imagine și din Poze.
 
-<GuideScreenshot src="/img/guide/ipad/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Trage ștampila pentru mutare și colțurile pentru redimensionare.", "x": 42, "y": 55}, {"text": "Alege pagina și modul Oprit, O pagină sau Toate paginile.", "x": 25, "y": 70}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 79, "y": 26}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Mută ștampila prin glisare. Trage de colț pentru a-i schimba dimensiunea.", "x": 42, "y": 55}, {"text": "Alege o pagină, toate paginile sau Alese pentru a indica un interval.", "x": 25, "y": 70}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 79, "y": 26}]} />
+
+### Pagini de dimensiuni diferite
+
+Alege o pagină, toate paginile sau un interval. Dacă PDF-ul conține pagini verticale și orizontale, verifică fiecare pagină selectată în previzualizare. Mută ștampila de pe text și redimensioneaz-o din colț. Imaginea își păstrează proporțiile. [Alege o imagine proprie](../ipad/preferences.md) în setări. Ștampila vizibilă singură nu dovedește cine a semnat.
+
+Ca să muți ștampila pe o singură pagină din cele selectate, dezactivează **Același loc pe fiecare pagină**. Deschide pagina și mută ștampila. Lasă opțiunea activată dacă vrei să muți toate ștampilele împreună.
 
 ## Verifică cererea și autorizează semnarea
 
@@ -58,7 +64,7 @@ Citește eroarea documentului afectat. Păstrează rezultatele deja finalizate �
 
 ## Semnează pe un computer
 
-iPad-ul tău poate fi cititorul de carduri al unui computer pe care rulează eSemnBun pe macOS, Windows sau Linux. Computerul trimite doar ce este necesar pentru o semnătură: numele documentelor, site-ul, dacă cererea vine de la unul, și un hash criptografic. Documentele rămân pe computer, iar PIN-ul rămâne pe acest iPad. Acest parcurs nu este încă ilustrat. Se aplică versiunilor care afișează **Semnează pe un computer** în Setări.
+iPad-ul tău poate fi cititorul de carduri al unui computer pe care rulează eSemnBun pe macOS, Windows sau Linux. Computerul trimite doar ce este necesar pentru o semnătură: numele documentelor, site-ul, dacă cererea vine de la unul, și un hash criptografic. Documentele rămân pe computer, iar PIN-ul rămâne pe acest iPad.
 
 1. Pe computer, deschide eSemnBun, apoi **Semnează**, alege **Telefon** și **Conectează un telefon…**. Computerul afișează un cod de conectare.
 2. Deschide Camera pe acest iPad, îndreapt-o spre cod și deschide legătura eSemnBun.
@@ -70,3 +76,7 @@ iPad-ul tău poate fi cititorul de carduri al unui computer pe care rulează eSe
 Un computer poate ajunge la acest iPad doar cât eSemnBun este deschis pe ecran. Când părăsești aplicația, legătura se încheie și PIN-ul lotului este uitat. Un PIN greșit nu este reîncercat automat niciodată; computerul află câte încercări au rămas.
 
 Ce s-a semnat apare în istoricul aplicației ca **Semnat pentru ‹computer›**. Pentru a nu mai avea încredere într-un computer, deschide **Setări → Semnează pe un computer** și alege **Uită** în dreptul lui. Când uiți ultimul computer, se șterge și cheia de conectare de pe acest iPad.
+
+### Trimite datele cardului pe computer
+
+Ca să afișezi pe computer o fotografie salvată, selectează cardul respectiv pe acest dispozitiv. În aplicația desktop, alege **Telefon** și solicită datele cardului. Verifică numele computerului pe acest dispozitiv. Alege **Trimite o singură dată** și deblochează copia doar dacă vrei să îi trimiți fotografia și toate datele salvate, inclusiv IDNP-ul și adresa, dacă există. Computerul poate păstra o copie. Pentru acest transfer nu introduci PIN-ul de semnare și nu semnezi nimic.

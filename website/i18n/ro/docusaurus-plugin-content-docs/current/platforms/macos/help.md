@@ -27,6 +27,6 @@ Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
 | Ediția Store nu scrie lângă sursă | Folosește destinația Export/Partajare. |
 | Niciun rezultat Spotlight | Verifică activarea, apartenența la aplicație, accesul și timpul de indexare. |
 
-Pentru automatizare în terminal, instalare prin manager de pachete și politici nesupravegheate, continuă cu [ghidul CLI macOS](../macos-cli.md).
+Pentru semnare cu cititorul și verificare din terminal, consultă [ghidul CLI macOS](../macos-cli.md).
 
 <!-- file-protection-guides -->

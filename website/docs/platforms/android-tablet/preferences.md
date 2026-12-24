@@ -1,7 +1,7 @@
 ---
 title: "Change settings — Android tablet"
 sidebar_label: "Change settings"
-description: "Manage language, appearance, saved PINs, startup and updates."
+description: "Choose how to sign, customize your stamp and find diagnostics."
 pagination_prev: "platforms/android-tablet/browser"
 pagination_next: "platforms/android-tablet/help"
 ---
@@ -12,18 +12,26 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Platform overview](../android-tablet.md) · [Get started](./setup.md)
 
-Manage language, appearance, saved PINs, startup and updates.
+Choose how to sign, customize your stamp and find diagnostics.
 
 ## Language, appearance, demo, and support
 
-Open **Settings** to find Demo mode at the top, followed by cards, saved PINs, language and appearance. Demo mode uses fictional data and produces no valid signatures.
+Select a card in [**Settings → Signing → Saved cards**](../android-tablet/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
-Open **Settings → Cards and readers** to inspect a connected card. On the Sign screen, the top-right information button opens card details. Use **Settings → Saved cards and PINs** to manage stored PINs. The same remembered card and PIN are used for NFC and USB.
+The icon next to **Default method** shows waves for NFC and a card for the reader. Tap it to change the method. **Sign** and **Browser** use the same choice. Change the default card in **Saved cards**.
 
-Choose Romanian, English, Russian or the system language, and Light, Dark or System appearance. About shows the installed version and support links. Enable browser PDF stamps when you want visible placement for supported website requests.
+<GuideScreenshot src="/img/guide/android-tablet/en/cards-current.png" alt="Signing settings" caption="Signing settings" steps={[{"text": "Find saved cards under Signing.", "x": 17, "y": 26}]} />
 
-<GuideScreenshot src="/img/guide/android-tablet/en/cards-current.png" alt="Cards and readers in Settings" steps={[{"text": "Cards and readers in Settings", "x": 36.3, "y": 29.5}]} />
+Change language and appearance in Settings. In **Settings**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Turn it off before signing with your own card.
 
-Settings → Saved cards and PINs lists remembered cards even after disconnection. Forget card removes the identity and any PIN saved on this device for both USB and NFC. The PIN on the card stays the same.
+### Use a custom stamp
 
-<GuideScreenshot src="/img/guide/android-tablet/en/saved-cards.png" alt="Saved cards and PINs" steps={[{"text": "Choose Forget card and confirm the card name.", "x": 58.9, "y": 55.4}]} />
+Open the **Stamp** section of settings. Choose the coat of arms, no picture or a custom image. Select a PNG, JPEG or simple SVG and check the preview. Set the signing reason and choose whether the app name appears. Website requests use the standard reason.
+
+### Check a reader
+
+In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+
+For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
+
+<GuideScreenshot src="/img/guide/android-tablet/en/settings.png" alt="Diagnostics and help" caption="Diagnostics and help" steps={[{"text": "Review the diagnostic options.", "x": 19, "y": 69}]} />

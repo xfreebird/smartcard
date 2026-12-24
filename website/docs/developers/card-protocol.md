@@ -7,6 +7,12 @@ The supported contact-card profile is IDEMIA CosmoX ID-A using IAS/ECC commands.
 
 The explanations below describe the current implementation. They are not commands to paste into a physical-card console. Use the simulated card for development: retry counters belong to the physical card and a wrong PIN consumes an attempt.
 
+## Card details and signing
+
+The optional **Read card** flow uses the document number, birth date and document expiry to open the identity document on a supported chip. It can retrieve the photo and details without a signing PIN. The reader-only [CLI](./formats-and-bridge.md#reader-only-cli) exposes this operation through `card`. Keep the printed inputs out of arguments and logs.
+
+Signing uses the signing certificate and the PIN. A saved portrait is optional. Card registration can start during signing, and the person can add identity details later. The expiry printed on the document and the signing certificate’s validity are separate dates.
+
 ## Signing sequence
 
 ![Sequence diagram of user approval, application preparation, secure-channel establishment, certificate identity comparison, encrypted PIN verification, RSA signing and timestamp assembly.](/img/developers/card-sequence.svg)

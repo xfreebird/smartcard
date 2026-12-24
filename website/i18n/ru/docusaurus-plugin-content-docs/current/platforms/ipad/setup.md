@@ -3,7 +3,7 @@ title: "Начало работы — iPad"
 sidebar_label: "Начало работы"
 description: "Установите приложение, подключите считыватель и выберите карту."
 pagination_prev: "platforms/ipad"
-pagination_next: "platforms/ipad/signing"
+pagination_next: "platforms/ipad/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -22,15 +22,13 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 Для USB подключите считыватель через подходящий [адаптер](/devices), выберите **Со считывателем карт** на экране **Подписать** и вставьте карту. Если подключено несколько карт, выберите нужного владельца перед продолжением.
 
-<GuideScreenshot src="/img/guide/ipad/ru/reader-sign.png" alt="Экран подписания с выбранным USB-считывателем" steps={[{"text": "Экран подписания с выбранным USB-считывателем", "x": 40, "y": 39}]} />
+<GuideScreenshot src="/img/guide/ipad/ru/reader-sign.png" alt="Экран подписания с выбранным USB-считывателем" steps={[{"text": "Вставьте карту и убедитесь, что появилось имя владельца.", "x": 40, "y": 39}]} />
 
 ## Выберите владельца подписи
 
 Если на экране **Подписать** видна карта, проверьте имя её владельца. Чтобы узнать, сохранён ли PIN-код, или посмотреть сертификат подписи, откройте **Настройки → Подписание → Сохранённые карты** и нажмите на зарегистрированную карту. При просмотре другой карты выбор для подписи не меняется.
 
-<GuideScreenshot src="/img/guide/ipad/ru/saved-cards.png" alt="Сохранённые карты в прежней версии eSemnBun." caption="Сохранённые карты в прежней версии eSemnBun." steps={[{"text": "В текущей версии откройте карту в разделе «Сохранённые карты», чтобы найти команду «Забыть карту».", "x": 77, "y": 38}]} />
-
-<GuideScreenshot src="/img/guide/ipad/ru/cards-current.png" alt="Настройки карты в прежней версии eSemnBun." caption="Настройки карты в прежней версии eSemnBun." steps={[{"text": "В текущей версии откройте «Настройки → Подписание → Сохранённые карты», чтобы проверить, сохранён ли PIN-код, и посмотреть сертификат карты.", "x": 15, "y": 25}]} />
+<GuideScreenshot src="/img/guide/ipad/ru/cards-current.png" alt="Выберите подключённую карту для подписания" caption="Выберите подключённую карту для подписания" steps={[{"text": "Проверьте выбранную карту перед подписанием.", "x": 18, "y": 34}]} />
 
 <GuideScreenshot src="/img/guide/ipad/ru/batch-current.png" alt="Проверьте выбранный документ перед нажатием «Продолжить»." steps={[{"text": "Проверьте выбранный документ перед нажатием «Продолжить».", "x": 38, "y": 19}]} />
 

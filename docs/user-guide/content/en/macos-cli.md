@@ -6,141 +6,119 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # macOS — command-line guide
 
-Reach a specific goal using the numbered terminal examples below. Commands stay in English. The illustrated panels are instructional examples, not screenshots of a real card signing. Only the capability and unsigned-fixture verification results were captured from a local executable; no real PIN, card or credential provider was used.
-
-You need a supported electronic ID and its correct signing PIN, a compatible USB reader and any required adapter for card operations. NFC is not supported. Verification needs no reader or PIN. Keep your original documents. The private signing key stays on the card.
+Use `esemnbun` with a USB card reader. To sign with your phone or connect an MCP client, open the desktop app. You can verify PDF and XML signatures offline without a reader. The terminal illustrations use example filenames.
 
 ## 1. Install and discover what your executable supports
 
-Open [Downloads](/downloads/) and choose your platform. CLI archives contain terminal and MCP tools; the desktop application is a separate installation. Use the package-manager instructions there for the current version and signing-key fingerprint. Then locate the command and inspect capabilities before automating.
+Choose the CLI package on [Downloads](/downloads/). The following example uses Homebrew.
 
-<GuideScreenshot src="/img/guide/macos-cli/en/install.svg" alt="1. Install and discover what your executable supports" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "Install through the selected platform channel."}, {"x": 3, "y": 83.2, "text": "Run capability discovery before using card commands."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/en/install.svg" alt="Check the installed CLI" caption="Check the installed CLI" steps={[{"text": "Check which commands this installation provides.", "x": 5, "y": 71.3}]} />
 
 ```sh
 brew install xfreebird/utils/esemnbun-cli
 command -v esemnbun
+esemnbun version
 esemnbun capabilities --json
 ```
 
-<GuideScreenshot src="/img/guide/macos-cli/en/capability.svg" alt="command-line guide" caption="Captured local read-only capability output." steps={[{"x": 3, "y": 5.1, "text": "Run capability discovery before using card commands."}]} />
-
-```sh
-esemnbun capabilities --json
-```
-
-The captured local build reports MCP unavailable from its ordinary CLI capability envelope; the separate installed esemnbun-mcp helper has its own discovery. Always inspect your installed binaries.
+<GuideScreenshot src="/img/guide/macos-cli/en/capability.svg" alt="Signing method in the capability report" caption="Signing method in the capability report" steps={[{"text": "The CLI uses the physical reader.", "x": 5, "y": 65.1}]} />
 
 ## 2. Find the reader and check the certificate
 
-Connect the USB reader and insert your card. List readers, then inspect the signing certificate without entering a PIN. With several cards, use the exact reader name and check the holder before every signing request. These commands below are examples; a reader was not accessed to create this guide.
+Insert the card and replace `Reader A` with the exact reader name. Check the holder, validity dates and SHA-256 fingerprint before signing. `cert` reads the public signing certificate without a PIN.
 
-<GuideScreenshot src="/img/guide/macos-cli/en/reader.svg" alt="2. Find the reader and check the certificate" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "List connected readers and card presence."}, {"x": 3, "y": 53.5, "text": "Read the intended certificate; replace the reader name."}, {"x": 3, "y": 83.2, "text": "Calculate SHA-256 of the exported certificate. Use these 64 hexadecimal digits for unattended signing, not the SHA-1 shown by cert."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/en/reader.svg" alt="Choose a reader" caption="Choose a reader" steps={[{"text": "Use a new output filename for the certificate.", "x": 5, "y": 65.1}]} />
 
 ```sh
 esemnbun readers
-esemnbun cert --reader "miniLector EVO" --out leaf.der
-shasum -a 256 leaf.der
+esemnbun cert --reader "Reader A" --out leaf.der
 ```
 
-## 3. Sign PDF or create an XML signature
+### Read the photo and identity details
 
-PDF signing embeds a PAdES-T signature and timestamp. Omitting the output path creates a separate `-semnat.pdf` file; existing outputs are not overwritten. XAdES defaults to detached XML and SHA-256: retain the unchanged original with the XML. Choose BES without timestamp, T with timestamp, or C with certificate/revocation references. Use `--enveloping` only when the recipient wants the original inside XML. Timestamped formats need network access; C also obtains status references.
-
-<GuideScreenshot src="/img/guide/macos-cli/en/sign.svg" alt="3. Sign PDF or create an XML signature" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "Start PDF signing and respond to the no-echo PIN prompt."}, {"x": 3, "y": 53.5, "text": "Create the XML level your recipient requires."}, {"x": 3, "y": 83.2, "text": "Use enveloping only when needed; keep originals for detached XML."}]} />
+This optional step is separate from signing. `card` asks for the document number, date of birth and document expiry printed on the eID. Type each date as `DD MM YYYY`. No signing PIN is needed. Run this in a private terminal because the result contains personal data.
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf
+esemnbun card --reader "Reader A" --photo-out portrait.bin
+```
+
+Omit `--photo-out` to skip export. The file must be new and keeps the original JPEG or JPEG 2000 bytes. With `--mrz-stdin` pipe the three values in that order, one per line.
+
+### If the reader does not respond
+
+Run `esemnbun probe` for a read-only report. `--experimental-tokens` enables detection of supported USB token families. Recognition alone does not enable signing.
+
+## Sign a PDF or create an XML signature
+
+Check the input and choose a new output filename. Enter your signing PIN at the hidden prompt. The default PDF signature is PAdES-T. Without an output path, the CLI adds `-semnat.pdf` to the base name.
+
+<GuideScreenshot src="/img/guide/macos-cli/en/sign.svg" alt="Two ways to sign" caption="Two ways to sign" steps={[{"text": "Keep the original with a detached XML signature.", "x": 5, "y": 65.1}]} />
+
+```sh
+esemnbun sign Contract.pdf Signed.pdf --stamp all --stamp-at 0.1,0.8,0.3
 esemnbun xades XAdES-T Declaration.txt Declaration.xml
-esemnbun xades XAdES-BES Declaration.txt Embedded.xml --enveloping
 ```
 
-Enter the PIN only through the no-echo prompt or an existing secret-input caller with `--pin-stdin`. Input precedence is stdin, `MSIGN_PIN`, then prompt. Never put a PIN in command arguments, screenshots, scripts or logs. An incorrect PIN needs a deliberate stop and review; never retry automatically.
+For XML, choose `XAdES-BES`, `XAdES-T` with a timestamp, or `XAdES-C` with certificate and revocation references. T and C require a network connection. Use `--enveloping` to embed the original. SHA-256 is the default.
+
+### Position a stamp
 
 ```sh
-esemnbun sign Contract.pdf Contract-semnat.pdf --pin-stdin
+esemnbun sign Contract.pdf Marked.pdf --stamp 1,3-5 --stamp-at-page 3,0.15,0.7,0.32 --stamp-emblem logo.png --stamp-language en
 ```
+
+`--stamp` accepts `all`, `last` or page numbers starting at 1. `--stamp-at` sets x, y and optional width as fractions of the page from the top left. Repeat `--stamp-at-page` with the page number first to override individual positions. The artwork keeps its proportions on landscape pages. Choose `coat-of-arms`, `none` or a PNG, JPEG or simple SVG. `--stamp-no-app-name` hides the app name. `--reason` accepts `standard`, `approved`, `endorsed` or your text.
 
 ## 4. Verify and interpret the result
 
-Choose the signed PDF or XML. For detached XML, provide the directory containing its unchanged originals. Verification is offline: integrity, signature and embedded trust results do not establish current revocation status. `ok:true` means execution succeeded, not that the signature is valid. No recognized signature is not a successful signed-document verification.
+For a detached XML signature, point to the directory containing the unchanged original. Offline checks use the available certificates and cannot establish current revocation status.
 
-<GuideScreenshot src="/img/guide/macos-cli/en/verify.svg" alt="4. Verify and interpret the result" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "Verify a PDF or XML using the original-document directory."}, {"x": 3, "y": 83.2, "text": "Use JSON for automation and inspect status, not only ok."}]} />
-
-```sh
-esemnbun verify Contract-semnat.pdf
-esemnbun verify Declaration.xml /home/me/Originals
-esemnbun verify --json Contract-semnat.pdf
-```
-
-<GuideScreenshot src="/img/guide/macos-cli/en/unsigned.svg" alt="command-line guide" steps={[{"x": 3, "y": 16.7, "text": "Use JSON for automation and inspect status, not only ok."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/en/verify.svg" alt="Offline verification" caption="Offline verification" steps={[{"text": "Read the verification status in the JSON result.", "x": 5, "y": 71.3}]} />
 
 ```sh
-esemnbun verify --json unsigned.pdf
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-`valid` and `unconfirmed` exit 0; the latter leaves trust unconfirmed. `invalid`, `incomplete` and `no_recognized_signature` exit 2. Missing originals alone mean incomplete, not proven modification. Exit 1 is usage/input failure; card operations use 3 wrong PIN, 4 blocked PIN, 5 no reader/card and 6 trust-service network failure. Stop after PIN errors. The app cannot unblock the card.
+<GuideScreenshot src="/img/guide/macos-cli/en/unsigned.svg" alt="Example with an unsigned PDF" caption="Example with an unsigned PDF" steps={[{"text": "No signature was recognized.", "x": 5, "y": 65.1}]} />
 
-## 5. Connect an MCP host with explicit file access
+Check `data.status` even if `ok` is true. `valid` and `unconfirmed` return 0. The latter leaves trust unresolved. `invalid`, `incomplete` and `no_recognized_signature` return 2. For `incomplete`, check the originals first. Exit 1 signals an input or execution error.
 
-Configure a local host that supports the implemented protocol with an absolute executable path and a trusted root you selected. Substitute your own existing physical directory. Client-advertised roots do not grant access. Symlinks, path traversal and special files are rejected. No root means discovery only. The helper uses stdio, not a network signing endpoint. Files are bounded to 8 MiB; detached XML originals need an explicitly selected detached root.
+## Where MCP runs
 
-<GuideScreenshot src="/img/guide/macos-cli/en/mcp.svg" alt="5. Connect an MCP host with explicit file access" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 58.5, "text": "Choose the installed executable and a narrow document root."}, {"text": "Let the host discover capabilities, then request offline verification."}]} />
+Open eSemnBun on this computer. Under **Settings → General → Local automation → Manage MCP…**, select a dedicated folder, enable MCP and add a client. Copy the generated configuration into that client’s private settings. Keep the desktop app running. Remove any old command-based entry for eSemnBun in the client.
+
+<GuideScreenshot src="/img/guide/macos-cli/en/mcp.svg" alt="CLI capabilities" caption="CLI capabilities" steps={[{"text": "The desktop app hosts MCP.", "x": 5, "y": 65.1}]} />
+
+[Set up a client](../integrations/mcp-agents.md) and try verifying a sample PDF first. For signing, review the PDF, pages and stamp in the desktop app. Keep the token and PIN private.
+
+## Review requests on Mac
+
+Open **Settings → General → Local automation → Manage MCP…** in the Mac app. Allow only clients you recognize. A request to sign opens the PDF for your approval. Check the filename, signer and proposed stamp. Edit the stamp or cancel before authorizing. Only the app can request your approval.
+
+<GuideScreenshot src="/img/guide/macos-cli/en/broker.svg" alt="Terminal and desktop signing" caption="Terminal and desktop signing" steps={[{"text": "Terminal commands sign directly with the reader.", "x": 5, "y": 65.1}]} />
+
+## Use the CLI in scripts
+
+Use `--signing-certificate` with the expected 64 hexadecimal SHA-256 digits from `cert` on `sign` and `xades`. The command checks the card before asking for a PIN. Feed the signing command from a private pipe. A PIN in a command line, shell history or log can expose your card.
+
+<GuideScreenshot src="/img/guide/macos-cli/en/unattended.svg" alt="Signing with redirected input" caption="Signing with redirected input" steps={[{"text": "Verify each new output before using it.", "x": 5, "y": 65.1}]} />
 
 ```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing
+esemnbun sign Contract.pdf Signed.pdf --pin-stdin --silent
+esemnbun verify --json Signed.pdf
 ```
 
-Use `capabilities` and `verify_document` first. Tool input identifies `{rootId,relativePath}`; never put a PIN or document contents in tool arguments. MCP verification returns minimized metadata. The host may send that metadata to its own external services. See [complete MCP setup and policy](https://esemnbun.md/packages/mcp.md) for exact protocol and host configuration. [Configurations and reusable skills for ten AI agents](https://esemnbun.md/docs/integrations/mcp-agents/) (English).
+`--silent` (`--quiet`, `-q`) skips prompts and progress but keeps results and errors. Pipe private input with `--pin-stdin`, `--password-stdin` or `--mrz-stdin` as appropriate. PIN precedence is `--pin-stdin`, `MSIGN_PIN`, then the hidden prompt in interactive mode. For troubleshooting, use `--verbose` (`--debug`, `-v`) instead. It writes progress to standard error. Choose one mode only.
 
-```json
-{
-  "command": "/opt/homebrew/bin/esemnbun-mcp",
-  "args": [
-    "--root",
-    "documents=/Users/me/Documents/Signing"
-  ]
-}
-```
+For integrations that prepare their own input, `sign-hex` takes a DigestInfo in hexadecimal and prints the raw signature. `cms-for-hash` takes a SHA-256 digest and returns `CMS_CERT` and `CMS_HEX`. Use these commands only if you can check which document produced the digest.
 
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-semnat.pdf"}}
-```
-
-## 6. Request signing with foreground Mac approval
-
-In the Mac app enable the agent approval broker in Settings and use its configured private spool directory. The app and helper must run as the same user. The directory and requests/responses/outputs subdirectories must already exist with mode 0700. Start the helper with that directory. In your host call prepare_signing for a PDF, review the native certificate/document request, approve with the card PIN, poll get_job and retrieve the completed output. cancel_job requests cancellation; it cannot undo a signature already in progress. Requests expire after five minutes and outputs are retained for 24 hours. Keep the app running. Windows and Linux also offer desktop approval with their platform-specific private directory; installed-build validation is required.
-
-<GuideScreenshot src="/img/guide/macos-cli/en/broker.svg" alt="6. Request signing with foreground Mac approval" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 33.8, "text": "Enable the Mac app broker and use its displayed private directory."}, {"x": 3, "y": 76.1, "text": "Prepare a request in the host, then approve in the app."}]} />
-
-```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing \
-  --broker-directory /Users/me/PrivateBroker
-```
-
-## 7. Configure explicit unattended signing
-
-This advanced opt-in signs without a per-document approval dialog. Provision credentials independently, pin the exact signing-certificate DER SHA-256, and create a dedicated private output directory. Use secret-provider references, never PIN values. The helper checks the card certificate before reading a secret or sending VERIFY. Physical-card/provider behavior needs validation for your installation before production use.
-
-<GuideScreenshot src="/img/guide/macos-cli/en/unattended.svg" alt="7. Configure explicit unattended signing" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 27.4, "text": "Set a narrow input root and private output directory."}, {"x": 3, "y": 80.6, "text": "Pin the exact certificate and choose a secret-provider reference."}]} />
-
-```sh
-esemnbun-mcp \
-  --root documents=/Users/me/Documents/Signing \
-  --allow-unattended-signing \
-  --signing-certificate-sha256 <CERTIFICATE_SHA256> \
-  --signing-output-directory /Users/me/PrivateOutput \
-  --pin-source keychain:service:account
-```
-
-macOS: `keychain:service:account`, `env:ESEMNBUN_AUTOMATION_PIN`, or `onepassword:op://Vault/Item/field`. Linux: `secret-service:service:account`, environment or 1Password. Windows: `credential:eSemnBun-Automation`, environment or 1Password with an explicit absolute op.exe path. A separately provisioned Keychain/Credential Manager entry must allow the intended access; the app biometric vault is not weakened. Authenticate 1Password outside MCP.
-
-Replace `<CERTIFICATE_SHA256>` with the exact 64 hexadecimal digits before running. The output folder must already exist; macOS/Linux require ownership by you and mode0700. Windows allows only your account, SYSTEM and Administrators in its ACL.
-
-Before signing, the helper creates `.unattended-signing-lock` in the output directory. Wrong PIN, interrupted execution or uncertain failure leaves this durable marker and prevents another automatic attempt. Inspect output and card outcome, reconcile deliberately, then remove the marker and restart only when appropriate. Never write an automatic lock-deletion/retry loop. A cancellation or timeout does not prove no signature was made.
+Stop on failure. Code 3 means wrong PIN, 4 blocked PIN, 5 reader or card unavailable, 6 network failure. Never retry a PIN automatically. If the outcome is unclear, check for a signed file before signing again.
 
 ## 8. Run the local browser connection
 
-Run the bridge in the foreground and keep it running while using the supported site on this computer. The defaults are loopback HTTP18480 and HTTPS18443. Do not run the GUI bridge or vendor MoldSign on the same ports. Stop with Ctrl+C. The package needs its localhost HTTPS identity. Prefer the desktop app when you need native consent/PIN dialogs; a terminal bridge is not that approval UI.
+Run the bridge in the foreground and keep it running while using the supported site on this computer. The defaults are loopback HTTP 18480 and HTTPS 18443. Do not run the GUI bridge or vendor MoldSign on the same ports. Stop with Ctrl+C. The package needs its localhost HTTPS identity. Prefer the desktop app when you need native consent/PIN dialogs; a terminal bridge is not that approval UI.
 
 <GuideScreenshot src="/img/guide/macos-cli/en/service.svg" alt="8. Run the local browser connection" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 33.8, "text": "Start the local browser bridge."}, {"x": 3, "y": 76.1, "text": "Stop with Ctrl+C when finished."}]} />
 
@@ -148,13 +126,6 @@ Run the bridge in the foreground and keep it running while using the supported s
 esemnbun server
 # Ctrl+C
 ```
-
----
-
-Advanced reference: macOS/Linux also expose `sign-hex <digestinfo_hex>` and `cms-for-hash <sha256_hex>`; Windows has sign-hex only. These are developer primitives, not document signing. Read the CLI contract before using them. For support include app/OS version, command without secrets, exit code and a fictional reproducer. Never attach PINs or confidential files.
-
-<!-- file-protection-guides -->
-
 
 ## Encrypt a file with a password
 
@@ -167,7 +138,6 @@ Instructional command example — no operation executed.
 ```sh
 esemnbun encrypt Contract.pdf Contract.enc
 ```
-
 
 ## Encrypt for a certificate holder
 
@@ -182,7 +152,6 @@ Instructional command example — no operation executed.
 ```sh
 esemnbun encrypt Contract.pdf Contract.enc --certificate recipient.cer
 ```
-
 
 ## Decrypt a received file
 
@@ -202,7 +171,6 @@ esemnbun decrypt Contract.enc Contract-opened.pdf --card SHA256
 
 Open and check the saved output before relying on it. MoldSign-compatible encryption does not authenticate file contents: successful decryption alone does not prove integrity or the correct password.
 
-
 ## Share your encryption certificate
 
 Certificate/card commands use an encryption certificate by default. Add `--card-public-key` only for the explicit card-public-key compatibility workflow. Successful encryption or certificate export does not prove decryption support: the matching card must provide the required private-key operation.
@@ -219,7 +187,6 @@ esemnbun encryption-certs --card SHA256 --out recipient.cer
 ```
 
 Share only recipient.cer; exporting needs no PIN and never exports the private key.
-
 
 ## Remove a local file
 

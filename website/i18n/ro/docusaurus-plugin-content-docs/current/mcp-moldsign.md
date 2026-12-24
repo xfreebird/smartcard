@@ -1,65 +1,38 @@
 ---
-title: "MoldSign MCP — semnătură electronică pentru agenți AI"
-description: "Folosește eSemnBun ca server MCP local pe Windows, Mac sau Linux. Verifică semnături PDF/XML și configurează semnarea cu cartea de identitate din Moldova."
+title: "MoldSign MCP — semnarea PDF-urilor cu eSemnBun"
+description: "Conectează un agent AI local la eSemnBun pe macOS, Windows sau Linux. Verifică semnăturile PDF offline și aprobă fiecare semnare în aplicație."
 sidebar_label: "MoldSign MCP"
 ---
 
-# MoldSign MCP: semnătură electronică pentru agenți AI locali
+# Verifică și semnează PDF-uri cu un agent AI
 
-**eSemnBun oferă un server local Model Context Protocol (MCP) pentru verificarea semnăturilor și, când este configurat explicit, semnarea PDF-urilor cu o carte de identitate electronică acceptată din Moldova.** Funcționează pe Windows, macOS și Linux. Este un proiect independent, nu un serviciu MCP oficial MoldSign sau STISC.
+Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un PDF sau îți poate propune să îl semnezi. Tu alegi dosarul la care au acces clienții. Aprobi fiecare semnare în aplicația pentru calculator. eSemnBun este o alternativă independentă la MoldSign, fără afiliere oficială cu STISC.
 
-MCP conectează un agent la instrumentele instalate. Site-ul eSemnBun publică documentație și descărcări; nu oferă un serviciu de semnare la distanță. Procesul MCP rulează pe calculatorul care are acces la fișierele alese și, pentru semnare, la cititorul de carduri.
+[Conectează agentul](./integrations/mcp-agents.md) · [Descarcă aplicația](/downloads/)
 
-## Alege componenta potrivită
+## Ce îi permiți agentului
 
-| Componentă | Rol |
+| Instrument | Ce se întâmplă |
 | --- | --- |
-| Aplicația desktop | Semnează și verifică documente prin interfața grafică |
-| Conexiunea browser compatibilă cu MoldSign | Procesează cereri acceptate de la MSign și alte site-uri permise |
-| Serverul MCP eSemnBun | Oferă clientului MCP instrumente locale configurate explicit, prin stdio |
+| `verify_pdf` | Verifică offline PDF-ul indicat. Returnează numărul de semnături, amprenta fișierului și rezultatul. Nu cere cardul sau aprobarea ta. |
+| `prepare_signing` | Deschide un PDF pentru examinare. Agentul poate propune paginile și poziția ștampilei vizibile. Poți modifica ștampila, aproba sau refuza cererea. |
+| `get_job` | Arată starea și rezultatul cererii acelui client. |
+| `cancel_job` | Cere anularea. O semnătură deja aplicată nu poate fi retrasă. |
 
-Aceste interfețe sunt diferite. O conexiune browser funcțională nu configurează automat un agent, iar publicarea site-ului nu oferă agenților cloud acces la cititorul tău.
+Alege un dosar separat și pune în el doar PDF-urile destinate clienților autorizați. Agentul trebuie să cunoască numele fișierului. Prin MCP nu poate explora dosare sau descărca PDF-ul. La semnare se creează o copie în același dosar. Verifică numele primit înainte de a o deschide.
 
-## Instalare pe Windows, Mac sau Linux
+**Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client numele fișierelor, amprentele și rezultatele.
 
-Începe de la [Descărcări](/downloads/) și urmează ghidul pachetului CLI instalat:
+## Ce interfață aleg?
 
-| Platformă | Comandă MCP | Configurare |
-| --- | --- | --- |
-| Windows | `esemnbun.exe mcp` | [Ghid MCP pentru Windows](./platforms/windows-cli/mcp.md) |
-| Mac / macOS | `esemnbun-mcp` | [Ghid MCP pentru Mac](./platforms/macos-cli/mcp.md) |
-| Linux | `esemnbun-mcp` | [Ghid MCP pentru Linux](./platforms/linux-cli/mcp.md) |
+- **Agenții AI** se conectează la aplicație prin Streamable HTTP la `http://127.0.0.1:18481/mcp`. Creează un token separat pentru fiecare client. Nu trebuie să instalezi CLI, nici pentru aplicația din Mac App Store.
+- **Site-urile** precum MSign folosesc [conexiunea cu browserul](./browser.md). Activarea ei nu acordă acces la MCP.
+- **Scripturile** folosesc CLI pentru semnare cu cititorul, citirea opțională a cardului, protejarea fișierelor și verificarea PDF sau XML. Vezi ghidul pentru [Mac](./platforms/macos-cli/mcp.md), [Windows](./platforms/windows-cli/mcp.md) sau [Linux](./platforms/linux-cli/mcp.md).
 
-Folosește calea absolută către executabil și un dosar de intrare dedicat, existent. Aplicația Mac App Store necesită instalarea separată a CLI. SSH, WSL și containerele au propriul acces la fișiere și dispozitive.
+Verificarea offline nu poate stabili dacă certificatul a fost revocat între timp. Pentru semnarea obișnuită, consultă [Semnare și verificare](./signing.md) sau [ghidul MoldSign](./moldsign.md).
 
-[Ghidul de configurare a agenților](https://esemnbun.md/docs/integrations/mcp-agents/) (în engleză) include exemple pentru Claude, Codex, Cursor, GitHub Copilot, Gemini CLI și alți clienți, plus un pachet descărcabil. Exemplele nu confirmă testarea efectivă a conexiunii cu fiecare client. Alege un client compatibil cu reviziile de protocol din [contractul MCP](https://esemnbun.md/packages/mcp.md) (în engleză).
+## Resurse pentru dezvoltatori
 
-## Ce poate face agentul
+[Specificația protocolului](https://esemnbun.md/packages/mcp.md) · [Index](https://esemnbun.md/ro/llms.txt) · [Text integral](https://esemnbun.md/ro/llms-full.txt) · [Catalog](https://esemnbun.md/ro/discovery.json)
 
-| Instrument | Rol și condiție |
-| --- | --- |
-| `capabilities` | Descoperă dosarele autorizate, formatele și modurile de semnare disponibile |
-| `verify_document` | Verifică semnături PDF sau XML în dosarul autorizat, fără acces la cititor sau rețea |
-| `prepare_signing` | Pregătește semnarea unui PDF PAdES-T dacă aprobarea în aplicația nativă este configurată |
-| `get_job`, `cancel_job` | Inspectează sau solicită anularea unei operații pe aceeași conexiune activă |
-| `sign_document` | Semnează doar când operatorul a configurat explicit modul nesupravegheat |
-
-Pentru verificare, folosește un fișier semnat fictiv din dosarul ales. Exemplu de date pentru instrument:
-
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-signed.pdf"}}
-```
-
-Citește verdictul verificării, nu doar confirmarea executării apelului. Semnăturile XML detașate necesită documentele originale și un dosar pentru originale ales explicit. Verificarea offline nu stabilește starea curentă de revocare a certificatului.
-
-## Semnare și confidențialitate
-
-Semnarea necesită un card acceptat, un certificat de semnare activ, un cititor USB compatibil și autorizare. Cheia privată rămâne pe card. Configurarea implicită pentru verificare nu activează semnarea nesupravegheată.
-
-Configurează separat aprobarea în aplicație sau semnarea nesupravegheată cu certificat fixat, conform ghidului platformei. Nu introduce PIN-ul cardului în chat, în argumentele instrumentelor sau în exemplele de configurare. Serverul returnează metadate minime despre verificare, nu conținutul documentului; clientul MCP poate trimite aceste metadate către propriile servicii externe.
-
-## Documentație pentru agenți
-
-Site-ul oferă un [index în text simplu](https://esemnbun.md/ro/llms.txt), o [referință combinată](https://esemnbun.md/ro/llms-full.txt) și un [catalog JSON](https://esemnbun.md/ro/discovery.json). Fișierele sunt generate din ghidurile publice și includ linkuri către paginile HTML pentru citare. Catalogul JSON descrie site-ul; nu este un serviciu MCP sau o comandă de instalare.
-
-Pentru semnare obișnuită, începe cu [alternativa la MoldSign](./moldsign.md) sau [semnare și verificare](./signing.md).
+Aceste resurse descriu instrumentele locale. Site-ul nu primește cereri de semnare.

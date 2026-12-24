@@ -61,7 +61,7 @@ Verification runs offline without a card. It returns `input_sha256`, `signature_
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"prepare_signing","arguments":{"filename":"agreement.pdf","stamp":{"pages":"1,3-4","x":0.08,"y":0.62,"width":0.32,"placements":[{"page":3,"x":0.55,"y":0.12,"width":0.30}]}}}}
 ```
 
-Only `filename` is required. Omit `stamp` for no proposed visible stamp. An empty stamp object proposes a stamp on the last page. The optional fields describe geometry only. The user reviews the actual PDF in eSemnBun and can change the proposed placement or remove the stamp. The app controls its artwork, language and signing settings.
+Only `filename` is required. Omit `stamp` to request a signature without a visible stamp. Include `"stamp": {}` to propose an editable stamp on the last page. On macOS and Windows the stamp editor appears only for a proposal. The GNOME editor opens with the stamp off when no proposal is present. The optional fields describe geometry only. The user reviews the actual PDF in eSemnBun and can change the proposed placement or remove the stamp. The app controls its artwork, language and signing settings.
 
 | Field | Allowed values |
 | --- | --- |

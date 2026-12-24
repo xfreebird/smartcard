@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OVERVIEW_METADATA = json.loads((ROOT/'docs/user-guide/content/overview-metadata.json').read_text())
+LEGACY_ANCHORS = json.loads((ROOT/'docs/user-guide/content/legacy-anchors.json').read_text())
 LOCALES = ('en', 'ro', 'ru')
 def tr(en, ro, ru): return dict(zip(LOCALES, (en, ro, ru)))
 TOPICS = {
@@ -17,12 +18,13 @@ TOPICS = {
  'results': (tr('Understand verification results','Înțelege rezultatele verificării','Разберитесь в результатах проверки'), tr('Distinguish invalid signatures, unconfirmed trust and unsigned files.','Deosebește semnăturile invalide, încrederea neconfirmată și fișierele nesemnate.','Различайте неверную подпись, неподтверждённое доверие и файлы без подписи.')),
  'documents': (tr('Find saved documents','Găsește documentele salvate','Найдите сохранённые документы'), tr('Open signing details, share saved files and clear recent history.','Deschide detaliile semnării, distribuie fișierele și golește istoricul recent.','Откройте сведения о подписи, отправьте файлы и очистите историю.')),
  'browser': (tr('Sign on websites','Semnează pe site-uri','Подпишите на сайте'), tr('Connect a service, review requests and manage website sessions.','Conectează un serviciu, verifică cererile și gestionează sesiunile web.','Подключите сервис, проверьте запросы и управляйте сеансами сайтов.')),
- 'preferences': (tr('Change settings','Modifică setările','Измените настройки'), tr('Manage language, appearance, saved PINs, startup and updates.','Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.','Настройте язык, оформление, сохранённые PIN, запуск и обновления.')),
- 'automation': (tr('Use Shortcuts and automation','Folosește Scurtături și automatizări','Используйте команды и автоматизацию'), tr('Set up Siri, Spotlight, Handoff and the supported approval workflow.','Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv.','Настройте Siri, Spotlight, Handoff и поддерживаемое подтверждение.')),
+ 'preferences': (tr('Change settings','Modifică setările','Измените настройки'), tr('Choose how to sign, customize your stamp and find diagnostics.','Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.','Выберите способ подписания, настройте штамп и найдите средства диагностики.')),
+ 'saved-cards': (tr('Manage saved cards','Gestionează cardurile salvate','Управление сохранёнными картами'),tr('Read and save a photo, manage your PIN or forget a card.','Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.','Считайте и сохраните фотографию, настройте PIN или удалите карту.')),
+ 'automation': (tr('Use Shortcuts and automation','Folosește Scurtături și automatizări','Используйте команды и автоматизацию'), tr('Use Shortcuts, Siri, Spotlight and Handoff with your documents.','Folosește Scurtături, Siri, Spotlight și Handoff pentru documentele tale.','Используйте «Команды», Siri, Spotlight и Handoff для работы с документами.')),
  'help': (tr('Fix a problem','Rezolvă o problemă','Решите проблему'), tr('Resolve reader, PIN, document and connection problems safely.','Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.','Безопасно решайте проблемы считывателя, PIN, документов и соединения.')),
- 'mcp': (tr('Connect an agent with MCP','Conectează un agent prin MCP','Подключите агента через MCP'), tr('Choose trusted folders and configure your MCP host.','Alege dosarele autorizate și configurează clientul MCP.','Выберите доверенные папки и настройте клиент MCP.')),
- 'approval': (tr('Approve local signing','Aprobă semnarea locală','Подтвердите локальную подпись'), tr('Prepare a PDF and review its foreground approval request.','Pregătește un PDF și verifică cererea de aprobare în aplicație.','Подготовьте PDF и проверьте запрос подтверждения в приложении.')),
- 'unattended': (tr('Configure unattended signing','Configurează semnarea nesupravegheată','Настройте подпись без присутствия'), tr('Pin the certificate, choose a secret provider and restrict output.','Fixează certificatul, alege sursa secretului și restricționează rezultatele.','Закрепите сертификат, выберите источник секрета и ограничьте вывод.')),
+ 'mcp': (tr('Connect an agent with MCP','Conectează un agent prin MCP','Подключите агента через MCP'), tr('Use the desktop app to share a folder and review requests.','Alege un dosar în aplicația desktop și verifică cererile.','Выберите папку и проверяйте запросы в настольном приложении.')),
+ 'approval': (tr('Review MCP requests','Verifică cererile MCP','Проверяйте запросы MCP'), tr('Review the PDF and its proposed stamp before approving in the desktop app.','Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop.','Перед подтверждением в настольном приложении проверьте PDF и предложенный штамп.')),
+ 'unattended': (tr('Use the CLI in scripts','Folosește CLI în scripturi','Используйте CLI в скриптах'), tr('Check the signer, supply private input and handle errors.','Verifică semnatarul, transmite datele private și tratează erorile.','Проверьте подписанта, передайте приватные данные и обработайте ошибки.')),
  'service': (tr('Run the browser service','Pornește serviciul pentru browser','Запустите службу браузера'), tr('Start and stop the local bridge or supported user service.','Pornește și oprește conexiunea locală sau serviciul utilizatorului.','Запускайте и останавливайте локальный мост или службу пользователя.')),
 }
 CONTACTLESS_PLATFORMS = ('ios', 'android', 'android-tablet')
@@ -40,7 +42,7 @@ MAPS = {
  'windows': {'setup':[0],'signing':[1],'verification':[2],'documents':[6],'preferences':[3],'browser':[4],'approval':[7],'help':[5]},
  'macos-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'approval':[5],'unattended':[6],'service':[7]},
  'linux-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'unattended':[5],'service':[6]},
- 'windows-cli': {'setup':[0,1],'verification':[2],'mcp':[3],'unattended':[4]},
+ 'windows-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'unattended':[5]},
 }
 # File-protection journeys appended to the canonical sources.
 for _platform, _mapping in list(MAPS.items()):
@@ -55,6 +57,9 @@ for _platform, _mapping in list(MAPS.items()):
 # It is text only until device captures exist (PS-15), so it gets no task page of its own.
 for _platform in ('macos', 'windows', 'linux', 'ios', 'ipad', 'android', 'android-tablet'):
  MAPS[_platform]['signing'] = MAPS[_platform]['signing'] + [max(i for group in MAPS[_platform].values() for i in group) + 1]
+ _mapping = MAPS[_platform]
+ _cards = max(i for group in _mapping.values() for i in group) + 1
+ MAPS[_platform] = {'setup':_mapping['setup'], 'saved-cards':[_cards], **_mapping}
 TOPICS['encrypt-password'] = (tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')), tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')))
 TOPICS['encrypt-certificate'] = (tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')), tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')))
 TOPICS['decrypt-file'] = (tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')), tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')))
@@ -79,42 +84,81 @@ WORDS = {
 }
 def doc_root(lang): return ROOT/('website/docs' if lang=='en' else f'website/i18n/{lang}/docusaurus-plugin-content-docs/current')
 def clean_heading(value): return re.sub(r'^\d+\.\s*','',value)
-def fix_links(text): return re.sub(r'\]\(\./([^)]*)\)',r'](../\1)',text)
+def fix_links(text):
+ return re.sub(r'\]\(\./([^)]*)\)',r'](../\1)',text.replace('](../','](../../'))
 def slug_groups(groups):
  code="import Slugger from 'github-slugger';let s='';for await(const c of process.stdin)s+=c;console.log(JSON.stringify(JSON.parse(s).map(heads=>{const x=new Slugger();return heads.map(h=>x.slug(h));})));"
  p=subprocess.run(['node','--input-type=module','-e',code],cwd=ROOT/'website',input=json.dumps(groups),capture_output=True,text=True,check=True)
  return json.loads(p.stdout)
 def frontmatter(values):
  return '---\n'+''.join(f'{key}: {json.dumps(value,ensure_ascii=False)}\n' for key,value in values.items())+'---\n\n'
-def organize(check=False):
- outputs={};platforms=[];audit=[]
+
+def read_source(platform,lang,check):
+ source=ROOT/'docs/user-guide/content'/lang/f'{platform}.md'
+ if source.exists():
+  return source.read_text()
+ # Only an original, single-page guide can seed a missing canonical source.
+ # Never turn a generated directory into the new authoring copy.
+ published=doc_root(lang)/'platforms'/f'{platform}.md'
+ if check or not published.exists():
+  raise SystemExit(f'Missing canonical source {source}')
+ legacy=published.read_text()
+ if '<GuideDirectory' in legacy or not re.search(r'^## ',legacy,re.M):
+  raise SystemExit(f'Missing canonical source {source}. Restore it before regenerating the guides.')
+ source.parent.mkdir(parents=True,exist_ok=True)
+ source.write_text(legacy)
+ return legacy
+
+def prepare_guides(check):
+ platforms=[];guides={};headings=[]
  for platform,mapping in MAPS.items():
   entry={'id':platform,'labels':NAMES[platform],'assetPlatform':ASSETS[platform],'kind':'cli' if platform.endswith('-cli') else 'app','topics':[],'anchors':{}}
   for topic,indices in mapping.items():
    if topic.startswith('_'): continue
    labels,descriptions=TOPICS[topic]
-   if platform=='windows-cli' and topic=='verification': labels=tr('Verify with MCP','Verifică prin MCP','Проверьте через MCP')
+   if platform=='macos' and topic=='automation':
+    descriptions=tr('Use Shortcuts, Siri, Spotlight and Handoff or connect an MCP client.','Folosește Scurtături, Siri, Spotlight și Handoff sau conectează un client MCP.','Используйте «Команды», Siri, Spotlight и Handoff или подключите клиент MCP.')
+   if platform.endswith('-cli') and topic=='mcp':
+    labels=tr('Use MCP in the desktop app','Folosește MCP în aplicația desktop','Используйте MCP в настольном приложении')
+   if platform.endswith('-cli') and topic=='signing':
+    descriptions=tr('Sign a PDF with an optional visible stamp or create an XML signature.','Semnează un PDF cu sau fără ștampilă vizibilă ori creează o semnătură XML.','Подпишите PDF с видимым штампом или без него либо создайте подпись XML.')
+   if platform.endswith('-cli') and topic=='verification':
+    descriptions=tr('Check a PDF or XML signature offline and read the exit code.','Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.','Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения.')
    if platform in CONTACTLESS_PLATFORMS and topic=='setup': descriptions=CONTACTLESS_SETUP
    entry['topics'].append({'id':topic,'labels':labels,'descriptions':descriptions,'headings':{},'panels':{}})
+  platforms.append(entry)
   for lang in LOCALES:
-   source=ROOT/'docs/user-guide/content'/lang/f'{platform}.md'
-   if not source.exists():
-    if check: raise SystemExit(f'Missing canonical source {source}')
-    source.parent.mkdir(parents=True,exist_ok=True);source.write_text((doc_root(lang)/'platforms'/f'{platform}.md').read_text())
-   raw=source.read_text();body=re.sub(r'\A---\n.*?\n---\n','',raw,count=1,flags=re.S)
+   raw=read_source(platform,lang,check)
+   body=re.sub(r'\A---\n.*?\n---\n','',raw,count=1,flags=re.S)
    parts=re.split(r'^## (.+)\n',body,flags=re.M);prefix=parts[0];sections=list(zip(parts[1::2],parts[2::2]))
    indices=[i for group in mapping.values() for i in group]
    assert sorted(indices)==list(range(len(sections))), (platform,lang,len(sections),indices)
    imports='\n'.join(re.findall(r'^import .+$',prefix,re.M))
    intro=re.sub(r'^import .+\n','',prefix,flags=re.M);intro=re.sub(r'^# .+\n','',intro,count=1,flags=re.M).strip()
    titles=[clean_heading(head) for head,_ in sections]
-   old_slugs=slug_groups([[head for head,_ in sections]])[0]
+   headers=[f"{item['labels'][lang]} — {NAMES[platform][lang]}" for item in entry['topics']]
+   groups=[[header]+[titles[i] for i in mapping[item['id']]] for header,item in zip(headers,entry['topics'])]
+   guides[platform,lang]=(sections,imports,intro,titles,headers,raw.count('<GuideScreenshot '))
+   headings.append([head for head,_ in sections])
+   headings.extend(groups)
+ # One invocation for all locales. The slugger still restarts for each page.
+ return platforms,guides,iter(slug_groups(headings))
+
+def organize(check=False):
+ outputs={};audit=[]
+ platforms,guides,slugs_by_page=prepare_guides(check)
+ for entry in platforms:
+  platform=entry['id']
+  mapping=MAPS[platform]
+  for lang in LOCALES:
+   sections,imports,intro,titles,headers,original_panels=guides[platform,lang]
+   old_slugs=next(slugs_by_page)
    aliases={};topic_ids=[item['id'] for item in entry['topics']]
-   original_panels=raw.count('<GuideScreenshot ');new_panels=0
-   for item in entry['topics']:
-    topic=item['id'];chosen=mapping[topic];label=item['labels'][lang];name=NAMES[platform][lang]
-    header=f'{label} — {name}';new_slugs=slug_groups([[header]+[titles[i] for i in chosen]])[0][1:]
-    for index,slug in zip(chosen,new_slugs): aliases[old_slugs[index]]=f'{topic}/#{slug}'
+   new_panels=0
+   for item,header in zip(entry['topics'],headers):
+    slugs=next(slugs_by_page)
+    topic=item['id'];chosen=mapping[topic];label=item['labels'][lang]
+    for index,slug in zip(chosen,slugs[1:]): aliases[old_slugs[index]]=f'{topic}/#{slug}'
     content='\n\n'.join(f'## {titles[index]}\n\n{fix_links(sections[index][1].strip())}' for index in chosen)+'\n'
     count=content.count('<GuideScreenshot ');new_panels+=count;item['panels'][lang]=count;item['headings'][lang]=[titles[i] for i in chosen]
     position=topic_ids.index(topic)
@@ -125,13 +169,15 @@ def organize(check=False):
     if topic!='setup':
      setup_label=TOPICS['setup'][0] if platform in CONTACTLESS_PLATFORMS else WORDS['setup']
      context+=f' · [{setup_label[lang]}](./setup.md)'
-    if topic in ('approval','unattended'):
-     mcp_path='./mcp.md' if 'mcp' in mapping else f'../{platform}-cli/mcp.md'
-     context+=f' · [{TOPICS["mcp"][0][lang]}]({mcp_path})'
+    if topic=='approval':
+     context+=f' · [{TOPICS["mcp"][0][lang]}](../../integrations/mcp-agents.md)'
     used_imports='\n'.join(line for line in imports.splitlines() if re.search(r'import (\w+)',line).group(1) in content)
     text=frontmatter(meta)+used_imports+'\n\n# '+header+'\n\n'+context+'\n\n'+item['descriptions'][lang]+'\n\n'
     outputs[doc_root(lang)/'platforms'/platform/f'{topic}.md']=text+content
    assert new_panels==original_panels,(platform,lang,new_panels,original_panels)
+   # A renamed task still accepts links from the original single-page guide.
+   for anchor,topic in LEGACY_ANCHORS.get(platform,{}).get(lang,{}).items():
+    aliases[anchor]=aliases[old_slugs[mapping[topic][0]]]
    entry['anchors'][lang]=aliases
    search=OVERVIEW_METADATA.get(platform,{}).get(lang,{})
    overview_title=search.get('title',NAMES[platform][lang]+' '+{'en':'guides','ro':'— ghiduri','ru':'— руководства'}[lang])
@@ -142,7 +188,6 @@ def organize(check=False):
    for index in mapping.get('_overview',[]): overview+=f'\n## {titles[index]}\n\n{sections[index][1].strip()}\n'
    outputs[doc_root(lang)/'platforms'/f'{platform}.md']=overview
    audit.append({'platform':platform,'locale':lang,'topics':len(topic_ids),'panels':new_panels,'originalSections':len(sections),'redirects':len(aliases)})
-  platforms.append(entry)
  manifest={'platforms':platforms,'groups':[{'id':group,'platforms':members,'labels':labels} for group,members,labels in GROUPS]}
  outputs[ROOT/'website/src/data/guide-navigation.json']=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
  outputs[ROOT/'docs/user-guide/navigation-coverage.json']=json.dumps({'overviews':len(audit),'taskPages':sum(item['topics'] for item in audit),'panels':sum(item['panels'] for item in audit),'coverage':audit},ensure_ascii=False,indent=2)+'\n'
@@ -150,7 +195,10 @@ def organize(check=False):
  if check:
   if drift: raise SystemExit('Guide organization drift:\n'+'\n'.join(drift))
  else:
-  for path,text in outputs.items(): path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
+  for relative in drift:
+   path=ROOT/relative
+   path.parent.mkdir(parents=True,exist_ok=True)
+   path.write_text(outputs[path])
  print(json.dumps({'overviews':len(audit),'taskPages':sum(item['topics'] for item in audit),'panels':sum(item['panels'] for item in audit),'filesUpdated':len(drift)}))
 if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');organize(parser.parse_args().check)

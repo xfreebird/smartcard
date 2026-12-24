@@ -1,5 +1,6 @@
 ---
-title: "Windows · Linie de comandă (CLI) — ghiduri"
+title: "Ghid pentru linia de comandă pe Windows"
+description: "Folosește eSemnBun CLI pe Windows pentru a citi cardul, a semna PDF-uri, a verifica offline semnături PDF și XML și a proteja fișiere."
 sidebar_label: "Windows · Linie de comandă (CLI)"
 hide_table_of_contents: true
 pagination_prev: null
@@ -9,7 +10,7 @@ pagination_next: "platforms/windows-cli/setup"
 import GuideDirectory from '@site/src/components/GuideDirectory';
 import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
-# Windows · Linie de comandă (CLI) — ghiduri
+# Ghid pentru linia de comandă pe Windows
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
@@ -18,10 +19,4 @@ Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 ## Înainte de a începe
 
-Urmează exemplele numerotate pentru a atinge un scop concret. Comenzile rămân în engleză. Panourile ilustrează comenzi, nu o semnare reală cu un card. Doar rezultatele de capabilități și verificarea fișierului fără semnături au fost capturate local; nu a fost folosit niciun PIN, card sau furnizor de secrete real.
-
-Pentru operațiuni cu cardul ai nevoie de un act electronic acceptat, PIN-ul corect, un cititor USB compatibil și adaptorul necesar. NFC nu este acceptat. Verificarea nu necesită cititor sau PIN. Păstrează originalele. Cheia privată rămâne pe card.
-
-:::info
-CLI Windows acceptă momentan help, capabilities, readers, cert, sign-hex, mcp, encrypt, decrypt, encryption-certs și remove-file. Comenzile normale sign/xades/verify/server/cms-for-hash nu sunt implementate. Pentru documente folosește aplicația desktop sau instrumentele MCP configurate separat pentru verificare/semnare nesupravegheată. Activează cererile locale în Configurări Windows și configurează --broker-directory pentru aprobare. Nu presupune paritate cu macOS/Linux.
-:::
+Folosește `esemnbun` cu un cititor USB. Pentru a semna prin telefon sau a conecta un client MCP, deschide aplicația desktop. Poți verifica semnături PDF și XML offline, fără cititor. Numele de fișiere din exemple sunt fictive.

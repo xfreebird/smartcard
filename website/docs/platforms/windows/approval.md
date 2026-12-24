@@ -1,34 +1,35 @@
 ---
-title: "Approve local signing — Windows"
-sidebar_label: "Approve local signing"
-description: "Prepare a PDF and review its foreground approval request."
+title: "Review MCP requests — Windows"
+sidebar_label: "Review MCP requests"
+description: "Review the PDF and its proposed stamp before approving in the desktop app."
 pagination_prev: "platforms/windows/browser"
 pagination_next: "platforms/windows/help"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Approve local signing — Windows
+# Review MCP requests — Windows
 
-[Platform overview](../windows.md) · [Installation and reader setup](./setup.md) · [Connect an agent with MCP](../windows-cli/mcp.md)
+[Platform overview](../windows.md) · [Installation and reader setup](./setup.md) · [Connect an agent with MCP](../../integrations/mcp-agents.md)
 
-Prepare a PDF and review its foreground approval request.
+Review the PDF and its proposed stamp before approving in the desktop app.
 
 ## Approve local signing requests (MCP)
 
-In **Settings → General**, scroll to **Advanced** and enable **Allow local signing requests (MCP)**. Copy the private directory shown below the switch into your MCP client configuration. Keep eSemnBun running and select the intended card. This option is unavailable while demo mode is on.
+Use the desktop app with demo mode off. Keep it open while your client is connected.
 
-```powershell
-& "C:\Program Files\eSemnBun\bin\esemnbun.exe" mcp `
-  --root "documents=C:\Users\me\Documents\Signing" `
-  --broker-directory "C:\Users\me\AppData\Local\MoldSign\MCP"
-```
+1. Open **Settings → Local automation**. Select a dedicated folder. All authorized clients can check a PDF in this folder by name without another prompt.
+2. Put `Contract.pdf` directly in that folder. Use a regular PDF up to 32 MiB. Enable MCP and wait for the server to start.
+3. Add a client. Choose a preset and give the client a name you’ll recognize. The presets cover Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode and Zed.
+4. Create and copy the configuration. Merge the eSemnBun entry into the client’s private settings. For another Streamable HTTP client, use `http://127.0.0.1:18481/mcp` and paste the copied value, including `Bearer`, into its `Authorization` header.
+5. Paste promptly. The app clears its copy from the clipboard after 60 seconds. Keep the secret out of chat. If you lose it, revoke the client and add it again.
 
-Use the actual directory displayed by your installation instead of the example below. A client can stage a PDF with `prepare_signing`, inspect its status with `get_job`, or cancel it with `cancel_job`. Review the PDF in the native preview and choose Sign only when you approve the request; card authorization follows. A saved PIN does not skip this approval. Cancelling or timing out is not proof that a signature was never made.
+<GuideScreenshot src="/img/guide/windows/en/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Review the list of clients and revoke access for any you no longer use.", "x": 19, "y": 48}]} />
 
-The screenshot uses an isolated demonstration profile: its directory is an example and its MCP switch is disabled. No MCP signing request was executed for this capture.
+### Review an MCP signing request
 
+1. Try `verify_pdf` with `Contract.pdf` first. To sign, choose a card reader or paired phone in eSemnBun. Ask the client to prepare the file with `prepare_signing`. Send only the filename for a signature without a visible stamp.
+2. You have five minutes to review the client name, document, pages and signer. If the client proposed a stamp, adjust its pages, size or position before approving. Reject any unexpected request.
+3. Approve in eSemnBun. If using a phone, confirm on that phone. Never send a PIN to the client. Check the PDF folder for the new signed copy before requesting another signature.
 
-<GuideScreenshot src="/img/guide/windows/en/lower.png" alt="Browser connection and local requests" steps={[{"x": 24.631, "y": 82.716, "text": "Find the MCP switch under Advanced. Outside demo mode, enable it and copy the private directory into your client configuration."}, {"x": 47.97, "y": 92.817, "text": "Use the directory shown by your installation, not the demonstration path."}]} />
-
-<!-- file-protection-guides -->
+Revoke individual clients to end their access. Changing or forgetting the folder revokes all clients and leaves your files in place.

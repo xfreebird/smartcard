@@ -3,27 +3,53 @@ title: Semnare și verificare
 ---
 # Semnează și verifică
 
-1. Adaugă documentele prin selectorul de fișiere sau prin tragere.
-2. Verifică identitatea selectată și formatul fiecărui fișier.
-3. Apasă **Semnează**, verifică cererea și introdu PIN-ul corect.
-4. Salvează, exportă sau distribuie rezultatul.
-
-PAdES păstrează semnătura în PDF. XAdES creează o semnătură XML; păstrează documentul original alături de semnătura detașată. Semnarea în lot permite autorizarea listei împreună. PIN-ul de sesiune este limitat la acel flux de semnare.
-
-Cheia privată rămâne pe card. Pentru marcarea temporală și verificarea online a certificatelor poate fi necesară conexiunea la internet.
+Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești datele personale. Pentru a verifica un PDF ori XML semnat deschide **Verifică**, fără a conecta cardul.
 
 ## Alege cum semnezi
 
-Începând cu eSemnBun 0.2.12, poți semna prin NFC de pe un iPhone sau dispozitiv Android compatibil, cu un card fără contact compatibil. Poți folosi și un cititor USB compatibil.
+Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon.
 
-Alege **Cu telefonul · NFC** în **Semnează** și adaugă documentul. Apasă **Continuă**, verifică cererea și confirmă PIN-ul de semnare. Ține cardul lângă antena NFC a telefonului până când aplicația confirmă finalizarea. Pe Android trebuie să activezi NFC.
+Pe Mac, Windows sau Linux alege **Cititor de carduri** pentru cardul introdus în cititor ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
 
-Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **Cu un cititor de carduri** în **Semnează** și introdu cardul. Dacă sunt mai multe carduri conectate, selectează titularul dorit înainte de a continua.
+## Pregătește documentele
 
-## Verificare
+În **Semnează**, adaugă fișiere de pe dispozitiv sau partajează-le din altă aplicație. Elimină ce nu vrei să semnezi și verifică formatul de lângă fiecare nume. Verifică titularul și valabilitatea certificatului de semnare. Certificatul poate expira înaintea cardului.
 
-Deschide **Verifică** și alege un PDF semnat sau o semnătură XAdES. Poți folosi și zona de tragere. Rezultatul tehnic nu garantează acceptarea de către orice destinatar.
+## Alege formatul semnăturii
 
-## PIN-uri salvate
+Pentru PDF, **PAdES-T** include semnătura și marca temporală în fișier. Pentru alte documente, sau dacă destinatarul cere XML, alege **XAdES**. Varianta **BES** nu include marcă temporală. **T** adaugă marca temporală, iar **C** include și referințe la certificate și la datele de revocare.
 
-Gestionează intrările din fila dedicată din setări. Protecția și autentificarea depind de platformă. Șterge PIN-urile salvate când nu mai dorești păstrarea lor.
+Semnătura XML detașată necesită originalul nemodificat. Dacă alegi includerea documentului în XML, conținutul se păstrează în fișierul XML. Confirmă cerințele destinatarului.
+
+Pentru o ștampilă vizibilă în PDF, alege imaginea și motivul în secțiunea **Ștampilă** din setări. Deschide editorul ștampilei pentru document, alege paginile și mută ștampila într-un spațiu liber. Dezactivează **Același loc pe fiecare pagină** pentru a poziționa fiecare ștampilă separat. Verifică separat paginile verticale și orizontale. Imaginea își păstrează proporțiile. Semnătura se poate verifica și fără ștampilă.
+
+## Aprobă un document sau un lot
+
+Verifică lista și introdu PIN-ul ori deblochează PIN-ul salvat. Aprobarea se aplică doar documentelor afișate și cardului ales. Cheia privată rămâne pe card. La NFC ține cardul nemișcat până la finalul citirii. Cu un cititor lasă cardul introdus. Semnarea cu marcă temporală necesită internet.
+
+## Găsește și distribuie fișierele semnate
+
+Deschide rezultatul în **Documente** și folosește partajarea sau exportul. De obicei numele conține `-semnat`. Pentru PAdES trimite PDF-ul semnat. Pentru XAdES detașat trimite XML-ul și originalul nemodificat.
+
+## Ce faci dacă semnarea nu reușește
+
+Verifică ce documente au deja o copie semnată. După ce rezolvi problema, selectează din nou doar fișierele rămase.
+
+| Problemă | Ce poți face |
+| --- | --- |
+| PDF deteriorat | Deschide originalul într-un cititor PDF și exportă o copie validă. Adaugă noul fișier. |
+| Fișier inaccesibil | Descarcă fișierul din cloud și selectează-l din nou. |
+| Marca temporală nu se obține | Verifică rețeaua și disponibilitatea serviciului. |
+| Card schimbat sau scos | Introdu cardul dorit, verifică titularul și confirmă o cerere nouă. |
+| PIN incorect | Oprește-te și verifică titularul și PIN-ul. Nu încerca să-l ghicești. |
+| PIN blocat | Contactează emitentul cardului. |
+
+## Înțelege rezultatele verificării
+
+Deschide **Verifică** și selectează PDF-ul sau XML-ul. Pentru o semnătură detașată, indică originalul. Verifică fiecare semnătură, integritatea documentului, lanțul de certificate și marca temporală. Lipsa originalului face verificarea incompletă. Încrederea neconfirmată nu dovedește modificarea fișierului. Verificarea offline nu stabilește starea actuală a revocării.
+
+## Carduri salvate și modul demonstrativ
+
+Deschide **Carduri salvate** în setări pentru a vedea certificatul de semnare, a salva PIN-ul existent sau a adăuga fotografia. Pe mobil găsești lista în **Semnare**. Pentru fotografie scanează cele trei rânduri de pe verso, compară valorile cu cele de pe fața cardului, citește cipul și salvează rezultatul. Folosește data expirării înscrisă pe card. Nu ai nevoie de PIN pentru citire.
+
+În setările aplicației, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și exemple de documente. Rezultatele simulării nu sunt semnături valide. Ieși din modul demonstrativ pentru a semna cu propriul card. [Alege dispozitivul pentru instrucțiuni detaliate](./platforms.md).

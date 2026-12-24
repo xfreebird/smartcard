@@ -1,29 +1,29 @@
 ---
-title: "Verify with MCP — Windows · Command line (CLI)"
-sidebar_label: "Verify with MCP"
-description: "Verify a PDF or XML and inspect its signer and certificate."
-pagination_prev: "platforms/windows-cli/setup"
+title: "Check a signature — Windows · Command line (CLI)"
+sidebar_label: "Check a signature"
+description: "Check a PDF or XML signature offline and read the exit code."
+pagination_prev: "platforms/windows-cli/signing"
 pagination_next: "platforms/windows-cli/mcp"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verify with MCP — Windows · Command line (CLI)
+# Check a signature — Windows · Command line (CLI)
 
 [Platform overview](../windows-cli.md) · [Installation and reader setup](./setup.md)
 
-Verify a PDF or XML and inspect its signer and certificate.
+Check a PDF or XML signature offline and read the exit code.
 
 ## Verify and interpret the result
 
-Windows offline verification is available through MCP verify_document, not the normal verify CLI command. Launch the host with an explicit root and supply input `{rootId,relativePath}`; inspect integrity/signature/chain fields. Missing originals require the explicit detached root. No reader/PIN is used. It does not check current revocation.
+For a detached XML signature, point to the directory containing the unchanged original. Offline checks use the available certificates and cannot establish current revocation status.
 
-<GuideScreenshot src="/img/guide/windows-cli/en/verification.svg" alt="command-line guide" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 18.3, "text": "Start the MCP server with the folder you selected."}, {"x": 3, "y": 41.2, "text": "In your MCP client, choose the verify_document tool."}, {"x": 3, "y": 64.1, "text": "Supply this tool input, then inspect integrity, signature and chain fields. This is an example, not captured output."}]} />
+<GuideScreenshot src="/img/guide/windows-cli/en/verification.svg" alt="Offline verification" caption="Offline verification" steps={[{"text": "Read the verification status in the JSON result.", "x": 5, "y": 71.3}]} />
 
 ```powershell
-esemnbun mcp --root "documents=C:\Users\me\Documents\Signing"
+esemnbun verify Signed.pdf
+esemnbun verify Declaration.xml Originals
+esemnbun verify --json Signed.pdf
 ```
 
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-semnat.pdf"}}
-```
+Check `data.status` even if `ok` is true. `valid` and `unconfirmed` return 0. The latter leaves trust unresolved. `invalid`, `incomplete` and `no_recognized_signature` return 2. For `incomplete`, check the originals first. Exit 1 signals an input or execution error.

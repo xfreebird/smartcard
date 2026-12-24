@@ -1,5 +1,6 @@
 ---
-title: "Планшет Android — руководства"
+title: "eSemnBun на планшете Android"
+description: "Подписывайте документы на планшете Android через NFC или USB. Сохраните фотографию с карты, настройте штамп, проверьте подписи и войдите на сайты."
 sidebar_label: "Планшет Android"
 hide_table_of_contents: true
 pagination_prev: null
@@ -9,7 +10,7 @@ pagination_next: "platforms/android-tablet/setup"
 import GuideDirectory from '@site/src/components/GuideDirectory';
 import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
-# Планшет Android — руководства
+# eSemnBun на планшете Android
 
 Выберите задачу. Для каждой есть отдельное краткое иллюстрированное руководство.
 
@@ -18,7 +19,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 ## Перед началом
 
-Начиная с eSemnBun 0.2.12, на совместимом iPhone или Android-устройстве можно подписывать документы с совместимой бесконтактной картой по NFC. Можно также использовать совместимый USB-считыватель. Понадобится действующее молдавское электронное удостоверение личности с сертификатом подписи и PIN-кодом подписи. Установите или обновите приложение через канал вашего устройства на странице [Загрузки](/downloads).
+На совместимом устройстве выберите NFC или подключите USB-считыватель. Для подписания нужны ID-карта и PIN подписи. Сохранять фотографию необязательно. Проверять документы можно без карты.
 
 Номера отмечают элементы управления для каждого сценария. Нажмите изображение для увеличения.
 

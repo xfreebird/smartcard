@@ -1,175 +1,175 @@
 {
   "overviews": 30,
-  "taskPages": 327,
-  "panels": 792,
+  "taskPages": 351,
+  "panels": 861,
   "coverage": [
     {
       "platform": "macos",
       "locale": "en",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 31,
-      "redirects": 31
+      "topics": 13,
+      "panels": 43,
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "macos",
       "locale": "ro",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 31,
-      "redirects": 31
+      "topics": 13,
+      "panels": 43,
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "macos",
       "locale": "ru",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 31,
-      "redirects": 31
+      "topics": 13,
+      "panels": 43,
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "ios",
       "locale": "en",
-      "topics": 11,
-      "panels": 35,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 36,
+      "originalSections": 22,
+      "redirects": 22
     },
     {
       "platform": "ios",
       "locale": "ro",
-      "topics": 11,
-      "panels": 35,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 36,
+      "originalSections": 22,
+      "redirects": 22
     },
     {
       "platform": "ios",
       "locale": "ru",
-      "topics": 11,
-      "panels": 35,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 36,
+      "originalSections": 22,
+      "redirects": 22
     },
     {
       "platform": "ipad",
       "locale": "en",
-      "topics": 11,
-      "panels": 34,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 35,
+      "originalSections": 22,
+      "redirects": 21
     },
     {
       "platform": "ipad",
       "locale": "ro",
-      "topics": 11,
-      "panels": 34,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 35,
+      "originalSections": 22,
+      "redirects": 21
     },
     {
       "platform": "ipad",
       "locale": "ru",
-      "topics": 11,
-      "panels": 34,
-      "originalSections": 21,
-      "redirects": 20
+      "topics": 12,
+      "panels": 35,
+      "originalSections": 22,
+      "redirects": 21
     },
     {
       "platform": "android",
       "locale": "en",
-      "topics": 10,
-      "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
     },
     {
       "platform": "android",
       "locale": "ro",
-      "topics": 10,
-      "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
     },
     {
       "platform": "android",
       "locale": "ru",
-      "topics": 10,
-      "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "en",
-      "topics": 10,
-      "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "ro",
-      "topics": 10,
-      "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "ru",
-      "topics": 10,
+      "topics": 11,
+      "panels": 38,
+      "originalSections": 29,
+      "redirects": 30
+    },
+    {
+      "platform": "linux",
+      "locale": "en",
+      "topics": 13,
       "panels": 35,
-      "originalSections": 28,
-      "redirects": 28
-    },
-    {
-      "platform": "linux",
-      "locale": "en",
-      "topics": 12,
-      "panels": 31,
-      "originalSections": 31,
-      "redirects": 31
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "linux",
       "locale": "ro",
-      "topics": 12,
-      "panels": 31,
-      "originalSections": 31,
-      "redirects": 31
+      "topics": 13,
+      "panels": 35,
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "linux",
       "locale": "ru",
-      "topics": 12,
-      "panels": 31,
-      "originalSections": 31,
-      "redirects": 31
+      "topics": 13,
+      "panels": 35,
+      "originalSections": 32,
+      "redirects": 32
     },
     {
       "platform": "windows",
       "locale": "en",
-      "topics": 11,
-      "panels": 21,
-      "originalSections": 12,
-      "redirects": 12
+      "topics": 12,
+      "panels": 24,
+      "originalSections": 13,
+      "redirects": 13
     },
     {
       "platform": "windows",
       "locale": "ro",
-      "topics": 11,
-      "panels": 21,
-      "originalSections": 12,
-      "redirects": 12
+      "topics": 12,
+      "panels": 24,
+      "originalSections": 13,
+      "redirects": 13
     },
     {
       "platform": "windows",
       "locale": "ru",
-      "topics": 11,
-      "panels": 21,
-      "originalSections": 12,
-      "redirects": 12
+      "topics": 12,
+      "panels": 24,
+      "originalSections": 13,
+      "redirects": 13
     },
     {
       "platform": "macos-cli",
@@ -177,7 +177,7 @@
       "topics": 12,
       "panels": 15,
       "originalSections": 13,
-      "redirects": 13
+      "redirects": 17
     },
     {
       "platform": "macos-cli",
@@ -185,7 +185,7 @@
       "topics": 12,
       "panels": 15,
       "originalSections": 13,
-      "redirects": 13
+      "redirects": 17
     },
     {
       "platform": "macos-cli",
@@ -193,55 +193,55 @@
       "topics": 12,
       "panels": 15,
       "originalSections": 13,
+      "redirects": 17
+    },
+    {
+      "platform": "linux-cli",
+      "locale": "en",
+      "topics": 11,
+      "panels": 12,
+      "originalSections": 12,
+      "redirects": 15
+    },
+    {
+      "platform": "linux-cli",
+      "locale": "ro",
+      "topics": 11,
+      "panels": 12,
+      "originalSections": 12,
+      "redirects": 15
+    },
+    {
+      "platform": "linux-cli",
+      "locale": "ru",
+      "topics": 11,
+      "panels": 12,
+      "originalSections": 12,
+      "redirects": 15
+    },
+    {
+      "platform": "windows-cli",
+      "locale": "en",
+      "topics": 10,
+      "panels": 11,
+      "originalSections": 11,
       "redirects": 13
     },
     {
-      "platform": "linux-cli",
-      "locale": "en",
-      "topics": 11,
-      "panels": 13,
-      "originalSections": 12,
-      "redirects": 12
-    },
-    {
-      "platform": "linux-cli",
-      "locale": "ro",
-      "topics": 11,
-      "panels": 13,
-      "originalSections": 12,
-      "redirects": 12
-    },
-    {
-      "platform": "linux-cli",
-      "locale": "ru",
-      "topics": 11,
-      "panels": 13,
-      "originalSections": 12,
-      "redirects": 12
-    },
-    {
-      "platform": "windows-cli",
-      "locale": "en",
-      "topics": 9,
-      "panels": 10,
-      "originalSections": 10,
-      "redirects": 10
-    },
-    {
       "platform": "windows-cli",
       "locale": "ro",
-      "topics": 9,
-      "panels": 10,
-      "originalSections": 10,
-      "redirects": 10
+      "topics": 10,
+      "panels": 11,
+      "originalSections": 11,
+      "redirects": 13
     },
     {
       "platform": "windows-cli",
       "locale": "ru",
-      "topics": 9,
-      "panels": 10,
-      "originalSections": 10,
-      "redirects": 10
+      "topics": 10,
+      "panels": 11,
+      "originalSections": 11,
+      "redirects": 13
     }
   ]
 }

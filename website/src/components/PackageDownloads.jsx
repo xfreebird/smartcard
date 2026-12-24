@@ -1,10 +1,13 @@
 import React from 'react';
+import Link from '@docusaurus/Link';
+import useText from '../i18n/useText';
 import CodeBlock from '@theme/CodeBlock';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import packages from '../data/package-release.json';
 
 const fingerprint='F807 5499 A4B3 11BA 30E5 3156 E562 2B86 C828 0D0B';
 export default function PackageDownloads({platform}){
+ const t=useText();
  const {i18n:{currentLocale}}=useDocusaurusContext();
  const text=(en,ro,ru)=>({en,ro,ru}[currentLocale]||en);
  if (!['macos','windows','linux'].includes(platform)) return null;
@@ -42,14 +45,7 @@ sudo apt install esemnbun-cli`}</CodeBlock>
    </details>
    </>}
   <h3 className="download-group-label">MCP</h3>
-  {platform === 'macos' ? <p>{text(
-   'In eSemnBun, open Settings → General → Local automation → Manage MCP…',
-   'În eSemnBun, deschide Setări → General → Automatizare locală → Gestionează MCP…',
-   'В eSemnBun откройте Настройки → Основные → Локальная автоматизация → Управление MCP…'
-  )}</p> : <p>{text(
-   'In the eSemnBun desktop app, open Settings and manage MCP clients.',
-   'În aplicația eSemnBun pentru desktop, deschide Setări și gestionează clienții MCP.',
-   'Откройте настройки настольного приложения eSemnBun для управления клиентами MCP.'
-  )}</p>}
+  <p>{t('agentOpen')} <strong>{t('agentPath_' + platform)}</strong></p>
+  <Link to="/docs/integrations/mcp-agents/">{t('mcpSetup')} →</Link>
  </div>;
 }

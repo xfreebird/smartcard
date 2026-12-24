@@ -1,7 +1,7 @@
 ---
 title: "Modifică setările — Linux"
 sidebar_label: "Modifică setările"
-description: "Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările."
+description: "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare."
 pagination_prev: "platforms/linux/browser"
 pagination_next: "platforms/linux/approval"
 ---
@@ -12,33 +12,45 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 [Ghidurile platformei](../linux.md) · [Instalare și conectarea cititorului](./setup.md)
 
-Gestionează limba, aspectul, PIN-urile salvate, pornirea și actualizările.
+Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.
 
 ## Alege limba și aspectul
 
-Deschide Preferințe din meniul aplicației. Modul demonstrativ este sus. Consultă cardurile în Carduri și cititoare și gestionează copiile PIN în PIN-uri salvate.
+Alege un card în [**Preferințe → Semnare → Carduri salvate**](../linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
 
-Deschide meniul aplicației → Preferințe. Alege aspectul Sistem, Deschis sau Întunecat și limba Sistem, Română, English sau Русский. Modificările se aplică interfeței. Capturile folosesc traducerile native.
+În **Preferințe → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Revino la fereastra inițială pentru a semna cu propriul card.
 
-<GuideScreenshot src="/img/guide/linux/ro/settings-current.png" alt="Alege limba și aspectul" steps={[{"text": "Alege aspectul interfeței.", "x": 68, "y": 17}, {"text": "Alege limba interfeței.", "x": 68, "y": 54}]} />
+<GuideScreenshot src="/img/guide/linux/ro/settings-current.png" alt="Setări de semnare" caption="Setări de semnare" steps={[{"text": "Alege metoda de semnare și deschide Carduri salvate.", "x": 24, "y": 47}]} />
+
+### Personalizează ștampila
+
+Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără imagine sau o imagine personalizată. Selectează un fișier PNG, JPEG ori SVG simplu și verifică previzualizarea. Alege motivul semnării și dacă apare numele aplicației. Cererile de pe site-uri folosesc motivul standard.
+
+<GuideScreenshot src="/img/guide/linux/ro/stamp-settings.png" alt="Setările ștampilei" caption="Setările ștampilei" steps={[{"text": "Selectează imaginea pentru ștampilă.", "x": 74, "y": 40}]} />
+
+### Verifică cititorul
+
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+
+Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
 ## Gestionează PIN-urile și accesul site-urilor
 
-PIN-urile sunt păstrate prin Secret Service/seiful sistemului. Dacă semnarea obișnuită oferă memorarea, salvează intenționat și deblochează seiful când se solicită. Dacă acesta este indisponibil/blocat, introdu PIN-ul pentru operația curentă. Ștergerea copiilor salvate nu schimbă și nu deblochează PIN-ul fizic. Activează conexiunea browser numai pentru fluxul dorit.
+Deblochează portcheiul sistemului când ți se cere. Salvează PIN-ul doar în contul propriu. Pentru semnarea pe site-uri verifică conexiunea pentru browser în Preferințe și lasă aplicația deschisă.
 
-<GuideScreenshot src="/img/guide/linux/ro/saved-pins.png" alt="Deschide PIN-uri salvate în Preferințe pentru a gestiona copiile stocate pe acest dispozitiv." steps={[{"text": "Deschide PIN-uri salvate în Preferințe pentru a gestiona copiile stocate pe acest dispozitiv.", "x": 51, "y": 38}]} />
+<GuideScreenshot src="/img/guide/linux/ro/settings.png" alt="Preferințe" caption="Preferințe" steps={[{"text": "Deschide raportul dispozitivului din Diagnosticare.", "x": 16, "y": 46}]} />
 
 ## Păstrează aplicația disponibilă în fundal
 
 Derulează în Preferințe la opțiunile de fundal și pornire. Rularea în fundal păstrează conexiunea browser după închiderea ferestrei. Pornirea la autentificare activează detectarea în fundal. Afișarea la introducerea cardului funcționează cât aplicația rulează; nu este un serviciu separat permanent.
 
-<GuideScreenshot src="/img/guide/linux/ro/background.png" alt="Păstrează aplicația disponibilă în fundal" steps={[{"text": "Alege rularea în fundal și pornirea dacă sunt necesare.", "x": 68, "y": 75}, {"text": "Alege dacă introducerea cardului deschide aplicația pornită.", "x": 68, "y": 89}]} />
+<GuideScreenshot src="/img/guide/linux/ro/background.png" alt="Păstrează aplicația disponibilă în fundal" steps={[{"text": "Alege rularea în fundal și pornirea dacă sunt necesare.", "x": 68, "y": 42}, {"text": "Alege dacă introducerea cardului deschide aplicația pornită.", "x": 68, "y": 61}]} />
 
 ## Găsește versiunea și actualizează sigur
 
 Deschide meniul aplicației → Despre eSemnBun pentru versiune și site. Folosește verificarea actualizărilor când este disponibilă ori canalul original al pachetului. Instalează un pachet compatibil; verificarea nu înlocuiește aplicația automat. Pentru suport oferă versiunile și cititorul, niciodată PIN-ul.
 
-<GuideScreenshot src="/img/guide/linux/ro/about.png" alt="Găsește versiunea și actualizează sigur" steps={[{"text": "Deschide Despre eSemnBun.", "x": 58, "y": 7}, {"text": "Citește versiunea și site-ul înainte de suport.", "x": 50, "y": 27}]} />
+<GuideScreenshot src="/img/guide/linux/ro/about.png" alt="Găsește versiunea și actualizează sigur" steps={[{"text": "Deschide Despre eSemnBun.", "x": 58, "y": 49}, {"text": "Citește versiunea și site-ul înainte de suport.", "x": 50, "y": 56}]} />
 
 ## Deschide ajutorul și comenzile aplicației
 

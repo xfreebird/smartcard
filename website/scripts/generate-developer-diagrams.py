@@ -51,21 +51,21 @@ def architecture():
         (110, "01  PRESENTATION", "#eef2ff", [
             ("Apple", "SwiftUI · AppKit / UIKit"),
             ("Android / Windows", "Compose / WinUI 3"),
-            ("Linux / automation", "GTK4 · CLI · MCP")]),
+            ("Linux and CLI", "GTK4 · native reader CLI")]),
         (285, "02  APPLICATION SERVICES", "#eff6ff", [
             ("State and workflow", "Selection · batch · progress"),
             ("Authorization", "Consent · PIN vault adapter"),
-            ("Integration", "Files · history · bridge host")]),
+            ("Integration", "Desktop MCP · browser bridge")]),
         (460, "03  CRYPTOGRAPHIC CORE", "#ecfdf5", [
             ("Card session", "CosmoXCard · secure channel"),
             ("Document formats", "PAdES · XAdES · validation"),
             ("Service protocols", "TSA / CRL / OCSP · bridge")]),
         (635, "04  PLATFORM ADAPTERS", "#fff7ed", [
-            ("Card transport", "CTK · PC/SC · USB CCID"),
+            ("Card transport", "PC/SC · CTK · USB · NFC"),
             ("Native capabilities", "Crypto · files · protected store"),
             ("Network transport", "HTTP · sockets · loopback TLS")]),
         (810, "05  OUTSIDE THE APPLICATION", "#f1f5f9", [
-            ("Reader and ID card", "Private signing key stays here"),
+            ("Reader or paired phone", "Signing key stays on the card"),
             ("Operating system", "Documents · credential store"),
             ("PKI services", "Timestamp · revocation data")]),
     ]

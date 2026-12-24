@@ -1,23 +1,23 @@
 ---
 title: "Folosește Scurtături și automatizări — Mac"
 sidebar_label: "Folosește Scurtături și automatizări"
-description: "Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv."
+description: "Folosește Scurtături, Siri, Spotlight și Handoff sau conectează un client MCP."
 pagination_prev: "platforms/macos/preferences"
 pagination_next: "platforms/macos/help"
 ---
 
-
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Folosește Scurtături și automatizări — Mac
 
 [Ghidurile platformei](../macos.md) · [Instalare și conectarea cititorului](./setup.md)
 
-Configurează Siri, Spotlight, Handoff și aprobarea disponibilă pe dispozitiv.
+Folosește Scurtături, Siri, Spotlight și Handoff sau conectează un client MCP.
 
 ## Folosește Scurtături și Siri
 
 1. Deschide aplicația Apple **Scurtături** și creează o scurtătură. Caută acțiunile **eSemnBun**.
-2. Adaugă **Deschide documentele**, **Pregătește PDF pentru semnare** sau **Verifică PDF**. Acțiunile de fișier acceptă PDF-uri de maximum 32 MiB.
+2. Adaugă **Deschide documentele**, **Pregătește PDF pentru semnare** sau **Verifică PDF-ul**. Acțiunile de fișier acceptă PDF-uri de maximum 32 MiB.
 3. Rulează scurtătura și verifică ecranul eSemnBun deschis în prim-plan. Pregătirea nu semnează: conectează cardul potrivit și finalizează personal aprobarea Semnează/PIN.
 4. Alege un nume ușor de reținut și invocă scurtătura prin Siri dacă limba și configurarea sistemului permit. Citește rezultatul complet al verificării în aplicație, inclusiv limitele de încredere.
 
@@ -36,7 +36,7 @@ Indexarea Spotlight este opțională și limitată; un fișier scris lângă sur
 
 ### Conectează un client la serverul MCP integrat
 
-**Funcție încă nelansată.** Opțiunea există în versiunile de dezvoltare pentru ediția independentă și cea pentru Mac App Store. Este dezactivată implicit și funcționează doar cât timp eSemnBun rulează cu modul demonstrativ oprit. Nu ai nevoie de CLI.
+Opțiunea este disponibilă în ediția independentă și în cea din Mac App Store. Este dezactivată implicit și funcționează doar cât timp eSemnBun rulează cu modul demonstrativ oprit. Nu ai nevoie de CLI.
 
 1. Deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Apasă **Alege un dosar…** și selectează un dosar separat. Toți clienții folosesc acest dosar. Pune PDF-urile direct în el, de cel mult 32 MiB fiecare.
 2. Selectează **Activează MCP pe acest Mac**. Așteaptă să apară **Pornit** înainte de a conecta un client.
@@ -63,10 +63,8 @@ Metoda de semnare, starea dispozitivului și cea a PIN-ului rămân în eSemnBun
 
 Deconectează clientul când termini. Dacă pierzi tokenul, apasă **Revocă…** și adaugă din nou clientul. Dacă schimbi dosarul sau alegi **Uită dosarul…**, MCP se oprește și toți clienții pierd accesul.
 
-### Aprobă cereri din linia de comandă
+<GuideScreenshot src="/img/guide/macos/ro/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Alege un dosar dedicat înainte să activezi MCP.", "x": 19, "y": 62}]} />
 
-Utilitarul separat `esemnbun-mcp` poate verifica documentele dintr-un dosar configurat cu `--root` chiar și când aplicația pentru Mac este închisă. [Semnarea nesupravegheată](../macos-cli/unattended.md) funcționează și ea independent și necesită o configurare explicită separată.
+<GuideScreenshot src="/img/guide/macos/ro/mcp-client.png" alt="Configurarea clientului" caption="Configurarea clientului" steps={[{"text": "Alege aplicația care va cere acces.", "x": 76, "y": 24}]} />
 
-Pentru a examina fiecare PDF pe Mac, lasă ediția independentă deschisă. În **Automatizare locală → Cereri din linia de comandă**, activează **Examinează cererile de semnare de la esemnbun-mcp**. Transmite utilitarului calea dosarului afișat prin opțiunea `--broker-directory`, conform [ghidului CLI pentru macOS](../macos-cli/approval.md). Verifică PDF-ul, amprenta și identitatea înainte de aprobare.
-
-Lasă această opțiune dezactivată pentru serverul HTTP integrat, chiar dacă folosești clientul în terminal.
+<GuideScreenshot src="/img/guide/macos/ro/mcp-review.png" alt="Aprobarea PDF-ului" caption="Aprobarea PDF-ului" steps={[{"text": "Verifică documentul înainte de semnare.", "x": 23, "y": 28}]} />

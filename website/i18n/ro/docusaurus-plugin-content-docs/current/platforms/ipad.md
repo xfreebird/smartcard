@@ -1,5 +1,6 @@
 ---
-title: "iPad — ghiduri"
+title: "eSemnBun pe iPad"
+description: "Semnează pe iPad folosind un cititor USB. Salvează fotografia de pe card, alege o ștampilă, verifică semnături și semnează pe site-urile compatibile."
 sidebar_label: "iPad"
 hide_table_of_contents: true
 pagination_prev: null
@@ -9,7 +10,7 @@ pagination_next: "platforms/ipad/setup"
 import GuideDirectory from '@site/src/components/GuideDirectory';
 import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
-# iPad — ghiduri
+# eSemnBun pe iPad
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
@@ -18,10 +19,12 @@ Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 ## Înainte de a începe
 
-Instalează eSemnBun prin canalul Apple disponibil din [Descărcări](/downloads), apoi deschide aplicația instalată. Ai nevoie de un act electronic activ acceptat, PIN-ul corect de semnare, un cititor cu fir compatibil și [adaptorul](/devices) potrivit. Dispozitivele USB-C necesită o conexiune USB adecvată; pentru Lightning poate fi necesar un adaptor alimentat. Semnarea prin NFC nu este disponibilă.
+Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.
+
+Instalează [eSemnBun](/downloads/). Pe iPad folosește un cititor USB compatibil. Pentru Lightning poate fi nevoie de un [adaptor](/devices) alimentat. Semnarea prin NFC este disponibilă pe iPhone-urile compatibile.
 
 ## Alte ghiduri
 
-[iPhone](./ios.md) · [iPad](./ipad.md) · [macOS](./macos.md) · [Android](./android.md) · [Linux](./linux.md)
+[iPhone](./ios.md) · [macOS](./macos.md) · [Windows](./windows.md) · [Linux](./linux.md) · [Android](./android.md) · [Tabletă Android](./android-tablet.md)
 
 <!-- file-protection-guides -->

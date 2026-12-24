@@ -1,26 +1,21 @@
 ---
-title: "Aprobă semnarea locală — Mac · Linie de comandă (CLI)"
-sidebar_label: "Aprobă semnarea locală"
-description: "Pregătește un PDF și verifică cererea de aprobare în aplicație."
+title: "Verifică cererile MCP — Mac · Linie de comandă (CLI)"
+sidebar_label: "Verifică cererile MCP"
+description: "Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop."
 pagination_prev: "platforms/macos-cli/mcp"
 pagination_next: "platforms/macos-cli/unattended"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Aprobă semnarea locală — Mac · Linie de comandă (CLI)
+# Verifică cererile MCP — Mac · Linie de comandă (CLI)
 
-[Ghidurile platformei](../macos-cli.md) · [Instalare și conectarea cititorului](./setup.md) · [Conectează un agent prin MCP](./mcp.md)
+[Ghidurile platformei](../macos-cli.md) · [Instalare și conectarea cititorului](./setup.md) · [Conectează un agent prin MCP](../../integrations/mcp-agents.md)
 
-Pregătește un PDF și verifică cererea de aprobare în aplicație.
+Verifică PDF-ul și ștampila propusă înainte de a aproba în aplicația desktop.
 
-## Cere semnare cu aprobare pe Mac
+## Verifică cererile pe Mac
 
-Activează brokerul de aprobare în Configurări pe Mac și folosește dosarul privat configurat. Aplicația și helperul trebuie să ruleze pentru același utilizator. Dosarul și subdosarele requests/responses/outputs trebuie să existe cu permisiuni0700. Pornește helperul cu acel dosar. Din client cere prepare_signing pentru PDF, verifică certificatul/documentul în aplicație, aprobă cu PIN, urmărește get_job și preia rezultatul. cancel_job cere anulare, dar nu anulează o semnătură deja creată. Cererile expiră după5minute, rezultatele se păstrează24ore. Ține aplicația pornită. Windows și Linux oferă și ele aprobare desktop cu dosarul privat al platformei; validează versiunea instalată.
+În aplicația Mac deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Permite doar clienții cunoscuți. Verifică numele PDF-ului, semnatarul și ștampila propusă. Poți ajusta ștampila sau anula cererea înainte de confirmarea în aplicație.
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/broker.svg" alt="6. Cere semnare cu aprobare pe Mac" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 33.8, "text": "Activează brokerul pe Mac și folosește dosarul privat afișat."}, {"x": 3, "y": 76.1, "text": "Pregătește cererea în client și aprobă în aplicație."}]} />
-
-```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing \
-  --broker-directory /Users/me/PrivateBroker
-```
+<GuideScreenshot src="/img/guide/macos-cli/ro/broker.svg" alt="Semnare în terminal și în aplicație" caption="Semnare în terminal și în aplicație" steps={[{"text": "Comenzile din terminal folosesc direct cititorul.", "x": 5, "y": 65.1}]} />

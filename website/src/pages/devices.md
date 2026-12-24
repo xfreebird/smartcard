@@ -15,7 +15,7 @@ import DeviceVisual from '@site/src/components/DeviceVisual';
 
 Connect your USB-A smart-card reader with an adapter that matches your phone, tablet or computer. For eSemnBun on iPhone and iPad, use **iOS / iPadOS 17 or later**.
 
-<p>For NFC signing on a compatible iPhone or Android device, eSemnBun 0.2.12 or later can use a compatible contactless card directly. The adapters below are for the USB reader option.</p>
+<p>On a compatible iPhone or Android phone, you can sign with NFC or pair the phone with the desktop app. Use the adapters below for USB readers. The command-line tool requires a card reader.</p>
 
 <nav className="devices-jump" aria-label="Choose your connection"><a href="#usb-c">USB-C devices <span aria-hidden="true">↘</span></a><a href="#lightning">Lightning devices <span aria-hidden="true">↘</span></a></nav>
 </div>
@@ -82,7 +82,7 @@ The **bit4id miniLector POCKET EVO** is the reference reader used by this projec
 [Download eSemnBun](/downloads) · [Connect your reader and start signing](/docs/start)
 
 </div>
-<figure className="devices-app-preview"><DeviceVisual image="/img/landing/iphone/ready-light.png" alt="eSemnBun — demo"/><figcaption>An eSemnBun demo screen; no real identity data.</figcaption></figure>
+<figure className="devices-app-preview"><DeviceVisual image="/img/guide/iphone/en/reader-sign.png" alt="Sign screen on iPhone with a USB reader selected"/><figcaption>USB reader mode in eSemnBun with demo data.</figcaption></figure>
 </section>
 <footer className="devices-notes">
 

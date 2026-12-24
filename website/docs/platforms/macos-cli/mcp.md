@@ -1,41 +1,23 @@
 ---
-title: "Connect an agent with MCP — Mac · Command line (CLI)"
-sidebar_label: "Connect an agent with MCP"
-description: "Choose trusted folders and configure your MCP host."
+title: "Use MCP in the desktop app — Mac · Command line (CLI)"
+sidebar_label: "Use MCP in the desktop app"
+description: "Use the desktop app to share a folder and review requests."
 pagination_prev: "platforms/macos-cli/verification"
 pagination_next: "platforms/macos-cli/approval"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Connect an agent with MCP — Mac · Command line (CLI)
+# Use MCP in the desktop app — Mac · Command line (CLI)
 
 [Platform overview](../macos-cli.md) · [Installation and reader setup](./setup.md)
 
-Choose trusted folders and configure your MCP host.
+Use the desktop app to share a folder and review requests.
 
-## Connect an MCP host with explicit file access
+## Where MCP runs
 
-Configure a local host that supports the implemented protocol with an absolute executable path and a trusted root you selected. Substitute your own existing physical directory. Client-advertised roots do not grant access. Symlinks, path traversal and special files are rejected. No root means discovery only. The helper uses stdio, not a network signing endpoint. Files are bounded to 8 MiB; detached XML originals need an explicitly selected detached root.
+Open eSemnBun on this computer. Under **Settings → General → Local automation → Manage MCP…**, select a dedicated folder, enable MCP and add a client. Copy the generated configuration into that client’s private settings. Keep the desktop app running. Remove any old command-based entry for eSemnBun in the client.
 
-<GuideScreenshot src="/img/guide/macos-cli/en/mcp.svg" alt="5. Connect an MCP host with explicit file access" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 58.5, "text": "Choose the installed executable and a narrow document root."}, {"text": "Let the host discover capabilities, then request offline verification."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/en/mcp.svg" alt="CLI capabilities" caption="CLI capabilities" steps={[{"text": "The desktop app hosts MCP.", "x": 5, "y": 65.1}]} />
 
-```sh
-esemnbun-mcp --root documents=/Users/me/Documents/Signing
-```
-
-Use `capabilities` and `verify_document` first. Tool input identifies `{rootId,relativePath}`; never put a PIN or document contents in tool arguments. MCP verification returns minimized metadata. The host may send that metadata to its own external services. See [complete MCP setup and policy](https://esemnbun.md/packages/mcp.md) for exact protocol and host configuration. [Configurations and reusable skills for ten AI agents](https://esemnbun.md/docs/integrations/mcp-agents/) (English).
-
-```json
-{
-  "command": "/opt/homebrew/bin/esemnbun-mcp",
-  "args": [
-    "--root",
-    "documents=/Users/me/Documents/Signing"
-  ]
-}
-```
-
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-semnat.pdf"}}
-```
+[Set up a client](../../integrations/mcp-agents.md) and try verifying a sample PDF first. For signing, review the PDF, pages and stamp in the desktop app. Keep the token and PIN private.

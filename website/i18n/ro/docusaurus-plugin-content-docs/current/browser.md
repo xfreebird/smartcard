@@ -23,3 +23,9 @@ Deschide **Browser**, alege o dală sau introdu adresa unui site, apoi deschide 
 | Linux | Site-urile se deschid în browserul implicit. Gestionează marcajele aplicației din Browser în eSemnBun. |
 
 Lasă eSemnBun pornită când semnezi dintr-un browser extern. Verifică adresa site-ului, identitatea și cererea înainte de autorizare. Pentru setările conexiunii, consultă [configurarea browserului pe Mac](./platforms/macos/browser.md).
+
+## Verifică semnatarul și ștampila
+
+Pe telefoanele compatibile, schimbarea metodei sau a cardului NFC în Browser modifică și alegerea implicită din Semnează. Pe computer, opțiunea Telefon trimite cererea site-ului către telefonul asociat. Verifică site-ul, identitatea și acțiunea cerută înainte de aprobare.
+
+Pentru a previzualiza ștampila la cererile PDF compatibile, activează opțiunea pentru site-uri în **Setări → Ștampilă**. Alege paginile și mută ștampila de pe text. Se aplică motivul standard de semnare. Autentificarea pe site nu necesită o ștampilă PDF.

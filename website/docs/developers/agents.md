@@ -24,7 +24,8 @@ Use this page as a navigation aid when working in an authorized checkout. Reposi
 | Android app | `application`, `presentation`, `ui`, `infrastructure` under the app package | Unit tests plus `android/scripts/test-journeys.sh` |
 | Windows app | `windows/src/MoldSign.App`, `Controls`, `Themes`, `Presentation` | Portable tests plus native Windows build/UI scripts |
 | Linux app | `linux/Sources/MoldSignGnome/{Application,Domain,Infrastructure,Presentation}` | `swift test` in `linux/`, native AT-SPI journeys |
-| CLI / MCP | `spec/cli.md`, `spec/mcp.md`, executable implementations | `scripts/test-cli-json.py`, `scripts/test-mcp-process.py` via integration batch |
+| Reader-only CLI | `spec/cli.md`, `swift/MoldSignKit/Sources/moldsign`, `windows/src/MoldSign.Cli` | `scripts/test-cli-json.py` and Windows CLI tests |
+| Desktop MCP | `spec/mcp.md`, `apple/Apps/macOS/Automation`, `linux/Sources/MoldSignGnome/Infrastructure/MCP`, `windows/src/MoldSign.Desktop/Mcp` | `apple/Tests/MacMCPTests`, Linux `MCP*Tests` and Windows `AppMcp*Tests` |
 | Native localization | `localization/catalog.json` and existing platform resources | `scripts/localize.py --check --require-complete` |
 | Website | `website/docs`, config/sidebar, search-discovery plugin | Website unit tests, build, SEO/export checks |
 | Release / CI | `.github/workflows`, `docs/14-github-actions.md`, package scripts | Workflow contracts and exact artifact/store readback |
@@ -39,6 +40,8 @@ Paths containing `...` are navigation hints; resolve actual filenames before edi
 - Never automatically retry a wrong PIN. Stop on a blocked or stuck physical card.
 - Keep secure-message counters, trailing Le and single unpadding intact. Transport, T=1 and secure-messaging counters are distinct.
 - Prefer simulated cards and fictional UI fixtures. A fixture screenshot is not hardware or cryptographic evidence.
+- Keep photo and identity data optional. Signing with a reader or NFC must succeed without a stored portrait. Removing a saved card must leave signed documents intact.
+- Keep MCP jobs scoped to the requesting client. The desktop app reviews a proposed stamp and authorizes the exact PDF. Never return a signing method or identity to a client, or automatically repeat a signing request.
 - Preserve browser origin policy, loopback binding, absolute result Location and long-poll semantics. Do not weaken them to make a portal test pass.
 - UI components render prepared content and emit actions; application services own signing, persistence and localization decisions.
 - Reconcile newer native strings into the catalog before regeneration. Do not overwrite them with an older catalog.

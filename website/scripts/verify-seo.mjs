@@ -9,7 +9,8 @@ const baseURL = process.env.BASE_URL || '/';
 const publicRoot = new URL(baseURL, siteURL);
 const locales = ['en', 'ro', 'ru'];
 const discovery = JSON.parse(await readFile(new URL('../src/data/search-discovery.json', import.meta.url), 'utf8'));
-const routes = ['', 'docs/moldsign/', 'docs/platforms/windows/', 'docs/platforms/macos/', 'docs/platforms/linux/', 'docs/mcp-moldsign/'];
+const routes = ['', 'docs/moldsign/', 'docs/platforms/windows/', 'docs/platforms/macos/', 'docs/platforms/linux/', 'docs/mcp-moldsign/', 'docs/integrations/mcp-agents/',
+  'docs/platforms/ios/', 'docs/platforms/ipad/', 'docs/platforms/android/', 'docs/platforms/android-tablet/'];
 const onPublicSite = value => {
   try {
     return new URL(value).origin === publicRoot.origin;
@@ -80,7 +81,12 @@ for (const locale of locales) {
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.language, locale);
   assert.equal(manifest.url, absolute(locale));
-  assert.equal(manifest.mcp.transport, 'stdio');
+  assert.equal(manifest.mcp.transport, 'streamable-http');
+  assert.equal(manifest.mcp.localEndpoint, 'http://127.0.0.1:18481/mcp');
+  assert.equal(manifest.mcp.authentication, 'bearer');
+  assert.equal(manifest.mcp.signingApproval, 'desktop-app');
+  assert.deepEqual(manifest.mcp.tools, ['verify_pdf', 'prepare_signing', 'get_job', 'cancel_job']);
+  assert.equal(manifest.mcp.setup, absolute(locale, 'docs/integrations/mcp-agents/'));
   assert.equal(manifest.mcp.remoteEndpoint, null);
   assert.equal(manifest.mcp.documentation, absolute(locale, 'docs/mcp-moldsign/'));
   const expectedDocuments = [...discovery.documents, ...(locale === 'en' ? discovery.englishDocuments : [])];
@@ -96,12 +102,14 @@ for (const locale of locales) {
     const prose = markdown.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*(?:\n|$)/gm, '');
     assert.equal((prose.match(/^# /gm) || []).length, 1, `Duplicate Markdown title: ${doc.id}`);
     assert.ok(markdown.includes(doc.url), `Missing source citation: ${doc.id}`);
-    assert.doesNotMatch(markdown, /(?:^import )|(?:<Guide(?:Directory|AnchorRedirect))|(?:pathname:\/\/)/m);
+    assert.doesNotMatch(markdown, /(?:^import )|(?:<(?:GuideDirectory|GuideAnchorRedirect|AgentConfigurator|GuideScreenshot))|(?:pathname:\/\/)/m);
     assert.ok(index.includes(doc.markdown) && index.includes(doc.url));
     assert.ok(full.includes(markdown), `Full text does not match: ${doc.id}`);
   }
-  assert.match(full, /verify_document/);
-  assert.match(full, /prepare_signing/);
+  const overview = await readOutput(absolute(locale, 'markdown/mcp-moldsign.md'));
+  assert.ok(overview.includes(manifest.mcp.localEndpoint));
+  for (const tool of manifest.mcp.tools) assert.ok(overview.includes(tool), 'Missing MCP tool ' + tool);
+  assert.doesNotMatch(overview, /verify_document|esemnbun-mcp|esemnbun\.exe mcp/);
 }
 const ro = await readFile(path.join(root, 'ro/index.html'), 'utf8');
 assert.match(ro, /semnătură electronică/i);

@@ -3,7 +3,7 @@ title: "Primii pași — iPhone"
 sidebar_label: "Primii pași"
 description: "Instalează aplicația și configurează NFC sau un cititor USB."
 pagination_prev: "platforms/ios"
-pagination_next: "platforms/ios/signing"
+pagination_next: "platforms/ios/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -14,21 +14,19 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 Instalează aplicația și configurează NFC sau un cititor USB.
 
-## Conectează cititorul și introdu cardul
+## Folosește NFC sau un cititor USB
 
-Ai nevoie de o carte de identitate electronică moldovenească activă, cu certificat de semnare valabil și PIN-ul de semnare.
+Instalează [eSemnBun](/downloads/) și deschide **Semnează**. Poți alege metoda înainte să selectezi documentul.
 
-### Semnează prin NFC
+În **Semnează**, alege **NFC** pentru un card fără contact. Alege mai întâi documentul. Verifică fișierele și confirmă PIN-ul, apoi ține cardul nemișcat lângă dispozitiv când ți se cere. O singură citire acoperă întregul lot. **Citește cardul** deschide fluxul opțional pentru fotografie și date.
 
-Începând cu eSemnBun 0.2.12, poți semna prin NFC de pe un iPhone sau dispozitiv Android compatibil, cu un card fără contact compatibil. Poți folosi și un cititor USB compatibil. Alege **Cu telefonul · NFC** în **Semnează** și adaugă documentul. Apasă **Continuă**, verifică cererea și confirmă PIN-ul de semnare. Ține cardul lângă antena NFC a telefonului până când aplicația confirmă finalizarea.
-
-<GuideScreenshot src="/img/guide/iphone/ro/nfc-sign.png" alt="Ecranul Semnează cu opțiunea NFC selectată" steps={[{"text": "Ecranul Semnează cu opțiunea NFC selectată", "x": 36, "y": 56}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/nfc-sign.png" alt="Semnare prin NFC" caption="Semnare prin NFC" steps={[{"text": "Alege un document pentru a începe semnarea.", "x": 48, "y": 86}]} />
 
 ### Semnează cu un cititor USB
 
 Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **Cu un cititor de carduri** în **Semnează** și introdu cardul. Dacă sunt mai multe carduri conectate, selectează titularul dorit înainte de a continua.
 
-<GuideScreenshot src="/img/guide/iphone/ro/reader-sign.png" alt="Ecranul Semnează cu cititorul de carduri USB selectat" steps={[{"text": "Ecranul Semnează cu cititorul de carduri USB selectat", "x": 38, "y": 59}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/reader-sign.png" alt="Ecranul Semnează cu cititorul de carduri USB selectat" steps={[{"text": "După ce introduci cardul, verifică dacă apare numele titularului.", "x": 38, "y": 24}]} />
 
 ## Alege identitatea care va semna
 
@@ -36,9 +34,9 @@ Primul card înregistrat cu certificat de semnare devine cardul implicit. Adăug
 
 Dacă pe ecranul **Semnează** apare un card, verifică numele titularului înainte de a semna. Pentru a vedea dacă ai salvat PIN-ul sau pentru a consulta certificatul de semnătură, deschide **Setări → Semnare → Carduri salvate** și apasă pe un card înregistrat. Poți consulta un alt card fără a schimba cardul ales pentru semnare. NFC și USB folosesc același PIN salvat pentru acel card.
 
-<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Setările cardului într-o versiune anterioară a aplicației eSemnBun." caption="Setările cardului într-o versiune anterioară a aplicației eSemnBun." steps={[{"text": "În versiunea actuală, deschide Setări → Semnare → Carduri salvate pentru a verifica dacă ai salvat PIN-ul și a consulta certificatul cardului.", "x": 29, "y": 34}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/cards-current.png" alt="Alege un card conectat pentru semnare" caption="Alege un card conectat pentru semnare" steps={[{"text": "Verifică cardul pentru semnare înainte de a continua.", "x": 18, "y": 23}]} />
 
-<GuideScreenshot src="/img/guide/iphone/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 37, "y": 28}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 37, "y": 34}]} />
 
 ## Folosește o fereastră iPhone mai mică sau mai largă
 

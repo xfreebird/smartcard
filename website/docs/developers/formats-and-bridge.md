@@ -79,8 +79,36 @@ If discovery fails, examine the bridge listener, conflicting vendor process, TLS
 
 ## CLI and MCP
 
-The CLI exposes explicit commands such as `readers`, `cert`, `sign`, `xades` and `verify`; its contract is `spec/cli.md`. PIN input uses secure interactive input or an explicitly selected stdin/provider path. Never put a PIN in command-line arguments.
+Use the CLI for scripts that run locally with an attached reader. Use the desktop MCP listener when a user must review an agent's PDF request in the app. The MoldSign browser bridge keeps its own origin policy and ports.
 
-The local MCP server uses **stdio**, not a public web endpoint. Its tools expose discovery, verification and a prepared signing flow through the same local application capabilities. A preparation step is not permission to execute a signature. Follow the existing [MCP integration guide](../integrations/mcp-agents.md) and `spec/mcp.md` for exact tool schemas and authorization rules.
+### Reader-only CLI
 
-The website's `llms.txt`, Markdown exports and `discovery.json` help clients read documentation; they are not the MCP server and cannot sign documents. [The agent reference](agents.md) maps development tasks to source and checks.
+```sh
+esemnbun capabilities --json
+esemnbun verify --json contract.pdf
+esemnbun verify --json signature.xml originals
+```
+
+These commands work offline without a card. Check `data.status` in verification results. Exit 0 includes `unconfirmed`, where the content and signature passed but trust was not established. Exit 2 covers incomplete, invalid or unrecognized signatures.
+
+With an attached reader, `readers` lists devices and `cert` shows the public signing certificate. The optional `card` command requests the document number and dates using private input. It can export the original chip portrait with `--photo-out`. Neither `sign` nor `xades` needs a portrait. Add `--signing-certificate SHA256` to require an exact certificate fingerprint from `cert`.
+
+```sh
+esemnbun sign contract.pdf signed.pdf --stamp 1,2 \
+  --stamp-at 0.08,0.62,0.32 --stamp-at-page 2,0.55,0.12,0.30 \
+  --reason approved --stamp-language en --stamp-emblem logo.png
+```
+
+The page list is one-based. Positions are fractions from the displayed page's top left. The stamp keeps its proportions on rotated and mixed-size pages. Choose the coat of arms, no emblem, a simple SVG, PNG or JPEG.
+
+Use `--verbose`, `--debug` or `-v` for progress metadata on stderr. Use `--silent`, `--quiet` or `-q` for results and errors without prompts. Supply private inputs via the appropriate redirected stream (`--pin-stdin`, `--password-stdin` or `--mrz-stdin`). Never pass a PIN, password or document access values as arguments. See `spec/cli.md` for the full commands and exit codes.
+
+### Desktop MCP
+
+The macOS, Windows and Linux apps host **Streamable HTTP** at `http://127.0.0.1:18481/mcp`. Each POST authenticates with a client-specific bearer token. All authorized clients use the folder selected by the user. The tools accept a PDF basename or an existing job ID. They cannot list the folder, select a reader or phone, or supply credentials.
+
+1. `verify_pdf` returns an offline verdict, signature count and SHA-256 digest.
+2. `prepare_signing` snapshots one PDF and opens native approval. Send just `filename` to request a signature without a visible stamp. Include `"stamp": {}` for an editable stamp on the last page, or specify pages and positions inside `stamp`.
+3. `get_job` reports `pending` until a final state. `completed` includes the output filename and digest. `cancel_job` requests cancellation. Never automatically resubmit a signing request.
+
+See [Connect an AI agent](../integrations/mcp-agents.md) for configuration and [the MCP contract](https://esemnbun.md/packages/mcp.md) for schemas, limits and errors. The website's `llms.txt`, Markdown exports and `discovery.json` describe the tools. They cannot sign documents.

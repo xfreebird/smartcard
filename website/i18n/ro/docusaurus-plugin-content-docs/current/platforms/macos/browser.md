@@ -20,13 +20,13 @@ Deschide **Browser** și alege o dală salvată (inclusiv MPass) sau introdu adr
 
 Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
 
-<GuideScreenshot src="/img/guide/macos/ro/browser.png" alt="Pagina de pornire a browserului pe macOS, cu cinci pictograme de site și câmpul de adresă centrat." steps={[{"x": 84, "y": 24, "text": "Alege unde să se deschidă site-ul."}, {"x": 74, "y": 33, "text": "Deschide MPass apăsând pictograma sa."}, {"x": 60, "y": 8, "text": "Apasă ⌘L pentru a introduce altă adresă."}, {"x": 93, "y": 8, "text": "Deschide Marcaje pentru a adăuga sau gestiona un site salvat."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/browser.png" alt="Pagina de pornire a browserului pe macOS, cu cinci pictograme de site și câmpul de adresă centrat." steps={[{"x": 78, "y": 22, "text": "Alege unde să se deschidă site-ul."}, {"x": 66, "y": 31, "text": "Deschide MPass apăsând pictograma sa."}, {"x": 54, "y": 4, "text": "Apasă ⌘L pentru a introduce altă adresă."}, {"x": 98, "y": 4, "text": "Deschide Marcaje pentru a adăuga sau gestiona un site salvat."}]} />
 
 ## Verifică fiecare cerere de semnare de pe site
 
 Navighează la autentificarea/semnarea cu act electronic a serviciului. Citește originea și întreaga listă de documente în eSemnBun. Nu aproba cereri neașteptate. Încrederea temporară în site este opțională și limitată; nu autorizează o listă necunoscută de documente viitoare. După aprobare, completează pasul PIN și revino la serviciu pentru rezultat.
 
-<GuideScreenshot src="/img/guide/macos/ro/consent.png" alt="Verifică fiecare cerere de semnare de pe site" steps={[{"x": 51, "y": 16, "text": "Confirmă site-ul exact care cere semnătura."}, {"x": 49, "y": 44, "text": "Derulează toate documentele și confirmă cardul și formatul."}, {"x": 81, "y": 92, "text": "Alege Semnează numai pentru cererea așteptată sau Refuză pentru anulare."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/consent.png" alt="Verifică fiecare cerere de semnare de pe site" steps={[{"x": 51, "y": 20, "text": "Confirmă site-ul exact care cere semnătura."}, {"x": 49, "y": 54, "text": "Derulează toate documentele și confirmă cardul și formatul."}, {"x": 81, "y": 92, "text": "Alege Semnează numai pentru cererea așteptată sau Refuză pentru anulare."}]} />
 
 ## Configurările browserului și curățarea datelor
 
@@ -36,3 +36,5 @@ Navighează la autentificarea/semnarea cu act electronic a serviciului. Citește
 4. În **Browser → meniul de marcaje → Șterge datele de navigare**, selectează memoria cache, cookie-urile și/sau istoricul și confirmă. Ștergerea cookie-urilor poate închide sesiunile. Documentele și PIN-urile salvate rămân.
 
 În **Setări → Ștampilă**, activează **Arată ștampila la semnarea pe site-uri** pentru a alege poziția ștampilei când un site cere semnarea unui PDF compatibil. Semnarea pe site-uri folosește întotdeauna motivul standard. Ediția independentă oferă și acces pentru clienți desktop vechi; activează-l numai pentru software-ul pe care vrei să-l folosești. Ediția Mac App Store nu acceptă cereri din browser care conțin căi arbitrare către fișiere locale. Vezi [ghidul browserului](/docs/browser).
+
+<GuideScreenshot src="/img/guide/macos/ro/bridge-settings.png" alt="Conexiunea pentru browser" caption="Conexiunea pentru browser" steps={[{"text": "Activează conexiunea înainte să deschizi un site în alt browser.", "x": 82, "y": 30}]} />

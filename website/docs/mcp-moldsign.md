@@ -1,65 +1,38 @@
 ---
-title: "MoldSign MCP — electronic signatures for AI agents"
-description: "Use eSemnBun as a local MCP server on Windows, Mac or Linux. Verify PDF/XML signatures and configure approved signing with a Moldovan electronic ID."
+title: "MoldSign MCP — PDF signing with eSemnBun"
+description: "Connect a local AI agent to eSemnBun on macOS, Windows or Linux. Verify PDF signatures offline and review every signing request in the desktop app."
 sidebar_label: "MoldSign MCP"
 ---
 
-# MoldSign MCP: electronic signatures for local AI agents
+# Review and sign PDFs from an AI agent
 
-**eSemnBun provides a local Model Context Protocol (MCP) server for verifying document signatures and, when explicitly configured, signing PDFs with a supported Moldovan electronic identity card.** It runs on Windows, macOS and Linux. It is an independent project, not an official MoldSign or STISC MCP service.
+With **eSemnBun running on your computer**, a local agent can check a PDF or bring it to you for signing. You choose which folder it can use. Every signature needs your approval in the desktop app. eSemnBun is an independent MoldSign alternative with no official affiliation to STISC.
 
-MCP connects an agent to installed tools. The eSemnBun website publishes documentation and downloads; it does not provide a remote signing endpoint. The MCP process runs on the computer that can access the selected files and, for signing, the card reader.
+[Connect your agent](./integrations/mcp-agents.md) · [Download the desktop app](/downloads/)
 
-## Choose the right component
+## What you authorize
 
-| Component | Purpose |
+| Tool | What happens |
 | --- | --- |
-| Desktop app | Sign and verify documents through a graphical interface |
-| MoldSign-compatible browser bridge | Handle supported requests from MSign and other allowed websites |
-| eSemnBun MCP server | Expose explicitly configured local document tools to an MCP client over stdio |
+| `verify_pdf` | Checks the named PDF offline. Returns the signature count, file hash and verdict without a card or a prompt. |
+| `prepare_signing` | Opens one PDF for review. The agent can suggest pages and a visible stamp position. You can edit the stamp, approve or decline. |
+| `get_job` | Reports progress and the final outcome of that client's request. |
+| `cancel_job` | Requests cancellation. A signature already made cannot be undone. |
 
-These interfaces are different. A working browser bridge does not automatically configure an agent, and publishing a website does not expose your reader to cloud agents.
+Use a dedicated folder and put only PDFs you intend to share with authorized clients there. The agent must know the filename. It cannot browse folders or retrieve the PDF through MCP. A completed signature creates a new file beside the original. Check the returned filename before opening or verifying it.
 
-## Install on Windows, Mac or Linux
+**Keep your PIN and card details out of chat.** You choose a card reader or a paired phone in eSemnBun. The agent cannot choose or see that method. Its service provider may receive document names, hashes and results through the client.
 
-Start from [Downloads](/downloads/) and follow the guide for your installed CLI package:
+## Which interface should I use?
 
-| Platform | MCP command | Setup |
-| --- | --- | --- |
-| Windows | `esemnbun.exe mcp` | [Windows MCP guide](./platforms/windows-cli/mcp.md) |
-| Mac / macOS | `esemnbun-mcp` | [Mac MCP guide](./platforms/macos-cli/mcp.md) |
-| Linux | `esemnbun-mcp` | [Linux MCP guide](./platforms/linux-cli/mcp.md) |
+- **AI agents** connect to the desktop app over Streamable HTTP at `http://127.0.0.1:18481/mcp`. Use a separate client token for each installation. No CLI installation is required, including for the Mac App Store app.
+- **Websites** such as MSign use the separate [browser connection](./browser.md). Enabling that connection does not grant MCP access.
+- **Terminal scripts** use the reader-only CLI for signing, optional card reads, file protection and PDF or XML verification. See the [Mac](./platforms/macos-cli/mcp.md), [Windows](./platforms/windows-cli/mcp.md) or [Linux](./platforms/linux-cli/mcp.md) guide for the distinction.
 
-Use an absolute executable path and a dedicated existing input folder. The Mac App Store app requires a separately installed CLI. SSH, WSL and containers have their own file and device access.
+Offline verification cannot establish current certificate revocation status. For ordinary signing, see [Signing and verification](./signing.md) or the [MoldSign guide](./moldsign.md).
 
-The [agent configuration guide](./integrations/mcp-agents.md) includes examples for Claude, Codex, Cursor, GitHub Copilot, Gemini CLI and other clients, plus a downloadable integration pack. These examples are not proof of a runtime-tested connection to every client. Use a client compatible with the protocol revisions in the [MCP contract](https://esemnbun.md/packages/mcp.md).
+## Developer resources
 
-## What the agent can do
+[Protocol contract](https://esemnbun.md/packages/mcp.md) · [Documentation index](https://esemnbun.md/llms.txt) · [Full text](https://esemnbun.md/llms-full.txt) · [Document catalog](https://esemnbun.md/discovery.json)
 
-| Tool | Purpose and requirement |
-| --- | --- |
-| `capabilities` | Discover the configured roots, formats and available signing modes |
-| `verify_document` | Verify PDF or XML signatures in an authorized folder, without contacting a reader or the network |
-| `prepare_signing` | Prepare a PAdES-T PDF signing request when a native approval broker is configured |
-| `get_job`, `cancel_job` | Inspect or request cancellation of a job on the same live connection |
-| `sign_document` | Sign only when the operator has explicitly configured unattended signing |
-
-For verification, use a fictional signed fixture in the selected folder. Example tool input:
-
-```json
-{"input":{"rootId":"documents","relativePath":"Contract-signed.pdf"}}
-```
-
-Read the returned verification verdict, not just whether the tool call succeeded. Detached XML signatures need the original documents and an explicitly selected detached root. Offline verification does not establish current certificate revocation status.
-
-## Signing and privacy
-
-Signing requires a supported card, an active signing certificate, a compatible USB reader and authorization. The private signing key stays on the card. The default verification setup does not enable unattended signing.
-
-Configure foreground approval or certificate-pinned unattended signing separately, following the platform guide. Never put a card PIN in chat, tool arguments or a configuration example. The server returns minimized verification metadata rather than document contents; the MCP client may send that metadata to its own external services.
-
-## Documentation for agents
-
-The site offers a [plain-text index](https://esemnbun.md/llms.txt), a [combined reference](https://esemnbun.md/llms-full.txt), and a [JSON document catalog](https://esemnbun.md/discovery.json). These files are generated from the public guides and link back to the HTML pages for citation. The JSON catalog describes this website; it is not an MCP endpoint or an installation command.
-
-For ordinary signing, begin with [the MoldSign alternative guide](./moldsign.md) or [signing and verification](./signing.md).
+These public resources describe the local tools. The website cannot accept signing requests.

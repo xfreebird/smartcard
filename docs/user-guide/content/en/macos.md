@@ -7,35 +7,35 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # macOS — illustrated desktop guide
 
-For eSemnBun 0.2.12 on macOS 15 or later. Follow one goal at a time; numbered markers correspond to the instructions below each image. Click an image to open its full-size capture.
+macOS 15+. To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.
 
 ## Install and connect your reader
 
-Open [Downloads](/downloads/). Install the Mac App Store edition, or open the desktop DMG and drag eSemnBun to Applications. Eject the DMG and launch the installed copy. The TAR.GZ and Homebrew downloads are CLI/MCP tools; see the [terminal guide](./macos-cli.md).
+Install eSemnBun from the Mac App Store or open the [DMG](/downloads/), drag eSemnBun to Applications and open the installed copy. Both editions include MCP. For terminal commands, install the [separate CLI](./macos-cli.md).
 
 To sign, you need macOS 15 or later, a supported electronic ID and its signing PIN. For **Card reader**, connect a compatible USB reader to your Mac, using a USB-C adapter if needed. For **Phone**, pair a phone that can use your card over NFC or a compatible reader.
 
 Both the Mac App Store and standalone editions detect compatible USB readers and inserted cards while eSemnBun is running. The Mac App Store edition also supports compatible websites in an external browser; using the built-in Browser is optional.
 
-<GuideScreenshot src="/img/guide/macos/en/connect.png" alt="Install and connect your reader" steps={[{"x": 5, "y": 7, "text": "Open Sign in the sidebar."}, {"x": 59, "y": 17, "text": "Connect the USB reader. This empty state changes when the reader is detected."}]} />
+<GuideScreenshot src="/img/guide/macos/en/connect.png" alt="Install and connect your reader" steps={[{"x": 5, "y": 12, "text": "Open Sign in the sidebar."}, {"x": 59, "y": 26, "text": "Connect the USB reader. This empty state changes when the reader is detected."}]} />
 
 ## Insert the card
 
 The certificate is read without a PIN. Wait for the holder and expiry before starting a signature. The private signing key stays on the card.
 
-<GuideScreenshot src="/img/guide/macos/en/empty-reader.png" alt="Insert the card" steps={[{"x": 59, "y": 18, "text": "Insert the card into the detected reader and leave it connected."}]} />
+<GuideScreenshot src="/img/guide/macos/en/empty-reader.png" alt="Insert the card" steps={[{"x": 59, "y": 26, "text": "Insert the card into the detected reader and leave it connected."}]} />
 
 ## Choose the identity and inspect its certificate
 
 Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Saved cards** to inspect another card without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
 
-<GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 25, "y": 42}, {"text": "Use the card carousel to choose the intended holder before signing."}]} />
+<GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Card in the sidebar to inspect the holder and signing certificate." steps={[{"text": "Open Card in the sidebar to inspect the holder and signing certificate.", "x": 10, "y": 31}, {"text": "Expand Signing certificate to check its expiry.", "x": 63, "y": 22}]} />
 
 ## Add documents and choose their format
 
 A PDF normally uses PAdES-T: the signature stays inside the PDF. Other files normally use detached XAdES-T: the XML and unchanged original belong together. Use the format control on a queued file when a recipient requires a different supported format. The row menu removes an unintended file.
 
-<GuideScreenshot src="/img/guide/macos/en/sign.png" alt="Add documents and choose their format" steps={[{"x": 5, "y": 7, "text": "Open Sign."}, {"x": 67, "y": 47, "text": "Choose files, or drop files into the dashed area. Add the whole batch before signing."}, {"x": 40, "y": 41, "text": "Check each filename and its format. The PDF stamp control sits beside its format."}, {"x": 92, "y": 96, "text": "Check the selected card, then choose the floating Sign button at the bottom-right, or press ⌘Return. The button shows the batch size and stays visible while you scroll."}]} />
+<GuideScreenshot src="/img/guide/macos/en/sign.png" alt="Add documents and choose their format" steps={[{"x": 5, "y": 12, "text": "Open Sign."}, {"x": 67, "y": 61, "text": "Choose files, or drop files into the dashed area. Add the whole batch before signing."}, {"x": 40, "y": 51, "text": "Check each filename and its format. The PDF stamp control sits beside its format."}, {"x": 92, "y": 96, "text": "Check the selected card, then choose the floating Sign button at the bottom-right, or press ⌘Return. The button shows the batch size and stays visible while you scroll."}]} />
 
 ## Place a visible stamp on a PDF
 
@@ -45,19 +45,25 @@ Stamp text follows the selected app language (Romanian, English or Russian).
 
 Open the **Stamp** tab in **Settings** to choose the reason for PDFs you sign in the app and whether to show the “Signed with eSemnBun” line. Use the coat of arms of Moldova, choose **No picture** or select a custom SVG, PNG or JPEG with the file picker.
 
-<GuideScreenshot src="/img/guide/macos/en/stamp.png" alt="Place a visible stamp on a PDF" steps={[{"x": 95, "y": 6, "text": "Enable Visible stamp."}, {"x": 12, "y": 50, "text": "Drag the stamp to position it; drag a corner to resize it."}, {"x": 94, "y": 29, "text": "Choose the selected page or all pages; optionally apply the setting to all queued PDFs."}, {"x": 92, "y": 95, "text": "Choose Apply to return to the signing queue."}]} />
+<GuideScreenshot src="/img/guide/macos/en/stamp.png" alt="Place a visible stamp on a PDF" steps={[{"x": 95, "y": 11, "text": "Enable Visible stamp."}, {"x": 12, "y": 52, "text": "Drag the stamp to position it; drag a corner to resize it."}, {"x": 94, "y": 31, "text": "Choose the selected page or all pages; optionally apply the setting to all queued PDFs."}, {"x": 92, "y": 95, "text": "Choose Apply to return to the signing queue."}]} />
+
+### Different page sizes
+
+Choose one page, all pages or a page range. On a PDF with both portrait and landscape pages, check each selected page in the preview. Drag the stamp away from text and resize it from a corner. The artwork keeps its proportions. [Choose a custom image](./macos/preferences.md) in settings. A visible stamp alone cannot prove who signed.
+
+To move the stamp on just one of several pages, turn off **Same place on every page**. Open that page and adjust its stamp. Leave the switch on to move all the stamps together.
 
 ## Authorize the displayed batch
 
 Use the signing PIN of the selected physical card, not your Mac login password. Stop after an incorrect-PIN result and verify the identity/PIN before another deliberate attempt. The remaining-attempt counter is a card safety limit. A new batch asks again.
 
-<GuideScreenshot src="/img/guide/macos/en/pin.png" alt="Authorize the displayed batch" steps={[{"x": 50, "y": 32, "text": "Check the holder and every listed document. Cancel if anything is unexpected."}, {"x": 50, "y": 60, "text": "Enter the card PIN in the protected boxes."}, {"x": 78, "y": 85, "text": "Choose Remember PIN only if you want this card’s PIN stored in Keychain and unlocked by device authentication."}, {"x": 85, "y": 76, "text": "Choose Sign after the PIN is complete; keep the reader connected until completion."}]} />
+<GuideScreenshot src="/img/guide/macos/en/pin.png" alt="Authorize the displayed batch" steps={[{"x": 50, "y": 33, "text": "Check the holder and every listed document. Cancel if anything is unexpected."}, {"x": 50, "y": 49, "text": "Enter the card PIN in the protected boxes."}, {"x": 78, "y": 60, "text": "Choose Remember PIN only if you want this card’s PIN stored in Keychain and unlocked by device authentication."}, {"x": 85, "y": 75, "text": "Choose Sign after the PIN is complete; keep the reader connected until completion."}]} />
 
 ## Wait for signing and the timestamp
 
 Leave the reader connected while the app signs and obtains a timestamp. Timestamp/network failures and malformed input are different from an incorrect PIN. Read the actual error before deciding what to do next.
 
-<GuideScreenshot src="/img/guide/macos/en/progress.png" alt="Wait for signing and the timestamp" steps={[{"x": 59, "y": 36, "text": "Wait for the current signing step to finish."}]} />
+<GuideScreenshot src="/img/guide/macos/en/progress.png" alt="Wait for signing and the timestamp" steps={[{"x": 59, "y": 46, "text": "Wait for the current signing step to finish."}]} />
 
 ## Find, preview and share the completed output
 
@@ -65,55 +71,55 @@ In **Sign**, find the completed files under **Signed documents**. Here and in **
 
 Standalone macOS normally writes a new file beside the source, with a signed suffix, without overwriting the original. The App Store edition uses its permitted storage and explicit export/share actions. Keep a detached XML together with its original.
 
-In Mac App Store version 0.2.13, you can also choose a folder in **Settings → General → Documents** to automatically receive copies of signed documents. Choose the folder in the system dialog to grant access.
+In the Mac App Store edition, you can also choose a folder in **Settings → General → Documents** to automatically receive copies of signed documents. Choose the folder in the system dialog to grant access.
 
-<GuideScreenshot src="/img/guide/macos/en/export-folder.png" alt="Choose a folder for automatic copies of signed documents from the Mac App Store edition." steps={[{"text": "Choose a folder for automatic copies of signed documents from the Mac App Store edition.", "x": 14, "y": 94}]} />
+<GuideScreenshot src="/img/guide/macos/en/export-folder.png" alt="Choose a folder for automatic copies of signed documents from the Mac App Store edition." steps={[{"text": "Choose a folder for automatic copies of signed documents from the Mac App Store edition.", "x": 14, "y": 53}]} />
 
-<GuideScreenshot src="/img/guide/macos/en/success.png" alt="Use Preview beside the completed filename. The adjacent controls save a copy, share the document or reveal it in Finder." steps={[{"text": "Use Preview beside the completed filename. The adjacent controls save a copy, share the document or reveal it in Finder.", "x": 73, "y": 69}]} />
+<GuideScreenshot src="/img/guide/macos/en/success.png" alt="Use Preview beside the completed filename. The adjacent controls save a copy, share the document or reveal it in Finder." steps={[{"text": "Use Preview beside the completed filename. The adjacent controls save a copy, share the document or reveal it in Finder.", "x": 73, "y": 50}]} />
 
 ## Recover from a failed document
 
 A batch can contain successful and failed items. Keep completed outputs. Correct the failed input or connection before starting another deliberate operation; there is no automatic PIN retry. An unchanged malformed PDF will fail again.
 
-<GuideScreenshot src="/img/guide/macos/en/file-error.png" alt="Recover from a failed document" steps={[{"x": 42, "y": 41, "text": "Read the error on the affected file; use its row menu to remove it if necessary."}]} />
+<GuideScreenshot src="/img/guide/macos/en/file-error.png" alt="Recover from a failed document" steps={[{"x": 42, "y": 56, "text": "Read the error on the affected file; use its row menu to remove it if necessary."}]} />
 
 ## Verify a PDF and every signature
 
 Verification does not require a reader or PIN. It checks the file you selected, not a visual stamp or a filename. Offline checks do not establish current certificate revocation status.
 
-<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Read the document verdict first. Expand each signer to inspect that signature." steps={[{"text": "Read the document verdict first. Expand each signer to inspect that signature.", "x": 37, "y": 46}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Read the document verdict first. Expand each signer to inspect that signature." steps={[{"text": "Read the document verdict first. Expand each signer to inspect that signature.", "x": 37, "y": 30}]} />
 
 ## Read integrity, trust and certificate details
 
 A valid cryptographic signature, intact document, trusted chain and timestamp are separate checks. Scroll for all certificate and technical fields. Do not interpret an issuer’s registration number as the signer’s personal identifier.
 
-<GuideScreenshot src="/img/guide/macos/en/certificate.png" alt="Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint." steps={[{"text": "Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint.", "x": 39, "y": 44}]} />
+<GuideScreenshot src="/img/guide/macos/en/certificate.png" alt="Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint." steps={[{"text": "Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint.", "x": 39, "y": 70}]} />
 
-<GuideScreenshot src="/img/guide/macos/en/technical.png" alt="Expand Technical details under a signature to read the verification report. Select the same row again to collapse it." steps={[{"text": "Expand Technical details under a signature to read the verification report. Select the same row again to collapse it.", "x": 39, "y": 87}]} />
+<GuideScreenshot src="/img/guide/macos/en/technical.png" alt="Expand Technical details under a signature to read the verification report. Select the same row again to collapse it." steps={[{"text": "Expand Technical details under a signature to read the verification report. Select the same row again to collapse it.", "x": 39, "y": 76}]} />
 
 ## Verify detached XML with its original
 
 Add the XML in Verify. When the document digest cannot be checked, choose the original file(s) using the result’s Choose originals action. Supply the exact unchanged original, not the signed XML itself. Re-read the updated integrity result. An XML alone may be insufficient for a recipient.
 
-<GuideScreenshot src="/img/guide/macos/en/verify-original.png" alt="Verify detached XML with its original" steps={[{"x": 38, "y": 35, "text": "Add the detached XML signature."}, {"x": 40, "y": 53, "text": "Read the missing-original/incomplete result and provide the original requested by the result."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-original.png" alt="Verify detached XML with its original" steps={[{"x": 38, "y": 13, "text": "Add the detached XML signature."}, {"x": 40, "y": 42, "text": "Read the missing-original/incomplete result and provide the original requested by the result."}]} />
 
 ## Recognize a modified or invalid signature
 
 An invalid result is not repaired by renaming the file or adding a stamp. Request an intact signed copy from its sender and verify that copy.
 
-<GuideScreenshot src="/img/guide/macos/en/verify-invalid.png" alt="Recognize a modified or invalid signature" steps={[{"x": 38, "y": 38, "text": "Read the document’s invalid status, then expand the author to identify the failed check."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-invalid.png" alt="Recognize a modified or invalid signature" steps={[{"x": 38, "y": 30, "text": "Read the document’s invalid status, then expand the author to identify the failed check."}]} />
 
 ## Distinguish unconfirmed trust
 
 Unconfirmed trust is different from proven document modification. Read the signature and trust-chain details, and follow your recipient’s certificate policy before relying on the document.
 
-<GuideScreenshot src="/img/guide/macos/en/verify-untrusted.png" alt="Distinguish unconfirmed trust" steps={[{"x": 54, "y": 40, "text": "Read the unconfirmed-trust status and expand its details."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-untrusted.png" alt="Distinguish unconfirmed trust" steps={[{"x": 54, "y": 30, "text": "Read the unconfirmed-trust status and expand its details."}]} />
 
 ## Recognize an unsigned document
 
 A visible signature image or stamp is not proof of an electronic signature. If no recognized signature is present, ask for the actual signed output rather than a screenshot or scanned copy.
 
-<GuideScreenshot src="/img/guide/macos/en/verify-unsigned.png" alt="Recognize an unsigned document" steps={[{"x": 43, "y": 40, "text": "Check the no-signature result before sharing the file as signed."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-unsigned.png" alt="Recognize an unsigned document" steps={[{"x": 43, "y": 30, "text": "Check the no-signature result before sharing the file as signed."}]} />
 
 ## Find a saved signed document
 
@@ -121,19 +127,21 @@ In **Documents → Signed documents**, you’ll find signed, encrypted and decry
 
 Documents and operation History are separate collections. Entries refer to files; if a file has moved or disappeared, choose the file again from its new location for verification.
 
-<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file." steps={[{"text": "Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file.", "x": 88, "y": 21}]} />
+<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file." steps={[{"text": "Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file.", "x": 88, "y": 18}]} />
+
+Under **Signed documents** in Sign or Documents, choose **Signatures** beside a signed file to inspect the signatures without leaving the list.
 
 ## Inspect and hand off a saved document
 
 The details modal uses the same verification presentation as Verify. Inspecting a saved document does not replace the files in the Verify workspace. Preview is a file preview, not a separate security validation.
 
-<GuideScreenshot src="/img/guide/macos/en/details.png" alt="Expand a signer to see the checks. Use Preview or Share below the report." steps={[{"text": "Expand a signer to see the checks. Use Preview or Share below the report.", "x": 13, "y": 71}]} />
+<GuideScreenshot src="/img/guide/macos/en/details.png" alt="Expand a signer to see the checks. Use Preview or Share below the report." steps={[{"text": "Expand a signer to see the checks. Use Preview or Share below the report.", "x": 13, "y": 50}]} />
 
 ## Clear operation history while keeping documents
 
 In **History**, click the trash button and confirm to clear only the operation list. Your files remain in **Signed documents**.
 
-<GuideScreenshot src="/img/guide/macos/en/history.png" alt="Find the filename, outcome and date in History. Switch to Signed documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Signed documents to act on an output file.", "x": 42, "y": 11}]} />
+<GuideScreenshot src="/img/guide/macos/en/history.png" alt="Find the filename, outcome and date in History. Switch to Signed documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Signed documents to act on an output file.", "x": 42, "y": 10}]} />
 
 ## Use a service and manage bookmarks
 
@@ -141,17 +149,17 @@ Open **Browser** and choose a saved tile (including MPass) or enter a website ad
 
 On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
 
-<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="The macOS Browser start page with five website icons and a centered address field." steps={[{"x": 84, "y": 24, "text": "Choose where to open the site."}, {"x": 74, "y": 33, "text": "Open MPass using its website icon."}, {"x": 60, "y": 8, "text": "Press ⌘L to enter another address."}, {"x": 93, "y": 8, "text": "Open Bookmarks to add or manage a saved site."}]} />
+<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="The macOS Browser start page with five website icons and a centered address field." steps={[{"x": 78, "y": 22, "text": "Choose where to open the site."}, {"x": 66, "y": 31, "text": "Open MPass using its website icon."}, {"x": 54, "y": 4, "text": "Press ⌘L to enter another address."}, {"x": 98, "y": 4, "text": "Open Bookmarks to add or manage a saved site."}]} />
 
 ## Check every website signing request
 
 Navigate to the service’s electronic-ID login/signing action. Read the requesting origin and whole document list in eSemnBun. Do not approve an unexpected request. Temporary site trust is optional and limited; it does not authorize an unknown future document list. After approval, complete the PIN step and return to the service for its outcome.
 
-<GuideScreenshot src="/img/guide/macos/en/consent.png" alt="Check every website signing request" steps={[{"x": 51, "y": 16, "text": "Confirm the exact requesting site."}, {"x": 49, "y": 44, "text": "Scroll through all documents and confirm the selected card and format."}, {"x": 81, "y": 92, "text": "Choose Sign only for the expected request, or Refuse to cancel it."}]} />
+<GuideScreenshot src="/img/guide/macos/en/consent.png" alt="Check every website signing request" steps={[{"x": 51, "y": 20, "text": "Confirm the exact requesting site."}, {"x": 49, "y": 54, "text": "Scroll through all documents and confirm the selected card and format."}, {"x": 81, "y": 92, "text": "Choose Sign only for the expected request, or Refuse to cancel it."}]} />
 
 ## Set language, appearance and system discovery
 
-Open **Settings → General** for Demo mode, language and appearance. Turn off Demo mode before reading your own card.
+In **Settings → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Turn it off before signing with your own card. You can also change the app language and appearance here.
 
 Under **Signing**, choose **Card reader** or **Phone** next to **Cards and readers**. Open **Cards and readers** to use the same switch and check the connection. If you choose **Phone** before pairing a phone, this window opens automatically so you can connect one.
 
@@ -159,7 +167,192 @@ In **Settings → Stamp**, you can also turn on **Show stamp when signing on web
 
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
-<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="Choose the interface language." steps={[{"text": "Choose the interface language.", "x": 87, "y": 61}, {"text": "Choose an appearance.", "x": 88, "y": 69}, {"text": "Enable signed-document discovery for Siri and Spotlight if desired.", "x": 86, "y": 85}]} />
+<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="General settings" caption="General settings" steps={[{"text": "Open Cards and readers to check your connection.", "x": 14, "y": 15}]} />
+
+Select a card in [**Settings → Saved cards**](./macos/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+
+### Use a custom stamp
+
+Open the **Stamp** section of settings. Choose the coat of arms, no picture or a custom image. Select a PNG, JPEG or simple SVG and check the preview. Set the signing reason and choose whether the app name appears. Website requests use the standard reason.
+
+<GuideScreenshot src="/img/guide/macos/en/stamp-settings.png" alt="Stamp settings" caption="Stamp settings" steps={[{"text": "Check the picture in the preview.", "x": 74, "y": 48}]} />
+
+### Check a reader
+
+In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+
+For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
+
+<GuideScreenshot src="/img/guide/macos/en/diagnostics.png" alt="Diagnostics in General settings" caption="Diagnostics in General settings" steps={[{"text": "Use the device report to check a reader.", "x": 23, "y": 87}]} />
+
+## Use Shortcuts and Siri
+
+1. Open Apple **Shortcuts** and create a shortcut. In the action search, choose **eSemnBun**.
+2. Add **Open Documents** to open the collection, **Prepare PDF for Signing** to stage a PDF, or **Verify PDF** to inspect PDF signatures offline. Supply a PDF to the file actions; the limit is 32 MiB.
+3. Run the shortcut and review the foreground eSemnBun screen. Preparing a PDF does not sign it: connect the intended card and complete the normal Sign/PIN approval yourself.
+4. Give the shortcut a memorable name and invoke it through Siri if Siri supports your system language and configuration. Inspect the full verification result in the app, including trust limitations.
+
+The system’s suggested actions, newer Siri search/open presentation and language availability depend on your macOS/SDK version and Siri configuration. Live Siri invocation is not illustrated or claimed as validated here. No shortcut silently signs, changes a PIN or approves a website request.
+
+## Find documents with Spotlight and resume with Handoff
+
+1. Enable discovery in General as illustrated above. Sign an eligible app-owned PDF/XML and keep its file readable.
+2. Open Spotlight with **⌘Space**, search its filename and select the eSemnBun result. The app opens the corresponding saved-document details when the entry is still eligible.
+3. To resume on another Apple device, keep both devices signed into the same Apple Account with Bluetooth, Wi-Fi and Handoff enabled. Open Documents in eSemnBun, then use the system’s Handoff entry on the other device.
+4. Handoff resumes **Documents navigation only**. It does not copy the file, transfer a PIN or continue a pending signature. Independently move the file through your chosen file-sharing method if needed.
+
+Spotlight indexing is opt-in and limited; a file written beside its source by the standalone app is not automatically eligible.
+
+## Approve a local automation request
+
+### Connect a client to the built-in MCP server
+
+The standalone and Mac App Store builds include this option. It’s off by default and works only while eSemnBun is running with Demo mode off. You don’t need the CLI.
+
+1. Open **Settings → General → Local automation → Manage MCP…**. Click **Choose Folder…** and select a dedicated folder. All clients share it. Place PDFs up to 32 MiB each directly in that folder.
+2. Turn on **Enable MCP on this Mac**. Wait for **Running** before connecting a client.
+3. Click **Add Client…** and choose your app from the **Client app** menu. Enter a unique **Client name** you’ll recognize on signing requests or keep the suggested name if one appears.
+4. Follow the instructions for your app below. eSemnBun copies the secret token only once and clears it from the clipboard after 60 seconds. Keep it out of chats and shared files.
+   - For Google Antigravity CLI (agy), Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode (2.x) or Zed, open the private configuration file at the path shown. Click **Create and Copy** and merge the copied configuration into the file, keeping your existing settings.
+   - If you chose **Other (Streamable HTTP)**, copy `http://127.0.0.1:18481/mcp` first. In the client, select Streamable HTTP, paste the server URL and add an `Authorization` header. Click **Create and Copy** in eSemnBun. Paste the entire copied value into that header. It already includes `Bearer`.
+5. For signing, select your card reader or paired phone in eSemnBun and have your card ready. Ask the client to verify a PDF offline or prepare it for signing. Give the exact filename, such as `Contract.pdf`, without a folder path.
+
+Signatures have no visible stamp by default. If you ask for one, the client can suggest only the pages, position and width.
+
+> Prepare `Contract.pdf` for signing. Place a stamp near the bottom left of the last page, 40% of the page width.
+
+### Review an MCP signing request
+
+1. In **Review signing request** on the Mac, check the client name, each PDF page and the selected signer. Click **View details** to inspect the SHA-256 hashes of the PDF and signing certificate. You have five minutes to approve.
+2. If the client suggested a stamp, edit it directly in the preview. Change the pages, drag the stamp to move it or drag a corner to resize it. The preview uses your local picture settings and the standard signing reason unless you choose another. Turn off **Show stamp in PDF** to sign without it.
+3. Click **Reject** for an unexpected request. To sign, click **Approve signing** and follow the prompts in eSemnBun. If you selected **Phone**, confirm and enter your PIN on the phone.
+4. Look for `Contract-semnat-<job_id>.pdf` beside the original. Existing files stay intact. If the outcome is unclear, check the folder before requesting another signature.
+
+Only the requesting client can check the status or ask to cancel. The status stays `pending` until the outcome is final. Cancellation can’t undo signing already in progress.
+
+Only eSemnBun shows your signing method, device status and PIN status. MCP never returns your PIN or the PDF contents. The client may share filenames, hashes and results with its provider.
+
+Disconnect the client when finished. If you lose the token, choose **Revoke…** and add the client again. Changing the folder or choosing **Forget Folder…** turns off MCP and revokes all clients’ access.
+
+<GuideScreenshot src="/img/guide/macos/en/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Choose a dedicated folder before enabling MCP.", "x": 19, "y": 62}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/mcp-client.png" alt="Client setup" caption="Client setup" steps={[{"text": "Choose the app that will request access.", "x": 76, "y": 24}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/mcp-review.png" alt="PDF approval" caption="PDF approval" steps={[{"text": "Check the document before signing.", "x": 23, "y": 28}]} />
+
+## Browser settings and cleanup
+
+1. Open **Settings → Browser connection** and enable responses when you need the local browser connection. Both the Mac App Store and standalone editions support the built-in Browser and compatible external browsers.
+2. To use an external browser, keep eSemnBun running on the same Mac, connect the USB reader, insert your card and wait for its identity to appear. Visit a supported site and grant the browser’s requested local-network permission for that intended workflow. Review the site and selected identity in eSemnBun before approving a request.
+3. If MoldSign occupies the ports, finish its operation and quit it. The standalone edition can offer a quit/reconnect action; in the Mac App Store edition, quit the conflicting app yourself, then retry the connection. For an unknown port owner, resolve the conflict before retrying. Never bypass a browser certificate warning.
+4. In **Browser → bookmarks menu → Clear browsing data**, select cache, cookies and/or history, then confirm. Removing cookies can sign you out. It does not remove saved documents or saved PINs.
+
+In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason. The standalone edition additionally offers legacy desktop-client access; enable it only for the desktop software you intend to use. The Mac App Store edition does not accept browser requests containing arbitrary local file paths. See the [browser guide](/docs/browser) for service requirements.
+
+<GuideScreenshot src="/img/guide/macos/en/bridge-settings.png" alt="Browser connection" caption="Browser connection" steps={[{"text": "Enable the connection before opening a website in another browser.", "x": 82, "y": 30}]} />
+
+## Menu bar, startup, updates and help
+
+1. Click the menu-bar eSemnBun icon to reopen the main window, Settings or About. Closing a window can leave the app running; choose **Quit** to end it.
+2. In **Settings → General**, scroll to startup settings. Choose **Start at sign-in** if desired. If macOS asks for approval, use **System Settings → General → Login Items**.
+3. Enable **Open the app when a reader or card is inserted** at first launch or in **Settings → General**, and approve the background item in System Settings if macOS asks. A separate helper then opens eSemnBun on insertion, even after Quit. This works in both the Mac App Store and standalone editions.
+4. In standalone installations, use **Check for updates** and install the newer DMG. App Store copies update through the App Store. Keep the same distribution when updating.
+5. Use **About eSemnBun** to find the installed version; use Help or the [support page](/support) with app/macOS version, reader/adapter model and reproduction steps. Never send a PIN.
+
+<GuideScreenshot src="/img/guide/macos/en/onboarding.png" alt="Choose whether to start at sign-in or open eSemnBun when a reader or card is inserted. You can change either setting later." steps={[{"text": "Choose whether to start at sign-in or open eSemnBun when a reader or card is inserted. You can change either setting later.", "x": 37, "y": 51}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/menu-bar.png" alt="Open eSemnBun from the menu bar to check the current card and access recent documents." steps={[{"text": "Check the card in the menu bar and choose Sign or Verify.", "x": 23, "y": 56}]} />
+
+## Recover safely
+
+| What you see | Next action |
+| --- | --- |
+| No reader | Reconnect the compatible reader/adapter; try a direct USB connection. |
+| Reader detected, no card | Insert/reinsert the card and wait for its certificate. |
+| Card read error | Reinsert the card and inspect the error before another operation. |
+| Wrong holder | Select the correct card before PIN entry. |
+| Incorrect PIN / few attempts left | Stop and confirm the PIN; repeated guesses can block the card. |
+| File moved / unavailable | Select its new location for verification; a missing file is not an invalid signature. |
+| Store edition cannot write beside input | Use its Export/Share destination controls. |
+| No Spotlight result | Check opt-in, app ownership, file readability and indexing time. |
+
+For signing with a reader and verifying from Terminal, see the [macOS CLI guide](./macos-cli.md).
+
+<!-- file-protection-guides -->
+
+## Encrypt a file with a password
+
+In **Documents**, select **Protect files** in the toolbar. In the form, choose **Encrypt** or **Decrypt**, then select a file you can read.
+
+No card is needed. Create a password for this file and send it to the recipient through a separate trusted channel. This is not your card PIN. Encryption creates a separate output; keep the original until you have checked the result.
+
+Choose **Password** and select AES-128, AES-192 or AES-256. AES-256 is the default. To encrypt for a recipient, choose **RSA certificate** and select their public encryption certificate (.cer or .der). By default, use a certificate intended for encryption. **Card public key compatibility** explicitly allows the card’s public RSA key. Exporting it or encrypting a file does not prove that the card can decrypt; the matching card must support the required private-key operation.
+
+<GuideScreenshot src="/img/guide/macos/en/documents-protection-light.png" alt="In Documents, open Protect files using the shield in the toolbar." steps={[{"text": "Open Protect files in the Documents toolbar.", "x": 91, "y": 11}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-password-light.png" alt="Select the source file and Password. Choose the AES key size, enter and confirm a password, then choose Encrypt." steps={[{"text": "Select the source file and Password. Choose the AES key size, enter and confirm a password, then choose Encrypt.", "x": 81, "y": 57}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-certificate-light.png" alt="Choose RSA certificate, then select the recipient’s public encryption certificate. Encryption does not require the recipient’s PIN." steps={[{"text": "Choose RSA certificate, then select the recipient’s public encryption certificate. Encryption does not require the recipient’s PIN.", "x": 29.5, "y": 60.7}, {"text": "Use Card public key compatibility only when the workflow requires the card’s public RSA key.", "x": 24.5, "y": 49.1}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
+
+Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
+
+The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
+
+## Decrypt a received file
+
+In **Documents**, select **Protect files** in the toolbar. In the form, choose **Encrypt** or **Decrypt**, then select a file you can read.
+
+For a password-encrypted file, obtain the password from the sender through a separate trusted channel. The file specifies the AES key size. For an RSA-encrypted file in the app, connect the card that holds the recipient’s matching encryption key, read the card and authorize decryption with its PIN.
+
+<GuideScreenshot src="/img/guide/macos/en/documents-protection-light.png" alt="In Documents, open Protect files using the shield in the toolbar." steps={[{"text": "Open Protect files in the Documents toolbar.", "x": 91, "y": 11}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-light.png" alt="Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt." steps={[{"text": "Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt.", "x": 89, "y": 50}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-rsa-decrypt.png" alt="For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN." steps={[{"text": "For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN.", "x": 20.3, "y": 57}]} />
+
+<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
+
+Open and check the saved output before relying on it. MoldSign-compatible encryption does not authenticate file contents: successful decryption alone does not prove integrity or the correct password.
+
+Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
+
+The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
+
+## Remove a local file
+
+In **Documents**, select **Protect files** in the toolbar. Choose **Remove file** and select the file to remove.
+
+Desktop only. This permanently removes one supported regular local file after confirmation. It cannot guarantee erasure from SSDs, snapshots, backups or other copies. Unsupported locations and links are refused. Mobile document providers do not support this operation.
+
+<GuideScreenshot src="/img/guide/macos/en/protect-remove-light.png" alt="Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal." steps={[{"text": "Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal.", "x": 50, "y": 95}]} />
+
+## Sign with the card on your phone
+
+A paired phone uses your card and returns the signature over Bluetooth. Your documents stay on the Mac. You enter the signing PIN only on the phone.
+
+Turn on Bluetooth on both devices. Your iPhone or Android phone needs eSemnBun and either NFC or a compatible reader.
+
+1. Choose **Phone** in the **Sign** toolbar or under **Settings → General → Signing**. You can also choose it inside **Cards and readers**. If you have no paired phone, **Cards and readers** opens automatically from General. Click **Connect a phone…** and allow Bluetooth access if asked.
+2. The computer shows a connection code. On an iPhone, open the Camera, point it at the code and open the eSemnBun link. On Android, open eSemnBun, then **Settings → Sign on a computer → Connect a computer**, and scan the code there. The code is valid for five minutes and works once.
+3. Confirm on the phone, then type on the phone the six digits that the computer now shows. Connect only a phone you are holding.
+4. Keep eSemnBun open on the phone while you sign. The status line under the card changes from **Open eSemnBun on ‹phone›** to **‹phone› is connected**. The card shown is the one chosen on the phone.
+5. Add documents and sign as usual. Follow the status line: **Confirm on your phone**, **Hold the card to the phone**, then **Signing…**. For several documents the phone asks for the PIN once and for the card once per document.
+
+The phone answers only while eSemnBun is open on its screen. If it is locked or another app is in front, the connection ends and the computer says so; open the app on the phone and try again. A wrong PIN is never tried again automatically.
+
+While **Phone** is chosen, websites that sign through eSemnBun are offered the card on the phone, and only that card: in **Browser** and in another browser on this computer. The request appears on the phone with the website next to the computer's name. Approve it and type the PIN there; nothing is asked on the computer. For several documents from one site the phone asks once, then for the card once per document. A local automation request (MCP) follows the same choice: review and approve the PDF on the computer, then confirm on the phone and type the PIN there. File decryption still needs a card reader on this computer.
+
+To remove a phone, open **Phone options** and choose **Forget ‹phone›**. On the phone, open **Settings → Sign on a computer** and choose **Forget** next to this computer. Forgetting the last phone also deletes this computer’s connection key.
+
+<GuideScreenshot src="/img/guide/macos/en/phone.png" alt="Phone connection" caption="Phone connection" steps={[{"text": "Select Connect a phone to pair a phone.", "x": 59, "y": 71}]} />
+
+## Your card, photo and PIN
+
+Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
+
+<GuideScreenshot src="/img/guide/macos/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose Preview to unlock the saved photo and details.", "x": 77, "y": 35}]} />
 
 ### Add a card or its photo and details
 
@@ -203,171 +396,4 @@ If you have several saved PINs, **Delete all PINs** appears below the list.
 
 At the bottom of **Settings → Saved cards**, set **Keep details unlocked** to **Ask every time**, 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card’s first unlock. Reopening the copy doesn’t restart the timer. **Lock now** locks all saved copies. This setting never unlocks a signing PIN.
 
-<GuideScreenshot src="/img/guide/macos/en/saved-cards.png" alt="Saved cards in an earlier version of eSemnBun." caption="Saved cards in an earlier version of eSemnBun." steps={[{"text": "To find Forget card in the current version, open the card in Saved cards.", "x": 86, "y": 28}]} />
-
-## Use Shortcuts and Siri
-
-1. Open Apple **Shortcuts** and create a shortcut. In the action search, choose **eSemnBun**.
-2. Add **Open Documents** to open the collection, **Prepare PDF for Signing** to stage a PDF, or **Verify PDF** to inspect PDF signatures offline. Supply a PDF to the file actions; the limit is 32 MiB.
-3. Run the shortcut and review the foreground eSemnBun screen. Preparing a PDF does not sign it: connect the intended card and complete the normal Sign/PIN approval yourself.
-4. Give the shortcut a memorable name and invoke it through Siri if Siri supports your system language and configuration. Inspect the full verification result in the app, including trust limitations.
-
-The system’s suggested actions, newer Siri search/open presentation and language availability depend on your macOS/SDK version and Siri configuration. Live Siri invocation is not illustrated or claimed as validated here. No shortcut silently signs, changes a PIN or approves a website request.
-
-## Find documents with Spotlight and resume with Handoff
-
-1. Enable discovery in General as illustrated above. Sign an eligible app-owned PDF/XML and keep its file readable.
-2. Open Spotlight with **⌘Space**, search its filename and select the eSemnBun result. The app opens the corresponding saved-document details when the entry is still eligible.
-3. To resume on another Apple device, keep both devices signed into the same Apple Account with Bluetooth, Wi-Fi and Handoff enabled. Open Documents in eSemnBun, then use the system’s Handoff entry on the other device.
-4. Handoff resumes **Documents navigation only**. It does not copy the file, transfer a PIN or continue a pending signature. Independently move the file through your chosen file-sharing method if needed.
-
-Spotlight indexing is opt-in and limited; a file written beside its source by the standalone app is not automatically eligible.
-
-## Approve a local automation request
-
-### Connect a client to the built-in MCP server
-
-**Unreleased.** The standalone and Mac App Store builds include this option. It’s off by default and works only while eSemnBun is running with Demo mode off. You don’t need the CLI.
-
-1. Open **Settings → General → Local automation → Manage MCP…**. Click **Choose Folder…** and select a dedicated folder. All clients share it. Place PDFs up to 32 MiB each directly in that folder.
-2. Turn on **Enable MCP on this Mac**. Wait for **Running** before connecting a client.
-3. Click **Add Client…** and choose your app from the **Client app** menu. Enter a unique **Client name** you’ll recognize on signing requests or keep the suggested name if one appears.
-4. Follow the instructions for your app below. eSemnBun copies the secret token only once and clears it from the clipboard after 60 seconds. Keep it out of chats and shared files.
-   - For Google Antigravity CLI (agy), Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode (2.x) or Zed, open the private configuration file at the path shown. Click **Create and Copy** and merge the copied configuration into the file, keeping your existing settings.
-   - If you chose **Other (Streamable HTTP)**, copy `http://127.0.0.1:18481/mcp` first. In the client, select Streamable HTTP, paste the server URL and add an `Authorization` header. Click **Create and Copy** in eSemnBun. Paste the entire copied value into that header. It already includes `Bearer`.
-5. For signing, select your card reader or paired phone in eSemnBun and have your card ready. Ask the client to verify a PDF offline or prepare it for signing. Give the exact filename, such as `Contract.pdf`, without a folder path.
-
-Signatures have no visible stamp by default. If you ask for one, the client can suggest only the pages, position and width.
-
-> Prepare `Contract.pdf` for signing. Place a stamp near the bottom left of the last page, 40% of the page width.
-
-### Review an MCP signing request
-
-1. In **Review signing request** on the Mac, check the client name, each PDF page and the selected signer. Click **View details** to inspect the SHA-256 hashes of the PDF and signing certificate. You have five minutes to approve.
-2. If the client suggested a stamp, edit it directly in the preview. Change the pages, drag the stamp to move it or drag a corner to resize it. The preview uses your local picture settings and the standard signing reason unless you choose another. Turn off **Show stamp in PDF** to sign without it.
-3. Click **Reject** for an unexpected request. To sign, click **Approve signing** and follow the prompts in eSemnBun. If you selected **Phone**, confirm and enter your PIN on the phone.
-4. Look for `Contract-semnat-<job_id>.pdf` beside the original. Existing files stay intact. If the outcome is unclear, check the folder before requesting another signature.
-
-Only the requesting client can check the status or ask to cancel. The status stays `pending` until the outcome is final. Cancellation can’t undo signing already in progress.
-
-Only eSemnBun shows your signing method, device status and PIN status. MCP never returns your PIN or the PDF contents. The client may share filenames, hashes and results with its provider.
-
-Disconnect the client when finished. If you lose the token, choose **Revoke…** and add the client again. Changing the folder or choosing **Forget Folder…** turns off MCP and revokes all clients’ access.
-
-### Approve requests from the CLI
-
-The separate `esemnbun-mcp` helper can verify documents in a folder configured with `--root` while the Mac app is closed. [Unattended signing](./macos-cli/unattended.md) also works independently and requires its own explicit setup.
-
-To review each PDF on the Mac, keep the standalone edition running. Under **Local automation → Command-line requests**, turn on **Review signing requests from esemnbun-mcp**. Pass the displayed folder to the helper with `--broker-directory` as shown in the [macOS CLI guide](./macos-cli/approval.md). Review the PDF, hash and identity before approving.
-
-Leave this switch off for the built-in HTTP server, even if your client runs in a terminal.
-
-## Browser settings and cleanup
-
-1. Open **Settings → Browser connection** and enable responses when you need the local browser connection. Both the Mac App Store and standalone editions support the built-in Browser and compatible external browsers.
-2. To use an external browser, keep eSemnBun running on the same Mac, connect the USB reader, insert your card and wait for its identity to appear. Visit a supported site and grant the browser’s requested local-network permission for that intended workflow. Review the site and selected identity in eSemnBun before approving a request.
-3. If MoldSign occupies the ports, finish its operation and quit it. The standalone edition can offer a quit/reconnect action; in the Mac App Store edition, quit the conflicting app yourself, then retry the connection. For an unknown port owner, resolve the conflict before retrying. Never bypass a browser certificate warning.
-4. In **Browser → bookmarks menu → Clear browsing data**, select cache, cookies and/or history, then confirm. Removing cookies can sign you out. It does not remove saved documents or saved PINs.
-
-In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason. The standalone edition additionally offers legacy desktop-client access; enable it only for the desktop software you intend to use. The Mac App Store edition does not accept browser requests containing arbitrary local file paths. See the [browser guide](/docs/browser) for service requirements.
-
-## Menu bar, startup, updates and help
-
-1. Click the menu-bar eSemnBun icon to reopen the main window, Settings or About. Closing a window can leave the app running; choose **Quit** to end it.
-2. In **Settings → General**, scroll to startup settings. Choose **Start at sign-in** if desired. If macOS asks for approval, use **System Settings → General → Login Items**.
-3. Enable **Open the app when a reader or card is inserted** at first launch or in **Settings → General**, and approve the background item in System Settings if macOS asks. A separate helper then opens eSemnBun on insertion, even after Quit. This works in both the Mac App Store and standalone editions.
-4. In standalone installations, use **Check for updates** and install the newer DMG. App Store copies update through the App Store. Keep the same distribution when updating.
-5. Use **About eSemnBun** to find the installed version; use Help or the [support page](/support) with app/macOS version, reader/adapter model and reproduction steps. Never send a PIN.
-
-<GuideScreenshot src="/img/guide/macos/en/onboarding.png" alt="Choose whether to start at sign-in or open eSemnBun when a reader or card is inserted. You can change either setting later." steps={[{"text": "Choose whether to start at sign-in or open eSemnBun when a reader or card is inserted. You can change either setting later.", "x": 37, "y": 55}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/menu-bar.png" alt="Open eSemnBun from the menu bar to check the current card and access recent documents." steps={[{"text": "Open eSemnBun from the menu bar to check the current card and access recent documents.", "x": 23, "y": 54}]} />
-
-Normal Demo mode is an intentional Settings option with fictional data and a visible notice; it cannot produce valid electronic signatures.
-
-## Recover safely
-
-| What you see | Next action |
-| --- | --- |
-| No reader | Reconnect the compatible reader/adapter; try a direct USB connection. |
-| Reader detected, no card | Insert/reinsert the card and wait for its certificate. |
-| Card read error | Reinsert the card and inspect the error before another operation. |
-| Wrong holder | Select the correct card before PIN entry. |
-| Incorrect PIN / few attempts left | Stop and confirm the PIN; repeated guesses can block the card. |
-| File moved / unavailable | Select its new location for verification; a missing file is not an invalid signature. |
-| Store edition cannot write beside input | Use its Export/Share destination controls. |
-| No Spotlight result | Check opt-in, app ownership, file readability and indexing time. |
-
-For terminal automation, package-manager installation and unattended policy, continue with the [macOS CLI guide](./macos-cli.md).
-
-<!-- file-protection-guides -->
-
-
-## Encrypt a file with a password
-
-In **Documents**, select **Protect files** in the toolbar. In the form, choose **Encrypt** or **Decrypt**, then select a file you can read.
-
-No card is needed. Create a password for this file and send it to the recipient through a separate trusted channel. This is not your card PIN. Encryption creates a separate output; keep the original until you have checked the result.
-
-In version 0.2.13, choose **Password** and select AES-128, AES-192 or AES-256. AES-256 is the default. To encrypt for a recipient, choose **RSA certificate** and select their public encryption certificate (.cer or .der). By default, use a certificate intended for encryption. **Card public key compatibility** explicitly allows the card’s public RSA key. Exporting it or encrypting a file does not prove that the card can decrypt; the matching card must support the required private-key operation.
-
-<GuideScreenshot src="/img/guide/macos/en/documents-protection-light.png" alt="In Documents, open Protect files using the shield in the toolbar." steps={[{"text": "In Documents, open Protect files using the shield in the toolbar.", "x": 91, "y": 11}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-password-light.png" alt="Select the source file and Password. Choose the AES key size, enter and confirm a password, then choose Encrypt." steps={[{"text": "Select the source file and Password. Choose the AES key size, enter and confirm a password, then choose Encrypt.", "x": 81, "y": 57}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-certificate-light.png" alt="Choose RSA certificate, then select the recipient’s public encryption certificate. Encryption does not require the recipient’s PIN." steps={[{"text": "Choose RSA certificate, then select the recipient’s public encryption certificate. Encryption does not require the recipient’s PIN.", "x": 29.5, "y": 60.7}, {"text": "Use Card public key compatibility only when the workflow requires the card’s public RSA key.", "x": 24.5, "y": 49.1}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
-
-Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
-
-The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
-
-
-## Decrypt a received file
-
-In **Documents**, select **Protect files** in the toolbar. In the form, choose **Encrypt** or **Decrypt**, then select a file you can read.
-
-For a password-encrypted file, obtain the password from the sender through a separate trusted channel. The file specifies the AES key size. For an RSA-encrypted file in version 0.2.13, connect the card that holds the recipient’s matching encryption key, read the card and authorize decryption with its PIN.
-
-<GuideScreenshot src="/img/guide/macos/en/documents-protection-light.png" alt="In Documents, open Protect files using the shield in the toolbar." steps={[{"text": "In Documents, open Protect files using the shield in the toolbar.", "x": 91, "y": 11}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-light.png" alt="Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt." steps={[{"text": "Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt.", "x": 89, "y": 50}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-rsa-decrypt.png" alt="For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN." steps={[{"text": "For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN.", "x": 20.3, "y": 60.2}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
-
-Open and check the saved output before relying on it. MoldSign-compatible encryption does not authenticate file contents: successful decryption alone does not prove integrity or the correct password.
-
-Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
-
-The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
-
-
-## Remove a local file
-
-In **Documents**, select **Protect files** in the toolbar. Choose **Remove file** and select the file to remove.
-
-Desktop only. This permanently removes one supported regular local file after confirmation. It cannot guarantee erasure from SSDs, snapshots, backups or other copies. Unsupported locations and links are refused. Mobile document providers do not support this operation.
-
-<GuideScreenshot src="/img/guide/macos/en/protect-remove-light.png" alt="Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal." steps={[{"text": "Confirm the exact filename before choosing Remove file. The app asks for confirmation before removal.", "x": 50, "y": 86}]} />
-
-
-## Sign with the card on your phone
-
-A paired phone uses your card and returns the signature over Bluetooth. Your documents stay on the Mac. You enter the signing PIN only on the phone.
-
-Turn on Bluetooth on both devices. Your iPhone or Android phone needs eSemnBun and either NFC or a compatible reader.
-
-1. Choose **Phone** in the **Sign** toolbar or under **Settings → General → Signing**. You can also choose it inside **Cards and readers**. If you have no paired phone, **Cards and readers** opens automatically from General. Click **Connect a phone…** and allow Bluetooth access if asked.
-2. The computer shows a connection code. On an iPhone, open the Camera, point it at the code and open the eSemnBun link. On Android, open eSemnBun, then **Settings → Sign on a computer → Connect a computer**, and scan the code there. The code is valid for five minutes and works once.
-3. Confirm on the phone, then type on the phone the six digits that the computer now shows. Connect only a phone you are holding.
-4. Keep eSemnBun open on the phone while you sign. The status line under the card changes from **Open eSemnBun on ‹phone›** to **‹phone› is connected**. The card shown is the one chosen on the phone.
-5. Add documents and sign as usual. Follow the status line: **Confirm on your phone**, **Hold the card to the phone**, then **Signing…**. For several documents the phone asks for the PIN once and for the card once per document.
-
-The phone answers only while eSemnBun is open on its screen. If it is locked or another app is in front, the connection ends and the computer says so; open the app on the phone and try again. A wrong PIN is never tried again automatically.
-
-While **Phone** is chosen, websites that sign through eSemnBun are offered the card on the phone, and only that card: in **Browser** and in another browser on this computer. The request appears on the phone with the website next to the computer's name. Approve it and type the PIN there; nothing is asked on the computer. For several documents from one site the phone asks once, then for the card once per document. A local automation request (MCP) follows the same choice: review and approve the PDF on the computer, then confirm on the phone and type the PIN there. File decryption still needs a card reader on this computer.
-
-To remove a phone, open **Phone options** and choose **Forget ‹phone›**. On the phone, open **Settings → Sign on a computer** and choose **Forget** next to this computer. Forgetting the last phone also deletes this computer’s connection key.
+<GuideScreenshot src="/img/guide/macos/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document expiry against the date printed on the card.", "x": 79, "y": 51}]} />

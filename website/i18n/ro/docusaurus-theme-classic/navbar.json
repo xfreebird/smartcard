@@ -34,5 +34,11 @@
   },
   "item.label.Developers": {
     "message": "Dezvoltatori (EN)"
+  },
+  "item.label.MCP overview": {
+    "message": "Despre MCP"
+  },
+  "item.label.Connect an agent": {
+    "message": "Conectează un agent"
   }
 }

@@ -1,5 +1,6 @@
 ---
-title: "iPad — руководства"
+title: "eSemnBun на iPad"
+description: "Подписывайте документы на iPad через USB-считыватель. Сохраните фотографию с карты, настройте штамп, проверьте подписи и войдите на сайты."
 sidebar_label: "iPad"
 hide_table_of_contents: true
 pagination_prev: null
@@ -9,7 +10,7 @@ pagination_next: "platforms/ipad/setup"
 import GuideDirectory from '@site/src/components/GuideDirectory';
 import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
-# iPad — руководства
+# eSemnBun на iPad
 
 Выберите задачу. Для каждой есть отдельное краткое иллюстрированное руководство.
 
@@ -18,10 +19,12 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 ## Перед началом
 
-Установите eSemnBun через доступный канал Apple на странице [Загрузки](/downloads) и откройте установленное приложение. Потребуются поддерживаемое активное электронное удостоверение, правильный PIN подписи, совместимый проводной считыватель и [адаптер](/devices). Для USB-C нужно подходящее USB-подключение; для Lightning может потребоваться адаптер с питанием. Подписание через NFC не поддерживается.
+Для подписания нужны ID-карта и PIN подписи. Сохранять фотографию необязательно. Проверять документы можно без карты.
+
+Установите [eSemnBun](/downloads/). Для iPad нужен совместимый USB-считыватель. Для Lightning может потребоваться [адаптер](/devices) с питанием. Подписание через NFC доступно на совместимых iPhone.
 
 ## Другие руководства
 
-[iPhone](./ios.md) · [iPad](./ipad.md) · [macOS](./macos.md) · [Android](./android.md) · [Linux](./linux.md)
+[iPhone](./ios.md) · [macOS](./macos.md) · [Windows](./windows.md) · [Linux](./linux.md) · [Android](./android.md) · [Планшет Android](./android-tablet.md)
 
 <!-- file-protection-guides -->

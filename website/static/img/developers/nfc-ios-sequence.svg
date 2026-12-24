@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1090" viewBox="0 0 1000 1090" role="img" aria-labelledby="title desc">
 <title id="title">iOS NFC signing sequence</title>
-<desc id="desc">The iOS signer obtains consent before opening the system reader sheet. Core NFC discovers one ISO 7816 tag using the declared AIDs. The Swift signer reads and binds the public certificate, signs during the same connection and closes the NFC sheet before returning the saved result.</desc>
+<desc id="desc">The iOS signer obtains consent before opening the system reader sheet. Core NFC discovers one ISO 7816 tag using the declared AIDs. The Swift signer reads and binds the public certificate, signs the batch during the same connection and closes the NFC sheet before returning the saved result.</desc>
 <defs>
   <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
     <path d="M0 0L8 4L0 8Z" fill="#3459a6"/>
@@ -9,7 +9,7 @@
 <rect width="1000" height="1090" rx="16" fill="#f8fafc"/>
 <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
 <text x="30" y="44" fill="#172554" font-size="28" font-weight="700" text-anchor="start">iOS NFC signing</text>
-<text x="30" y="73" fill="#475569" font-size="16" font-weight="400" text-anchor="start">One presentation per document  ·  Dashed arrows show replies</text>
+<text x="30" y="73" fill="#475569" font-size="16" font-weight="400" text-anchor="start">One presentation per batch  ·  Dashed arrows show replies</text>
 <rect x="18" y="263" width="964" height="665" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
 <rect x="21" y="103" width="202" height="63" rx="8" fill="#eef2ff" stroke="#cbd5e1"/>
 <text x="122" y="128" fill="#172554" font-size="15" font-weight="600" text-anchor="middle">Person / Sign UI</text>
@@ -50,7 +50,7 @@
 <rect x="207" y="594" width="338" height="39" rx="8" fill="#fff7ed" stroke="#f6d4a3"/>
 <text x="376" y="618" fill="#172554" font-size="15" font-weight="600" text-anchor="middle">Certificate mismatch stops this attempt</text>
 <rect x="18" y="648" width="964" height="35" rx="8" fill="#e2e8f0" stroke="none"/>
-<text x="33" y="671" fill="#172554" font-size="16" font-weight="650" text-anchor="start">4  Authenticate and sign on the same connection</text>
+<text x="33" y="671" fill="#172554" font-size="16" font-weight="650" text-anchor="start">4  Authenticate and sign each document on the same connection</text>
 <text x="628.0" y="705" fill="#172554" font-size="15" font-weight="400" text-anchor="middle">IAS/ECC mutual authentication and protected certificate recheck</text>
 <path d="M376 715H880" fill="none" stroke="#3459a6" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="628.0" y="744" fill="#172554" font-size="15" font-weight="400" text-anchor="middle">Protected VERIFY of the signing PIN</text>
@@ -62,7 +62,7 @@
 <text x="504.0" y="888" fill="#172554" font-size="15" font-weight="400" text-anchor="middle">Invalidate the NFC session</text>
 <path d="M376 898H632" fill="none" stroke="#3459a6" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="18" y="942" width="964" height="35" rx="8" fill="#e2e8f0" stroke="none"/>
-<text x="33" y="965" fill="#172554" font-size="16" font-weight="650" text-anchor="start">5  Finish the document after the card interaction</text>
+<text x="33" y="965" fill="#172554" font-size="16" font-weight="650" text-anchor="start">5  Finish the final document after the card interaction</text>
 <text x="249.0" y="1007" fill="#172554" font-size="15" font-weight="400" text-anchor="middle">Timestamp if needed, assemble and save</text>
 <path d="M376 1017H122" fill="none" stroke="#3459a6" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="7 5"/>
 <text x="30" y="1070" fill="#475569" font-size="15" font-weight="400" text-anchor="start">On error or cancellation, close the session and stop. The card retains the private key.</text>

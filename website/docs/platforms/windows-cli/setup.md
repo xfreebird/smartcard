@@ -3,7 +3,7 @@ title: "Get started — Windows · Command line (CLI)"
 sidebar_label: "Get started"
 description: "Install, connect a reader and choose your card."
 pagination_prev: "platforms/windows-cli"
-pagination_next: "platforms/windows-cli/verification"
+pagination_next: "platforms/windows-cli/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -16,31 +16,43 @@ Install, connect a reader and choose your card.
 
 ## Install and discover what your executable supports
 
-Open [Downloads](/downloads/) and choose your platform. CLI archives contain terminal and MCP tools; the desktop application is a separate installation. Use the package-manager instructions there for the current version and signing-key fingerprint. Then locate the command and inspect capabilities before automating.
+Choose the CLI package on [Downloads](/downloads/). The following example uses Scoop.
 
-<GuideScreenshot src="/img/guide/windows-cli/en/install.svg" alt="1. Install and discover what your executable supports" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 30.6, "text": "Install through the selected platform channel."}, {"x": 3, "y": 78.3, "text": "Run capability discovery before using card commands."}]} />
+<GuideScreenshot src="/img/guide/windows-cli/en/install.svg" alt="Check the installed CLI" caption="Check the installed CLI" steps={[{"text": "Check which commands this installation provides.", "x": 5, "y": 71.3}]} />
 
 ```powershell
 scoop bucket add esemnbun https://github.com/xfreebird/homebrew-utils
 scoop install esemnbun/esemnbun-cli
 Get-Command esemnbun
+esemnbun version
 esemnbun capabilities --json
 ```
 
-For Chocolatey, download the project .nupkg to an empty folder, then run:
+For Chocolatey, download the project’s `.nupkg` into an empty folder and run `choco install esemnbun-cli --source . --yes` there.
 
-```powershell
-choco install esemnbun-cli --source . --yes
-```
+For website signing, use the browser connection in the Windows desktop app.
 
 ## Find the reader and check the certificate
 
-Connect the USB reader and insert your card. List readers, then inspect the signing certificate without entering a PIN. With several cards, use the exact reader name and check the holder before every signing request. These commands below are examples; a reader was not accessed to create this guide.
+Insert the card and replace `Reader A` with the exact reader name. Check the holder, validity dates and SHA-256 fingerprint before signing. `cert` reads the public signing certificate without a PIN.
 
-<GuideScreenshot src="/img/guide/windows-cli/en/reader.svg" alt="2. Find the reader and check the certificate" caption="Illustrative command example. Copy the commands below; replace example paths and reader names." steps={[{"x": 3, "y": 23.8, "text": "List connected readers and card presence."}, {"x": 3, "y": 53.5, "text": "Read the intended certificate; replace the reader name."}, {"x": 3, "y": 83.2, "text": "Calculate SHA-256 of the exported certificate. Use these 64 hexadecimal digits for unattended signing, not the SHA-1 shown by cert."}]} />
+<GuideScreenshot src="/img/guide/windows-cli/en/reader.svg" alt="Choose a reader" caption="Choose a reader" steps={[{"text": "Use a new output filename for the certificate.", "x": 5, "y": 65.1}]} />
 
 ```powershell
 esemnbun readers
-esemnbun cert --reader "miniLector EVO" --out leaf.der
-Get-FileHash leaf.der -Algorithm SHA256
+esemnbun cert --reader "Reader A" --out leaf.der
 ```
+
+### Read the photo and identity details
+
+This optional step is separate from signing. `card` asks for the document number, date of birth and document expiry printed on the eID. Type each date as `DD MM YYYY`. No signing PIN is needed. Run this in a private terminal because the result contains personal data.
+
+```powershell
+esemnbun card --reader "Reader A" --photo-out portrait.bin
+```
+
+Omit `--photo-out` to skip export. The file must be new and keeps the original JPEG or JPEG 2000 bytes. With `--mrz-stdin` pipe the three values in that order, one per line.
+
+### If the reader does not respond
+
+Run `esemnbun probe` for a read-only report. `--experimental-tokens` enables detection of supported USB token families. Recognition alone does not enable signing.

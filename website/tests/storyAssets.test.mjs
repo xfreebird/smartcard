@@ -59,3 +59,24 @@ test('every landing state shares the same capture canvas within its platform',()
   }
  }
 });
+
+test('older screenshot URLs serve the current native captures', () => {
+  const mirror = (alias, source) => {
+    const actual = readFileSync(new URL(alias, assets));
+    const expected = readFileSync(new URL(source, assets));
+    assert.ok(actual.equals(expected), `${alias} should mirror ${source}`);
+  };
+  for (const platform of ['macos', 'windows', 'linux', 'iphone', 'android']) {
+    for (const state of ['disconnected', 'reader', 'ready']) {
+      const filename = state === 'ready' ? platform : `${platform}-${state}`;
+      mirror(`${filename}.png`, `landing/${platform}/${state}-light.png`);
+    }
+    const name = platform === 'iphone' ? 'ios' : platform;
+    for (const theme of ['light', 'dark']) {
+      mirror(`docs/v0.2.0/${name}/ready-${theme}.png`, `landing/${platform}/ready-${theme}.png`);
+    }
+  }
+  for (const locale of ['en', 'ro', 'ru']) {
+    mirror(`verify/${locale}.png`, `guide/macos/${locale}/verify.png`);
+  }
+});

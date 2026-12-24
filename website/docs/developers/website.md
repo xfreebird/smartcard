@@ -30,6 +30,8 @@ npm run serve
 | Content | Location |
 | --- | --- |
 | Developer handbook | `website/docs/developers/` |
+| Desktop MCP guides | `website/docs/mcp-moldsign.md`, `website/docs/integrations/mcp-agents.md` and the Romanian and Russian translations |
+| MCP client selector | `website/src/components/AgentConfigurator.jsx` and the website text catalog |
 | User guides | `website/docs/platforms/` and localized copies under `website/i18n/` |
 | Sidebar structure | `website/sidebars.js` |
 | Navigation and site configuration | `website/docusaurus.config.js` |
@@ -67,7 +69,7 @@ Keep SVG titles/descriptions, meaningful Markdown alternative text, a full-size 
 
 Existing product references require real translations. The English developer handbook has a separate `englishDocuments` list. Its full text is exported in the English catalog, and every language's index links to the English developer entry. Localized HTML may show the English fallback; it is not advertised as a translated technical reference.
 
-Update the document list when adding a chapter. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
+Keep MCP examples consistent with `spec/mcp.md` and the desktop presets. Use fictional file names and never include a real token. Update the document list when adding a chapter. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
 
 ## Run the content verification batch
 
@@ -122,6 +124,6 @@ The generator asks GitHub about each earlier release whose file the page keeps (
 
 ## Confirm publication and recover
 
-Check the final **deployment** job, then open the live developer entry, both diagrams, the agent page, `llms.txt`, a developer Markdown export, downloads and affected `/updates/` feeds over HTTPS. Confirm content matches the intended revision. Repeat relevant checks under `/ro/` and `/ru/` for translated navigation and English handbook fallback. Fetch installer links without GitHub authentication, following the redirect from `github.com`, and compare their hashes with the `sha256` values in `website/src/data/release.json`.
+Check the final **deployment** job, then open the live developer entry, the architecture, NFC and release diagrams, the agent page, `llms.txt`, a developer Markdown export, downloads and affected `/updates/` feeds over HTTPS. Confirm content matches the intended revision. Repeat relevant checks under `/ro/` and `/ru/` for translated navigation and English handbook fallback. Fetch installer links without GitHub authentication, following the redirect from `github.com`, and compare their hashes with the `sha256` values in `website/src/data/release.json`.
 
 If a build fails, fix its reported source/link/generator error and rerun from the intended revision. If deployment is skipped, inspect the repository variable/event condition. If hosting is unavailable, distinguish a local successful build from a deployed page. To roll back content, revert the specific website change through the normal reviewed source workflow and deploy that revision; avoid resetting unrelated release metadata or app source.

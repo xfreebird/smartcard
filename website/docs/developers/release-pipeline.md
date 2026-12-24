@@ -108,7 +108,7 @@ Check the APK's package name, version code and upload certificate (`apksigner ve
 The Release MSI carries the project's self-signed certificate. Public releases replace the MSI and the CLI ZIP with copies signed by the Certum code-signing certificate. Its key is a cloud key reached only through Certum SimplySign Desktop, so this step runs on an owner-controlled Mac with SimplySign and Jsign, not in Actions:
 
 1. Download the released MSI and CLI ZIP and record their hashes.
-2. Sign `esemnbun.exe` and rebuild a copy of the ZIP with only that file replaced. Keep entry names, order, timestamps and attributes. Signing `esemnbun.exe` covers both its CLI and MCP modes.
+2. Sign `esemnbun.exe` and rebuild a copy of the ZIP with only that file replaced. Keep entry names, order, timestamps and attributes. This signs the reader-only CLI. The desktop package contains the MCP listener.
 3. Sign a copy of the MSI with an RFC 3161 timestamp. The MSI signature covers the installer; it does not add signatures to files inside it.
 4. Verify both with `osslsigncode verify`. Ideally also verify on Windows with `signtool verify /pa /all /v` and `Get-AuthenticodeSignature`.
 5. Upload both with `--clobber`, regenerate `SHA256SUMS.txt` as in step 4, then dispatch `cli-packages.yml`. The Chocolatey package, the Scoop definition and the repository archive then carry the signed executable, and the website redeploys after it.

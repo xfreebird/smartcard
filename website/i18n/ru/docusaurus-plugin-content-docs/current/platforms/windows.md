@@ -1,6 +1,6 @@
 ---
 title: "Альтернатива MoldSign для Windows — электронная подпись"
-description: "eSemnBun для Windows: электронная подпись с ID-картой Молдовы, подписание PDF, проверка файлов, подключение MSign и настройка локального MCP."
+description: "eSemnBun для Windows и ID-карты Молдовы. Подписывайте PDF через считыватель или телефон, проверяйте подписи, управляйте картами и запросами MCP."
 sidebar_label: "Windows"
 hide_table_of_contents: true
 pagination_prev: null
@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Альтернатива MoldSign для Windows — электронная подпись
 
-**eSemnBun — независимая альтернатива MoldSign для Windows.** Подписывайте PDF совместимой электронной ID-картой Молдовы через USB-считыватель, проверяйте файлы и подключайте совместимые сайты через локальный мост. Для графического приложения выберите настольный установщик; для терминала и агентов — [инструменты Windows CLI и MCP](./windows-cli.md). eSemnBun не связан со STISC.
+**eSemnBun — независимая альтернатива MoldSign для Windows.** Подписывайте через считыватель или [сопряжённый телефон](./windows/signing.md). В разделе [сохранённых карт](./windows/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Windows](./windows-cli.md). eSemnBun не связан со STISC.
 
 Выберите задачу. Для каждой есть отдельное краткое иллюстрированное руководство.
 
@@ -21,4 +21,4 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 ## Перед началом
 
-Относится к **eSemnBun 0.2.13**, Windows 10 **1809 или новее** и Windows 11. Для PowerShell и автоматизации см. [руководство Windows CLI](/docs/platforms/windows-cli/).
+Требуется Windows 10 версии 1809 или новее либо Windows 11. Для подписания нужны ID-карта и PIN подписи. Сохранять фотографию необязательно. Проверять документы можно без карты.

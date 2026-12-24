@@ -1,18 +1,18 @@
 ---
 title: "Use Shortcuts and automation — Mac"
 sidebar_label: "Use Shortcuts and automation"
-description: "Set up Siri, Spotlight, Handoff and the supported approval workflow."
+description: "Use Shortcuts, Siri, Spotlight and Handoff or connect an MCP client."
 pagination_prev: "platforms/macos/preferences"
 pagination_next: "platforms/macos/help"
 ---
 
-
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Use Shortcuts and automation — Mac
 
 [Platform overview](../macos.md) · [Installation and reader setup](./setup.md)
 
-Set up Siri, Spotlight, Handoff and the supported approval workflow.
+Use Shortcuts, Siri, Spotlight and Handoff or connect an MCP client.
 
 ## Use Shortcuts and Siri
 
@@ -36,7 +36,7 @@ Spotlight indexing is opt-in and limited; a file written beside its source by th
 
 ### Connect a client to the built-in MCP server
 
-**Unreleased.** The standalone and Mac App Store builds include this option. It’s off by default and works only while eSemnBun is running with Demo mode off. You don’t need the CLI.
+The standalone and Mac App Store builds include this option. It’s off by default and works only while eSemnBun is running with Demo mode off. You don’t need the CLI.
 
 1. Open **Settings → General → Local automation → Manage MCP…**. Click **Choose Folder…** and select a dedicated folder. All clients share it. Place PDFs up to 32 MiB each directly in that folder.
 2. Turn on **Enable MCP on this Mac**. Wait for **Running** before connecting a client.
@@ -63,10 +63,8 @@ Only eSemnBun shows your signing method, device status and PIN status. MCP never
 
 Disconnect the client when finished. If you lose the token, choose **Revoke…** and add the client again. Changing the folder or choosing **Forget Folder…** turns off MCP and revokes all clients’ access.
 
-### Approve requests from the CLI
+<GuideScreenshot src="/img/guide/macos/en/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Choose a dedicated folder before enabling MCP.", "x": 19, "y": 62}]} />
 
-The separate `esemnbun-mcp` helper can verify documents in a folder configured with `--root` while the Mac app is closed. [Unattended signing](../macos-cli/unattended.md) also works independently and requires its own explicit setup.
+<GuideScreenshot src="/img/guide/macos/en/mcp-client.png" alt="Client setup" caption="Client setup" steps={[{"text": "Choose the app that will request access.", "x": 76, "y": 24}]} />
 
-To review each PDF on the Mac, keep the standalone edition running. Under **Local automation → Command-line requests**, turn on **Review signing requests from esemnbun-mcp**. Pass the displayed folder to the helper with `--broker-directory` as shown in the [macOS CLI guide](../macos-cli/approval.md). Review the PDF, hash and identity before approving.
-
-Leave this switch off for the built-in HTTP server, even if your client runs in a terminal.
+<GuideScreenshot src="/img/guide/macos/en/mcp-review.png" alt="PDF approval" caption="PDF approval" steps={[{"text": "Check the document before signing.", "x": 23, "y": 28}]} />

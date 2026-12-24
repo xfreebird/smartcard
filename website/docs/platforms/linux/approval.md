@@ -1,21 +1,35 @@
 ---
-title: "Approve local signing — Linux"
-sidebar_label: "Approve local signing"
-description: "Prepare a PDF and review its foreground approval request."
+title: "Review MCP requests — Linux"
+sidebar_label: "Review MCP requests"
+description: "Review the PDF and its proposed stamp before approving in the desktop app."
 pagination_prev: "platforms/linux/preferences"
 pagination_next: "platforms/linux/help"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Approve local signing — Linux
+# Review MCP requests — Linux
 
-[Platform overview](../linux.md) · [Installation and reader setup](./setup.md) · [Connect an agent with MCP](../linux-cli/mcp.md)
+[Platform overview](../linux.md) · [Installation and reader setup](./setup.md) · [Connect an agent with MCP](../../integrations/mcp-agents.md)
 
-Prepare a PDF and review its foreground approval request.
+Review the PDF and its proposed stamp before approving in the desktop app.
 
 ## Approve a local MCP signing request
 
-In Preferences, enable local signing requests only when you intend to use an MCP client. Copy the private broker directory shown in the setting into the helper configuration. Keep the desktop app running. Each request opens a staged PDF for review: check the document, card and operation, approve it explicitly, then enter the PIN in the native dialog. A saved PIN never replaces approval. Cancel unexpected requests.
+Use the desktop app with demo mode off. Keep it open while your client is connected.
 
-<GuideScreenshot src="/img/guide/linux/en/settings.png" alt="Approve a local MCP signing request" steps={[{"x": 68, "y": 84, "text": "Enable local signing requests in the desktop app; each PDF still needs native review and approval."}, {"x": 43, "y": 86, "text": "Copy the private broker directory displayed by your own installation into the MCP launch configuration."}]} />
+1. Open **Preferences → General → Local automation → Local MCP server**. Select a dedicated folder. All authorized clients can check a PDF in this folder by name without another prompt.
+2. Put `Contract.pdf` directly in that folder. Use a regular PDF up to 32 MiB. Enable MCP and wait for the server to start.
+3. Add a client. Choose a preset and give the client a name you’ll recognize. The presets cover Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode and Zed.
+4. Create and copy the configuration. Merge the eSemnBun entry into the client’s private settings. For another Streamable HTTP client, use `http://127.0.0.1:18481/mcp` and paste the copied value, including `Bearer`, into its `Authorization` header.
+5. Paste promptly. The app clears its copy from the clipboard after 60 seconds. Keep the secret out of chat. If you lose it, revoke the client and add it again.
+
+<GuideScreenshot src="/img/guide/linux/en/mcp.png" alt="MCP" caption="MCP" steps={[{"text": "Choose a dedicated folder before enabling MCP.", "x": 19, "y": 46}]} />
+
+### Review an MCP signing request
+
+1. Try `verify_pdf` with `Contract.pdf` first. To sign, choose a card reader or paired phone in eSemnBun. Ask the client to prepare the file with `prepare_signing`. Send only the filename for a signature without a visible stamp.
+2. You have five minutes to review the client name, document, pages and signer. If the client proposed a stamp, adjust its pages, size or position before approving. Reject any unexpected request.
+3. Approve in eSemnBun. If using a phone, confirm on that phone. Never send a PIN to the client. Check the PDF folder for the new signed copy before requesting another signature.
+
+Revoke individual clients to end their access. Changing or forgetting the folder revokes all clients and leaves your files in place.

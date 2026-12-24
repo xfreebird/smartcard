@@ -1,0 +1,43 @@
+---
+title: "Manage saved cards — iPad"
+sidebar_label: "Manage saved cards"
+description: "Read and save a photo, manage your PIN or forget a card."
+pagination_prev: "platforms/ipad/setup"
+pagination_next: "platforms/ipad/signing"
+---
+
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
+
+# Manage saved cards — iPad
+
+[Platform overview](../ipad.md) · [Installation and reader setup](./setup.md)
+
+Read and save a photo, manage your PIN or forget a card.
+
+## Your card, photo and PIN
+
+Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
+
+Open **Settings → Signing → Saved cards**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **+**. To complete an existing entry, choose it and open **Photo and details**.
+
+<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 18, "y": 31}]} />
+
+### Read and save
+
+Scan all three lines at the bottom of the back of the card. You can also select a photo or enter the three values shown on the front. Check the document number, birth date and **document expiry**. The signing certificate can expire on a different date.
+
+**Card reader.** Connect the reader, insert the same card and choose **Read from reader**. Leave it in place until you see the result.
+
+Check the preview. Tap **Save card** to keep a protected copy on this device. **Close** leaves without saving. After saving, unlock the copy to view it without the physical card, copy a field or export the portrait to Files or Photos. An exported picture remains outside the app.
+
+<GuideScreenshot src="/img/guide/ipad/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document expiry against the date printed on the card.", "x": 79, "y": 43}]} />
+
+### Choose a card and manage the PIN
+
+If several cards are saved, open the one you want and choose **Set as default**. For a reader, always check which card is inserted before signing.
+
+With a signing certificate registered, open **PIN** to save your existing signing PIN. This does not change the PIN on the card. The card checks it when you sign.
+
+After an update, check the existing entries before adding a card again. If an older copy has no signing certificate, read the same card to link the two. A matching name alone cannot identify a card.
+
+Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.

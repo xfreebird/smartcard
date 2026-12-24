@@ -3,7 +3,7 @@ title: "Primii pași — Windows"
 sidebar_label: "Primii pași"
 description: "Instalează, conectează cititorul și alege cardul."
 pagination_prev: "platforms/windows"
-pagination_next: "platforms/windows/signing"
+pagination_next: "platforms/windows/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
@@ -23,12 +23,8 @@ Pentru instalare independentă folosește **MSI** din [GitHub Releases](https://
 3. Conectează cititorul. miniLector folosește driverul CCID și serviciul Smart Card din Windows.
 4. Introdu cardul și așteaptă încărcarea certificatului. Verifică titularul și expirarea înainte de semnare.
 
-
-
-
-
-Mai multe carduri apar în caruselul orizontal. Selectează cardul centrat cu care intenționezi să semnezi. Ilustrația folosește datele certificatului și un avatar neutru, nu fotografia din actul de identitate.
+Dacă ai conectat mai multe carduri, alege titularul corect din carusel. Verifică valabilitatea certificatului de semnare. Fotografia apare după ce o citești sau o deblochezi. Poți semna și fără fotografie.
 
 ### Alege și examinează cardul
 
-<GuideScreenshot src="/img/guide/windows/ro/cards-current.png" alt="Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat." steps={[{"text": "Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat.", "x": 49, "y": 42}, {"text": "Alege titularul dorit din carusel înainte de a semna."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/cards-current.png" alt="Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat." steps={[{"text": "Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat.", "x": 49, "y": 40}, {"text": "Alege titularul dorit din carusel înainte de a semna.", "x": 30, "y": 56}]} />

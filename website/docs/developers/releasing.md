@@ -90,6 +90,10 @@ Do not confuse a valid self-signed Windows MSI signature with public CA trust; S
 
 The release publisher filters store-only inputs from public download assets: IPA, AAB, MSIX and PKG are not public desktop downloads. Follow its current artifact rules instead of uploading every file from `dist/`.
 
+## Desktop automation and CLI
+
+Check the packaged desktop app’s **Local automation** settings and verify a synthetic PDF through a disposable local client. Revoke the test client afterwards. Test the separate CLI with `capabilities --json` and `verify --json`. Its only signing method should be `card-reader`. The Swift packages additionally expose the browser bridge command `server`.
+
 ## Mobile NFC review
 
 Check `TAG` on the signed iOS application, its localized usage text, and the App Groups on the relevant bundles. Check that the signed Android manifest declares optional NFC support. On iPhone and Android, order localized store screenshots so people can see both NFC and USB reader signing. iPad screenshots describe the reader flow.

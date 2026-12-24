@@ -6,11 +6,19 @@ sidebar_position: 4
 
 ## Sign over NFC
 
-If the NFC session is interrupted, keep the card near the antenna until the scan closes. Confirm the selected card and PIN before retrying a failed PIN entry. You can switch to a compatible USB reader in Sign.
+If NFC stops, check whether a signed file already exists before trying again. Keep the card still against the antenna for the whole batch. On Android, check that NFC is on. A compatible USB reader is an alternative.
 
 ## Reader or card is missing
 
 Reconnect the reader, check the adapter and reinsert the card. Try a direct connection rather than a hub. Confirm the operating system recognizes your reader. Desktop apps may offer a configurable insertion helper.
+
+Under **Diagnostics**, open the device report. Check whether the reader answers and the card is recognized. Experimental token detection does not imply signing support.
+
+## The photo is missing
+
+Open **Saved cards** in Settings to view your signing certificate, save an existing PIN or add a photo. On mobile, look under **Signing**. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
+
+Check the document number including its letters, your birth date and the expiry printed on the card. A saved photo without a signing certificate can be linked by reading that same card again. If you remove a card, its saved PIN and photo are removed too. Your signed documents stay in place.
 
 ## Incorrect PIN
 

@@ -1,36 +1,32 @@
 ---
-title: "Configurează semnarea nesupravegheată — Mac · Linie de comandă (CLI)"
-sidebar_label: "Configurează semnarea nesupravegheată"
-description: "Fixează certificatul, alege sursa secretului și restricționează rezultatele."
+title: "Folosește CLI în scripturi — Mac · Linie de comandă (CLI)"
+sidebar_label: "Folosește CLI în scripturi"
+description: "Verifică semnatarul, transmite datele private și tratează erorile."
 pagination_prev: "platforms/macos-cli/approval"
 pagination_next: "platforms/macos-cli/service"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Configurează semnarea nesupravegheată — Mac · Linie de comandă (CLI)
+# Folosește CLI în scripturi — Mac · Linie de comandă (CLI)
 
-[Ghidurile platformei](../macos-cli.md) · [Instalare și conectarea cititorului](./setup.md) · [Conectează un agent prin MCP](./mcp.md)
+[Ghidurile platformei](../macos-cli.md) · [Instalare și conectarea cititorului](./setup.md)
 
-Fixează certificatul, alege sursa secretului și restricționează rezultatele.
+Verifică semnatarul, transmite datele private și tratează erorile.
 
-## Configurează semnarea nesupravegheată explicită
+## Folosește CLI în scripturi
 
-Această opțiune avansată semnează fără dialog per document. Pregătește separat secretele, fixează amprenta SHA-256 DER exactă a certificatului și creează un dosar privat pentru rezultate. Folosește referințe către furnizori, nu valori PIN. Certificatul este verificat înainte de citirea secretului sau VERIFY. Validează cardul și furnizorul în instalarea ta înainte de producție.
+Pentru `sign` și `xades`, adaugă `--signing-certificate` cu cele 64 de cifre hexazecimale SHA-256 din `cert`. Comanda verifică identitatea înainte să ceară PIN-ul. Trimite PIN-ul printr-un canal privat. Nu îl scrie în comandă, istoric sau jurnale.
 
-<GuideScreenshot src="/img/guide/macos-cli/ro/unattended.svg" alt="7. Configurează semnarea nesupravegheată explicită" caption="Exemplu ilustrativ de comandă. Copiază comenzile de mai jos și înlocuiește căile și numele cititorului." steps={[{"x": 3, "y": 27.4, "text": "Configurează intrarea restrânsă și dosarul privat de rezultate."}, {"x": 3, "y": 80.6, "text": "Fixează certificatul exact și alege referința secretului."}]} />
+<GuideScreenshot src="/img/guide/macos-cli/ro/unattended.svg" alt="Semnare cu intrare redirecționată" caption="Semnare cu intrare redirecționată" steps={[{"text": "Verifică fiecare rezultat înainte de utilizare.", "x": 5, "y": 65.1}]} />
 
 ```sh
-esemnbun-mcp \
-  --root documents=/Users/me/Documents/Signing \
-  --allow-unattended-signing \
-  --signing-certificate-sha256 <CERTIFICATE_SHA256> \
-  --signing-output-directory /Users/me/PrivateOutput \
-  --pin-source keychain:service:account
+esemnbun sign Contract.pdf Signed.pdf --pin-stdin --silent
+esemnbun verify --json Signed.pdf
 ```
 
-macOS: `keychain:service:account`, `env:ESEMNBUN_AUTOMATION_PIN` sau `onepassword:op://Vault/Item/field`. Linux: `secret-service:service:account`, mediu sau1Password. Windows: `credential:eSemnBun-Automation`, mediu sau1Password cu o cale absolută op.exe. Intrarea Keychain/Credential Manager se pregătește separat; seiful biometric al aplicației rămâne protejat. Autentifică1Password în afara MCP.
+`--silent` (`--quiet`, `-q`) omite întrebările și progresul, dar păstrează rezultatele și erorile. Redirecționează intrarea privată cu `--pin-stdin`, `--password-stdin` sau `--mrz-stdin`. Pentru PIN, ordinea este `--pin-stdin`, `MSIGN_PIN`, apoi solicitarea ascunsă în modul interactiv. Pentru diagnosticare folosește `--verbose` (`--debug`, `-v`), care trimite progresul la ieșirea de eroare. Alege un singur mod.
 
-Înlocuiește `<CERTIFICATE_SHA256>` cu64cifre hexazecimale exacte înainte de executare. Dosarul rezultat trebuie să existe; macOS/Linux cer proprietar curent și0700. ACL Windows permite doar contul tău, SYSTEM și Administrators.
+Pentru integrări care pregătesc datele separat, `sign-hex` primește un DigestInfo în format hexazecimal și afișează semnătura brută. `cms-for-hash` primește un rezumat SHA-256 și întoarce `CMS_CERT` și `CMS_HEX`. Folosește-le doar dacă poți verifica documentul din care provine rezumatul.
 
-Înainte de semnare se creează `.unattended-signing-lock` în dosarul rezultatelor. PIN-ul greșit, întreruperea sau o eroare incertă păstrează marcajul și blochează o nouă încercare automată. Verifică rezultatele și cardul, clarifică situația, apoi elimină marcajul și repornește doar când este corect. Nu automatiza ștergerea/reîncercarea. Anularea sau expirarea nu demonstrează că nu s-a semnat.
+Oprește scriptul la eroare. Codul 3 indică PIN greșit, 4 PIN blocat, 5 cititor sau card indisponibil, 6 eroare de rețea. Nu reîncerca PIN-ul automat. Dacă rezultatul este incert, verifică dacă fișierul semnat există înainte să semnezi din nou.

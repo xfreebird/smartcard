@@ -54,14 +54,18 @@ test('device visuals and documentation screenshots follow base URL and colour mo
   const {default: DeviceVisual} = await load('components/DeviceVisual.jsx');
   const image = render(jsx(DeviceVisual, {image: '/img/devices/reader.png', alt: 'Reader'})).find('img');
   assert.deepEqual([image.props.src, image.props.className, image.props.loading], ['/img/devices/reader.png', 'device-visual ', 'lazy']);
+  const demo = render(jsx(DeviceVisual, {image: '/img/guide/iphone/ru/reader-sign.png', alt: 'Demo'})).find('img');
+  assert.equal(demo.props.src, `/img/guide/iphone/ru/reader-sign.png?v=${revision}`);
   const {default: PlatformScreenshots} = await load('components/PlatformScreenshots.jsx');
   resetSite({colorMode: 'dark'});
   const dark = render(jsx(PlatformScreenshots, {platform: 'linux', alt: 'Linux', caption: 'Native GTK'}));
-  assert.equal(dark.find('img').props.src, `/img/docs/v0.2.0/linux/ready-dark.png?v=${revision}`);
+  assert.equal(dark.find('img').props.src, `/img/landing/linux/ready-dark.png?v=${revision}`);
   assert.equal(dark.find('figcaption').children[0], 'Native GTK');
   resetSite();
   const light = render(jsx(PlatformScreenshots, {platform: 'macos', scenario: 'sign', alt: 'Mac'}));
-  assert.match(light.find('img').props.src, /\/macos\/sign-light\.png/);
+  assert.equal(light.find('img').props.src, `/img/landing/macos/ready-light.png?v=${revision}`);
+  const phone = render(jsx(PlatformScreenshots, {platform: 'ios', scenario: 'nfc', alt: 'NFC'}));
+  assert.equal(phone.find('img').props.src, `/img/landing/iphone/nfc-light.png?v=${revision}`);
   assert.equal(light.findAll('figcaption').length, 0);
 });
 

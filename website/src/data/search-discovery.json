@@ -4,7 +4,12 @@
     "platforms/windows",
     "platforms/macos",
     "platforms/linux",
+    "platforms/ios",
+    "platforms/ipad",
+    "platforms/android",
+    "platforms/android-tablet",
     "mcp-moldsign",
+    "integrations/mcp-agents",
     "signing",
     "browser",
     "troubleshooting"

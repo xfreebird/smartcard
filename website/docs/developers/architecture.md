@@ -28,7 +28,8 @@ The project shares behavior across platforms without sharing one web-based UI. A
 | Android | Compose / Material 3; `android/app` | Kotlin `android/core` with USB CCID/T=1 in `android/transport-usb` and `IsoDep` in Android reader mode |
 | Windows | WinUI 3; `windows/src/MoldSign.App` | C# `windows/src/MoldSign.Core`; Windows `WinSCard` |
 | Linux | GTK4/libadwaita via Swift C interop; `linux/` | Same Swift core, pcsc-lite, OpenSSL and POSIX sockets |
-| CLI and MCP | Swift executables on macOS/Linux; C# executables on Windows | The same signing and verification services as the platform core |
+| CLI | Swift on macOS/Linux and C# on Windows | Local PC/SC reader for card operations. Offline verification needs no device. |
+| Desktop MCP | macOS, Windows and Linux app listeners at `http://127.0.0.1:18481/mcp` | User-selected PDF folder, one token per client and local approval for each signature |
 
 The Swift C shim in `Sources/CPCSC/cpcsc.c` includes the platform's real PC/SC headers. Swift sees fixed-width wrappers. This matters because similarly named PC/SC types have different widths on macOS and Linux. Do not reproduce operating-system declarations by guessing their size.
 
@@ -48,9 +49,19 @@ public protocol CardTransport: AnyObject {
 
 ## Mobile NFC signing
 
-Sign offers both methods on supported NFC phones, even with a USB reader connected. The same PIN coordinator or dialog serves both methods. NFC collects authorization first, then reads the signing certificate and signs during one foreground session per document. The batch binds to the first accepted certificate, and known certificates must match the scanned card before PIN verification. Connection loss, a card mismatch or a PIN error ends the attempt so the user can decide how to proceed.
+Sign offers both methods on supported NFC phones, even with a USB reader connected. The same PIN coordinator or dialog serves both methods. NFC collects authorization first, then reads the signing certificate and signs during one foreground session per batch. The batch binds to the first accepted certificate, and known certificates must match the scanned card before PIN verification. Connection loss, a card mismatch or a PIN error ends the attempt so the user can decide how to proceed.
 
-Stored PINs use the signing-certificate identity across both transports. NFC reuses the existing document preparation and output path. The public certificate supplies the holder and validity information shown in the app. Access to photos, biometrics or travel-document data has not been established. iPad and desktop signing use a card reader. See the [iOS and Android protocol and sequence diagrams](reader-protocol.md#mobile-nfc-transport).
+Stored PINs use the signing-certificate identity across both transports. NFC reuses document preparation and output handling. See the [iOS and Android protocol and sequence diagrams](reader-protocol.md#mobile-nfc-transport).
+
+## Card identity and optional details
+
+Signing can register a card from its public certificate without reading a portrait. The separate **Read card** flow uses the printed document number, date of birth and document expiry to access identity data without the signing PIN. One saved card can have a certificate, a protected PIN and optional details. Link an older record only when the corresponding identity is known. Removing a saved card clears associated local card data and keeps signed documents.
+
+The certificate expiration date belongs to the signing credential. Document expiry comes from the identity document. Show the correct label for each. A saved copy of the photo never replaces the physical card for signing.
+
+## Desktop signing requests
+
+The native desktop app can use its own reader or a paired phone. With phone signing, the desktop prepares the document and the phone handles card authorization. A local MCP client supplies a PDF basename and optional stamp placement. The app renders the PDF and controls the selected device and approval. The client sees a job state, never a device choice. The [CLI and MCP interfaces](formats-and-bridge.md#cli-and-mcp) share document code but have different permissions.
 
 ## State, concurrency and identity
 

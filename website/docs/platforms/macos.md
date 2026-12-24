@@ -1,6 +1,6 @@
 ---
 title: "MoldSign alternative for Mac — electronic signatures on macOS"
-description: "Sign PDFs on Mac with eSemnBun and a Moldovan electronic ID. Compare the DMG, Mac App Store and separate CLI/MCP setup, with illustrated guides."
+description: "Use a Moldovan eID with eSemnBun for Mac. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests."
 sidebar_label: "Mac"
 hide_table_of_contents: true
 pagination_prev: null
@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # MoldSign alternative for Mac — electronic signatures on macOS
 
-**eSemnBun is an independent MoldSign alternative for Mac (macOS).** Use a supported Moldovan electronic ID and USB reader to sign PDFs, create XAdES signatures and verify documents. Both the standalone DMG and Mac App Store edition detect compatible USB readers and cards and support the built-in browser and compatible external browsers. [CLI and MCP tools](./macos-cli.md) are installed separately; a Homebrew CLI package is not the desktop app. eSemnBun is not affiliated with STISC.
+**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/signing.md). [Manage saved cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC.
 
 Choose what you want to do. Each task has its own short illustrated guide.
 
@@ -21,4 +21,4 @@ Choose what you want to do. Each task has its own short illustrated guide.
 
 ## Before you begin
 
-For eSemnBun 0.2.12 on macOS 15 or later. Follow one goal at a time; numbered markers correspond to the instructions below each image. Click an image to open its full-size capture.
+macOS 15+. To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.

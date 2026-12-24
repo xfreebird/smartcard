@@ -37,7 +37,7 @@ Both mobile apps carry ISO 7816 command and response APDUs over the phone’s co
 
 1. The shared `PINCoordinator` obtains authorization before `NFCDocumentSigner` opens the system NFC sheet. `NFCSigningSession` creates an `NFCTagReaderSession` with ISO 14443 polling. The main app declares its NFC TAG entitlement, localized usage text, and the IAS and Generic application identifiers in that order.
 2. Core NFC tries the declared application identifiers during discovery. The app accepts one ISO 7816 tag and connects once. `NFCISO7816Transport` sends commands through `NFCISO7816Tag.sendCommand` and returns response data plus SW1/SW2 to the Swift core. Blocking card work stays off the main thread. [Apple Core NFC reference](https://developer.apple.com/documentation/corenfc/nfciso7816tag)
-3. The public reader selects the Generic ADF and reads EF `0001` directly. The signer binds the certificate before giving the same transport to the signing service. It requests session invalidation when the signing service reaches timestamping or completion. The output returns after the NFC session closes.
+3. The public reader selects the Generic ADF and reads EF `0001` directly. The signer binds the certificate before giving the same transport to the signing service. `NFCBatch` keeps the session available for subsequent documents. The final card operation releases it so output can finish.
 
 ### Android NFC sequence
 
@@ -47,7 +47,7 @@ Both mobile apps carry ISO 7816 command and response APDUs over the phone’s co
 
 1. `NfcSignDocuments` loads the selected documents and obtains authorization through the shared `ConsentBroker` before enabling reader mode.
 2. `NfcSigningController` enables foreground NFC-A and NFC-B polling with the NDEF check skipped. It takes the detected tag’s `IsoDep` connection, connects once and calls `transceive` off the UI thread. The transport enforces the device’s maximum command length. [Android ISO-DEP reference](https://developer.android.com/reference/android/nfc/tech/IsoDep)
-3. Android explicitly selects IAS before selecting the Generic ADF and EF `0001`. The signer binds the certificate, then supplies that same connection to `CardSigningService`. The card-signature callback closes ISO-DEP and arranges for reader mode to be disabled. Timestamping and saving can then complete without the card.
+3. Android explicitly selects IAS before selecting the Generic ADF and EF `0001`. The signer binds the certificate, then supplies that same connection to `CardSigningService`. The batch shares one ISO-DEP connection. After the final card operation, the signer closes it and disables reader mode. Timestamping and saving can then complete without the card.
 
 ### Shared IAS/ECC sequence over NFC
 
@@ -59,7 +59,13 @@ Both mobile apps carry ISO 7816 command and response APDUs over the phone’s co
 | Card signature | Select the signing environment and send encoded `DigestInfo` to `INTERNAL AUTHENTICATE` | The card returns the signature bytes. If SW1 is `61`, bounded `GET RESPONSE` calls take the rest of that response. |
 | Document output | Release NFC and finish the PAdES or XAdES result | The app adds the timestamp when the format requires it. Diagnostics distinguish the card signature from a successfully written document. |
 
-A batch collects authorization once and opens one NFC session per document. Cancellation, link loss, identity mismatch or a PIN error stops the batch and closes the active session. The app requires a new user action to retry. No PIN, complete APDU payload or personal certificate belongs in public diagnostics. See [testing](testing.md) for the physical acceptance checks.
+A batch collects authorization once and uses one NFC session for all queued documents. Cancellation, link loss, identity mismatch or a PIN error stops the batch and closes the active session. The app requires a new user action to retry. No PIN, complete APDU payload or personal certificate belongs in public diagnostics. See [testing](testing.md) for the physical acceptance checks.
+
+### Reading a portrait separately
+
+On supported phones, **Read card** can use NFC or an attached reader to read the optional portrait and identity fields. Capture the printed data from the back, choose an existing photo or enter the document number and dates manually. The document access step uses these values without a signing PIN. Reading a public signing certificate for the same card lets the app link its identity to the saved details. Ordinary signing never requires this scan.
+
+The desktop CLI exposes a separate `card` command with a PC/SC reader. It has no NFC or paired-phone mode.
 
 ## Inspect capabilities before transmitting
 
