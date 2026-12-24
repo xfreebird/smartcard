@@ -27,7 +27,9 @@ internal sealed class BacAccess : IDisposable
             information[position + field.Length] = IdentityDocument.Check(bytes);
             position += field.Length + 1;
         }
+#pragma warning disable S4790 // ICAO 9303-11 BAC key derivation, see docs/01-card-protocol.md
         var digest = SHA1.HashData(information);
+#pragma warning restore S4790
         var seed = digest[..16];
         CryptographicOperations.ZeroMemory(information);
         CryptographicOperations.ZeroMemory(digest);
@@ -49,9 +51,11 @@ internal sealed class BacAccess : IDisposable
 /// <summary>BAC's prescribed two-key TDEA and ISO 9797-1 algorithm 3 are local to this protocol.</summary>
 internal sealed class BacKeys : IDisposable
 {
+#pragma warning disable S5547 // ICAO 9303-11 BAC TDEA and retail MAC, see docs/01-card-protocol.md
     private readonly TripleDES _encryption = TripleDES.Create(), _mac = TripleDES.Create();
     /// <summary>K1 of the MAC key alone: the CBC over every block before the last.</summary>
     private readonly DES _macChain = DES.Create();
+#pragma warning restore S5547
 
     public BacKeys(ReadOnlySpan<byte> seed)
     {
@@ -79,7 +83,9 @@ internal sealed class BacKeys : IDisposable
     private static byte[] Derive(ReadOnlySpan<byte> seed, byte counter)
     {
         byte[] input = [.. seed, 0, 0, 0, counter];
+#pragma warning disable S4790 // ICAO 9303-11 BAC key derivation, see docs/01-card-protocol.md
         var digest = SHA1.HashData(input);
+#pragma warning restore S4790
         var key = new byte[24];
         // Adjust odd parity for each DES component and expand K1 || K2 to K1 || K2 || K1.
         for (var i = 0; i < key.Length; i++)

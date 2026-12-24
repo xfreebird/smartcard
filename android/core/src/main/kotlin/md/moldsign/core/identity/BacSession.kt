@@ -12,6 +12,8 @@ private class BacKeys(seed: ByteArray) {
     private val mac = derive(seed, 2)
     private val k1 = SecretKeySpec(ByteArray(24) { mac.encoded[it % 8] }, "DESede")
     private val zeroIV = IvParameterSpec(ByteArray(8))
+    // Only the chip's BAC secure messaging uses this cipher. See docs/01-card-protocol.md.
+    @Suppress("kotlin:S5547")
     private val cipher = Cipher.getInstance("DESede/CBC/NoPadding")
 
     private fun derive(seed: ByteArray, counter: Int): SecretKeySpec {

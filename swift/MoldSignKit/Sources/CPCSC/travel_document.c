@@ -16,7 +16,7 @@ int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
     if (!ctx) return -1;
     int used = 0, last = 0;
     uint8_t final[EVP_MAX_BLOCK_LENGTH];
-    int ok = EVP_CipherInit_ex(ctx, EVP_des_ede3_cbc(), NULL, key, iv, encrypt) == 1
+    int ok = EVP_CipherInit_ex(ctx, EVP_des_ede3_cbc(), NULL, key, iv, encrypt) == 1 // NOSONAR S5547: ICAO 9303-11 BAC only
           && EVP_CIPHER_CTX_set_padding(ctx, 0) == 1
           && EVP_CipherUpdate(ctx, output, &used, input, (int)length) == 1
           && EVP_CipherFinal_ex(ctx, final, &last) == 1

@@ -18,6 +18,33 @@ The protocol is the same IAS/ECC family used by the Italian CIE middleware
 (`cie-middleware-linux`, still at `re/` history / public GitHub), but with
 STISC-specific AIDs and templates extracted from runtime traces.
 
+## Optional photo and document details
+
+Reading the travel application is a separate operation from signing. The user
+supplies the document number, date of birth and document expiry by scanning
+the printed card or entering them manually. This step requires no signing PIN.
+Document expiry and signing certificate expiry can differ.
+
+### BAC interoperability exception
+
+[ICAO Doc 9303, Part 11, Appendix D](https://www.icao.int/publications/documents/9303_p11_cons_en.pdf#page=87)
+specifies SHA-1 for deriving Basic Access Control keys, two-key TDEA for
+encryption and an ISO 9797-1 algorithm 3 MAC. These legacy algorithms are
+required to communicate with the tested card. Substituting a different
+algorithm on the reader alone would make the chip reject the exchange.
+Printed access data has limited entropy. Treat it as sensitive.
+
+The reviewed exceptions cover only the BAC key derivation, cipher and MAC
+calls in `TravelDocumentReader.swift`, `travel_document.c`, `BacSession.kt`
+and `BacSession.cs`. They do not extend to document signing, saved card
+storage, phone pairing or other new protocols. Revisit the exception when
+adding a card profile with a different access protocol.
+
+The Swift and Windows `TravelDocumentReaderTests` and the Android
+`TravelDocumentReaderTest` exercise the exchange with simulated chips.
+Keep interoperability checks and rejection of altered protected replies
+in each implementation.
+
 ## Connection rules
 
 1. `SCardEstablishContext` → `SCardConnect(SCARD_SHARE_SHARED)`.
