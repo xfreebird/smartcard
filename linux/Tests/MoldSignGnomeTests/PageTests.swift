@@ -113,7 +113,8 @@ final class PageTests: GnomeTestCase {
         XCTAssertTrue(String(cString: adw_banner_get_title(banner.opaque)).contains("18480"))
         GTKTest.emit(banner, "button-clicked")
         XCTAssertTrue(GTKTest.pump(until: { h.bridge.starts == 2 }, timeout: 5), "Without a vendor process the bridge restarts")
-        XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 0)
+        XCTAssertTrue(GTKTest.pump(until: { adw_banner_get_revealed(banner.opaque) == 0 }),
+                      "The queued restart notification must dismiss the busy-port banner")
         h.bridge.state = .identityRequired
         GTKTest.pump()
         XCTAssertEqual(adw_banner_get_revealed(banner.opaque), 1)

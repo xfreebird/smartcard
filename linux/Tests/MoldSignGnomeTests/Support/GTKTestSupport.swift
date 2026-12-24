@@ -58,16 +58,22 @@ enum GTKTest {
 
     // MARK: - Main loop
 
-    // Modal windows can keep a source ready indefinitely. Return to the predicate
-    // and the monotonic deadline after each GLib dispatch, even under constant load.
-    private static func dispatch() {
-        if g_main_context_iteration(nil, 0) == 0 { usleep(2_000) }
+    // A model callback can queue a view update for the next iteration. Drain
+    // those short chains, but recheck predicates even if a source stays ready.
+    private static func dispatch(until deadline: gint64) {
+        for _ in 0..<8 {
+            if g_main_context_iteration(nil, 0) == 0 {
+                usleep(2_000)
+                return
+            }
+            if g_get_monotonic_time() >= deadline { return }
+        }
     }
 
     /// Runs pending main-loop work (idle callbacks, timers, frames) for about `seconds`.
     static func pump(_ seconds: Double = 0.05) {
         let deadline = g_get_monotonic_time() + gint64(seconds * 1_000_000)
-        repeat { dispatch() } while g_get_monotonic_time() < deadline
+        repeat { dispatch(until: deadline) } while g_get_monotonic_time() < deadline
     }
 
     /// Iterates the main loop until `condition` holds (true) or the timeout expires (false).
@@ -76,7 +82,7 @@ enum GTKTest {
         let deadline = g_get_monotonic_time() + gint64(timeout * 1_000_000)
         while !condition() {
             guard g_get_monotonic_time() < deadline else { return false }
-            dispatch()
+            dispatch(until: deadline)
         }
         return true
     }
@@ -249,6 +255,9 @@ enum GTKTest {
         // A response handler can close its own window synchronously.
         _ = g_object_ref(dialog.raw)
         defer { g_object_unref(dialog.raw) }
+        // A visible dialog can already be reported by its host before the
+        // first frame. libadwaita 1.5 ignores close requests while opening.
+        pump(0.4)
         adw_alert_dialog_set_response_enabled(dialog.cast(), response, 1)
         emit(dialog, "response::\(response)", [string(response)])
         if gtk_widget_get_root(dialog.widget) != nil { adw_dialog_force_close(dialog) }

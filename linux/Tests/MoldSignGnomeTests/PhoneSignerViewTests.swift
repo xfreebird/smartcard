@@ -111,7 +111,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
         h.phoneCentral.connected?(link, "phone-1")
         XCTAssertTrue(h.settle(until: { h.controller.phonePairing?.kind == .code }, timeout: 5))
         let shown = try XCTUnwrap(h.controller.phonePairing)
-        XCTAssertTrue(GTKTest.contains(dialog.cast(), text: shown.spacedCode))
+        XCTAssertTrue(h.settle(until: { GTKTest.contains(dialog.cast(), text: shown.spacedCode) }, timeout: 3),
+                      "The dialog must render the new code before the phone answers")
         XCTAssertTrue(GTKTest.contains(dialog.cast(), text: localized(.phone_pair_code_title, "Telefonul Anei")))
 
         typed.value = shown.code

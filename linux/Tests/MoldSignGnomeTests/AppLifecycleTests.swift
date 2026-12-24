@@ -144,11 +144,14 @@ final class AppLifecycleTests: GnomeTestCase {
         XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.main) != nil }), "The PIN dialog")
         XCTAssertTrue(GTKTest.contains(GTKTest.visibleDialog(main)!.cast(), text: L10n.text(.ui_qscd_pin)))
         GTKTest.respond(GTKTest.visibleDialog(main), "cancel")
-        XCTAssertTrue(GTKTest.pump(until: { !self.harness.controller.isSigning }))
+        XCTAssertTrue(GTKTest.pump(until: { !self.harness.controller.isSigning && GTKTest.visibleDialog(self.main) == nil }),
+                      "Cancelling the PIN must dismiss its own prompt before signing again")
         harness.vault.stored["cert0"] = "1234"
         harness.controller.signAll()
         XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.main) != nil }), "The stored-PIN confirmation")
         GTKTest.respond(GTKTest.visibleDialog(main), "cancel")
+        XCTAssertTrue(GTKTest.pump(until: { !self.harness.controller.isSigning && GTKTest.visibleDialog(self.main) == nil }),
+                      "Demo mode cannot be requested until the stored-PIN confirmation has closed")
         // Demo mode is offered as a separate preview; the real window never shows demo-data copy.
         harness.controller.requestDemoMode?(true)
         GTKTest.pump()
