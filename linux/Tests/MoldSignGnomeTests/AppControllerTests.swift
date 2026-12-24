@@ -449,6 +449,7 @@ final class AppControllerTests: GnomeTestCase {
         h.consents[0].answer(true, true)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
         XCTAssertTrue(h.pinRequests[0].request.purpose.contains("msign.gov.md · cerere.pdf"))
+        XCTAssertTrue(h.pinRequests[0].request.fromBrowser)
         XCTAssertFalse(h.pinRequests[0].request.canRemember)
         h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
         guard case .allow(let pin, let certificate)? = decision else { return XCTFail("Expected allow") }
@@ -459,6 +460,14 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.onSignResult?(request, nil)
         XCTAssertFalse(h.controller.bridgeSigning)
         XCTAssertEqual(h.controller.activity.first?.kind, .bridge)
+        // A trusted page can go straight to the PIN while the browser still has focus.
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertTrue(h.pinRequests[1].request.fromBrowser)
+        h.pinRequests[1].answer(nil)
+        guard case .deny? = decision else { return XCTFail("Closing the PIN prompt should deny the request") }
         // Trusted for 10 minutes: no second consent, the page's PIN is used directly.
         decision = nil
         h.bridge.authorize?(BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,

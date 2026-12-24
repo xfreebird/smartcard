@@ -11,4 +11,5 @@ struct PinRequest {
     /// nil when the vault works; otherwise why "remember" is unavailable.
     let vaultProblem: String?
     var saveOnly = false
+    var fromBrowser = false
 }

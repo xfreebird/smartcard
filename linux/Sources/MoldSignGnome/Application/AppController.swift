@@ -779,6 +779,7 @@ final class AppController {
     /// Stored PIN (after a confirmation when `confirmStored` is set) or the PIN dialog.
     private func obtainPIN(certID: String, holder: String, purpose: String,
                            confirmStored: (heading: String, body: String)?, allowRemember: Bool,
+                           fromBrowser: Bool = false,
                            isCurrent: @escaping () -> Bool = { true },
                            completion: @escaping (PinEntry?) -> Void) {
         let vault = self.vault
@@ -801,7 +802,8 @@ final class AppController {
                     }
                     let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: self.lastAttemptsLeft,
                                              canRemember: allowRemember && self.vaultProblem == nil,
-                                             vaultProblem: allowRemember ? self.vaultProblem : nil)
+                                             vaultProblem: allowRemember ? self.vaultProblem : nil,
+                                             fromBrowser: fromBrowser)
                     self.presentWindow?()
                     guard let ask = self.askPIN else { return completion(nil) }
                     ask(request) { entry in completion(isCurrent() ? entry : nil) }
@@ -1455,7 +1457,8 @@ final class AppController {
                 let host = ConsentRequest(request: request, holder: holder, hasStoredPIN: false).originHost
                 let purpose = request.documentName.map { "\(host) · \($0)" } ?? localized(.ui_value_document, host)
                 self.obtainPIN(certID: certID, holder: holder, purpose: purpose,
-                               confirmStored: nil, allowRemember: false, isCurrent: isCurrent) { answer($0?.pin) }
+                               confirmStored: nil, allowRemember: false, fromBrowser: true,
+                               isCurrent: isCurrent) { answer($0?.pin) }
             }, completion: { [weak self] decision in
                 if case .allow = decision { self?.markBridgeSigning() }
                 completion(decision)

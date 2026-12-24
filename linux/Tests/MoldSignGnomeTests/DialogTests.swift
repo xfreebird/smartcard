@@ -80,6 +80,40 @@ final class DialogTests: GnomeTestCase {
 
     // MARK: - Consent
 
+    private func browserDialog() throws -> UnsafeMutablePointer<AdwDialog> {
+        GTKTest.pump()
+        if let sheet = GTKTest.visibleDialog(window) { return sheet }
+        let prompt = try XCTUnwrap(GTKTest.toplevels().first {
+            gtk_window_get_transient_for($0.cast()) == window
+        })
+        XCTAssertNotEqual(gtk_window_get_modal(prompt.cast()), 0)
+        XCTAssertEqual(gtk_window_get_application(prompt.cast()), gtk_window_get_application(window))
+        return try XCTUnwrap(GTKTest.widgets(prompt, ofType: adw_alert_dialog_get_type()).first).cast()
+    }
+
+    func testBackgroundBrowserPINHasItsOwnModalWindowAndClosingDenies() throws {
+        gtk_widget_set_visible(window.widget, 0)
+        GTKTest.pump()
+        var cancelled = 0
+        let request = PinRequest(holder: "ION", purpose: "example.org · test.pdf", attemptsLeft: nil,
+                                 canRemember: false, vaultProblem: nil, fromBrowser: true)
+        presentPINDialog(parent: window.widget, request: request) { entry in
+            XCTAssertNil(entry)
+            cancelled += 1
+        }
+        let pin = try browserDialog()
+        let prompt = try XCTUnwrap(gtk_widget_get_root(pin.widget)?.cast(GtkWindow.self))
+        XCTAssertNotEqual(prompt, window)
+        XCTAssertNotEqual(gtk_widget_get_mapped(prompt.widget), 0)
+        let entry = passwordEntry(pin)
+        let focus = try XCTUnwrap(gtk_window_get_focus(prompt))
+        // GtkPasswordEntry delegates keyboard focus to its editable child.
+        XCTAssertTrue(focus == entry || gtk_widget_is_ancestor(focus, entry) != 0)
+        gtk_window_close(prompt)
+        GTKTest.pump(until: { cancelled > 0 }, timeout: 2)
+        XCTAssertEqual(cancelled, 1)
+    }
+
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
         var answers: [(Bool, Bool)] = []
         for (operation, text) in [(BridgeRequest.Operation.signPDF, L10n.text(.linux_sign_pdf_operation)),
@@ -90,7 +124,7 @@ final class DialogTests: GnomeTestCase {
             presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "POPESCU ION", hasStoredPIN: false)) {
                 answers.append(($0, $1))
             }
-            let consent = try XCTUnwrap(dialog)
+            let consent = try browserDialog()
             let body = adw_alert_dialog_get_body(consent.cast()).map { String(cString: $0) }
             XCTAssertEqual(body, text)
             XCTAssertTrue(String(cString: adw_alert_dialog_get_heading(consent.cast())).contains("msign.gov.md"))

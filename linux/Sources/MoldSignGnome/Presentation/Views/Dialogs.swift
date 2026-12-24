@@ -27,6 +27,23 @@ private func onResponse(_ dialog: UnsafeMutablePointer<AdwDialog>, _ handler: @e
     }
 }
 
+/// An external browser request arrives without a desktop activation token. Wayland can
+/// leave the main window behind the browser, along with any sheet embedded in it.
+/// Give a background request its own modal window so the compositor can focus it.
+private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, parent: Widget, fromBrowser: Bool) {
+    guard fromBrowser, let root = gtk_widget_get_root(parent),
+          gtk_window_is_active(root.cast()) == 0 else {
+        adw_dialog_present(dialog, parent)
+        return
+    }
+    adw_dialog_present(dialog, nil)
+    guard let prompt = gtk_widget_get_root(dialog.widget)?.cast(GtkWindow.self) else { return }
+    gtk_window_set_transient_for(prompt, root.cast())
+    gtk_window_set_destroy_with_parent(prompt, 1)
+    gtk_window_set_modal(prompt, 1)
+    gtk_window_set_application(prompt, gtk_window_get_application(root.cast()))
+}
+
 // MARK: - PIN (PinField: 4–8 digits, remaining attempts, optional "remember")
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
@@ -95,7 +112,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
         completion(PinEntry(pin: pin, remember: remember))
     }
     adw_dialog_set_focus(dialog, entry)
-    adw_dialog_present(dialog, parent)
+    presentSigningPrompt(dialog, parent: parent, fromBrowser: request.fromBrowser)
 }
 
 // MARK: - Consent (ConsentSheet, SEC-02)
@@ -131,7 +148,7 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     onResponse(dialog) { response in
         completion(response == "sign", response == "sign" && adw_switch_row_get_active(trust.opaque) != 0)
     }
-    adw_dialog_present(dialog, parent)
+    presentSigningPrompt(dialog, parent: parent, fromBrowser: true)
 }
 
 // MARK: - Confirmation (stored PIN: the consent step before a local signature)
