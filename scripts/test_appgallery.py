@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -102,6 +103,56 @@ class PublishingTests(unittest.TestCase):
 
 
 class EditionTests(unittest.TestCase):
+    @staticmethod
+    def sandbox_dex(extra_method=None, result=b'Landroid/content/pm/PackageInfo;', parameters=0):
+        """Small DEX table fixture for the isolated portrait decoder's package lookup."""
+        names = [android_edition.WEB_VIEW, result, b'getCurrentWebViewPackage',
+                 android_edition.SANDBOX_SERVICE, b'loadUrl', b'<init>']
+        dex = bytearray(112)
+        dex[:8] = b'dex\n038\0'
+
+        def table(header, rows):
+            struct.pack_into('<II', dex, header, len(rows), len(dex))
+            dex.extend(b''.join(rows))
+
+        table(56, [bytes(4)] * len(names))
+        table(64, [struct.pack('<I', i) for i in (0, 1)])
+        table(72, [struct.pack('<III', 0, 1, parameters)])
+        methods = [struct.pack('<HHI', 0, 0, 2)]
+        if extra_method:
+            methods.append(struct.pack('<HHI', 0, 0, names.index(extra_method)))
+        table(88, methods)
+        for i, name in enumerate(names):
+            struct.pack_into('<I', dex, 112 + 4 * i, len(dex))
+            dex.extend(bytes([len(name)]) + name + b'\0')
+        struct.pack_into('<III', dex, 32, len(dex), 112, 0x12345678)
+        return bytes(dex)
+
+    def test_only_the_sandbox_package_lookup_is_allowed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            apk = Path(folder) / 'app.apk'
+            lookup = self.sandbox_dex()
+            write_apk(apk, lookup)
+            self.assertEqual('appgallery', android_edition.edition(apk))
+            with zipfile.ZipFile(apk, 'a') as archive:
+                archive.writestr('classes2.dex', self.sandbox_dex(b'loadUrl'))
+            self.assertEqual('standard', android_edition.edition(apk))
+
+            damaged = bytearray(lookup)
+            struct.pack_into('<I', damaged, 92, 0xffffffff)
+            for label, code in [
+                ('browser constructor', self.sandbox_dex(b'<init>')),
+                ('browser method', self.sandbox_dex(b'loadUrl')),
+                ('wrong return type', self.sandbox_dex(result=b'V')),
+                ('wrong parameters', self.sandbox_dex(parameters=120)),
+                ('no sandbox', lookup.replace(android_edition.SANDBOX_SERVICE, b'x' * len(android_edition.SANDBOX_SERVICE))),
+                ('invalid method table', damaged),
+                ('truncated', lookup[:-1]),
+            ]:
+                with self.subTest(label=label):
+                    write_apk(apk, code)
+                    self.assertEqual('standard', android_edition.edition(apk))
+
     def test_edition_follows_the_web_view_in_any_dex_of_an_apk_or_a_bundle(self):
         with tempfile.TemporaryDirectory() as folder:
             package = Path(folder) / 'app.aab'

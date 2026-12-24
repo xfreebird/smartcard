@@ -73,6 +73,79 @@ class TravelDocumentReaderTest {
         assertTrue(script.commands.isEmpty())
     }
 
+    @Test fun savedCardMustHaveAMatchingHolderBeforeOpeningTheDocument() {
+        val id = "0000000000001"
+        val card = TestEidCard(subjectSerial = id)
+        val certificate = CertificateSummary.parse(card.certificate)
+        val script = Script()
+        for (invalid in listOf(certificate.copy(der = null), certificate.copy(der = ByteArray(0)),
+            certificate.copy(der = card.certificate + bytesOf(0)), certificate.copy(der = ByteArray(4097)))) {
+            val failure = assertThrows(TravelDocumentException::class.java) {
+                TravelDocumentReader.read(script, "L898902C", "690806", "940623", invalid, id)
+            }
+            assertEquals(TravelDocumentFailure.WRONG_CARD, failure.reason)
+        }
+        val mismatch = assertThrows(TravelDocumentException::class.java) {
+            TravelDocumentReader.read(script, "L898902C", "690806", "940623", certificate, "0000000000002")
+        }
+        assertEquals(TravelDocumentFailure.WRONG_CARD, mismatch.reason)
+        assertTrue(script.commands.isEmpty())
+    }
+
+    @Test fun rejectsBadInputsOrInaccessibleApplicationsWithoutRetry() {
+        assertThrows(IllegalArgumentException::class.java) { TravelDocumentReader.checkDigit("ABC?") }
+        assertArrayEquals(TravelDocumentReader.accessSeed("L898902C<", "690806", "940623"),
+            TravelDocumentReader.accessSeed("L898902C", "690806", "940623"))
+        val invalid = Script()
+        val error = assertThrows(TravelDocumentException::class.java) {
+            TravelDocumentReader.read(invalid, "L898902C", "690806", "940631")
+        }
+        assertEquals(TravelDocumentFailure.INVALID_INPUT, error.reason)
+        assertTrue(invalid.commands.isEmpty())
+        for ((script, reason) in listOf(
+            Script("6A82") to TravelDocumentFailure.APPLICATION_UNAVAILABLE,
+            Script("90") to TravelDocumentFailure.INVALID_RESPONSE,
+            Script("9000", "6982") to TravelDocumentFailure.AUTHENTICATION_FAILED,
+            Script("9000", "019000") to TravelDocumentFailure.AUTHENTICATION_FAILED,
+        )) {
+            val failure = assertThrows(TravelDocumentException::class.java) {
+                TravelDocumentReader.read(script, "L898902C", "690806", "940623")
+            }
+            assertEquals(reason, failure.reason)
+            assertFalse(script.responses.hasNext())
+        }
+    }
+
+    @Test fun transportErrorsRemainPrivateAndInterruptedCallsPreserveCancellation() {
+        val transport = object : ApduTransport {
+            override val readerName = "Simulated"
+            override fun transmit(apdu: ByteArray): ByteArray = throw java.io.IOException("private reader description")
+            override fun close() = fail("Borrowed connection")
+        }
+        val failure = assertThrows(TravelDocumentException::class.java) {
+            TravelDocumentReader.read(transport, "L898902C", "690806", "940623")
+        }
+        assertEquals(TravelDocumentFailure.CONNECTION_LOST, failure.reason)
+        assertEquals("CONNECTION_LOST", failure.message)
+        assertNull(failure.cause)
+        try {
+            val interrupted = object : ApduTransport by transport {
+                override fun transmit(apdu: ByteArray): ByteArray = throw InterruptedException()
+            }
+            assertThrows(CancellationException::class.java) {
+                TravelDocumentReader.read(interrupted, "L898902C", "690806", "940623")
+            }
+            assertTrue(Thread.currentThread().isInterrupted)
+            val unused = Script()
+            assertThrows(CancellationException::class.java) {
+                TravelDocumentReader.read(unused, "L898902C", "690806", "940623")
+            }
+            assertTrue(unused.commands.isEmpty())
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
     @Test fun oneAttemptOnlyAndNoSigningCommands() {
         val script = Script("62006102", "01029000", challenge, "6985")
         val failure = assertThrows(TravelDocumentException::class.java) {
