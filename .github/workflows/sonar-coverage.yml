@@ -338,8 +338,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: sonar-*
-          path: sonar-reports
-      - name: Check that every measured report arrived
+          path: sonar-artifacts
+          # One folder for all files: with a folder per artifact, a single artifact is unpacked without its folder.
+          merge-multiple: true
+      - name: Sort the measured reports, each complete
         env:
           SWIFT: ${{ needs.select.outputs.swift }}
           ANDROID: ${{ needs.select.outputs.android }}
@@ -347,17 +349,19 @@ jobs:
           LINUX: ${{ needs.select.outputs.linux }}
           WINDOWS: ${{ needs.select.outputs.windows }}
         run: |
-          arrived() {
+          sorted() {
             local report=$1 file
+            mkdir -p "sonar-reports/sonar-$report"
             for file in "${@:2}"; do
-              test -s "sonar-reports/sonar-$report/$file" || { echo "::error::The $report report has no $file."; exit 1; }
+              test -s "sonar-artifacts/$file" || { echo "::error::The $report report has no $file."; exit 1; }
+              mv "sonar-artifacts/$file" "sonar-reports/sonar-$report/$file"
             done
           }
-          [[ "$SWIFT" != true ]] || arrived swift apple.xml core.xml
-          [[ "$ANDROID" != true ]] || arrived android android-core.xml android-transport.xml android-app.xml
-          [[ "$WEBSITE" != true ]] || arrived website website.lcov
-          [[ "$LINUX" != true ]] || arrived linux linux.xml
-          [[ "$WINDOWS" != true ]] || arrived windows windows.xml windows-source-root.txt
+          [[ "$SWIFT" != true ]] || sorted swift apple.xml core.xml
+          [[ "$ANDROID" != true ]] || sorted android android-core.xml android-transport.xml android-app.xml
+          [[ "$WEBSITE" != true ]] || sorted website website.lcov
+          [[ "$LINUX" != true ]] || sorted linux linux.xml
+          [[ "$WINDOWS" != true ]] || sorted windows windows.xml windows-source-root.txt
       - name: Keep the Swift and Apple reports
         if: needs.select.outputs.swift == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

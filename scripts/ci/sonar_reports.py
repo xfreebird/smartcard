@@ -12,13 +12,15 @@ import hashlib
 import os
 import subprocess
 
-from select_jobs import JOBS, WORKFLOW, select
+from select_jobs import JOBS, WORKFLOW, select, workflow_sections
 
 # Each report and the CI jobs whose files it is measured from.
 REPORTS = {'swift': ('swift', 'macos', 'ios'), 'android': ('android',), 'website': (),
            'linux': ('linux',), 'windows': ('windows',)}
-# The coverage workflow and its tools measure every report.
-EVERY_REPORT = ('.github/workflows/sonar-coverage.yml', 'scripts/ci/sonar')
+# The measuring tools count for every report. So does the coverage workflow when its text cannot be read;
+# otherwise a report is renamed only by the workflow's header and by the job that measures it (see `names`).
+COVERAGE = '.github/workflows/sonar-coverage.yml'
+EVERY_REPORT = (COVERAGE, 'scripts/ci/sonar-')
 WEBSITE = ('website/',)
 # Read by the scanner and by no report: a change is analyzed although every report stays the same.
 SCOPE = ('.sonarcloud.properties',)
@@ -50,11 +52,30 @@ def tree(revision, git=subprocess.check_output):
     return files
 
 
-def names(files):
-    """The cache name of each report, and under `analysis` one name for everything the scanner reads."""
+def workflow_text(revision, git=subprocess.check_output):
+    """The coverage workflow of a revision, or None when it cannot be read."""
+    try:
+        return git(['git', 'show', f'{revision}:{COVERAGE}'], stderr=subprocess.DEVNULL).decode('utf-8')
+    except (subprocess.CalledProcessError, OSError, UnicodeDecodeError):
+        return None
+
+
+def names(files, workflow=None):
+    """The cache name of each report, and under `analysis` one name for everything the scanner reads.
+
+    `workflow` is the coverage workflow's text. With it, a change to the jobs that select, keep or analyze
+    renames no report: nothing is measured again to change how reports are stored.
+    """
     digests = {name: hashlib.sha256(f'{FORMAT}\n'.encode()) for name in (*REPORTS, 'analysis')}
+    sections = workflow_sections(workflow) if workflow else None
     for path in sorted(files):
         line = f'{path}\0{files[path]}\n'.encode()
+        if path == COVERAGE and sections:
+            for name in REPORTS:
+                job = hashlib.sha256((sections[''] + sections.get(name, '')).encode()).hexdigest()
+                digests[name].update(f'{path}\0{job}\n'.encode())
+            digests['analysis'].update(line)
+            continue
         measured = reports_for(path)
         for name in measured:
             digests[name].update(line)
@@ -68,7 +89,7 @@ def changed_since(base, current, git=subprocess.check_output):
     if not base:
         return True
     try:
-        return names(tree(base, git))['analysis'] != current['analysis']
+        return names(tree(base, git), workflow_text(base, git))['analysis'] != current['analysis']
     except (subprocess.CalledProcessError, OSError, ValueError, IndexError):
         return True
 
@@ -79,7 +100,7 @@ def main():
     parser.add_argument('--base', default='', help="a pull request's target; without it every run is analyzed")
     parser.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
     args = parser.parse_args()
-    current = names(tree(args.revision))
+    current = names(tree(args.revision), workflow_text(args.revision))
     changed = changed_since(args.base, current)
     lines = ''.join(f'{name}_key={current[name]}\n' for name in REPORTS) + f'changed={str(changed).lower()}\n'
     if args.output:

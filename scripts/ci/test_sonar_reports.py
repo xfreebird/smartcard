@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import sonar_reports
-from sonar_reports import REPORTS, changed_since, names, reports_for, tree
+from sonar_reports import COVERAGE, REPORTS, changed_since, names, reports_for, tree, workflow_text
 
 ROOT = Path(__file__).resolve().parents[2]
 EVERY = set(REPORTS)
@@ -46,9 +46,42 @@ class ReportRoutingTests(unittest.TestCase):
 
     def test_shared_unknown_and_coverage_files_measure_every_report(self):
         for path in ('localization/catalog.json', 'spec/mcp.md', 'spec/vectors/card-crypto.json', 'new-folder/file',
-                     '.github/workflows/sonar-coverage.yml', 'scripts/ci/sonar_reports.py', 'scripts/ci/sonar-lcov.py',
+                     '.github/workflows/sonar-coverage.yml', 'scripts/ci/sonar-lcov.py',
                      'scripts/ci/sonar-swift-coverage.sh', 'scripts/ci/test-apple-screens.sh', 'scripts/gradle-ci.sh'):
             self.assertEqual(reports_for(path), EVERY, path)
+        # The script that names the reports measures nothing: a change renames only what its rules rename.
+        for path in ('scripts/ci/sonar_reports.py', 'scripts/ci/test_sonar_reports.py', 'scripts/ci/select_jobs.py'):
+            self.assertEqual(reports_for(path), set(), path)
+
+    def test_a_workflow_change_renames_only_the_reports_it_measures(self):
+        workflow = ('name: Coverage\non:\n  pull_request:\n\njobs:\n  select:\n    steps: [plan]\n  swift:\n    runs-on: mac\n'
+                    '  android:\n    runs-on: linux\n  reports:\n    steps: [keep]\n  analyze:\n    steps: [scan]\n')
+        files = FILES | {COVERAGE: 'a' * 40}
+
+        def renamed(text):
+            before, after = names(files, workflow), names(files | {COVERAGE: 'b' * 40}, text)
+            return {name for name in before if before[name] != after[name]}
+
+        # Selecting, keeping and analyzing store reports; they measure none.
+        for job in ('    steps: [plan]', '    steps: [keep]', '    steps: [scan]'):
+            self.assertEqual(renamed(workflow.replace(job, job + '\n    timeout-minutes: 5')), {'analysis'}, job)
+        self.assertEqual(renamed(workflow.replace('runs-on: linux', 'runs-on: ubuntu-24.04')), {'android', 'analysis'})
+        self.assertEqual(renamed(workflow.replace('runs-on: mac', 'runs-on: xcode-27')), {'swift', 'analysis'})
+        self.assertEqual(renamed(workflow.replace('name: Coverage', 'name: Sonar')), EVERY | {'analysis'})
+        self.assertEqual(renamed(workflow + '  website:\n    runs-on: linux\n'), {'website', 'analysis'})
+        # Without the text, any change to the file renames every report.
+        self.assertEqual(renamed(None), EVERY | {'analysis'})
+        self.assertEqual(names(files)['swift'], names(files, '')['swift'])
+
+    def test_the_workflow_is_read_from_the_named_revision(self):
+        calls = []
+        self.assertEqual(workflow_text('HEAD^1', lambda command, **_: calls.append(command) or b'name: Coverage\n'), 'name: Coverage\n')
+        self.assertEqual(calls, [['git', 'show', 'HEAD^1:.github/workflows/sonar-coverage.yml']])
+
+        def missing(*_, **__):
+            raise subprocess.CalledProcessError(128, 'git')
+        self.assertIsNone(workflow_text('HEAD', missing))
+        self.assertIsNone(workflow_text('HEAD', lambda *_, **__: b'\xff\xfe'))
 
     def test_a_report_is_renamed_only_by_its_own_files(self):
         self.assertEqual(differing('website/src/pages/index.jsx'), {'website', 'analysis'})
@@ -197,13 +230,17 @@ class WorkflowTests(unittest.TestCase):
                                                   'sonar-windows-coverage.py', 'dotnet-sonarscanner" begin')]
         self.assertEqual(order, sorted(order))
         self.assertNotIn('download-artifact', analyze)
-        # Only whole reports are kept: every file a measured report consists of is checked first.
+        # Only whole reports are kept: every file of a measured report is checked and sorted into its folder first.
+        # The artifacts are unpacked into one folder: a folder per artifact is left out when only one was measured.
         reports = self.jobs['reports']
-        self.assertLess(reports.index('arrived windows windows.xml windows-source-root.txt'), reports.index('actions/cache/save@'))
-        for line in ('arrived swift apple.xml core.xml', 'arrived android android-core.xml android-transport.xml android-app.xml',
-                     'arrived website website.lcov', 'arrived linux linux.xml'):
-            self.assertIn(line, reports)
-
+        self.assertIn('          pattern: sonar-*\n          path: sonar-artifacts\n', reports)
+        self.assertIn('          merge-multiple: true\n', reports)
+        self.assertIn('test -s "sonar-artifacts/$file" ||', reports)
+        self.assertIn('mv "sonar-artifacts/$file" "sonar-reports/sonar-$report/$file"', reports)
+        self.assertLess(reports.index('sorted windows windows.xml windows-source-root.txt'), reports.index('actions/cache/save@'))
+        for line in ('sorted swift apple.xml core.xml', 'sorted android android-core.xml android-transport.xml android-app.xml',
+                     'sorted website website.lcov', 'sorted linux linux.xml'):
+            self.assertIn(f'          [[ "${line.split()[1].upper()}" != true ]] || {line}\n', reports)
 
 if __name__ == '__main__':
     unittest.main()
