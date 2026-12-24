@@ -3,7 +3,7 @@ import MoldSignKit
 
 /// A reader shortcut refers to the selected slot, independently of the NFC viewer.
 enum MobileIdentitySource {
-    case settings, nfc, reader(CardSlot), saved(String), read(expected: String?)
+    case settings, computer, nfc, reader(CardSlot), saved(String), read(expected: String?)
 
     var expected: String? {
         if case .read(let expected) = self { return expected }
@@ -12,7 +12,7 @@ enum MobileIdentitySource {
 
     var fromRegistry: Bool {
         switch self {
-        case .read, .saved: true
+        case .read, .saved, .computer: true
         default: false
         }
     }
@@ -199,6 +199,11 @@ struct IdentitySession: View {
             preview.refresh(accounts)
             switch source {
             case .settings: return
+            case .computer:
+                useNFC = nfcAvailable && model.signingMethod == .nfc
+                if !useNFC { selectedReader = model.selectedCard?.reader }
+                adding = true
+                return
             case .read(let expected):
                 if let expected, let slot = model.cards.first(where: { $0.certificate?.sha1Hex == expected }) {
                     selectedReader = slot.reader

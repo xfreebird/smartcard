@@ -88,25 +88,45 @@ class ComputerSigningUiTest : AppUiTest() {
         awaitTag("computer.screen")
     }
 
-    @Test fun computerCardSectionShowsLostContactAndAllowsExplicitRetryWithoutPin() {
+    @Test fun computerReadOpensAddCardBeforePairingAndWaitsForAnExplicitRead() {
         val nfc = FakeNfcRadio()
         install(nfc = nfc)
         launch(capture = false).use {
             openPage()
+            clickTag("computer.readCard")
+            awaitTag("identity.manual")
+            assertTrue(showsTag("identity.camera"))
+            assertTrue(showsTag("identity.choose"))
+            clickTag("identity.manual")
+            awaitTag("identity.read")
+            assertTrue(shows(string(R.string.eidui_entry_nfc)))
+            assertFalse(showsTag("identity.save"))
+            assertFalse("enable" in nfc.calls)
+            tag("identity.input.1").performTextReplacement("AA1111111")
+            tag("identity.input.2").performTextReplacement("01031999")
+            tag("identity.input.3").performTextReplacement("01092033")
             nfc.cardOnEnable = FakeTag("lost", FakeIsoDep { throw java.io.IOException("lost") })
-            clickTag("computer.readCard")
-            awaitTag("computer.card.result")
-            assertTrue(shows(string(R.string.computer_card_lost)))
-            assertTrue(shows(string(R.string.action_retry)))
+            clickTag("identity.read")
+            awaitText(string(R.string.eidui_nfc_lost))
+            assertTrue(showsTag("identity.read"))
+            assertTrue(app.container.savedCardIdentities.read().isEmpty())
+            clickText(string(R.string.action_cancel))
+            until("return to the computer screen") { !showsTag("identity.read") && showsTag("computer.readCard") }
             assertTrue(shows(string(R.string.computer_card_none)))
+            assertEquals(0, card.pinAttempts)
+        }
+    }
 
-            val transport = card.transport()
-            nfc.representOnIgnore = FakeTag("eid", FakeIsoDep { transport.transmit(it) })
+    @Test fun computerReadWithAConnectedReaderOpensTheSameForm() {
+        install(paired = true)
+        launch(capture = false).use {
+            openPage()
             clickTag("computer.readCard")
-            until("card saved and visible in the sheet") {
-                shows(string(R.string.computer_card_ready)) && shows("Ana Semnatar")
-            }
-            assertFalse(shows(string(R.string.computer_card_lost)))
+            awaitTag("identity.manual")
+            clickTag("identity.manual")
+            awaitTag("identity.read")
+            assertTrue(shows(string(R.string.eidui_entry_reader)))
+            assertFalse(showsTag("pin.field"))
             assertEquals(0, card.pinAttempts)
         }
     }

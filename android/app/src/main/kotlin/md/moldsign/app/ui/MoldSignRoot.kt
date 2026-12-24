@@ -382,9 +382,8 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
     )
 
     nfcPhase?.let { phase ->
-        val cardRead by vm.computerCardRead.collectAsStateWithLifecycle()
         AlertDialog(onDismissRequest = vm::cancelNfc,
-            title = { Text(stringResource(if (cardRead == MainViewModel.ComputerCardRead.Reading) R.string.computer_card_read else R.string.nfc_scan_title)) },
+            title = { Text(stringResource(R.string.nfc_scan_title)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 androidx.compose.material3.CircularProgressIndicator()
                 val batch = nfcBatch

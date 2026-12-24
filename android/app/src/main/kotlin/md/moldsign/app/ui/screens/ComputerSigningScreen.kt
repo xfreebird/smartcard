@@ -56,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,7 +70,6 @@ import md.moldsign.app.phonesigner.PhoneSignerAvailability
 import md.moldsign.app.phonesigner.PhoneSignerBluetoothAccess
 import md.moldsign.app.phonesigner.PhoneSignerPhone
 import md.moldsign.app.presentation.MainViewModel
-import md.moldsign.app.presentation.MainViewModel.ComputerCardRead
 import md.moldsign.app.ui.theme.LocalStatusColors
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerPeer
@@ -83,13 +81,12 @@ import java.util.Date
  * with, the computers that may ask, and the way to connect another one.
  */
 @Composable
-fun ComputerSigningScreen(vm: MainViewModel) {
+fun ComputerSigningScreen(vm: MainViewModel, onReadCard: () -> Unit) {
     val phone = vm.phoneSigner
     val computers by phone.computers.collectAsStateWithLifecycle()
     val connected by phone.connected.collectAsStateWithLifecycle()
     val availability by phone.availability.collectAsStateWithLifecycle()
     val card by vm.computerCard.collectAsStateWithLifecycle()
-    val read by vm.computerCardRead.collectAsStateWithLifecycle()
     val busy by vm.working.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val method by vm.signingMethod.collectAsStateWithLifecycle()
@@ -116,22 +113,15 @@ fun ComputerSigningScreen(vm: MainViewModel) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(holder ?: stringResource(R.string.computer_card_none), style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium, modifier = Modifier.testTag("computer.card"))
-                val feedback = read?.takeIf { method == MainViewModel.SigningMethod.NFC && it != ComputerCardRead.Reading }
-                if (feedback != null) {
-                    Text(stringResource(feedback.label), style = MaterialTheme.typography.bodyMedium,
-                        color = if (feedback == ComputerCardRead.Ready) LocalStatusColors.current.success else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("computer.card.result").semantics {
-                            liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
-                        })
-                } else if (holder == null) {
-                    Text(stringResource(R.string.computer_card_none_hint), style = MaterialTheme.typography.bodyMedium,
+                if (holder == null) {
+                    val hint = if (method == MainViewModel.SigningMethod.NFC) R.string.computer_card_none_hint
+                        else R.string.eidui_no_reader
+                    Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (method == MainViewModel.SigningMethod.NFC && vm.nfcAvailable) {
-                    TextButton(onClick = vm::identifyNfcCard, enabled = vm.computerSigningAvailable && !busy && !status.busy,
-                        modifier = Modifier.testTag("computer.readCard")) {
-                        Text(stringResource(if (feedback != null && feedback != ComputerCardRead.Ready) R.string.action_retry else R.string.computer_card_read))
-                    }
+                Button(onClick = onReadCard, enabled = vm.computerSigningAvailable && !busy && !status.busy,
+                    modifier = Modifier.fillMaxWidth().testTag("computer.readCard")) {
+                    Text(stringResource(R.string.computer_card_read))
                 }
             }
         }

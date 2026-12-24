@@ -549,10 +549,6 @@ eSemnBun</string>
   <string name="computer_card_none">Карта не выбрана</string>
   <string name="computer_card_none_hint">Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется.</string>
   <string name="computer_card_read">Считать карту</string>
-  <string name="computer_card_ready">Карта сохранена и выбрана для подписания.</string>
-  <string name="computer_card_lost">Связь NFC прервалась. Повторите попытку и не двигайте карту, пока не появится имя.</string>
-  <string name="computer_card_timeout">Карта не обнаружена. Поднесите её ближе к антенне NFC и повторите попытку.</string>
-  <string name="computer_card_failed">Не удалось прочитать сертификат подписи. Убедитесь, что используете электронное удостоверение личности, и повторите попытку.</string>
   <string name="computer_section_computers">Компьютеры</string>
   <string name="computer_connected_badge">Подключено</string>
   <string name="computer_paired_on">Добавлен %1$s</string>

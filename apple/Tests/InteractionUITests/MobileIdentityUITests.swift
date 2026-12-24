@@ -35,6 +35,36 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-certificate-copied")
     }
 
+    func testComputerSigningOpensAddCardBeforePairing() {
+        let app = launch("intro")
+        let done = app.buttons["settings.sheet.done"]
+        done.tapWhenReady()
+        let computer = app.buttons["settings.computer"]
+        wait { !done.exists && computer.exists }
+        for _ in 0..<3 where !computer.isHittable { app.swipeUp() }
+        computer.tapWhenReady()
+        let add = app.buttons["computer.readCard"]
+        XCTAssertTrue(add.waitForPresence(timeout: 8))
+        add.tapWhenReady()
+        let manual = app.buttons["identity.entry.manual"]
+        XCTAssertTrue(manual.waitForPresence(timeout: 8))
+        XCTAssertTrue(app.buttons["identity.entry.camera"].exists)
+        XCTAssertTrue(app.buttons["identity.entry.photo"].exists)
+        XCTAssertFalse(app.buttons["identity.save"].exists)
+        let nfc = app.segmentedControls.buttons["NFC"].firstMatch
+        if !nfc.isSelected { nfc.tapWhenReady() }
+        fillManualEntry(in: app)
+        let read = app.buttons["identity.entry.read"]
+        for _ in 0..<3 where !read.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        read.tapWhenReady()
+        XCTAssertTrue(app.buttons["identity.save"].waitForPresence(timeout: 8))
+        XCTAssertFalse(app.buttons["identity.savePIN"].exists)
+        // The computer sheet's Done button remains in the accessibility hierarchy.
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                         "settings.sheet.done", "Close")).firstMatch.tapWhenReady()
+        wait { add.isHittable && !manual.exists }
+    }
+
     func testManualEntryAndReaderChoiceDoNotStartARead() {
         let app = launch("intro")
         let nfc = app.segmentedControls.buttons["NFC"].firstMatch

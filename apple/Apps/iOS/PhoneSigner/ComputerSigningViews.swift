@@ -6,14 +6,15 @@ import MoldSignKit
 struct ComputerSigningScreen: View {
     @Environment(AppModel.self) private var model
     @State private var forgetting: PhoneSignerPeer?
+    @State private var readingCard = false
     private var signer: PhoneSignerPhone { model.computerSigner }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
                 status
+                group { cardRow }
                 if !signer.computers.isEmpty {
-                    group { cardRow }
                     group {
                         ForEach(Array(signer.computers.enumerated()), id: \.element.id) { index, computer in
                             if index > 0 { Divider().padding(.leading, 56) }
@@ -29,6 +30,9 @@ struct ComputerSigningScreen: View {
         .navigationTitle(L10n.text(.computer_title))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("settings.computer.page")
+        .sheet(isPresented: $readingCard) {
+            MobileSettingsSheet(destination: .identity, identitySource: .computer)
+        }
         .confirmationDialog(forgetting.map { L10n.text(.phone_menu_forget, $0.name) } ?? "",
                             isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
                             titleVisibility: .visible) {
@@ -94,26 +98,25 @@ struct ComputerSigningScreen: View {
 
     // MARK: Card and computers
 
-    @ViewBuilder private var cardRow: some View {
-        if let certificate = model.signingCertificate {
-            row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card), title: certificate.holder)
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
+    private var cardRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let certificate = model.signingCertificate {
+                row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
+                    title: certificate.holder, padded: false)
+            } else {
                 row(icon: "person.crop.circle.badge.questionmark", caption: L10n.text(.computer_section_card),
                     title: L10n.text(.computer_card_none), padded: false)
                 Text(L10n.text(model.signingMethod == .nfc ? .computer_card_none_hint : .ui_insert_the_card))
                     .font(.footnote).foregroundStyle(.secondary)
-                if model.signingMethod == .nfc {
-                    Button { Task { await model.identifyNFCCard() } } label: {
-                        Label(L10n.text(.computer_card_read), systemImage: "wave.3.right")
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .nativeButtonStyle(.prominent).tint(Theme.brand)
-                    .disabled(!model.canChangeSigningMethod)
-                    .accessibilityIdentifier("computer.readCard")
-                }
-            }.padding(16)
-        }
+            }
+            Button { readingCard = true } label: {
+                Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .nativeButtonStyle(.prominent).tint(Theme.brand)
+            .disabled(!model.canReadCardDetails || model.demoMode)
+            .accessibilityIdentifier("computer.readCard")
+        }.padding(16)
     }
 
     private func computerRow(_ computer: PhoneSignerPeer) -> some View {

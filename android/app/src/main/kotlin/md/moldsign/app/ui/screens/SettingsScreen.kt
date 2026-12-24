@@ -88,12 +88,11 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             "help" -> R.string.nfc_how_it_works
             else -> R.string.about_title
         })
-        if (page == "computer") androidx.compose.runtime.DisposableEffect(vm) {
-            onDispose { vm.clearComputerCardRead() }
-        }
+        // Keep Add card mounted when rotation switches the underlying sheet to a dialog.
+        var addingCard by remember(page) { mutableStateOf(false) }
         FocusedTaskSheet(title, onDismiss = { onPageChange("settings") }) {
             when (page) {
-                "computer" -> ComputerSigningScreen(vm)
+                "computer" -> ComputerSigningScreen(vm) { addingCard = true }
                 "report" -> DeviceReportContent(vm, enabled)
                 "help" -> {
                     val method by vm.signingMethod.collectAsState()
@@ -102,6 +101,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 else -> AboutContent()
             }
         }
+        if (addingCard) IdentityDetailsSheet(vm, cardId = null) { addingCard = false }
     }
 }
 

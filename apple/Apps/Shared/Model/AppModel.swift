@@ -459,26 +459,6 @@ final class AppModel {
         computerSigner.setForeground(active && !demoMode)
     }
 
-    /// Reads the public certificate of a card held to the phone, so a computer can be told which card signs.
-    func identifyNFCCard() async {
-        guard canChangeSigningMethod, nfcAvailable, !demoMode, hardwareGate.begin() else { return }
-        defer { hardwareGate.end() }
-        let session = NFCSigningSession(purpose: "identify")
-        do {
-            let transport = try await session.open(message: L10n.text(.browser_nfc_read_hint))
-            let der = try await Task.detached { try ContactlessCertificateReader.read(using: transport) }.value
-            guard SecCertificateCreateWithData(nil, der as CFData) != nil else { throw CardError.cardNotResponding }
-            await session.close()
-            let card = SigningService.CertificateSummary(der: der)
-            guard !Task.isCancelled, canChangeSigningMethod, rememberCard(card) else { return }
-            selectSigningMethod(.nfc)
-            selectNFCCard(card.sha1Hex)
-        } catch {
-            await session.close(error: error)
-            if !(error is CancellationError) { lastError = Self.describe(error) }
-        }
-    }
-
     /// Approval and PIN once per batch, the card once per document. The PIN and the card never leave
     /// this phone; the computer receives the signature only.
     private func signForComputer(_ request: PhoneSignerSignRequest, computer: PhoneSignerPeer,
