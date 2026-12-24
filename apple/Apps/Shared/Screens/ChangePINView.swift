@@ -154,9 +154,12 @@ struct ChangePINView: View {
     }
 
     private var cancelButton: some View {
-        Button(L10n.text(.ui_cancel), role: .cancel) { dismiss() }
-            .disabled(running)
-            .accessibilityIdentifier("pinChange.cancel")
+        Button(L10n.text(.ui_cancel), role: .cancel) {
+            focus = nil
+            dismiss()
+        }
+        .disabled(running)
+        .accessibilityIdentifier("pinChange.cancel")
     }
 
     private var submitButton: some View {

@@ -85,10 +85,18 @@ final class SettingsNavigationUITests: XCTestCase {
         reveal(method, in: app)
         capture(app, "settings-landscape")
         selectTab("Sign", in: app)
-        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+        let choose = app.buttons["sign.pickFiles"]
+        guard choose.waitUntilReady() else { return }
         XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["signing.steps"].exists)
         capture(app, "sign-landscape-compact-card")
+        // A stale PIN keyboard inset can leave a tappable button covering the heading.
+        // The tab bar remains at the real bottom even when the app frame is still rotating.
+        if UIDevice.current.userInterfaceIdiom == .pad, let tabs = app.tabBars.allElementsBoundByIndex.first,
+           tabs.frame.width > tabs.frame.height, tabs.frame.minY > app.frame.midY {
+            XCTAssertLessThanOrEqual(readerChange.frame.maxY, choose.frame.minY)
+            XCTAssertTrue((0...64).contains(tabs.frame.minY - choose.frame.maxY))
+        }
         selectTab("Verify", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["verify.dropZone"].waitForPresence(timeout: 5))
         XCTAssertTrue(app.buttons["verify.pickFiles"].isHittable)

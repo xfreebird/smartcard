@@ -62,7 +62,6 @@ struct SignScreen: View {
                 }
                 .frame(maxWidth: 560).padding(24).frame(maxWidth: .infinity)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
             .modifier(SignWorkspaceAlignment(centered: windowSize == .regular &&
                 model.signItems.isEmpty && model.lastSigned.isEmpty))
             // A wide, short window (including Duo opened sideways) still needs
@@ -87,6 +86,10 @@ struct SignScreen: View {
                     .frame(maxWidth: 560).padding(.horizontal, 24).padding(.vertical, 12)
                     .frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
             }
+            // Home has no text input. A keyboard inset left by another screen must
+            // not lift the document button over the card when the iPad rotates.
+            .ignoresSafeArea(.keyboard, edges: model.signItems.isEmpty && model.lastSigned.isEmpty ? .bottom : [])
+            .background { Color(uiColor: .systemGroupedBackground).ignoresSafeArea() }
             #else
             ScrollView {
                 VStack(spacing: 24) {
