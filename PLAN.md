@@ -2654,3 +2654,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 ### 2026-12-24 — Website dependencies (PRs #33 and #34)
 
 - Merge Dependabot #34 into the release branch. A clean website install resolves postcss-selector-parser 6.1.6 and 7.2.1 across the dependency tree.
+
+### 2026-12-24 — Android emulator startup (PR #33)
+
+- CI job 159409544283 stopped before installation when the API 36 launcher timed out waiting for an input window. Avoid sending Home during cold boot. Allow a single native Wait action on the Quickstep system dialog and keep the three consecutive launcher checks. Unrelated dialogs and recurring failures still stop the job.
+- Replay the captured hierarchy, check a fresh API 36 emulator launch and pass all 142 CI tooling tests, including rejection of a non-system dialog, a missing Wait button and a repeated launcher failure.

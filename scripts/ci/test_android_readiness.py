@@ -18,6 +18,11 @@ BOOT_DIALOG = '''<hierarchy>
 </hierarchy>'''
 SYSTEM_DIALOG = BOOT_DIALOG.replace('System UI', 'Process system')
 APP_DIALOG = BOOT_DIALOG.replace('System UI', 'eSemnBun')
+LAUNCHER_DIALOG = '''<hierarchy>
+<node package="android" resource-id="android:id/alertTitle" text="Quickstep isn't responding" />
+<node package="android" resource-id="android:id/aerr_close" text="Close app" bounds="[0,0][100,40]" />
+<node package="android" resource-id="android:id/aerr_wait" text="Wait" bounds="[0,40][100,80]" />
+</hierarchy>'''
 
 
 class AndroidReadiness(unittest.TestCase):
@@ -27,6 +32,7 @@ class AndroidReadiness(unittest.TestCase):
         dump_errors = iter(dump_errors)
         def adb(args, **_):
             calls.append(args)
+            self.assertNotIn('KEYCODE_HOME', args)
             if args[3:6] == ['shell', 'uiautomator', 'dump']:
                 error = next(dump_errors, None)
                 if error is not None:
@@ -61,6 +67,21 @@ class AndroidReadiness(unittest.TestCase):
 
     def test_app_error_is_never_dismissed(self):
         self.assertEqual([], self.run_readiness([APP_DIALOG], 'Unexpected application error'))
+
+    def test_quickstep_waits_once_then_requires_three_healthy_checks(self):
+        taps = self.run_readiness([LAUNCHER_DIALOG] + [READY] * 3,
+                                  expected_states=['quickstep', 'ready', 'ready', 'ready'])
+        self.assertEqual([['50', '60']], [tap[-2:] for tap in taps])
+
+    def test_quickstep_recurring_failure_stops_before_install(self):
+        taps = self.run_readiness([LAUNCHER_DIALOG, READY, LAUNCHER_DIALOG], 'did not recover')
+        self.assertEqual(1, len(taps))
+
+    def test_quickstep_requires_native_title_and_wait(self):
+        fake = LAUNCHER_DIALOG.replace('package="android"', 'package="other"', 1)
+        self.assertEqual([], self.run_readiness([fake], 'Unexpected application error'))
+        missing = LAUNCHER_DIALOG.replace('android:id/aerr_wait', 'other:id/aerr_wait')
+        self.assertEqual([], self.run_readiness([missing], 'no native Wait action'))
 
     def test_missing_wait_action_fails(self):
         self.assertEqual([], self.run_readiness([BOOT_DIALOG.replace('android:id/aerr_wait', '')], 'no native Wait action'))
