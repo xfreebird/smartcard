@@ -136,13 +136,13 @@ jobs:
     # Build, unit tests on a cold simulator and, when enabled, the UI journeys that need about an hour on slow hosts.
     timeout-minutes: 90
     strategy:
-      # Finish independent families so a phone host failure does not hide tablet results.
+      # Run iPhone and iPad on separate runners and collect both results even if one fails.
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         family: [iPhone, iPad]
     # IOS_UI_TESTS=false pauses just the iPhone and iPad UI journeys. Builds and unit tests stay required.
-    # The Xcode 27 pool can service one Apple job at a time. Avoid expiring queued acquisitions.
+    # Wait for macOS before requesting both Xcode 27 runners.
     needs: [changes, apple-apps]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ios == 'true' }}
     name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false' && ', mock UI' || ' (UI journeys paused)' }}

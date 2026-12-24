@@ -313,7 +313,7 @@ class WorkflowContracts(unittest.TestCase):
         ios = ci.split('\n  ios-app:', 1)[1].split('\n  linux:', 1)[0]
         self.assertIn('\n    timeout-minutes: 90\n', ios)
         self.assertIn('family: [iPhone, iPad]', ios)
-        self.assertIn('max-parallel: 1', ios)
+        self.assertIn('\n      max-parallel: 2\n', ios)
         self.assertIn('fail-fast: false', ios)
         self.assertIn('"${{ matrix.family }}"', ios)
         self.assertIn('name: ios-ui-${{ matrix.family }}-${{ github.sha }}', ios)
