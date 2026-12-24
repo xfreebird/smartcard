@@ -28,7 +28,10 @@ class AppleUIFailFastTests(unittest.TestCase):
             (root / 'scripts/ci/select_apple_ui_targets.py').write_text(
                 'print("iPhone\\tphone-id\\niPad\\ttablet-id")\n')
             checker = root / 'scripts/ci/check-xctest-result.py'
-            checker.write_text('''import os, sys
+            # Consume the producer's output just like the real checker. Closing
+            # stdin before a slow xcrun writes causes SIGPIPE under pipefail.
+            checker.write_text('''import json, os, sys
+assert json.load(sys.stdin) == {}
 if '--report-failures' in sys.argv:
     print('failure diagnostics retained')
     sys.exit(0)
