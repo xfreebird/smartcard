@@ -29,7 +29,7 @@ internal class FirstLaunchAutomation(private val runner: Instrumentation) {
                 check(ui.text(title) == null) { "Acknowledged disclosure reappeared" }
                 check(preferences.getBoolean(key, false)) { "Disclosure acknowledgement was not retained" }
             } finally {
-                runner.runOnMainSync { activity.finish() }
+                runner.checkedOnMain { activity.finish() }
                 runner.waitForIdleSync()
             }
         }

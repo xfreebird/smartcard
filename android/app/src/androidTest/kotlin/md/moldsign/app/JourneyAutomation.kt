@@ -25,7 +25,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
         val originalDemo = app.demoModeEnabled
         val results = mutableListOf<String>()
         val firstLaunch = FirstLaunchAutomation(runner)
-        runner.runOnMainSync { check(app.changeDemoMode(true)) }
+        runner.checkedOnMain { check(app.changeDemoMode(true)) }
         try {
             results += firstLaunch.run()
             for ((scenario, verdict) in listOf(
@@ -56,7 +56,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     check(ui.text(activity.getString(R.string.action_choose_document)) != null)
                     results += "$scenario:pass"
                 } finally {
-                    runner.runOnMainSync { activity.finish() }
+                    runner.checkedOnMain { activity.finish() }
                     runner.waitForIdleSync()
                 }
             }
@@ -80,7 +80,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     check(app.container.consentBroker.pending.value == null)
                     check(!app.container.signingService.progress.value.toString().contains("Signing"))
                     results += "$scenario:pass"
-                } finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+                } finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
             }
             val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -90,7 +90,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                 ui.clickTextAndAwait(clear, "hidden completed results") { ui.text(clear) == null }
                 check(app.container.consentBroker.pending.value == null)
                 results += "hide-signing-results:pass"
-            } finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+            } finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
             verifyDemoWorkflow(app)
             results += "demo-sign-storage-integration:pass"
             results += SigningWorkflowIntegration.run()
@@ -99,7 +99,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
             results += MockWorkflowAutomation(runner, app).run()
         } finally {
             try { firstLaunch.restore() }
-            finally { runner.runOnMainSync { check(app.changeDemoMode(originalDemo)) } }
+            finally { runner.checkedOnMain { check(app.changeDemoMode(originalDemo)) } }
         }
         return results.joinToString("\n")
     }

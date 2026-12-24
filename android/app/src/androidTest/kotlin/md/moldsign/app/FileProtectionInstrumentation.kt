@@ -48,3 +48,11 @@ class FileProtectionInstrumentation : Instrumentation() {
         }
     }
 }
+
+/** Instrumentation.runOnMainSync rethrows failures on the UI looper, killing the process.
+ * Propagate them on the instrumentation thread so onStart reports FAIL with the original stack. */
+internal fun Instrumentation.checkedOnMain(block: () -> Unit) {
+    var failure: Throwable? = null
+    runOnMainSync { try { block() } catch (error: Throwable) { failure = error } }
+    failure?.let { throw it }
+}

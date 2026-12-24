@@ -54,7 +54,7 @@ internal class BridgeNameRouteIntegration(private val runner: Instrumentation) {
     /** Loads the page in a new WebView and returns what it reports: `reached` or `failed: …`. */
     private fun ask(): String {
         lateinit var web: WebView
-        runner.runOnMainSync {
+        runner.checkedOnMain {
             web = WebView(runner.targetContext).apply { settings.javaScriptEnabled = true }
             web.loadDataWithBaseURL("https://msign.gov.md/", html, "text/html", "UTF-8", null)
         }
@@ -62,13 +62,13 @@ internal class BridgeNameRouteIntegration(private val runner: Instrumentation) {
             var title = ""
             val deadline = SystemClock.elapsedRealtime() + 30_000
             while (SystemClock.elapsedRealtime() < deadline) {
-                runner.runOnMainSync { title = web.title.orEmpty() }
+                runner.checkedOnMain { title = web.title.orEmpty() }
                 if (title == "reached" || title.startsWith("failed")) return title
                 SystemClock.sleep(200)
             }
             return "failed: no answer in 30 s ($title)"
         } finally {
-            runner.runOnMainSync { web.destroy() }
+            runner.checkedOnMain { web.destroy() }
         }
     }
 }

@@ -28,7 +28,7 @@ internal class NativeJourneyDriver(private val runner: Instrumentation) {
         it.isVisibleToUser && (it.text?.toString()?.lines()?.contains(value) == true || it.contentDescription?.toString()?.lines()?.contains(value) == true)
     }
     fun textCount(value: String) = currentNodes().count {
-        it.isVisibleToUser && it.text?.toString() == value
+        it.isVisibleToUser && it.text?.toString()?.lines()?.contains(value) == true
     }
     fun id(value: String) = currentNodes().firstOrNull {
         it.isVisibleToUser && it.viewIdResourceName == value

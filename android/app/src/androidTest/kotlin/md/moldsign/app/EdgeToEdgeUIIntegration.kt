@@ -37,7 +37,7 @@ internal class EdgeToEdgeUIIntegration(private val runner: Instrumentation) {
                 check(preferences.edit().putString("app_theme", theme).commit())
                 // Apply before attachBaseContext, as a normal recreation does after the app's
                 // theme control. Changing only the preference mid-process races AppCompat recreation.
-                runner.runOnMainSync {
+                runner.checkedOnMain {
                     AppCompatDelegate.setDefaultNightMode(if (theme == "dark") AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
                 }
                 val activity = launch("verify-valid", "verify", caseName)
@@ -52,7 +52,7 @@ internal class EdgeToEdgeUIIntegration(private val runner: Instrumentation) {
                     runner.waitForIdleSync()
                     var safe = Rect()
                     var window = Rect()
-                    onMain {
+                    runner.checkedOnMain {
                         val content = activity.findViewById<android.view.View>(android.R.id.content)
                         val rootInsets = checkNotNull(ViewCompat.getRootWindowInsets(content))
                         if (caseName.startsWith("phone-")) check(rootInsets.displayCutout != null) { "Requested display cutout is missing" }
@@ -102,7 +102,7 @@ internal class EdgeToEdgeUIIntegration(private val runner: Instrumentation) {
             val edit = preferences.edit()
             if (previousTheme == null) edit.remove("app_theme") else edit.putString("app_theme", previousTheme)
             check(edit.commit())
-            runner.runOnMainSync { AppCompatDelegate.setDefaultNightMode(previousNightMode) }
+            runner.checkedOnMain { AppCompatDelegate.setDefaultNightMode(previousNightMode) }
             disclosure.restore()
             shell(if (keyboardPolicy in setOf("0", "1")) "settings put secure show_ime_with_hard_keyboard $keyboardPolicy"
                 else "settings delete secure show_ime_with_hard_keyboard")
@@ -131,18 +131,12 @@ internal class EdgeToEdgeUIIntegration(private val runner: Instrumentation) {
         } finally { runner.removeMonitor(monitor) }
     }
 
-    private fun onMain(block: () -> Unit) {
-        var failure: Throwable? = null
-        runner.runOnMainSync { try { block() } catch (error: Throwable) { failure = error } }
-        failure?.let { throw it }
-    }
-
     private fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
         runner.uiAutomation.executeShellCommand(command),
     ).bufferedReader().use { it.readText().trim() }
 
     private fun finish(activity: MainActivity) {
-        runner.runOnMainSync { activity.finish() }
+        runner.checkedOnMain { activity.finish() }
         runner.waitForIdleSync()
         // onCleared cancels consent. Do not launch the next fixture until that cleanup finishes.
         ui.await("destroyed activity") { activity.isDestroyed }

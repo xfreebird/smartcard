@@ -129,7 +129,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
     }
 
     private fun install(signer: SigningService) {
-        runner.runOnMainSync { app.installTestContainer(AppContainer(app, userDemoMode = true, demoSigningFactory = { signer })) }
+        runner.checkedOnMain { app.installTestContainer(AppContainer(app, userDemoMode = true, demoSigningFactory = { signer })) }
     }
     private fun withActivity(page: String = "sign", scenario: String = "documents", action: (Activity) -> Unit) {
         val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
@@ -137,7 +137,7 @@ internal class MockWorkflowAutomation(private val runner: Instrumentation, priva
             .putExtra("demo", scenario).putExtra("demo_page", page).putExtra("store_capture", true)
             .putExtra("capture_expand", "none"))
         try { action(activity) }
-        finally { runner.runOnMainSync { activity.finish() }; runner.waitForIdleSync() }
+        finally { runner.checkedOnMain { activity.finish() }; runner.waitForIdleSync() }
     }
     private class ScriptedSigner(private val scenario: String, private val base: SigningService = DemoSigningService()) : SigningService by base {
         val calls = AtomicInteger()

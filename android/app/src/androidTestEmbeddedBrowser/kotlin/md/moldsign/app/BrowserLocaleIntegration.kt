@@ -21,7 +21,7 @@ internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
 
     fun run(): String {
         for (language in listOf("en", "ro", "ru")) {
-            runner.runOnMainSync {
+            runner.checkedOnMain {
                 check(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                     "The native document-start test requires an updated WebView provider"
                 }
@@ -43,10 +43,10 @@ internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
                 check(state.getJSONObject("language").getInt("other") == 42)
                 load("https://example.com/")
                 check(evaluate("localStorage.getItem('vuex') === null") == "true")
-            } finally { runner.runOnMainSync { web.destroy() } }
+            } finally { runner.checkedOnMain { web.destroy() } }
         }
         // Exercise the legacy-provider path without document-start injection.
-        runner.runOnMainSync {
+        runner.checkedOnMain {
             web = WebView(runner.targetContext).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
@@ -61,13 +61,13 @@ internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
                 .getJSONObject("state")
             check(state.getJSONObject("language").getString("culture") == "en")
             check(evaluate(BrowserLocaleScript.source("en")) == "false") // No reload loop.
-        } finally { runner.runOnMainSync { web.destroy() } }
+        } finally { runner.checkedOnMain { web.destroy() } }
         return "PASS: WebView EN/RO/RU before first page script; persisted state; origin isolation; legacy fallback idempotence"
     }
 
     private fun load(url: String = "https://msign.gov.md/") {
         val done = CountDownLatch(1)
-        runner.runOnMainSync {
+        runner.checkedOnMain {
             web.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) { done.countDown() }
             }
@@ -79,7 +79,7 @@ internal class BrowserLocaleIntegration(private val runner: Instrumentation) {
     private fun evaluate(source: String): String {
         val done = CountDownLatch(1)
         var result = ""
-        runner.runOnMainSync {
+        runner.checkedOnMain {
             web.evaluateJavascript(source) { result = it; done.countDown() }
         }
         check(done.await(15, TimeUnit.SECONDS)) { "Timed out evaluating locale fixture" }
