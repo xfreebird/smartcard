@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -170,6 +171,23 @@ class SavedCardsUiTest : AppUiTest() {
             tag("identity.input.2").assertTextContains("")
             tag("identity.input.3").assertTextContains("")
             assertNull(app.container.nfc.detailPhase.value)
+        }
+    }
+
+    @Test @Config(qualifiers = "ro-rRO-w360dp-h720dp")
+    fun removeCardStaysInPlaceWhenCertificateExpandsAndStillAsksForConfirmation() {
+        cards(first).use { scenario ->
+            clickTag("saved_card_${first.sha1Hex}")
+            awaitTag("saved_card_remove")
+            fun footer() = tag("saved_card_remove").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val initial = footer()
+            dialogAction(R.string.eidui_certificate_heading)
+            awaitText(first.sha1Hex)
+            assertEquals(initial, footer())
+            clickTag("saved_card_remove")
+            awaitTag("saved_card_confirm_remove")
+            clickText(string(R.string.action_cancel))
+            assertEquals(listOf(first.sha1Hex), model(scenario).knownCards.value.map { it.sha1Hex })
         }
     }
 
