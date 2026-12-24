@@ -36,7 +36,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 <GuideScreenshot src="/img/guide/iphone/ru/cards-current.png" alt="Выберите подключённую карту для подписания" caption="Выберите подключённую карту для подписания" steps={[{"text": "Проверьте выбранную карту перед подписанием.", "x": 18, "y": 23}]} />
 
-<GuideScreenshot src="/img/guide/iphone/ru/batch-current.png" alt="Проверьте выбранный документ перед нажатием «Продолжить»." steps={[{"text": "Проверьте выбранный документ перед нажатием «Продолжить».", "x": 37, "y": 34}]} />
+<GuideScreenshot src="/img/guide/iphone/ru/batch-current.png" alt="Проверьте выбранный документ перед нажатием «Продолжить»." steps={[{"text": "Проверьте выбранный документ перед нажатием «Продолжить».", "x": 37, "y": 39}]} />
 
 ## Используйте более узкое или широкое окно iPhone
 

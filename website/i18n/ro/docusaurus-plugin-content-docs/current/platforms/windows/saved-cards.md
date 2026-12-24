@@ -32,6 +32,12 @@ Pune același card înapoi în cititor. Pornește citirea, verifică fotografia 
 
 <GuideScreenshot src="/img/guide/windows/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Compară data expirării documentului cu data de pe card.", "x": 79, "y": 43}]} />
 
+### Salvează PIN-ul de semnare
+
+Alege **Salvează PIN-ul** pentru card și introdu de două ori PIN-ul de semnare actual. Windows Hello protejează PIN-ul salvat pe acest computer. Salvarea nu modifică PIN-ul de pe card. Cardul îl verifică la semnare.
+
+După actualizare, caută mai întâi cardul în listă. Dacă vezi doar un PIN salvat sau o copie mai veche, introdu același card în cititor pentru ca aplicația să-i poată identifica certificatul de semnare. Verifică titularul înainte de a face modificări.
+
 ### Vezi sau elimină un card
 
 Poți debloca o copie fără card. Copiază valorile pe rând sau exportă fotografia într-un fișier. Sub listă alege durata deblocării ori blochează datele imediat după consultare. PIN-ul de semnare este protejat separat. Pentru a-l salva pe computer, introdu cardul corespunzător, alege opțiunea PIN și introdu PIN-ul existent.

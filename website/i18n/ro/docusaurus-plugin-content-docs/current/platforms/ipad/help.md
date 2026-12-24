@@ -20,4 +20,4 @@ Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
 
 Fără cititor: verifică firul, adaptorul și alimentarea. Cititor gol: reintrodu cardul și așteaptă. Eroare repetată a cardului: oprește operația înainte de reconectare. PIN blocat: contactează furnizorul oficial. Pentru [asistență](/support), include versiunile aplicației/iOS, modelele cititorului și adaptorului și pașii cu un exemplu fictiv. Nu trimite PIN-ul, date private de identitate sau documente confidențiale.
 
-<GuideScreenshot src="/img/guide/ipad/ro/help.png" alt="Cum funcționează" caption="Cum funcționează" steps={[{"text": "Deschide ajutorul din ecranul de semnare pentru probleme cu cardul.", "x": 19, "y": 64}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/help.png" alt="Cum funcționează" caption="Cum funcționează" steps={[{"text": "Deschide ajutorul din ecranul de semnare pentru probleme cu cardul.", "x": 31, "y": 70}]} />

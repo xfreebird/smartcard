@@ -20,7 +20,7 @@ Signing and reading your photo are separate actions. You can sign without scanni
 
 Open **Settings → Signing → Saved cards**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **+**. To complete an existing entry, choose it and open **Photo and details**.
 
-<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 18, "y": 31}]} />
+<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 32, "y": 38}]} />
 
 ### Read and save
 
@@ -30,7 +30,7 @@ Scan all three lines at the bottom of the back of the card. You can also select 
 
 Check the preview. Tap **Save card** to keep a protected copy on this device. **Close** leaves without saving. After saving, unlock the copy to view it without the physical card, copy a field or export the portrait to Files or Photos. An exported picture remains outside the app.
 
-<GuideScreenshot src="/img/guide/ipad/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document expiry against the date printed on the card.", "x": 79, "y": 43}]} />
+<GuideScreenshot src="/img/guide/ipad/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document number, then scroll down to compare the expiry with your card.", "x": 61, "y": 66}]} />
 
 ### Choose a card and manage the PIN
 

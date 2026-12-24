@@ -34,6 +34,12 @@ Return the same card to the reader. Start the read, check the portrait and choos
 
 <GuideScreenshot src="/img/guide/linux/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document expiry against the date printed on the card.", "x": 79, "y": 74}]} />
 
+### Save your signing PIN
+
+With the matching card in the reader, choose **Set PIN**. Enter the existing signing PIN and unlock your system keyring if prompted. Saving it leaves the PIN on the card unchanged. The card checks the PIN when you sign.
+
+After updating, look for your existing card first. If you see only a saved PIN or an earlier copy, insert the same card in your reader so the app can match its signing certificate. Check the holder before making changes.
+
 ### Preview or remove a card
 
 You can unlock the saved copy without the card. Copy individual values or export the photo to a file. Set the unlock duration below the card list, or lock the details immediately when finished. The signing PIN is protected separately. To save it on this computer, insert the matching card, choose the PIN action and enter the existing signing PIN.

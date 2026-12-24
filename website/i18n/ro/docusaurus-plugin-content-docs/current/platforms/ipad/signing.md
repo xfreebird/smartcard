@@ -22,7 +22,7 @@ Cu un cititor USB, lasă cititorul conectat și cardul introdus până se finali
 
 Deschide Semnează și alege fișiere din Fișiere sau dintr-un furnizor cloud. Descarcă întâi documentele disponibile doar în cloud dacă accesul eșuează. Poți trimite fișiere și din meniul de partajare al altei aplicații către extensia eSemnBun. Extinde lista, verifică numele, elimină fișierele nedorite din opțiunile lor și alege formatul cerut. PDF-urile folosesc PAdES-T; celelalte fișiere folosesc XAdES. XML-ul detașat trebuie păstrat împreună cu originalul nemodificat. XAdES-BES nu are marcă temporală, T o adaugă, iar C include referințe la certificate și stare. XML-ul încorporat include conținutul original. Formatele cu marcă temporală necesită serviciile publice de încredere.
 
-<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Confirmă titularul selectat înainte de semnare." steps={[{"text": "Confirmă titularul selectat înainte de semnare.", "x": 20, "y": 16}, {"text": "Deschide meniul pentru a adăuga documente.", "x": 85, "y": 30}, {"text": "Extinde lista și deschide opțiunile unui document pentru a alege formatul sau a adăuga o ștampilă.", "x": 93, "y": 16}, {"text": "Verifică lista, apoi apasă Continuă.", "x": 85, "y": 95}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Confirmă titularul selectat înainte de semnare." steps={[{"text": "Confirmă titularul selectat înainte de semnare.", "x": 33, "y": 45}, {"text": "Deschide meniul pentru a adăuga documente.", "x": 73, "y": 18}, {"text": "Deschide opțiunile unui document pentru a alege formatul sau a adăuga o ștampilă.", "x": 73, "y": 26}, {"text": "Verifică lista, apoi apasă Continuă.", "x": 55, "y": 91}]} />
 
 ## Plasează o ștampilă vizibilă într-un PDF
 
@@ -32,7 +32,7 @@ Textul ștampilei urmează limba aleasă în aplicație (română, engleză sau 
 
 În **Setări → Ștampilă**, alege motivul semnării PDF-urilor în aplicație și dacă vrei să apară rândul „Semnat cu eSemnBun”. Poți folosi stema Republicii Moldova, alege **Fără imagine** sau selecta un fișier SVG, PNG ori JPEG din Fișiere. Poți alege o imagine și din Poze.
 
-<GuideScreenshot src="/img/guide/ipad/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Mută ștampila prin glisare. Trage de colț pentru a-i schimba dimensiunea.", "x": 42, "y": 55}, {"text": "Alege o pagină, toate paginile sau Alese pentru a indica un interval.", "x": 25, "y": 70}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 79, "y": 26}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/stamp.png" alt="Trage ștampila pentru mutare și colțurile pentru redimensionare." steps={[{"text": "Mută ștampila prin glisare. Trage de colț pentru a-i schimba dimensiunea.", "x": 44, "y": 51}, {"text": "Alege o pagină, toate paginile sau Alese pentru a indica un interval.", "x": 45, "y": 64}, {"text": "Opțional, aplică poziția tuturor PDF-urilor din listă, apoi apasă Aplică.", "x": 73, "y": 28}]} />
 
 ### Pagini de dimensiuni diferite
 
@@ -44,8 +44,8 @@ Ca să muți ștampila pe o singură pagină din cele selectate, dezactivează *
 
 Pentru o cerere de pe un site, verifică originea și întreaga listă de documente înainte de acceptare. Anulează cererile neașteptate. Pentru un lot local, verifică lista și fereastra PIN. Fiecare lot nou necesită aprobare; sesiunea acoperă doar documentele afișate și cardul ales.
 
-<GuideScreenshot src="/img/guide/ipad/ro/consent.png" alt="Verifică site-ul solicitant și operația dorită." steps={[{"text": "Verifică site-ul solicitant și operația dorită.", "x": 20, "y": 50}, {"text": "Verifică toate documentele; acceptă numai o cerere inițiată de tine.", "x": 79, "y": 74}]} />
-<GuideScreenshot src="/img/guide/ipad/ro/pin.png" alt="Verifică titularul și numele fișierelor selectate." steps={[{"text": "Verifică titularul și numele fișierelor selectate.", "x": 50, "y": 21}, {"text": "Introdu PIN-ul QSCD corect în câmpul protejat.", "x": 30, "y": 28}, {"text": "Activează memorarea PIN-ului doar pe un dispozitiv personal de încredere; accesul ulterior cere autentificarea oferită de dispozitiv.", "x": 73, "y": 32.5}, {"text": "Apasă Semnează pentru autorizare sau Anulează pentru oprire.", "x": 94, "y": 70}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/consent.png" alt="Verifică site-ul solicitant și operația dorită." steps={[{"text": "Verifică site-ul solicitant și operația dorită.", "x": 31, "y": 50}, {"text": "Verifică toate documentele; acceptă numai o cerere inițiată de tine.", "x": 72, "y": 70}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/pin.png" alt="Verifică titularul și numele fișierelor selectate." steps={[{"text": "Verifică titularul și numele fișierelor selectate.", "x": 47, "y": 22}, {"text": "Introdu PIN-ul QSCD corect în câmpul protejat.", "x": 35, "y": 28.5}, {"text": "Activează memorarea PIN-ului doar pe un dispozitiv personal de încredere; accesul ulterior cere autentificarea oferită de dispozitiv.", "x": 68, "y": 32}, {"text": "Apasă Semnează pentru autorizare sau Anulează pentru oprire.", "x": 69, "y": 56}]} />
 
 ## Așteaptă finalizarea și salvează rezultatul semnat
 
@@ -53,14 +53,14 @@ Păstrează cititorul și cardul conectate pe durata semnării și a obținerii 
 
 În **Semnează**, găsești fișierele finalizate la **Documente semnate**. Apasă **Partajează** lângă un fișier pentru a-l salva în Fișiere sau a-l trimite către altă aplicație. Îl poți partaja și mai târziu din **Documente**. Pentru o semnătură XML detașată, trimite și fișierul original.
 
-<GuideScreenshot src="/img/guide/ipad/ro/progress.png" alt="Așteaptă finalizarea etapei curente fără a scoate cardul." steps={[{"text": "Așteaptă finalizarea etapei curente fără a scoate cardul.", "x": 9, "y": 26.5}]} />
-<GuideScreenshot src="/img/guide/ipad/ro/success.png" alt="Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie." steps={[{"text": "Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie.", "x": 31, "y": 20}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/progress.png" alt="Așteaptă finalizarea etapei curente fără a scoate cardul." steps={[{"text": "Așteaptă finalizarea etapei curente fără a scoate cardul.", "x": 28, "y": 9}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/success.png" alt="Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie." steps={[{"text": "Selectează fișierul finalizat pentru a-l deschide. Folosește Partajează de lângă nume pentru a trimite o copie.", "x": 36, "y": 13}]} />
 
 ## Rezolvă o eroare la un document
 
 Citește eroarea documentului afectat. Păstrează rezultatele deja finalizate și corectează fișierul ori conexiunea înainte de a porni intenționat un lot nou. PIN-ul nu este reîncercat automat. Dacă PIN-ul este greșit, oprește-te și confirmă PIN-ul și cardul selectat; trei încercări greșite pot bloca actul. Aplicația nu îl poate debloca. Reconectarea nu repară un PDF invalid.
 
-<GuideScreenshot src="/img/guide/ipad/ro/file-error.png" alt="Citește eroarea documentului înainte de o nouă încercare." steps={[{"text": "Citește eroarea documentului înainte de o nouă încercare.", "x": 47, "y": 19}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/file-error.png" alt="Citește eroarea documentului înainte de o nouă încercare." steps={[{"text": "Citește eroarea documentului înainte de o nouă încercare.", "x": 39, "y": 29}]} />
 
 ## Semnează pe un computer
 

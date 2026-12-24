@@ -18,7 +18,7 @@ Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnos
 
 Alege un card în [**Setări → Semnare → Carduri salvate**](../ipad/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
 
-<GuideScreenshot src="/img/guide/ipad/ro/settings.png" alt="Setări de semnare" caption="Setări de semnare" steps={[{"text": "Găsești cardurile salvate în secțiunea Semnare.", "x": 17, "y": 33}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/settings.png" alt="Setări de semnare" caption="Setări de semnare" steps={[{"text": "Găsești cardurile salvate în secțiunea Semnare.", "x": 14, "y": 19}]} />
 
 Schimbă limba și aspectul în Setări. În **Setări**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Dezactivează-l înainte de a semna cu propriul card.
 

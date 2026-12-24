@@ -20,7 +20,7 @@ Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a da
 
 Deschide **Setări → Semnare → Carduri salvate**. După o semnare reușită, aplicația înregistrează cardul chiar dacă nu salvezi PIN-ul. Ca să adaugi un card fără să semnezi, apasă **+**. Pentru un card deja înregistrat, alege cardul și deschide **Fotografie și date**.
 
-<GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege un card ca să vezi ce ai salvat pe dispozitiv.", "x": 18, "y": 31}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/saved-cards.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege un card ca să vezi ce ai salvat pe dispozitiv.", "x": 32, "y": 38}]} />
 
 ### Citește și salvează
 
@@ -30,7 +30,7 @@ Scanează toate cele trei rânduri din partea de jos a versoului. Poți alege ș
 
 Verifică previzualizarea. Apasă **Salvează cardul** pentru a păstra o copie protejată pe dispozitiv. **Închide** iese fără a salva. După salvare, deblochează copia ca să o vezi fără cardul fizic, să copiezi o valoare sau să exporți fotografia în Fișiere ori Poze. Fotografia exportată rămâne în afara aplicației.
 
-<GuideScreenshot src="/img/guide/ipad/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Compară data expirării documentului cu data de pe card.", "x": 79, "y": 43}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Verifică numărul documentului, apoi derulează în jos și compară data expirării cu cea de pe card.", "x": 61, "y": 66}]} />
 
 ### Alege cardul și gestionează PIN-ul
 

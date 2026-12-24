@@ -18,7 +18,7 @@ Choose how to sign, customize your stamp and find diagnostics.
 
 Select a card in [**Settings → Signing → Saved cards**](../ipad/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
-<GuideScreenshot src="/img/guide/ipad/en/settings.png" alt="Signing settings" caption="Signing settings" steps={[{"text": "Find saved cards under Signing.", "x": 17, "y": 33}]} />
+<GuideScreenshot src="/img/guide/ipad/en/settings.png" alt="Signing settings" caption="Signing settings" steps={[{"text": "Find saved cards under Signing.", "x": 14, "y": 19}]} />
 
 Change language and appearance in Settings. In **Settings**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Turn it off before signing with your own card.
 

@@ -1,5 +1,15 @@
 {
   "date": "2026-11-18",
+  "scope": "Historical record of the November captures. The hashes below identify those builds and images. The platform manifests track later replacements at the same guide paths.",
+  "platformEvidence": {
+    "android-phone": "android-evidence.json",
+    "android-tablet": "android-evidence.json",
+    "iphone": "apple-mobile-evidence.json",
+    "ipad": "apple-mobile-evidence.json",
+    "linux": "linux-evidence.json",
+    "macos": "macos-evidence.json",
+    "windows": "windows-evidence.json"
+  },
   "capture": "Native localized file-protection forms with AES-128/192/256 password selection and RSA recipient certificates. Capture records identify each platform and asset date.",
   "limitations": [
     "Fictional identities and presentation fixtures establish interface appearance. They do not establish physical-card decryption.",

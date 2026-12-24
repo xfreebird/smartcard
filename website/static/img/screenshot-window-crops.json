@@ -1,1110 +1,606 @@
 {
-  "date": "2026-11-19",
-  "method": "Crop native Windows captures inside the visible window bounds to exclude desktop, shadows and rounded-corner background. Guide annotation coordinates are transformed into the cropped canvas.",
+  "date": "2026-12-24",
+  "method": "Use the visible Windows DWM frame bounds for the native capture. Dimensions describe the image returned by CopyFromScreen.",
   "images": [
     {
       "path": "website/static/img/guide/windows/en/about.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        891
+        1354,
+        923
       ],
-      "originalSha256": "16699dde3179bb7e4523934b8a110c2c17995bb75a1ff4364bdd1520ff7583ad",
-      "sha256": "6e5c942324319b38d3d1cc3686af7eebef4628a7af3030d78facb86909f652a0"
+      "sha256": "3da48a2c5a40f4796b9b370a7e3442851b75d3cc73463617884e58d74a402512"
     },
     {
       "path": "website/static/img/guide/windows/en/card.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        891
+        1354,
+        923
       ],
-      "originalSha256": "1c5cea64283840775861fcdbe5870dd14d0fc56df4877330ad47f9f6acfc4ed1",
-      "sha256": "7a7be7e10121eabd010bd01a287b3e702ff620ee80ee8ca2ab0e57c9d6de2f12"
+      "sha256": "cf1f49582b8353208ff00009a155de2892f7496a2dc7f5559f1de5d7a20a6ce2"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/cards-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "cf1f49582b8353208ff00009a155de2892f7496a2dc7f5559f1de5d7a20a6ce2"
     },
     {
       "path": "website/static/img/guide/windows/en/details.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1086,
-        893
+        1354,
+        923
       ],
-      "originalSha256": "028f09c8a49a434a495dcfa29b8fd645d196d0c6e3a767ab4e0c81b2d6c2405f",
-      "sha256": "3469f7e1c785b373545fc4f2d36ff21e02c7521f2855c280a4fba0a1b36bd5a3",
-      "refreshed": "2026-11-19"
+      "sha256": "6fb05b4004a6e5799477d17ff51f793677c95cd47492b4552c45d9b381900dd8"
     },
     {
       "path": "website/static/img/guide/windows/en/documents.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1086,
-        893
+        1354,
+        923
       ],
-      "originalSha256": "c3ac5e02e84f5c99c5a7a90679c01e80e33429827b5f6566ef44b83cfa39ddb5",
-      "sha256": "4d4c40b016611b35d4afce98df0e657ae76ee4263a7d1b6ce2717431506035a5",
-      "refreshed": "2026-11-19"
+      "sha256": "9e57f70bffa15567feba13caf5301701cbf6c7b633107299227c1a3c7afa1c61"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/identity.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "026f81778aef1f92ee0c74dd35823863380b312607042d33f25b9053501f6dc3"
     },
     {
       "path": "website/static/img/guide/windows/en/lower.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        891
+        1354,
+        923
       ],
-      "originalSha256": "eadc807bbccd10fc8fde12fd0aed8d9de60698580679706fa22b9ecd7a2751b3",
-      "sha256": "1438148854d2aea20506ec23fc6e530e961d9aa138ca1c6020e0deec3f743070"
+      "sha256": "39f7dcad4932bf3a8bed38d370471c69fe31c9bc2f740025ba2a990b261044b0"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/mcp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "6d10ed5b78677eeeb05f3b703ba10934a0b5e5ed53810be323ce1b50fa6702f8"
     },
     {
       "path": "website/static/img/guide/windows/en/none.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        891
+        1354,
+        923
       ],
-      "originalSha256": "c7a5f3b488d76a74f19517dd9138493d33bf623f956efb985533cef9d2ebf511",
-      "sha256": "805d5d31b92bb509428d74a297230b027ffaf9d6c0e7990d2f360d964175918b"
+      "sha256": "2d08ed0df9b1d06d7ff95db45de815e6e6068dea7f78ca2210bffd6d705f7639"
     },
     {
       "path": "website/static/img/guide/windows/en/pin.png",
-      "sourceDimensions": [
-        496,
-        410
-      ],
-      "cropPixels": [
-        8,
-        1,
-        488,
-        402
-      ],
       "dimensions": [
-        480,
-        401
+        482,
+        403
       ],
-      "originalSha256": "b2f57e8544ccc763d35d74b778ab4b0518c8e2f00759df51b33fbdcd148d48af",
-      "sha256": "7570618a012633e8ce7e250c50fa8af239909d18ee643cced8d6dfd4676d0029"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/protect-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "9f08f069117bf4ff0b2ad68d96b53e191f2d3fe5ca7801c622e2b986d7394640",
-      "sha256": "c2f98cc7fb861432c04d1bd21a9154f9b9bc065b4d97894f4f98d448dffaf065",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/protect-password-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "842ad2ee770afa16d49e3838c45cdc2bd60c45554fc6f541c9d650ce1c2fc6c0",
-      "sha256": "e26d55bfdd4adff45b28976b43aea9283b4ce79592c95dec2ca4084a37dfeaac",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/protect-remove-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "19ff98080d7141169884ebd693186f5df51bfd0b0df57c72843719f662021a00",
-      "sha256": "d823d94140a5b350319e5b1b9c739da81fb755b423cf928666009df735faa3e6",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/queue.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "db9858c332c8ecfff164165c158346ff3d77b77f19ce91922ecd4ef0815fb70f",
-      "sha256": "0bdecab880559c84705e11ffea8d8ecf4ab7c23545664c4026068a141a1ab8fd"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/results.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "101bdd4f89c334bccb80263919c24cf661a55e8bca0606a349d8b1f866993dd1",
-      "sha256": "256e2a295337211e704b03e792cfd843e3f80d1ce9526ea9042c2e106b30aeec",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/settings.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "2a9f382ca22da8aa77927d61e482e07c1c363608b212a228acae32af8b246a22",
-      "sha256": "5f5e6b2f2575d050f3b006d1b22398cfb46e0147a08bb27cde0dd202f2fb3daf"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/stamp.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "4dc82998528f14b854e717baf768756f90014d4203e7b15d6fd839d89f124242",
-      "sha256": "8bf3e4a0541d1494682658046b65ec07f5763ffb6eea16edeb718165e8dcbadd"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/success.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "82504f5da924165dbb3515a47ac573420ba3bb8fe03ced2cdf7d44584e0eeb38",
-      "sha256": "acb825b001253fed07ba3d8a6f549750f7f7bfd090c6c0863ce0b8cf0cc49f11",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/summary.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "23ee51c278c9fccc45ec49c5ecb34b2448aa0ff6f5bb565a326ba79f279c8edb",
-      "sha256": "72ca0c16f98128620e90f90402ee5c612974c123a936fcdc8781be8e4826fdeb"
-    },
-    {
-      "path": "website/static/img/guide/windows/en/verify.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "24b98c0ca81172ce50c974a2a26f2a36b8e13effb262a41eb75c81e052ca7d09",
-      "sha256": "eb883580575b780263a402a792131f921ff2f263d1b6f5fb1fd0e96c0e9c5423"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/about.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "017124d53bd19e1ae91c03dd9cf2124c42c620a72cc7a596f302d7a44e69335b",
-      "sha256": "7fe5c6fa15be48353973300c40cab9937d03fd3d058dc8f19a48665b4690d6f4"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/card.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "914b5534e438954aa3a3a0ca932ba91b87de5417bbc916c39f89331f60b01f85",
-      "sha256": "a70f1bf8b80c2881e66033bb4191885ed44fa4b976cb5b36752db0c3abc13f92"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/details.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "931bb2b41364f1403d500892d555b903627ded0f193a616f08ec7ce660bc2e7e",
-      "sha256": "7c8c340aab2d7f5621fc777f364625120f7806a1df0823fef5d3f1dd4e8fd23e",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/documents.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "4bc9c52bce829003173bedaed3d0d7144e0af06021dc81ddf0e972d89a9ab286",
-      "sha256": "dbaff6c4c6bdb5fa7a361edae5a1fc5920ce283bc634eaaa7b64558b23da6939",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/lower.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "74319c83e92216e0fc8e92e32cbc6b65920952e3ad1542533331fb9515281363",
-      "sha256": "8f7c4e554c0aafb140d1b998785f3fb677e1ee414e4bcd506e9fe1c3efbc7a10"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/none.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "f6b8939967428c10364271b47db16fefc6e8a468c1651be3d67e2e1bcf71d043",
-      "sha256": "8bb21aeb328e728464193d18257ccfcb22966447ff68cf291037da3da4a8b8d0"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/pin.png",
-      "sourceDimensions": [
-        496,
-        410
-      ],
-      "cropPixels": [
-        8,
-        1,
-        488,
-        402
-      ],
-      "dimensions": [
-        480,
-        401
-      ],
-      "originalSha256": "0ccee7adfcadb53cfae932a4de0033e2a752a04ef210282fb664e22f6685d95d",
-      "sha256": "26cdbdfe2c63c463ee604fdbda8f264cf31659e6ca486a3cb2a6a2fe84977dd7"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/protect-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "b61341a2aef056f01c889cfabebd638aebe9f455387d7a791a07a80f067919a3",
-      "sha256": "ab504a3cd8f77333b0a9877ea50cedf4fbaab01d55010b5fb7dfeb1e4033015f",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/protect-password-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "527622f6826fbc4f86614f3d7818d41f7645f15bc9fd9e16fd4464e7c5728590",
-      "sha256": "7e25e6def04d3fc57b4c8e2c94d3b8dfad46dfa46a717c786d6796200babdaf0",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/protect-remove-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "540fe0227d214d514d023b4a806b0767f342fcdd81a1a01b5e73a9d43c0d605b",
-      "sha256": "4edc789d592c697fdfec17cbe0677e6989389a2d79fd3265950f0070d9ae5e2a",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/queue.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "8cd98213370f0815c49fc9f50be9e40094dfe7c9dfee5b67fa8ffa4a4a8b74de",
-      "sha256": "09541dc73be35e14c50e709282e818ac9e652d7fe870bdc41f09e83f14a008dd"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/results.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "06107027d558c655e3881f2a2620ef53c67d08cdfcb0ce92d98fc9d9521fb08d",
-      "sha256": "33479c6cfafb613379c047c05eefb1b8f0a8f1ba7f351568a3fb6124358f14b9",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/settings.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "5860861abeed0736975cd01224996b1e8695403d0346cab741ef84d4b29698b7",
-      "sha256": "5b016944b5914ac3e47dc1be59fcbf067f695fd27efb623cc3a782341b1bdfeb"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/stamp.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "4abfb9808a7eecd40329357d0c275dc6e5e09666768bad985fada29a30e5d699",
-      "sha256": "0f1fd17f356379c138c038cfcaf2543a638a9efea6bf3e66cc9a13e85894a8b1"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/success.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "20ddfd3517dbeb5a758ec9532364d1cb0783d8d3cfc355edde3fd5272a4d01d1",
-      "sha256": "f458893c1255fe72084c1e1fbf1e72e44388301d6cc6a348c4165c0cc17ef2b5",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/summary.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "588e8698a14dd95d728fc611a9524abce3b14c7c227bae78d3104688707562fa",
-      "sha256": "589ffc76cf355e2759f84acd301105d2e1a612e87affebe67f3c4ce2102d234e"
-    },
-    {
-      "path": "website/static/img/guide/windows/ro/verify.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "fc6dc2dbed09009e94f5b97381b643e31ab3f6a96a818782ba0c0746a663a3d3",
-      "sha256": "6aa51d8c9c41913de658bf5e660892c2e19a31e40a7a3e1fa09a5fd6c682ee25"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/about.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "3ff1db7a209644e0f5308c5d57ffacef09ec5ac0f0e1ecb18c0b031b35f67a09",
-      "sha256": "c14a7a6756d71e73fa57543863c5a8b4ce075f6050939875bfacd764579492e4"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/card.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "1fb262385f15c093905a40920cb6a14323319407859f5ed24c40e262a3773858",
-      "sha256": "feb5fefabc719f6c1b63a42bbff46b6ba6d41cf106312c8f0783ca9820400940"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/details.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "61d62fdd59c2900bc3cb5fd8dff8bedce58e492975acc220e21183cd89097e7e",
-      "sha256": "e162611a8b0027eb4cbbc0043fecf36b8799ca4dca9a756cf3fe3d5e9108634c",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/documents.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "dd115dbb15ad5f3bc29ee31390fb40bdee4adafdfb0c396724f29dd0d10beae3",
-      "sha256": "51353dac629f0fb3f0e247b84ca465a196c9b60c6bc774085c08896f6865156b",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/lower.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "7a2e6ea8f707e6da16179f394325f9704e4a2c94135cd8200e37228ae9133dea",
-      "sha256": "1050fca0506cf7fd42867fadabbe3228226e7219a646b96c258d5b5cd69cdc74"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/none.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "6c5a28e361ec0835bd5999d5f818acb34e76f947b6b13289dd01f1a17d3e7153",
-      "sha256": "2e4497a3e6ccbd4f3e15c2371f474b1e59df8dee31a415ca885a49cff95351d9"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/pin.png",
-      "sourceDimensions": [
-        496,
-        410
-      ],
-      "cropPixels": [
-        8,
-        1,
-        488,
-        402
-      ],
-      "dimensions": [
-        480,
-        401
-      ],
-      "originalSha256": "edf6bc881c5569cfd5ac282ae755bc1f37b492425ccf4718b7e345906dda2918",
-      "sha256": "56494b189d1dfe24ce1b58bb499ba8d5cb9ec007fb7e45addba664cedf39af10"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/protect-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "e15e289074421f5b730e0413e7f28466861ae6bcec8ce5fe97afea4a8bd9d941",
-      "sha256": "03e863239a05373cb744c65749b70012f9ae34c802e52654b7b9d6f6431dc14f",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/protect-password-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "fb87a7f38deff47a538b7929e3e124f741d8b9d5ef0242a7146d52c653a4b92f",
-      "sha256": "aa80f99fc4a3dbec600b3b7eee86d919c0ff0e8f84b2ffc833e7043190f5034f",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/protect-remove-light.png",
-      "sourceDimensions": [
-        1100,
-        720
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        712
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "f93bf1cfc9a2922eb7c114ffee1c729e9dc0123a4feccaadffa719db1f7a2552",
-      "sha256": "4808b990a4bfc39a18a0901261d64a89afe5f92f61ee6b9a52689c31ffb0a0a9",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/queue.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "26d3fae15093735a43ebbf7e43f8a3dfb6d947d34865fb70e75ba8bfe7dac6aa",
-      "sha256": "cc27ab3d6daf7094775c522e6035dae19615be8e7874c122d4a5b698dc6887ec"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/results.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "3ff8b146869d1cf6349e676fa87cb16234ed1efa627744b72f17b34a33e4f102",
-      "sha256": "b1d9b44c728c906a1786d04161ba74b35907a739ce3400195576085f85320359",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/settings.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "3fc3df07d265c5015f47262cc74ebc0a4ffd92b3a09ef2b9ae38cd3d3f8683be",
-      "sha256": "4ff8883a1229150c0f515843d0e4df505bc5e1d489673f61276faf7067f45a0c"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/stamp.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "31405c1935b0bfa13950fe313788eefabb86f8abd370fcd572518db77da780a1",
-      "sha256": "5939f8eafd1cbae2e4604dea5c0f0c4c39b73a42d94ec2d4c4f8962c75bfa1bf"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/success.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1086,
-        893
-      ],
-      "originalSha256": "7c36957b787b49548f576fae927b1daa699c0d4e9bd61e6812c18d02d1b1f2d1",
-      "sha256": "f388fac81f0d83d51f987725319325842e40e9603b23e2321d08ac0004f51fda",
-      "refreshed": "2026-11-19"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/summary.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "d244a9e442df6e585f4facd1f83a7f1dd198c1edae2b0f54c5935a20a600a752",
-      "sha256": "2036acb787a0a07f970a2bd1556ec6b69690ed717da7685a2365baa5817b6a5a"
-    },
-    {
-      "path": "website/static/img/guide/windows/ru/verify.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        1,
-        1092,
-        892
-      ],
-      "dimensions": [
-        1084,
-        891
-      ],
-      "originalSha256": "f41b5199b596b003dd480467838b0d4d6ce7d17efe9f4e1790dcb48fff2235a4",
-      "sha256": "5dcc927922f030a12cfc71a1b3ce09900446811d1e065a8721ff673cb1edc3e7"
+      "sha256": "340bbff1c9a0734980b75883202da3fd26cef99bcd83f2efbea0281ca2bd7722"
     },
     {
       "path": "website/static/img/guide/windows/en/protect-certificate-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "8a26f20c28eae5fa0afe51dbe13274c85260073c9e0b44e6d07f3e5412be8545",
-      "sha256": "1a86d9029b34b41335d099ac4ee1e977dfab1705fe11b54b93b4c87c80ec5081"
+      "sha256": "c0ce8cab7a3aeb386387376b41834d2fc2e5e6610b72f9e711b38e68169616f0"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/protect-decrypt-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "2ca2371356db52a4e3a6b97d4fa94eb29d5ca5539a04b80627a436b8192e979a"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/protect-password-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "1acc0e37ba9ea215812c1f69e1784e1187f3fa91e7e164783fcbabb7e90beaf2"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/protect-remove-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "8c66d5cd94fb016103583bbaa8d07eeca32ca6450d57bafbc8be8a4eda3dfb26"
     },
     {
       "path": "website/static/img/guide/windows/en/protect-rsa-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "0cdd24eb73d00008c8922961c30202d3c4871bed62da415ac7bab74f09fc7050",
-      "sha256": "9910c9d7543dcc0304b973cf2e1a72647f168ce85e42de87afb12c676d346d88"
+      "sha256": "6cb473b3abb4e5ab644fbaa49cc664986e7dff502d256cf00131feb30680e451"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/queue.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "ed2433eaa9f05dc34c3f181d2f5002e944432e9889b4883680f57cf5f4a762a9"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/results.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "fcdc72011f3681b9278de7f5a5430d979c0292b9e438c9aa29b565ba08d72f09"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/saved-cards.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "13a7e1302b16afd15770b52ee4a0c6bbad1d5a40782e15964893d7f32050ebfe"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/settings-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "9ab29070b3ade3f9fb46ef7ff3b5be9a085c2178ee71dc605b319014921075bb"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "9ab29070b3ade3f9fb46ef7ff3b5be9a085c2178ee71dc605b319014921075bb"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/stamp-settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "94158f13f551931a40396e4951529591e92261b6076030cc4c486627797fd40e"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/stamp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "4e8d70e14d8a937cdb3d624265f75c53354efb542b95b964ad95367e2e4938a0"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/success.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "c80729cdbb89b0abf4bae4164141905f407fbd05e47388be8788e4dec24c7299"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/summary.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "1249da6896d59c6213dddbc26847b286058002a05de43aa423340b7aefdfaee6"
+    },
+    {
+      "path": "website/static/img/guide/windows/en/verify.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "83ddc3bef998df7e46003ae844fa72f92e9e1c7349df9aab8aa5a6d71637beab"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/about.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "8edc1e5f9690a0660391710a1afb168d8002bdddf0e8e9c99759f9f9ebee6dbd"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/card.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "b4ae5961ef09ca6ee6b9aa3bad1affa7eebd1de92b07d1356d1fa0ce03f3a61f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/cards-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "b4ae5961ef09ca6ee6b9aa3bad1affa7eebd1de92b07d1356d1fa0ce03f3a61f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/details.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "7a8c9ec086190dc679e7906d83fbcbfabd24a64d4c84bf6da2cc7ff571836538"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/documents.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "c30a2e2e8f8aa813a0d0fd272d25715d77c606b9d5c8c230b06541d9c84786fb"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/identity.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "255d42f92e505d0b27e0ca501ada43c73a02fe8cc1b8c9233c8434660e0d5cc3"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/lower.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "1428f5b85227cd0858c164439d1cfe5a95e2b7a0921c9c82aa0eda677d9039e5"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/mcp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "d7f814c5a6910eaf3977db54cd146317e5346227732bcd8a71bb5045acf397a3"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/none.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "31caad267286f3d3ca4698b95d46b5867679619c759cd3a4f002ec79409c938d"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/pin.png",
+      "dimensions": [
+        482,
+        403
+      ],
+      "sha256": "6c567d1a103911fddb1ac1a0a6f8033c6c03b20f8208f000acb66ec3c0c23903"
     },
     {
       "path": "website/static/img/guide/windows/ro/protect-certificate-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "e70f48ad9ed97cb6425088ec207977958683cd629483eb81b07ed838113d54f5",
-      "sha256": "6fa6f72cd3bbf4d3702c50f68b595efada844ef69fd9927393017ee3e9121888"
+      "sha256": "9ceb3f633bcd85e3860e93c45052b96333ada5fe8cca13ede779c983ad0a90d3"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/protect-decrypt-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "4f683dd0b273cb5eb8dd526c628496fd8ae9a9e089a0503901767ade61efcc91"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/protect-password-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "084bf76215156d7fe9ce7b5caf42e7836989f3e0bd5ec0b7363bc0f6193ae84f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/protect-remove-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "82168b3b9e0cbca50ba492fa84836c2964b5a89d983666604cd0fbf0ea159e6d"
     },
     {
       "path": "website/static/img/guide/windows/ro/protect-rsa-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "11d429c567e5517dab39206d2eeb50db240c1b6d93f2c40759f05efbb14f2ddc",
-      "sha256": "1c08e787c37f08d23e7f0521ac549ebe8d26477084f52e0ac66eb6f567d3d6ae"
+      "sha256": "4f1f668e62e2eabec8848ea9a72e26e8792d518b9504e0e6b2be1812bb3c4022"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/queue.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "6f833d2b75a9ba7128c4d284f3bcb32a7563d3bcf499b30839e0a08529c1078c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/results.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "506341556d8f520ad0ca7b4f28e466fe6853ad882a64140b483dbf5a521a90f2"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/saved-cards.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "02e4d19c0b48d05fe463cad13fdc72c3bb82d66930cdfac339b6e6268ea74f2b"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/settings-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "420ad73b19c4c006827dd9ccc553e818eb4b82940fc6e5b757626449f6b23428"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "420ad73b19c4c006827dd9ccc553e818eb4b82940fc6e5b757626449f6b23428"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/stamp-settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "fa1bdfee7082511cc41f323061643d7b60630f977793c306039e43a85f213d3c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/stamp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "cf70bd17b8ff9beb8bf2de58c88f499e36ac1101c1cd87b3ea90da2924be368c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/success.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "d1da4e5875529bcf499628367365e390ed4c7c46d2ee15a44629ac3ea500437b"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/summary.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "2a8763ba3c3ae773b1202a93a14f235470a5dbde8895e65f0527f31336101f2c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ro/verify.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "870b6ede440616eb4b5cb91ee1d3f0d096e0852675bfc62384c8b5f62f20c89f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/about.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "45dc87cb01d0830c41d780e0e9ac31286a47bdcb7cca40efa3f835a2e0b0ce0a"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/card.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "bf7ef9d010b93b60696a1e914b9239d4402adf0326b11b4ee1943c0246fff2c8"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/cards-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "bf7ef9d010b93b60696a1e914b9239d4402adf0326b11b4ee1943c0246fff2c8"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/details.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "fa0d2c778ae412bef2b1a9dc7a5c70e457456251caf0d0e2aafd85f824fb817a"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/documents.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "fb295cf054111427215154622c07d2a39208dd589af71228eb2f77012638ffba"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/identity.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "733020e8d9ec2379b1fd70cea97a315eb25eb1bba3416caa3c0af636ded245ea"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/lower.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "248eaa46b16fd041867a1608c6ac10c855d2d997ed88d1d166478d7c58fcfd78"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/mcp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "84a57015a6540a0df6204d5b558090ee06d29967259178d7d8b4076993d77c2f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/none.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "88f78962ea8e54d4a5847d67cfc610ed5f3b9ee8c7e974e5ef98105c40d6e579"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/pin.png",
+      "dimensions": [
+        482,
+        403
+      ],
+      "sha256": "d515fca79e00a746e8a05e0487f33fb9b5fa95a8facbf9a74ec5bad44b61327e"
     },
     {
       "path": "website/static/img/guide/windows/ru/protect-certificate-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "9329f38c91769f8fbc451385e0fe4d2fe0096ce00e0b74fdc38287987506cfe7",
-      "sha256": "43fba358797481178e6b63b4d20fc21b808ada01054468bec68a4152cb9a0d45"
+      "sha256": "90c72622da7285d76a1517a23df56fc4fe7461026bbd0bc86dce9be0fef67b9f"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/protect-decrypt-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "fb24c53cf09b4f5fdc0ba4259a7fdc0fb82ceaa66ab3aef179657e778510bb1c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/protect-password-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "0c3b619fd345e4aedc567c6752877f8ebde80079e29a15e2666cac9df5504dda"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/protect-remove-light.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "e3763b47e4719bccd377ee87cb6d4aecc58833cc074946b346217fc8ab172916"
     },
     {
       "path": "website/static/img/guide/windows/ru/protect-rsa-decrypt-light.png",
-      "sourceDimensions": [
-        1100,
-        900
-      ],
-      "cropPixels": [
-        8,
-        8,
-        1092,
-        892
-      ],
       "dimensions": [
-        1084,
-        884
+        1354,
+        923
       ],
-      "sourceSha256": "b63f90f90711ac51bfd4c589d9573b40847320407d2601e53d8ea8d3ae9fb1c6",
-      "sha256": "179c4e132998b7a5cbc97e901239fece8c0d586e340bc33cce649899af8b2dc5"
+      "sha256": "80d5fc1fd5b92f3c1ee1e2727bae8210a7db11ef8d9decc4872eacbbe9f01d4d"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/queue.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "d64e0bf7570a541ebdabca7120c4311ae266d19d890c6480fbc5a8fbd28b8729"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/results.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "794fe28eca732b6a6d04caaed755ee6b925256e2e4b44031df09f282302ffdc5"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/saved-cards.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "7943f695d9a2f3300eaf221320da7866a2bea4bdfb45f5fb9add043dfbb89784"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/settings-current.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "7778a6568555c020685685d22cd6f4b762e9bf20300e88cdd194ddc62fd9a52c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "7778a6568555c020685685d22cd6f4b762e9bf20300e88cdd194ddc62fd9a52c"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/stamp-settings.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "6df30a22c7512606045ad934fd9454db547e3c9cd2e8a64d43f0472dc2c16788"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/stamp.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "4f7f6f03afa365a366ed617a0dd564036f212a0b2f6c1156bed4d5389e493dea"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/success.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "8d06122297256cc1fd1101f136f12ce6f454da6086c6483a4873568155ae6b9b"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/summary.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "1b18237a1d1b1602561b4b6071bf68120243504bc56478a4ed006b365814dd56"
+    },
+    {
+      "path": "website/static/img/guide/windows/ru/verify.png",
+      "dimensions": [
+        1354,
+        923
+      ],
+      "sha256": "57f74c2c8f713a4efa77539b48f3ef8de46da97ba75461eafa60aa6b90a8caf2"
     }
   ]
 }

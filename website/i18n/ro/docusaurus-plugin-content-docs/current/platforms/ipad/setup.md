@@ -22,17 +22,17 @@ Ai nevoie de o carte de identitate electronică moldovenească activă, cu certi
 
 Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **Cu un cititor de carduri** în **Semnează** și introdu cardul. Dacă sunt mai multe carduri conectate, selectează titularul dorit înainte de a continua.
 
-<GuideScreenshot src="/img/guide/ipad/ro/reader-sign.png" alt="Ecranul Semnează cu cititorul de carduri USB selectat" steps={[{"text": "După ce introduci cardul, verifică dacă apare numele titularului.", "x": 40, "y": 39}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/reader-sign.png" alt="Ecranul Semnează cu cititorul de carduri USB selectat" steps={[{"text": "După ce introduci cardul, verifică dacă apare numele titularului.", "x": 43, "y": 35}]} />
 
 ## Alege identitatea care va semna
 
 Dacă pe ecranul **Semnează** apare un card, verifică numele titularului înainte de a semna. Pentru a vedea dacă ai salvat PIN-ul sau pentru a consulta certificatul de semnătură, deschide **Setări → Semnare → Carduri salvate** și apasă pe un card înregistrat. Poți consulta un alt card fără a schimba cardul ales pentru semnare.
 
-<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Alege un card conectat pentru semnare" caption="Alege un card conectat pentru semnare" steps={[{"text": "Verifică cardul pentru semnare înainte de a continua.", "x": 18, "y": 34}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/cards-current.png" alt="Alege un card conectat pentru semnare" caption="Alege un card conectat pentru semnare" steps={[{"text": "Verifică cardul pentru semnare înainte de a continua.", "x": 44, "y": 35}]} />
 
-<GuideScreenshot src="/img/guide/ipad/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 38, "y": 19}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/batch-current.png" alt="Verifică documentul ales înainte de a apăsa Continuă." steps={[{"text": "Verifică documentul ales înainte de a apăsa Continuă.", "x": 37, "y": 18}]} />
 
-<GuideScreenshot src="/img/guide/ipad/ro/consent-current.png" alt="Verifică și aprobă cererea în fereastra PIN." steps={[{"text": "Verifică și aprobă cererea în fereastra PIN.", "x": 50, "y": 27}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/consent-current.png" alt="Verifică titularul cardului și site-ul înainte să aprobi semnarea." steps={[{"text": "Verifică titularul cardului și site-ul înainte să aprobi semnarea.", "x": 34, "y": 62}]} />
 
 ## Folosește ferestrele iPad și Fișiere alături de semnare
 

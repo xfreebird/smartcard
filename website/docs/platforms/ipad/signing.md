@@ -22,7 +22,7 @@ With USB, keep the reader connected and the card inserted until the signature an
 
 Open Sign and choose files from Files or a cloud provider. Download cloud-only documents first if access fails. You can also send files from another app through its share sheet to the eSemnBun extension. Expand the file list, inspect each name, remove unintended files from its options, and choose the requested format. PDFs use PAdES-T; other files use XAdES. Detached XML must travel with its unchanged original. XAdES-BES has no timestamp, T adds one, and C adds certificate/status references. Enveloping XML includes its source content. Timestamped signing requires the public trust services.
 
-<GuideScreenshot src="/img/guide/ipad/en/sign.png" alt="Confirm the selected holder before signing." steps={[{"text": "Confirm the selected holder before signing.", "x": 20, "y": 16}, {"text": "Open the menu to add more documents.", "x": 85, "y": 30}, {"text": "Expand the file list and open a document’s options to choose its format or add a stamp.", "x": 93, "y": 16}, {"text": "Review the list, then tap Continue.", "x": 85, "y": 95}]} />
+<GuideScreenshot src="/img/guide/ipad/en/sign.png" alt="Confirm the selected holder before signing." steps={[{"text": "Confirm the selected holder before signing.", "x": 33, "y": 45}, {"text": "Open the menu to add more documents.", "x": 73, "y": 18}, {"text": "Open a document’s options to choose its format or add a stamp.", "x": 73, "y": 26}, {"text": "Review the list, then tap Continue.", "x": 55, "y": 91}]} />
 
 ## Place a visible stamp in a PDF
 
@@ -32,7 +32,7 @@ Stamp text follows the selected app language (Romanian, English or Russian).
 
 In **Settings → Stamp**, choose the reason for PDFs you sign in the app and whether to show the “Signed with eSemnBun” line. Use the coat of arms of Moldova, choose **No picture** or select a custom SVG, PNG or JPEG from Files. You can also pick an image from Photos.
 
-<GuideScreenshot src="/img/guide/ipad/en/stamp.png" alt="Drag the stamp to move it; drag its corner handles to resize it." steps={[{"text": "Drag the stamp to move it. Drag a corner to resize it.", "x": 42, "y": 55}, {"text": "Choose one page, all pages or Chosen to specify a range.", "x": 25, "y": 70}, {"text": "Optionally apply the placement to all queued PDFs, then choose Apply.", "x": 79, "y": 26}]} />
+<GuideScreenshot src="/img/guide/ipad/en/stamp.png" alt="Drag the stamp to move it; drag its corner handles to resize it." steps={[{"text": "Drag the stamp to move it. Drag a corner to resize it.", "x": 44, "y": 51}, {"text": "Choose one page, all pages or Chosen to specify a range.", "x": 45, "y": 64}, {"text": "Optionally apply the placement to all queued PDFs, then choose Apply.", "x": 73, "y": 28}]} />
 
 ### Different page sizes
 
@@ -44,8 +44,8 @@ To move the stamp on just one of several pages, turn off **Same place on every p
 
 For website requests, inspect the requesting origin and the whole document list before allowing the operation. Cancel unexpected requests. For a local batch, review the queued documents and PIN sheet. Each new batch needs approval; a batch session covers only the listed documents and selected card.
 
-<GuideScreenshot src="/img/guide/ipad/en/consent.png" alt="Check the requesting website and intended operation." steps={[{"text": "Check the requesting website and intended operation.", "x": 20, "y": 50}, {"text": "Review all documents; allow only a request you initiated.", "x": 79, "y": 74}]} />
-<GuideScreenshot src="/img/guide/ipad/en/pin.png" alt="Check the holder and selected filenames." steps={[{"text": "Check the holder and selected filenames.", "x": 50, "y": 21}, {"text": "Enter the correct QSCD signing PIN in the protected field.", "x": 30, "y": 28}, {"text": "Use Remember PIN only on a trusted personal device; later access requires the offered device authentication.", "x": 73, "y": 32.5}, {"text": "Choose Sign to authorize, or Cancel to stop.", "x": 94, "y": 70}]} />
+<GuideScreenshot src="/img/guide/ipad/en/consent.png" alt="Check the requesting website and intended operation." steps={[{"text": "Check the requesting website and intended operation.", "x": 31, "y": 50}, {"text": "Review all documents; allow only a request you initiated.", "x": 72, "y": 70}]} />
+<GuideScreenshot src="/img/guide/ipad/en/pin.png" alt="Check the holder and selected filenames." steps={[{"text": "Check the holder and selected filenames.", "x": 47, "y": 22}, {"text": "Enter the correct QSCD signing PIN in the protected field.", "x": 35, "y": 28.5}, {"text": "Use Remember PIN only on a trusted personal device; later access requires the offered device authentication.", "x": 68, "y": 32}, {"text": "Choose Sign to authorize, or Cancel to stop.", "x": 69, "y": 56}]} />
 
 ## Wait for completion and save the signed output
 
@@ -53,14 +53,14 @@ Keep the reader and card connected while signing and obtaining the timestamp.
 
 In **Sign**, find the completed files under **Signed documents**. Tap **Share** beside a file to save it in Files or send it to another app. You can also share it later from **Documents**. Include the original file with a detached XML signature.
 
-<GuideScreenshot src="/img/guide/ipad/en/progress.png" alt="Wait for the current signing stage to finish without removing the card." steps={[{"text": "Wait for the current signing stage to finish without removing the card.", "x": 9, "y": 26.5}]} />
-<GuideScreenshot src="/img/guide/ipad/en/success.png" alt="Select the completed file to open it. Use Share beside its name to send a copy." steps={[{"text": "Select the completed file to open it. Use Share beside its name to send a copy.", "x": 31, "y": 20}]} />
+<GuideScreenshot src="/img/guide/ipad/en/progress.png" alt="Wait for the current signing stage to finish without removing the card." steps={[{"text": "Wait for the current signing stage to finish without removing the card.", "x": 28, "y": 9}]} />
+<GuideScreenshot src="/img/guide/ipad/en/success.png" alt="Select the completed file to open it. Use Share beside its name to send a copy." steps={[{"text": "Select the completed file to open it. Use Share beside its name to send a copy.", "x": 36, "y": 13}]} />
 
 ## Recover from a failed document
 
 Read the error on the affected item. Keep outputs that already completed and correct the input or connection before starting another deliberate batch. There is no automatic PIN retry. If the PIN is incorrect, stop and confirm the PIN and selected card; after three incorrect attempts the card can be blocked. The app cannot unblock it. Reconnecting cannot repair an invalid PDF.
 
-<GuideScreenshot src="/img/guide/ipad/en/file-error.png" alt="Read the error on the failed item before making another attempt." steps={[{"text": "Read the error on the failed item before making another attempt.", "x": 47, "y": 19}]} />
+<GuideScreenshot src="/img/guide/ipad/en/file-error.png" alt="Read the error on the failed item before making another attempt." steps={[{"text": "Read the error on the failed item before making another attempt.", "x": 39, "y": 29}]} />
 
 ## Sign on a computer
 
