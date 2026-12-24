@@ -10,6 +10,8 @@ final class JobTests: XCTestCase {
     private typealias Fields = [String: String]
     private let original = Data("%PDF-1.7\nsynthetic original\n%%EOF\n".utf8)
     private let file = ["filename": "review.pdf"]
+    private let pendingStep = "Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. " +
+        "If pending, call get_job again immediately. Do not sleep or submit signing again."
     private let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
         .appendingPathComponent(UUID().uuidString, isDirectory: true)
     private var directory: URL { root.appendingPathComponent("Approved PDFs", isDirectory: true) }
@@ -102,15 +104,9 @@ final class JobTests: XCTestCase {
         }
 
         func waitForResult(_ state: String, id: String) async throws -> [String: Any] {
-            let deadline = ContinuousClock.now + .seconds(5)
-            while true {
-                let result = try await object("get_job", ["job_id": id])
-                if result["state"] as? String == state || ContinuousClock.now >= deadline {
-                    XCTAssertEqual(result["state"] as? String, state)
-                    return result
-                }
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            let result = try await object("get_job", ["job_id": id])
+            XCTAssertEqual(result["state"] as? String, state)
+            return result
         }
 
         func waitForState(_ state: String, id: String) async throws -> Fields {
@@ -138,7 +134,7 @@ final class JobTests: XCTestCase {
     }
 
     private func pending(_ id: String) -> Fields {
-        ["job_id": id, "state": "pending", "input_sha256": digest(original)]
+        ["job_id": id, "state": "pending", "input_sha256": digest(original), "next_step": pendingStep]
     }
 
     private func prepare(_ session: Session) async throws -> String {
@@ -176,11 +172,21 @@ final class JobTests: XCTestCase {
         let listener = MacMCPListener(testingPort: .any)
         defer { listener.stop() }
         let ready = expectation(description: "Test listener bound to loopback")
+        let suffix = Data("synthetic output".utf8)
         try listener.start(onState: { running in
             XCTAssertTrue(running)
             ready.fulfill()
         }, handler: { token, data, version in
-            await s.jobs.respond(token: token, body: data, version: version)
+            // Approve on the UI actor only after the client's first status request arrives.
+            // A blocking wait would prevent this task running before the HTTP deadline.
+            if let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let params = message["params"] as? [String: Any], params["name"] as? String == "get_job" {
+                Task { @MainActor in
+                    try await Task.sleep(for: .milliseconds(100))
+                    s.review.finish(.success(suffix))
+                }
+            }
+            return await s.jobs.respond(token: token, body: data, version: version)
         })
         await fulfillment(of: [ready], timeout: 5)
         let port = try XCTUnwrap(listener.boundPort)
@@ -221,12 +227,11 @@ final class JobTests: XCTestCase {
         }
         let response = try await send("prepare_signing_batch", ["documents": documents])
         let id = try XCTUnwrap(response["job_id"] as? String)
+        XCTAssertEqual(response["next_step"] as? String, pendingStep)
         await fulfillment(of: [s.review.presented], timeout: 5)
         XCTAssertEqual(s.review.batch.map(\.bytes), attachments)
-        let suffix = Data("synthetic output".utf8)
-        s.review.finish(.success(suffix))
-        _ = try await s.waitForResult("completed", id: id)
         let receipt = try await send("get_job", ["job_id": id])
+        XCTAssertEqual(receipt["state"] as? String, "completed")
         let outputs = try XCTUnwrap(receipt["documents"] as? [Fields])
         XCTAssertEqual(outputs.count, 2)
         for (original, item) in zip(attachments, outputs) {
@@ -321,7 +326,8 @@ final class JobTests: XCTestCase {
         let fields = try await session.call("prepare_signing", ["filename": "review.pdf", "stamp": stamp,
                                                                 "expected_sha256": digest(original).lowercased()])
         let id = try XCTUnwrap(fields["job_id"])
-        XCTAssertEqual(fields, ["job_id": id, "state": "pending", "input_sha256": digest(original)])
+        XCTAssertEqual(fields, ["job_id": id, "state": "pending", "input_sha256": digest(original),
+                                "next_step": pendingStep])
         try self.original.write(to: url)
         await fulfillment(of: [session.review.presented], timeout: 5)
         XCTAssertEqual(session.review.bytes, original)
@@ -512,6 +518,39 @@ final class JobTests: XCTestCase {
         XCTAssertNil(session.review.job)
     }
 
+    func testStatusDeadlineReturnsPendingWithoutCancellingOrResubmitting() async throws {
+        let s = try session()
+        let id = try await prepare(s)
+        let start = ContinuousClock.now
+        let status = try await s.call("get_job", ["job_id": id, "wait_seconds": 1])
+        let elapsed = start.duration(to: .now)
+        XCTAssertGreaterThanOrEqual(elapsed, .milliseconds(900))
+        XCTAssertLessThan(elapsed, .seconds(5))
+        XCTAssertEqual(status, pending(id))
+        XCTAssertEqual(s.review.job?.state, "awaiting_user")
+        XCTAssertEqual(s.review.cancellations, 0)
+        s.review.finish()
+        let result = try await s.call("get_job", ["job_id": id])
+        XCTAssertEqual(result, ["job_id": id, "state": "cancelled", "input_sha256": digest(original)])
+    }
+
+    func testRevocationDuringStatusWaitReturnsUnauthorizedWithoutAReceipt() async throws {
+        let s = try session()
+        let id = try await prepare(s)
+        let revoke = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(100))
+            s.jobs.updateClients([s.other.0])
+        }
+        defer { revoke.cancel() }
+        let start = ContinuousClock.now
+        let (status, data) = try await s.post("get_job", ["job_id": id])
+        XCTAssertLessThan(start.duration(to: .now), .seconds(5))
+        XCTAssertEqual(status, 401)
+        XCTAssertNil(data)
+        XCTAssertEqual(s.review.cancellations, 1)
+        s.review.finish()
+    }
+
     func testOneReviewAtATimeAndCancellationWaitsForAcknowledgement() async throws {
         let session = try session()
         let arguments = file
@@ -525,7 +564,9 @@ final class JobTests: XCTestCase {
         let busy = try await session.call("prepare_signing", file, token: session.other.1)
         XCTAssertEqual(busy, ["error": "BUSY"])
         for tool in ["cancel_job", "get_job", "cancel_job"] {
-            let result = try await session.call(tool, ["job_id": id])
+            var arguments: [String: Any] = ["job_id": id]
+            if tool == "get_job" { arguments["wait_seconds"] = 0 }
+            let result = try await session.call(tool, arguments)
             XCTAssertEqual(result, pending(id))
             XCTAssertEqual(session.review.job?.state, "cancelling")
         }
@@ -543,7 +584,7 @@ final class JobTests: XCTestCase {
         let session = try session(timeout: .seconds(1))
         let id = try await prepare(session)
         await fulfillment(of: [session.review.withdrawn], timeout: 5)
-        let status = try await session.call("get_job", ["job_id": id])
+        let status = try await session.call("get_job", ["job_id": id, "wait_seconds": 0])
         XCTAssertEqual(status, pending(id))
         XCTAssertEqual(session.review.job?.state, "cancelling")
         XCTAssertEqual(session.review.job?.authorized, false)
@@ -559,7 +600,7 @@ final class JobTests: XCTestCase {
         let input = directory.appendingPathComponent("review.pdf")
         let replacement = Data("%PDF-1.7\nreplacement\n%%EOF\n".utf8)
         try replacement.write(to: input, options: .atomic)
-        let awaiting = try await session.call("get_job", ["job_id": id])
+        let awaiting = try await session.call("get_job", ["job_id": id, "wait_seconds": 0])
         XCTAssertEqual(awaiting, pending(id))
         let cancelling = try await session.call("cancel_job", ["job_id": id])
         XCTAssertEqual(session.review.job?.state, "cancelling")
@@ -666,11 +707,11 @@ final class JobTests: XCTestCase {
     private func checkPrivateFailure(started: Bool, domain: String, detail: String) async throws {
         let session = try session()
         let id = try await prepare(session)
-        let awaiting = try await session.call("get_job", ["job_id": id])
+        let awaiting = try await session.call("get_job", ["job_id": id, "wait_seconds": 0])
         XCTAssertEqual(awaiting, pending(id))
         if started { session.review.job?.signingStarted() }
         XCTAssertEqual(session.review.job?.state, started ? "signing" : "awaiting_user")
-        let status = try await session.call("get_job", ["job_id": id])
+        let status = try await session.call("get_job", ["job_id": id, "wait_seconds": 0])
         XCTAssertEqual(status, awaiting)
         let error = NSError(domain: domain, code: 42, userInfo: [
             NSLocalizedDescriptionKey: "\(detail) PIN_INCORRECT for Fictional Signer",

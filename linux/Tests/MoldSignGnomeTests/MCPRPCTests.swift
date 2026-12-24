@@ -112,8 +112,17 @@ final class MCPRPCTests: XCTestCase {
                 continue
             }
             XCTAssertEqual(schema["required"] as? [String], [argument])
-            XCTAssertEqual(Set(properties.keys), name == "prepare_signing" ? [argument, "stamp", "expected_sha256"] : [argument])
             XCTAssertEqual(properties[argument]?["type"] as? String, "string")
+            if name == "get_job" {
+                XCTAssertEqual(Set(properties.keys), ["job_id", "wait_seconds"])
+                let wait = try XCTUnwrap(properties["wait_seconds"])
+                XCTAssertEqual(wait["type"] as? String, "integer")
+                XCTAssertEqual(wait["minimum"] as? Int, 0)
+                XCTAssertEqual(wait["maximum"] as? Int, 15)
+                XCTAssertEqual(wait["default"] as? Int, 15)
+                continue
+            }
+            XCTAssertEqual(Set(properties.keys), name == "prepare_signing" ? [argument, "stamp", "expected_sha256"] : [argument])
             if name == "prepare_signing" {
                 XCTAssertEqual(properties["expected_sha256"]?["pattern"] as? String, "^[0-9A-Fa-f]{64}$")
                 let stamp = try XCTUnwrap(properties["stamp"])
@@ -179,12 +188,29 @@ final class MCPRPCTests: XCTestCase {
         XCTAssertEqual(verification, reply)
         reply = ["job_id": id.uuidString, "state": "pending"]
         let signing = try await tool("prepare_signing", ["filename": file])
-        XCTAssertEqual(signing, reply)
-        _ = try await tool("get_job", ["job_id": id.uuidString.lowercased()])
+        XCTAssertTrue(try XCTUnwrap(signing["next_step"]).contains("get_job"))
+        let immediate = try await tool("get_job", ["job_id": id.uuidString.lowercased(), "wait_seconds": 0])
+        XCTAssertEqual(immediate, signing)
         reply = ["error": "job_expired"]
         let cancelled = try await tool("cancel_job", ["job_id": id.uuidString], fails: true)
         XCTAssertEqual(cancelled, reply)
         XCTAssertEqual(calls, [.verifyPDF(file), .prepareSigning(file), .getJob(id), .cancelJob(id)])
+    }
+
+    func testOnlyGetJobAcceptsBoundedIntegerWait() async throws {
+        let id = UUID()
+        for invalid in [-1, 16, 0.75, "0", NSNull(), true, false, [], Object()] as [Any] {
+            _ = try await tool("get_job", ["job_id": id.uuidString, "wait_seconds": invalid], fails: true)
+        }
+        _ = try await tool("cancel_job", ["job_id": id.uuidString, "wait_seconds": 0], fails: true)
+        _ = try await tool("prepare_signing", ["filename": "a.pdf", "wait_seconds": 0], fails: true)
+        XCTAssertTrue(calls.isEmpty)
+        reply = ["job_id": id.uuidString, "state": "completed"]
+        for seconds in [0, 1, 15] {
+            let result = try await tool("get_job", ["job_id": id.uuidString, "wait_seconds": seconds])
+            XCTAssertEqual(result, reply)
+        }
+        XCTAssertEqual(calls, Array(repeating: .getJob(id), count: 3))
     }
 
     func testInvalidInputsNeverDispatchOrEchoValues() async throws {

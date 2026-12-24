@@ -63,9 +63,14 @@ The app checks every PDF before opening one review. Ask the user to inspect the 
 
 ## Track one job
 
-Keep the same client and call `get_job` with the exact `job_id` from preparation. Wait briefly between checks and use a bounded wait. For a single PDF, read the file fields directly from the result. For a batch, read the ordered `documents` array. Match each entry's `filename` and `input_sha256` to the requested file before using any output.
+For every `pending` result from `prepare_signing`, `prepare_signing_batch`, `get_job` or `cancel_job`, follow this `next_step` with the same client and the exact `job_id` returned by preparation.
 
-- For `pending`, tell the user the request is pending.
+> Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. If pending, call get_job again immediately. Do not sleep or submit signing again.
+
+Keep one status call in flight at a time. Normally pass only `job_id`. Only `get_job` accepts `wait_seconds`, an optional integer from 0 through 15, default 15. Use 0 only for a one-time immediate check. Resume the default wait if still pending.
+
+For a single PDF, read the file fields directly from the result. For a batch, read the ordered `documents` array. Match each entry's exact `filename` and `input_sha256` to the requested file before using any output. Compare all SHA-256 hexadecimal values case-insensitively.
+
 - For `completed`, report each `output_filename` and `output_sha256`, then follow the checks below. Use the returned basename for any requested signature verification.
 - For `failed`, `expired` or `cancelled`, stop and report the outcome. Even an error result can include saved outputs. Inspect every entry in `documents`, report any saved copies separately and identify the inputs without confirmed output. Never resubmit a batch or its remaining files automatically.
 
@@ -73,7 +78,7 @@ To cancel at the user's request, call `cancel_job` with the same `job_id`. Check
 
 ## Return each signed copy
 
-Check the final `get_job` result for `next_step`. For each saved output, including partial results, use only the absolute `output_path` supplied for that file. Confirm the path points directly to `output_filename` in the authorized folder. Reject links. Before presenting a local link or file in this session, read the file with permitted local access and compare SHA-256 of those bytes with that file's `output_sha256`. Return only checked copies. Never forward files or upload them to another service automatically.
+Check the final `get_job` result for `next_step`. For each saved output, including partial results, use only the absolute `output_path` supplied for that file. Confirm the path points directly to `output_filename` in the authorized folder. Reject links. Before presenting a local link or file in this session, read the file with permitted local access and compare SHA-256 of those bytes with that file's `output_sha256`, ignoring hexadecimal letter case. Return only checked copies. Never forward files or upload them to another service automatically.
 
 If the folder moved or was replaced, or the file is unavailable, a completed job can omit `output_path`. If the path is absent, access fails or the digest differs, give the filename and digest and ask the user to check the folder in eSemnBun. Do not reconstruct a path, search for the file or request another signature.
 

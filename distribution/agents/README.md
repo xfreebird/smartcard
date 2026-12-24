@@ -20,6 +20,8 @@ Ask the agent to “Prepare the agreement and its annex for signing together. Pu
 
 ## Finding signed copies
 
-The agent checks each returned `output_path` against its `output_sha256` before giving you a link or file here. If the path is unavailable or the check fails, look for the returned filename in your selected folder. If signing stops early, some PDFs may already be signed. Check the reported copies before deciding what to do next. The skill never resubmits the batch automatically.
+The agent calls `get_job` immediately for a pending request. The app waits up to 15 seconds and responds sooner when the result is ready. The agent keeps checking the same job without adding delays. You can approve the request in eSemnBun as soon as you finish reviewing it.
+
+Before returning a link or file, the agent checks the signed file at `output_path` against `output_sha256`, ignoring upper and lower case in the hash. If the path is unavailable or the check fails, look for the returned filename in your selected folder. If signing stops early, some PDFs may already be signed. Check the reported copies before deciding what to do next. The skill never resubmits the batch automatically.
 
 [MCP contract and limits](https://esemnbun.md/packages/mcp.md)

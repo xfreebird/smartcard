@@ -16,6 +16,28 @@ def json_blocks(markdown):
 
 
 class DesktopClientsTests(unittest.TestCase):
+    def test_distributed_skill_and_contract_describe_the_same_pending_job(self):
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        next_step = ('Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. '
+                     'If pending, call get_job again immediately. Do not sleep or submit signing again.')
+        for text in (skill, contract):
+            self.assertIn(next_step, text)
+            self.assertIn('`wait_seconds`', text)
+            self.assertNotIn('Wait briefly between checks', text)
+
+        calls = [call['params'] for call in json_blocks(contract) if call.get('method') == 'tools/call']
+        status = [call['arguments'] for call in calls if call['name'] == 'get_job']
+        cancel, = [call['arguments'] for call in calls if call['name'] == 'cancel_job']
+        self.assertEqual(set(cancel), {'job_id'})
+        self.assertIn(cancel, status)
+        self.assertIn({**cancel, 'wait_seconds': 0}, status)
+        for args in status:
+            seconds = args.get('wait_seconds', 15)
+            self.assertIs(type(seconds), int)
+            self.assertIn(seconds, range(16))
+
     def test_distributed_batch_example_binds_every_pdf_and_stamps_only_the_agreement(self):
         with zipfile.ZipFile(PUBLISHED) as bundle:
             skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()

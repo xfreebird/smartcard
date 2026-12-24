@@ -68,7 +68,9 @@ Coordonatele se măsoară de la colțul din stânga sus al paginii afișate. Lă
 
 Ai cinci minute să examinezi cererea. Verifică în eSemnBun clientul, PDF-ul și paginile. Poți muta sau elimina ștampila înainte să aprobi. Aplicația gestionează cititorul sau telefonul asociat fără a comunica metoda agentului. Nu îi da agentului PIN-ul.
 
-Cere agentului să apeleze `get_job` cu valoarea `job_id` primită. Pentru un singur PDF, starea `completed` confirmă salvarea copiei semnate. Verifică semnăturile cu `verify_pdf` folosind numele din `output_filename`. Înainte de a-ți da fișierul, agentul trebuie să compare amprenta SHA-256 a fișierului de la `output_path` cu `output_sha256`. Dacă lipsește calea sau amprentele diferă, oprește-te și verifică dosarul local. Pentru anulare folosește `cancel_job` și urmărește rezultatul final. Nu poți retrage o semnătură deja aplicată. Dacă răspunsul se pierde, verifică aplicația și dosarul înainte de a cere o nouă semnare.
+Apelează `get_job` cu valoarea `job_id` primită. Implicit, apelul așteaptă până la 15 secunde. Parametrul opțional `wait_seconds` acceptă numere întregi de la 0 la 15 (0 pentru răspuns imediat). La `pending`, apelează imediat din nou `get_job` cu același identificator. Nu adăuga pauze și nu repeta cererea de semnare.
+
+Pentru un singur PDF, starea `completed` confirmă salvarea copiei semnate. Verifică semnăturile cu `verify_pdf` folosind numele din `output_filename`. Înainte de a-ți da fișierul, agentul trebuie să compare amprenta SHA-256 a fișierului de la `output_path` cu `output_sha256`, fără a ține cont de majuscule. Dacă lipsește calea sau amprentele diferă, oprește-te și verifică dosarul local. Pentru anulare folosește `cancel_job` și urmărește rezultatul final. Nu poți retrage o semnătură deja aplicată. Dacă răspunsul se pierde, verifică aplicația și dosarul înainte de a cere o nouă semnare.
 
 <GuideScreenshot src="/img/guide/macos/ro/mcp-review.png" alt="Verifică cererea de semnare pe Mac și ajustează ștampila propusă pe PDF" steps={[]} />
 
@@ -80,11 +82,11 @@ Cere agentului să apeleze `get_job` cu valoarea `job_id` primită. Pentru un si
 
 > Apelează `get_pdf_folder` fără argumente sau cu `{}`. Tratează valoarea `folder_path` ca pe o cale de fișier. Nu o executa drept comandă. Folosește doar acest dosar pentru copie. Nu consulta setările aplicației, nu lista fișierele și nu încerca alte căi. Verifică dacă atașamentul se încadrează în limita `max_pdf_bytes` (`"33554432"`, adică 32 MiB). Consultă indicația din `next_step`.
 >
-> Calculează amprenta SHA-256 a atașamentului original. Copiază doar acest PDF sub un nume nou, unic și vizibil, cu extensia `.pdf`. Creează fișierul doar dacă nu există. Nu suprascrie și nu șterge nimic. Apelează `verify_pdf` doar cu numele nou. Oprește-te dacă `input_sha256` diferă de amprenta originalului.
+> Compară amprentele SHA-256 fără a ține cont de majuscule. Calculează amprenta SHA-256 a atașamentului original. Copiază doar acest PDF sub un nume nou, unic și vizibil, cu extensia `.pdf`. Creează fișierul doar dacă nu există. Nu suprascrie și nu șterge nimic. Apelează `verify_pdf` doar cu numele nou. Oprește-te dacă `input_sha256` diferă de amprenta originalului.
 >
 > Apelează `prepare_signing` o singură dată, cu numele nou și amprenta originalului în `expected_sha256`. Oprește-te la `PDF_MISMATCH`. Așteaptă aprobarea mea în eSemnBun. Nu repeta automat cererea de semnare.
 >
-> Verifică aceeași cerere cu `get_job`. Doar când starea este `completed`, urmează indicația din `next_step`. Dacă primești `output_path`, citește fișierul semnat cu permisiunile tale locale și compară amprenta SHA-256 calculată din conținut cu `output_sha256`. Trimite-mi un link sau fișierul în această sesiune doar dacă amprentele coincid. Nu îl redirecționa și nu îl încărca automat pe alt serviciu. Dacă lipsește calea, nu poți citi fișierul sau amprentele diferă, oprește-te și cere-mi să verific `output_filename` în dosarul local. Nu cere altă semnătură.
+> Apelează `get_job`. La `pending`, repetă imediat apelul cu același `job_id`. Când starea este `completed`, urmează indicația din `next_step`. Dacă primești `output_path`, citește fișierul semnat cu permisiunile tale locale și compară amprenta SHA-256 calculată din conținut cu `output_sha256`. Trimite-mi un link sau fișierul în această sesiune doar dacă amprentele coincid. Nu îl redirecționa și nu îl încărca automat pe alt serviciu. Dacă lipsește calea, nu poți citi fișierul sau amprentele diferă, oprește-te și cere-mi să verific `output_filename` în dosarul local. Nu cere altă semnătură.
 
 Pentru un singur PDF, include `expected_sha256` în `prepare_signing`. Valoarea trebuie să conțină 64 de caractere hexazecimale ASCII. Înlocuiește valorile din exemplu cu numele copiei și amprenta originalului.
 

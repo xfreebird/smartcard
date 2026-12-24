@@ -56,7 +56,7 @@ public sealed class AppMcpRpcTests
         var instructions = (string)result["instructions"]!;
         Assert.Contains("get_pdf_folder", instructions);
         foreach (var term in new[] { "exclusive creation", "verify_pdf", "input_sha256", "expected_sha256", "prepare_signing_batch",
-                                     "get_job", "output_path", "output_sha256", "Never retry" })
+                                     "get_job", "output_path", "output_sha256", "Never retry", "15 seconds", "again immediately", "Do not sleep" })
             Assert.Contains(term, instructions);
         result.Remove("instructions");
         Assert.True(JsonNode.DeepEquals(result, JsonNode.Parse(
@@ -97,13 +97,25 @@ public sealed class AppMcpRpcTests
                 _ => ["job_id"],
             };
             Assert.Equal(required, schema["required"]!.AsArray().Select(value => (string?)value));
-            Assert.Equal(name == "prepare_signing" ? ["filename", "stamp", "expected_sha256"] : required,
-                         schema["properties"]!.AsObject().Select(member => member.Key));
+            string[] allowed = name switch
+            {
+                "prepare_signing" => ["filename", "stamp", "expected_sha256"],
+                "get_job" => ["job_id", "wait_seconds"],
+                _ => required,
+            };
+            Assert.Equal(allowed, schema["properties"]!.AsObject().Select(member => member.Key));
             Assert.Equal(name is "get_pdf_folder" or "verify_pdf" or "get_job", (bool)tool["annotations"]!["readOnlyHint"]!);
             Assert.Equal(name is "prepare_signing" or "prepare_signing_batch", (bool)tool["annotations"]!["openWorldHint"]!);
         }
         Assert.Contains("expected_sha256", (string)tools[0]!["description"]!);
         Assert.Contains("output_sha256", (string)tools[4]!["description"]!);
+        foreach (var index in new[] { 2, 3, 4, 5 })
+            Assert.Contains("Do not sleep", (string)tools[index]!["description"]!);
+        var wait = tools[4]!["inputSchema"]!["properties"]!["wait_seconds"]!;
+        Assert.Equal("integer", (string?)wait["type"]);
+        Assert.Equal(0, (int)wait["minimum"]!);
+        Assert.Equal(15, (int)wait["maximum"]!);
+        Assert.Equal(15, (int)wait["default"]!);
         var batch = tools[3]!["inputSchema"]!["properties"]!["documents"]!;
         Assert.Equal(2, (int)batch["minItems"]!);
         Assert.Equal(10, (int)batch["maxItems"]!);
@@ -166,6 +178,28 @@ public sealed class AppMcpRpcTests
         var parsed = Assert.IsType<AppMcpCall.PrepareSigningBatch>(Assert.Single(_calls));
         Assert.Equal(10, parsed.Documents.Count);
         Assert.Equal("10.pdf", parsed.Documents[^1].FileName);
+    }
+
+    [Fact]
+    public async Task Only_get_job_accepts_a_bounded_integer_wait()
+    {
+        var id = Guid.NewGuid();
+        string WithWait(string raw) => $$"""{"job_id":"{{id}}","wait_seconds":{{raw}}}""";
+        foreach (var raw in new[] { "null", "true", "false", "\"5\"", "[]", "{}", "-1", "16", "1234567890123", "1.5", "0.0", "1e-30" })
+            await Tool("get_job", WithWait(raw), fails: true);
+        await Tool("cancel_job", WithWait("0"), fails: true);
+        await Tool("get_pdf_folder", """{"wait_seconds":0}""", fails: true);
+        foreach (var name in new[] { "verify_pdf", "prepare_signing" })
+            await Tool(name, """{"filename":"a.pdf","wait_seconds":0}""", fails: true);
+        await Tool("prepare_signing_batch", """{"documents":[{"filename":"a.pdf"},{"filename":"b.pdf"}],"wait_seconds":0}""", fails: true);
+        await Tool("prepare_signing_batch", """{"documents":[{"filename":"a.pdf","wait_seconds":1},{"filename":"b.pdf"}]}""", fails: true);
+        Assert.Empty(_calls);
+        await Tool("get_job", $$"""{"job_id":"{{id}}"}""");
+        await Tool("get_job", WithWait("0"));
+        await Tool("get_job", WithWait("7"));
+        await Tool("get_job", WithWait("15"));
+        Assert.Equal([new AppMcpCall.GetJob(id, 15), new AppMcpCall.GetJob(id, 0),
+                      new AppMcpCall.GetJob(id, 7), new AppMcpCall.GetJob(id, 15)], _calls);
     }
 
     [Fact]

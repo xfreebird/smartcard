@@ -44,6 +44,7 @@ public enum MCPRPC {
         For 2–10 PDFs, submit one prepare_signing_batch with documents in order, up to 32 MiB total.
         """
     private static let attachmentInstructions = "For a PDF attachment, call get_pdf_folder first. " + copyInstructions
+    private static let pendingInstructions = "Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. If pending, call get_job again immediately. Do not sleep or submit signing again."
 
     private enum Tool: String, CaseIterable {
         case getPDFFolder = "get_pdf_folder"
@@ -64,7 +65,7 @@ public enum MCPRPC {
             case .prepareSigningBatch:
                 return "Request one approval for 2–10 distinct PDF filenames, 32 MiB total. Check get_job for all outcomes, including partial outputs. Never retry automatically. " + attachmentInstructions
             case .getJob:
-                return "Check a signing request using its job_id. Check each output_path against output_sha256 before presenting signed files to the user."
+                return pendingInstructions + " Verify each output_path against output_sha256 (case-insensitive hex) before presenting signed files to the user."
             case .cancelJob:
                 return "Request cancellation. Check get_job until the outcome is final. A signature cannot be undone."
             }
@@ -78,7 +79,12 @@ public enum MCPRPC {
             case .getPDFFolder:
                 return closed([:], required: [])
             case .getJob, .cancelJob:
-                return closed(["job_id": ["type": "string", "format": "uuid"]], required: ["job_id"])
+                var properties: [String: Object] = ["job_id": ["type": "string", "format": "uuid"]]
+                if self == .getJob {
+                    properties["wait_seconds"] = ["type": "integer", "minimum": 0, "maximum": 15, "default": 15,
+                                                  "description": "Maximum wait for completion. Omit for normal use. Set 0 for a single immediate check."]
+                }
+                return closed(properties, required: ["job_id"])
             case .prepareSigningBatch:
                 return closed(["documents": ["type": "array", "minItems": 2, "maxItems": 10,
                                                "uniqueItems": true, "items": Tool.prepareSigning.schema]],
@@ -166,6 +172,37 @@ public enum MCPRPC {
         }
     }
 
+    private static func statusWait(_ arguments: inout Object) throws -> Duration {
+        guard let raw = arguments.removeValue(forKey: "wait_seconds") else { return .seconds(15) }
+        guard let value = raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+              ["i", "q", "s", "l"].contains(String(cString: value.objCType)),
+              let seconds = Int(value.stringValue), (0...15).contains(seconds) else {
+            throw InvalidArgument("wait_seconds must be an integer from 0 to 15.")
+        }
+        return .seconds(seconds)
+    }
+
+    // Only read-only status checks may repeat. The app verifies the client and job
+    // on each check. Sleeping releases the UI actor so approval can finish.
+    private static func execute(_ tool: Tool, arguments: Object, isolation: isolated (any Actor)?,
+                                call: (MCPCall) async -> Object) async throws -> Object {
+        var arguments = arguments
+        let wait = tool == .getJob ? try statusWait(&arguments) : .zero
+        let request = try operation(tool, arguments)
+        let deadline = ContinuousClock.now + wait
+        var fields = await call(request)
+        while fields["state"] as? String == "pending", fields["error"] == nil {
+            guard case .getJob = request, ContinuousClock.now < deadline else {
+                fields["next_step"] = pendingInstructions
+                break
+            }
+            try await Task.sleep(until: min(deadline, .now + .milliseconds(200)), clock: .continuous)
+            try Task.checkCancellation()
+            fields = await call(request)
+        }
+        return fields
+    }
+
     public static func respond(body: Data, version: String?, isolation: isolated (any Actor)? = #isolation,
                         call: @escaping (MCPCall) async -> [String: Any]) async -> (Int, Data?) {
         // A missing header is permitted for initialization and older Streamable HTTP clients.
@@ -213,7 +250,7 @@ public enum MCPRPC {
                   let info = params["clientInfo"] as? Object, info["name"] is String, info["version"] is String,
                   params["capabilities"] is Object else { return invalidParams() }
             return result(["protocolVersion": versions.contains(requested) ? requested : versions[0],
-                           "instructions": attachmentInstructions + " Never retry signing automatically. Poll get_job and verify each output_path against output_sha256 before sharing the signed files.",
+                           "instructions": attachmentInstructions + " Never retry signing automatically. For pending jobs follow next_step. " + pendingInstructions + " Verify each output_path against output_sha256 (case-insensitive hex) before sharing signed files.",
                            "capabilities": ["tools": Object()],
                            "serverInfo": ["name": "eSemnBun", "version": "1"]])
         case "ping":
@@ -229,9 +266,11 @@ public enum MCPRPC {
             }
             guard tool == .getPDFFolder || params["arguments"] != nil else { return invalidParams() }
             do {
-                return toolResult(await call(try operation(tool, arguments)))
+                return toolResult(try await execute(tool, arguments: arguments, isolation: isolation, call: call))
             } catch let invalid as InvalidArgument {
                 return toolResult(["error": invalid.message])
+            } catch is CancellationError {
+                return toolResult(["error": "CANCELLED"])
             } catch {
                 return invalidParams()
             }

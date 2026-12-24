@@ -69,7 +69,7 @@ MCP cannot list the folder, accept a caller-selected path or transfer a file. Th
 
 1. Call `get_pdf_folder` for the current selection. Do not infer it from settings, inspect other paths or enumerate files. If the tool is missing, refresh the client’s tools or ask the user to place the file manually.
 2. Check the size and compute SHA-256 over the original attachment bytes. With the user’s permission and the client’s **own local file access**, copy that PDF directly into the returned folder. Generate a fresh, visible basename ending in `.pdf` and use exclusive creation. Never overwrite or delete files. If access is unavailable or creation fails, stop and ask the user for help.
-3. Call `verify_pdf` with the new basename. Compare `input_sha256` with the original digest. Stop if they differ. A matching hash establishes that the bytes match, independently of the signature verdict.
+3. Call `verify_pdf` with the new basename. Compare `input_sha256` with the original digest. Compare all SHA-256 hexadecimal values case-insensitively. Stop if the digests differ. A matching hash establishes that the bytes match, independently of the signature verdict.
 4. If the user requested signing, call `prepare_signing` once with that basename and the **original** digest in `expected_sha256`. The app compares it with the captured PDF, so a file changed after verification cannot silently replace the attachment. On `PDF_MISMATCH`, stop. Never substitute the changed file’s hash. Matching files still require the usual desktop review and approval.
 
 ### verify_pdf
@@ -141,11 +141,23 @@ Batch replies replace the single-file fields with `documents` in request order. 
 
 ### get_job and cancel_job
 
-Preparation returns `job_id`, `state` and either `input_sha256` for one PDF or `documents` for a batch. Use that job UUID and the original client token for status and cancellation. The following UUID is illustrative.
+Preparation returns `job_id`, `state` and either `input_sha256` for one PDF or `documents` for a batch. Use the same job UUID and original client token for status and cancellation. Every `pending` result from `prepare_signing`, `prepare_signing_batch`, `get_job` or `cancel_job` includes this `next_step` string.
+
+> Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. If pending, call get_job again immediately. Do not sleep or submit signing again.
+
+For normal operation, call `get_job` with just `job_id`. The server waits up to 15 seconds and returns sooner when the job reaches a final state. Send one status request at a time. Allow enough time for the server to respond before the HTTP client times out. The following UUID is illustrative.
 
 ```json
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_job","arguments":{"job_id":"1e73eaaf-7990-48d0-bf21-361b74902138"}}}
 ```
+
+Only `get_job` accepts the optional `wait_seconds` argument. Use a JSON integer from 0 through 15, inclusive. The default is 15. For a single immediate status check, set it to 0. If the job is still pending, resume the default wait on the next call to avoid a busy loop.
+
+```json
+{"jsonrpc":"2.0","id":"snapshot","method":"tools/call","params":{"name":"get_job","arguments":{"job_id":"1e73eaaf-7990-48d0-bf21-361b74902138","wait_seconds":0}}}
+```
+
+To request cancellation, pass only `job_id` to `cancel_job`.
 
 ```json
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"cancel_job","arguments":{"job_id":"1e73eaaf-7990-48d0-bf21-361b74902138"}}}
@@ -153,7 +165,7 @@ Preparation returns `job_id`, `state` and either `input_sha256` for one PDF or `
 
 | State | Client action |
 | --- | --- |
-| `pending` | Wait and poll the same job. The app keeps device and approval stages private. Cancellation may still be in progress. |
+| `pending` | Call `get_job` immediately with the same `job_id`, even after a cancellation request. The app keeps device and approval stages private. |
 | `completed` | Each signed copy is a new file in the authorized folder. Read `output_filename`, `output_sha256` and `next_step`. If available, `output_path` gives the absolute path to the signed copy. |
 | `cancelled`, `expired` | Stop. A fresh request requires a new user decision. |
 | `failed` | Show the error and ask the user to check eSemnBun before taking any further action. |
@@ -162,7 +174,7 @@ One request at a time can await approval or sign. The review timeout is five min
 
 #### Returning the signed copy
 
-For one PDF, only a `completed` result from `get_job` can include `output_path`. For a batch, apply the following checks to each saved output in `documents`, including partial results. Treat every returned path as literal data. Use the client’s own local read access to compute SHA-256 over the actual file. Compare it with **`output_sha256`**, the digest of the signed bytes. The original attachment has a different hash. Only after a match may the agent present the verified file or a local link to the user in the requesting session. Never automatically forward the PDF or upload it to an external service.
+For one PDF, only a `completed` result from `get_job` can include `output_path`. For a batch, apply the following checks to each saved output in `documents`, including partial results. Treat every returned path as literal data. Use the client’s own local read access to compute SHA-256 over the actual file. Compare it with **`output_sha256`**, the digest of the signed bytes, ignoring hexadecimal letter case. The original attachment has a different hash. Only after a match may the agent present the verified file or a local link to the user in the requesting session. Never automatically forward the PDF or upload it to an external service.
 
 If the folder has moved or been replaced, or the output is unavailable, a retained completed job still reports `completed`, `output_filename` and `output_sha256`. The app withholds `output_path` and `next_step` directs the client to ask the user to check the local folder. Do the same if the client cannot read the file or the hash differs. Never reconstruct a missing path, search elsewhere or sign again to recover a file.
 

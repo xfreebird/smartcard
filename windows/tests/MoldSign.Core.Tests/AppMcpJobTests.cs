@@ -14,6 +14,9 @@ public sealed class AppMcpJobTests : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
     private static readonly byte[] Original = "%PDF-1.7\nsynthetic original\n%%EOF\n"u8.ToArray();
     private const string File1 = """{"filename":"review.pdf"}""";
+    private const string PendingStep = "Call get_job now with this job_id. It waits up to 15 seconds and returns early when ready. " +
+        "If pending, call get_job again immediately. Do not sleep or submit signing again.";
+    private static readonly TimeSpan BeforeDefaultDeadline = TimeSpan.FromSeconds(5);
 
     private readonly string _folder = AppMcpTestFolder.Create();
     private readonly (AppMcpClient Client, string Token) _owner = AppMcpClient.Issue("Editor");
@@ -51,8 +54,10 @@ public sealed class AppMcpJobTests : IDisposable
         AppMcpTestFolder.Delete(_folder);
     }
 
-    private Task<AppMcpReply> Post(string tool, string arguments, string? token = null) => _jobs!.RespondAsync(token ?? _owner.Token,
-        Encoding.UTF8.GetBytes($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{arguments}}}}}"""), "2025-11-25");
+    private Task<AppMcpReply> Post(string tool, string arguments, string? token = null, CancellationToken cancellation = default) =>
+        _jobs!.RespondAsync(token ?? _owner.Token,
+            Encoding.UTF8.GetBytes($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{arguments}}}}}"""),
+            "2025-11-25", cancellation);
 
     private async Task<Dictionary<string, string>> Call(string tool, string arguments, string? token = null)
     {
@@ -62,12 +67,16 @@ public sealed class AppMcpJobTests : IDisposable
     }
 
     private static string Job(string id) => $$"""{"job_id":"{{id}}"}""";
+    private static string Immediate(string id) => $$"""{"job_id":"{{id}}","wait_seconds":0}""";
 
     private static void Same(Dictionary<string, string> actual, params (string, string)[] expected) =>
         Assert.Equal(expected.OrderBy(field => field.Item1, StringComparer.Ordinal), actual.Select(field => (field.Key, field.Value)).OrderBy(field => field.Key, StringComparer.Ordinal));
 
-    private static (string, string)[] State(string id, string state, byte[]? input = null) =>
-        [("job_id", id), ("state", state), ("input_sha256", Hash(input ?? Original))];
+    private static (string, string)[] State(string id, string state, byte[]? input = null)
+    {
+        (string, string)[] fields = [("job_id", id), ("state", state), ("input_sha256", Hash(input ?? Original))];
+        return state == "pending" ? [.. fields, ("next_step", PendingStep)] : fields;
+    }
 
     private async Task<string> Prepare()
     {
@@ -83,15 +92,49 @@ public sealed class AppMcpJobTests : IDisposable
         return id;
     }
 
-    private async Task<Dictionary<string, string>> Final(string id)
+    private Task<Dictionary<string, string>> Final(string id) =>
+        Call("get_job", Job(id)).WaitAsync(BeforeDefaultDeadline);
+
+    [Fact]
+    public async Task Status_waits_are_bounded_and_never_repeat_a_review()
     {
-        using var limit = new CancellationTokenSource(Patience);
-        while (true)
-        {
-            var fields = await Call("get_job", Job(id));
-            if (fields["state"] != "pending") return fields;
-            await Task.Delay(10, limit.Token);
-        }
+        Open();
+        var id = await Prepare();
+        var waiting = Call("get_job", Job(id));
+        Assert.False(waiting.IsCompleted);
+        Same(await Call("get_job", Immediate(id)).WaitAsync(BeforeDefaultDeadline), State(id, "pending"));
+        var started = Environment.TickCount64;
+        var afterDeadline = await Call("get_job", $$"""{"job_id":"{{id}}","wait_seconds":1}""").WaitAsync(BeforeDefaultDeadline);
+        Assert.True(Environment.TickCount64 - started >= 900);
+        Same(afterDeadline, State(id, "pending"));
+        Assert.True(_job!.TryStartSigning(_bytes));
+        Assert.False(waiting.IsCompleted);
+        _answer.SetResult(Original);
+        var completed = await waiting.WaitAsync(BeforeDefaultDeadline);
+        Assert.Equal("completed", completed["state"]);
+        Assert.Equal(Hash(Original), completed["output_sha256"]);
+        Assert.Contains("case-insensitive", completed["next_step"]);
+        Assert.Equal(completed, await Call("get_job", Job(id)).WaitAsync(BeforeDefaultDeadline));
+        Assert.Equal(1, _reviews);
+    }
+
+    [Fact]
+    public async Task Cancelling_a_poll_leaves_the_job_and_other_waiters_alone()
+    {
+        Open();
+        var id = await Prepare();
+        using var cancellation = new CancellationTokenSource();
+        var detached = Post("get_job", Job(id), cancellation: cancellation.Token);
+        var remaining = Call("get_job", Job(id));
+        Assert.False(detached.IsCompleted);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => detached.WaitAsync(BeforeDefaultDeadline));
+        Assert.False(_withdrawn.Task.IsCompleted);
+        Assert.True(_job!.Authorized);
+        Assert.False(remaining.IsCompleted);
+        _answer.SetCanceled();
+        Same(await remaining.WaitAsync(BeforeDefaultDeadline), State(id, "cancelled"));
+        Assert.Equal(1, _reviews);
     }
 
     [Fact]
@@ -169,9 +212,10 @@ public sealed class AppMcpJobTests : IDisposable
         Assert.Equal(1, _reviews);
     }
 
-    private async Task<JsonObject> BatchCall(string arguments, string? id = null)
+    private async Task<JsonObject> BatchCall(string arguments, string? id = null, bool immediate = false)
     {
-        var response = id is null ? await Post("prepare_signing_batch", arguments) : await Post("get_job", Job(id));
+        var response = id is null ? await Post("prepare_signing_batch", arguments)
+            : await Post("get_job", immediate ? Immediate(id) : Job(id));
         Assert.Equal(200, response.Status);
         var result = JsonNode.Parse(response.Body!)!["result"]!;
         var fields = JsonNode.Parse((string)result["content"]![0]!["text"]!)!.AsObject();
@@ -194,15 +238,11 @@ public sealed class AppMcpJobTests : IDisposable
         await _presented.Task.WaitAsync(Patience);
         Same(await Call("cancel_job", Job(id), _other.Token), ("error", "JOB_NOT_FOUND"));
         Assert.True(_job!.Authorized);
+        var waiting = BatchCall("", id);
+        Assert.False(waiting.IsCompleted);
         Assert.Equal(200, (await Post("cancel_job", Job(id))).Status);
         Assert.False(_job.Authorized);
-        using var limit = new CancellationTokenSource(Patience);
-        JsonObject result;
-        do
-        {
-            await Task.Delay(10, limit.Token);
-            result = await BatchCall("", id);
-        } while ((string?)result["state"] == "pending");
+        var result = await waiting.WaitAsync(BeforeDefaultDeadline);
         Assert.Equal("cancelled", (string?)result["state"]);
         Assert.All(result["documents"]!.AsArray(), item => Assert.Null(item!["output_filename"]));
         Assert.Equal(2, Directory.GetFiles(_folder).Length);
@@ -232,14 +272,17 @@ public sealed class AppMcpJobTests : IDisposable
         File.WriteAllBytes(At("second.pdf"), TestPdf.Pages(2));
         var pending = await BatchCall("""{"documents":[{"filename":"review.pdf"},{"filename":"second.pdf"}]}""");
         var job = await inFlight.Task.WaitAsync(Patience);
+        var request = Job((string)pending["job_id"]!);
+        var waiting = Post("get_job", request);
+        Assert.False(waiting.IsCompleted);
         _jobs!.UpdateClients([_other.Client]);
+        Assert.Equal(new AppMcpReply(401), await waiting.WaitAsync(BeforeDefaultDeadline));
         sign.SetResult();
         await stopped.Task.WaitAsync(Patience);
         Assert.ThrowsAny<OperationCanceledException>(job.ThrowIfRevoked);
         Assert.Equal(1, signatures);
         var output = Assert.Single(Directory.GetFiles(_folder, "*-semnat-*.pdf"));
         Assert.Equal(File.ReadAllBytes(At("review.pdf")), File.ReadAllBytes(output));
-        var request = Job((string)pending["job_id"]!);
         Assert.Equal(new AppMcpReply(401), await Post("get_job", request));
         Same(await Call("get_job", request, _other.Token), ("error", "JOB_NOT_FOUND"));
     }
@@ -301,6 +344,7 @@ public sealed class AppMcpJobTests : IDisposable
             """);
         var id = (string)pending["job_id"]!;
         Assert.Equal("pending", (string?)pending["state"]);
+        Assert.Equal(PendingStep, (string?)pending["next_step"]);
         Assert.False(pending.ContainsKey("input_sha256"));
         Assert.Equal(2, pending["documents"]!.AsArray().Count);
         var (job, snapshots) = await reviewed.Task.WaitAsync(Patience);
@@ -316,22 +360,18 @@ public sealed class AppMcpJobTests : IDisposable
         Assert.Equal(second, snapshots[1]);
         authorize.SetResult();
         await firstSaved.Task.WaitAsync(Patience);
+        var waiting = BatchCall("", id);
         try
         {
-            Assert.True(JsonNode.DeepEquals(pending, await BatchCall("", id)));
+            Assert.True(JsonNode.DeepEquals(pending, await BatchCall("", id, immediate: true)));
             var cancel = await Post("cancel_job", Job(id));
             var content = JsonNode.Parse(cancel.Body!)!["result"]!["content"]![0]!["text"]!;
             Assert.True(JsonNode.DeepEquals(pending, JsonNode.Parse(content.GetValue<string>())));
+            Assert.False(waiting.IsCompleted);
         }
         finally { resume.SetResult(); }
 
-        using var limit = new CancellationTokenSource(Patience);
-        JsonObject result;
-        do
-        {
-            await Task.Delay(10, limit.Token);
-            result = await BatchCall("", id);
-        } while ((string?)result["state"] == "pending");
+        var result = await waiting.WaitAsync(BeforeDefaultDeadline);
         Assert.Equal(scenario == "save failed" ? "failed" : scenario, (string?)result["state"]);
         if (scenario == "save failed") Assert.Equal("SIGNED_OUTPUT_NOT_SAVED", (string?)result["error"]);
         Assert.Contains("output_sha256", (string)result["next_step"]!);
@@ -433,7 +473,7 @@ public sealed class AppMcpJobTests : IDisposable
         await _presented.Task.WaitAsync(Patience);
         Same(await Call("prepare_signing", File1, _other.Token), ("error", "BUSY"));
         Same(await Call("cancel_job", Job(id)), State(id, "pending"));
-        Same(await Call("get_job", Job(id)), State(id, "pending"));
+        Same(await Call("get_job", Immediate(id)), State(id, "pending"));
         _answer.SetCanceled();
         Same(await Final(id), State(id, "cancelled"));
         // The next prompt has to wait a little.
@@ -481,7 +521,7 @@ public sealed class AppMcpJobTests : IDisposable
         Open(TimeSpan.FromSeconds(2));
         var id = await Prepare();
         await _withdrawn.Task.WaitAsync(Patience);
-        Same(await Call("get_job", Job(id)), State(id, "pending"));
+        Same(await Call("get_job", Immediate(id)), State(id, "pending"));
         Assert.False(_job!.TryStartSigning(_bytes));
         _answer.SetResult(Original);
         Same(await Final(id), State(id, "expired"));

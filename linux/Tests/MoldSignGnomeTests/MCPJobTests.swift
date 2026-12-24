@@ -74,6 +74,38 @@ final class MCPJobTests: GnomeTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
 
+    func testGetJobReturnsImmediatelyOnRequestAndOtherwiseWaitsForCompletion() throws {
+        let pending = try call("prepare_signing", ["filename": "test.pdf"])
+        let job = try XCTUnwrap(job)
+        let hint = try XCTUnwrap(pending["next_step"])
+        XCTAssertTrue(hint.contains("get_job"))
+        XCTAssertTrue(hint.contains("15 seconds"))
+        XCTAssertTrue(hint.contains("Do not sleep"))
+        let immediate = try call("get_job", ["job_id": job.id.uuidString, "wait_seconds": 0])
+        XCTAssertEqual(immediate, pending)
+        let signed = try Data(contentsOf: file) + Data("\n% signed".utf8)
+        after(milliseconds: 120) { [weak self] in
+            job.signingStarted()
+            self?.finish?(.success(signed))
+        }
+        let completed = try call("get_job", ["job_id": job.id.uuidString])
+        XCTAssertEqual(completed["state"], "completed")
+        XCTAssertEqual(completed["output_sha256"], signed.sha256().hexString)
+        XCTAssertTrue(try XCTUnwrap(completed["next_step"]).contains("output_sha256"))
+        XCTAssertEqual(reviewCount, 1)
+    }
+
+    func testRevokingClientDuringGetJobWithholdsTheResponse() throws {
+        let pending = try call("prepare_signing", ["filename": "test.pdf"])
+        let id = try XCTUnwrap(pending["job_id"])
+        let other = try XCTUnwrap(second).0
+        after(milliseconds: 120) { [weak self] in self?.jobs.updateClients([other]) }
+        _ = try call("get_job", ["job_id": id], status: 401)
+        XCTAssertTrue(cancelled)
+        finish?(.failure(CancellationError()))
+        XCTAssertEqual(reviewCount, 1)
+    }
+
     func testAttachmentDiscoveryCollisionAndHashVerificationBeforeReview() throws {
         _ = try call("get_pdf_folder", [:], credential: "invalid", status: 401)
         let original = try Data(contentsOf: file)
@@ -139,7 +171,10 @@ final class MCPJobTests: GnomeTestCase {
         XCTAssertNil(job)
         let pending = try call("prepare_signing", ["filename": "test.pdf", "stamp": ["pages": "all"]])
         let job = try XCTUnwrap(job)
-        XCTAssertEqual(pending, ["state": "pending", "job_id": job.id.uuidString, "input_sha256": hash])
+        let hint = try XCTUnwrap(pending["next_step"])
+        XCTAssertTrue(hint.contains("get_job"))
+        XCTAssertEqual(pending, ["state": "pending", "job_id": job.id.uuidString,
+                                 "input_sha256": hash, "next_step": hint])
         XCTAssertEqual(job.stamp?.documentSHA256, hash)
         XCTAssertEqual(job.stamp?.allPages, true)
         XCTAssertEqual(try call("prepare_signing", ["filename": "test.pdf"]), ["error": "BUSY"])
@@ -198,6 +233,8 @@ final class MCPJobTests: GnomeTestCase {
         try another.write(to: next, options: .atomic)
         let pending = try request("prepare_signing_batch", ["documents": [first, other]])
         let job = try XCTUnwrap(job)
+        let hint = try XCTUnwrap(pending["next_step"] as? String)
+        XCTAssertTrue(hint.contains("get_job"))
         let args = ["job_id": job.id.uuidString]
         XCTAssertEqual(pending["job_id"] as? String, args["job_id"])
         XCTAssertNil(pending["input_sha256"])
@@ -218,10 +255,12 @@ final class MCPJobTests: GnomeTestCase {
         let entries = try FileManager.default.contentsOfDirectory(atPath: root.path)
         XCTAssertEqual(entries.filter { $0.contains("-semnat-") }.count, 1)
         for tool in ["get_job", "cancel_job"] {
-            let partial = try request(tool, args)
+            var arguments: [String: Any] = args
+            if tool == "get_job" { arguments["wait_seconds"] = 0 }
+            let partial = try request(tool, arguments)
             XCTAssertEqual(partial["state"] as? String, "pending")
             XCTAssertEqual(partial["documents"] as? [[String: String]], items)
-            XCTAssertNil(partial["next_step"])
+            XCTAssertEqual(partial["next_step"] as? String, hint)
         }
         XCTAssertEqual(mayStart?(), true)
         try publish(1, another)

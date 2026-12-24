@@ -103,6 +103,16 @@ final class RPCTests: XCTestCase {
                 XCTAssertTrue(properties.isEmpty)
                 XCTAssertEqual((tool["annotations"] as? Object)?["readOnlyHint"] as? Bool, true)
                 continue
+            case "get_job":
+                XCTAssertEqual(schema["required"] as? [String], ["job_id"])
+                XCTAssertEqual(Set(properties.keys), ["job_id", "wait_seconds"])
+                XCTAssertEqual(properties["job_id"]?["type"] as? String, "string")
+                let wait = try XCTUnwrap(properties["wait_seconds"])
+                XCTAssertEqual(wait["type"] as? String, "integer")
+                XCTAssertEqual(wait["minimum"] as? Int, 0)
+                XCTAssertEqual(wait["maximum"] as? Int, 15)
+                XCTAssertEqual(wait["default"] as? Int, 15)
+                continue
             case "prepare_signing_batch":
                 XCTAssertEqual(schema["required"] as? [String], ["documents"])
                 XCTAssertEqual(Set(properties.keys), ["documents"])
@@ -138,12 +148,40 @@ final class RPCTests: XCTestCase {
         XCTAssertEqual(verification, reply)
         reply = ["job_id": id.uuidString, "state": "pending"]
         let signing = try await tool("prepare_signing", ["filename": file])
-        XCTAssertEqual(signing, reply)
+        XCTAssertEqual(signing["job_id"], id.uuidString)
+        XCTAssertEqual(signing["state"], "pending")
+        XCTAssertTrue(try XCTUnwrap(signing["next_step"]).contains("get_job"))
+        reply = ["job_id": id.uuidString, "state": "completed"]
         _ = try await tool("get_job", ["job_id": id.uuidString.lowercased()])
         reply = ["error": "job_expired"]
         let cancelled = try await tool("cancel_job", ["job_id": id.uuidString], fails: true)
         XCTAssertEqual(cancelled, reply)
         XCTAssertEqual(calls, [.verifyPDF(file), .prepareSigning(file), .getJob(id), .cancelJob(id)])
+    }
+
+    func testOnlyGetJobAcceptsAnIntegerWaitWithinBounds() async throws {
+        let id = UUID()
+        reply = ["job_id": id.uuidString, "state": "completed"]
+        for value in [0, 1, 15] {
+            let status = try await tool("get_job", ["job_id": id.uuidString, "wait_seconds": value])
+            XCTAssertEqual(status, reply)
+        }
+        reply = ["job_id": id.uuidString, "state": "pending"]
+        let immediate = try await tool("get_job", ["job_id": id.uuidString, "wait_seconds": 0])
+        XCTAssertEqual(immediate["state"], "pending")
+        XCTAssertTrue(try XCTUnwrap(immediate["next_step"]).contains("get_job"))
+        for value in [false, true, "0", "15", -1, 16, 0.5, 14.9, NSNull(), [], Object()] as [Any] {
+            _ = try await tool("get_job", ["job_id": id.uuidString, "wait_seconds": value], fails: true)
+        }
+        _ = try await tool("get_job", ["wait_seconds": 1], fails: true)
+        _ = try await tool("cancel_job", ["job_id": id.uuidString, "wait_seconds": 0], fails: true)
+        _ = try await tool("get_pdf_folder", ["wait_seconds": 0], fails: true)
+        for toolName in ["prepare_signing", "verify_pdf"] {
+            _ = try await tool(toolName, ["filename": "a.pdf", "wait_seconds": 0], fails: true)
+        }
+        let docs = [["filename": "a.pdf"], ["filename": "b.pdf"]]
+        _ = try await tool("prepare_signing_batch", ["documents": docs, "wait_seconds": 0], fails: true)
+        XCTAssertEqual(calls, Array(repeating: .getJob(id), count: 4))
     }
 
     func testInvalidInputsNeverDispatchOrEchoValues() async throws {

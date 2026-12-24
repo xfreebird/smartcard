@@ -18,7 +18,7 @@ Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un 
 | `verify_pdf` | Verifică offline PDF-ul indicat. Returnează numărul de semnături, amprenta fișierului și rezultatul. Nu cere cardul sau aprobarea ta. |
 | `prepare_signing` | Deschide un PDF pentru examinare. Agentul poate propune paginile și poziția ștampilei vizibile. Poți modifica ștampila, aproba sau refuza cererea. |
 | `prepare_signing_batch` | Deschide 2–10 PDF-uri de cel mult 32 MiB în total într-o singură fereastră. Verifici fiecare fișier și ajustezi ștampila. Aprobi întreaga listă o singură dată. |
-| `get_job` | Arată starea cererii acelui client. După semnare, returnează numele fișierului semnat, amprenta și, dacă este disponibilă, calea absolută. |
+| `get_job` | Așteaptă implicit până la 15 secunde. La `pending`, verifică imediat aceeași cerere. Pentru fiecare copie semnată primești numele, amprenta și, dacă este disponibilă, calea absolută. |
 | `cancel_job` | Cere anularea. O semnătură deja aplicată nu poate fi retrasă. |
 
 Alege un dosar separat și pune în el doar PDF-urile destinate clienților autorizați. Agentul trebuie să cunoască numele fișierului. Prin MCP nu poate explora dosare sau descărca PDF-ul. La semnare se creează o copie în același dosar. Verifică numele primit înainte de a o deschide.

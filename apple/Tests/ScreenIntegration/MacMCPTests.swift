@@ -264,7 +264,7 @@ final class MacMCPTests: XCTestCase {
         }
         XCTAssertEqual(s.review.cancellations, 1)
         job.signingStarted()
-        let signing = try await s.tool("get_job", lookup)
+        let signing = try await s.tool("get_job", ["job_id": try XCTUnwrap(lookup["job_id"]), "wait_seconds": 0])
         XCTAssertEqual(signing, pending)
         let synthetic = Data("%PDF-1.7\nfixture output\n%%EOF\n".utf8)
         s.review.finish(.success(synthetic))

@@ -18,7 +18,7 @@ With **eSemnBun running on your computer**, a local agent can check a PDF or bri
 | `verify_pdf` | Checks the named PDF offline. Returns the signature count, file hash and verdict without a card or a prompt. |
 | `prepare_signing` | Opens one PDF for review. The agent can suggest pages and a visible stamp position. You can edit the stamp, approve or decline. |
 | `prepare_signing_batch` | Opens one review for 2–10 PDFs totaling up to 32 MiB. Preview each file and edit its stamp. Your approval covers the whole list. |
-| `get_job` | Shows the status of that client’s request. When signing completes, it returns the signed filename, hash and, when available, the absolute path. |
+| `get_job` | Waits up to 15 seconds by default. On `pending`, check the same job again immediately. Each signed copy has a filename, hash and, when available, an absolute path. |
 | `cancel_job` | Requests cancellation. A signature already made cannot be undone. |
 
 Use a dedicated folder and put only PDFs you intend to share with authorized clients there. The agent must know the filename. It cannot browse folders or retrieve the PDF through MCP. A completed signature creates a new file beside the original. Check the returned filename before opening or verifying it.
