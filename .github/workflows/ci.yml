@@ -232,7 +232,7 @@ jobs:
           MSIGN_REQUIRE_DISPLAY: '1'
         run: |
           python3 scripts/ci/check-linux-design-system.py
-          xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions
+          timeout --verbose --kill-after=20s 12m stdbuf -oL -eL xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions
       - name: Native GTK mock UI journeys
         env:
           GDK_BACKEND: x11
@@ -395,7 +395,8 @@ jobs:
             windows/**/*.csproj
             windows/Directory.Build.props
             windows/global.json
-      - working-directory: windows
+      - name: Windows portable tests
+        working-directory: windows
         run: dotnet test MoldSign.Portable.slnf
       - name: Build mock-capable Windows app
         run: dotnet build windows/src/MoldSign.App -c Debug -p:Platform=x64

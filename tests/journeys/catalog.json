@@ -1,6 +1,86 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "docs/user-guide/journey-inventory.md",
+  "workflow_steps": {
+    "Application integration tests": {
+      "job": "apple-apps",
+      "command": "swift test --package-path apple"
+    },
+    "Swift core and app policy unit tests on the simulator": {
+      "job": "ios-app",
+      "command": "bash apple/scripts/run-ios-unit-tests.sh"
+    },
+    "Native macOS mock UI journeys": {
+      "job": "apple-apps",
+      "command": "bash scripts/ci/test-apple-ui.sh macos",
+      "if": "vars.APPLE_UI_TESTS == 'true'"
+    },
+    "Native iOS mock UI journeys": {
+      "job": "ios-app",
+      "command": "bash scripts/ci/test-apple-ui.sh ios",
+      "if": "vars.APPLE_UI_TESTS == 'true'"
+    },
+    "Test (Apple frameworks)": {
+      "job": "swift-macos",
+      "command": "swift test"
+    },
+    "Core + CLI tests": {
+      "job": "linux",
+      "command": "swift test"
+    },
+    "Check the reader CLI and offline verification": {
+      "job": "linux",
+      "command": "python3 ../../scripts/test-cli-json.py"
+    },
+    "GNOME application integration tests": {
+      "job": "linux",
+      "command": "swift test --package-path linux"
+    },
+    "Native GTK mock UI journeys": {
+      "job": "linux",
+      "command": "python3 linux/scripts/test-ui-journeys.py"
+    },
+    "Build and test Android (bounded dependency-download retries)": {
+      "job": "android",
+      "command": ":core:test :transport-usb:testDebugUnitTest :app:testDebugUnitTest"
+    },
+    "Native Android mock UI journeys": {
+      "job": "android",
+      "command": "bash android/scripts/test-journeys.sh"
+    },
+    "Windows portable tests": {
+      "job": "windows",
+      "command": "dotnet test MoldSign.Portable.slnf"
+    },
+    "Native Windows verification UI journeys": {
+      "job": "windows",
+      "command": "& windows/scripts/test-verification-journeys.ps1"
+    },
+    "Native Windows mock workflow UI journeys": {
+      "job": "windows",
+      "command": "& windows/scripts/test-mock-workflows.ps1"
+    },
+    "Native Windows first launch": {
+      "job": "windows",
+      "command": "& windows/scripts/test-first-launch.ps1"
+    },
+    "Native Windows browser bookmarks": {
+      "job": "windows",
+      "command": "& windows/scripts/test-browser-bookmarks.ps1"
+    },
+    "Native Windows demo persistence": {
+      "job": "windows",
+      "command": "& windows/scripts/test-demo-mode.ps1"
+    },
+    "Native Windows card scrolling": {
+      "job": "windows",
+      "command": "& windows/scripts/test-card-page-scroll.ps1"
+    },
+    "Native Windows reader helper lifecycle": {
+      "job": "windows",
+      "command": "& windows/scripts/test-insertion-helper.ps1"
+    }
+  },
   "suites": {
     "apple-journeys": {
       "path": "apple/Tests/InteractionUITests/VerificationJourneyUITests.swift",
@@ -9,7 +89,11 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-all-apple-platforms-ci-43040752719"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native macOS mock UI journeys",
+        "Native iOS mock UI journeys"
+      ]
     },
     "apple-documents": {
       "path": "apple/Tests/InteractionUITests/DocumentsUITests.swift",
@@ -17,7 +101,10 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-local-iphone-ipad-2026-11-11"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "apple-carousel": {
       "path": "apple/Tests/InteractionUITests/CardCarouselUITests.swift",
@@ -25,7 +112,10 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "apple-demo": {
       "path": "apple/Tests/InteractionUITests/DemoModeUITests.swift",
@@ -33,7 +123,10 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "apple-presentation": {
       "path": "apple/Tests/InteractionUITests/ScreenshotReviewUITests.swift",
@@ -41,7 +134,9 @@
         "ios"
       ],
       "level": "presentation-capture",
-      "execution": "not-run-in-this-change"
+      "execution": "manual",
+      "boundary": "Opt-in screenshot capture with MSIGN_SCREENSHOT_REVIEW=1. No automated CI journey is selected.",
+      "workflow_steps": []
     },
     "apple-library": {
       "path": "apple/Tests/DocumentLibraryTests",
@@ -50,7 +145,11 @@
         "ios"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Application integration tests",
+        "Swift core and app policy unit tests on the simulator"
+      ]
     },
     "apple-batch": {
       "path": "apple/Tests/AppBatchTests",
@@ -59,7 +158,11 @@
         "ios"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Application integration tests",
+        "Swift core and app policy unit tests on the simulator"
+      ]
     },
     "apple-verification": {
       "path": "apple/Tests/VerificationPoliciesTests",
@@ -68,7 +171,11 @@
         "ios"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Application integration tests",
+        "Swift core and app policy unit tests on the simulator"
+      ]
     },
     "apple-insertion": {
       "path": "apple/Tests/ReaderInsertionPolicyTests",
@@ -76,7 +183,10 @@
         "macos"
       ],
       "level": "policy",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Application integration tests"
+      ]
     },
     "android-journeys": {
       "path": "android/app/src/androidTest/kotlin/md/moldsign/app/JourneyAutomation.kt",
@@ -84,7 +194,11 @@
         "android"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "boundary": "The journeys phase uses an Android phone emulator. It does not certify a tablet layout, physical NFC or USB hardware.",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     },
     "android-batch": {
       "path": "android/app/src/androidTest/kotlin/md/moldsign/app/SigningWorkflowIntegration.kt",
@@ -92,7 +206,10 @@
         "android"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     },
     "android-app": {
       "path": "android/app/src/test/kotlin/md/moldsign/app",
@@ -100,7 +217,10 @@
         "android"
       ],
       "level": "policy",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Build and test Android (bounded dependency-download retries)"
+      ]
     },
     "android-core": {
       "path": "android/core/src/test/kotlin/md/moldsign/core",
@@ -108,7 +228,10 @@
         "android"
       ],
       "level": "integration",
-      "execution": "passed-with-documented-skips-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Build and test Android (bounded dependency-download retries)"
+      ]
     },
     "android-usb": {
       "path": "android/transport-usb/src/test/kotlin/md/moldsign/transport/usb",
@@ -116,7 +239,10 @@
         "android"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Build and test Android (bounded dependency-download retries)"
+      ]
     },
     "android-protection": {
       "path": "android/app/src/androidTest/kotlin/md/moldsign/app/FileProtectionInstrumentation.kt",
@@ -124,7 +250,11 @@
         "android"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "boundary": "The storage, prepare and verify phases run through this instrumentation entry point. Its other registered suites require separate selection.",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     },
     "linux-journeys": {
       "path": "linux/scripts/test-ui-journeys.py",
@@ -132,7 +262,10 @@
         "linux"
       ],
       "level": "ui-interaction-and-presentation",
-      "execution": "passed-21-scenarios-xvfb-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native GTK mock UI journeys"
+      ]
     },
     "linux-app": {
       "path": "linux/Tests/MoldSignGnomeTests",
@@ -140,7 +273,10 @@
         "linux"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "GNOME application integration tests"
+      ]
     },
     "windows-journeys": {
       "path": "windows/scripts/test-verification-journeys.ps1",
@@ -148,7 +284,10 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows verification UI journeys"
+      ]
     },
     "windows-demo": {
       "path": "windows/scripts/test-demo-mode.ps1",
@@ -156,7 +295,10 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "not-run-in-this-change"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows demo persistence"
+      ]
     },
     "windows-card": {
       "path": "windows/scripts/test-card-page-scroll.ps1",
@@ -164,7 +306,10 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "not-run-in-this-change"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows card scrolling"
+      ]
     },
     "windows-launch": {
       "path": "windows/scripts/test-first-launch.ps1",
@@ -172,7 +317,10 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "not-run-in-this-change"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows first launch"
+      ]
     },
     "windows-insertion": {
       "path": "windows/scripts/test-insertion-helper.ps1",
@@ -180,7 +328,10 @@
         "windows"
       ],
       "level": "integration",
-      "execution": "not-run-in-this-change"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows reader helper lifecycle"
+      ]
     },
     "windows-core": {
       "path": "windows/tests/MoldSign.Core.Tests",
@@ -188,7 +339,10 @@
         "windows"
       ],
       "level": "integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Windows portable tests"
+      ]
     },
     "swift-core": {
       "path": "swift/MoldSignKit/Tests/MoldSignKitTests",
@@ -198,7 +352,12 @@
         "linux"
       ],
       "level": "integration",
-      "execution": "passed-with-documented-skips-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Test (Apple frameworks)",
+        "Swift core and app policy unit tests on the simulator",
+        "Core + CLI tests"
+      ]
     },
     "mac-mcp": {
       "path": "apple/Tests/MacMCPTests",
@@ -206,16 +365,22 @@
         "macos"
       ],
       "level": "integration",
-      "execution": "runtime-required"
+      "execution": "ci",
+      "workflow_steps": [
+        "Application integration tests"
+      ]
     },
     "cli-json": {
       "path": "scripts/test-cli-json.py",
       "platforms": [
-        "macos",
         "linux"
       ],
       "level": "process-integration",
-      "execution": "passed-2026-11-11"
+      "execution": "ci",
+      "boundary": "The JSON process check runs on Linux. The macOS executable listing check does not exercise these commands.",
+      "workflow_steps": [
+        "Check the reader CLI and offline verification"
+      ]
     },
     "apple-mock-workflows": {
       "path": "apple/Tests/InteractionUITests/MockWorkflowUITests.swift",
@@ -224,8 +389,12 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-all-apple-platforms-ci-43040752719",
-      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy."
+      "execution": "conditional-ci",
+      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy.",
+      "workflow_steps": [
+        "Native macOS mock UI journeys",
+        "Native iOS mock UI journeys"
+      ]
     },
     "android-mock-workflows": {
       "path": "android/app/src/androidTest/kotlin/md/moldsign/app/MockWorkflowAutomation.kt",
@@ -233,8 +402,11 @@
         "android"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11",
-      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy."
+      "execution": "ci",
+      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy.",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     },
     "windows-mock-workflows": {
       "path": "windows/scripts/test-mock-workflows.ps1",
@@ -242,8 +414,11 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "passed-2026-11-11",
-      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy."
+      "execution": "ci",
+      "boundary": "Injected mock signer and fictional inputs; production controls and batch policy.",
+      "workflow_steps": [
+        "Native Windows mock workflow UI journeys"
+      ]
     },
     "apple-protection": {
       "path": "apple/Tests/InteractionUITests/ProtectionFlowUITests.swift",
@@ -251,7 +426,10 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-local-iphone-ipad-2026-11-11"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "android-protection-workflow": {
       "path": "android/app/src/androidTest/kotlin/md/moldsign/app/ProtectionWorkflowIntegration.kt",
@@ -259,7 +437,10 @@
         "android"
       ],
       "level": "integration",
-      "execution": "passed-local-api36-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     },
     "linux-protection": {
       "path": "linux/scripts/ui_protection_journey.py",
@@ -267,7 +448,10 @@
         "linux"
       ],
       "level": "ui-interaction-and-integration",
-      "execution": "passed-local-fedora-21-scenario-batch-2026-11-11"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native GTK mock UI journeys"
+      ]
     },
     "apple-floating-actions": {
       "path": "apple/Tests/InteractionUITests/FloatingActionUITests.swift",
@@ -275,8 +459,11 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-local-phone-tablet-ios18-ios26-2026-11-12",
-      "boundary": "Native action placement and enabled state with fictional cards; retained light/dark and accessibility screenshots."
+      "execution": "conditional-ci",
+      "boundary": "Native action placement and enabled state using fictional cards.",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "macos-floating-actions": {
       "path": "apple/Tests/InteractionUITests/MacFloatingActionUITests.swift",
@@ -284,8 +471,11 @@
         "macos"
       ],
       "level": "ui-interaction",
-      "execution": "compiled-local-runtime-blocked-automation-authentication-2026-11-12",
-      "boundary": "Four XCTest methods; injected signing services and fictional cards. Native execution pending local administrator authentication."
+      "execution": "conditional-ci",
+      "boundary": "Tests use injected signing services and fictional cards. The macOS UI job requires APPLE_UI_TESTS.",
+      "workflow_steps": [
+        "Native macOS mock UI journeys"
+      ]
     },
     "mac-browser": {
       "path": "apple/Tests/InteractionUITests/MacBrowserUITests.swift",
@@ -293,7 +483,10 @@
         "macos"
       ],
       "level": "ui-interaction",
-      "execution": "compiled-locally-native-accessibility-journey-exercised-separately"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native macOS mock UI journeys"
+      ]
     },
     "ios-browser": {
       "path": "apple/Tests/InteractionUITests/FloatingActionUITests.swift",
@@ -301,7 +494,10 @@
         "ios"
       ],
       "level": "ui-interaction",
-      "execution": "passed-local-iphone-ipad-2026-12-09"
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
     },
     "windows-browser": {
       "path": "windows/scripts/test-browser-bookmarks.ps1",
@@ -309,7 +505,150 @@
         "windows"
       ],
       "level": "ui-interaction",
-      "execution": "requires-interactive-windows-desktop"
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Windows browser bookmarks"
+      ]
+    },
+    "apple-nfc": {
+      "path": "apple/Tests/InteractionUITests/NFCSigningChoiceUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
+    },
+    "apple-saved-identities": {
+      "path": "apple/Tests/InteractionUITests/MobileIdentityUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
+    },
+    "apple-pin-actions": {
+      "path": "apple/Tests/InteractionUITests/PINActionsUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
+    },
+    "apple-shared-pin": {
+      "path": "apple/Tests/InteractionUITests/SharedCardPINUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
+    },
+    "apple-settings": {
+      "path": "apple/Tests/InteractionUITests/SettingsNavigationUITests.swift",
+      "platforms": [
+        "ios"
+      ],
+      "level": "ui-interaction",
+      "execution": "conditional-ci",
+      "workflow_steps": [
+        "Native iOS mock UI journeys"
+      ]
+    },
+    "android-saved-identities": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/SavedIdentityRemovalIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "integration",
+      "phase": "saved-identities",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
+    },
+    "android-identity-portrait": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/IdentityPortraitIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "integration",
+      "phase": "identity-portrait",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
+    },
+    "android-identity-scan": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/IdentityScanIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "integration",
+      "phase": "identity-scan",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
+    },
+    "android-identity-rotation": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/IdentityRotationIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "integration",
+      "phase": "identity-rotation",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
+    },
+    "apple-mobile-services": {
+      "path": "apple/Tests/MobileServicesTests",
+      "platforms": [
+        "ios"
+      ],
+      "level": "integration",
+      "execution": "ci",
+      "workflow_steps": [
+        "Swift core and app policy unit tests on the simulator"
+      ]
+    },
+    "android-browser-authentication": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/BrowserAuthenticationUIIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "ui-interaction",
+      "phase": "browser-authentication",
+      "boundary": "Checks the certificate selection UI and dismissal without NFC or a PIN.",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
+    },
+    "android-edge-to-edge": {
+      "path": "android/app/src/androidTest/kotlin/md/moldsign/app/EdgeToEdgeUIIntegration.kt",
+      "platforms": [
+        "android"
+      ],
+      "level": "ui-interaction",
+      "phase": "edge-to-edge",
+      "boundary": "The CI phone emulator checks insets and controls. Tablet windows still need explicit runtime checks.",
+      "execution": "ci",
+      "workflow_steps": [
+        "Native Android mock UI journeys"
+      ]
     }
   },
   "journeys": [
@@ -382,7 +721,9 @@
         "android-core",
         "linux-app",
         "windows-card",
-        "windows-core"
+        "windows-core",
+        "apple-saved-identities",
+        "android-saved-identities"
       ],
       "acceptance": "Selection remains stable during read, resize and removal; reread refreshes only matching card.",
       "edge_cases": [
@@ -473,7 +814,8 @@
         "apple-mock-workflows",
         "android-mock-workflows",
         "linux-journeys",
-        "windows-mock-workflows"
+        "windows-mock-workflows",
+        "apple-settings"
       ],
       "acceptance": "Saved placement/page selection is used by signing and cancellation preserves prior settings.",
       "edge_cases": [
@@ -680,7 +1022,7 @@
         "windows",
         "linux"
       ],
-      "goal": "Saved documents and details",
+      "goal": "Signed documents and details",
       "suites": [
         "apple-documents",
         "apple-library",
@@ -746,7 +1088,9 @@
         "linux-app",
         "windows-core",
         "apple-batch",
-        "apple-mock-workflows"
+        "apple-mock-workflows",
+        "android-browser-authentication",
+        "apple-settings"
       ],
       "acceptance": "Only admitted origins reach consent; deny/cancel/timeout never signs; stopped hosts ignore late answers.",
       "edge_cases": [
@@ -796,12 +1140,19 @@
       "platforms": [
         "macos",
         "ios",
+        "android",
+        "windows",
         "linux"
       ],
       "goal": "Saved PIN management",
       "suites": [
         "apple-batch",
-        "linux-app"
+        "apple-pin-actions",
+        "apple-shared-pin",
+        "android-app",
+        "android-saved-identities",
+        "linux-app",
+        "windows-core"
       ],
       "acceptance": "Saved credentials stay certificate-bound; cancellation stops signing; deletion removes only intended entry.",
       "edge_cases": [
@@ -827,7 +1178,8 @@
       "suites": [
         "linux-app",
         "apple-presentation",
-        "windows-card"
+        "windows-card",
+        "apple-settings"
       ],
       "acceptance": "Language/theme changes persist and native text/layout remains readable.",
       "edge_cases": [
@@ -854,7 +1206,8 @@
         "apple-batch",
         "android-app",
         "windows-demo",
-        "linux-app"
+        "linux-app",
+        "apple-settings"
       ],
       "acceptance": "Demo is explicit and isolated from live documents, credentials, readers and listeners.",
       "edge_cases": [
@@ -894,6 +1247,205 @@
         "stale callback"
       ],
       "runtime_check": "Execute the listed suites on every applicable target; inspect the native interaction and output artifacts.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G21",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Pair a phone and authorize a computer request",
+      "suites": [
+        "swift-core",
+        "apple-saved-identities",
+        "android-core",
+        "android-app",
+        "windows-core",
+        "linux-app"
+      ],
+      "acceptance": "Match the pairing code on both devices. Each transfer of a saved copy requires separate approval on the phone. Declining leaves the computer without a new copy.",
+      "edge_cases": [
+        "wrong or expired code",
+        "Bluetooth denied",
+        "connection lost",
+        "different certificate",
+        "revoked pairing"
+      ],
+      "runtime_check": "Pair two real devices over Bluetooth. Deny a photo request, approve another, then forget the pairing and check that it no longer connects. Fake links cannot prove radio or permission behavior.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G22",
+      "platforms": [
+        "ios",
+        "android"
+      ],
+      "goal": "Sign a batch with NFC",
+      "suites": [
+        "apple-nfc",
+        "apple-shared-pin",
+        "apple-batch",
+        "apple-mobile-services",
+        "android-app",
+        "android-core"
+      ],
+      "acceptance": "NFC remains selectable with a reader attached. One presentation signs the batch without a photo read. Check the certificate before using a saved PIN and never retry a rejected PIN automatically.",
+      "edge_cases": [
+        "reader connected",
+        "no saved card",
+        "different card",
+        "contact lost",
+        "user cancelled"
+      ],
+      "runtime_check": "Use a supported iPhone and Android device with a contactless test card. Verify both signed outputs. Check mismatch and PIN rejection only with a simulator.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G23",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Inspect and clear the diagnostic log",
+      "suites": [
+        "swift-core",
+        "android-core",
+        "windows-core",
+        "linux-app"
+      ],
+      "acceptance": "Logging starts off. After opt-in, the log contains diagnostic events and omits identifying details, PINs, filenames, document contents and raw card messages.",
+      "edge_cases": [
+        "logging disabled",
+        "redaction",
+        "export cancelled",
+        "log deleted"
+      ],
+      "runtime_check": "Enable logging on each platform, exercise a fictional failure, inspect an exported log for private values, then clear the log and disable logging.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G24",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Preview a device report",
+      "suites": [
+        "swift-core",
+        "android-core",
+        "windows-core",
+        "linux-app",
+        "apple-settings"
+      ],
+      "acceptance": "A non-signing probe reports the detected reader or token separately from signing support. It asks for no PIN and masks personal data.",
+      "edge_cases": [
+        "empty reader",
+        "unknown token",
+        "unsupported signing",
+        "reader disconnect",
+        "cancelled export"
+      ],
+      "runtime_check": "Check the report with supported hardware and an unrecognized or experimental device where available. Compare the preview and saved file without recording device identifiers.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G25",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Manage saved cards and optional photo details",
+      "suites": [
+        "apple-saved-identities",
+        "apple-shared-pin",
+        "apple-batch",
+        "apple-verification",
+        "android-app",
+        "android-saved-identities",
+        "android-identity-portrait",
+        "android-identity-scan",
+        "android-identity-rotation",
+        "windows-core",
+        "linux-app",
+        "apple-settings"
+      ],
+      "acceptance": "A card may have a PIN, a photo and details, both or neither. Keep each identity distinct. Forgetting it removes associated local data without deleting signed documents.",
+      "edge_cases": [
+        "upgrade from previous storage",
+        "two cards",
+        "no signing PIN",
+        "cancelled unlock",
+        "rotation during entry",
+        "saved copy without certificate"
+      ],
+      "runtime_check": "Upgrade with synthetic saved records. Read and save a card without signing, open it again, switch cards, cancel an unlock, and remove only the selected card. Verify OS credential deletion on each platform.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G26",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Adjust per-page stamps in a mixed-layout PDF",
+      "suites": [
+        "apple-verification",
+        "swift-core",
+        "android-app",
+        "android-core",
+        "windows-core",
+        "linux-app"
+      ],
+      "acceptance": "Keep the stamp proportions and placement inside each page when switching page sizes and rotation. Editing one page preserves the other placements.",
+      "edge_cases": [
+        "portrait to landscape",
+        "rotated page",
+        "different crop box",
+        "cancel edits"
+      ],
+      "runtime_check": "Move and resize the stamp on distinct pages. Apply, reopen the editor and compare the preview with a rendered signed PDF. Cancelling the editor alone cannot verify placement.",
+      "coverage": "partial"
+    },
+    {
+      "id": "G27",
+      "platforms": [
+        "macos",
+        "ios",
+        "android",
+        "windows",
+        "linux"
+      ],
+      "goal": "Apply a stamp to all queued PDFs",
+      "suites": [
+        "apple-verification",
+        "android-app",
+        "windows-core",
+        "linux-app"
+      ],
+      "acceptance": "Apply to all queued PDFs maps pages to each target document, preserves applicable page overrides, and leaves non-PDF files alone.",
+      "edge_cases": [
+        "shorter target PDF",
+        "missing chosen pages",
+        "mixed file types",
+        "queue option disabled"
+      ],
+      "runtime_check": "Queue PDFs of different lengths and a non-PDF file. Compare each edited preview and signed result with the queue option on, then repeat with it off.",
       "coverage": "partial"
     },
     {
@@ -982,7 +1534,8 @@
       "suites": [
         "apple-documents",
         "apple-presentation",
-        "apple-batch"
+        "apple-batch",
+        "apple-mobile-services"
       ],
       "acceptance": "Import through system Files/share extension and export through system share UI.",
       "edge_cases": [
@@ -1004,7 +1557,10 @@
         "apple-carousel",
         "apple-documents",
         "apple-presentation",
-        "apple-floating-actions"
+        "apple-floating-actions",
+        "apple-saved-identities",
+        "apple-nfc",
+        "apple-pin-actions"
       ],
       "acceptance": "Wide and compact layouts retain selection and queue through rotation/resize.",
       "edge_cases": [
@@ -1105,7 +1661,9 @@
       ],
       "goal": "Tablet window adaptation",
       "suites": [
-        "android-journeys"
+        "android-journeys",
+        "android-identity-rotation",
+        "android-edge-to-edge"
       ],
       "acceptance": "Rail/compact layout retains queue/card when resized.",
       "edge_cases": [
@@ -1218,7 +1776,7 @@
         "windows",
         "linux"
       ],
-      "goal": "List readers and certificate",
+      "goal": "List readers, inspect a certificate and read optional card details",
       "suites": [
         "swift-core",
         "windows-core"
@@ -1229,18 +1787,20 @@
         "multiple readers",
         "card removed"
       ],
-      "runtime_check": "Validate installed executable capabilities first. Real-card success, OS credential providers and package-manager installation require explicit runtime evidence; automated core cases use synthetic identities.",
+      "runtime_check": "Check the selected reader with an authorized card and export the photo to a new file. These read-only operations need no signing PIN.",
       "coverage": "partial"
     },
     {
       "id": "C03",
       "platforms": [
         "macos",
+        "windows",
         "linux"
       ],
       "goal": "Sign PDF",
       "suites": [
-        "swift-core"
+        "swift-core",
+        "windows-core"
       ],
       "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
       "edge_cases": [
@@ -1255,11 +1815,13 @@
       "id": "C04",
       "platforms": [
         "macos",
+        "windows",
         "linux"
       ],
       "goal": "Sign XAdES",
       "suites": [
-        "swift-core"
+        "swift-core",
+        "windows-core"
       ],
       "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
       "edge_cases": [
@@ -1295,12 +1857,14 @@
       "id": "C06",
       "platforms": [
         "macos",
+        "windows",
         "linux"
       ],
       "goal": "Verify document and JSON",
       "suites": [
         "cli-json",
-        "swift-core"
+        "swift-core",
+        "windows-core"
       ],
       "acceptance": "Run the documented command and assert exit code, structured output, output bytes and absence of unintended writes.",
       "edge_cases": [
@@ -1337,7 +1901,7 @@
         "windows",
         "linux"
       ],
-      "goal": "MCP trusted roots",
+      "goal": "Desktop MCP folder and client permissions",
       "suites": [
         "mac-mcp",
         "linux-app",
@@ -1355,11 +1919,15 @@
     {
       "id": "C09",
       "platforms": [
-        "macos"
+        "macos",
+        "windows",
+        "linux"
       ],
-      "goal": "Desktop approval protocol",
+      "goal": "Review a desktop MCP request and suggested stamp",
       "suites": [
-        "mac-mcp"
+        "mac-mcp",
+        "linux-app",
+        "windows-core"
       ],
       "acceptance": "Accept authorized local requests only and require a separate user decision for each job.",
       "edge_cases": [
@@ -1367,7 +1935,7 @@
         "expired job",
         "revoked client"
       ],
-      "runtime_check": "Try cancellation and expiry from a local client and confirm no unintended writes.",
+      "runtime_check": "Open an authorized request, adjust the suggested stamp, decline and verify that no copy was written. Approve a fresh request and verify the output in the selected folder.",
       "coverage": "partial"
     },
     {
@@ -1377,18 +1945,18 @@
         "windows",
         "linux"
       ],
-      "goal": "No unattended agent signing in the CLI",
+      "goal": "Run reader CLI scripts in silent mode",
       "suites": [
         "cli-json",
         "windows-core"
       ],
-      "acceptance": "Reject the old MCP command and expose only the card reader as a CLI signing method.",
+      "acceptance": "Silent mode does not prompt. Missing input fails without retry. Reject the retired MCP command and use only a reader for card operations.",
       "edge_cases": [
         "legacy MCP command",
         "unsupported transport",
         "invalid certificate selector"
       ],
-      "runtime_check": "Inspect the installed CLI capabilities and verify the package contains no standalone MCP helper.",
+      "runtime_check": "Exercise silent mode with redirected synthetic input, missing input and the wrong certificate selector. Verify package contents and absence of a standalone MCP executable.",
       "coverage": "partial"
     },
     {
@@ -1705,6 +2273,5 @@
         "Check owner-only output permissions"
       ]
     }
-  ],
-  "execution_report": "docs/reports/native-test-validation-2026-11-11.md"
+  ]
 }

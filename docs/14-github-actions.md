@@ -36,6 +36,11 @@ App Review submission is its own workflow (`apple-app-review.yml`) and Play prod
 
 ## CI selection and cost
 
+Android CI checks three identity flows with fictional data. The `identity-portrait` suite
+validates portrait conversion, `identity-scan` verifies OCR and both dates, and
+`identity-rotation` keeps manual entry and the detail sheet open after a rotation.
+Each suite must return its own completion marker.
+
 Android's required native batch also runs `edge-to-edge`: light/dark icon appearance, full-window
 content and safe navigation/title bounds, plus the production PIN dialog's actions above a real
 emulator keyboard. A suite-specific completion marker is required; an adb shell success alone
@@ -50,7 +55,7 @@ The iOS batch also requires native carousel gestures, demo/share/restart tests, 
 
 iOS validation uses one job per device family with `max-parallel: 1` for the single-slot Xcode pool. The job timeout is 90 minutes per device, including compilation. The 60-minute UI step includes cold simulator startup and permits one recovery on an erased simulator if XCTest loses the app process. The combined results must account for every required case. Both the protection and Documents postchecks must pass. Evidence artifacts include the family name.
 
-The iOS CI wrapper requires an explicit `iPhone` or `iPad` argument and boots only that family's selected simulator. Within the newest eligible runtime, prefer iPhone Duo and iPad mini (falling back to another available tablet). The smaller tablet framebuffer reduces pressure on the 7 GB hosted machine while retaining regular-width tablet navigation, both orientations and all 58 cases. Never select an older runtime solely to obtain a smaller device. Both device families still run every suite. Separate jobs avoid loading the Duo-only 27.1 runtime and the iPad 27.0 runtime together; a simultaneous run encountered an app-launch timeout while both runtimes were active. `MSIGN_UI_FAIL_FAST=1` stops the worker and its child processes after a failed suite or result/postcheck, then shuts down the simulator. Cancellation follows the same cleanup path. Matrix fail-fast is disabled: a phone host failure must not hide the independent tablet result. The families remain sequential and each failed device stops immediately; the aggregate still requires both families, and an investigated rerun can preserve the already-passing family. A successful run requires both matrix jobs and every suite. Direct local `run-mock-ui-tests.sh` calls keep collecting all suites unless that flag is explicitly set. Incomplete results, assertion failures and timeouts remain failures. Native XCTest runners use `-collect-test-diagnostics never` to avoid Xcode spending up to ten additional minutes collecting a whole-simulator sysdiagnose after a failed test. Normal XCTest logs, screenshots, recordings and result bundles are retained.
+The iOS CI wrapper requires an explicit `iPhone` or `iPad` argument and boots only that family's selected simulator. Within the newest eligible runtime, prefer iPhone Duo and iPad mini (falling back to another available tablet). The smaller tablet framebuffer reduces pressure on the 7 GB hosted machine while retaining regular-width tablet navigation, both orientations and all 59 cases. Never select an older runtime solely to obtain a smaller device. Both device families still run every suite. Separate jobs avoid loading the Duo-only 27.1 runtime and the iPad 27.0 runtime together; a simultaneous run encountered an app-launch timeout while both runtimes were active. `MSIGN_UI_FAIL_FAST=1` stops the worker and its child processes after a failed suite or result/postcheck, then shuts down the simulator. Cancellation follows the same cleanup path. Matrix fail-fast is disabled: a phone host failure must not hide the independent tablet result. The families remain sequential and each failed device stops immediately; the aggregate still requires both families, and an investigated rerun can preserve the already-passing family. A successful run requires both matrix jobs and every suite. Direct local `run-mock-ui-tests.sh` calls keep collecting all suites unless that flag is explicitly set. Incomplete results, assertion failures and timeouts remain failures. Native XCTest runners use `-collect-test-diagnostics never` to avoid Xcode spending up to ten additional minutes collecting a whole-simulator sysdiagnose after a failed test. Normal XCTest logs, screenshots, recordings and result bundles are retained.
 
 The iOS evidence artifact retains each protection suite's `roundtrip.json` alongside XCTest bundles,
 test logs and simulator inventories, so restored-byte hashes and private output permissions remain reviewable.
@@ -116,6 +121,9 @@ GH_HOST=github.com gh workflow run apple-app-review.yml -R xfreebird/smartcard \
 The owner can run the same script locally with the secrets folder's App Store Connect key (`ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH`): `python3 scripts/app_store_submit.py --platform ios --version X.Y.Z --build EXACT_BUILD --operation status`.
 
 ## Expected cases and recovery
+
+The Linux integration and coverage jobs run their GNOME tests under Xvfb with line-buffered output. The 12-minute command deadline leaves time for the runner to upload the last test name if a dialog never closes. A timeout fails the check. Reproduce it using the same Swift image and libadwaita version, then rerun the full suite after the fix.
+
 
 | Result/case | Meaning and next action |
 | --- | --- |

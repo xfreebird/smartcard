@@ -1,4 +1,4 @@
-# Installation artifacts for every platform (docs/11), always published as a GitHub Release:
+# Installation artifacts for every platform (docs/11). hold_publication retains files for manual signing.
 #   tag `v*` push        → release named after the tag
 #   "Run workflow"       → release v<MARKETING_VERSION> (or the `tag` input); created if missing, else its files are
 #                          replaced. `only: macos` etc. rebuilds one platform and swaps just its files in.

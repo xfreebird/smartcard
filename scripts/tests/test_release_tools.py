@@ -62,7 +62,8 @@ class JourneyCoverageTests(TempCase):
         catalog = json.loads((REPO / 'tests/journeys/catalog.json').read_text())
         incomplete = [row['id'] for row in catalog['journeys']
                       if row['coverage'] != 'automated' or set(row['platforms']) != {
-                          platform for name in row['suites'] for platform in catalog['suites'][name]['platforms']
+                          platform for name in row['suites'] if catalog['suites'][name]['execution'] != 'manual'
+                          for platform in catalog['suites'][name]['platforms']
                           if platform in row['platforms']}]
         gate = run('scripts/check-journey-coverage.py', '--require-full-automation')
         if incomplete:
@@ -70,8 +71,11 @@ class JourneyCoverageTests(TempCase):
         else:
             self.assertEqual(gate.code, 0)
 
-    def test_inconsistent_catalogs_are_rejected(self):
-        copy_into(self.tmp, 'tests/journeys/catalog.json')
+    def fixture(self):
+        copy_into(self.tmp, 'tests/journeys/catalog.json', '.github/workflows/ci.yml',
+                  'apple/scripts/run-ios-ui-batch.sh', 'apple/scripts/run-mock-ui-tests.sh',
+                  'android/scripts/test-journeys.sh',
+                  'android/app/src/androidTest/kotlin/md/moldsign/app/FileProtectionInstrumentation.kt')
         catalog = json.loads((self.tmp / 'tests/journeys/catalog.json').read_text())
         source = self.tmp / catalog['source']
         source.parent.mkdir(parents=True)
@@ -83,10 +87,50 @@ class JourneyCoverageTests(TempCase):
             path.touch()
         (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
         self.assertEqual(run('scripts/check-journey-coverage.py', root=self.tmp).code, 0)
+        return catalog
+
+    def test_inconsistent_catalogs_are_rejected(self):
+        catalog = self.fixture()
         catalog['journeys'][0]['suites'] = ['missing-suite']
         (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
         with self.assertRaises(AssertionError):
             run('scripts/check-journey-coverage.py', root=self.tmp)
+
+    def test_ci_step_name_invocation_and_condition_are_checked(self):
+        self.fixture()
+        workflow = self.tmp / '.github/workflows/ci.yml'
+        source = workflow.read_text()
+        for before, after, error in [
+            ('Native Windows first launch', 'Obsolete launch step', 'Expected one CI step'),
+            ('& windows/scripts/test-demo-mode.ps1', '# & windows/scripts/test-demo-mode.ps1', 'Missing CI invocation'),
+            ("if: vars.APPLE_UI_TESTS == 'true'", 'if: false', 'Changed CI condition'),
+        ]:
+            with self.subTest(change=before):
+                workflow.write_text(source.replace(before, after))
+                with self.assertRaisesRegex(AssertionError, error):
+                    run('scripts/check-journey-coverage.py', root=self.tmp)
+
+    def test_compiled_suite_must_be_selected_by_the_runner(self):
+        self.fixture()
+        for path, selection, error in [
+            ('apple/scripts/run-ios-ui-batch.sh', 'MobileIdentityUITests', 'iOS batch omits'),
+            ('apple/scripts/run-mock-ui-tests.sh', 'MacBrowserUITests', 'macOS batch omits'),
+            ('android/scripts/test-journeys.sh', 'identity-rotation', 'Android runner omits'),
+        ]:
+            with self.subTest(path=path):
+                runner = self.tmp / path
+                source = runner.read_text()
+                runner.write_text(source.replace(selection, ''))
+                with self.assertRaisesRegex(AssertionError, error):
+                    run('scripts/check-journey-coverage.py', root=self.tmp)
+                runner.write_text(source)
+
+    def test_manual_capture_is_not_automatic_coverage(self):
+        catalog = self.fixture()
+        catalog['journeys'][0].update(platforms=['ios'], coverage='automated', suites=['apple-presentation'])
+        (self.tmp / 'tests/journeys/catalog.json').write_text(json.dumps(catalog))
+        gate = run('scripts/check-journey-coverage.py', '--require-full-automation', root=self.tmp)
+        self.assertIn('Full automation gate not met: G01', gate.code)
 
 
 class ScreenshotIndexTests(TempCase):
