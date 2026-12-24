@@ -179,6 +179,7 @@ final class MacMCPJobs {
             guard owns(client), !Task.isCancelled else { return ["error": "CANCELLED"] }
             switch input {
             case .report(let fields): return fields
+            case .verification(let verification): return verification.fields
             case .sign(let documents):
                 guard documents.count == 1 || signBatch != nil else { return ["error": "SIGNING_NOT_CONFIRMED"] }
                 let job = MacMCPJob(client: client, documents: documents, timeout: timeout)

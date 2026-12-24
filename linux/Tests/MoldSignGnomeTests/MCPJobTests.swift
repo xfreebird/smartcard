@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import MoldSignKit
 import XCTest
@@ -161,11 +162,30 @@ final class MCPJobTests: GnomeTestCase {
         XCTAssertTrue(try XCTUnwrap(result["next_step"]).contains("Never sign again"))
     }
 
+    func testVerifyPDFReturnsAnOfflineReportWithoutOpeningAReview() throws {
+        let args = ["filename": "test.pdf"]
+        _ = try request("verify_pdf", args, credential: "invalid", status: 401)
+        let verify = try request("verify_pdf", args)
+        XCTAssertEqual(verify["status"] as? String, "no_recognized_signature")
+        XCTAssertEqual(verify["signature_count"] as? String, "0")
+        XCTAssertEqual(verify["input_sha256"] as? String, try Data(contentsOf: file).sha256().hexString)
+        XCTAssertEqual(verify["mode"] as? String, "offline")
+        for key in ["revocation_checked", "timestamp_signature_checked"] {
+            let checked = try XCTUnwrap(verify[key] as? NSNumber)
+            XCTAssertEqual(CFGetTypeID(checked), CFBooleanGetTypeID())
+            XCTAssertFalse(checked.boolValue)
+        }
+        let signatures = try XCTUnwrap(verify["signatures"] as? [[String: Any]])
+        XCTAssertTrue(signatures.isEmpty)
+        XCTAssertNil(verify["job_id"])
+        XCTAssertNil(job)
+        XCTAssertEqual(reviewCount, 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["test.pdf"])
+    }
+
     func testStampValidationAndFrozenBytesAreSharedWithApprovalAndOutput() throws {
         let original = try Data(contentsOf: file)
         let hash = original.sha256().hexString
-        let verify = try call("verify_pdf", ["filename": "test.pdf"])
-        XCTAssertEqual(verify, ["status": "no_recognized_signature", "signature_count": "0", "input_sha256": hash])
         let bad = try call("prepare_signing", ["filename": "test.pdf", "stamp": ["pages": "3"]])
         XCTAssertEqual(bad, ["error": "INVALID_STAMP"])
         XCTAssertNil(job)

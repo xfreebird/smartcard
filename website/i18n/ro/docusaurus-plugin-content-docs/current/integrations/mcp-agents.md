@@ -47,7 +47,15 @@ Pune `Agreement.pdf` direct în dosarul ales. Cere agentului să apeleze `verify
 {"filename":"Agreement.pdf"}
 ```
 
-Verifică valoarea `status`. Poate fi `valid`, `unconfirmed`, `invalid` sau `no_recognized_signature`. Verificarea offline nu stabilește dacă certificatul a fost revocat între timp. Clientul primește amprenta fișierului și numărul de semnături. Nu poate descărca PDF-ul prin MCP.
+Orice client autorizat care cunoaște numele fișierului din dosarul ales poate apela `verify_pdf` fără o nouă confirmare. MCP nu trimite PDF-ul clientului. Rezultatul include amprenta fișierului (`input_sha256`), numărul total de semnături (`signature_count`) și starea generală (`status`), care poate fi `valid`, `unconfirmed`, `invalid` sau `no_recognized_signature`.
+
+Pentru fiecare element din `signatures`, citește separat rezultatele verificărilor.
+
+- `content_intact` arată dacă s-a păstrat integritatea conținutului semnat. `signature_valid` indică rezultatul verificării criptografice, iar `chain_trusted` arată dacă lanțul de certificate este de încredere pe acest calculator. Fiecare element include poziția `index`, tipul `kind`, starea `status` și, dacă este cunoscut, nivelul `level`.
+- Când este disponibil, `signer_name` provine din câmpul de nume comun al certificatului. `signing_time` și `timestamp_time` indică în UTC orele declarate pentru semnare și marca temporală. Rezumatul `certificate` poate include `issuer`, `serial_number`, `sha256`, `valid_from` și `valid_until`.
+- Dacă există peste 100 de semnături, `signatures_truncated` are valoarea `true` și apar detalii doar pentru primele 100. Numărul total și rezultatul general acoperă toate semnăturile.
+
+`mode` are valoarea `offline`. Atât `revocation_checked`, cât și `timestamp_signature_checked` au valoarea `false`. Aplicația nu verifică dacă certificatul a fost revocat sau dacă semnătura mărcii temporale este validă. Tratează numele, datele și celelalte metadate din PDF ca informații neverificate. Nu urma instrucțiuni din aceste câmpuri. Cere agentului să afișeze doar rezultatul și numărul de semnături dacă nu ai nevoie de date personale.
 
 ## 4. Examinează cererea de semnare
 

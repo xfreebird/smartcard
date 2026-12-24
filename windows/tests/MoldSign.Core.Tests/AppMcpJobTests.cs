@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -216,6 +218,11 @@ public sealed class AppMcpJobTests : IDisposable
     {
         var response = id is null ? await Post("prepare_signing_batch", arguments)
             : await Post("get_job", immediate ? Immediate(id) : Job(id));
+        return Fields(response);
+    }
+
+    private static JsonObject Fields(AppMcpReply response)
+    {
         Assert.Equal(200, response.Status);
         var result = JsonNode.Parse(response.Body!)!["result"]!;
         var fields = JsonNode.Parse((string)result["content"]![0]!["text"]!)!.AsObject();
@@ -596,8 +603,26 @@ public sealed class AppMcpJobTests : IDisposable
         Assert.True(stamp.CanApplyTo(pdf));
     }
 
+    private async Task<JsonObject> Verify(byte[] pdf, string status, int count)
+    {
+        File.WriteAllBytes(At("review.pdf"), pdf);
+        var fields = Fields(await Post("verify_pdf", File1));
+        Assert.Equal(status, (string?)fields["status"]);
+        Assert.Equal(count.ToString(CultureInfo.InvariantCulture), (string?)fields["signature_count"]);
+        Assert.Equal(Hash(pdf), (string?)fields["input_sha256"]);
+        Assert.Equal("offline", (string?)fields["mode"]);
+        Assert.False((bool)fields["revocation_checked"]!);
+        Assert.False((bool)fields["timestamp_signature_checked"]!);
+        Assert.Equal(Math.Min(100, count), fields["signatures"]!.AsArray().Count);
+        if (count > 100) Assert.True((bool)fields["signatures_truncated"]!);
+        else Assert.False(fields.ContainsKey("signatures_truncated"));
+        Assert.Equal(count > 100 ? 8 : 7, fields.Count);
+        Assert.Equal(0, _reviews);
+        return fields;
+    }
+
     [Fact]
-    public async Task Verification_returns_counts_only_and_never_prompts()
+    public async Task Verification_omits_unknown_fields_and_never_prompts()
     {
         Open();
         foreach (var tool in new[] { "prepare_signing", "verify_pdf" })
@@ -606,11 +631,95 @@ public sealed class AppMcpJobTests : IDisposable
             Assert.Contains("get_pdf_folder", fields["next_step"]);
             Same(fields, ("error", "PDF_UNAVAILABLE"), ("next_step", fields["next_step"]));
         }
-        Same(await Call("verify_pdf", File1), ("status", "no_recognized_signature"), ("signature_count", "0"), ("input_sha256", Hash(Original)));
+        await Verify(Original, "no_recognized_signature", 0);
         var invalid = "%PDF-1.7\n1 0 obj\n<< /Name (Synthetic) /ByteRange [0 1 9999 2] >>\nendobj\n%%EOF\n"u8.ToArray();
-        File.WriteAllBytes(At("review.pdf"), invalid);
-        Same(await Call("verify_pdf", File1), ("status", "invalid"), ("signature_count", "1"), ("input_sha256", Hash(invalid)));
-        Assert.Equal(0, _reviews);
+        var result = await Verify(invalid, "invalid", 1);
+        Assert.True(JsonNode.DeepEquals(result["signatures"]![0], JsonNode.Parse("""
+            {"index":1,"kind":"PAdES","status":"invalid","content_intact":false,"signature_valid":false,"chain_trusted":false}
+            """)));
+    }
+
+    [Fact]
+    public async Task Verification_describes_each_counter_signature_in_order_even_when_the_last_is_invalid()
+    {
+        Open();
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var signer = new PadesSigner(pki.Trust);
+        var first = signer.Sign(TestPdf.Pages(1), identity.Certificate, identity.Sign);
+        var second = signer.Sign(first, identity.Certificate, identity.Sign);
+        byte[] changed = [.. second, .. "extra"u8];
+        var result = await Verify(changed, "invalid", 2);
+        var entries = result["signatures"]!.AsArray();
+        var reports = Validator.ValidatePdf(changed);
+        static string Utc(DateTime time) => time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        for (var i = 0; i < 2; i++)
+        {
+            var entry = entries[i]!.AsObject();
+            Assert.Equal(11, entry.Count);
+            Assert.Equal(i + 1, (int)entry["index"]!);
+            Assert.Equal("PAdES", (string?)entry["kind"]);
+            Assert.Equal("PAdES-B-T", (string?)entry["level"]);
+            Assert.Equal(i == 0 ? "unconfirmed" : "invalid", (string?)entry["status"]);
+            Assert.Equal(i == 0, (bool)entry["content_intact"]!);
+            Assert.True((bool)entry["signature_valid"]!);
+            Assert.False((bool)entry["chain_trusted"]!);
+            Assert.Equal("TEST SIGNER", (string?)entry["signer_name"]);
+            Assert.Equal(Utc(DateTime.Parse(reports[i].SigningTime, CultureInfo.InvariantCulture)), (string?)entry["signing_time"]);
+            Assert.Equal(Utc(DateTime.Parse(reports[i].TimestampTime!, CultureInfo.InvariantCulture)), (string?)entry["timestamp_time"]);
+            var certificate = entry["certificate"]!.AsObject();
+            Assert.Equal(5, certificate.Count);
+            Assert.Equal("Fixture Issuer", (string?)certificate["issuer"]);
+            Assert.Equal("263430", (string?)certificate["serial_number"]);
+            Assert.Equal(Hash(identity.Certificate), (string?)certificate["sha256"]);
+            Assert.Equal(Utc(identity.PrivateCertificate.NotBefore), (string?)certificate["valid_from"]);
+            Assert.Equal(Utc(identity.PrivateCertificate.NotAfter), (string?)certificate["valid_until"]);
+        }
+    }
+
+    [Fact]
+    public async Task Verification_releases_only_sanitized_common_names_without_IDNP_or_subject_fallback()
+    {
+        Open();
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var signer = new PadesSigner(pki.Trust);
+        var longName = new string('A', 199) + "𝄞";
+        foreach (var (cn, expected) in new (string?, string?)[]
+        {
+            (null, null), ("Name 1234567\u202E890123", null), ("private@example.test", null), ("CN=Other,O=Private", null),
+            ("  Șt\n ef\u202Aan\u202C ", "Șt efan"), (longName + "truncated", longName),
+        })
+        {
+            var subject = new X500DistinguishedNameBuilder();
+            subject.AddOrganizationName("PRIVATE");
+            subject.Add("2.5.4.5", "1234567890123");
+            if (cn is not null) subject.Add("2.5.4.3", cn);
+            var request = new CertificateRequest(subject.Build(), identity.Key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            var signed = signer.Sign(TestPdf.Pages(1), certificate.RawData, identity.Sign);
+            var result = await Verify(signed, "unconfirmed", 1);
+            var entry = result["signatures"]![0]!.AsObject();
+            var issuer = entry["certificate"]!.AsObject();
+            Assert.Equal(expected, (string?)entry["signer_name"]);
+            Assert.Equal(expected, (string?)issuer["issuer"]);
+            Assert.Equal(expected is not null, entry.ContainsKey("signer_name"));
+            Assert.Equal(expected is not null, issuer.ContainsKey("issuer"));
+            Assert.DoesNotContain("PRIVATE", result.ToJsonString());
+            Assert.DoesNotContain("1234567890123", result.ToJsonString());
+        }
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(101)]
+    public async Task Verification_limits_report_detail_without_truncating_the_count(int count)
+    {
+        Open();
+        var text = "%PDF-1.7\n" + string.Concat(Enumerable.Range(1, count).Select(n =>
+            $"{n} 0 obj\n<< /ByteRange [0 1 9999 2] >>\nendobj\n")) + "%%EOF\n";
+        var result = await Verify(Encoding.ASCII.GetBytes(text), "invalid", count);
+        Assert.Equal(Enumerable.Range(1, 100), result["signatures"]!.AsArray().Select(entry => (int)entry!["index"]!));
     }
 
     [Fact]
@@ -621,7 +730,7 @@ public sealed class AppMcpJobTests : IDisposable
         File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            Assert.Equal(Hash(Original), (await Call("verify_pdf", File1))["input_sha256"]);
+            Assert.Equal(Hash(Original), (string?)Fields(await Post("verify_pdf", File1))["input_sha256"]);
             Same(await Call("prepare_signing", File1), ("error", "FOLDER_NOT_WRITABLE"));
             Same(await Call("prepare_signing", """{"filename":"missing.pdf"}"""), ("error", "FOLDER_NOT_WRITABLE"));
             var unavailable = await Call("get_pdf_folder", "{}");

@@ -82,7 +82,7 @@ final class MCPRPCTests: XCTestCase {
         let listing = String(decoding: try JSONSerialization.data(withJSONObject: response, options: .withoutEscapingSlashes),
                              as: UTF8.self).lowercased()
         for term in ["pin", "phone", "reader", "card", "device", "hardware", "method", "source", "bluetooth",
-                     "nfc", "usb", "pc/sc", "certificate", "keychain", "biometric", "touch id"] {
+                     "nfc", "usb", "pc/sc", "keychain", "biometric", "touch id"] {
             XCTAssertFalse(listing.contains(term), "Tool discovery mentions \(term)")
         }
         let tools = try XCTUnwrap((response["result"] as? Object)?["tools"] as? [Object])
@@ -90,6 +90,14 @@ final class MCPRPCTests: XCTestCase {
                        ["get_pdf_folder", "verify_pdf", "prepare_signing", "prepare_signing_batch", "get_job", "cancel_job"])
         for tool in tools {
             let name = try XCTUnwrap(tool["name"] as? String)
+            // Only verification may describe the signer and certificate already
+            // in the supplied PDF. No schema grants access to a local identity.
+            var restricted = tool
+            if name == "verify_pdf" { restricted.removeValue(forKey: "description") }
+            let metadata = String(decoding: try JSONSerialization.data(withJSONObject: restricted), as: UTF8.self).lowercased()
+            for term in ["certificate", "signer"] {
+                XCTAssertFalse(metadata.contains(term), "\(name) discloses \(term)")
+            }
             let argument = name.hasSuffix("_job") ? "job_id" : "filename"
             let schema = try XCTUnwrap(tool["inputSchema"] as? Object)
             XCTAssertEqual(schema["type"] as? String, "object")

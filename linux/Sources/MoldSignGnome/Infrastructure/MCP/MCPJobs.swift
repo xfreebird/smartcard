@@ -236,6 +236,7 @@ final class MCPJobs {
                     guard self.owns(client) else { reply(["error": "ACCESS_REVOKED"]); return }
                     switch input {
                     case .report(let report): reply(report)
+                    case .verification(let verification): reply(verification.fields)
                     case .sign(let documents):
                         let job = MCPJob(client: client, documents: documents, timeout: .milliseconds(self.timeout))
                         self.nextPrompt = .now + .seconds(5)

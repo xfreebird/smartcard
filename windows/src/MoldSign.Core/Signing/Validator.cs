@@ -45,6 +45,9 @@ public sealed record VerificationReport
         value.Length == 13 && value.All(c => c >= '0' && c <= '9') ? value : null;
     public string Notes { get; init; } = "";
     public IReadOnlyDictionary<string, string> CertificateDetails { get; init; } = new Dictionary<string, string>();
+    // Machine-readable validity for PDF reports. The display dictionary uses local time and omits seconds.
+    public DateTimeOffset? CertificateNotBefore { get; init; }
+    public DateTimeOffset? CertificateNotAfter { get; init; }
 
     public Verdict Verdict => !(ContentIntact && SignatureValid) || TimestampImprintValid == false
         ? Verdict.Invalid
@@ -169,6 +172,7 @@ public static class Validator
                     reports.Add(new VerificationReport
                     {
                         Kind = "PAdES", Name = name, Signer = certificate.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(certificate),
+                        CertificateNotBefore = certificate.NotBefore.ToUniversalTime(), CertificateNotAfter = certificate.NotAfter.ToUniversalTime(),
                         ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(certificate, cms.Certificates),
                         SigningTime = attrs.TryGetValue("1.2.840.113549.1.9.5", out var signingTime) ? signingTime.Time().ToString("O", CultureInfo.InvariantCulture) : "",
                         TimestampTime = timestampTime, TimestampImprintValid = timestampValid,

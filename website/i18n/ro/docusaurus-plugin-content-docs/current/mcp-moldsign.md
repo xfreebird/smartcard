@@ -15,7 +15,7 @@ Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un 
 | Instrument | Ce se întâmplă |
 | --- | --- |
 | `get_pdf_folder` | Trimite clienților autorizați calea absolută a dosarului ales pentru PDF-uri. Nu listează fișierele și nu acordă acces la ele. |
-| `verify_pdf` | Verifică offline PDF-ul indicat. Returnează numărul de semnături, amprenta fișierului și rezultatul. Nu cere cardul sau aprobarea ta. |
+| `verify_pdf` | Verifică offline un PDF cu nume cunoscut, fără o nouă confirmare. Returnează amprenta, numărul de semnături, rezultatul și detalii pentru cel mult 100 de semnături, inclusiv numele semnatarilor când sunt disponibile. |
 | `prepare_signing` | Deschide un PDF pentru examinare. Agentul poate propune paginile și poziția ștampilei vizibile. Poți modifica ștampila, aproba sau refuza cererea. |
 | `prepare_signing_batch` | Deschide 2–10 PDF-uri de cel mult 32 MiB în total într-o singură fereastră. Verifici fiecare fișier și ajustezi ștampila. Aprobi întreaga listă o singură dată. |
 | `get_job` | Așteaptă implicit până la 15 secunde. La `pending`, verifică imediat aceeași cerere. Pentru fiecare copie semnată primești numele, amprenta și, dacă este disponibilă, calea absolută. |
@@ -27,7 +27,7 @@ Dacă are deja permisiuni locale, agentul poate copia în acest dosar un singur 
 
 Chiar dacă cererea pentru mai multe PDF-uri are starea `failed` sau `cancelled`, unele fișiere pot fi deja semnate. Verifică fiecare element din `documents`. Nu retrimite automat cererea.
 
-**Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client căile locale, numele fișierelor, amprentele și rezultatele.
+**Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client căile locale, numele fișierelor, amprentele, numele semnatarilor, detalii despre certificate și rezultatele verificării.
 
 ## Ce interfață aleg?
 
@@ -35,7 +35,7 @@ Chiar dacă cererea pentru mai multe PDF-uri are starea `failed` sau `cancelled`
 - **Site-urile** precum MSign folosesc [conexiunea cu browserul](./browser.md). Activarea ei nu acordă acces la MCP.
 - **Scripturile** folosesc CLI pentru semnare cu cititorul, citirea opțională a cardului, protejarea fișierelor și verificarea PDF sau XML. Vezi ghidul pentru [Mac](./platforms/macos-cli/mcp.md), [Windows](./platforms/windows-cli/mcp.md) sau [Linux](./platforms/linux-cli/mcp.md).
 
-Verificarea offline nu poate stabili dacă certificatul a fost revocat între timp. Pentru semnarea obișnuită, consultă [Semnare și verificare](./signing.md) sau [ghidul MoldSign](./moldsign.md).
+Verificarea offline acoperă toate semnăturile, dar nu verifică revocarea certificatelor sau semnătura mărcii temporale. Pentru semnarea obișnuită, consultă [Semnare și verificare](./signing.md) sau [ghidul MoldSign](./moldsign.md).
 
 ## Resurse pentru dezvoltatori
 

@@ -20,6 +20,30 @@ final class JobTests: XCTestCase {
         SHA256.hash(data: data).map { String(format: "%02X", $0) }.joined()
     }
 
+    // Decode as a client would. JSONDecoder distinguishes booleans from JSON 0/1.
+    private struct Verification: Decodable {
+        struct Signature: Decodable {
+            let index: Int
+            let kind, status: String
+            let contentIntact, signatureValid, chainTrusted: Bool
+        }
+        let status, signatureCount, mode: String
+        let revocationChecked, timestampSignatureChecked: Bool
+        let signatures: [Signature]
+        let signaturesTruncated: Bool?
+    }
+
+    private func verification(_ fields: [String: Any], pdf: Data) throws -> Verification {
+        XCTAssertEqual(fields["input_sha256"] as? String, digest(pdf))
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let result = try decoder.decode(Verification.self, from: JSONSerialization.data(withJSONObject: fields))
+        XCTAssertEqual(result.mode, "offline")
+        XCTAssertFalse(result.revocationChecked)
+        XCTAssertFalse(result.timestampSignatureChecked)
+        return result
+    }
+
     // Receiving a cancellation and acknowledging it are separate events on the phone.
     @MainActor
     private final class Review {
@@ -221,9 +245,12 @@ final class JobTests: XCTestCase {
             try data.write(to: folder.appendingPathComponent(name), options: .withoutOverwriting)
             return ["filename": name, "expected_sha256": digest(data)]
         }
-        for document in documents {
+        for (document, attachment) in zip(documents, attachments) {
             let report = try await send("verify_pdf", ["filename": try XCTUnwrap(document["filename"])])
-            XCTAssertEqual(report["input_sha256"] as? String, document["expected_sha256"])
+            let checked = try verification(report, pdf: attachment)
+            XCTAssertEqual(checked.status, "no_recognized_signature")
+            XCTAssertEqual(checked.signatureCount, "0")
+            XCTAssertTrue(checked.signatures.isEmpty)
         }
         let response = try await send("prepare_signing_batch", ["documents": documents])
         let id = try XCTUnwrap(response["job_id"] as? String)
@@ -495,13 +522,46 @@ final class JobTests: XCTestCase {
         }
         let missing = try await session.call("prepare_signing", ["filename": "missing.pdf"])
         try checkRecovery(missing, code: "PDF_UNAVAILABLE")
-        let unsigned = try await session.call("verify_pdf", file)
-        XCTAssertEqual(unsigned, ["status": "no_recognized_signature", "signature_count": "0",
-                                  "input_sha256": digest(original)])
+        let unsigned = try await session.object("verify_pdf", file)
+        let empty = try verification(unsigned, pdf: original)
+        XCTAssertEqual(empty.status, "no_recognized_signature")
+        XCTAssertEqual(empty.signatureCount, "0")
+        XCTAssertTrue(empty.signatures.isEmpty)
+        XCTAssertNil(empty.signaturesTruncated)
         let invalid = Data("%PDF-1.7\n/Name (Synthetic) /ByteRange [0 1 9999 2]\n%%EOF\n".utf8)
         try invalid.write(to: directory.appendingPathComponent("review.pdf"))
-        let report = try await session.call("verify_pdf", file)
-        XCTAssertEqual(report, ["status": "invalid", "signature_count": "1", "input_sha256": digest(invalid)])
+        let fields = try await session.object("verify_pdf", file)
+        let report = try verification(fields, pdf: invalid)
+        XCTAssertEqual(report.status, "invalid")
+        XCTAssertEqual(report.signatureCount, "1")
+        XCTAssertEqual(report.signatures.count, 1)
+        let signature = try XCTUnwrap(report.signatures.first)
+        XCTAssertEqual(signature.index, 1)
+        XCTAssertEqual(signature.kind, "PAdES")
+        XCTAssertEqual(signature.status, "invalid")
+        XCTAssertFalse(signature.contentIntact)
+        XCTAssertFalse(signature.signatureValid)
+        XCTAssertFalse(signature.chainTrusted)
+        // A PDF's own /Name and the validator's placeholders cannot supply certificate metadata.
+        let entry = try XCTUnwrap((fields["signatures"] as? [[String: Any]])?.first)
+        XCTAssertTrue(Set(entry.keys).isSubset(of: ["index", "kind", "level", "status", "content_intact",
+                                                   "signature_valid", "chain_trusted"]))
+        XCTAssertNil(session.review.job)
+    }
+
+    func testVerificationLimitsDetailsWithoutUndercountingSignatures() async throws {
+        let session = try session()
+        for count in [100, 101] {
+            let ranges = String(repeating: "/ByteRange [0 1 999999 2]\n", count: count)
+            let bytes = Data("%PDF-1.7\n\(ranges)%%EOF\n".utf8)
+            try bytes.write(to: directory.appendingPathComponent("review.pdf"))
+            let fields = try await session.object("verify_pdf", file)
+            let report = try verification(fields, pdf: bytes)
+            XCTAssertEqual(report.status, "invalid")
+            XCTAssertEqual(report.signatureCount, String(count))
+            XCTAssertEqual(report.signatures.map(\.index), Array(1...100))
+            XCTAssertEqual(report.signaturesTruncated, count > 100 ? true : nil)
+        }
         XCTAssertNil(session.review.job)
     }
 
@@ -511,8 +571,9 @@ final class JobTests: XCTestCase {
         try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
         defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
         try XCTSkipIf(manager.isWritableFile(atPath: directory.path), "Test process can override folder permissions")
-        let verification = try await session.call("verify_pdf", file)
-        XCTAssertEqual(verification["input_sha256"], digest(original))
+        let fields = try await session.object("verify_pdf", file)
+        let report = try verification(fields, pdf: original)
+        XCTAssertEqual(report.status, "no_recognized_signature")
         let signing = try await session.call("prepare_signing", file)
         XCTAssertEqual(signing, ["error": "FOLDER_NOT_WRITABLE"])
         XCTAssertNil(session.review.job)

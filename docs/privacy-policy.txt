@@ -108,11 +108,13 @@ On macOS, Windows and Linux you can enable a separate local MCP service for soft
 assistant. The service listens on this computer only. Choose a folder dedicated to PDFs. eSemnBun stores
 the folder selection, client names and token hashes. The configuration you copy contains a secret token.
 Keep it private. Each authorized client can check a known PDF in that folder offline without another
-prompt. The service can return a file hash, signature count and verification result.
+prompt. The service returns a file hash, signature count and verification results. For each reported
+signature, the client may see the signer's name, signing and timestamp dates, certificate issuer,
+serial number, fingerprint and validity dates from the PDF. It does not receive the full certificate.
 
 A client can request a signature and suggest a stamp. You review the request in eSemnBun. After approval,
 the app writes a signed copy in the chosen folder. The client can receive a request identifier, status,
-output filename and hashes. The MCP tools do not return PDF contents, card data, signing credentials
+folder and output paths, filenames and hashes. The MCP tools do not return the PDF itself, saved card data, signing credentials
 or your choice of signing method. A client with independent file permissions may still read the folder.
 Its provider’s privacy policy governs any information the client sends elsewhere.
 

@@ -9994,19 +9994,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate."
+            "value": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate, inclusiv date despre semnatari și certificate."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results with their providers."
+            "value": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results, including signer and certificate data, with their providers."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты."
+            "value": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты, включая данные о подписантах и сертификатах."
           }
         }
       }
@@ -10038,19 +10038,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clienții autorizați văd calea dosarului pentru a copia aici PDF-uri atașate. Pot verifica PDF-uri, cere semnături și primi calea fiecărei copii semnate din dosar. Subdosarele sunt excluse."
+            "value": "Clienții autorizați văd calea dosarului ca să copieze aici PDF-urile atașate. Pot cere semnături și primi calea fiecărei copii semnate. La verificarea PDF-urilor, văd numele semnatarilor și datele certificatelor. Subdosarele sunt excluse."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorized clients see the folder path to copy PDF attachments here. They can verify PDFs, request signatures and get the path to each signed copy saved here. Subfolders are excluded."
+            "value": "Authorized clients see the folder path to copy PDF attachments here. They can request signatures and get each signed copy’s path. When they verify PDFs, they see signer names and certificate details. Subfolders are excluded."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Клиенты с доступом видят путь к папке для копирования PDF-вложений. Они могут проверять PDF, запрашивать подписи и получать пути к подписанным копиям в этой папке. Подпапки недоступны."
+            "value": "Клиенты с доступом видят путь к папке, чтобы копировать сюда PDF-вложения. Они могут запрашивать подписи и получать пути к подписанным копиям. При проверке PDF они видят имена подписантов и сведения о сертификатах. Подпапки недоступны."
           }
         }
       }

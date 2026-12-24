@@ -16,6 +16,38 @@ def json_blocks(markdown):
 
 
 class DesktopClientsTests(unittest.TestCase):
+    def test_verification_example_and_skill_cover_the_public_offline_report(self):
+        contract = (ROOT / 'spec/mcp.md').read_text(encoding='utf-8')
+        with zipfile.ZipFile(PUBLISHED) as bundle:
+            skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()
+        report, = [block for block in json_blocks(contract) if 'signatures' in block]
+        self.assertEqual(set(report), {'input_sha256', 'signature_count', 'status', 'mode',
+                                       'revocation_checked', 'timestamp_signature_checked', 'signatures'})
+        self.assertEqual(report['mode'], 'offline')
+        self.assertIs(report['revocation_checked'], False)
+        self.assertIs(report['timestamp_signature_checked'], False)
+        self.assertEqual(report['signature_count'], '1')
+        self.assertRegex(report['input_sha256'], r'^[0-9a-fA-F]{64}$')
+
+        entry, = report['signatures']
+        self.assertEqual(set(entry), {'index', 'kind', 'level', 'status', 'content_intact', 'signature_valid',
+                                      'chain_trusted', 'signer_name', 'signing_time', 'timestamp_time', 'certificate'})
+        self.assertIs(type(entry['index']), int)
+        self.assertEqual(entry['index'], 1)
+        self.assertEqual(entry['status'], report['status'])
+        self.assertEqual(entry['status'], 'unconfirmed')
+        self.assertIs(entry['content_intact'], True)
+        self.assertIs(entry['signature_valid'], True)
+        self.assertIs(entry['chain_trusted'], False)
+        certificate = entry['certificate']
+        self.assertEqual(set(certificate), {'issuer', 'serial_number', 'sha256', 'valid_from', 'valid_until'})
+        self.assertRegex(certificate['serial_number'], r'^[0-9]+$')
+        self.assertRegex(certificate['sha256'], r'^[0-9A-F]{64}$')
+        for date in (entry['signing_time'], entry['timestamp_time'], certificate['valid_from'], certificate['valid_until']):
+            self.assertRegex(date, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+        for field in set(report) | set(entry) | set(certificate) | {'signatures_truncated'}:
+            self.assertIn(f'`{field}`', skill)
+
     def test_distributed_skill_and_contract_describe_the_same_pending_job(self):
         with zipfile.ZipFile(PUBLISHED) as bundle:
             skill = bundle.read('skills/esemnbun-documents/SKILL.md').decode()

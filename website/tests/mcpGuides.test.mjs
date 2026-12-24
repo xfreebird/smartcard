@@ -87,6 +87,36 @@ test('batch examples use one ordered request, distinct PDFs and per-file options
   }
 });
 
+test('offline PDF reports and privacy disclosures match across languages', () => {
+  const report = examples(read('../spec/mcp.md')).find(example => Array.isArray(example.signatures));
+  assert.equal(report.mode, 'offline');
+  assert.equal(report.revocation_checked, false);
+  assert.equal(report.timestamp_signature_checked, false);
+  const [entry] = report.signatures;
+  assert.deepEqual(Object.keys(entry).sort(), [
+    'certificate', 'chain_trusted', 'content_intact', 'index', 'kind', 'level',
+    'signature_valid', 'signer_name', 'signing_time', 'status', 'timestamp_time',
+  ]);
+  assert.deepEqual(Object.keys(entry.certificate).sort(), [
+    'issuer', 'serial_number', 'sha256', 'valid_from', 'valid_until',
+  ]);
+  const fields = [...Object.keys(report), ...Object.keys(entry), ...Object.keys(entry.certificate),
+    'signatures_truncated', 'offline', 'true', 'false'];
+  for (const page of [guide('en', 'developers/formats-and-bridge.md'), ...locales.map(setup)]) {
+    for (const field of fields) assert.ok(page.includes('`' + field + '`'), field);
+    assert.match(page, /100/);
+    assert.match(page, /UTC/);
+  }
+  for (const locale of locales) {
+    const policy = read(locale === 'en' ? 'src/pages/privacy.md' :
+      `i18n/${locale}/docusaurus-plugin-content-pages/privacy.md`);
+    const disclosure = policy.split(/^## /m).find(section => /^[^\n]*MCP/.test(section));
+    for (const term of ['`verify_pdf`', '100', 'UTC', 'IDNP', 'SHA-256']) {
+      assert.ok(disclosure?.includes(term), `${locale} MCP privacy disclosure: ${term}`);
+    }
+  }
+});
+
 test('each MCP setup guide includes the client helper, examples, stamp option and localized walkthrough', () => {
   for (const locale of locales) {
     const text = setup(locale);

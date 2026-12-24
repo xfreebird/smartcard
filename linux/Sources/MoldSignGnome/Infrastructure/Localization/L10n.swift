@@ -4148,9 +4148,9 @@ enum L10n {
     "ru": "Не удалось запустить сервер. Выключите и снова включите MCP."
   },
   "automation_mcp_scope": {
-    "ro": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate.",
-    "en": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results with their providers.",
-    "ru": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты."
+    "ro": "Aprobi fiecare cerere de semnare. MCP nu divulgă metoda de semnare, PIN-ul sau conținutul PDF-urilor. Clienții pot transmite furnizorilor lor căile dosarului și ale fișierelor, valori hash și rezultate, inclusiv date despre semnatari și certificate.",
+    "en": "You approve each signing request. MCP keeps your signing method, PIN and PDF contents private. Clients may share folder and file paths, hashes and results, including signer and certificate data, with their providers.",
+    "ru": "Вы одобряете каждый запрос на подпись. MCP не раскрывает способ подписания, PIN и содержимое PDF. Клиенты могут передавать поставщикам услуг пути к папке и файлам, хеши и результаты, включая данные о подписантах и сертификатах."
   },
   "automation_mcp_folder": {
     "ro": "Alege un dosar pentru PDF-uri",
@@ -4158,9 +4158,9 @@ enum L10n {
     "ru": "Выберите папку для PDF"
   },
   "automation_mcp_folder_hint": {
-    "ro": "Clienții autorizați văd calea dosarului pentru a copia aici PDF-uri atașate. Pot verifica PDF-uri, cere semnături și primi calea fiecărei copii semnate din dosar. Subdosarele sunt excluse.",
-    "en": "Authorized clients see the folder path to copy PDF attachments here. They can verify PDFs, request signatures and get the path to each signed copy saved here. Subfolders are excluded.",
-    "ru": "Клиенты с доступом видят путь к папке для копирования PDF-вложений. Они могут проверять PDF, запрашивать подписи и получать пути к подписанным копиям в этой папке. Подпапки недоступны."
+    "ro": "Clienții autorizați văd calea dosarului ca să copieze aici PDF-urile atașate. Pot cere semnături și primi calea fiecărei copii semnate. La verificarea PDF-urilor, văd numele semnatarilor și datele certificatelor. Subdosarele sunt excluse.",
+    "en": "Authorized clients see the folder path to copy PDF attachments here. They can request signatures and get each signed copy’s path. When they verify PDFs, they see signer names and certificate details. Subfolders are excluded.",
+    "ru": "Клиенты с доступом видят путь к папке, чтобы копировать сюда PDF-вложения. Они могут запрашивать подписи и получать пути к подписанным копиям. При проверке PDF они видят имена подписантов и сведения о сертификатах. Подпапки недоступны."
   },
   "automation_mcp_batch_title": {
     "ro": "Examinează %d PDF-uri",

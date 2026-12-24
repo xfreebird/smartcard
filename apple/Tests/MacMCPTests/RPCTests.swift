@@ -84,7 +84,7 @@ final class RPCTests: XCTestCase {
         let listing = String(decoding: try JSONSerialization.data(withJSONObject: response, options: .withoutEscapingSlashes),
                              as: UTF8.self).lowercased()
         for term in ["pin", "phone", "reader", "card", "device", "hardware", "method", "source", "bluetooth",
-                     "nfc", "usb", "pc/sc", "certificate", "keychain", "biometric", "touch id"] {
+                     "nfc", "usb", "pc/sc", "provider", "credential", "keychain", "biometric", "touch id"] {
             XCTAssertFalse(listing.contains(term), "Tool discovery mentions \(term)")
         }
         let tools = try XCTUnwrap((response["result"] as? Object)?["tools"] as? [Object])
@@ -92,6 +92,19 @@ final class RPCTests: XCTestCase {
                                                                 "prepare_signing_batch", "get_job", "cancel_job"])
         for tool in tools {
             let name = try XCTUnwrap(tool["name"] as? String)
+            // Verification describes public information in an existing PDF.
+            // Neither the signing tools nor any input schema may select an identity.
+            var restricted = tool
+            if name == "verify_pdf" {
+                let description = try XCTUnwrap(restricted.removeValue(forKey: "description") as? String).lowercased()
+                for term in ["offline", "certificate", "signer", "revocation"] {
+                    XCTAssertTrue(description.contains(term), "Verification should explain \(term)")
+                }
+            }
+            let definition = String(decoding: try JSONSerialization.data(withJSONObject: restricted), as: UTF8.self)
+            for term in ["certificate", "signer"] {
+                XCTAssertFalse(definition.lowercased().contains(term), "\(name) exposes \(term)")
+            }
             let argument = name.hasSuffix("_job") ? "job_id" : "filename"
             let schema = try XCTUnwrap(tool["inputSchema"] as? Object)
             XCTAssertEqual(schema["type"] as? String, "object")

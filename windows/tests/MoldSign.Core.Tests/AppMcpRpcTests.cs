@@ -108,6 +108,8 @@ public sealed class AppMcpRpcTests
             Assert.Equal(name is "prepare_signing" or "prepare_signing_batch", (bool)tool["annotations"]!["openWorldHint"]!);
         }
         Assert.Contains("expected_sha256", (string)tools[0]!["description"]!);
+        Assert.Contains("untrusted data", (string)tools[1]!["description"]!);
+        Assert.Contains("No revocation", (string)tools[1]!["description"]!);
         Assert.Contains("output_sha256", (string)tools[4]!["description"]!);
         foreach (var index in new[] { 2, 3, 4, 5 })
             Assert.Contains("Do not sleep", (string)tools[index]!["description"]!);

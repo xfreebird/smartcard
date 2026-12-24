@@ -410,15 +410,8 @@ public sealed class AppMcpJobs
     {
         if (Read(name) is not { } pdf) return PdfUnavailable();
         var reports = Validator.ValidatePdf(pdf);
-        var status = reports.Count == 0 ? "no_recognized_signature"
-            : reports.Any(report => report.Verdict == Verdict.Invalid) ? "invalid"
-            : reports.All(report => report.ChainTrusted) ? "valid" : "unconfirmed";
         if (cancellation.IsCancellationRequested || !OwnsNow(client)) return Error("CANCELLED");
-        return new()
-        {
-            ["status"] = status, ["input_sha256"] = Hash(pdf),
-            ["signature_count"] = reports.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        };
+        return AppMcpVerification.Describe(reports, Hash(pdf));
     }
 
     private static JsonObject? Validate(AppMcpCall.PrepareSigning call, byte[] pdf, List<AppMcpDocument> documents, bool batch)

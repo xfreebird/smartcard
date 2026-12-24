@@ -109,14 +109,25 @@ data used for these checks.
 On macOS, Windows and Linux you can enable a separate local MCP service for software such as an AI
 assistant. The service listens on this computer only. Choose a folder dedicated to PDFs. eSemnBun stores
 the folder selection, client names and token hashes. The configuration you copy contains a secret token.
-Keep it private. Each authorized client can check a known PDF in that folder offline without another
-prompt. The service can return a file hash, signature count and verification result.
+Keep it private.
 
-A client can request a signature and suggest a stamp. You review the request in eSemnBun. After approval,
-the app writes a signed copy in the chosen folder. The client can receive a request identifier, status,
-output filename and hashes. The MCP tools do not return PDF contents, card data, signing credentials
-or your choice of signing method. A client with independent file permissions may still read the folder.
-Its provider’s privacy policy governs any information the client sends elsewhere.
+An authorized client can obtain the absolute path of your selected folder. If it knows a PDF’s
+filename in that folder, it can use `verify_pdf` without another prompt. The report includes the
+file hash, signature count and overall result for all recognized signatures. It shows details
+for up to 100 signatures in document order. These details may identify other people who signed the PDF.
+
+Details can include the signer’s name from the certificate, reported signing and timestamp times
+in UTC, signature type, level, verdict and checks of content integrity, signature validity and
+certificate trust. A certificate summary can include the issuer, serial number, SHA-256 fingerprint
+and validity dates. Treat information from the PDF as untrusted. This offline check does not verify
+current revocation status or the timestamp authority’s signature.
+
+A client can request signing and suggest stamps. You review each PDF before approving one file or a
+batch. The app saves signed copies in the selected folder. The client can receive a request ID,
+status, filenames, hashes and available absolute paths to signed copies. MCP does not return PDF
+contents, raw certificates, full distinguished names, a dedicated IDNP field, chip data, signing
+credentials or the signing method. A client with separate file permissions may read the files
+directly. Its provider’s privacy policy governs any information it sends elsewhere.
 
 Revoke a client to remove its access, or disable the server. Changing or forgetting the folder revokes
 all grants. Request history is held in memory. Revocation does not delete files or undo a signature.

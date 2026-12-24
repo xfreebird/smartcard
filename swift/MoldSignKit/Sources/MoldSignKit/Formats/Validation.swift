@@ -22,6 +22,11 @@ public enum Validator {
         public var signingTime: String
         public var timestampTime: String?    // RFC3161 genTime if present
         public var level: String             // "PAdES-B-T" / "XAdES-C" etc.
+        // Keep the original CMS times for machine-readable reports. Display strings
+        // are localized and cannot be reliably converted back to UTC.
+        var cmsSigningTime: String?
+        var cmsTimestampTime: String?
+        var certificateValidity: X509Validity?
         /// Why the content is not intact, or what the signature covers: English, for technical details.
         public var details: [String] = []
 
@@ -60,7 +65,11 @@ public enum Validator {
     }
 
     static func certificateDetails(_ rawDER: Data) -> [String: String] {
-        guard let (header, length) = try? DER.header(rawDER, at: 0), header + length <= rawDER.count else { return [:] }
+        certificateInfo(rawDER).details
+    }
+
+    private static func certificateInfo(_ rawDER: Data) -> (details: [String: String], validity: X509Validity?) {
+        guard let (header, length) = try? DER.header(rawDER, at: 0), header + length <= rawDER.count else { return ([:], nil) }
         let der = Data(rawDER.prefix(header + length))
         let cert = SigningService.CertificateSummary(der: der)
         var details = ["Serial number": cert.serialDecimal, "SHA-256 fingerprint": der.sha256().hexString]
@@ -75,7 +84,8 @@ public enum Validator {
                 }
             }
         }
-        if let date = (try? X509Validity(der))?.notBefore { details["Valid from"] = date.formatted(date: .abbreviated, time: .standard) }
+        let validity = try? X509Validity(der)
+        if let date = validity?.notBefore { details["Valid from"] = date.formatted(date: .abbreviated, time: .standard) }
         if let date = cert.notAfter { details["Valid until"] = date.formatted(date: .abbreviated, time: .standard) }
         func children(_ data: Data) -> [(UInt8, Data)] {
             guard let (header, length) = try? DER.header(data, at: 0), header + length <= data.count else { return [] }
@@ -179,7 +189,7 @@ public enum Validator {
                 details["Certificate signature algorithm"] = algorithm == "1.2.840.113549.1.1.11" ? "SHA-256 with RSA" : algorithm
             }
         }
-        return details
+        return (details, validity)
     }
 
     // MARK: - PAdES
@@ -300,8 +310,10 @@ public enum Validator {
         if let c = parts.cert {
             let subj = subjectCN(c)
             r.signer = subj ?? "?"
-            r.certificateDetails = certificateDetails(c)
+            (r.certificateDetails, r.certificateValidity) = certificateInfo(c)
         }
+        r.cmsSigningTime = parts.signingTime
+        r.cmsTimestampTime = parts.tstGenTime
         r.signingTime = readableDate(parts.signingTime ?? "-")
         r.contentIntact = (parts.messageDigest == content.sha256())
         if parts.hasTimestamp {
@@ -485,24 +497,52 @@ public enum Validator {
             }
         }
         // unsignedAttrs [1]
-        if pos < siEnd, tlv(pos).0 == 0xA1 {
-            let (_, hh, ll) = tlv(pos)
-            let u = d.subdata(in: (pos + hh)..<(pos + hh + ll))
-            if u.contains(Data([0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x02, 0x0E])) {
-                hasTS = true
-                // genTime: first GeneralizedTime (0x18) after TSTInfo OID
-                if let r = u.range(of: Data([0x06, 0x0B, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x02, 0x04])),
-                   let t = u.range(of: Data([0x18]), in: r.upperBound..<u.endIndex) {
-                    let hl = skipH(u, at: t.lowerBound)
-                    let tl = tlvLen(u, at: t.lowerBound) - hl
-                    if tl > 0, tl < 30 {
-                        tstTime = String(decoding: u.subdata(in: (t.lowerBound + hl)..<(t.lowerBound + hl + tl)), as: UTF8.self)
-                    }
-                }
-            }
+        if pos < siEnd, let unsigned = try? DER.element(d, at: pos),
+           unsigned.tag == 0xA1, unsigned.range.upperBound <= siEnd {
+            (hasTS, tstTime) = timestampMetadata(d.subdata(in: unsigned.content))
         }
         return CMSParts(messageDigest: md, signingTime: signingTime, attrsContent: attrsContent,
                         signature: signature, cert: certDER, hasTimestamp: hasTS, tstGenTime: tstTime)
+    }
+
+    /// Read the reported RFC 3161 time without asserting trust in the token.
+    /// A message imprint can itself contain the byte for GeneralizedTime.
+    static func timestampMetadata(_ attributes: Data) -> (present: Bool, time: String?) {
+        var offset = 0
+        while offset < attributes.count {
+            guard let attribute = try? DER.element(attributes, at: offset), attribute.tag == 0x30,
+                  let type = try? DER.element(attributes, at: attribute.content.lowerBound),
+                  type.tag == 0x06, type.range.upperBound <= attribute.content.upperBound else { break }
+            if attributes[type.content].elementsEqual(PAdESSigner.oidTimeStampToken) {
+                return (true, timestampTime(attributes, in: type.range.upperBound..<attribute.content.upperBound))
+            }
+            offset = attribute.range.upperBound
+        }
+        return (false, nil)
+    }
+
+    private static func timestampTime(_ bytes: Data, in values: Range<Int>) -> String? {
+        // Walk only expected children, retaining the enclosing bounds at each level.
+        var remaining = values
+        func take(_ tag: UInt8, enter: Bool = false) -> Range<Int>? {
+            guard !remaining.isEmpty, let part = try? DER.element(bytes, at: remaining.lowerBound),
+                  part.tag == tag, part.range.upperBound <= remaining.upperBound else { return nil }
+            remaining = enter ? part.content : part.range.upperBound..<remaining.upperBound
+            return part.content
+        }
+        let infoOID: [UInt8] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x01, 0x04]
+        // Attribute values, ContentInfo, SignedData and its encapsulated TSTInfo.
+        guard take(0x31, enter: true) != nil, take(0x30, enter: true) != nil,
+              let type = take(0x06), bytes[type].elementsEqual(PAdESSigner.oidIdSignedData),
+              take(0xA0, enter: true) != nil, take(0x30, enter: true) != nil,
+              take(0x02) != nil, take(0x31) != nil, take(0x30, enter: true) != nil,
+              let oid = take(0x06), bytes[oid].elementsEqual(infoOID),
+              take(0xA0, enter: true) != nil, take(0x04, enter: true) != nil,
+              take(0x30, enter: true) != nil else { return nil }
+        // TSTInfo version, policy, messageImprint, serialNumber, genTime.
+        guard take(0x02) != nil, take(0x06) != nil, take(0x30) != nil, take(0x02) != nil,
+              let time = take(0x18), (15...30).contains(time.count) else { return nil }
+        return String(data: bytes.subdata(in: time), encoding: .ascii)
     }
 
     private static func skipH(_ d: Data, at off: Int) -> Int {

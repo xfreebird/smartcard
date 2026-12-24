@@ -8,11 +8,17 @@ The ZIP contains ten example configurations with placeholder tokens and an optio
 
 ## Using a PDF attachment
 
-All authenticated clients can discover the selected folder's absolute path with `get_pdf_folder`. A local path may include your username. MCP does not grant the client filesystem permissions or transfer the PDF. Use a folder dedicated to files you intend to share with these clients.
+All authenticated clients can discover the selected folder's absolute path with `get_pdf_folder`. A local path may include your username. MCP does not grant the client filesystem permissions or transfer the PDF. A client that knows a filename can request a report containing signer names and certificate details without another prompt. Use a folder dedicated to files you intend to share with these clients.
 
 If the client can access the attachment and the selected folder, it can copy the requested PDF there under a unique name. The copy stays in that folder. If the client cannot do this, place the PDF there yourself and give it the exact filename. Keep the PDF directly inside the folder and within 32 MiB.
 
 For example, ask the agent to “Check the attached PDF, then ask me to sign that exact copy with a stamp on the last page.” The skill compares the files' SHA-256 hashes and sends the checked digest with the signing request. Review the PDF and the stamp in eSemnBun.
+
+## Checking existing signatures
+
+Ask “How many signatures does this PDF have, and did they pass the offline checks?” The skill reports the total and overall result. To investigate a problem, ask which signature failed, whether its signed content changed or whether the app could establish trust in its certificate chain. The report covers all recognized signatures and includes individual details for the first 100 in order.
+
+The skill shares personal details only on request. The app checks the PDF offline. It does not check for current certificate revocation or verify the timestamp authority's signature. A displayed time alone cannot establish when the document was signed.
 
 ## Signing several PDFs together
 

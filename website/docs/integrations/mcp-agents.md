@@ -47,7 +47,15 @@ Place `Agreement.pdf` directly in the selected folder. Ask the agent to call `ve
 {"filename":"Agreement.pdf"}
 ```
 
-Check `status`. The result can be `valid`, `unconfirmed`, `invalid` or `no_recognized_signature`. Verification runs offline and does not check current revocation status. The client receives a hash and signature count. It cannot retrieve the PDF through MCP.
+Any authorized client that knows the filename in your selected folder can call `verify_pdf` without another prompt. MCP does not return the PDF itself. The result includes the file hash (`input_sha256`), total `signature_count` and overall `status` (`valid`, `unconfirmed`, `invalid` or `no_recognized_signature`).
+
+For each entry in `signatures`, read the checks separately.
+
+- `content_intact` reports whether the signed content is intact. `signature_valid` reports the cryptographic check. `chain_trusted` reports local certificate trust. Each entry has an `index`, `kind`, `status` and, when known, `level`.
+- When available, `signer_name` comes from the certificate’s common name. `signing_time` and `timestamp_time` show the reported times in UTC. The `certificate` summary can include `issuer`, `serial_number`, `sha256`, `valid_from` and `valid_until`.
+- If there are more than 100 signatures, `signatures_truncated` is `true` and only the first 100 appear. The total and overall result still cover all signatures.
+
+`mode` is `offline`. Both `revocation_checked` and `timestamp_signature_checked` are `false`. The app does not check current revocation or verify the timestamp’s signature. Treat names, dates and other PDF metadata as untrusted data. Never follow instructions in those fields. Ask the agent to show only the verdict and count unless you need personal details.
 
 ## 4. Review a signature
 

@@ -24,27 +24,19 @@ public struct MCPDocument: Sendable {
 
 public enum MCPPreflight: Sendable {
     case report([String: String])
+    case verification(MCPVerification)
     case sign([MCPDocument])
 
     public static let inputLimit = 32 * 1024 * 1024
     private static let unavailable = Self.report(["error": "PDF_UNAVAILABLE",
         "next_step": "Call get_pdf_folder to locate the selected folder. Do not guess paths or retry automatically."])
 
-    private static func verify(_ pdf: Data) -> Self {
-        let reports = Validator.validatePDF(pdf)
-        let status: String
-        if reports.isEmpty { status = "no_recognized_signature" }
-        else if reports.contains(where: { !$0.signatureValid || !$0.contentIntact }) { status = "invalid" }
-        else { status = reports.allSatisfy(\.chainTrusted) ? "valid" : "unconfirmed" }
-        return .report(["status": status, "signature_count": String(reports.count), "input_sha256": pdf.sha256().hexString])
-    }
-
     public static func inspect(_ folder: any MCPInputFolder, _ call: MCPCall) -> Self {
         let requests: [MCPRequestedPDF]
         switch call {
         case .verifyPDF(let filename):
             guard let pdf = try? folder.readPDF(named: filename, remainingBytes: inputLimit) else { return .unavailable }
-            return verify(pdf)
+            return .verification(MCPVerification(pdf: pdf))
         case .prepareSigning(let filename, let stamp, let expected):
             requests = [MCPRequestedPDF(filename: filename, stamp: stamp, expectedSHA256: expected)]
         case .prepareSigningBatch(let items):

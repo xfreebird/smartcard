@@ -15,7 +15,7 @@ With **eSemnBun running on your computer**, a local agent can check a PDF or bri
 | Tool | What happens |
 | --- | --- |
 | `get_pdf_folder` | Returns the absolute path of your selected PDF folder to authorized clients. It cannot list files or grant file access. |
-| `verify_pdf` | Checks the named PDF offline. Returns the signature count, file hash and verdict without a card or a prompt. |
+| `verify_pdf` | Checks a known PDF offline without a prompt. Returns a hash, signature count, verdict and details of up to 100 signatures, including available signer names. |
 | `prepare_signing` | Opens one PDF for review. The agent can suggest pages and a visible stamp position. You can edit the stamp, approve or decline. |
 | `prepare_signing_batch` | Opens one review for 2–10 PDFs totaling up to 32 MiB. Preview each file and edit its stamp. Your approval covers the whole list. |
 | `get_job` | Waits up to 15 seconds by default. On `pending`, check the same job again immediately. Each signed copy has a filename, hash and, when available, an absolute path. |
@@ -27,7 +27,7 @@ An agent with its own local file permissions can copy one attachment you choose 
 
 A `failed` or `cancelled` batch can still contain signed files. Check each item in `documents` before taking further action. Never resubmit automatically.
 
-**Keep your PIN and card details out of chat.** You choose a card reader or a paired phone in eSemnBun. The agent cannot choose or see that method. Its service provider may receive local paths, document names, hashes and results through the client.
+**Keep your PIN and card details out of chat.** You choose a card reader or a paired phone in eSemnBun. The agent cannot choose or see that method. Its service provider may receive local paths, filenames, hashes, signer names, certificate details and verification results through the client.
 
 ## Which interface should I use?
 
@@ -35,7 +35,7 @@ A `failed` or `cancelled` batch can still contain signed files. Check each item 
 - **Websites** such as MSign use the separate [browser connection](./browser.md). Enabling that connection does not grant MCP access.
 - **Terminal scripts** use the reader-only CLI for signing, optional card reads, file protection and PDF or XML verification. See the [Mac](./platforms/macos-cli/mcp.md), [Windows](./platforms/windows-cli/mcp.md) or [Linux](./platforms/linux-cli/mcp.md) guide for the distinction.
 
-Offline verification cannot establish current certificate revocation status. For ordinary signing, see [Signing and verification](./signing.md) or the [MoldSign guide](./moldsign.md).
+Offline checks cover all signatures but do not check revocation or verify the timestamp signature. For ordinary signing, see [Signing and verification](./signing.md) or the [MoldSign guide](./moldsign.md).
 
 ## Developer resources
 
