@@ -1,6 +1,8 @@
 """Detect credential-documentation drift and CI privilege regressions without reading secret values."""
 from pathlib import Path
 import re
+import subprocess
+import textwrap
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -64,6 +66,20 @@ class WorkflowContracts(unittest.TestCase):
         builds, publish = jobs.split('\n  release:\n', 1)
         self.assertNotIn('hold_publication', builds)
         self.assertIn("needs.tag.result == 'success' && !inputs.hold_publication", publish.split('    steps:')[0])
+
+    def test_held_release_does_not_republish_the_previous_cli(self):
+        flows = ROOT / '.github/workflows'
+        packages = (flows / 'cli-packages.yml').read_text()
+        select = packages.split('      - name: Select complete stable release', 1)[1]
+        self.assertIn('RELEASE_RUN: ${{ github.event.workflow_run.id }}', select)
+        guard = textwrap.dedent(select.split('        run: |\n', 1)[1].split('          gh api "repos/$GITHUB_REPOSITORY/releases/latest"', 1)[0])
+        job_name = (flows / 'release.yml').read_text().split('\n  release:\n', 1)[1].split('    name: ', 1)[1].splitlines()[0]
+        self.assertIn(f'.name == "{job_name}"', guard)
+        for run, status, expected in [('42', 'skipped', 'ready=false'), ('42', 'success', 'latest'), ('', '', 'latest')]:
+            with self.subTest(run=run, status=status):
+                script = 'set -eu\nGITHUB_OUTPUT=/dev/stdout\nGITHUB_REPOSITORY=owner/app\nRELEASE_RUN=$1\nresult=$2\ngh() { echo "$result"; }\n'
+                output = subprocess.check_output(['bash', '-c', script + guard + 'echo latest', 'test', run, status], text=True)
+                self.assertEqual(expected, output.splitlines()[0])
 
     def test_windows_checksum_file_keeps_unix_line_endings(self):
         packages=(ROOT/'.github/workflows/cli-packages.yml').read_text()
