@@ -32,6 +32,7 @@ EXACT_RULES = (
       '.sonarcloud.properties', '.github/dependabot.yml'), ()),
     (('scripts/ci/android_build_policy.py', 'scripts/ci/check-emulator-resources.py',
       'scripts/ci/prepare-android-ui.py', 'scripts/ci/robolectric-cache.sh', 'scripts/android_edition.py'), ('android',)),
+    (('scripts/package-macos-preview.sh',), ('macos',)),
     (('scripts/ci/apt-install.sh', 'scripts/ci/check-linux-design-system.py'), ('linux',)),
     (('scripts/ci/prepare-ios-ui-resources.sh', 'scripts/ci/run-ios-ui-devices.py'), ('ios',)),
     (('scripts/ci/check-xctest-result.py', 'scripts/ci/test-apple-ui.sh', 'scripts/ci/select_apple_ui_targets.py'), APPLE),
@@ -210,13 +211,16 @@ def changed_paths(event, git=subprocess.check_output, baseline=None):
     return Comparison(paths, 'the previous push', base, head) if paths is not None else Comparison(None)
 
 
-def selection(comparison, git=subprocess.check_output):
+def selection(comparison, git=subprocess.check_output, *, desktop_preview=False):
     if comparison.paths is None:
         return {job: True for job in JOBS}
     workflow = None
     if WORKFLOW in comparison.paths and comparison.old and comparison.new:
         workflow = workflow_jobs(comparison.old, comparison.new, git)
-    return select(comparison.paths, workflow)
+    selected = select(comparison.paths, workflow)
+    if desktop_preview:
+        selected.update(macos=True, linux=True, windows=True)
+    return selected
 
 
 def main():
@@ -226,7 +230,7 @@ def main():
     args = parser.parse_args()
     event = json.loads(Path(args.event).read_text())
     comparison = changed_paths(event, baseline=last_validated_commit)
-    selected = selection(comparison)
+    selected = selection(comparison, desktop_preview=os.environ.get("DESKTOP_PREVIEW") == "true")
     lines = ''.join(f'{key}={str(value).lower()}\n' for key, value in selected.items())
     if args.output:
         with open(args.output, 'a') as output:
