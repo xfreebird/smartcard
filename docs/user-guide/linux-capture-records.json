@@ -1,1010 +1,67 @@
 [
   {
-    "path": "website/static/img/guide/linux/en/connect.png",
+    "path": "website/static/img/guide/linux/en/about.png",
     "locale": "en",
     "scenario": "baseline",
-    "cards": "noreader",
+    "cards": "1",
     "page": "sign",
+    "action": "Choose About eSemnBun from the main menu",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "en",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108",
+      "run": "f363c23223124c038204a208761abbac",
       "scenario": "baseline",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "109fac869eb2fb7903410c02be4970d4cc7b46d95f2e71f1a86b5b6c32d8b1f1",
+    "build": "debug-app",
+    "sha256": "a84d6a8d150c2df50e684f29bbd1c68b0e47cfa616c77d114ea005e58506eab3",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/en/empty.png",
+    "path": "website/static/img/guide/linux/en/background.png",
     "locale": "en",
-    "scenario": "baseline",
-    "cards": "empty",
+    "scenario": "two-card-wallet",
+    "cards": "2",
     "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "4b538510c7ec2825d277dd1af61ef9c5070ac01590a4a450e85ad250680e3866",
+    "action": "presentPreferences at 55% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "099db5844c8b680dc545d7aec0470a0583c888e2115601ed9b1607a12bf2e1f5",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/cards-current.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentCardSettings with two cards",
+    "build": "gtk-test-fixture",
+    "sha256": "07fa30c5cad6d4e01fe2b3e80815d094dfdb98cfd8d3bf60e4cc39c9deda32b4",
+    "dimensions": [
+      1280,
+      900
     ]
   },
   {
     "path": "website/static/img/guide/linux/en/cards.png",
     "locale": "en",
-    "scenario": "baseline",
-    "cards": "3",
-    "page": "card",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "card",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "ea0b3b60386ae2401b95affb33eab44da65653e3c9814d9026ed4afeb1f69a82",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/sign.png",
-    "locale": "en",
-    "scenario": "documents",
-    "cards": "1",
+    "scenario": "two-card-wallet",
+    "cards": "2",
     "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "f9c9013671290a3c606b041c6373e533ca55fd22a5f71498714f430a8c5cc593",
+    "action": "Expand Signing certificate in cards-current and scroll to the certificate fields",
+    "build": "gtk-test-fixture",
+    "sha256": "775deaf26acaeb737af4ceca2518ac1656b2e8ca728e2a930ad6698ee9a4cb15",
     "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/format.png",
-    "locale": "en",
-    "scenario": "documents",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "e940269e13f89bcec8f27217345b0b48ca60d5c7aa0c6b77884c463e9cfcfb28",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/pin.png",
-    "locale": "en",
-    "scenario": "pin",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "pin",
-      "width": 1100
-    },
-    "sha256": "d825f77117e1e4da9dd827e395ef5030382dcb69cf55cc2a046725222b1bd1fa",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/progress.png",
-    "locale": "en",
-    "scenario": "signing",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing",
-      "width": 1100
-    },
-    "sha256": "23416aa174f5a3cff0414433b3cddcb511bc9d35dcea6ed1a5247d8f81cd763d",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/success.png",
-    "locale": "en",
-    "scenario": "success",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "success",
-      "width": 1100
-    },
-    "sha256": "328d55188918133027a512a0f9229170b9017c6404fdc3b7e913406858aa1836",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/failure.png",
-    "locale": "en",
-    "scenario": "signing-error",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing-error",
-      "width": 1100
-    },
-    "sha256": "5b19a345376d891468c888196377811d1e193e81888310fa813b54cc0c82116f",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/verify.png",
-    "locale": "en",
-    "scenario": "verify-valid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-valid",
-      "width": 1100
-    },
-    "sha256": "11744a1cc84cc30cfc3c8465a5a109c4dee6d286457d355af820a33cce9fcdfd",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/invalid.png",
-    "locale": "en",
-    "scenario": "verify-invalid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-invalid",
-      "width": 1100
-    },
-    "sha256": "b7b291e47a195548eb813ed21f73b0e29bd5e8d96b78052e3bffd55ce3f1560d",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/untrusted.png",
-    "locale": "en",
-    "scenario": "verify-unknown",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unknown",
-      "width": 1100
-    },
-    "sha256": "87e4252424121c7e0dcbae497caf977354dae10dfed32a5d11b789a4f2fdebb0",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/unsigned.png",
-    "locale": "en",
-    "scenario": "verify-unsigned",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unsigned",
-      "width": 1100
-    },
-    "sha256": "f95a6b8dae80bef41fdfb9121ec1f4c50232b43a0106055acd3e7056d8991d9c",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/documents.png",
-    "locale": "en",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "12ce5b6e3eed4db48fe0902874c7b8e4fdf549f6b83af36ee823936b1c93556c",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/details.png",
-    "locale": "en",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "e4e23081371341816192bded09fb68803d4ffee335679671a2bad8dce2d5a857",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/en/history.png",
-    "locale": "en",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "8c78830e21e020e2df34fee329b5a653dc2927e5dbe9bba0e0c611944dee8627",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/connect.png",
-    "locale": "ro",
-    "scenario": "baseline",
-    "cards": "noreader",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "674b024ab8c947a4013acafd0bd868d25dc9dbb32fd0761da4fe383d99998f73",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/empty.png",
-    "locale": "ro",
-    "scenario": "baseline",
-    "cards": "empty",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "8400169a969400b46b8bc58a6a337af2f5f1ef807630310eccdb7b42960c3877",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/cards.png",
-    "locale": "ro",
-    "scenario": "baseline",
-    "cards": "3",
-    "page": "card",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "card",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "d7eeb67fde2980837a477833e514a577544adc60493c5f7278128590e12845e3",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/sign.png",
-    "locale": "ro",
-    "scenario": "documents",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "528cb0c542f59e6a1506d3016d672cd36b8c5f4e95499e887d45d4bac38089f4",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/format.png",
-    "locale": "ro",
-    "scenario": "documents",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "39143d93912990cc407db81c023038ca668f11cdc2d8763efb15742266da9a7d",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/pin.png",
-    "locale": "ro",
-    "scenario": "pin",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "pin",
-      "width": 1100
-    },
-    "sha256": "9608018f3a26321422e54b8c8859303ab7c48a2b0c8382ee38977d173c000d57",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/progress.png",
-    "locale": "ro",
-    "scenario": "signing",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing",
-      "width": 1100
-    },
-    "sha256": "ffe37434cf31ad7b076a0aea64586f55d23e1f5daf3b2e0d22de5d56b08410ac",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/success.png",
-    "locale": "ro",
-    "scenario": "success",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "success",
-      "width": 1100
-    },
-    "sha256": "3db4e0f6356d5e94b474fbe97fabf822ca00ea5e7d30dbc54714919c7b36fe4b",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/failure.png",
-    "locale": "ro",
-    "scenario": "signing-error",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing-error",
-      "width": 1100
-    },
-    "sha256": "ccf1c3161b171f080b9a99514c405c146cde4868e7611b566f60c74a34dc8f19",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/verify.png",
-    "locale": "ro",
-    "scenario": "verify-valid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-valid",
-      "width": 1100
-    },
-    "sha256": "868f3daccfd40f0f5d07812cf8eef89e8591dbdd6ca5a3e0a0b650272694ffa6",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/invalid.png",
-    "locale": "ro",
-    "scenario": "verify-invalid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-invalid",
-      "width": 1100
-    },
-    "sha256": "01ce640c1c2dd33a9088b2511911f4b0bf804ceb56a05b23f7d8b66e1c2d58d0",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/untrusted.png",
-    "locale": "ro",
-    "scenario": "verify-unknown",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unknown",
-      "width": 1100
-    },
-    "sha256": "d60f7745011f1bd3400fe5ee9f123775a5f766fa3353423bbfba58d5ff94ce17",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/unsigned.png",
-    "locale": "ro",
-    "scenario": "verify-unsigned",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unsigned",
-      "width": 1100
-    },
-    "sha256": "2ba81b8eaf89c47e1200dbff9a564f36f4ec55e18dbe6145730914d35e3e6047",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/documents.png",
-    "locale": "ro",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "2c48556adcc3d576d2f816a5bc32d56d6054033169d756243c5af86b02d690d5",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/details.png",
-    "locale": "ro",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "c572615ccfbabbdda9f6d656f72d4374af2febe4fb226ad3284a3e8b29ef4c70",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/history.png",
-    "locale": "ro",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "f5d9daf58c50bfa08de47b942aaa8dc116be5e1d205f6fd481b332d61e478b66",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/connect.png",
-    "locale": "ru",
-    "scenario": "baseline",
-    "cards": "noreader",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "16f2a659368fdcf64fddf0651bb63093345dd9790807017cea38e8ad52282523",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/empty.png",
-    "locale": "ru",
-    "scenario": "baseline",
-    "cards": "empty",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "8b9dfc7bd4c0be8df69d43965df0576ed1a7f62d1befcd34c0048f6f736059fc",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/cards.png",
-    "locale": "ru",
-    "scenario": "baseline",
-    "cards": "3",
-    "page": "card",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "card",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "baseline",
-      "width": 1100
-    },
-    "sha256": "3314f51c36e3efa1f36f8fee4e32cd944370085ca37d51ad3e4899f078ed62b6",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/sign.png",
-    "locale": "ru",
-    "scenario": "documents",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "dc32a3afe31cfdffd10ca9c164c94ef9a5495908235f7075140f5798bdb2f6ad",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/format.png",
-    "locale": "ru",
-    "scenario": "documents",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "documents",
-      "width": 1100
-    },
-    "sha256": "2cdac8cb4be34fdfa92a664d7e1f32a5af83c4a156faddf179f87797ae90e1ad",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/pin.png",
-    "locale": "ru",
-    "scenario": "pin",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "pin",
-      "width": 1100
-    },
-    "sha256": "7348763ea9f3ba7fbd77b75a549a5ed4fd2f938d924268f98eb2dee4ac0fdd68",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/progress.png",
-    "locale": "ru",
-    "scenario": "signing",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing",
-      "width": 1100
-    },
-    "sha256": "9079ab42a6f6789de860592d7b183694e0567c3262fca404dee52a4bd0f15e71",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/success.png",
-    "locale": "ru",
-    "scenario": "success",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "success",
-      "width": 1100
-    },
-    "sha256": "d638560a88bbba29a145d7d9e88e7a4448e82f02e4e8b396834c13afc44d0f39",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/failure.png",
-    "locale": "ru",
-    "scenario": "signing-error",
-    "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "signing-error",
-      "width": 1100
-    },
-    "sha256": "9c2e8ea92642fd052627d240d82d6ed4c10ec03bb9682eefb2340ca59fa3aa52",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/verify.png",
-    "locale": "ru",
-    "scenario": "verify-valid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-valid",
-      "width": 1100
-    },
-    "sha256": "71e688aa6e088ba9e86a36120a51d740c68a0452fb4dfa81790f60d63937563e",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/invalid.png",
-    "locale": "ru",
-    "scenario": "verify-invalid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-invalid",
-      "width": 1100
-    },
-    "sha256": "bd44d1260cb92e718d74a022ca894a8885b6ea6799f97ce583cf286c41988e3b",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/untrusted.png",
-    "locale": "ru",
-    "scenario": "verify-unknown",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unknown",
-      "width": 1100
-    },
-    "sha256": "b70458caa815246c2e579f3612a7bf90899648aa32a62b24a5189a8cd5cd91cb",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/unsigned.png",
-    "locale": "ru",
-    "scenario": "verify-unsigned",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "verify-unsigned",
-      "width": 1100
-    },
-    "sha256": "2a82c6a370aed7139d4c4a635feb07781691846f51d2ac493ef57129bb21dfbe",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/documents.png",
-    "locale": "ru",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "ee896040b7a90244ab74aca2d215440306b7492745662331eda7887b8e7210b5",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/details.png",
-    "locale": "ru",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "e2558448aca44585cb433a81059c8280c4cb1954441f55b49eaab2beb3ff3635",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ru/history.png",
-    "locale": "ru",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "beb49d0ec010963ad4fa63c10bb9d76e95ea2136e6af75bbf98b4b7520343846",
-    "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
@@ -1013,19 +70,150 @@
     "scenario": "verify-valid",
     "cards": "1",
     "page": "verify",
+    "action": "Expand certificate details and scroll down to the values",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "en",
       "page": "verify",
       "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
+      "run": "05204ac089344c98ad899cf40a550ff8",
       "scenario": "verify-valid",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "c7a7cd1c7d6d1665f9d78ce096d0506ba7c1253e1c8b53c1e88fcf6b8d8a965c",
+    "build": "initial-debug-app",
+    "sha256": "bdc6c01e0439ddbb44be2ddba096eea1ff4d9ec5d5ecd0bad564c3494b3ef37b",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/connect.png",
+    "locale": "en",
+    "scenario": "baseline",
+    "cards": "noreader",
+    "page": "sign",
+    "action": "Show Sign with no reader",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "2acf80772a17453ab1826f5192ee24ce",
+      "scenario": "baseline",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "6bf6bdec767534d95b4061d5fe680438b93ef895dab733d7bd48a3ffde2048e8",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/details.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "2",
+    "page": "activity",
+    "action": "Open activityPage.presentDetails on Contract-result.pdf with the verifyUnknown report",
+    "build": "gtk-test-fixture",
+    "sha256": "e6a641d92844ce5e5c84afd9870d86789064322d2770958cc9d06563ec75265c",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/documents.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Show signed documents",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "c017f70c2a924c0c9ae2307c56fef958",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "98eda1237bd74ed8689aa1073e2010bf8896b722f8e3f91b84af57b33b6f1ea8",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/empty.png",
+    "locale": "en",
+    "scenario": "baseline",
+    "cards": "empty",
+    "page": "sign",
+    "action": "Show Sign with an empty reader",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "ee807e1425f042f4bd314c48d9b96988",
+      "scenario": "baseline",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "114e13adc0ef560c4e390fbed550b5b03192dddbc57173b21398101df62b6183",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/failure.png",
+    "locale": "en",
+    "scenario": "signing-error",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the card error",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "79b2e1b6d0f041bba82396ded95c38dd",
+      "scenario": "signing-error",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "876dec13b17ae504fae5f03311bf2598a7951844a57472c364fc669f71b66330",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/format.png",
+    "locale": "en",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Open the options menu on the first document",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "e3675bb951a44a388606bb39217223e7",
+      "scenario": "documents",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "32e319ca92a6e7b2db8640e164abfd30c011cde7c08fbde989d65387af9b4f0e",
+    "dimensions": [
+      1280,
+      900
     ]
   },
   {
@@ -1034,103 +222,95 @@
     "scenario": "activity",
     "cards": "1",
     "page": "activity",
+    "action": "Choose Clear the list from History without confirming",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "en",
       "page": "activity",
       "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
+      "run": "c017f70c2a924c0c9ae2307c56fef958",
       "scenario": "activity",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "4967d39ea5ed8974418f879c50da8d9c6eb92ffcefea223b9e849ab036ce2bf8",
+    "build": "initial-debug-app",
+    "sha256": "a5ad3c4e85e10d3edcc331c74531a3a24500f8c2aa53c390ff822d63d4798be8",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ro/certificate.png",
-    "locale": "ro",
-    "scenario": "verify-valid",
-    "cards": "1",
-    "page": "verify",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "verify",
-      "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
-      "scenario": "verify-valid",
-      "width": 1100
-    },
-    "sha256": "75a5cc06cdcb4aeca1bb73e92ce8d23058ed9670b12b0c31cbb309cf5ebacde7",
-    "dimensions": [
-      1100,
-      780
-    ]
-  },
-  {
-    "path": "website/static/img/guide/linux/ro/history-confirm.png",
-    "locale": "ro",
+    "path": "website/static/img/guide/linux/en/history.png",
+    "locale": "en",
     "scenario": "activity",
     "cards": "1",
     "page": "activity",
+    "action": "Choose History",
     "ready": {
-      "height": 780,
-      "language": "ro",
+      "height": 890,
+      "language": "en",
       "page": "activity",
       "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
+      "run": "c017f70c2a924c0c9ae2307c56fef958",
       "scenario": "activity",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "4d2af5075489ab6c2288fa4201dd1d37cc49ce0bfa3ca904d2ed35d6449fc2bc",
+    "build": "initial-debug-app",
+    "sha256": "76ebf2ab386259f7c75b29595ce804b95aa8a47a6ca6a4365bb06ecddbc941f9",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/certificate.png",
-    "locale": "ru",
-    "scenario": "verify-valid",
+    "path": "website/static/img/guide/linux/en/identity.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showIdentityDetails with usingPhone set to false for the selected first card",
+    "build": "gtk-test-fixture",
+    "sha256": "56c32ee594f7fbb17c00731d597f11deaefcfa272af472c4530303a058810127",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/invalid.png",
+    "locale": "en",
+    "scenario": "verify-invalid",
     "cards": "1",
     "page": "verify",
+    "action": "Show the invalid verdict",
     "ready": {
-      "height": 780,
-      "language": "ru",
+      "height": 890,
+      "language": "en",
       "page": "verify",
       "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
-      "scenario": "verify-valid",
-      "width": 1100
+      "run": "c384b71a40444e10ac31d3a772620d33",
+      "scenario": "verify-invalid",
+      "width": 1270
     },
-    "sha256": "3b6b2429ed8c8c618e78be5266edb4fb961442dcd22b7da01231839e3dc6a9ea",
+    "build": "initial-debug-app",
+    "sha256": "539becbcd1e83247dd24c3225ced24633477570b192bc516b5fcb8c11acaff62",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/history-confirm.png",
-    "locale": "ru",
-    "scenario": "activity",
-    "cards": "1",
-    "page": "activity",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "activity",
-      "ready": true,
-      "run": "guide-linux-20261108-3d6dcec291e94a32ba1c401afe563b9e",
-      "scenario": "activity",
-      "width": 1100
-    },
-    "sha256": "2dae783fae4d5130a1d8b9f0a119c054c7dbfd20405204c2ba8a4587153ba2da",
+    "path": "website/static/img/guide/linux/en/mcp.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentMCPSettings with the server disabled",
+    "build": "gtk-test-fixture",
+    "sha256": "eb71dc3545d0c64d9d24710929c129f42cbfefd296fa53aaba6354042b1efbe9",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
@@ -1139,65 +319,286 @@
     "scenario": "baseline",
     "cards": "1",
     "page": "sign",
+    "action": "Open the main menu",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "en",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-04482c7f1f0d4c6081c777a3ed638cdc",
+      "run": "f363c23223124c038204a208761abbac",
       "scenario": "baseline",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "1d02d60b3c772ad69d73d1c92b49b4fa64ea60fcde7fd50e4bf94e3421ebfa1a",
+    "build": "debug-app",
+    "sha256": "d2b0eb0763edc540e953029f4dde030883f8d22512493d12e460b6808cfb6736",
     "dimensions": [
-      181,
-      155
-    ],
-    "crop": "native overhanging app menu only"
+      1280,
+      900
+    ]
   },
   {
-    "path": "website/static/img/guide/linux/ro/menu.png",
-    "locale": "ro",
+    "path": "website/static/img/guide/linux/en/phone.png",
+    "locale": "en",
     "scenario": "baseline",
     "cards": "1",
     "page": "sign",
+    "action": "Show Sign with the simulated connected phone",
+    "phone": "connected",
     "ready": {
-      "height": 780,
-      "language": "ro",
+      "height": 890,
+      "language": "en",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-04482c7f1f0d4c6081c777a3ed638cdc",
+      "run": "ec5cbf40cb774b7ea07b048e522cbfc3",
       "scenario": "baseline",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "1de10e856a0263cd1e78d4adfda0238e5f171c7770450e56d2c08dc26b0a6a1e",
+    "build": "initial-debug-app",
+    "sha256": "022fe52d7b637cbd595a695b4e33ebfa73276e91c9faa946e1f42cd8fc0c7b80",
     "dimensions": [
-      166,
-      155
-    ],
-    "crop": "native overhanging app menu only"
+      1280,
+      900
+    ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/menu.png",
-    "locale": "ru",
-    "scenario": "baseline",
+    "path": "website/static/img/guide/linux/en/pin.png",
+    "locale": "en",
+    "scenario": "pin",
     "cards": "1",
     "page": "sign",
+    "action": "Display the PIN prompt without entering a credential",
     "ready": {
-      "height": 780,
-      "language": "ru",
+      "height": 890,
+      "language": "en",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-04482c7f1f0d4c6081c777a3ed638cdc",
-      "scenario": "baseline",
-      "width": 1100
+      "run": "f9f291e2f91d49b296f1409a848a5012",
+      "scenario": "pin",
+      "width": 1270
     },
-    "sha256": "3d9709bfd5e8ebe0491d44e05f3f45975cf3cbbc17523ef81cad5bff77083409",
+    "build": "initial-debug-app",
+    "sha256": "68e1654c6c72cb31cd7d847976f8d0793690c8bb9dbc3c17a361f2737cfc4ff2",
     "dimensions": [
-      211,
-      155
-    ],
-    "crop": "native overhanging app menu only"
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/progress.png",
+    "locale": "en",
+    "scenario": "signing",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show signing in progress",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "d0ddab536f404990a665f6cff4025ac5",
+      "scenario": "signing",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "d72120c1b9c169995636e06a5f53bc61ff53afe11a9ef673a9f133a1962a639b",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/protect-certificate-light.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-certificate",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "3205ff1f8333437697d7e774e56e7f22",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "f7619b6b3d201b464cda0ee79322505a6f57b23620687f8def1454c72469a350",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/protect-decrypt-light.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "28b87c541a3b41a4aa5f5a84696aaaa4",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "56e3031ec26a5626d7d5ead435c60d2eb136a9d57feebdf66e29bac07bbd60ef",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/protect-password-light.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-encrypt",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "98fdd689b20747c48eaa7cabecea745b",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "dd4b70505594d3a8632f05f2e97ed17199eb128266a96af5112d8918b710d80f",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/protect-remove-light.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-remove",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "5089e188159146238229ad833fd5561a",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "0d8d161dcbe5b4b28aa613e9f16d04a745e5579e4e7ff3d8c2f67abdef250198",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/protect-rsa-decrypt-light.png",
+    "locale": "en",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt-certificate",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "activity",
+      "ready": true,
+      "run": "b7596ea7c34e444d99bc638eaaef477e",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "9cde2ea63c68218980d1aaa788417895a298d8327c3f2fbb9287a4b6050d2e86",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/saved-pins.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showSavedCards with the first identity saved and revealed",
+    "build": "gtk-test-fixture",
+    "sha256": "e9a826ee01c95ca091b034246bbe14f1e30e53d2b5904e724cec5d09ee9064d3",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/settings-current.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the top",
+    "build": "gtk-test-fixture",
+    "sha256": "4c9a4e1efd10465911ff2bf40e2fabb25682a8b6abc52ec38b8161e0aea93d45",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/settings.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the bottom",
+    "build": "gtk-test-fixture",
+    "sha256": "d7f3d1ebb7b27820f62f09088243c681faad3f32c1d7fe1d548cd11b51838710",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/sign.png",
+    "locale": "en",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the queued PDF and text file",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "sign",
+      "ready": true,
+      "run": "e3675bb951a44a388606bb39217223e7",
+      "scenario": "documents",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "b2d4051b60ac648ba1f7a6c0ce06447e2d033747fff65826971fa2a0676fdd92",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/stamp-settings.png",
+    "locale": "en",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at 25% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "7b9926c171b3868196eb62e7979b09d05f5d01a6c3c02db697d0544ee9927560",
+    "dimensions": [
+      1280,
+      900
+    ]
   },
   {
     "path": "website/static/img/guide/linux/en/stamp.png",
@@ -1205,82 +606,597 @@
     "scenario": "documents",
     "cards": "1",
     "page": "sign",
+    "action": "Choose Add stamp on the first document and wait for the artwork in the centered editor",
+    "build": "debug-app",
+    "sha256": "8da3a037b091f47addea79b8fb13743f8bfaddce6c627acf3f537b4017bca40c",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/success.png",
+    "locale": "en",
+    "scenario": "success",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the result",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "en",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
+      "run": "121969ab608c4e55a8a362996e8ec208",
+      "scenario": "success",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "faaf023c001dd63d357f63301fc89f6ded3d5f4ce67efdc167e37a4643181557",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/unsigned.png",
+    "locale": "en",
+    "scenario": "verify-unsigned",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the unsigned verdict",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "verify",
+      "ready": true,
+      "run": "998a3f2b9595469ba4fe282a52f519dc",
+      "scenario": "verify-unsigned",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "0260ab9e91bb3e9ebcd4795dd2993d7a17015d081dc26aa5333b261c9cdb9110",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/untrusted.png",
+    "locale": "en",
+    "scenario": "verify-unknown",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the unknown trust verdict",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "verify",
+      "ready": true,
+      "run": "7eba38e237cc42dfba3eeeaf4c2d3402",
+      "scenario": "verify-unknown",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "207ee12463c5d3437ba323dae2e392b18980a68e4372c96e3f491046fae6f8b7",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/en/verify.png",
+    "locale": "en",
+    "scenario": "verify-valid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the valid verdict",
+    "ready": {
+      "height": 890,
+      "language": "en",
+      "page": "verify",
+      "ready": true,
+      "run": "05204ac089344c98ad899cf40a550ff8",
+      "scenario": "verify-valid",
+      "width": 1270
+    },
+    "build": "initial-debug-app",
+    "sha256": "0db7e9c20bc077ae45fe31ae1a658a398f9bc5701cedebf340bb750a33782fb4",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/about.png",
+    "locale": "ro",
+    "scenario": "baseline",
+    "cards": "1",
+    "page": "sign",
+    "action": "Choose About eSemnBun from the main menu",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "sign",
+      "ready": true,
+      "run": "90c898b7fcf048e0b3955806a6f005ae",
+      "scenario": "baseline",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "37c02b1c4a9c9eb982fe7573202feacd6dff48d3e27843fdc216092559341404",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/background.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at 55% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "929f1986ad4176444bc897435b01635086a750763515836a73e99766de2b5eef",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/cards-current.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentCardSettings with two cards",
+    "build": "gtk-test-fixture",
+    "sha256": "b52e975fe70f610eb4ec0528bc9e57f2f72014aeb675d80f7665be4d2049b29b",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/cards.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "Expand Signing certificate in cards-current and scroll to the certificate fields",
+    "build": "gtk-test-fixture",
+    "sha256": "55dcdb5999cee8bbd8df79cd3bdc0a8d1e67b55b4794e4d95ee465edf3fbd82f",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/certificate.png",
+    "locale": "ro",
+    "scenario": "verify-valid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Expand certificate details and scroll down to the values",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "verify",
+      "ready": true,
+      "run": "6abb54903eae454aa7eead396ab95380",
+      "scenario": "verify-valid",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "d78c94c05347bd5d72009f329a75a2888b5c1dce683d501e71265f40f5e42f59",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/connect.png",
+    "locale": "ro",
+    "scenario": "baseline",
+    "cards": "noreader",
+    "page": "sign",
+    "action": "Show Sign with no reader",
+    "build": "debug-app",
+    "sha256": "3f100bb0637c26ea697a4e54918d8a776d5141463bd4c8e05f85f13fb008adca",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/details.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "2",
+    "page": "activity",
+    "action": "Open activityPage.presentDetails on Contract-result.pdf with the verifyUnknown report",
+    "build": "gtk-test-fixture",
+    "sha256": "08f683a8476d6aeb34a02ab89c4dcd1751a3633db2165f62ad4497532d05dd52",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/documents.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Show signed documents",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "activity",
+      "ready": true,
+      "run": "fa6e9c9508864c28ab90863c08396b67",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "4dd53fe79fa24b76143116d32210821480efa8a43207aa60125d0b02ed9d9ecd",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/empty.png",
+    "locale": "ro",
+    "scenario": "baseline",
+    "cards": "empty",
+    "page": "sign",
+    "action": "Show Sign with an empty reader",
+    "build": "debug-app",
+    "sha256": "98cf6e76230d3be8d595c4b2dc52024016cbe3109e3b311600adc794c14fbda2",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/failure.png",
+    "locale": "ro",
+    "scenario": "signing-error",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the card error",
+    "build": "debug-app",
+    "sha256": "40e16fa26334ec007ec7202e33afa3e7b7559802bb33b93a69060551776ed6a3",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/format.png",
+    "locale": "ro",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Open the options menu on the first document",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "sign",
+      "ready": true,
+      "run": "d741365c41a9407fb17a6cf9e0f53454",
       "scenario": "documents",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "00b59d5aff1bcf4b03ece0aa772770bad1ddee9a7de9546b434b6fdfa5d9fceb",
+    "build": "debug-app",
+    "sha256": "df3ff0e582e541e0ecabd131b11fbb8ee5b1a018f4fd5c40bcb4e41eb51b7ec6",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/en/settings.png",
-    "locale": "en",
-    "scenario": "settings",
+    "path": "website/static/img/guide/linux/ro/history-confirm.png",
+    "locale": "ro",
+    "scenario": "activity",
     "cards": "1",
-    "page": "sign",
+    "page": "activity",
+    "action": "Choose Clear the list from History without confirming",
     "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
+      "height": 890,
+      "language": "ro",
+      "page": "activity",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
+      "run": "fa6e9c9508864c28ab90863c08396b67",
+      "scenario": "activity",
+      "width": 1270
     },
-    "sha256": "cc98e8236497ecc7b93c12c46c3d214cb879041553d2e3f8df172fc0725abff1",
+    "build": "debug-app",
+    "sha256": "34238d50331f9cc3af02b38463dc9b76e8ef96279886a95c640ebd82adf739fc",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/en/background.png",
-    "locale": "en",
-    "scenario": "settings",
+    "path": "website/static/img/guide/linux/ro/history.png",
+    "locale": "ro",
+    "scenario": "activity",
     "cards": "1",
-    "page": "sign",
+    "page": "activity",
+    "action": "Choose History",
     "ready": {
-      "height": 780,
-      "language": "en",
-      "page": "sign",
+      "height": 890,
+      "language": "ro",
+      "page": "activity",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
+      "run": "fa6e9c9508864c28ab90863c08396b67",
+      "scenario": "activity",
+      "width": 1270
     },
-    "sha256": "d6572a92d0c458a959d1cdfdd4fa6064a167d1f56523bd2be15e74ee3b34e33f",
+    "build": "debug-app",
+    "sha256": "bbbb7929341abd34be832c49d3e87c0ba3450f379d3930421278c3e7d843f95a",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/en/about.png",
-    "locale": "en",
-    "scenario": "settings",
+    "path": "website/static/img/guide/linux/ro/identity.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showIdentityDetails with usingPhone set to false for the selected first card",
+    "build": "gtk-test-fixture",
+    "sha256": "a902253662e1cb7ce9846d8557d0979a1090ed66eacd63426afef07667ec4400",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/invalid.png",
+    "locale": "ro",
+    "scenario": "verify-invalid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the invalid verdict",
+    "build": "debug-app",
+    "sha256": "74965933a246c9d906c112124a4805cb97fa6aef34449a522a3995005fc06aff",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/mcp.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentMCPSettings with the server disabled",
+    "build": "gtk-test-fixture",
+    "sha256": "7dbea3e343f3c48d1103c587d3fc829e452bb336c598dd4151c697d48ef69f57",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/menu.png",
+    "locale": "ro",
+    "scenario": "baseline",
     "cards": "1",
     "page": "sign",
+    "action": "Open the main menu",
     "ready": {
-      "height": 780,
-      "language": "en",
+      "height": 890,
+      "language": "ro",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
+      "run": "90c898b7fcf048e0b3955806a6f005ae",
+      "scenario": "baseline",
+      "width": 1270
     },
-    "sha256": "99a0fbf40c2fccb62af90c76288d77fa07863e9c9ccf46ee6e76ceaa4186d53f",
+    "build": "debug-app",
+    "sha256": "530ae6e7c037026caa1842f2edd09fde31ca0ad78ebb02e9c8930390264e8bda",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/phone.png",
+    "locale": "ro",
+    "scenario": "baseline",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show Sign with the simulated connected phone",
+    "phone": "connected",
+    "build": "debug-app",
+    "sha256": "67ef5e1f9fd444fb5fc7e5dc455137281d9d98c2d932d25812ee832aca79a0b4",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/pin.png",
+    "locale": "ro",
+    "scenario": "pin",
+    "cards": "1",
+    "page": "sign",
+    "action": "Display the PIN prompt without entering a credential",
+    "build": "debug-app",
+    "sha256": "59cae9065d03c0821421754fe3a863669b989428f4ee7630c6118d9c67adba59",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/progress.png",
+    "locale": "ro",
+    "scenario": "signing",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show signing in progress",
+    "build": "debug-app",
+    "sha256": "c124bf3bc48aaab6060b2e5e8f014616d669eb9b9779cf78044470303cf5c67a",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/protect-certificate-light.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-certificate",
+    "build": "debug-app",
+    "sha256": "8ebd45dced975136f9f2783521149da302ea0c6241f30256a180c02c118a8e60",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/protect-decrypt-light.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt",
+    "build": "debug-app",
+    "sha256": "4cf762bfe8024730f53666dfa099cca03e59395dd0a75b5d711c28a59f753374",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/protect-password-light.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-encrypt",
+    "build": "debug-app",
+    "sha256": "dfc4db43c3fc9daaada5221f919b8dc4dae33ab0b4df8299afd5db85b36cbd93",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/protect-remove-light.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-remove",
+    "build": "debug-app",
+    "sha256": "b087d967af90762466fde5121a4515a2b46e253dbc9d5ea99ff129ec20d5e38b",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/protect-rsa-decrypt-light.png",
+    "locale": "ro",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt-certificate",
+    "build": "debug-app",
+    "sha256": "ee7b9b6b99f48d4bb57ed503e47681e11cf678046e84b927ab4c2b224b672863",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/saved-pins.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showSavedCards with the first identity saved and revealed",
+    "build": "gtk-test-fixture",
+    "sha256": "223a069971d9d65e691deeab77c34b2d61df18c80c8898b46f5ccd15a19e43c7",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/settings-current.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the top",
+    "build": "gtk-test-fixture",
+    "sha256": "604558ad3a0b821e13b9f00e2de25b696b1e6ff3b403ca42ba1083504b74553b",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/settings.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the bottom",
+    "build": "gtk-test-fixture",
+    "sha256": "6eba200b340a6422e11f8b45ac6df1d9648e9c44bfb88e34a9dbfb57bc941b83",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/sign.png",
+    "locale": "ro",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the queued PDF and text file",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "sign",
+      "ready": true,
+      "run": "d741365c41a9407fb17a6cf9e0f53454",
+      "scenario": "documents",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "f16aa3cf8c3160adb1d80dcacd737cd94bd70b614f2aa4e5eb0f726bbaad7570",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/stamp-settings.png",
+    "locale": "ro",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at 25% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "ee7e02a026dfd33b5689bec04276b26b483e9f912b8500e6734cfa00091b13e4",
+    "dimensions": [
+      1280,
+      900
     ]
   },
   {
@@ -1289,82 +1205,579 @@
     "scenario": "documents",
     "cards": "1",
     "page": "sign",
+    "action": "Choose Add stamp on the first document and wait for the artwork in the centered editor",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "ro",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
+      "run": "d741365c41a9407fb17a6cf9e0f53454",
       "scenario": "documents",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "61d064849eb6e28a1566415c3f2ca85abede54ea666deff476a553fd96715f31",
+    "build": "debug-app",
+    "sha256": "9b019aa470b9154e36f0a7290058ea544e396a2d7d5a53c62e3ee2a2c04fae69",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ro/settings.png",
+    "path": "website/static/img/guide/linux/ro/success.png",
     "locale": "ro",
-    "scenario": "settings",
+    "scenario": "success",
     "cards": "1",
     "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
-    },
-    "sha256": "e9374a021bf3b8f25fd74af3b60158d2f463350bbfc9e517ef732ebfa38d1ba9",
+    "action": "Show the result",
+    "build": "debug-app",
+    "sha256": "194ecb30b4bbc964468736be9c81762f87fd419f0438e3a320b71c5583e79fdd",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ro/background.png",
+    "path": "website/static/img/guide/linux/ro/unsigned.png",
     "locale": "ro",
-    "scenario": "settings",
+    "scenario": "verify-unsigned",
     "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ro",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
-    },
-    "sha256": "8fc6adcd8b1ba1d6965d92e7ab65b39e4ba588368cdb2cbcfba1e8d1e376edba",
+    "page": "verify",
+    "action": "Show the unsigned verdict",
+    "build": "debug-app",
+    "sha256": "85f69a5679bdd36c9fee378e8d6118aa2e3d9e9408b5ab3c616ed35fd5268a7d",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ro/about.png",
+    "path": "website/static/img/guide/linux/ro/untrusted.png",
     "locale": "ro",
-    "scenario": "settings",
+    "scenario": "verify-unknown",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the unknown trust verdict",
+    "build": "debug-app",
+    "sha256": "7d1680f905952067910c80b124ae1a75e136ea7d2d8810a2ec8c90c2e54cb670",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ro/verify.png",
+    "locale": "ro",
+    "scenario": "verify-valid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the valid verdict",
+    "ready": {
+      "height": 890,
+      "language": "ro",
+      "page": "verify",
+      "ready": true,
+      "run": "6abb54903eae454aa7eead396ab95380",
+      "scenario": "verify-valid",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "f440c54953d4ff0948a7f77b4c6260d20511b6e19f12d6018546a05557a086f3",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/about.png",
+    "locale": "ru",
+    "scenario": "baseline",
     "cards": "1",
     "page": "sign",
+    "action": "Choose About eSemnBun from the main menu",
     "ready": {
-      "height": 780,
-      "language": "ro",
+      "height": 890,
+      "language": "ru",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
+      "run": "793fbb92734d42fc89c62a9e703eba67",
+      "scenario": "baseline",
+      "width": 1270
     },
-    "sha256": "d18c8e62958864e3301586aab5a7bb304d62b292f6949af3237c0230ebb51108",
+    "build": "debug-app",
+    "sha256": "018f0c0a8d9bd34ac6ffe88e5e0eb6973dac186d0498cefd7b66adf4eb7bdb42",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/background.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at 55% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "7a1dc215ebc1eb13a426d18e35872f8bdd3e8893dd9a7fb17c30a82bfafb13ed",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/cards-current.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentCardSettings with two cards",
+    "build": "gtk-test-fixture",
+    "sha256": "7082c70a96b77fd0c98eb4470fd067a18922055c3007a9c3495c76bd148289c3",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/cards.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "Expand Signing certificate in cards-current and scroll to the certificate fields",
+    "build": "gtk-test-fixture",
+    "sha256": "d7b8b7c122c79050a40c2bbb53380a43e17bc6eb1e6a79620a94c23e5dfea214",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/certificate.png",
+    "locale": "ru",
+    "scenario": "verify-valid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Expand certificate details and scroll down to the values",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "verify",
+      "ready": true,
+      "run": "e5cd3b5d6010497d8c595dee17be5f26",
+      "scenario": "verify-valid",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "c935d77a81cb9681d60e622bc4cbc19832e24e05219a8faa2e114deb640df258",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/connect.png",
+    "locale": "ru",
+    "scenario": "baseline",
+    "cards": "noreader",
+    "page": "sign",
+    "action": "Show Sign with no reader",
+    "build": "debug-app",
+    "sha256": "8dc7c9421bf7de0ad59d939f9d35aa063fe876adc6730005da95427ad54334ed",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/details.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "2",
+    "page": "activity",
+    "action": "Open activityPage.presentDetails on Contract-result.pdf with the verifyUnknown report",
+    "build": "gtk-test-fixture",
+    "sha256": "fbb9373187e345c3d4d1f779142d50b4301b2d6d196e0c0a12ddc2e627c0454b",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/documents.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Show signed documents",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "activity",
+      "ready": true,
+      "run": "6a0dd2b8d4084130879db011ac112611",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "fac3c58134f35addc2475057b334d9eba500498462796a4e04fff5df5b6134a1",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/empty.png",
+    "locale": "ru",
+    "scenario": "baseline",
+    "cards": "empty",
+    "page": "sign",
+    "action": "Show Sign with an empty reader",
+    "build": "debug-app",
+    "sha256": "df0e1cfb08d2f4ebbc1755a239208a0b539967e4f93ec3c75e8802a435f948b0",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/failure.png",
+    "locale": "ru",
+    "scenario": "signing-error",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the card error",
+    "build": "debug-app",
+    "sha256": "bb7785e977de803a407617e7c406ab67c81ac0c979aa03e6c8266cdc49f5f646",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/format.png",
+    "locale": "ru",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Open the options menu on the first document",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "sign",
+      "ready": true,
+      "run": "a17a70bc2b0244f98c7cc9bb1374d681",
+      "scenario": "documents",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "f94fdc8ed1e981a517c0b9d9186be80418d9d53fc794108a277893a9b1abc631",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/history-confirm.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Choose Clear the list from History without confirming",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "activity",
+      "ready": true,
+      "run": "6a0dd2b8d4084130879db011ac112611",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "d15f4b0ed594ee9bc389b7a9acf0f23c37926e8552d2931472565714645a0285",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/history.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Choose History",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "activity",
+      "ready": true,
+      "run": "6a0dd2b8d4084130879db011ac112611",
+      "scenario": "activity",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "86789054f263ae6edc38a8f45bfd2519643b81db5a02cc7957c7056c04876d66",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/identity.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showIdentityDetails with usingPhone set to false for the selected first card",
+    "build": "gtk-test-fixture",
+    "sha256": "ef67432fc933138c3013b9f99c69c8a56ca98efa78515a0de50959638d9ffd4a",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/invalid.png",
+    "locale": "ru",
+    "scenario": "verify-invalid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the invalid verdict",
+    "build": "debug-app",
+    "sha256": "2d55734f8b280b2d00bd6dd36e625146a0bd999d2ec358ece0a2c026aa65ed4c",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/mcp.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentMCPSettings with the server disabled",
+    "build": "gtk-test-fixture",
+    "sha256": "d8c304667b5ee655112ceaa9e95e1b4d290b37cf23d0c1a6f78be0204f8fea85",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/menu.png",
+    "locale": "ru",
+    "scenario": "baseline",
+    "cards": "1",
+    "page": "sign",
+    "action": "Open the main menu",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "sign",
+      "ready": true,
+      "run": "793fbb92734d42fc89c62a9e703eba67",
+      "scenario": "baseline",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "35f880f2a81ef2d8fcf3fca0cdd87f421c5a335fad6e4b580006de838527aa55",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/phone.png",
+    "locale": "ru",
+    "scenario": "baseline",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show Sign with the simulated connected phone",
+    "phone": "connected",
+    "build": "debug-app",
+    "sha256": "139d1356431194f070a11895e652e0649506c6f27f0069496bd0ba2868c770f4",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/pin.png",
+    "locale": "ru",
+    "scenario": "pin",
+    "cards": "1",
+    "page": "sign",
+    "action": "Display the PIN prompt without entering a credential",
+    "build": "debug-app",
+    "sha256": "da3926908552c9750ad7536774a427144e56bdb767daa91734935bc1ddabf3a5",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/progress.png",
+    "locale": "ru",
+    "scenario": "signing",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show signing in progress",
+    "build": "debug-app",
+    "sha256": "8e612f851c33470b86ce8ea6c48161d2bb843b4ba30e10dca23220530da1555a",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/protect-certificate-light.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-certificate",
+    "build": "debug-app",
+    "sha256": "7c737f526a26fd77c9937556890522a1278ab356e05e9c747bceeec2b7955062",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/protect-decrypt-light.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt",
+    "build": "debug-app",
+    "sha256": "9cdc41d36dbfdc271a48f0872c05957e308a11524189ddf398d99a9a70fa803a",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/protect-password-light.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-encrypt",
+    "build": "debug-app",
+    "sha256": "680e36605d43bc821cbde48c4707d1bc5f927cbd29bf8fa4879ac7da71423e94",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/protect-remove-light.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-remove",
+    "build": "debug-app",
+    "sha256": "791a8171e2ec1cd1a5d33aea9192dc310ea707781026b20cb11fa9fa0d5c1212",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/protect-rsa-decrypt-light.png",
+    "locale": "ru",
+    "scenario": "activity",
+    "cards": "1",
+    "page": "activity",
+    "action": "Open Protect files with MSIGN_CAPTURE_DIALOG=protect-decrypt-certificate",
+    "build": "debug-app",
+    "sha256": "3b39550a4547b72867b79211fc2167dc63a5b27181ba1e2ec69d8af4c4799fed",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/saved-pins.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "showSavedCards with the first identity saved and revealed",
+    "build": "gtk-test-fixture",
+    "sha256": "fa97bfdfb78b3bbcbc69e5491da29d865c0162f8703630151e560b370cc8d376",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/settings-current.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the top",
+    "build": "gtk-test-fixture",
+    "sha256": "5989d9dd435cf558a451a835275071f36ad6ce53c705a49f4050f8013221f660",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/settings.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at the bottom",
+    "build": "gtk-test-fixture",
+    "sha256": "e16df50040caa6a46e95cb105471d8e92ca1785e4719d397a902c8842cf58252",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/sign.png",
+    "locale": "ru",
+    "scenario": "documents",
+    "cards": "1",
+    "page": "sign",
+    "action": "Show the queued PDF and text file",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "sign",
+      "ready": true,
+      "run": "a17a70bc2b0244f98c7cc9bb1374d681",
+      "scenario": "documents",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "bac0943856518ed977cd5e69984c8b71cfd9aa9b55d4ce998d3f5f1b97442a7d",
+    "dimensions": [
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/stamp-settings.png",
+    "locale": "ru",
+    "scenario": "two-card-wallet",
+    "cards": "2",
+    "page": "sign",
+    "action": "presentPreferences at 25% of the scroll range",
+    "build": "gtk-test-fixture",
+    "sha256": "9b0c8e837beb369fbec5e791c193832eae92d4309ecc3f7bdae10638411c1c8c",
+    "dimensions": [
+      1280,
+      900
     ]
   },
   {
@@ -1373,82 +1786,86 @@
     "scenario": "documents",
     "cards": "1",
     "page": "sign",
+    "action": "Choose Add stamp on the first document and wait for the artwork in the centered editor",
     "ready": {
-      "height": 780,
+      "height": 890,
       "language": "ru",
       "page": "sign",
       "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
+      "run": "a17a70bc2b0244f98c7cc9bb1374d681",
       "scenario": "documents",
-      "width": 1100
+      "width": 1270
     },
-    "sha256": "66606307e0a7c4873830a2e272f6e04c5600c3d074d23a75676de5f7fc85ebc0",
+    "build": "debug-app",
+    "sha256": "3fc59d7ddd4ca79a57cf16c39bd6528d725659874d025f728e6c9a6d6988a307",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/settings.png",
+    "path": "website/static/img/guide/linux/ru/success.png",
     "locale": "ru",
-    "scenario": "settings",
+    "scenario": "success",
     "cards": "1",
     "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
-    },
-    "sha256": "243e7d47e2411a8a05134fe18630cd8f86e1547a476afecf4f8a1ef9fc766dc3",
+    "action": "Show the result",
+    "build": "debug-app",
+    "sha256": "6b41e56b150102b86cd309bd76219147e30ac14e9d815c569b697e695969a984",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/background.png",
+    "path": "website/static/img/guide/linux/ru/unsigned.png",
     "locale": "ru",
-    "scenario": "settings",
+    "scenario": "verify-unsigned",
     "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
-    },
-    "sha256": "9375d58ec6cbdea6355e4f8bd8dbe35d660496cf31a9cbc76a9ee8ea25a83100",
+    "page": "verify",
+    "action": "Show the unsigned verdict",
+    "build": "debug-app",
+    "sha256": "aa0b1dd47cb21df9cfd06b566d38f3364bd91f334f1e49676b4bcc07c54e3424",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
     ]
   },
   {
-    "path": "website/static/img/guide/linux/ru/about.png",
+    "path": "website/static/img/guide/linux/ru/untrusted.png",
     "locale": "ru",
-    "scenario": "settings",
+    "scenario": "verify-unknown",
     "cards": "1",
-    "page": "sign",
-    "ready": {
-      "height": 780,
-      "language": "ru",
-      "page": "sign",
-      "ready": true,
-      "run": "guide-linux-20261108-a7cf7d8e17da47eb94189c76cf1205d4",
-      "scenario": "settings",
-      "width": 1100
-    },
-    "sha256": "75f3b7bf2db706b6a6fcdcae4684f6ab0c612b4ba194ae71082a3ca99052c93e",
+    "page": "verify",
+    "action": "Show the unknown trust verdict",
+    "build": "debug-app",
+    "sha256": "2a0ac272a765f646e3f4d71acfdd002bef6f2d0fe3b3a19227fdb70b9bf012de",
     "dimensions": [
-      1100,
-      780
+      1280,
+      900
+    ]
+  },
+  {
+    "path": "website/static/img/guide/linux/ru/verify.png",
+    "locale": "ru",
+    "scenario": "verify-valid",
+    "cards": "1",
+    "page": "verify",
+    "action": "Show the valid verdict",
+    "ready": {
+      "height": 890,
+      "language": "ru",
+      "page": "verify",
+      "ready": true,
+      "run": "e5cd3b5d6010497d8c595dee17be5f26",
+      "scenario": "verify-valid",
+      "width": 1270
+    },
+    "build": "debug-app",
+    "sha256": "316073ac2f464732cf82cb38e4172c5fedc3e8daea085745715868038fc0e647",
+    "dimensions": [
+      1280,
+      900
     ]
   }
 ]

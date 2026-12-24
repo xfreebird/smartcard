@@ -1,863 +1,1221 @@
 {
-  "capturedAt": "2026-11-08",
-  "sourceCommit": "b60af1e",
-  "appSourceCommit": "214bf2a",
-  "appVersion": "0.2.6",
+  "capturedAt": "2026-12-24",
+  "sourceCommit": "6c7e35d95863643250ea338427b1ffb3cf73bd59",
+  "sourceIncludesWorkingTree": true,
+  "binarySha256": "9ac4dfeb75c467ac5042278cff99a0d9330a36f0bac438a7fde589378179fe3f",
+  "debugDylibSha256": "06649e4cfa68f0d09cab809de0a4b0491df08c204ff4eb6b4acf670452587ffa",
   "configuration": "Debug",
-  "sdk": "Xcode27.1RC macOS27 SDK",
-  "build": "Fresh local development-signed build passed. Default invocation failed due missing signing overrides; correct Apple Development/H86U5Z8HYB invocation passed.",
+  "appVersion": "0.2.21",
+  "sdk": "Xcode 27.2 / macOS 27.2 SDK",
   "fixtureMode": true,
   "hardwareDenied": true,
-  "demoBannerVisible": false,
   "locales": [
     "en",
     "ro",
     "ru"
   ],
-  "captureSafety": "MSIGN_QA_NO_HARDWARE=1, MSIGN_SCREENSHOT_CAPTURE=1, isolated md.esemnbun.qa.guide.macos suite, fictional cards/documents. No PIN entered and no physical-card I/O or real signing.",
+  "theme": "light",
+  "captureHost": "macOS 27.2.1 (26B131)",
+  "appSourceCommit": "6c7e35d95863643250ea338427b1ffb3cf73bd59",
+  "build": "Isolated single-job Debug build from website/scripts/capture-macos-guide.py with the APP_STORE UI and a separate bundle identifier.",
+  "demoBannerVisible": false,
+  "captureSafety": "Real SwiftUI views hosted by an isolated Debug entry point with APP_STORE, MSIGN_QA_NO_HARDWARE=1, MSIGN_SCREENSHOT_CAPTURE=1, and fictional cards and documents. No live reader, PIN entry, MCP endpoint, or signing.",
   "captureNotes": [
-    "EN/RO main-window design previews with native fixture data. RU production main window used because its Debug popover preview hit an NSWindow update-constraints loop.",
-    "RU Settings captured through native CUA in a task-local duplicate bundle with unique QA bundle identifier to disambiguate existing app installations. Source unchanged.",
-    "Native EN/RO/RU controls captured, step marker coordinates in localized MDX. Sample file names stay intentionally fictional and untranslated.",
-    "Completed sample result keeps sample provenance text; isolated demo banner hidden.",
-    "Browser screenshot shows native bookmark manager; background public MSign home page loaded without signing/login. Website consent is an isolated fixture."
+    "The capture target uses native windows and sheets rendered through AppKit without activating the app. The landing story and selected guide screens use the native Hide Sidebar layout. It does not attach the app launch delegate or change login settings.",
+    "The diagnostics settings panel uses an isolated offline model with in-memory stores and no model startup, so the reporting button is visible. Binary hashes identify the final build of the capture runner. Panel dimensions and group selection were adjusted across incremental builds without modifying the shipped app.",
+    "English, Romanian and Russian resources are loaded by the app. File names, example names and document contents use fictional fixtures."
   ],
   "limits": [
-    "No physical-reader/card, Keychain credential retrieval, real signing, government service transaction, Spotlight OS search, Siri invocation or cross-device Handoff exercised.",
-    "Broker, Shortcuts, Spotlight, Handoff, startup and browser cleanup are documented from actual implemented controls/contracts; system permission/Shortcuts UI not photographed.",
-    "App Store difference explained in text; captured UI is standalone Debug edition."
+    "These are native AppKit captures of fictional workflow states. They do not establish physical-card behavior, real signatures, Keychain access, or storefront sandbox behavior."
   ],
   "assets": [
+    {
+      "file": "website/static/img/guide/macos/en/bridge-settings.png",
+      "language": "en",
+      "scenario": "bridge-settings",
+      "sourceScenario": "ready",
+      "sha256": "cc4d395beb596955f2dfe15d9bb2b1f0d4a1e8833ce2b026cdaceab4ccb25cd3",
+      "width": 1120,
+      "height": 460
+    },
     {
       "file": "website/static/img/guide/macos/en/browser.png",
       "language": "en",
       "scenario": "browser",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "04599d6a80a3daf21b404e27d9b029db5c5c8bf90f17f729dddf57055478f1e4"
+      "sourceScenario": "ready",
+      "sha256": "69f100718821b418f5b78d56522f1b32e7811b4df46fd1e7a90c24e1c8b016b4",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/cards-current.png",
+      "language": "en",
+      "scenario": "cards-current",
+      "sourceScenario": "ready",
+      "sha256": "d056d688d1e60eeb7d1765274a554b70e99ad9b41f96379d5b9030de859cb83b",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/cards.png",
       "language": "en",
       "scenario": "cards",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "91e2a5eebed1b318a59a12d3bf9c1593fc855fc9fa5301195588fbfd2676fdeb"
+      "sourceScenario": "ready",
+      "sha256": "720e69a50ee8208a500215957adbef6ff064cddea0facd69389660ba59dcd283",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/certificate.png",
       "language": "en",
       "scenario": "certificate",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "673fc850953658e9918641868f1aa0bbe31018801906fb9c901dbe0872763a2b"
+      "sourceScenario": "verify-valid",
+      "sha256": "4c65fa8eed7db6a13c60c6b2f1209463ed88c672f236afee50324b2b73753ec7",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/connect.png",
       "language": "en",
       "scenario": "connect",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "6db273cdd1f03936deb8c5a1ffda292c570258e18b8cd0776ae8a340cf52d692"
+      "sourceScenario": "no-reader",
+      "sha256": "2ab764dd52ab766a2d0c83186fc03b67f3347a27aedbce043ce323b80ccf96cd",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/consent.png",
       "language": "en",
       "scenario": "consent",
+      "sourceScenario": "consent",
+      "sha256": "81e14d7687447d8c5d096a774eb6c1c207c02680e92034b4ad2b51f19ae7f0b1",
       "width": 760,
-      "height": 862,
-      "sha256": "dc1fa134249277bba70b9845c15bfb74cba7ca1fe73af837961ea32198cbe6f3"
+      "height": 534
     },
     {
       "file": "website/static/img/guide/macos/en/details.png",
       "language": "en",
       "scenario": "details",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "6542404d4690508efa663aadf4d0cb05aaa12f4918806777291353e9b8b0a2e7"
+      "sourceScenario": "documents-details-valid",
+      "sha256": "efe91f0260bcaf35a47fdb9c8198256b813762264cd05fe92888f2d6bd7e5362",
+      "width": 1040,
+      "height": 756
+    },
+    {
+      "file": "website/static/img/guide/macos/en/diagnostics.png",
+      "language": "en",
+      "scenario": "diagnostics",
+      "sourceScenario": "ready",
+      "sha256": "981da0b29db6c95055c02aff4106edc883e4f04e1e6e7e69e17171452f98ab2d",
+      "width": 1120,
+      "height": 1360
+    },
+    {
+      "file": "website/static/img/guide/macos/en/documents-protection-light.png",
+      "language": "en",
+      "scenario": "documents-protection-light",
+      "sourceScenario": "documents-protection",
+      "sha256": "a4caf7f9d7a2c3196a6c87a0f2cd83672ef633d26e7f2ce9d20eb8de77cc119c",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/documents.png",
       "language": "en",
       "scenario": "documents",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "1450b4eb605b15099a7a5c456709804aa593716f2f33b512980b83333548414b"
+      "sourceScenario": "documents-valid",
+      "sha256": "3f071e34c78094136228c4d1b0cb0b516e0cf30791bd37a851f8b2a922177f38",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/empty-reader.png",
       "language": "en",
       "scenario": "empty-reader",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "19566e58540660d49cbc331e9e6ba886f3cb66ab77ab9813e9e37c29541e8ed2"
+      "sourceScenario": "empty-reader",
+      "sha256": "49d63ea342c4cf3cf7076d02f936fbf74dcce686ceb4fa3409cfc22806e09ed8",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/export-folder.png",
+      "language": "en",
+      "scenario": "export-folder",
+      "sourceScenario": "ready",
+      "sha256": "a4c04a4de730335684bc01f8c626bd10ce0adf8452f890cffdf1c6a0b0176681",
+      "width": 1120,
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/en/file-error.png",
       "language": "en",
       "scenario": "file-error",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "41f017ec300a7ee6eafab097ebbb4389cc96191db58542565b1b01de2928f461",
       "sourceScenario": "sign-failure",
-      "rawSha256": "41f017ec300a7ee6eafab097ebbb4389cc96191db58542565b1b01de2928f461",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "401757c2a7193a6389de3f9e477b0e7dba94087e138006be75a609b1c2b8f545",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/history.png",
       "language": "en",
       "scenario": "history",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "a3aaf20747d43ce4237540262046827a0e145643c5407ef8f25f85adddf2ac38"
+      "sourceScenario": "history-populated",
+      "sha256": "286ef077d238a8fbaf07a0911614e4e78d2d832ff42bebd1e9a718e57bdf360f",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/identity.png",
+      "language": "en",
+      "scenario": "identity",
+      "sourceScenario": "ready",
+      "sha256": "44efc5da2e56537233e7f35d7f1b8940f8c46afc57e90f9ef15069b2432484bc",
+      "width": 1264,
+      "height": 890
+    },
+    {
+      "file": "website/static/img/guide/macos/en/mcp-client.png",
+      "language": "en",
+      "scenario": "mcp-client",
+      "sourceScenario": "ready",
+      "sha256": "d5b79cb8198e6dda82f2c57e8c6c5a1a65d258cd1e6186415ca1fa757b9ba01f",
+      "width": 892,
+      "height": 708
+    },
+    {
+      "file": "website/static/img/guide/macos/en/mcp-review.png",
+      "language": "en",
+      "scenario": "mcp-review",
+      "sourceScenario": "ready",
+      "sha256": "b8a67800995baf10360152a7964b1e9311f94887ba9869e5f6d36c4feb4bd360",
+      "width": 2080,
+      "height": 1680
+    },
+    {
+      "file": "website/static/img/guide/macos/en/mcp.png",
+      "language": "en",
+      "scenario": "mcp",
+      "sourceScenario": "ready",
+      "sha256": "d30eea5d255344b54c11ab56f3ab6594bef9fc1a1d7b812759ea88e592b279c7",
+      "width": 1056,
+      "height": 768
+    },
+    {
+      "file": "website/static/img/guide/macos/en/menu-bar.png",
+      "language": "en",
+      "scenario": "menu-bar",
+      "sourceScenario": "ready",
+      "sha256": "5590da98292c1253ce56e55bf4f8be695d69931a6ebb7b998ec61bb7cfcf032e",
+      "width": 760,
+      "height": 924
+    },
+    {
+      "file": "website/static/img/guide/macos/en/onboarding.png",
+      "language": "en",
+      "scenario": "onboarding",
+      "sourceScenario": "ready",
+      "sha256": "c5300000aed3dc69477476d8701a1751b83bf685b9f9d8b99b78a1a7472fe341",
+      "width": 880,
+      "height": 664
+    },
+    {
+      "file": "website/static/img/guide/macos/en/phone.png",
+      "language": "en",
+      "scenario": "phone",
+      "sourceScenario": "ready",
+      "sha256": "35fa06514a0ab4050259a3ee3e6067817e242a07744978bf736ac5b164fb9b5c",
+      "width": 880,
+      "height": 582
     },
     {
       "file": "website/static/img/guide/macos/en/pin.png",
       "language": "en",
       "scenario": "pin",
-      "width": 680,
-      "height": 944,
-      "sha256": "fa5d97a608b807757c1d308e8736dfe11231ea2b94186b97d6b35173eedf9b4a"
+      "sourceScenario": "pin",
+      "sha256": "cee38cb1009a8901bff3d07d0388d8dd0728fc2aba28a0c74fad91f0a1a0c7ae",
+      "width": 768,
+      "height": 880
     },
     {
       "file": "website/static/img/guide/macos/en/progress.png",
       "language": "en",
       "scenario": "progress",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "c794a1bf1bcbcaa5316278056e3c4731a8716cfbdcb78f327e2ec58a2043e906",
       "sourceScenario": "signing",
-      "rawSha256": "c794a1bf1bcbcaa5316278056e3c4731a8716cfbdcb78f327e2ec58a2043e906",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "e73336887ace3e7cc1ec236f7611fb6e81e7d5aa24ae7d8c63e090cb023d166a",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-certificate-light.png",
+      "language": "en",
+      "scenario": "protect-certificate-light",
+      "sourceScenario": "protect-certificate",
+      "sha256": "7925d73d8c30bfd4065e7794d0090d4e0b106567c0a7cfe33af94208a7a94409",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-complete-light.png",
+      "language": "en",
+      "scenario": "protect-complete-light",
+      "sourceScenario": "protect-complete",
+      "sha256": "1ae7bafcd844d001a399cd95b58b01817c03255a8020ef11d904c59b248f9dd9",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-decrypt-complete-light.png",
+      "language": "en",
+      "scenario": "protect-decrypt-complete-light",
+      "sourceScenario": "protect-decrypt-complete",
+      "sha256": "fb6a7bacc9fc90ea8f5b7b09136f7b1da63836fe36ded46ec2ec97b0956cf2ef",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-decrypt-light.png",
+      "language": "en",
+      "scenario": "protect-decrypt-light",
+      "sourceScenario": "protect-decrypt",
+      "sha256": "1460b6b3e18d131bba5d178cab970cb9614ea8a23a86586654633bede8105631",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-password-light.png",
+      "language": "en",
+      "scenario": "protect-password-light",
+      "sourceScenario": "protect-password",
+      "sha256": "efaa679137540b45d44d81f982bdc2323f107302ccc244e2eb0ec32862e6088f",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-remove-light.png",
+      "language": "en",
+      "scenario": "protect-remove-light",
+      "sourceScenario": "protect-remove",
+      "sha256": "4b45d0be2c4ec1440014af1c5ac50172a18727c9df2b2bedcdc0bbfc0c29528e",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/en/protect-rsa-decrypt.png",
+      "language": "en",
+      "scenario": "protect-rsa-decrypt",
+      "sourceScenario": "protect-decrypt-certificate",
+      "sha256": "98ab71208599551c560d5cd6d02cb9084eeef6ae70079ed1dafababe1cd5009e",
+      "width": 1120,
+      "height": 1464
     },
     {
       "file": "website/static/img/guide/macos/en/reader-error.png",
       "language": "en",
       "scenario": "reader-error",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "cfec2b962e852a384485dd15b52d7af6237ee0d3652e58ea81b11b5876cc442c"
+      "sourceScenario": "error",
+      "sha256": "2981c9f5ef4697a38d7f3026645e5365de63326505dd80ef4c407a6abaa5d46f",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/saved-cards.png",
+      "language": "en",
+      "scenario": "saved-cards",
+      "sourceScenario": "ready",
+      "sha256": "22e3b6e38cdb199094632079e74abcb74140daf43d862b32e4bac9217b020a94",
+      "width": 1120,
+      "height": 1044
     },
     {
       "file": "website/static/img/guide/macos/en/settings.png",
       "language": "en",
       "scenario": "settings",
+      "sourceScenario": "ready",
+      "sha256": "26d056dacb8c20cd9365820863815cf99d2ef1057eb4776a25791c617edc72e6",
       "width": 1120,
-      "height": 1024,
-      "sha256": "972ec6f492fcd12603d0b9130b45aae871f4f52b9a5461c99c3a7317e15545c0",
-      "platform": "macos",
-      "locale": "en",
-      "name": "settings",
-      "path": "website/static/img/guide/macos/en/settings.png",
-      "rawSha256": "972ec6f492fcd12603d0b9130b45aae871f4f52b9a5461c99c3a7317e15545c0",
-      "dimensions": [
-        1120,
-        1024
-      ],
-      "sourceDimensions": [
-        1120,
-        1024
-      ],
-      "cropPixels": null,
-      "sourceCommit": "f9eba4fd170587cd5e9f88bb2cbcd4e0d58e30de",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "MSIGN_DEMO_READY",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "49cfd45ec600c11bac3536b1cb424365f155910d37632538acd7722029a7a71f",
-      "debugDylibSha256": "bebdad2214a9490921beaa5d703027e81c7b8d7b4c8bea6a7b7549dcf7a2fcd7"
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/en/sign.png",
       "language": "en",
       "scenario": "sign",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "f98e50f7a9e1db5bbb15a41310719ab7b31ee17935d4ab9718a7c1e571c85784",
       "sourceScenario": "ready",
-      "rawSha256": "f98e50f7a9e1db5bbb15a41310719ab7b31ee17935d4ab9718a7c1e571c85784",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "adc314072abfe47e75a648bca4dd9cdb90d71d79851b395b65be5315e2142f80",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/stamp-settings.png",
+      "language": "en",
+      "scenario": "stamp-settings",
+      "sourceScenario": "ready",
+      "sha256": "8d51d93f4a6f003e38652276743ffab65628a20231390ca79a3425d09332929e",
+      "width": 1120,
+      "height": 924
     },
     {
       "file": "website/static/img/guide/macos/en/stamp.png",
       "language": "en",
       "scenario": "stamp",
+      "sourceScenario": "ready",
+      "sha256": "a8b16354584e7fcd53648b7c60f0f2bbc62d693d4e45e1446ca0738313df717f",
       "width": 1640,
-      "height": 1240,
-      "sha256": "38cae37ebf8e38d6af3c73d7d899a5e80e97f1a4d692dd63393ef98492f87149",
-      "platform": "macos",
-      "locale": "en",
-      "name": "stamp",
-      "path": "website/static/img/guide/macos/en/stamp.png",
-      "rawSha256": "5df979a08b3d13deda78374e3d8cd7a2ddbc6d315b15af88919f57d9cdd1da65",
-      "dimensions": [
-        1640,
-        1240
-      ],
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": [
-        460,
-        180,
-        1640,
-        1240
-      ],
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "MSIGN_DEMO_READY",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "sourceScenario": "stamp",
-      "capturedAt": "2026-11-12"
+      "height": 1304
     },
     {
       "file": "website/static/img/guide/macos/en/success.png",
       "language": "en",
       "scenario": "success",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "6c3fd31007f91722434d52f9ef513b298dac6fa982fdfd349dd050621bc3fbcd"
+      "sourceScenario": "success",
+      "sha256": "c53970e6d69acec7c1e69e89b3fc0929ddd05e0a0c16b5b11fad2bf3d8ddfd5c",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/en/technical.png",
+      "language": "en",
+      "scenario": "technical",
+      "sourceScenario": "verify-valid",
+      "sha256": "ebc37f75110b99412a78f24118aaaa1aaa610792c5a84c3a476ade312d02b984",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/verify-invalid.png",
       "language": "en",
       "scenario": "verify-invalid",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "982653062e371377b7bf3b63a0a97a2f39eb34a1de94fb76e33898e7d7b63573"
+      "sourceScenario": "verify-invalid",
+      "sha256": "ccea88bc4b48583732aed2259c3c8afd0e14f47244e594e56aef784e0d23612f",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/verify-original.png",
       "language": "en",
       "scenario": "verify-original",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "14a5eaf4d69e6f7cff09f10c27f8c2fef3405f0df4889262443d7f0d6b680c0e"
+      "sourceScenario": "verify-incomplete",
+      "sha256": "ca98f7384c469eff55c120a5defbe8afd7ac05343db5cdad796c596704468641",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/verify-unsigned.png",
       "language": "en",
       "scenario": "verify-unsigned",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "9e9c103977180d2731d3fce751a4051077d2adc22c46eb6d6d1f3e3583226fe2"
+      "sourceScenario": "verify-unsigned",
+      "sha256": "d5c1b4b50ab425edbeec0460a6c12eec1c9ebd4b887ccac937875bef8685b4f3",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/verify-untrusted.png",
       "language": "en",
       "scenario": "verify-untrusted",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "3518d069a8fb1a1837a36d506625435ac904cbd9dea3fa4f80103f27b8aba834"
+      "sourceScenario": "verify-untrusted",
+      "sha256": "939a5022effbe0653f002b3faf4cf58f28253f42c29d6b15f6b42422eedbbcce",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/en/verify.png",
       "language": "en",
       "scenario": "verify",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "6a0e05cf4b110df76b34dc25e3babaa2005fcee90d067904894934c7f3ac6674"
+      "sourceScenario": "verify-valid",
+      "sha256": "84b5406cd3388c30c61a40e1ad7b5cf8b468e01f246e2f326c38201aca8f3c5a",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/bridge-settings.png",
+      "language": "ro",
+      "scenario": "bridge-settings",
+      "sourceScenario": "ready",
+      "sha256": "767a16c2c940cd9f3d18bab63dbab655b4e104f8f2d94ea548bf3d4022ab6501",
+      "width": 1120,
+      "height": 460
     },
     {
       "file": "website/static/img/guide/macos/ro/browser.png",
       "language": "ro",
       "scenario": "browser",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "36492c99d8ea357d268bde9a46779e04e6f56e42594ca7d012191a1d316a6ecd"
+      "sourceScenario": "ready",
+      "sha256": "c5ffe7e7604effebfbc6525f573090a4f9ea28ea53218902a92185cea637fd33",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/cards-current.png",
+      "language": "ro",
+      "scenario": "cards-current",
+      "sourceScenario": "ready",
+      "sha256": "303dcad5d8bb01404e9ca766b97b6f23d19aa43b6f6f53b8a1475283ac961ae9",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/cards.png",
       "language": "ro",
       "scenario": "cards",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "6310c3aac14615cf884f24a6620cf5afc1a8c6f905d2e4fb7862611c89645570"
+      "sourceScenario": "ready",
+      "sha256": "d0169d2facd3b62ce08830e24379fb5d81557b0b704b6392ca28028c3259023e",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/certificate.png",
       "language": "ro",
       "scenario": "certificate",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "cb4a38ca1a270f320f01c6cbccdca377a78b493911edba1959c32f394b5a869e"
+      "sourceScenario": "verify-valid",
+      "sha256": "2867b504c9875a30f8fce655840ea9ff2cdf74076dd4a8ff1cb305f1a8827e04",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/connect.png",
       "language": "ro",
       "scenario": "connect",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "e2e48f6578f7159ef115a6a03e9f2d34486b49c7383fd7595d0055da67dff563"
+      "sourceScenario": "no-reader",
+      "sha256": "4701d9e31987b80a171a090486e3d84e3879f3db162449ea8a7bf30cddd5268d",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/consent.png",
       "language": "ro",
       "scenario": "consent",
+      "sourceScenario": "consent",
+      "sha256": "a440ae2c2c3f24446dac98d77d1df2f3214b168c54fab65930a2b52a767dee06",
       "width": 760,
-      "height": 862,
-      "sha256": "f8f5f016dd91d5a017dcac821f148e3d0d3b04c40f0ecb7ea9b192a57183ad67"
+      "height": 534
     },
     {
       "file": "website/static/img/guide/macos/ro/details.png",
       "language": "ro",
       "scenario": "details",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "0c28cf0766e8e56caf3f17809dcfcbea67a203144eb5f12d70c8fa73cfc1e23f"
+      "sourceScenario": "documents-details-valid",
+      "sha256": "b16ba237db895d2d4442c1c36f0fdbec2c8368170e9c93d5a6bed66b8e7c32c9",
+      "width": 1040,
+      "height": 756
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/diagnostics.png",
+      "language": "ro",
+      "scenario": "diagnostics",
+      "sourceScenario": "ready",
+      "sha256": "325003b80445c4d763d48e483ca1f38f423ff2367740da49691da7d1d605f160",
+      "width": 1120,
+      "height": 1360
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/documents-protection-light.png",
+      "language": "ro",
+      "scenario": "documents-protection-light",
+      "sourceScenario": "documents-protection",
+      "sha256": "b7b22aae4bb4c26daa40314945868d5a24afc455eb683c103c6e0f91359d76fb",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/documents.png",
       "language": "ro",
       "scenario": "documents",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "b9c4c774dba4017ee6533810f4191d6e8bef93f10fb2bcca359f0518a20f5f04"
+      "sourceScenario": "documents-valid",
+      "sha256": "3a050bc56e21885019a5b75bc872a3407b3df143854be3da57cd74db70cadf73",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/empty-reader.png",
       "language": "ro",
       "scenario": "empty-reader",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "fe77bcb1e1eaf4a6a5c7aa112a1ca29a62d0e1e9fe57093917adb2536e973d03"
+      "sourceScenario": "empty-reader",
+      "sha256": "225737b2a6f435218a57faca1aca301fea653523d75f09643614ee0b2d2ecd36",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/export-folder.png",
+      "language": "ro",
+      "scenario": "export-folder",
+      "sourceScenario": "ready",
+      "sha256": "d0de5ab083c6cb188e8f1b2d6db500d8005cd2c76878fd614bfa64c77e344441",
+      "width": 1120,
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/ro/file-error.png",
       "language": "ro",
       "scenario": "file-error",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "158f49f7d28c22f4d0e073a03cc2ade503ea652ed72c4d48735637009f70ac8c",
       "sourceScenario": "sign-failure",
-      "rawSha256": "158f49f7d28c22f4d0e073a03cc2ade503ea652ed72c4d48735637009f70ac8c",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "0ab458324d892f7de6904a36bed7b409d578e49cac3050efdeea3e0651df6530",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/history.png",
       "language": "ro",
       "scenario": "history",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "d7fbf4ee68c94e2afbf621cc2ff33eb92a2c7d774b6d6f9a440f17ee24045c72"
+      "sourceScenario": "history-populated",
+      "sha256": "1a8e129705c4ff781149fef818b38bfaa0930905197865f61441e562f073006f",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/identity.png",
+      "language": "ro",
+      "scenario": "identity",
+      "sourceScenario": "ready",
+      "sha256": "d48ecbe3900b3b0e23313c488f22a9d83f3e20ec58dec6e6139938745f92999b",
+      "width": 1264,
+      "height": 902
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/mcp-client.png",
+      "language": "ro",
+      "scenario": "mcp-client",
+      "sourceScenario": "ready",
+      "sha256": "4b37195a27841262c27fedf36d192531c8f1fd04ecfc9c21369be1191f43344f",
+      "width": 892,
+      "height": 738
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/mcp-review.png",
+      "language": "ro",
+      "scenario": "mcp-review",
+      "sourceScenario": "ready",
+      "sha256": "ae8b9ceae3b2fa8a2d1aae992d8632a6427511defaa3303b7023ff2e91f74712",
+      "width": 2080,
+      "height": 1624
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/mcp.png",
+      "language": "ro",
+      "scenario": "mcp",
+      "sourceScenario": "ready",
+      "sha256": "404b511340b91187dea13767d7b8febfec9f9575f41dd66bbc2fae993de29c19",
+      "width": 1056,
+      "height": 800
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/menu-bar.png",
+      "language": "ro",
+      "scenario": "menu-bar",
+      "sourceScenario": "ready",
+      "sha256": "d3f5afefd51e5d61131a80e5c40c8e03cdebf1f41a971a77589b42749aa8f8db",
+      "width": 760,
+      "height": 988
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/onboarding.png",
+      "language": "ro",
+      "scenario": "onboarding",
+      "sourceScenario": "ready",
+      "sha256": "a3aeaa9c80210ce2a2bf1eadba448688229bffc6a2ef53628104f66067343b9c",
+      "width": 880,
+      "height": 698
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/phone.png",
+      "language": "ro",
+      "scenario": "phone",
+      "sourceScenario": "ready",
+      "sha256": "24aa8c1e4b5729cb65923bbf6ac6f45404caa537435e06898780e20edd34e782",
+      "width": 880,
+      "height": 582
     },
     {
       "file": "website/static/img/guide/macos/ro/pin.png",
       "language": "ro",
       "scenario": "pin",
-      "width": 680,
-      "height": 944,
-      "sha256": "3e4bd588cb0dbe8c8bb61fda7721a81dc64ee46acc8d5905a01cd0c1ffca5168"
+      "sourceScenario": "pin",
+      "sha256": "ed1b1704b3597825f94a9bc074f2dcf436f6ab3d9ae531be815e5538eed83f4e",
+      "width": 768,
+      "height": 880
     },
     {
       "file": "website/static/img/guide/macos/ro/progress.png",
       "language": "ro",
       "scenario": "progress",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "b2215be4d2720c54324e7e03f525fdea2b4cc2177d01bf4985d5f39637e331ab",
       "sourceScenario": "signing",
-      "rawSha256": "b2215be4d2720c54324e7e03f525fdea2b4cc2177d01bf4985d5f39637e331ab",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "f51514a498c74c647e26287a69cfe2ada34e648b984772b495d681fbd3320e89",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-certificate-light.png",
+      "language": "ro",
+      "scenario": "protect-certificate-light",
+      "sourceScenario": "protect-certificate",
+      "sha256": "e1a1587e3d51df857346ddcc2a0334a3809bec103eb6dce25f5f7c00dc272548",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-complete-light.png",
+      "language": "ro",
+      "scenario": "protect-complete-light",
+      "sourceScenario": "protect-complete",
+      "sha256": "7fc2691c943939c2e13e819ff1ff11a5fae913aecc7d7132f10e536ef6983dd1",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-decrypt-complete-light.png",
+      "language": "ro",
+      "scenario": "protect-decrypt-complete-light",
+      "sourceScenario": "protect-decrypt-complete",
+      "sha256": "06c90d7888ae7e686968a90230df82ac4dcb8917ff32f54844ef69c6f6e7eab7",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-decrypt-light.png",
+      "language": "ro",
+      "scenario": "protect-decrypt-light",
+      "sourceScenario": "protect-decrypt",
+      "sha256": "e314cb3c7534d2a5cc737a6abb601475e10985f307eb2545f379bafa71f77c53",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-password-light.png",
+      "language": "ro",
+      "scenario": "protect-password-light",
+      "sourceScenario": "protect-password",
+      "sha256": "2471c16545b4dc5cbb13f2100ae20c5a3b5fe71e14496fe68a93c0fa7799dfed",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-remove-light.png",
+      "language": "ro",
+      "scenario": "protect-remove-light",
+      "sourceScenario": "protect-remove",
+      "sha256": "a64ec4cab23fdc794da4a403ed8f4c63c306d69fd818df305ff574578943b4cf",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/protect-rsa-decrypt.png",
+      "language": "ro",
+      "scenario": "protect-rsa-decrypt",
+      "sourceScenario": "protect-decrypt-certificate",
+      "sha256": "badbc26410c712e33ac7d1f6bd93b117abc83ce4aec34e3fb464a8903795105e",
+      "width": 1120,
+      "height": 1464
     },
     {
       "file": "website/static/img/guide/macos/ro/reader-error.png",
       "language": "ro",
       "scenario": "reader-error",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "c5c2f14495f1e3697bb5f30eb94b6c99e6fb992cb9c90b8a69abe9adf6036f21"
+      "sourceScenario": "error",
+      "sha256": "09d2ebfa85ec5dd7ba22c4247cf089f1a76172ef62a7dbc326bea58cea10ca34",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/saved-cards.png",
+      "language": "ro",
+      "scenario": "saved-cards",
+      "sourceScenario": "ready",
+      "sha256": "8233d8368eabb305e284020bd5a2d5e9a562cbd854f4ed67d32fd4e45cd278f9",
+      "width": 1120,
+      "height": 1044
     },
     {
       "file": "website/static/img/guide/macos/ro/settings.png",
       "language": "ro",
       "scenario": "settings",
+      "sourceScenario": "ready",
+      "sha256": "5f55d4ec2dd48a4a6691073f410043e35045e0625e78d7ed0c5ed5fa170c75fb",
       "width": 1120,
-      "height": 1024,
-      "sha256": "a10599b68f37461be49ad72153e09b3f35cd26cdae637c3f65470b80e8dd857a",
-      "platform": "macos",
-      "locale": "ro",
-      "name": "settings",
-      "path": "website/static/img/guide/macos/ro/settings.png",
-      "rawSha256": "a10599b68f37461be49ad72153e09b3f35cd26cdae637c3f65470b80e8dd857a",
-      "dimensions": [
-        1120,
-        1024
-      ],
-      "sourceDimensions": [
-        1120,
-        1024
-      ],
-      "cropPixels": null,
-      "sourceCommit": "f9eba4fd170587cd5e9f88bb2cbcd4e0d58e30de",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "MSIGN_DEMO_READY",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "49cfd45ec600c11bac3536b1cb424365f155910d37632538acd7722029a7a71f",
-      "debugDylibSha256": "bebdad2214a9490921beaa5d703027e81c7b8d7b4c8bea6a7b7549dcf7a2fcd7"
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/ro/sign.png",
       "language": "ro",
       "scenario": "sign",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "f67fe0a74e96eb3e318e715b3c6864d5b00d12a779d322a0c0e6dba3e0ba0084",
       "sourceScenario": "ready",
-      "rawSha256": "f67fe0a74e96eb3e318e715b3c6864d5b00d12a779d322a0c0e6dba3e0ba0084",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "5dcfde2deb453037ac5a426d1643f67b499a39ff23318f79e90c8e4d45286853",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/stamp-settings.png",
+      "language": "ro",
+      "scenario": "stamp-settings",
+      "sourceScenario": "ready",
+      "sha256": "8a26723fc119d5b93d74e2faac7fe84cdd96adafded8057d332227d31f75272c",
+      "width": 1120,
+      "height": 924
     },
     {
       "file": "website/static/img/guide/macos/ro/stamp.png",
       "language": "ro",
       "scenario": "stamp",
+      "sourceScenario": "ready",
+      "sha256": "28e3e56cbae82c8f6ca147e1f57e056f07a1069162d67ab64d413d350a2ee6c4",
       "width": 1640,
-      "height": 1240,
-      "sha256": "23976cdeaad8f4ed0b6f96531e372894e8b796eb5097dc3c2347adca134c6026",
-      "platform": "macos",
-      "locale": "ro",
-      "name": "stamp",
-      "path": "website/static/img/guide/macos/ro/stamp.png",
-      "rawSha256": "28138dfaa20f422b9235dae07d432af648ce17099777c3fae6bd157f93379147",
-      "dimensions": [
-        1640,
-        1240
-      ],
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": [
-        460,
-        180,
-        1640,
-        1240
-      ],
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "MSIGN_DEMO_READY",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "sourceScenario": "stamp",
-      "capturedAt": "2026-11-12"
+      "height": 1304
     },
     {
       "file": "website/static/img/guide/macos/ro/success.png",
       "language": "ro",
       "scenario": "success",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "9535db38409fa4ec3cbf43512f8e1a97f35255ceb8335336ec6bd011213037fb"
+      "sourceScenario": "success",
+      "sha256": "36eca6ce0b940a3f310627dcdfd200df1c224517f9e9ef8dc05e7c3774b1eec3",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ro/technical.png",
+      "language": "ro",
+      "scenario": "technical",
+      "sourceScenario": "verify-valid",
+      "sha256": "1c731654182aa3096ad2b41dcb52d1602feb86e99790b61c2207c1e31372af7c",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/verify-invalid.png",
       "language": "ro",
       "scenario": "verify-invalid",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "2e69c1ab5a9552c52b27f8454f8ef85d8a6871c5f2496cf7f45aba64b9e4d2cb"
+      "sourceScenario": "verify-invalid",
+      "sha256": "c08d26a617175124949b3b2b9e6fd0b8f85ed94f5442e34c60cf6737b26b8982",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/verify-original.png",
       "language": "ro",
       "scenario": "verify-original",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "5090a10bf8b964b9dbe56131b7466abf8d1c5c80e583a9ea4690d07b76909dc6"
+      "sourceScenario": "verify-incomplete",
+      "sha256": "6ff0ea7a9aaea52d7fc5e5e5a4bc45469df8eb58b94d3d9abf9f1af1e4e82c78",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/verify-unsigned.png",
       "language": "ro",
       "scenario": "verify-unsigned",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "2877f399ba8d97c108424909c08d8bf9948029ea6a77fd9e7533271271375c88"
+      "sourceScenario": "verify-unsigned",
+      "sha256": "e576ad617ab2be13860b8f39ca18a9e7384fedf33d8448932ea5fb311f757d13",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/verify-untrusted.png",
       "language": "ro",
       "scenario": "verify-untrusted",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "ebe8d480c0868fecb072655bf0842db73c464f7cda644beb33b0d3f0664fe906"
+      "sourceScenario": "verify-untrusted",
+      "sha256": "c7a60b2af5098605529a5090969444762d42726dbf67132f081e628f6715feaa",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ro/verify.png",
       "language": "ro",
       "scenario": "verify",
-      "width": 2200,
-      "height": 1640,
-      "sha256": "c74dfa7ede96eddca137a073cf5b705e586dd6dade0d12b27624728ada8bd30c"
+      "sourceScenario": "verify-valid",
+      "sha256": "b88d3f6089a544cf0b3683dada4870879aa0b5b89de1ecc848f92fd416373cd8",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/bridge-settings.png",
+      "language": "ru",
+      "scenario": "bridge-settings",
+      "sourceScenario": "ready",
+      "sha256": "9c88615066d734658d3c196844d16e1665faabb7f4cef4bc25a94f312cd31aba",
+      "width": 1120,
+      "height": 460
     },
     {
       "file": "website/static/img/guide/macos/ru/browser.png",
       "language": "ru",
       "scenario": "browser",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "917999e45dad7265b6a1ce903b68f48bb03d00a2d49b65f9a59d01a43ade97ef"
+      "sourceScenario": "ready",
+      "sha256": "b4ad57332bb43de7a82c7577bf0fef28eb513dee7af960df054a29cffcd84528",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/cards-current.png",
+      "language": "ru",
+      "scenario": "cards-current",
+      "sourceScenario": "ready",
+      "sha256": "640673e396857251eb51d326678145fa186c191e3fdd013efc665ae2eb79de30",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/cards.png",
       "language": "ru",
       "scenario": "cards",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "063e81019da9dac19cb33ad41ab4cf5fb1d52e285b9fd284c3c94bf90c86475a"
+      "sourceScenario": "ready",
+      "sha256": "c6d88297c5783e79170b22eb666b9c17f93d0ddc84cad0ce39bb0717aa2aea2c",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/certificate.png",
       "language": "ru",
       "scenario": "certificate",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "ef2fc8868267086db217691e4f74b0d296b2388ad957c7826d9591d417f63765"
+      "sourceScenario": "verify-valid",
+      "sha256": "c49e3020c4438a9f92b32aa7f5e7c1f28e8571412ccaccd6603ecd6fddef6732",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/connect.png",
       "language": "ru",
       "scenario": "connect",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "26d013691f690955cd156b0c5c1f712a61514eebc0579bedd21c7b83b39bc2a5"
+      "sourceScenario": "no-reader",
+      "sha256": "3a19f5d6e35701f72bb10b5f5d6931a4254fc0dadd39167368faf9376a82d6ee",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/consent.png",
       "language": "ru",
       "scenario": "consent",
+      "sourceScenario": "consent",
+      "sha256": "0cde072559d913d9d4e14460b2a717943052e3364c77863d86f84ee039947cba",
       "width": 760,
-      "height": 862,
-      "sha256": "f4852fec209ca6a3357aa434f832c02f490cfd09927c5fa3783a808a5577d737"
+      "height": 534
     },
     {
       "file": "website/static/img/guide/macos/ru/details.png",
       "language": "ru",
       "scenario": "details",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "201ee774ed28f73de406145c7b6357368f22a55b8246f1711c1fa16e5b6c38d7"
+      "sourceScenario": "documents-details-valid",
+      "sha256": "048069434716ff2e9c26cdc77606d28865aef49104e009d24ab482c23d4792ae",
+      "width": 1040,
+      "height": 756
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/diagnostics.png",
+      "language": "ru",
+      "scenario": "diagnostics",
+      "sourceScenario": "ready",
+      "sha256": "17391482a12f81dfcaa36de1bd26f563678191bc1490acee490b372be8b16aa0",
+      "width": 1120,
+      "height": 1360
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/documents-protection-light.png",
+      "language": "ru",
+      "scenario": "documents-protection-light",
+      "sourceScenario": "documents-protection",
+      "sha256": "72196868187461633373ad242896fd1a8bf640381b01371bbd242c98dcf35b70",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/documents.png",
       "language": "ru",
       "scenario": "documents",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "3cedd355164bb957091c2f7f5b42c44ff6522dc5e4384599bce7d8f1d125f156"
+      "sourceScenario": "documents-valid",
+      "sha256": "2e591f6225b8474c84ad547811c20da1041c17b2be7b652e225a409a37d7d7a4",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/empty-reader.png",
       "language": "ru",
       "scenario": "empty-reader",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "d229540518fd95157ef2ec24323640af21df73d2f2e7a3941de3f7da82d86fdd"
+      "sourceScenario": "empty-reader",
+      "sha256": "ec5d4ff36059783ef39fdbebaced850241f3e409c486cc45f8f93a90c3e6046b",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/export-folder.png",
+      "language": "ru",
+      "scenario": "export-folder",
+      "sourceScenario": "ready",
+      "sha256": "8f334c4071774775fc2998e2fa6c7af33f3698e09c97dcfc1638d97344fda02b",
+      "width": 1120,
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/ru/file-error.png",
       "language": "ru",
       "scenario": "file-error",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "1c93c2378c55e0e4d5bf17993df23202110ee9a066cfe2b3d48141d83e8df9b5",
       "sourceScenario": "sign-failure",
-      "rawSha256": "1c93c2378c55e0e4d5bf17993df23202110ee9a066cfe2b3d48141d83e8df9b5",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "9fbe8bb389b6921a2d321dba9c2329affc4313e21d0c421ec175099e8b79262d",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/history.png",
       "language": "ru",
       "scenario": "history",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "82924eab7a42033b402b4c0b56caaa1aa16403db0c582cc72b031e6c739f7658"
+      "sourceScenario": "history-populated",
+      "sha256": "e2e59f2233fdb2867369ebc06dd240532ec89e24b790da71a8d11480e59fc757",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/identity.png",
+      "language": "ru",
+      "scenario": "identity",
+      "sourceScenario": "ready",
+      "sha256": "39fc9f4140b250880043089c5c1e51de2d4cd9606d553c78c0c79aa0c8c6dbdc",
+      "width": 1264,
+      "height": 902
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/mcp-client.png",
+      "language": "ru",
+      "scenario": "mcp-client",
+      "sourceScenario": "ready",
+      "sha256": "dbf6529287ff3439488b28f555b1cdbfa6d7c56f6204fb1ce1a00a61f845b9c7",
+      "width": 892,
+      "height": 738
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/mcp-review.png",
+      "language": "ru",
+      "scenario": "mcp-review",
+      "sourceScenario": "ready",
+      "sha256": "a66ab056da67bbd55288d3ceb299aee531e03e995f8d02d19f373b2be51633b8",
+      "width": 2080,
+      "height": 1710
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/mcp.png",
+      "language": "ru",
+      "scenario": "mcp",
+      "sourceScenario": "ready",
+      "sha256": "8c42649a7956f5d16c9585d3ab2018a2d8c55c6ddf64497649e5f11b0034087c",
+      "width": 1056,
+      "height": 830
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/menu-bar.png",
+      "language": "ru",
+      "scenario": "menu-bar",
+      "sourceScenario": "ready",
+      "sha256": "82a1b8c2a2b3a4eed062bcb9c44d88b20d391cbf8a2fdedf9f411787a2f58764",
+      "width": 760,
+      "height": 988
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/onboarding.png",
+      "language": "ru",
+      "scenario": "onboarding",
+      "sourceScenario": "ready",
+      "sha256": "ce26937257201dcc5ff4629041f3981fe491ea967216d2d02edea1ffa0d1edaf",
+      "width": 880,
+      "height": 698
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/phone.png",
+      "language": "ru",
+      "scenario": "phone",
+      "sourceScenario": "ready",
+      "sha256": "2027c936a4ee8ced268965c67a63e0e8bf8559622cccdbc7f7c3c17dcd2d5b94",
+      "width": 880,
+      "height": 582
     },
     {
       "file": "website/static/img/guide/macos/ru/pin.png",
       "language": "ru",
       "scenario": "pin",
-      "width": 680,
-      "height": 944,
-      "sha256": "9a150c8a3481d5e9b959d1dc26276a63854a25193229643e165f54359e1fe566"
+      "sourceScenario": "pin",
+      "sha256": "8bf6494efcd1aa78d2b1a8d9358b59809eaee36fbd2c46f63cff10471d1fad76",
+      "width": 768,
+      "height": 880
     },
     {
       "file": "website/static/img/guide/macos/ru/progress.png",
       "language": "ru",
       "scenario": "progress",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "5cb23bc4a05c00325793f4df27e41050a49916535d911531a25395db3558d3cd",
       "sourceScenario": "signing",
-      "rawSha256": "5cb23bc4a05c00325793f4df27e41050a49916535d911531a25395db3558d3cd",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "752e02d4fe1c74fc572d3cdee86cadd7e294a97a4956404adac61b54b612958e",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-certificate-light.png",
+      "language": "ru",
+      "scenario": "protect-certificate-light",
+      "sourceScenario": "protect-certificate",
+      "sha256": "f94c4f6da8130f4c0332e847870a84334b2a185bd35b0cdd1b53c6adc5580143",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-complete-light.png",
+      "language": "ru",
+      "scenario": "protect-complete-light",
+      "sourceScenario": "protect-complete",
+      "sha256": "0bf0950a5ba3a4eff04b6130eeb14dbd20175d05f77ec41a918421a39c89e0a9",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-decrypt-complete-light.png",
+      "language": "ru",
+      "scenario": "protect-decrypt-complete-light",
+      "sourceScenario": "protect-decrypt-complete",
+      "sha256": "32e3def69dd632c08202d0497a6f7f8174c4aebde80cf0137c8771ef1eb09224",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-decrypt-light.png",
+      "language": "ru",
+      "scenario": "protect-decrypt-light",
+      "sourceScenario": "protect-decrypt",
+      "sha256": "2e7d853a63cafc42ba9a707e6c87974b0bfebe47b3ee922e3ad4ecca0fde4cc1",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-password-light.png",
+      "language": "ru",
+      "scenario": "protect-password-light",
+      "sourceScenario": "protect-password",
+      "sha256": "5217687ca8ef391cb9d95ca355bdf6d0b8d991955beb038ef22800c261784487",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-remove-light.png",
+      "language": "ru",
+      "scenario": "protect-remove-light",
+      "sourceScenario": "protect-remove",
+      "sha256": "b75b870cb1712119632ffa513bfeb1e32050cfbd5595211c1ad0c048c2a289b5",
+      "width": 1120,
+      "height": 1464
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/protect-rsa-decrypt.png",
+      "language": "ru",
+      "scenario": "protect-rsa-decrypt",
+      "sourceScenario": "protect-decrypt-certificate",
+      "sha256": "53f4ab7e9c81b6f0b792daede8079e92db47408d2f1c4b2c2d67a86c329bc549",
+      "width": 1120,
+      "height": 1464
     },
     {
       "file": "website/static/img/guide/macos/ru/reader-error.png",
       "language": "ru",
       "scenario": "reader-error",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "ddbc5072781c4da4f5dd6937b483a16962c62b06040e0ec0cf3b673fee7eaccc"
+      "sourceScenario": "error",
+      "sha256": "d6ecea642a311890fed280a6cd23f28e3910d97a340d0ed0e5269167256b21d1",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/saved-cards.png",
+      "language": "ru",
+      "scenario": "saved-cards",
+      "sourceScenario": "ready",
+      "sha256": "19d4590dfa9aeede9f5e49a540ea966e227754a3f0c9feb2b10e00847c062b88",
+      "width": 1120,
+      "height": 1044
     },
     {
       "file": "website/static/img/guide/macos/ru/settings.png",
       "language": "ru",
       "scenario": "settings",
+      "sourceScenario": "ready",
+      "sha256": "14b9b46f3c619da0093391145387a907cda8c2b88778449a478176c366818609",
       "width": 1120,
-      "height": 1136,
-      "sha256": "7f7dc8781213193bc88677719caf392734495b2bf70e73b4e6992f2f845fc5fa",
-      "platform": "macos",
-      "locale": "ru",
-      "name": "settings",
-      "path": "website/static/img/guide/macos/ru/settings.png",
-      "rawSha256": "7f7dc8781213193bc88677719caf392734495b2bf70e73b4e6992f2f845fc5fa",
-      "dimensions": [
-        1120,
-        1136
-      ],
-      "sourceDimensions": [
-        1120,
-        1136
-      ],
-      "cropPixels": null,
-      "sourceCommit": "f9eba4fd170587cd5e9f88bb2cbcd4e0d58e30de",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "native CUA Settings General observed",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "49cfd45ec600c11bac3536b1cb424365f155910d37632538acd7722029a7a71f",
-      "debugDylibSha256": "bebdad2214a9490921beaa5d703027e81c7b8d7b4c8bea6a7b7549dcf7a2fcd7"
+      "height": 1360
     },
     {
       "file": "website/static/img/guide/macos/ru/sign.png",
       "language": "ru",
       "scenario": "sign",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "266fad641086fcdcffb43f11249cc971844733e60bd73515eacdbea4a008844d",
       "sourceScenario": "ready",
-      "rawSha256": "266fad641086fcdcffb43f11249cc971844733e60bd73515eacdbea4a008844d",
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": null,
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "capturedAt": "2026-11-12",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "dimensions": [
-        2560,
-        1600
-      ]
+      "sha256": "3aac4cabdbf12ae470c69628485ac23272e97a434320bafd84bb4941d616942f",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/stamp-settings.png",
+      "language": "ru",
+      "scenario": "stamp-settings",
+      "sourceScenario": "ready",
+      "sha256": "42c9ed6ef132a3eddd04253f13f4eeaa95e3f3a095632e7da1c8ff3442b56d68",
+      "width": 1120,
+      "height": 924
     },
     {
       "file": "website/static/img/guide/macos/ru/stamp.png",
       "language": "ru",
       "scenario": "stamp",
+      "sourceScenario": "ready",
+      "sha256": "bb2a525d49d4c0608956a36a734fb667b0aa5bb7653e4e1601e49d7b97a71a63",
       "width": 1640,
-      "height": 1240,
-      "sha256": "bf3af10d760218405f148590a783de7c1c89b1f9f63c484b66b5be5e694010ea",
-      "platform": "macos",
-      "locale": "ru",
-      "name": "stamp",
-      "path": "website/static/img/guide/macos/ru/stamp.png",
-      "rawSha256": "656f0f579949ee3188efdf4790fd364f4eb4402f9b1e56e090e1e39d9a28c719",
-      "dimensions": [
-        1640,
-        1240
-      ],
-      "sourceDimensions": [
-        2560,
-        1600
-      ],
-      "cropPixels": [
-        460,
-        180,
-        1640,
-        1240
-      ],
-      "sourceCommit": "fc98b4bb08649f8ad92b8af44e05a77159cc57a2",
-      "sourceIncludesWorkingTree": true,
-      "mock": true,
-      "bannerHidden": true,
-      "theme": "light",
-      "readiness": "MSIGN_DEMO_READY",
-      "captureHost": "Main MacBook Pro",
-      "binarySha256": "673fc86a0720bbb3d68c19c526ee848cdc50236f010418e59653f0485212c3a7",
-      "debugDylibSha256": "cfc220412660f2cafe97fa0494d93372308693655c1a85c64e6922db221d5926",
-      "sourceScenario": "stamp",
-      "capturedAt": "2026-11-12"
+      "height": 1304
     },
     {
       "file": "website/static/img/guide/macos/ru/success.png",
       "language": "ru",
       "scenario": "success",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "cbe7844f95487713c016c42bd35eb5e868ce4944494876f950c6b1cf0a533169"
+      "sourceScenario": "success",
+      "sha256": "f55a8fef98b0e6f19ef3fb9fd50323adf4b12ab62076c5070560f518613cb11f",
+      "width": 2240,
+      "height": 1644
+    },
+    {
+      "file": "website/static/img/guide/macos/ru/technical.png",
+      "language": "ru",
+      "scenario": "technical",
+      "sourceScenario": "verify-valid",
+      "sha256": "ee46655b05b6037ea06133c6af852b67e7a94145353151eeedce703495ea7ac0",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/verify-invalid.png",
       "language": "ru",
       "scenario": "verify-invalid",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "6ffbe8ea03cd820d0ddbdcaa1c88d7393765ef1dd8d515af8c9beb4c0ea78cae"
+      "sourceScenario": "verify-invalid",
+      "sha256": "5f02e178f32f7e06c9e1d69c6af577861e5285bcf9a597bf586f39dec9c7aaae",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/verify-original.png",
       "language": "ru",
       "scenario": "verify-original",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "4e917d5f6c09791d48c61995dc17100d5923493c9513e1ee0115a8e231a80ff9"
+      "sourceScenario": "verify-incomplete",
+      "sha256": "0b8dc0852c4e3d372add24b1d732a522317bdd5912e5ea61ac059f60f8586c50",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/verify-unsigned.png",
       "language": "ru",
       "scenario": "verify-unsigned",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "75e3515462bcb5370d6018c37e169207bc9e35bb02b76c2edb8ca018fa358833"
+      "sourceScenario": "verify-unsigned",
+      "sha256": "ffadf7e2607491803878f7a865172032d4f83eae966fc55e506c1150d0cc669f",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/verify-untrusted.png",
       "language": "ru",
       "scenario": "verify-untrusted",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "2bc81d15da27901f7b8a5950c85ecda0968d492da1db9e0d53f5dc0712c5bcae"
+      "sourceScenario": "verify-untrusted",
+      "sha256": "f2e3c76a44ad0058a51432fbb98a7da0407c6c69349e31fbf6e3cbd2b7ea981b",
+      "width": 2240,
+      "height": 1644
     },
     {
       "file": "website/static/img/guide/macos/ru/verify.png",
       "language": "ru",
       "scenario": "verify",
-      "width": 2560,
-      "height": 1600,
-      "sha256": "dc292a44054f6b348d87bb4842d4347b4b58efe1e7a54ab343dacaa51c9c3323"
+      "sourceScenario": "verify-valid",
+      "sha256": "e35418e00b2e76ea755701fbb64ec41b11f2b032a017130281323c99eeb286a0",
+      "width": 2240,
+      "height": 1644
     }
   ],
   "refreshes": [
@@ -903,6 +1261,13 @@
         "macos"
       ],
       "assetCount": 6
+    },
+    {
+      "date": "2026-12-24",
+      "sourceCommit": "6c7e35d95863643250ea338427b1ffb3cf73bd59",
+      "workingTree": true,
+      "assetCount": 132,
+      "evidence": "docs/user-guide/macos-signing-refresh-evidence.json"
     }
   ]
 }

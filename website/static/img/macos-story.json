@@ -4,46 +4,46 @@
   "document": "Sample-contract.pdf",
   "states": [
     {
+      "title": "Sign",
+      "windowSize": [
+        1120,
+        822
+      ],
       "file": "macos-disconnected.png",
-      "sha256": "52dbc29aeca06bd6ede84eee96e4174591181e1950f6f9fff81e446b691931df",
-      "title": "Sign",
       "dimensions": [
-        1222,
-        800
+        2240,
+        1644
       ],
-      "windowSize": [
-        1222,
-        800
-      ]
+      "sha256": "4303dfb52653b27cb77416900f4575f207b00727358a3ea7a3ab4172fb99036a"
     },
     {
+      "title": "Sign",
+      "windowSize": [
+        1120,
+        822
+      ],
       "file": "macos-reader.png",
-      "sha256": "5c9af86a59a2be30dca1e3fed5e648377f68a3494eb1ed3d1e3e3db834129d09",
-      "title": "Sign",
       "dimensions": [
-        1222,
-        800
+        2240,
+        1644
       ],
-      "windowSize": [
-        1222,
-        800
-      ]
+      "sha256": "103f9be79d1c8bef8eadcaacb8152df31c66b2d9bc4d5405efe7061a128cb9bf"
     },
     {
-      "file": "macos.png",
-      "sha256": "8b89892c0508cfaa927a98299e47ce7477a30edeb875f1570e0d7847a70adde8",
-      "title": "Sign",
-      "dimensions": [
-        1222,
-        800
-      ],
       "windowSize": [
-        1222,
-        800
-      ]
+        1120,
+        822
+      ],
+      "title": "Sign",
+      "file": "macos.png",
+      "dimensions": [
+        2240,
+        1644
+      ],
+      "sha256": "857fcf72da497ec89dae8fb3774346473d50395243138fb237007ad3213e6919"
     }
   ],
-  "captureDate": "2026-11-16",
+  "captureDate": "2026-12-24",
   "mock": true,
   "bannerHidden": true
 }
