@@ -14,7 +14,8 @@ final class SharedCardPINUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "signing.nfc.card").firstMatch.label.contains("Popescu Ion"))
         let details = app.buttons["sign.cardDetails"]
         details.tapWhenReady()
-        let status = app.descendants(matching: .any).matching(identifier: "card.pin.status").firstMatch
+        // SwiftUI applies Label's identifier to both the key image and the status text.
+        let status = app.staticTexts["card.pin.status"].firstMatch
         reveal(status, in: app)
         XCTAssertTrue(status.label.contains("PIN is saved"))
         app.buttons["card.pin.delete"].tapWhenReady()
@@ -56,7 +57,8 @@ final class SharedCardPINUITests: XCTestCase {
         app.buttons["signing.nfc.card"].tapWhenReady()
         app.buttons["signing.nfc.anotherCard"].tapWhenReady()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "signing.nfc.card").firstMatch.label.contains("The card you tap"))
-        XCTAssertFalse(app.descendants(matching: .any)["signing.nfc.pinStatus"].exists)
+        XCTAssertFalse(app.staticTexts["card.pin.status"].exists)
+        XCTAssertFalse(app.staticTexts["PIN is saved"].exists)
         app.selectSigningMethod("reader")
         app.selectSigningMethod("nfc")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "signing.nfc.card").firstMatch.label.contains("The card you tap"))

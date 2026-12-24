@@ -43,11 +43,18 @@ final class ProtectionFlowUITests: XCTestCase {
         password.tap()
         password.typeText("sample-roundtrip-2026")
         let confirmation = app.secureTextFields["protect.confirmPassword"]
+        // On compact phones the keyboard toolbar and Passwords strip can cover
+        // the whole field even while XCTest reports it as hittable.
+        let done = app.buttons["protect.dismissKeyboard"]
+        if done.exists && confirmation.frame.maxY >= done.frame.minY {
+            done.tapWhenReady()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        }
         if !confirmation.isHittable { app.swipeUp() }
         // The keyboard can finish repositioning the form after the first tap.
         // Require focus before typing so a missed tap cannot send text to the password field.
         for _ in 0..<3 {
-            confirmation.tap()
+            confirmation.tapWhenReady()
             if confirmation.waitForFocus(timeout: 3) { break }
         }
         if !confirmation.waitForFocus(timeout: 3) {
