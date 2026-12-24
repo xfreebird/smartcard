@@ -1,4 +1,4 @@
-# eSemnBun RPM packaging (LNX-07, LNX-15): `esemnbun` (GNOME app) and `esemnbun-cli` (CLI).
+# eSemnBun RPM packaging (LNX-07, LNX-15): `esemnbun` (GNOME app) and `esemnbun-cli` (CLI + bridge user unit).
 #
 # scripts/package-linux.sh builds once, stages and runs:
 #   rpmbuild -bb --nodeps --define "_topdir <dir>" --define "moldsign_version <v>" \
@@ -7,6 +7,7 @@
 # swift.org toolchain is not an RPM, hence --nodeps when BuildRequires cannot be met).
 
 %{!?moldsign_version: %global moldsign_version 0.2.0}
+%{!?_userunitdir: %global _userunitdir %{_prefix}/lib/systemd/user}
 # Prebuilt, already stripped Swift binaries (static stdlib): no debuginfo split, no brp rewrites.
 %global debug_package %{nil}
 %global __os_install_post %{nil}
@@ -68,7 +69,9 @@ Requires:       gdk-pixbuf2
 %description cli
 The esemnbun command signs PDF (PAdES-T) and other files (XAdES), verifies signatures offline,
 reads the card certificate, and runs the browser bridge (MoldSign Server protocol on localhost)
-for msign.gov.md. The bridge requires an interactive terminal for approval and PIN entry.
+for msign.gov.md. The optional esemnbun-server.service systemd user unit signs automatically
+for authorized local clients. It is disabled by default and requires client token digests,
+the card certificate and its PIN as systemd credentials.
 
 %prep
 
@@ -100,6 +103,7 @@ cp -a %{moldsign_stage}/. %{buildroot}/
 %{_bindir}/esemnbun
 %{_datadir}/moldsign-cli/localhost.p12
 %{_datadir}/moldsign-cli/PDFStamp/
+%{_userunitdir}/esemnbun-server.service
 
 %changelog
 * Sun Oct 25 2026 eSemnBun maintainers <packaging@esemnbun.invalid> - 0.2.0-1

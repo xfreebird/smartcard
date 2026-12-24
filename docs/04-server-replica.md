@@ -8,6 +8,8 @@ below apply to Swift hosts. The vendor Java server, Windows and Android have sep
 
 The browser bridge handles portal requests. On macOS and Linux the reader-only CLI can host it with `esemnbun server`. The Windows CLI has no server command. Running a CLI bridge and the desktop bridge on the same ports causes a listener conflict.
 
+For automated signing on Linux, run the [unattended user service](../linux/README.md#unattended-signing-for-local-clients) on its own ports. It accepts only explicitly authorized local clients. Each request and result poll needs the client's bearer token. The service rejects browser requests, caller PINs, file paths and batch reuse. It checks the configured card before PIN verification and suspends signing after a failed preparation until an operator restarts it.
+
 For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or Linux app. It uses its own folder permission, bearer tokens and Streamable HTTP endpoint at `http://127.0.0.1:18481/mcp`. Neither the browser bridge setting nor the legacy desktop-client option enables MCP.
 
 ## Transport
@@ -16,7 +18,7 @@ For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or L
   **https://localhost.cts.md:18443** (TLS), the latter being what the portal's
   `GET /api/direct/GetInstrumentConfig` returns as `moldSignDesktopServerUrlPrefix`.
 - Public DNS maps `localhost.cts.md` to 127.0.0.1. The TLS identity is the vendor's
-  publicly issued Certum DV certificate.
+  publicly issued Certum DV certificate. The Apple listener also sends the issuing intermediate so clients can build the chain with a fresh trust cache.
 - The bridge accepts one `Content-Length` framed request per connection (`Connection: close`).
   Apple uses `NWListener` and Linux uses POSIX sockets. A separate queue handles card operations.
 
@@ -26,12 +28,16 @@ Every Swift listener requires exactly one `Host` header. Use `127.0.0.1`, `local
 `localhost.cts.md` with the listener's explicit port, for example `localhost.cts.md:18443`.
 The same check applies to preflights, native requests and result polls.
 
-Browser requests need one `Origin` matching the HTTPS subset of the
-[vendor list](../spec/bridge/allowed-origins.properties). `BridgeOriginPolicy` accepts fully qualified
-DNS names. A wildcard such as `*.gov.md` matches HTTPS subdomains only. Plain HTTP, single-label
-names, explicit ports, credentials, paths and `null` are rejected. Invalid hosts and disallowed
-origins receive `403` without CORS headers. The vendor's `moldSign: DesktopSuiteClient` header
-grants no access in Swift.
+By default, browser requests need one fully qualified HTTPS `Origin` matching the
+[vendor list](../spec/bridge/allowed-origins.properties). A wildcard such as `*.gov.md` matches
+HTTPS subdomains only. Explicit ports, credentials, paths and `null` are rejected. Invalid hosts
+and disallowed origins receive `403` without CORS headers. The desktop header cannot override this check.
+
+If a provider requires HTTP or a single-label site, set `MSIGN_LEGACY_BRIDGE_ORIGINS` before
+starting the host. Each comma-separated origin must also appear literally in the vendor list.
+Wildcards cannot enable an exception. HTTP offers no protection against page modification.
+Each legacy request requires fresh consent and PIN entry. Saved PINs, caller PINs, site trust
+and batch reuse are unavailable for these origins.
 
 The bridge echoes the approved origin. Its CORS allow and expose lists include `Origin`,
 `x-requested-with`, `content-type`, `accept`, `error` and `Location`. An approved `OPTIONS` request returns `200` with
@@ -55,8 +61,10 @@ Native desktop access is off by default. GNOME and the directly distributed macO
 The host must enable `allowsLegacyDesktopClient` and `allowsFileSystemRoutes` and supply `authorize`.
 The Mac App Store build, iOS and the CLI leave this access disabled. Native requests must omit
 `Origin` and every `Sec-Fetch-*` header. The only supported native routes are `GET /hello`,
-`POST /certificates/refresh`, the following two signing operations and their result polls.
-Native clients cannot list certificates or call `/sign/data`.
+`GET /certificates?private_only=true` with `moldSign: DesktopSuiteClient`, `POST /certificates/refresh`,
+the following two signing operations and their result polls. The chooser header is public. Enabling
+this option lets other local software list signing certificates. It never authorizes a signature.
+The native client cannot call `/sign/data`.
 
 | Native signing route | Inputs | Result from the returned `Location` |
 |---|---|---|
@@ -107,12 +115,13 @@ first input name. Choose a different name if the destination already exists.
 
 ## Approval and PIN entry
 
-Apple and GNOME apps ask for approval on each new web signing request or portal batch. They no
-longer trust a site for ten minutes after approval. A PIN saved by the app or supplied by a portal
-for a reader never substitutes for approval. A paired phone handles its own approvals and PIN entry.
-Native desktop signing always requires a separate approval on the computer.
+Apple and GNOME ask for approval for each new web request or portal batch. A user can explicitly
+trust the same HTTPS origin and local certificate for ten minutes. This skips only the consent
+sheet. Each new request still shows the origin and requires a freshly typed PIN. A saved or
+portal-supplied PIN always requires full approval. A paired phone handles its own approvals and
+PIN entry. Native desktop signing always requires separate approval on the computer.
 
-The [Swift CLI](../spec/cli.md#browser-bridge-on-macos-and-linux) requires a foreground terminal.
+The interactive [Swift CLI](../spec/cli.md#browser-bridge-on-macos-and-linux) requires a foreground terminal.
 For each signature, check the origin and document hash, type `SIGN` and enter the PIN without echo.
 Press Enter at either prompt to decline. The CLI rejects `--silent`, `--pin-stdin` and requests
 containing a PIN. It ignores `MSIGN_PIN` and never reuses an earlier approval.
@@ -133,14 +142,14 @@ containing a PIN. It ignores `MSIGN_PIN` and never reuses an earlier approval.
   5. `POST MoldNationalSign/Signature?id=…` with `base64File` → expects `"Signature received"`, then the next document.
 - In Swift apps, the first successful signature can start a web batch only if its result poll
   explicitly requests `keep_pin_session=1`. Later `POST /sign/data?use_pin_session=<first sessionId>`
-  requests can reuse that approval for the same origin and card. A batch ends after **10 signing
-  requests including the first, or five minutes**, whichever comes first. Later requests cannot
-  renew either limit. A new batch requires approval. The bridge keeps batch state in memory and
+  requests can reuse that approval for the same origin and card until **five minutes from the
+  original approval**. A later ID works only after its own successful retention poll. All IDs
+  share the original deadline. There is no document-count cap. The bridge keeps state in memory and
   clears it on `stop()`. A reader still verifies the PIN for every document.
 - `algorithm` (portal default `"SHA-1"`) is honoured for **XAdES** (R-11), like the vendor
   (`SignFileInputModel.signAlgorithm = SignDataInputModel.algorithm`): `rsa-sha1` + SHA-1 reference,
   SignedProperties and certificate digests, and a SHA-1 DigestInfo to the card. PAdES stays SHA-256; the live portal
-  accepted SHA-256 PAdES with macOS 0.1.1.
+  accepted SHA-256 PAdES with macOS 0.1.1. Valid legacy SHA-1 XML signatures are reported as unconfirmed during offline verification.
 - Verify flow: `POST /api/direct/verify` with multipart `VerifyContent` + reCAPTCHA —
   portal-side; the LOCAL replica is not involved in portal verification.
 
@@ -170,7 +179,7 @@ first replica:
 
 | Change | Why |
 |---|---|
-| `BridgeOriginPolicy` and `BridgeRequestSource` check the origin, listener address and port | Only approved HTTPS origins receive browser access. Native access requires explicit opt-in. |
+| `BridgeOriginPolicy` and `BridgeRequestSource` check the origin, listener address and port | HTTPS origins on the list work by default. Legacy origins and native access require explicit opt-in. |
 | **Bound to 127.0.0.1** via `requiredLocalEndpoint` | `NWListener(on:)` listened on all interfaces → LAN-reachable |
 | Preflight answers `Access-Control-Allow-Private-Network: true` | Chrome/Edge Private Network / Local Network Access |
 | Card work on its own queue; result polls are **long-polls** answered when the session finishes; failures → `400` + `error` header | Matches the vendor (`Future.get()`); consent + PIN may take long. (0.1.0 used 0.5 s/303 and broke browser signing) |

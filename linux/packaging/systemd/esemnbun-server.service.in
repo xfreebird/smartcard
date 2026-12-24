@@ -1,0 +1,25 @@
+# Opt-in unattended signing for authorized local clients (LNX-06).
+# Configure the three private files in linux/README.md before enabling the unit.
+# Token holders can request signatures without a prompt. Keep the PIN out of unit files.
+[Unit]
+Description=eSemnBun unattended signing for authorized local clients
+
+[Service]
+Type=simple
+UMask=0077
+LoadCredential=bridge-clients:%h/.config/esemnbun/bridge-clients
+LoadCredential=bridge-pin:%h/.config/esemnbun/bridge-pin
+LoadCredential=bridge-card.der:%h/.config/esemnbun/bridge-card.der
+UnsetEnvironment=MSIGN_PIN
+ExecStart=@bindir@/esemnbun server --unattended
+# A rejected PIN requires operator intervention before another attempt.
+Restart=no
+LimitCORE=0
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target

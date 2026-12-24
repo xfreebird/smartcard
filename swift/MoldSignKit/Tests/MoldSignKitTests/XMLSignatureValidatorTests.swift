@@ -34,14 +34,15 @@ final class XMLSignatureValidatorTests: XCTestCase {
 
     #if canImport(Security)
     private func signed(_ names: [String] = ["one.xml"], type: XAdESSigner.SigType = .enveloping,
-                        format: XAdESSigner.Format = .bes) throws -> String {
+                        format: XAdESSigner.Format = .bes,
+                        digest: XAdESSigner.DigestAlgorithm = .sha256) throws -> String {
         let identity = TestIdentity.shared
         let documents: [(url: URL, contents: Data?)] = names.map {
             (URL(fileURLWithPath: "/fixture/" + $0), Data($0.utf8))
         }
-        let xml = try XAdESSigner().sign(documents: documents, format: format, type: type, digest: .sha256,
+        let xml = try XAdESSigner().sign(documents: documents, format: format, type: type, digest: digest,
             certDER: identity.certDER, chainDER: [],
-            signBlock: { identity.sign(digestInfo: XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: $0)) },
+            signBlock: { identity.sign(digestInfo: digest.digestInfo(of: $0)) },
             tsaBlock: { _ in Data([1]) }, ocspDerBlock: { _, _ in nil })
         return String(decoding: xml, as: UTF8.self)
     }
@@ -110,15 +111,64 @@ final class XMLSignatureValidatorTests: XCTestCase {
         XCTAssertThrowsError(try signed([name, name], type: .detached))
     }
 
-    func testReferenceAlgorithmsMustBeExplicitAndStrong() throws {
+    func testLegacyProfileVerifiesButCannotConfirmTrust() throws {
+        for digest in [XAdESSigner.DigestAlgorithm.sha1, .sha256] {
+            let xml = try signed(["one.xml", "two.xml"], digest: digest)
+            var report = try validate(xml)
+            XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+            XCTAssertEqual(report.usesLegacySHA1, digest == .sha1)
+            XCTAssertEqual(report.details.joined().contains("Legacy SHA-1"), digest == .sha1)
+            // The CLI process checks can reuse this self-contained, synthetic provider fixture.
+            if digest == .sha1, let directory = ProcessInfo.processInfo.environment["MSIGN_TEST_EXPORT_DIRECTORY"] {
+                let output = URL(fileURLWithPath: directory, isDirectory: true)
+                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                try Data(xml.utf8).write(to: output.appendingPathComponent("legacy-signature.xml"))
+            }
+            // Isolate the policy from the self-signed test identity's chain result.
+            report.chainTrusted = true
+            XCTAssertEqual(report.trustConfirmed, digest == .sha256)
+            XCTAssertTrue(report.summary.contains(digest == .sha1 ? ": UNCONFIRMED" : ": VALID"))
+            let changed = xml.replacingOccurrences(of: Data("two.xml".utf8).base64EncodedString(), with: "Yg==")
+            let invalid = try validate(changed)
+            XCTAssertTrue(invalid.signatureValid)
+            XCTAssertFalse(invalid.contentIntact)
+            XCTAssertTrue(invalid.summary.contains(": INVALID"))
+            let changedProperties = xml.replacingOccurrences(of: "<xades:SigningTime>", with: "<xades:SigningTime>changed")
+            XCTAssertEqual(try validate(changedProperties).signingTime, "-")
+            let wrongSignature = xml.replacingOccurrences(of: "</ds:SignatureValue>", with: "AAAA</ds:SignatureValue>")
+            XCTAssertFalse(try validate(wrongSignature).signatureValid)
+        }
+    }
+
+    func testLegacyDetachedSignatureChecksEveryOriginal() throws {
+        let xml = try signed(["one.xml", "two.xml"], type: .detached, digest: .sha1)
+        var files = ["one.xml": Data("one.xml".utf8)]
+        let incomplete = try validate(xml, files: files)
+        XCTAssertTrue(incomplete.signatureValid)
+        XCTAssertEqual(incomplete.missingDetachedReferences, ["two.xml"])
+        XCTAssertTrue(incomplete.summary.contains(": INCOMPLETE"))
+        files["two.xml"] = Data("two.xml".utf8)
+        let complete = try validate(xml, files: files)
+        XCTAssertTrue(complete.signatureValid && complete.contentIntact, complete.summary)
+        XCTAssertTrue(complete.summary.contains(": UNCONFIRMED"))
+        files["one.xml"] = Data("changed".utf8)
+        XCTAssertTrue(try validate(xml, files: files).summary.contains(": INVALID"))
+    }
+
+    func testReferenceAlgorithmsMustBeExplicitAndMatchTheSignatureProfile() throws {
         let xml = try signed()
         for algorithm in [XAdESSigner.DigestAlgorithm.sha1.digestURI, "urn:unknown"] {
             let changed = xml.replacingOccurrences(of: XAdESSigner.algSHA256, with: algorithm)
             let report = try validate(changed)
             XCTAssertFalse(report.signatureValid)
             XCTAssertFalse(report.contentIntact)
-            XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
+            XCTAssertFalse(report.usesLegacySHA1)
         }
+        let legacy = try signed(digest: .sha1)
+        let unknown = legacy.replacingOccurrences(of: XAdESSigner.DigestAlgorithm.sha1.signatureURI, with: "urn:unknown")
+        XCTAssertFalse(try validate(unknown).signatureValid)
+        let mixed = legacy.replacingOccurrences(of: XAdESSigner.DigestAlgorithm.sha1.digestURI, with: XAdESSigner.algSHA256)
+        XCTAssertFalse(try validate(mixed).signatureValid)
     }
     #endif
 }

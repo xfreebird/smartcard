@@ -57,7 +57,7 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(card.signedDigestInfos.isEmpty)
     }
 
-    func testSigningServiceHonoursLegacySHA1ButVerificationRequiresSHA256() throws {
+    func testSigningServiceHonoursLegacySHA1AndReportsUnconfirmedTrust() throws {
         let doc = FileManager.default.temporaryDirectory.appendingPathComponent("msa-e2e-\(UUID().uuidString).xml")
         try Data("<doc>de semnat</doc>".utf8).write(to: doc)
         defer { try? FileManager.default.removeItem(at: doc) }
@@ -65,11 +65,10 @@ final class BridgeEndToEndTests: XCTestCase {
             let xml = try SigningService.shared.signXAdES(files: [doc], format: .bes, type: .enveloping, digest: digest, pin: "1234")
             let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
             XCTAssertEqual(String(decoding: xml, as: UTF8.self).contains("xmldsig#rsa-sha1"), digest == .sha1)
+            XCTAssertEqual(report.usesLegacySHA1, digest == .sha1)
             if digest == .sha1 {
-                XCTAssertFalse(report.signatureValid)
-                XCTAssertFalse(report.contentIntact)
-                XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
-                continue
+                XCTAssertFalse(report.trustConfirmed)
+                XCTAssertTrue(report.summary.contains("Legacy SHA-1"))
             }
             XCTAssertTrue(report.signatureValid, report.summary)
             XCTAssertTrue(report.contentIntact, report.summary)
@@ -143,8 +142,9 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(result1.hasPrefix("HTTP/1.1 200"), result1)
         let xml1 = try signedXML(result1)
         let report = try XCTUnwrap(Validator.validateXAdES(xml1, referencedFiles: [:]).first)
-        XCTAssertFalse(report.signatureValid)
-        XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
+        XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+        XCTAssertTrue(report.usesLegacySHA1)
+        XCTAssertFalse(report.trustConfirmed)
         XCTAssertTrue(String(decoding: xml1, as: UTF8.self).contains("xmldsig#rsa-sha1"), "R-11: SHA-1 as requested")
         XCTAssertEqual(card.signedDigestInfos.last?.prefix(15), Data(hex: "3021300906052B0E03021A05000414"))
 
@@ -181,7 +181,7 @@ final class BridgeEndToEndTests: XCTestCase {
         return (target, id)
     }
 
-    func testOnlyKeptOriginalApprovalCanCoverUpToTenPortalRequests() throws {
+    func testKeptPortalBatchSupportsMoreThanTenDocumentsAndRetainedChildIDs() throws {
         let port = 28776
         let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28777)
         var consents = 0
@@ -189,6 +189,10 @@ final class BridgeEndToEndTests: XCTestCase {
             XCTAssertNil(request.batchSession)
             consents += 1
             return consents == 1 ? .allow(pin: "1234") : .deny
+        }
+        var reused: [String] = []
+        server.onSignResult = { request, error in
+            if error == nil, let batch = request.batchSession { reused.append(batch) }
         }
         try server.start()
         defer { server.stop() }
@@ -199,17 +203,18 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(try get(early.location, port: port).hasPrefix("HTTP/1.1 400"))
         XCTAssertTrue(try get(first.location + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
         let child = try submitBatchDocument(port: port, reusing: first.id)
+        let earlyChild = try submitBatchDocument(port: port, reusing: child.id)
+        XCTAssertTrue(try get(earlyChild.location, port: port).hasPrefix("HTTP/1.1 400"))
         XCTAssertTrue(try get(child.location + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
         let chained = try submitBatchDocument(port: port, reusing: child.id)
-        XCTAssertTrue(try get(chained.location, port: port).hasPrefix("HTTP/1.1 400"))
-        for _ in 3...10 {
+        XCTAssertTrue(try get(chained.location, port: port).hasPrefix("HTTP/1.1 200"))
+        for _ in 4...12 {
             let next = try submitBatchDocument(port: port, reusing: first.id)
             XCTAssertTrue(try get(next.location, port: port).hasPrefix("HTTP/1.1 200"))
         }
-        let excess = try submitBatchDocument(port: port, reusing: first.id)
-        XCTAssertTrue(try get(excess.location, port: port).hasPrefix("HTTP/1.1 400"))
-        XCTAssertEqual(consents, 4)
-        XCTAssertEqual(card.verifyAttempts, 10)
+        XCTAssertEqual(consents, 3, "only the original approval and the two premature requests prompt")
+        XCTAssertEqual(reused, Array(repeating: first.id, count: 11))
+        XCTAssertEqual(card.verifyAttempts, 12)
     }
 
     func testPortalBatchExpiresFiveMinutesAfterApprovalEvenWhenUsedJustBeforeExpiry() throws {
@@ -235,13 +240,15 @@ final class BridgeEndToEndTests: XCTestCase {
         XCTAssertTrue(try get(first.location + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
         let last = try submitBatchDocument(port: port, reusing: first.id)
         XCTAssertTrue(try get(last.location + "?keep_pin_session=1", port: port).hasPrefix("HTTP/1.1 200"))
-        let expired = try submitBatchDocument(port: port, reusing: first.id)
-        XCTAssertTrue(try get(expired.location, port: port).hasPrefix("HTTP/1.1 400"))
-        XCTAssertEqual(consents, 2)
+        for id in [last.id, first.id] {
+            let expired = try submitBatchDocument(port: port, reusing: id)
+            XCTAssertTrue(try get(expired.location, port: port).hasPrefix("HTTP/1.1 400"))
+        }
+        XCTAssertEqual(consents, 3)
         XCTAssertEqual(card.verifyAttempts, 2)
     }
 
-    func testPhonePortalApprovalCannotBeChainedOrExtended() throws {
+    func testRetainedPhonePortalIDsUseOriginalBatchAndCannotExtendItsDeadline() throws {
         let port = 28784
         let server = MoldSignServer(tlsP12: nil, httpPort: UInt16(port), httpsPort: 28785)
         let phone = try RemotePhone()
@@ -263,9 +270,34 @@ final class BridgeEndToEndTests: XCTestCase {
         let first = try sign()
         let child = try sign(reusing: first)
         let chained = try sign(reusing: child)
-        let expired = try sign(reusing: first)
-        XCTAssertEqual(phone.asked.map { $0.batch }, [first, first, chained, expired])
+        let expired = try sign(reusing: chained)
+        XCTAssertEqual(phone.asked.map { $0.batch }, [first, first, first, expired])
         XCTAssertEqual(card.verifyAttempts, 0)
+    }
+
+    func testExplicitLegacyOriginNeedsManualPINForEveryRequest() throws {
+        let origin = "http://siaas.gov.md"
+        let policy = BridgeOriginPolicy(patterns: [origin], legacyOrigins: [origin])
+        let port = 28786
+        let server = MoldSignServer(policy: policy, tlsP12: nil, httpPort: UInt16(port), httpsPort: 28787)
+        var consents = 0
+        server.authorize = { request in
+            XCTAssertTrue(request.requiresManualPIN && request.requiresNativePIN)
+            XCTAssertNil(request.batchSession)
+            consents += 1
+            return consents == 1 ? .allow(pin: "1234") : .deny
+        }
+        try server.start()
+        defer { server.stop() }
+        let data = try JSONSerialization.data(withJSONObject: ["data": Data("test".utf8).base64EncodedString(),
+            "contentType": "Xml", "pin": "ignored", "signFormat": "XAdES-BES"])
+        let first = try location(post("/sign/data", data, port: port, origin: origin))
+        XCTAssertTrue(try get(first + "?keep_pin_session=1", port: port, origin: origin).hasPrefix("HTTP/1.1 200"))
+        let id = try XCTUnwrap(URLComponents(string: first)?.path.split(separator: "/").dropLast().last)
+        let next = try location(post("/sign/data?use_pin_session=\(id)", data, port: port, origin: origin))
+        XCTAssertTrue(try get(next, port: port, origin: origin).hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(consents, 2)
+        XCTAssertEqual(card.verifyAttempts, 1)
     }
 
     func testFreshHostPINIgnoresWebsitePINAndRequiresEachApproval() throws {
@@ -435,7 +467,8 @@ final class BridgeEndToEndTests: XCTestCase {
         disabled.authorize = { _ in .deny }
         try disabled.start()
         let desktop = "moldSign: DesktopSuiteClient"
-        for path in ["/hello", "/certificates"] {
+        let chooser = "/certificates?private_only=true"
+        for path in ["/hello", "/certificates", chooser] {
             for headers in [[], [desktop]] {
                 let result = String(decoding: try PlainHTTP.sendReturningRaw(method: "GET",
                     url: "http://127.0.0.1:28658\(path)", body: nil, contentType: nil,
@@ -461,7 +494,27 @@ final class BridgeEndToEndTests: XCTestCase {
             XCTAssertTrue(response.hasPrefix("HTTP/1.1 403"), response)
             XCTAssertFalse(response.contains("Access-Control-Allow-Origin"))
         }
-        XCTAssertTrue(try request("/certificates", headers: [desktop]).hasPrefix("HTTP/1.1 403"))
+        let listing = try request(chooser, headers: [desktop])
+        XCTAssertTrue(listing.hasPrefix("HTTP/1.1 200"))
+        XCTAssertTrue(listing.contains("certificateBase64"))
+        XCTAssertFalse(listing.contains("Access-Control-Allow-Origin"))
+        let webListing = try request(chooser, headers: [portal])
+        XCTAssertTrue(webListing.hasPrefix("HTTP/1.1 200"))
+        XCTAssertTrue(webListing.contains("Access-Control-Allow-Origin: https://msign.gov.md\r\n"))
+        XCTAssertEqual(consents, 0, "the desktop setting permits the chooser only")
+        XCTAssertEqual(card.verifyAttempts, 0)
+        for path in ["/certificates", "/certificates/", "/certificates?private_only=false",
+                     "/certificates/?private_only=true", chooser + "&private_only=false"] {
+            XCTAssertTrue(try request(path, headers: [desktop]).hasPrefix("HTTP/1.1 403"), path)
+        }
+        for headers in [[], ["moldSign: desktopsuiteclient"], [desktop, desktop],
+                        [desktop, "Origin: null"], [desktop, "Origin: https://other.example"],
+                        [desktop, "Sec-Fetch-Site: same-origin"], [desktop, "Sec-Fetch-Mode: cors"]] {
+            let denied = try request(chooser, headers: headers)
+            XCTAssertTrue(denied.hasPrefix("HTTP/1.1 403"))
+            XCTAssertFalse(denied.contains("Access-Control-Allow-Origin"))
+        }
+        XCTAssertTrue(try request(chooser, method: "POST", headers: [desktop]).hasPrefix("HTTP/1.1 403"))
         XCTAssertTrue(try request("/verify/pdf", method: "POST", headers: [desktop]).hasPrefix("HTTP/1.1 403"))
         XCTAssertTrue(try request("/sign/data", method: "POST", headers: [desktop]).hasPrefix("HTTP/1.1 403"))
         XCTAssertTrue(try request("/sign/data", method: "POST", body: Data("{}".utf8)).hasPrefix("HTTP/1.1 403"))
@@ -542,7 +595,7 @@ final class BridgeEndToEndTests: XCTestCase {
     /// than a handwritten wire client. It never opens a physical reader or submits a real PIN.
     // The vendor's Java client is a macOS installation launched as a separate process.
     #if os(macOS)
-    func testInstalledVendorJavaClientSignsWithSimulatedCard() throws {
+    func testInstalledVendorJavaClientListsAndSignsWithSimulatedCard() throws {
         let vendorLib = "/Applications/STISC/MoldSign/lib"
         try XCTSkipUnless(FileManager.default.fileExists(atPath: vendorLib + "/MoldSignClientCardManagement-2.0.jar"),
                           "vendor Java client is not installed")
@@ -581,14 +634,13 @@ final class BridgeEndToEndTests: XCTestCase {
                 String base = "http://127.0.0.1:" + args[0];
                 CertificatesClient certificates = new CertificatesClient();
                 pointToTestServer(certificates, base);
+                CertificateListModel listed = certificates.getListOfCertificatesPrivateOnly();
+                if (listed.getCertificateModel().size() != 1) throw new AssertionError("certificate list");
                 if (!certificates.refreshCertificates()) throw new AssertionError("refresh");
-                // Native clients must know which certificate to use before asking to sign.
-                CertificateModel certificate = new CertificateModel();
-                certificate.setCertificateBase64(args[3]);
                 SignFileClient signing = new SignFileClient();
                 pointToTestServer(signing, base);
                 SignFileInputModel request = new SignFileInputModel();
-                request.setCertificate(certificate);
+                request.setCertificate(listed.getCertificateModel().get(0));
                 request.setFilesToSign(Arrays.asList(args[1]));
                 request.setDestinationFile(args[2]);
                 request.setSignFormat("XAdES-BES");
@@ -599,7 +651,7 @@ final class BridgeEndToEndTests: XCTestCase {
                 if (!"http".equals(created.location().getScheme())) throw new AssertionError("HTTP result URL");
                 var result = signing.signFileGet(created.location(), false);
                 if (result == null || !args[2].equals(result.getFileLocation())) throw new AssertionError("result model");
-                System.out.println("Vendor Java refresh, JSON signing and poll passed");
+                System.out.println("Vendor Java certificate, refresh, JSON signing and poll passed");
                 System.exit(0);
             }
         }
@@ -610,8 +662,7 @@ final class BridgeEndToEndTests: XCTestCase {
         defer { try? handle.close() }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/java")
-        process.arguments = ["-cp", vendorLib + "/*", source.path, String(port), input.path, output.path,
-                             TestIdentity.shared.certDER.base64EncodedString()]
+        process.arguments = ["-cp", vendorLib + "/*", source.path, String(port), input.path, output.path]
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
@@ -638,6 +689,10 @@ final class BridgeEndToEndTests: XCTestCase {
             let response = String(decoding: try PlainHTTP.sendReturningRaw(method: "GET",
                 url: "http://127.0.0.1:\(port)/hello", body: nil, contentType: nil, extraHeaders: [], timeout: 10), as: UTF8.self)
             XCTAssertTrue(response.hasPrefix("HTTP/1.1 403"), response)
+            let chooser = String(decoding: try PlainHTTP.sendReturningRaw(method: "GET",
+                url: "http://127.0.0.1:\(port)/certificates?private_only=true", body: nil, contentType: nil,
+                extraHeaders: ["moldSign: DesktopSuiteClient"], timeout: 10), as: UTF8.self)
+            XCTAssertTrue(chooser.hasPrefix("HTTP/1.1 403"))
         }
     }
 
@@ -693,8 +748,9 @@ final class BridgeEndToEndTests: XCTestCase {
         let result = try get(firstLocation + "?keep_pin_session=1", port: 28760)
         XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
         let report = try XCTUnwrap(Validator.validateXAdES(try signedXML(result), referencedFiles: [:]).first)
-        XCTAssertFalse(report.signatureValid)
-        XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
+        XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+        XCTAssertTrue(report.usesLegacySHA1)
+        XCTAssertFalse(report.trustConfirmed)
         // The phone was told who asks; the digest is the exact SHA-1 form the portal's XAdES needs (R-11).
         XCTAssertEqual(phone.asked.count, 1)
         XCTAssertEqual(phone.asked[0].origin, "https://msign.gov.md")
@@ -900,8 +956,9 @@ final class BridgeEndToEndTests: XCTestCase {
         if mode == "success" {
             XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
             let report = try XCTUnwrap(Validator.validateXAdES(try signedXML(result), referencedFiles: [:]).first)
-            XCTAssertFalse(report.signatureValid)
-            XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
+            XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+            XCTAssertTrue(report.usesLegacySHA1)
+            XCTAssertFalse(report.trustConfirmed)
             XCTAssertEqual(state.verifyAttempts, 1)
         } else {
             XCTAssertTrue(result.hasPrefix("HTTP/1.1 400"), result)

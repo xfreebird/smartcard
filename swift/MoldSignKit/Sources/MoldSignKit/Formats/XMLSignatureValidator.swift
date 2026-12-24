@@ -20,14 +20,18 @@ struct XMLSig {
               !cert.isEmpty else { return [report] }
         report.name = id
 
-        // The portal may request legacy signing. Verification accepts only this explicit profile.
         guard let references = References(info) else {
-            report.details = ["XAdES verification requires RSA-SHA256 and unique SHA-256 references in the supported profile."]
+            report.details = ["Unsupported XAdES signature method or references."]
             return [report]
         }
-        guard RSAVerifier.verify(certDER: cert, digest: info.canonical().sha256(), signature: signature)
-        else { return [report] }
+        let algorithm = references.algorithm
+        guard RSAVerifier.verify(certDER: cert, digest: algorithm.hash(info.canonical()),
+                                 signature: signature, algorithm: algorithm) else { return [report] }
         report.signatureValid = true
+        if algorithm == .sha1 {
+            report.usesLegacySHA1 = true
+            report.details.append("Legacy SHA-1 signature. Trust remains unconfirmed even if the certificate chain verifies.")
+        }
 
         // Resolve the signed properties within this signature. Check both the digest and the
         // certificate binding before exposing the signer's metadata or claimed signing time.
@@ -35,10 +39,10 @@ struct XMLSig {
               let properties = objects.qualifying.only("xades:SignedProperties"),
               let propertiesID = properties.attributes["Id"],
               references.propertiesURI == "#" + propertiesID,
-              properties.canonical().sha256() == references.propertiesDigest,
+              algorithm.hash(properties.canonical()) == references.propertiesDigest,
               let signed = properties.only("xades:SignedSignatureProperties"),
               let certDigest = signed.only("xades:SigningCertificate")?.only("xades:Cert")?.only("xades:CertDigest"),
-              References.digest(certDigest) == cert.sha256(),
+              References.digest(certDigest, algorithm: algorithm) == algorithm.hash(cert),
               let time = signed.only("xades:SigningTime")?.value, !time.isEmpty else { return [report] }
         report.signer = Validator.subjectCN(cert) ?? "?"
         report.certificateDetails = Validator.certificateDetails(cert)
@@ -53,7 +57,7 @@ struct XMLSig {
         for (uri, digest) in references.documents {
             if uri.hasPrefix("#FileObject-") {
                 guard let object = objects.embedded.removeValue(forKey: uri),
-                      object.canonical().sha256() == digest else { return [report] }
+                      algorithm.hash(object.canonical()) == digest else { return [report] }
             } else {
                 guard uri.hasPrefix("file:/") else { return [report] }
                 let name = String(uri.dropFirst(6))
@@ -62,7 +66,7 @@ struct XMLSig {
                     missing.append(name)
                     continue
                 }
-                guard data.sha256() == digest else { return [report] }
+                guard algorithm.hash(data) == digest else { return [report] }
             }
         }
         guard objects.embedded.isEmpty else { return [report] }
@@ -97,24 +101,30 @@ struct XMLSig {
     }
 
     private struct References {
+        let algorithm: XAdESSigner.DigestAlgorithm
         let propertiesURI: String
         let propertiesDigest: Data
         let documents: [(String, Data)]
 
         init?(_ info: XAdESElement) {
+            // The provider switches the signature, every reference and the signing certificate
+            // digest together. Never retry a failed SHA-256 signature with the legacy algorithm.
+            let profiles: [XAdESSigner.DigestAlgorithm] = [.sha256, .sha1]
             let children = info.children
             guard (4...(XAdESSigner.maxDocuments + 3)).contains(children.count),
                   children[0].name == "ds:CanonicalizationMethod", children[0].children.isEmpty,
                   let method = children[0].attributes["Algorithm"],
                   method == XAdESSigner.algC14N || method == XAdESSigner.algC14N + "#WithComments",
                   children[1].name == "ds:SignatureMethod", children[1].children.isEmpty,
-                  children[1].attributes["Algorithm"] == XAdESSigner.algSigRSA256 else { return nil }
+                  let signatureURI = children[1].attributes["Algorithm"],
+                  let algorithm = profiles.first(where: { $0.signatureURI == signatureURI }) else { return nil }
             var properties: (String, Data)?
             var documents: [(String, Data)] = []
             var seen = Set<String>()
             for reference in children.dropFirst(2) {
                 guard reference.name == "ds:Reference", let uri = reference.attributes["URI"],
-                      seen.insert(uri).inserted, let digest = Self.digest(reference) else { return nil }
+                      seen.insert(uri).inserted,
+                      let digest = Self.digest(reference, algorithm: algorithm) else { return nil }
                 if reference.attributes["Type"] == "http://uri.etsi.org/01903#SignedProperties" {
                     guard properties == nil, uri.hasPrefix("#SignedProperties-") else { return nil }
                     properties = (uri, digest)
@@ -124,18 +134,19 @@ struct XMLSig {
                 }
             }
             guard let properties, !documents.isEmpty else { return nil }
+            self.algorithm = algorithm
             propertiesURI = properties.0
             propertiesDigest = properties.1
             self.documents = documents
         }
 
         /// This profile uses no additional transforms. Never infer missing or unknown algorithms.
-        static func digest(_ node: XAdESElement) -> Data? {
+        static func digest(_ node: XAdESElement, algorithm: XAdESSigner.DigestAlgorithm) -> Data? {
             let children = node.children
             guard children.count == 2, children[0].name == "ds:DigestMethod", children[0].children.isEmpty,
-                  children[0].attributes["Algorithm"] == XAdESSigner.algSHA256,
+                  children[0].attributes["Algorithm"] == algorithm.digestURI,
                   children[1].name == "ds:DigestValue", let value = children[1].base64,
-                  value.count == 32 else { return nil }
+                  value.count == (algorithm == .sha1 ? 20 : 32) else { return nil }
             return value
         }
     }

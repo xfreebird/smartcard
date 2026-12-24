@@ -3635,6 +3635,15 @@
     },
     {
       "platform": "apple",
+      "key": "ui_trust_this_site_for_10_minutes",
+      "translations": {
+        "ro": "Timp de 10 minute, cere-mi doar PIN-ul pe acest site",
+        "en": "For 10 minutes, ask only for my PIN on this site",
+        "ru": "10 минут запрашивать на этом сайте только мой PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "bridge_output_path",
       "translations": {
         "ro": "Fișier de ieșire",
@@ -5368,6 +5377,15 @@
         "ro": "Adaugă mai întâi documentele",
         "en": "Add documents first",
         "ru": "Сначала добавьте документы"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_trust_this_site_for_10_minutes",
+      "translations": {
+        "ro": "Timp de 10 minute, cere-mi doar PIN-ul pe acest site",
+        "en": "For 10 minutes, ask only for my PIN on this site",
+        "ru": "10 минут запрашивать на этом сайте только мой PIN-код"
       }
     },
     {
@@ -12703,6 +12721,15 @@
         "ro": "Nu a fost recunoscută nicio semnătură acceptată.",
         "en": "No supported signature was recognized.",
         "ru": "Поддерживаемая подпись не распознана."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "verify_legacy_sha1",
+      "translations": {
+        "ro": "Semnătura folosește SHA-1, deci încrederea în aceasta nu poate fi confirmată.",
+        "en": "The signature uses SHA-1, so its trust cannot be confirmed.",
+        "ru": "Подпись использует SHA-1, поэтому доверие к ней подтвердить нельзя."
       }
     },
     {

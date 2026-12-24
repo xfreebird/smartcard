@@ -110,7 +110,7 @@ final class AppController {
     /// One editor, one consent. A nil answer cancels, a nil element signs that PDF without a stamp.
     var askAgentBatch: (([SignItem], String, String, [String], @escaping ([PDFStampPlacement?]?) -> Void) -> (() -> Void))?
     private var cancelStamp: (() -> Void)?
-    var askConsent: ((ConsentRequest, @escaping (_ approved: Bool) -> Void) -> Void)?
+    var askConsent: ((ConsentRequest, @escaping (ConsentAnswer) -> Void) -> Void)?
     var askAgentApproval: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var askConfirm: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var toast: ((String) -> Void)?
@@ -1534,7 +1534,10 @@ final class AppController {
             guard let self else { return }
             self.bridgeSigning = false
             self.applyPhoneWanted()   // the window may have been closed while the phone was asked
-            if let error { self.diagnostics.recordShown(error) }
+            if let error {
+                self.authorization.resetTrust()
+                self.diagnostics.recordShown(error)
+            }
             if error == nil, request.remoteCard, let id = request.certificateSHA1 { self.identityCards.register(id) }
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
@@ -1580,14 +1583,18 @@ final class AppController {
         changed()
     }
 
-    /// The user approves this request before any PIN is used, including a saved PIN.
+    /// Every signature needs consent or a fresh PIN entered for a temporarily trusted site.
     private func authorize(_ request: BridgeRequest, completion: @escaping (BridgeDecision) -> Void) {
-        guard !isSigning, !identityCards.busy, usesPhone == request.remoteCard else { completion(.deny); return }
+        guard !isSigning, !identityCards.busy, usesPhone == request.remoteCard else {
+            authorization.resetTrust()
+            return completion(.deny)
+        }
         let session = request.remoteCard ? identitySession : nil
         let phoneCertificate = request.remoteCard ? phone.certificate : nil
         let certID: String?, holder: String, hasStoredPIN: Bool
         if request.remoteCard {
             guard session != nil, let cert = phoneCertificate, request.certificateSHA1 == cert.sha1Hex else {
+                authorization.resetTrust()
                 return completion(.deny)
             }
             certID = cert.sha1Hex
@@ -1596,19 +1603,29 @@ final class AppController {
         } else {
             let target: CardSlot? = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
                 ?? selectedCard
-            certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex
+            certID = target?.certificate?.sha1Hex
             holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
             hasStoredPIN = target?.hasStoredPIN ?? false
         }
         authorization.authorize(request, certID: certID, holder: holder, hasStoredPIN: hasStoredPIN,
             ask: { [weak self] consent, answer in
-                guard let self, let ask = self.askConsent else { answer(false); return }
+                guard let self, let ask = self.askConsent else { answer(.deny); return }
                 self.presentWindow?()
                 ask(consent, answer)
-            }, obtainPIN: { [weak self] certID, holder, isCurrent, answer in
+            }, obtainPIN: { [weak self] certID, holder, manual, isCurrent, answer in
                 guard let self else { answer(nil); return }
-                let host = ConsentRequest(request: request, holder: holder, hasStoredPIN: false).originHost
+                let consent = ConsentRequest(request: request, holder: holder, hasStoredPIN: false)
+                let host = manual ? (request.origin ?? consent.originHost) : consent.originHost
                 let purpose = request.documentName.map { "\(host) · \($0)" } ?? localized(.ui_value_document, host)
+                if manual {
+                    // Never consult the vault here, even if a PIN was saved since the last reader update.
+                    guard let ask = self.askPIN else { return answer(nil) }
+                    let prompt = PinRequest(holder: holder, purpose: purpose, attemptsLeft: self.lastAttemptsLeft,
+                                            canRemember: false, vaultProblem: nil, fromBrowser: true)
+                    self.presentWindow?()
+                    ask(prompt) { entry in answer(isCurrent() ? entry?.pin : nil) }
+                    return
+                }
                 self.obtainPIN(certID: certID, holder: holder, purpose: purpose,
                                confirmStored: nil, allowRemember: false, fromBrowser: true,
                                isCurrent: isCurrent) { answer($0?.pin) }
@@ -1616,7 +1633,10 @@ final class AppController {
                 if case .allow = decision {
                     guard let self, !self.isSigning, !self.identityCards.busy, self.usesPhone == request.remoteCard,
                           !request.remoteCard || (self.identitySession === session && session?.certificate == phoneCertificate?.der)
-                    else { return completion(.deny) }
+                    else {
+                        self?.authorization.resetTrust()
+                        return completion(.deny)
+                    }
                     self.markBridgeSigning()
                 }
                 completion(decision)

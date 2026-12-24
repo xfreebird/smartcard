@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "ro",
   "strings": {
+    "ui_trust_this_site_for_10_minutes": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timp de 10 minute, cere-mi doar PIN-ul pe acest site"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For 10 minutes, ask only for my PIN on this site"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 минут запрашивать на этом сайте только мой PIN-код"
+          }
+        }
+      }
+    },
     "bridge_output_path": {
       "localizations": {
         "ro": {
@@ -9303,6 +9325,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поддерживаемая подпись не распознана."
+          }
+        }
+      }
+    },
+    "verify_legacy_sha1": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnătura folosește SHA-1, deci încrederea în aceasta nu poate fi confirmată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The signature uses SHA-1, so its trust cannot be confirmed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись использует SHA-1, поэтому доверие к ней подтвердить нельзя."
           }
         }
       }

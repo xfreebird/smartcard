@@ -41,6 +41,12 @@ struct PinEntryView: View {
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }
                 }
+                if let origin = request.origin {
+                    Text(verbatim: origin)
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("pin.origin")
+                }
                 if !request.documentNames.isEmpty {
                     VStack(alignment: .center, spacing: 6) {
                         if shortViewport {
@@ -164,7 +170,8 @@ struct PinEntryView: View {
 /// docs/10 §4.3 consent sheet for a bridge request (SEC-02).
 struct ConsentView: View {
     let consent: ConsentRequest
-    let onAnswer: (_ approved: Bool) -> Void
+    let onAnswer: (_ approved: Bool, _ trust: Bool) -> Void
+    @State private var trust = false
 
     private var showsPaths: Bool { !consent.request.inputPaths.isEmpty || consent.request.outputPath != nil }
 
@@ -208,7 +215,7 @@ struct ConsentView: View {
             HStack(spacing: Theme.Space.m) {
                 Image(systemName: "globe").font(.system(size: 26)).foregroundStyle(Theme.brand)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(consent.originHost).font(.title3.weight(.semibold))
+                    Text(verbatim: consent.request.origin ?? consent.originHost).font(.title3.weight(.semibold))
                     Text(L10n.text(.ui_requests_a_signature)).foregroundStyle(.secondary)
                 }
             }
@@ -243,14 +250,18 @@ struct ConsentView: View {
             #else
             summary
             #endif
+            if consent.canTrust {
+                Toggle(L10n.text(.ui_trust_this_site_for_10_minutes), isOn: $trust)
+                    .accessibilityIdentifier("consent.trust")
+            }
             HStack {
-                Button(L10n.text(.ui_refuse), role: .cancel) { onAnswer(false) }
+                Button(L10n.text(.ui_refuse), role: .cancel) { onAnswer(false, false) }
                     .nativeButtonStyle(.automatic)
                     .accessibilityIdentifier("consent.refuse")
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button {
-                    onAnswer(true)
+                    onAnswer(true, consent.canTrust && trust)
                 } label: {
                     Label(L10n.text(.ui_sign), systemImage: "signature")
                 }

@@ -2,7 +2,7 @@ import SwiftUI
 import MoldSignKit
 
 enum Verdict {
-    case valid(count: Int), invalid, unknown, incomplete, untrusted
+    case valid(count: Int), invalid, unknown, incomplete, untrusted(legacySHA1: Bool)
 
     init(_ reports: [Validator.Report]) {
         if reports.isEmpty {
@@ -11,10 +11,10 @@ enum Verdict {
             self = .invalid
         } else if reports.contains(where: { !$0.missingDetachedReferences.isEmpty }) {
             self = .incomplete
-        } else if reports.allSatisfy({ $0.contentIntact && $0.signatureValid }) {
-            self = reports.allSatisfy(\.chainTrusted) ? .valid(count: reports.count) : .untrusted
+        } else if reports.allSatisfy(\.trustConfirmed) {
+            self = .valid(count: reports.count)
         } else {
-            self = .invalid
+            self = .untrusted(legacySHA1: reports.contains(where: \.usesLegacySHA1))
         }
     }
 
@@ -31,7 +31,7 @@ enum Verdict {
         case .valid(let count): return L10n.text(.ui_verified_signatures_count, count)
         case .invalid: return L10n.text(.ui_the_document_has_been_modified_or_the_signature_does_not_match)
         case .unknown: return L10n.text(.verify_no_recognized_signature)
-        case .untrusted: return L10n.text(.verify_trust_unconfirmed)
+        case .untrusted(let legacySHA1): return L10n.text(legacySHA1 ? .verify_legacy_sha1 : .verify_trust_unconfirmed)
         case .incomplete: return L10n.text(.verify_original_missing)
         }
     }

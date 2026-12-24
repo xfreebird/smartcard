@@ -562,7 +562,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
         let prompt = try XCTUnwrap(h.consents.last)
         XCTAssertEqual(prompt.request.holder, cert.holder)
         XCTAssertFalse(prompt.request.hasStoredPIN)
-        prompt.answer(true)
+        XCTAssertNil(prompt.request.trustOrigin)
+        prompt.answer(.sign)
         guard case .allow(nil, let id)? = answer else { return XCTFail("Only the phone should handle its PIN") }
         XCTAssertEqual(id, cert.sha1Hex)
         h.bridge.onSignResult?(request, nil)
@@ -571,7 +572,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
         h.bridge.authorize?(request) { answer = $0 }
         XCTAssertEqual(h.consents.count, 2)
         h.controller.setSigningSource(phone: false)
-        h.consents.last?.answer(true)
+        h.consents.last?.answer(.sign)
         guard case .deny? = answer else { return XCTFail("Approval cannot outlive the phone's connection") }
         XCTAssertTrue(h.pinRequests.isEmpty)
         XCTAssertFalse(h.controller.bridgeSigning)

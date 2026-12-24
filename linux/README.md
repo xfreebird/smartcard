@@ -152,7 +152,7 @@ only for `all`):
 ```bash
 (cd ../swift/MoldSignKit && swift build -c release --product esemnbun --static-swift-stdlib)
 swift build -c release --static-swift-stdlib
-packaging/install.sh "" ~/.local all          # bin/, share/{applications,metainfo,icons}
+packaging/install.sh "" ~/.local all          # bin/, share/{applications,metainfo,icons,systemd/user}
 ```
 
 ## Packages (LNX-07, LNX-13, LNX-15)
@@ -166,9 +166,9 @@ uploads the tarball, `.deb` and `.rpm` as artifacts.
 |---|---|---|
 | `eSemnBun-<v>.flatpak` | the GNOME app (primary for GNOME), app ID `md.moldsign.MoldSign` | `flatpak-builder`, [`flatpak/md.moldsign.MoldSign.yml`](flatpak/md.moldsign.MoldSign.yml) |
 | `esemnbun_<v>-1_<arch>.deb` | GNOME app `esemnbun-gnome`; Depends pcscd, libccid, libpcsclite1, libadwaita-1-0, libwebkitgtk-6.0-4, libsecret-1-0, libssl3t64 \| libssl3 | `dpkg-buildpackage`, [`packaging/debian/`](packaging/debian) |
-| `esemnbun-cli_<v>-1_<arch>.deb` | `esemnbun` CLI | same |
+| `esemnbun-cli_<v>-1_<arch>.deb` | `esemnbun` CLI and optional `esemnbun-server.service` user unit | same |
 | `esemnbun-<v>-1.<arch>.rpm`, `esemnbun-cli-…rpm` | same split, Fedora names (pcsc-lite, pcsc-lite-ccid, libadwaita, webkitgtk6.0, libsecret, openssl-libs) | `rpmbuild`, [`packaging/rpm/esemnbun.spec`](packaging/rpm/esemnbun.spec) |
-| `esemnbun-<v>-linux-<arch>.tar.gz` | the CLI (static Swift stdlib) | `tar` |
+| `esemnbun-<v>-linux-<arch>.tar.gz` | the CLI (static Swift stdlib) and user unit for `/usr/bin/esemnbun` | `tar` |
 
 ```bash
 sudo apt install dpkg-dev debhelper rpm flatpak flatpak-builder   # whichever packages you want
@@ -208,24 +208,101 @@ to share an existing saved copy.
 
 Enable **Preferences → Conexiune browser** in GNOME or run `esemnbun server` in a foreground
 terminal with a local reader. Run only one bridge at a time. The GNOME app, CLI and MoldSign
-Desktop all use ports 18480 and 18443 by default. If you previously enabled the retired
-`esemnbun-server.service` user unit, stop and disable it before switching.
+Desktop all use ports 18480 and 18443 by default. Stop the optional
+[unattended service](#unattended-signing-for-local-clients) before switching to a browser bridge.
 
-The [CLI bridge](../spec/cli.md#browser-bridge-on-macos-and-linux) requires an interactive terminal.
+The foreground [CLI bridge](../spec/cli.md#browser-bridge-on-macos-and-linux) requires an interactive terminal.
 For each signature, check the displayed origin and SHA-256 digest, type `SIGN` and enter the PIN
 without echo. Press Enter to decline. The command rejects `--silent`, `--pin-stdin` and PINs from
 the caller. It ignores `MSIGN_PIN` and disables all filesystem routes.
 
-Both Swift hosts accept browser requests from approved, fully qualified HTTPS origins. Each request
-needs a single `Host` naming `127.0.0.1`, `localhost` or `localhost.cts.md` with the listener's port.
-The vendor desktop header grants no access. For portal signing, send document bytes to `/sign/data`.
+Both Swift browser hosts default to approved, fully qualified HTTPS origins. Each request needs a
+single `Host` naming `127.0.0.1`, `localhost` or `localhost.cts.md` with the listener's port.
+An operator can opt into [specific legacy sites](../docs/04-server-replica.md#request-origin-and-cors)
+that require fresh consent and PIN entry. For portal signing, send document bytes to `/sign/data`.
 
 GNOME's optional [legacy desktop client](../docs/04-server-replica.md#optional-legacy-desktop-client)
-can request `/sign/pdf` and `/sign/file` without browser headers. Each operation requires fresh
+can list certificates through the vendor chooser and request `/sign/pdf` and `/sign/file` without
+browser headers. The public chooser header lets other local programs list cards when enabled. Each operation requires fresh
 approval in GNOME, even when a paired phone holds the card. Check every input path and the output
 path before approving. The bridge ignores PINs from native clients. Inputs may total up to 64 MiB
 per request. Use a new `.pdf`, `.xml` or `.xades` destination beside the first input.
 For verification, open the file in GNOME or use `esemnbun verify`. The bridge denies file verification.
+
+### Unattended signing for local clients
+
+The CLI package includes `esemnbun-server.service`, a disabled-by-default systemd user unit
+that runs `esemnbun server --unattended`. **Each authorized client can sign documents without
+another prompt while the configured card is connected.** Use a dedicated, trusted account with
+PC/SC access. Any process with access to the client token can request signatures. Processes
+running as the service account can also read the PIN file. Keep these files out of source control,
+logs and shared folders.
+
+#### First-time setup
+
+Stop other bridges and connect only the intended card. Run the following in a private Bash
+terminal as the user who will run the unit. Check the certificate holder and serial shown by
+`esemnbun cert` before enabling the service. The example creates a token for one client,
+writes the PIN directly from a hidden prompt and avoids overwriting an existing configuration.
+
+```bash
+(
+  set -euo pipefail
+  set -o noclobber
+  umask 077
+  config="$HOME/.config/esemnbun"
+  client="$HOME/.config/esemnbun-client"
+  install -d -m 0700 "$config" "$client"
+  esemnbun cert --out "$config/bridge-card.der"
+  systemd-ask-password 'Card PIN' > "$config/bridge-pin"
+  openssl rand -hex 32 | tr -d '\n' > "$client/token"
+  sha256sum < "$client/token" | cut -d ' ' -f 1 > "$config/bridge-clients"
+  chmod 0600 "$config/bridge-card.der" "$config/bridge-pin" "$config/bridge-clients" "$client/token"
+)
+```
+
+Keep the directories at mode `0700` and all files at `0600`. The unit uses
+[systemd credentials](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials)
+to load three files from `~/.config/esemnbun/` at startup.
+
+| File | Required contents |
+|---|---|
+| `bridge-card.der` | The exact signing certificate exported by `esemnbun cert --out`, in binary DER. |
+| `bridge-pin` | One line containing the card PIN. This file is plaintext. Never pass the PIN on a command line or through the environment. |
+| `bridge-clients` | 1–128 SHA-256 digests, one per line, each 64 lowercase hexadecimal characters. A final newline is optional. Omit names, comments, spaces and blank lines. |
+
+Give each client a separate token using its private credential storage. The example stores
+the first token in `~/.config/esemnbun-client/token`. For each additional client, generate
+32 fresh random bytes with [OpenSSL](https://docs.openssl.org/3.0/man1/openssl-rand/), encode
+them as 64 lowercase hexadecimal characters and add the SHA-256 digest of **those exact 64
+ASCII characters** to `bridge-clients`. Hash the text without a newline. Keep the token itself
+on the client side. The [PIN prompt](https://www.freedesktop.org/software/systemd/man/latest/systemd-ask-password.html)
+writes directly to the protected file.
+
+#### Enable and use the service
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now esemnbun-server.service
+systemctl --user status esemnbun-server.service
+```
+
+Use a native HTTP client on the same machine, connecting directly to `http://127.0.0.1:18480`.
+Send `Authorization: Bearer <token>` on **every** request, including the result poll. Read the
+token from protected storage and construct the header in memory. Omit `Origin`, browser
+headers and the legacy desktop header. Disable proxying, redirects and credential logging.
+
+| Request | Purpose |
+|---|---|
+| `GET /certificates` | Check the configured card without signing. |
+| `POST /sign/data` | Submit document bytes through the [bridge protocol](../docs/04-server-replica.md). Omit PINs, filesystem paths and PIN session parameters. |
+| `GET /sign/data/PKCS11/<id>/Any` | Read the result using the ID from the accepted request. Do not repeat the signing POST to retrieve a result. |
+
+To revoke a token, remove its digest and restart the unit with
+`systemctl --user restart esemnbun-server.service`. Restart after any credential change.
+If no clients should retain access, run `systemctl --user disable --now esemnbun-server.service`.
+After a rejected PIN the service stops signing. Check the card and correct its PIN file before
+manually restarting. Never automate restarts or retry failed signatures.
 
 ### Bridge TLS identity
 
@@ -361,10 +438,11 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   Service has no per-read user-presence gate, so a stored PIN is always used after a confirmation dialog.
   That dialog is the consent step.
 * **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. GNOME asks for
-  approval for each new signing request or portal batch. The ten-minute site trust option has been
-  removed. A portal can continue a batch only after a successful first poll with `keep_pin_session=1`,
-  using the first session ID, same origin and same card. Approval covers at most 10 requests including
-  the first, or five minutes, whichever comes first. For a paired phone, the phone handles web
+  approval for each new signing request or portal batch. Opting into ten-minute trust skips the
+  consent dialog only for the same HTTPS site and local certificate with fresh PIN entry. Saved
+  and portal-supplied PINs always require explicit approval. A portal can continue a batch only
+  after a successful first poll with `keep_pin_session=1`, for the same origin and card. Later
+  requests share the original five-minute deadline. For a paired phone, the phone handles web
   approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
   `g_application_hold()` keeps the process (and the bridge) alive, and the app asks the Background portal

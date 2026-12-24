@@ -12,6 +12,72 @@ import subprocess
 import tempfile
 
 
+def check_bridge_credentials(cli, root, platform):
+    """Exercise startup rejection only. These files contain no valid signing credentials."""
+    missing = 'Missing or unsafe bridge credentials'
+    malformed = 'Invalid bridge credential contents'
+
+    def reject(directory, expected=missing, options=('--silent',)):
+        env = {'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value-env',
+               'XDG_DATA_HOME': str(root), 'HOME': str(root)}
+        if directory is not None:
+            env['CREDENTIALS_DIRECTORY'] = str(directory)
+        result = subprocess.run([str(cli), 'server', '--unattended', *options], cwd=root, env=env,
+                                input='private-value-stdin\n', capture_output=True, text=True, timeout=5)
+        assert result.returncode == 1 and not result.stdout and expected in result.stderr, expected
+        assert 'private-value' not in result.stderr and str(root) not in result.stderr
+        if expected in (missing, malformed):
+            assert 'restart the service' in result.stderr
+
+    if platform != 'linux':
+        reject(None, 'only on Linux')
+        return
+
+    reject(None)
+    reject(None, 'Omit --pin-stdin', ('--pin-stdin',))
+    directory = root.resolve() / 'private-value-directory'
+    directory.mkdir(mode=0o700)
+    reject(directory)
+    limits = {'bridge-clients': 65536, 'bridge-pin': 64, 'bridge-card.der': 16384}
+    for name in limits:
+        path = directory / name
+        path.write_bytes(b'private-value-file')
+        path.chmod(0o600)
+    # Distinguish invalid contents from filesystem rejections. The latter must
+    # fail before the service parses any configuration or starts a listener.
+    reject(directory, malformed, ())
+    reject(directory, malformed, ('18480', '18443', '--verbose'))
+    reject(directory.name)
+    directory.chmod(0o750)
+    reject(directory)
+    directory.chmod(0o700)
+    alias = root / 'credentials-alias'
+    alias.symlink_to(directory, target_is_directory=True)
+    reject(alias)
+    parent = root / 'parent-alias'
+    parent.symlink_to(root.resolve(), target_is_directory=True)
+    reject(parent / directory.name)
+
+    for name, limit in limits.items():
+        path = directory / name
+        path.chmod(0o640)
+        reject(directory)
+        path.chmod(0o600)
+        path.write_bytes(b'x' * (limit + 1))
+        reject(directory)
+        path.write_bytes(b'x' * limit)
+        reject(directory, malformed)
+        saved = path.rename(directory / 'saved')
+        reject(directory)
+        path.symlink_to(saved)
+        reject(directory)
+        path.unlink()
+        os.mkfifo(path, mode=0o600)
+        reject(directory)
+        path.unlink()
+        saved.rename(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cli', type=Path)
@@ -45,6 +111,7 @@ def main():
         assert capability['data']['signingMethods'] == ['card-reader']
         assert 'mcp' not in capability['data']['commands']
         assert not capability['data']['mcpServerAvailable']
+        check_bridge_credentials(cli, root, capability['data']['platform'])
         for command in ('mcp', '--phone', '--nfc'):
             rejected = subprocess.run([str(cli), command, 'ignored'], cwd=root,
                                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
@@ -164,6 +231,7 @@ def main():
             single_quoted.write_text(re.sub(r'URI="(file:/[^"]*)"', r"URI='\1'", signature.read_text()))
             resolved = check('single_quoted', ['verify', '--json', single_quoted, fixtures], 0, 'unconfirmed')
             assert resolved['data']['signatures'][0]['coversPriorRevision'] is False
+            assert 'usesLegacySHA1' not in resolved['data']['signatures'][0]
             check('single_quoted_tampered', ['verify', '--json', single_quoted, tampered], 2, 'invalid')
             # The untrusted XML signature identifier precedes the status in a human report.
             # Even a detached signature with a tampered original must print exactly one verdict.

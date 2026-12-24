@@ -6,6 +6,7 @@ struct ConsentRequest: Identifiable {
     let id = UUID()
     let request: BridgeRequest
     let holder: String
+    let canTrust: Bool
 
     var originHost: String {
         request.origin.flatMap { URL(string: $0)?.host } ?? L10n.text(.ui_local_application)

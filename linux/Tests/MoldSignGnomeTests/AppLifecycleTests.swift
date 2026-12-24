@@ -166,10 +166,10 @@ final class AppLifecycleTests: GnomeTestCase {
         GTKTest.pump(0.2)
         // Browser consent and the stamp editor come from the same window.
         let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "a.pdf", format: "PAdES", pinIncluded: false)
-        var consent: Bool?
+        var consent: ConsentAnswer?
         harness.controller.askConsent?(ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) { consent = $0 }
         GTKTest.respond(GTKTest.visibleDialog(main), "deny")
-        XCTAssertEqual(consent, false)
+        XCTAssertEqual(consent, .deny)
         var approval: Bool?
         harness.controller.askAgentApproval?("Approve", "agent.pdf", "Sign") { approval = $0 }
         GTKTest.respond(GTKTest.visibleDialog(main), "ok")

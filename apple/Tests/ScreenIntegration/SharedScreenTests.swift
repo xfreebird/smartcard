@@ -152,6 +152,25 @@ final class SharedScreenTests: XCTestCase {
         return try XCTUnwrap(pdf.dataRepresentation())
     }
 
+    @MainActor func testLegacyXAdESCannotEarnATrustedVerdictFromTheChainAlone() async throws {
+        let trusted = try XCTUnwrap(ScreenshotFixtures.reports("verify-valid").first)
+        guard case .valid(count: 1) = Verdict([trusted]) else { return XCTFail("Trusted fixture must verify") }
+        var legacy = trusted
+        legacy.kind = "XAdES"
+        legacy.level = "XAdES-BES"
+        legacy.usesLegacySHA1 = true
+        XCTAssertTrue(legacy.chainTrusted)
+        let verdict = Verdict([trusted, legacy])
+        guard case .untrusted = verdict else { return XCTFail("Legacy SHA-1 must remain unconfirmed") }
+        XCTAssertEqual(verdict.subtitle, L10n.text(.verify_legacy_sha1))
+
+        legacy.contentIntact = false
+        legacy.missingDetachedReferences = ["document.pdf"]
+        guard case .incomplete = Verdict([legacy]) else { return XCTFail("Missing original must take priority") }
+        legacy.signatureValid = false
+        guard case .invalid = Verdict([legacy]) else { return XCTFail("A bad signature must take priority") }
+    }
+
     @MainActor func testDemoVerificationReplacesInputAndNeverRecordsAVerdict() async throws {
         let model = try wallet()
         let external = FileManager.default.temporaryDirectory.appendingPathComponent("private.pdf")

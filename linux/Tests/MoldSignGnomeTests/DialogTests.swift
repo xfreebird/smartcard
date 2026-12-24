@@ -170,7 +170,7 @@ final class DialogTests: GnomeTestCase {
         GTKTest.pump()
         let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
                                     documentName: "contract.pdf", format: "PAdES-T", pinIncluded: false)
-        var answers: [Bool] = []
+        var answers: [ConsentAnswer] = []
         presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: true)) {
             answers.append($0)
         }
@@ -178,14 +178,31 @@ final class DialogTests: GnomeTestCase {
         let prompt = try XCTUnwrap(gtk_widget_get_root(consent.widget)?.cast(GtkWindow.self))
         XCTAssertNotEqual(prompt, window)
         XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)))
+        XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
         XCTAssertEqual(adw_alert_dialog_get_default_response(consent.cast()).map { String(cString: $0) }, "deny")
         gtk_window_close(prompt)
         GTKTest.pump(until: { !answers.isEmpty }, timeout: 2)
-        XCTAssertEqual(answers, [false])
+        XCTAssertEqual(answers, [.deny])
+    }
+
+    func testTemporaryTrustRequiresSwitchAndExplicitApproval() throws {
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
+                                    format: "XAdES-T", pinIncluded: false)
+        let consent = ConsentRequest(request: request, holder: "ION", hasStoredPIN: false, localCertificateID: "cert0")
+        var answers: [ConsentAnswer] = []
+        for (enable, response) in [(false, "sign"), (true, "deny"), (true, "sign")] {
+            presentConsentDialog(parent: window.widget, consent: consent) { answers.append($0) }
+            let prompt = try browserDialog()
+            let row = try XCTUnwrap(GTKTest.row(prompt.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)))
+            XCTAssertEqual(adw_switch_row_get_active(row.opaque), 0)
+            if enable { GTKTest.setActive(row, true) }
+            GTKTest.respond(prompt, response)
+        }
+        XCTAssertEqual(answers, [.sign, .deny, .signAndTrust])
     }
 
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
-        var answers: [Bool] = []
+        var answers: [ConsentAnswer] = []
         for (operation, text) in [(BridgeRequest.Operation.signPDF, L10n.text(.linux_sign_pdf_operation)),
                                   (.signFile, L10n.text(.ui_signing_files_on_this_computer)),
                                   (.signData, L10n.text(.ui_signing_data_sent_by_the_page))] {
@@ -204,7 +221,7 @@ final class DialogTests: GnomeTestCase {
             XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
             GTKTest.respond(consent, operation == .signPDF ? "deny" : "sign")
         }
-        XCTAssertEqual(answers, [false, true, true])
+        XCTAssertEqual(answers, [.deny, .sign, .sign])
     }
 
     func testConsentShowsEachNativeInputAndTheOutputPath() throws {
@@ -212,7 +229,7 @@ final class DialogTests: GnomeTestCase {
         let output = "/documents/signed/result.xml"
         let request = BridgeRequest(origin: nil, operation: .signFile, documentName: "report.txt",
                                     format: "XAdES-T", pinIncluded: false, inputPaths: paths, outputPath: output)
-        var approved: Bool?
+        var approved: ConsentAnswer?
         presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) {
             approved = $0
         }
@@ -220,7 +237,7 @@ final class DialogTests: GnomeTestCase {
         for path in paths + [output] { XCTAssertTrue(GTKTest.contains(consent.cast(), text: path)) }
         XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.bridge_output_path)))
         GTKTest.respond(consent, "deny")
-        XCTAssertEqual(approved, false)
+        XCTAssertEqual(approved, .deny)
     }
 
     // MARK: - Confirmations

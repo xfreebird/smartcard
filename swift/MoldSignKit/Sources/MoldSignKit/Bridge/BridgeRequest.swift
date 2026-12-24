@@ -22,6 +22,11 @@ public struct BridgeRequest: Sendable {
     public let pinIncluded: Bool
     /// An on-demand card requires a native PIN prompt; webpage PIN fields are ignored.
     public internal(set) var requiresNativePIN = false
+    /// A native PIN prompt alone does not determine which transport the host selected.
+    public internal(set) var contactlessCard = false
+    /// An explicitly enabled legacy web origin still requires a fresh device-side
+    /// prompt. Never accept saved credentials, a page PIN or a previous batch for it.
+    public internal(set) var requiresManualPIN = false
     /// Requested digest ("SHA-1" / "SHA-256"); honoured for XAdES (R-11).
     public internal(set) var algorithm: String? = nil
     /// `use_pin_session` of a multi-document portal batch: the first document's session id (MAC-19).

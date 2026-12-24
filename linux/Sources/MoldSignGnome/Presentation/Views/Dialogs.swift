@@ -129,7 +129,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
 
 // MARK: - Consent (ConsentSheet, SEC-02)
 
-func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @escaping (_ approved: Bool) -> Void) {
+func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @escaping (ConsentAnswer) -> Void) {
     let request = consent.request
     let operation: String
     switch request.operation {
@@ -161,13 +161,22 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
                                                icon: "auth-smartcard-symbolic"))
     if consent.usesPagePIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_pin_entered_on_the_page), icon: "dialog-password-symbolic"))
-    } else if consent.hasStoredPIN {
+    } else if consent.hasStoredPIN && !request.requiresManualPIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring), icon: "dialog-password-symbolic"))
+    }
+    var trustRow: Widget?
+    if consent.trustOrigin != nil {
+        let row = adw_switch_row_new()!
+        adw_preferences_row_set_title(row.cast(), L10n.text(.ui_trust_this_site_for_10_minutes))
+        gtk_list_box_append(list.opaque, row)
+        trustRow = row
     }
     adw_alert_dialog_set_extra_child(dialog.cast(), list)
 
-    onResponse(dialog, ifUnanswered: { completion(false) }) { response in
-        completion(response == "sign")
+    onResponse(dialog, ifUnanswered: { completion(.deny) }) { response in
+        guard response == "sign" else { return completion(.deny) }
+        let trust = trustRow.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false
+        completion(trust ? .signAndTrust : .sign)
     }
     presentSigningPrompt(dialog, parent: parent, fromBrowser: true)
 }

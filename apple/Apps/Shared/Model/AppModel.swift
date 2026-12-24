@@ -1207,7 +1207,8 @@ final class AppModel {
         return !signing && !obtainingPIN && !verifying && readingCount == 0 &&
         pinRequest == nil && consentRequest == nil && bridgeStampRequest == nil && currentStep == nil && !fixtureMode
     }
-    private var vaultRevision = 0
+    // A saved, replaced or deleted PIN always restores the full consent sheet.
+    private var vaultRevision = 0 { didSet { authorization.resetTrust() } }
 
     /// Tray / menu-bar light (UX-01).
     var light: StatusLight {
@@ -2186,7 +2187,8 @@ final class AppModel {
     // MARK: - PIN
 
     private func obtainPIN(certID: String?, holder: String, allowRemember: Bool,
-                           documentNames: [String] = []) async -> (pin: String, remember: Bool)? {
+                           documentNames: [String] = [], origin: String? = nil,
+                           manualOnly: Bool = false) async -> (pin: String, remember: Bool)? {
         #if os(macOS)
         guard !readingIdentityDocument else { return nil }
         #else
@@ -2198,17 +2200,21 @@ final class AppModel {
         // A failed deletion must never offer a PIN rejected by the card on a later signing request.
         if !demoMode, let certID, AppPreferencesStore.defaults.bool(forKey: "pendingPINDeletion." + certID) {
             return await pinCoordinator.obtain(certID: nil, holder: holder, allowRemember: false,
-                                              documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
+                                              documentNames: documentNames, origin: origin,
+                                              vault: vault, attemptsLeft: lastAttemptsLeft,
                                               present: { [weak self] in self?.presentAuthUI?() })
         }
         #endif
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
-                                    documentNames: documentNames, vault: vault, attemptsLeft: lastAttemptsLeft,
-                                    present: { [weak self] in self?.presentAuthUI?() })
+                                           documentNames: documentNames, origin: origin, manualOnly: manualOnly,
+                                           vault: vault, attemptsLeft: lastAttemptsLeft,
+                                           present: { [weak self] in self?.presentAuthUI?() })
     }
 
-    func submitPIN(_ pin: String, remember: Bool) { pinCoordinator.submitPIN(pin, remember: remember) }
-    func cancelPIN() { pinCoordinator.cancelPIN() }
+    func submitPIN(_ pin: String, remember: Bool, for prompt: PinRequest) {
+        pinCoordinator.submitPIN(pin, remember: remember, for: prompt)
+    }
+    func cancelPIN(for prompt: PinRequest? = nil) { pinCoordinator.cancelPIN(for: prompt) }
 
     // MARK: - PIN change (a card in a reader of this device)
 
@@ -2513,6 +2519,7 @@ final class AppModel {
         server.onSignResult = { [weak self, weak server] request, error in
             Task { @MainActor in
                 guard let self, let server, self.server === server, !self.demoMode else { return }
+                if error != nil { self.authorization.resetTrust() }
                 self.log(Self.bridgeActivity(request, error))   // MAC-10: outcome, not just "request received"
                 // A stored PIN the card rejected during a browser request must go, like in the UI flow (MAC-05).
                 // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
@@ -2573,6 +2580,7 @@ final class AppModel {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
                 guard let self, self.bridgeEnabled, !self.demoMode, self.bridgeState == .portBusy else { break }
+                self.authorization.resetTrust()
                 self.server?.stop()
                 self.server = nil
                 self.startBridge()
@@ -2586,6 +2594,7 @@ final class AppModel {
         browserNFC.cancel()
         #endif
         bridgeRequests.cancelAll()
+        authorization.resetTrust()
         pendingStampDecision = nil
         answerBridgeStamp(.cancel)
         bridgeRecovery?.cancel()
@@ -2651,11 +2660,11 @@ final class AppModel {
         // never borrow a PIN for another card or silently fall back to USB.
         let target: SigningService.CertificateSummary
         if signingMethod == .nfc {
-            guard request.requiresNativePIN, let selected = browserNFCCertificate,
+            guard request.contactlessCard, let selected = browserNFCCertificate,
                   request.certificateSHA1 == selected.sha1Hex else { return .deny }
             target = selected
         } else {
-            guard !request.requiresNativePIN, status != .unavailable else { return .deny }
+            guard !request.contactlessCard, status != .unavailable else { return .deny }
             let slot: CardSlot?
             if let id = request.certificateSHA1 {
                 slot = cards.first { $0.certificate?.sha1Hex == id }
@@ -2668,8 +2677,8 @@ final class AppModel {
         if request.remoteCard {
             guard let session = phoneSigner.liveSession, session.isOpen, let selected = phoneSigner.certificate,
                   selected.sha1Hex == request.certificateSHA1, session.certificate == selected.der else { return .deny }
-            let result = await authorization.authorize(request, target: selected,
-                present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _ in nil })
+            let result = await authorization.authorize(request, target: selected, vault: vault,
+                present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _, _ in nil })
             guard usesPhone, phoneSigner.liveSession === session, session.isOpen,
                   session.certificate == selected.der else { return .deny }
             return result
@@ -2677,10 +2686,12 @@ final class AppModel {
         target = request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
             ?? (request.certificateSHA1 == nil ? certificate : nil)
         #endif
-        return await authorization.authorize(request, target: target,
+        return await authorization.authorize(request, target: target, vault: vault,
             present: { [weak self] in self?.presentAuthUI?() },
-            obtainPIN: { [weak self] certID, holder in
-                await self?.obtainPIN(certID: certID, holder: holder, allowRemember: false)?.pin
+            obtainPIN: { [weak self] certID, holder, manualOnly in
+                await self?.obtainPIN(certID: certID, holder: holder, allowRemember: false,
+                                      documentNames: request.documentNames, origin: request.origin,
+                                      manualOnly: manualOnly)?.pin
             })
     }
 
@@ -2702,8 +2713,8 @@ final class AppModel {
         return ActivityItem(title: host, subtitle: L10n.text(.ui_failed_value_value, what, describe(error).message), ok: false)
     }
 
-    func answerConsent(_ consent: ConsentRequest, approved: Bool) {
-        authorization.answer(consent, approved: approved)
+    func answerConsent(_ consent: ConsentRequest, approved: Bool, trust: Bool = false) {
+        authorization.answer(consent, approved: approved, trust: trust)
     }
 
     // MARK: - Activity

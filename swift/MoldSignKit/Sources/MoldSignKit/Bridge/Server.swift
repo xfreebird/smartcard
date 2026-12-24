@@ -39,6 +39,18 @@ public final class MoldSignServer {
     public var authorize: ((BridgeRequest) -> BridgeDecision)?
     /// Set before starting the server to require a host PIN on every request, including website batches.
     public var requiresFreshHostPIN = false
+    private var unattended: UnattendedBridge?
+
+    /// Linux service entry point. Configure once before starting a dedicated, byte-only listener.
+    public func configureUnattended(clients: Data, pin: Data, certificate: Data) throws {
+        guard !isRunning, !allowsFileSystemRoutes, !allowsLegacyDesktopClient,
+              previewCertificates == nil, unattended == nil, authorize == nil, remoteCard == nil else {
+            throw UnattendedBridge.InvalidCredentials()
+        }
+        unattended = try UnattendedBridge(clients: clients, pin: pin, certificate: certificate)
+        requiresFreshHostPIN = true
+    }
+
     /// Public identities available on demand. Listing must never start an RF session.
     public var readerCertificatesEnabled: () -> Bool = { true }
     public var contactlessCertificates: (() -> [SigningService.CertificateSummary])?
@@ -211,6 +223,16 @@ public final class MoldSignServer {
         guard status == errSecSuccess,
               let arr = items as? [[String: Any]], let first = arr.first,
               let identity = first[kSecImportItemIdentity as String] else { return nil }
+        // A fresh client may have no cached issuer. Send the intermediate certificates
+        // imported with the identity, without duplicating the leaf or sending the root.
+        if let chain = first[kSecImportItemCertChain as String] as? [SecCertificate] {
+            let issuers = chain.dropFirst().filter {
+                SecCertificateCopyNormalizedIssuerSequence($0) as Data? != SecCertificateCopyNormalizedSubjectSequence($0) as Data?
+            }
+            if !issuers.isEmpty {
+                return sec_identity_create_with_certificates(identity as! SecIdentity, issuers as CFArray)
+            }
+        }
         return sec_identity_create(identity as! SecIdentity)
     }
     #endif
@@ -408,6 +430,15 @@ public final class MoldSignServer {
             reply(BridgeWireFormat.respondJSON(403, #"{"error":"invalid request source"}"#, origin: nil))
             return
         }
+        if let service = unattended {
+            guard source.origin == nil, !source.hasFetchMetadata,
+                  let client = service.client(headers: lines.dropFirst()) else {
+                reply(BridgeWireFormat.respondJSON(403, #"{"error":"access denied"}"#, origin: nil))
+                return
+            }
+            routeAutomation(method, fullPath, body, client: client, isTLS: isTLS, reply: reply)
+            return
+        }
         let caller = source.origin
         // Never reflect a caller-controlled authority into the async result Location.
         let host = isTLS ? "https://localhost.cts.md:\(httpsPort)" : "http://localhost.cts.md:\(httpPort)"
@@ -417,10 +448,13 @@ public final class MoldSignServer {
             reply(resp)
         }
 
-        // Native access requires explicit host opt-in and a consent callback.
+        // Only the Java signing certificate chooser sends the vendor header.
+        // The host's explicit desktop setting permits this one listing request.
+        let legacyChooser = method == "GET" && fullPath == "/certificates?private_only=true"
+            && source.moldSignHeader == "DesktopSuiteClient"
         let legacyDesktop = allowsLegacyDesktopClient && allowsFileSystemRoutes && authorize != nil
             && caller == nil && !source.hasFetchMetadata
-            && Self.isLegacyDesktopRoute(method: method, path: path)
+            && (legacyChooser || Self.isLegacyDesktopRoute(method: method, path: path))
         guard policy.allows(origin: caller) || legacyDesktop else {
             MSLog.info("[DENY] unapproved bridge source")
             reply(BridgeWireFormat.respondJSON(403, #"{"error":"origin not allowed"}"#, origin: nil))
@@ -469,7 +503,7 @@ public final class MoldSignServer {
         case ("GET", "/certificates"), ("GET", "/certificates/"):
             workQueue.async { [weak self] in
                 guard let self else { return }
-                reply(BridgeWireFormat.respondJSON(200, self.certificatesJSON(), origin: origin))
+                reply(BridgeWireFormat.respondJSON(200, self.certificatesJSON(), origin: caller))
             }
         case ("POST", "/sign/data"):
             let accept = BridgeWireFormat.headerValue(head, "Accept") ?? "application/json"
@@ -487,6 +521,31 @@ public final class MoldSignServer {
             poll(path: path, origin: origin, keepPinSession: query["keep_pin_session"] == "1", reply: reply)
         default:
             reply(BridgeWireFormat.respondJSON(404, #"{"error":"not found"}"#, origin: origin))
+        }
+    }
+
+    /// A separate protocol surface. No browser fallback, file routes, PIN sessions or CORS.
+    private func routeAutomation(_ method: String, _ target: String, _ body: Data,
+                                 client: String, isTLS: Bool,
+                                 reply: @escaping (Data) -> Void) {
+        let denied = BridgeWireFormat.respondJSON(403, #"{"error":"access denied"}"#, origin: nil)
+        switch (method, target) {
+        case ("GET", "/certificates"), ("GET", "/certificates?private_only=true"):
+            workQueue.async { [weak self] in
+                guard let self else { return }
+                reply(BridgeWireFormat.respondJSON(200, self.certificatesJSON(), origin: nil))
+            }
+        case ("POST", "/sign/data"):
+            let host = isTLS ? "https://localhost.cts.md:\(httpsPort)" : "http://127.0.0.1:\(httpPort)"
+            reply(startSignData(body: body, accept: "application/json", caller: nil, origin: client, host: host))
+        default:
+            let parts = target.split(separator: "/", omittingEmptySubsequences: false)
+            guard method == "GET", parts.count == 6, target.hasPrefix("/sign/data/PKCS11/"),
+                  parts[4].utf8.count == 24, parts[4].allSatisfy(\.isHexDigit), parts[5] == "Any" else {
+                reply(denied)
+                return
+            }
+            poll(path: target, origin: client, keepPinSession: false, reply: reply)
         }
     }
 
@@ -524,7 +583,8 @@ public final class MoldSignServer {
         do { remote = try remoteCard?().map { [$0.certificate] } } catch { remote = [] }
         let certificates = previewCertificates ?? remote ?? ((contactlessCertificates?() ?? []) + (readerCertificatesEnabled() ? SigningService.shared.listCards().map(\.certificate) : []))
             .filter { seen.insert($0.sha1Hex).inserted }
-        let models: [[String: Any]] = certificates.enumerated().map { index, entry in
+        let exposed = unattended.map { service in certificates.filter { $0.der == service.card.der } } ?? certificates
+        let models: [[String: Any]] = exposed.enumerated().map { index, entry in
             let cert = entry.der
             let cn = entry.holder
             return [
@@ -579,7 +639,7 @@ public final class MoldSignServer {
     private func poll(path: String, origin: String, keepPinSession: Bool, reply: @escaping (Data) -> Void) {
         let id = path.split(separator: "/").dropFirst(3).first.map(String.init) ?? ""
         guard let session = sessions[id], session.origin == origin else {
-            reply(BridgeWireFormat.respondJSON(404, #"{"error":"unknown session"}"#, origin: origin, extra: ["error: unknown session"]))
+            reply(BridgeWireFormat.respondJSON(404, #"{"error":"unknown session"}"#, origin: unattended == nil ? origin : nil, extra: ["error: unknown session"]))
             return
         }
         let answer: (Session) -> Void = { [weak self] s in
@@ -589,7 +649,7 @@ public final class MoldSignServer {
                 if keepPinSession && s.error == nil { self.pinSessions[id]?.kept = true }
                 else { self.pinSessions[id] = nil }
             }
-            reply(self.sessionResponse(s, origin: origin))
+            reply(self.sessionResponse(s, origin: self.unattended == nil ? origin : nil))
         }
         if session.ready {
             sessions.removeValue(forKey: id)
@@ -599,7 +659,7 @@ public final class MoldSignServer {
         }
     }
 
-    private func sessionResponse(_ s: Session, origin: String) -> Data {
+    private func sessionResponse(_ s: Session, origin: String?) -> Data {
         guard let error = s.error else { return BridgeWireFormat.respond(200, s.payload, contentType: s.contentType, origin: origin) }
         // header values must stay on one line and ASCII
         let headerSafe = String(error.unicodeScalars.map { $0.isASCII && $0.value >= 0x20 ? Character($0) : " " })
@@ -612,22 +672,19 @@ public final class MoldSignServer {
 
     // MARK: - PIN sessions (multi-document portal batches, MAC-19)
 
-    /// The portal signs several contents in a row: the first request's session id comes back as
-    /// `use_pin_session` on the next ones (and its poll carries `keep_pin_session=1`). Only that original
-    /// id can reuse the approval. The deadline and request allowance never restart on a later signature.
+    /// A portal can send the first or a later retained ID as `use_pin_session`. Each ID needs
+    /// its own successful `keep_pin_session=1` poll. They all share the original approval and deadline.
     private struct PinSession {
+        let originalID: String
         let origin: String
         let certificate: SigningService.CertificateSummary
         let deadline: ContinuousClock.Instant
         /// A paired phone handles its own PIN. Only the batch identifier is sent back to it.
         let pin: String?
         let contactless: Bool
-        var kept = false
-        var remaining = MoldSignServer.pinSessionLimit - 1
     }
-    private var pinSessions: [String: PinSession] = [:]
+    private var pinSessions: [String: (approval: PinSession, kept: Bool)] = [:]
     static let pinSessionTTL: TimeInterval = 300
-    static let pinSessionLimit = 10  // including the request the user approved
     var batchNow: () -> ContinuousClock.Instant = { ContinuousClock.now }
 
     /// End only this card's browser batches. Signed results and pending polls
@@ -637,7 +694,7 @@ public final class MoldSignServer {
         guard !id.isEmpty else { return }
         batchLock.withLock {
             activeWork?.forgotten.insert(id)
-            pinSessions = pinSessions.filter { $0.value.certificate.sha1Hex != id }
+            pinSessions = pinSessions.filter { $0.value.approval.certificate.sha1Hex != id }
             stampSessions = stampSessions.filter { $0.value.requestedCard != id && $0.value.signingCard != id }
         }
     }
@@ -654,31 +711,36 @@ public final class MoldSignServer {
         return keep
     }
 
-    /// Caller holds batchLock. Charge before card I/O, including attempts that later fail.
-    private func claimBatch(_ session: String, origin: String, remote: RemoteCard? = nil) -> PinSession? {
-        guard var entry = pinSessions[session], entry.kept, entry.origin == origin else { return nil }
+    /// Caller holds batchLock. An alias is valid only for the original origin, card and deadline.
+    private func retainedBatch(_ session: String, origin: String, remote: RemoteCard? = nil) -> PinSession? {
+        guard let record = pinSessions[session], record.kept, record.approval.origin == origin else { return nil }
+        let entry = record.approval
         guard batchNow() < entry.deadline else {
-            pinSessions[session] = nil
+            expireBatch(entry.originalID)
             return nil
         }
         if let remote {
             guard entry.pin == nil, entry.certificate.der == remote.certificate.der else { return nil }
         } else if entry.pin == nil { return nil }
-        entry.remaining -= 1
-        pinSessions[session] = entry.remaining > 0 ? entry : nil
         return entry
+    }
+
+    /// Caller holds batchLock. Remove the approval and all retained or pending aliases together.
+    private func expireBatch(_ originalID: String) {
+        pinSessions = pinSessions.filter { $0.value.approval.originalID != originalID }
     }
 
     /// Caller holds batchLock. Expire unused and uncollected credentials even if the page goes away.
     private func rememberBatch(_ session: String, _ entry: PinSession) {
         let deadline = entry.deadline
         guard batchNow() < deadline else { return }
-        pinSessions[session] = entry
+        pinSessions[session] = (entry, false)
+        guard session == entry.originalID else { return }
         // Capture only the deadline and identifier, never the PIN.
         Task { [weak self] in
             try? await Task.sleep(until: deadline, clock: .continuous)
             guard let self else { return }
-            self.batchLock.withLock { self.pinSessions[session] = nil }
+            self.batchLock.withLock { self.expireBatch(session) }
         }
     }
 
@@ -699,11 +761,12 @@ public final class MoldSignServer {
     private func remoteBatch(session: String, usePinSession: String?, origin: String?, remote: RemoteCard) throws -> String {
         batchLock.lock(); defer { batchLock.unlock() }
         guard retainBatch(for: remote.certificate.sha1Hex) else { throw Denied() }
-        guard let origin, !requiresFreshHostPIN else { return session }
-        if let usePinSession, claimBatch(usePinSession, origin: origin, remote: remote) != nil {
-            return usePinSession
+        guard let origin, !requiresFreshHostPIN, !policy.isLegacyOrigin(origin) else { return session }
+        if let usePinSession, let approval = retainedBatch(usePinSession, origin: origin, remote: remote) {
+            rememberBatch(session, approval)
+            return approval.originalID
         }
-        rememberBatch(session, PinSession(origin: origin, certificate: remote.certificate,
+        rememberBatch(session, PinSession(originalID: session, origin: origin, certificate: remote.certificate,
                                           deadline: batchNow() + .seconds(Self.pinSessionTTL),
                                           pin: nil, contactless: false))
         return session
@@ -768,7 +831,7 @@ public final class MoldSignServer {
         let certificateSHA1: String?
         var contactless: Bool = false
         var approvedDER: Data?
-        /// Only the host's original approval may create a reusable session.
+        /// Only a new host decision sets a deadline. Reused requests retain the original approval.
         var batchDeadline: ContinuousClock.Instant?
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
@@ -782,11 +845,15 @@ public final class MoldSignServer {
     /// Keep the approved card with this request through completion, even when the
     /// website omitted it or a later document reuses the same batch decision.
     private func authorization(for request: inout BridgeRequest, session: String?, requestPIN: String?) throws -> Authorization {
+        if let service = unattended {
+            guard request.operation == .signData, requestPIN == nil, request.origin == nil else { throw Denied() }
+            return try service.authorization()
+        }
         guard let authorize else { throw Denied() }
         let auth: Authorization
-        if !requiresFreshHostPIN, let origin = request.origin, let session,
-           let entry = batchLock.withLock({ claimBatch(session, origin: origin) }), let pin = entry.pin {
-            request.batchSession = session
+        if !requiresFreshHostPIN, !request.requiresManualPIN, let origin = request.origin, let session,
+           let entry = batchLock.withLock({ retainedBatch(session, origin: origin) }), let pin = entry.pin {
+            request.batchSession = entry.originalID
             auth = Authorization(pin: pin, certificateSHA1: entry.certificate.sha1Hex,
                                  contactless: entry.contactless, approvedDER: entry.certificate.der)
         } else {
@@ -805,13 +872,14 @@ public final class MoldSignServer {
             request.certificateSHA1 == nil || $0.sha1Hex == request.certificateSHA1?.lowercased()
         }
         var authorizationRequest = request
-        authorizationRequest.requiresNativePIN = requiresFreshHostPIN || request.origin == nil || selected != nil
+        authorizationRequest.requiresNativePIN = requiresFreshHostPIN || request.requiresManualPIN || request.origin == nil || selected != nil
         if let selected {
+            authorizationRequest.contactlessCard = true
             authorizationRequest.certificateSHA1 = selected.sha1Hex
             authorizationRequest.certificateHolder = selected.holder
         }
         guard case let .allow(hostPIN, hostCert) = authorize(authorizationRequest) else { throw Denied() }
-        let deadline = request.origin != nil && !requiresFreshHostPIN ? batchNow() + .seconds(Self.pinSessionTTL) : nil
+        let deadline = request.origin != nil && !requiresFreshHostPIN && !request.requiresManualPIN ? batchNow() + .seconds(Self.pinSessionTTL) : nil
         if let selected {
             guard let hostPIN, !hostPIN.isEmpty,
                   hostCert == nil || hostCert == selected.sha1Hex else { throw Denied() }
@@ -828,8 +896,12 @@ public final class MoldSignServer {
     private func startSignData(body: Data, accept: String, caller: String?, origin: String, host: String,
                                usePinSession: String? = nil) -> Data {
         let m = BridgeWireFormat.parseJSON(body)
+        let responseOrigin = unattended == nil ? origin : nil
+        if let service = unattended, !service.accepts(m) {
+            return BridgeWireFormat.respondJSON(403, #"{"error":"access denied"}"#, origin: nil)
+        }
         guard let dataB64 = m["data"] as? String, let raw = Data(base64Encoded: dataB64) else {
-            return BridgeWireFormat.respondJSON(400, #"{"error":"missing data"}"#, origin: origin)
+            return BridgeWireFormat.respondJSON(400, #"{"error":"missing data"}"#, origin: responseOrigin)
         }
         let contentType = (m["contentType"] as? String) ?? ""
         let requestedFormat = m["signFormat"] as? String
@@ -846,9 +918,11 @@ public final class MoldSignServer {
             guard let self = self else { return }
             var request = request
             request.contentSHA256 = raw.sha256().hexString
+            request.requiresManualPIN = caller.map(self.policy.isLegacyOrigin) ?? false
+            if request.requiresManualPIN { request.batchSession = nil }
             do {
-                let placement = contentType.lowercased() == "pdf" ? try self.stampPlacement(request, raw, batch: usePinSession ?? id) : nil
-                if let remote = try self.remoteTarget(request) {
+                let placement = contentType.lowercased() == "pdf" ? try self.stampPlacement(request, raw, batch: request.batchSession ?? id) : nil
+                if self.unattended == nil, let remote = try self.remoteTarget(request) {
                     request.remoteCard = true
                     // The card is on a paired phone: it approves, asks for the PIN and signs; nothing is asked here.
                     let batch = try self.remoteBatch(session: id, usePinSession: usePinSession, origin: caller, remote: remote)
@@ -894,7 +968,7 @@ public final class MoldSignServer {
                 self.onSignResult?(request, error)
             }
         }
-        return BridgeWireFormat.respondCreated(sessionId: sessionId, origin: origin,
+        return BridgeWireFormat.respondCreated(sessionId: sessionId, origin: responseOrigin,
                            location: "\(host)/sign/data/PKCS11/\(sessionId)/Any")
     }
 
@@ -1110,9 +1184,12 @@ public final class MoldSignServer {
         let id = certificate.sha1Hex
         let retained = batchLock.withLock {
             guard retainBatch(for: id) else { return false }
-            if let deadline = auth.batchDeadline, let origin = request.origin {
-                rememberBatch(session, PinSession(origin: origin, certificate: certificate, deadline: deadline,
-                                                  pin: auth.pin, contactless: auth.contactless))
+            if let originalID = request.batchSession, let approval = pinSessions[originalID]?.approval,
+               approval.origin == request.origin, approval.certificate.der == output.certificateDER {
+                rememberBatch(session, approval)
+            } else if let deadline = auth.batchDeadline, let origin = request.origin {
+                rememberBatch(session, PinSession(originalID: session, origin: origin, certificate: certificate,
+                                                  deadline: deadline, pin: auth.pin, contactless: auth.contactless))
             }
             return true
         }
@@ -1127,7 +1204,7 @@ public final class MoldSignServer {
         if let appearance, !StampPDF.canApply(appearance, to: pdf) { throw StampPDF.fail() }
         let expectedDER = try auth.expectedDER(requested: certJSON)
         let out = try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
-            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
+            let cardCert = try self.unattended?.prepare(card) ?? card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
                                                       expectedCertificateDER: expectedDER)
             let signed = try PAdESSigner().signPDF(pdf, certDER: cardCert, appearance: appearance) { di in
                 try self.bridgeSignature(card, digestInfo: di, contactless: reader?.hasPrefix("nfc:") == true)
@@ -1145,7 +1222,7 @@ public final class MoldSignServer {
                                reader: String?) throws -> SignedOutput {
         let expectedDER = try auth.expectedDER(requested: certJSON)
         return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
-            let cardCert = try card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
+            let cardCert = try self.unattended?.prepare(card) ?? card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
                                                       expectedCertificateDER: expectedDER)
             // the portal asks for signatureType "Embedded" (enveloping): a detached signature carries no content
             let xml = try XAdESSigner().sign(documents: documents, format: format, type: type,

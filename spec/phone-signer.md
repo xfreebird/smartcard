@@ -229,9 +229,9 @@ While the owner has chosen the phone, the computer's browser bridge (docs/04) si
 6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
    computer keeps it.
 
-Swift limits each retained portal batch to ten requests including the first, within five
-minutes of the initial approval. Reusing a request never extends either limit. Each new
-batch gets its own identifier and needs a new approval.
+Swift retains portal approval for up to five minutes from the initial decision, independent
+of document count. Explicitly retained follow-up IDs share the first ID and deadline on the
+phone. Each new batch gets its own identifier and needs a new approval.
 
 The optional Swift native desktop client sends paths instead of web content. For every such
 request the computer shows all inputs and the destination before opening files. Approval

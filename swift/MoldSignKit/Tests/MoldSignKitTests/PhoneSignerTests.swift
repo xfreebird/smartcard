@@ -365,8 +365,9 @@ final class PhoneSignerTests: XCTestCase {
             let xml = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"] as? String)))
             let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
             XCTAssertTrue(String(decoding: xml, as: UTF8.self).contains("xmldsig#rsa-sha1"))
-            XCTAssertFalse(report.signatureValid)
-            XCTAssertTrue(report.details.joined().contains("RSA-SHA256"))
+            XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+            XCTAssertTrue(report.usesLegacySHA1)
+            XCTAssertFalse(report.trustConfirmed)
         }
         // The phone heard the site, a name for the unnamed content, and one batch for both documents.
         XCTAssertEqual(seen.values.map(\.origin), ["https://msign.gov.md", "https://msign.gov.md"])

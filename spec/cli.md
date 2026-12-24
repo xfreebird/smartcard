@@ -32,6 +32,8 @@ esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--dige
                                                    relying party asks for it, like the portal's Xml/Text contents)
 esemnbun verify [--json] <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
 esemnbun server [<port> [<https_port>]]            Interactive browser bridge on macOS/Linux only (HTTP 18480, HTTPS 18443)
+esemnbun server --unattended [<port> [<https_port>]] [--silent]
+                                                   Linux only, local clients with systemd credentials
 esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
 esemnbun cms-for-hash <sha256_hex>                 Developer: detached CMS for an external content digest
 
@@ -69,6 +71,14 @@ The CLI exposes certificate listing and signing of document bytes through `/sign
 It disables native desktop access and all file-path routes. Use `esemnbun verify` for local
 verification. See the [Swift bridge protocol](../docs/04-server-replica.md#request-origin-and-cors)
 for the HTTPS origin and loopback `Host` requirements.
+
+### Unattended service on Linux
+
+Use [the Linux setup instructions](../linux/README.md#unattended-signing-for-local-clients) to
+configure a signing certificate, PIN and authorized client token hashes. This separate mode signs
+automatically for an authorized client with the configured card. Every operation, including a
+result poll, requires a client token. The service rejects browsers, file paths and PINs supplied
+by callers. After a failed card preparation or PIN check, investigate before restarting manually.
 
 ### Identity details
 
@@ -155,7 +165,7 @@ A successful verification execution emits one object:
 | Status | Meaning | Exit |
 | --- | --- | --- |
 | `valid` | Integrity, cryptographic signature and embedded chain checks pass | 0 |
-| `unconfirmed` | Integrity/signature pass but embedded trust is unconfirmed | 0 |
+| `unconfirmed` | Integrity and signature pass but trust is unconfirmed. Swift also uses this for legacy XAdES with `usesLegacySHA1: true` even if `chainTrusted` is true. | 0 |
 | `incomplete` | Original document references are unavailable, without another established signature failure | 2 |
 | `invalid` | Cryptographic signature fails or supplied content does not match | 2 |
 | `no_recognized_signature` | No supported signature was recognized; this does not distinguish every unsupported representation from unsigned input | 2 |

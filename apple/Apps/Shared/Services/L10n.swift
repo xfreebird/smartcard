@@ -3,6 +3,7 @@ import Foundation
 
 enum L10n {
     enum Key: String, CaseIterable {
+        case ui_trust_this_site_for_10_minutes
         case bridge_output_path
         case ui_choose_files
         case ui_other_files
@@ -426,6 +427,7 @@ enum L10n {
         case verify_choose_originals
         case document_preview
         case verify_no_recognized_signature
+        case verify_legacy_sha1
         case verify_trust_unconfirmed
         case cert_label_subject
         case cert_label_issuer

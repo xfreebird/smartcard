@@ -46,9 +46,11 @@ revision it covers while later changes remain outside that signer's approval.
 
 ## XAdES with `Validator.validateXAdES`
 
-Swift accepts the detached and enveloping MoldSign profiles. **Verification requires RSA-SHA256
-and SHA-256 digests.** It refuses RSA-SHA1 and SHA-1 references. Legacy signing for a portal that
-requests SHA-1 remains available.
+Swift accepts detached and enveloping MoldSign signatures. The default profile uses RSA-SHA256
+and SHA-256 digests. Some providers still request RSA-SHA1 with SHA-1 digests. Swift signs and
+verifies that legacy profile for compatibility. **A matching SHA-1 signature still has unconfirmed
+trust**, even when its certificate chain verifies. The verifier checks the declared profile once.
+It rejects unknown or mixed algorithms and never retries a failed SHA-256 check with SHA-1.
 
 1. `XAdESDocument.swift` parses UTF-8 XML with one root `ds:Signature`, fixed `ds` and `xades`
    namespace bindings and unique, nonempty `Id` values. Nested signatures, DTDs, entity declarations,
@@ -56,9 +58,10 @@ requests SHA-1 remains available.
 2. `XMLSignatureValidator.swift` requires a single `SignedInfo`, `SignatureValue` and embedded signing
    certificate. It accepts inclusive C14N or its `#WithComments` identifier. Canonicalization preserves
    text, includes inherited namespaces, sorts attributes and expands empty elements. Each reference
-   has a unique URI, an explicit SHA-256 digest method and a 32-byte digest. Additional transforms
-   are unsupported. Exactly one reference must have the ETSI SignedProperties type and a
-   `#SignedProperties-…` URI. There must also be 1–1,024 document references.
+   has a unique URI and an explicit digest method matching the signature profile. SHA-256 digests
+   must contain 32 bytes and SHA-1 digests must contain 20. Additional transforms are unsupported.
+   Exactly one reference must have the ETSI SignedProperties type and a `#SignedProperties-…` URI.
+   There must also be 1–1,024 document references.
 3. Verify the RSA signature over canonical `SignedInfo`. The `QualifyingProperties` target must point to
    this signature. The referenced `SignedProperties` ID and canonical digest must match, and the signed
    `SigningCertificate` digest must match the embedded certificate. Only then does the report expose
@@ -78,6 +81,8 @@ requests SHA-1 remains available.
 | `coversPriorRevision` | The PDF signature covers an earlier revision. Interpret the other results for that revision only. |
 | `signatureValid` | RSA verified over the signed attributes or `SignedInfo`. Check content separately, including XML properties and document digests. |
 | `chainTrusted` | Issuer names match the embedded MDQSign and mdtrustca subjects as raw DER, and each issuer verifies the child certificate's signature. |
+| `usesLegacySHA1` | The RSA signature verified under the legacy SHA-1 profile. Document integrity still requires checking every reference. |
+| `trustConfirmed` | The content, RSA signature and offline chain all passed, and the signature uses a supported modern algorithm. |
 | `signingTime` | The signer's claimed time from CMS signed attributes or verified XML signed properties, when available. |
 | `hasUnverifiedTimestamp` | The validator detected an unsigned timestamp attribute or XML `SignatureTimeStamp`. |
 
@@ -89,16 +94,18 @@ It withholds `timestampTime`, reports
 Unsigned timestamp and certificate references cannot raise the reported level. Signing can still
 embed timestamp tokens.
 
-- The Swift CLI prints `VALID` or `PRIOR REVISION` when integrity and RSA pass, and reports chain
-  trust separately. A failure prints `INVALID`. Missing detached originals give `INCOMPLETE`.
+- The Swift CLI prints `VALID` or `PRIOR REVISION` when integrity and RSA pass for the modern profile.
+  An intact legacy signature prints `UNCONFIRMED` with a SHA-1 warning. The certificate chain result
+  appears separately. A failure prints `INVALID`. Missing detached originals give `INCOMPLETE` for either profile.
   The CLI exits 2 for failed or incomplete verification or no recognized signatures. An untrusted
   chain alone does not cause a nonzero exit. The Swift bridge's verification result also checks
   integrity and RSA independently of chain trust.
-- Swift `verify --json` includes the boolean `coversPriorRevision` on every entry.
+- Swift `verify --json` includes the boolean `coversPriorRevision` on every entry and reports
+  `usesLegacySHA1` only when true.
   [MCP `verify_pdf`](../spec/mcp.md#verify_pdf) includes `covers_prior_revision` only when true.
   Both consider all reports for the overall status and return `unconfirmed` when the signatures and
-  content pass but at least one chain is untrusted. A valid overall result can include signatures
-  limited to earlier revisions.
+  content pass but at least one chain is untrusted. Swift `verify --json` also returns `unconfirmed`
+  for an intact legacy SHA-1 signature. A valid overall result can include signatures limited to earlier revisions.
 
 ## Differences between platforms
 
@@ -109,7 +116,7 @@ embed timestamp tokens.
 | Required end of coverage | Furthest range, exactly at file end | Furthest range, exactly at file end | Last signature object, trailing whitespace allowed |
 | Earlier signatures | Reopens the signed revision and sets `coversPriorRevision` | Checks the earlier byte range without a dedicated scope flag | Checks the earlier byte range without a dedicated scope flag |
 | PDF timestamp | Withholds token time and keeps the baseline level | Can report time and B-T after an imprint match | Can report time and B-T. An imprint mismatch fails the verdict. |
-| XAdES SHA-1 verification | Refused | Supported | Supported |
+| XAdES SHA-1 verification | Supported with unconfirmed trust | Supported | Supported |
 
 None of these offline checks authenticates the timestamp authority or determines what a PDF viewer
 renders. A lack of recognized signatures cannot establish that a document was never signed.

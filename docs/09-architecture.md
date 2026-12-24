@@ -450,9 +450,11 @@ ports should remain independently replaceable and testable.
 
 Consent is a request with an owner and an end, not a mutable global continuation. Apple's
 `DecisionChannel` installs the continuation before presenting; `CancellableRequestScope` owns bridge
-requests across listener shutdown. Apple and Linux require explicit approval before retrieving a PIN.
-Only the Swift server may reuse a retained web batch for the same origin and card, for at most five
-minutes and ten requests including the original. Android brokers reject overlapping prompts and clear only their own pending state.
+requests across listener shutdown. Apple and Linux require explicit approval before retrieving a saved PIN.
+Opt-in ten-minute site trust skips the consent sheet only for the same HTTPS origin and certificate
+with fresh PIN entry. A retained portal batch can reuse approval for the same origin and card for
+five minutes from the original decision. The [unattended Linux service](../linux/README.md#unattended-signing-for-local-clients)
+uses separate client credentials and a configured card. Android brokers reject overlapping prompts and clear only their own pending state.
 Windows `ConsentDispatch` releases the worker even when the dispatcher has stopped processing messages.
 Cancellation must also invalidate delayed credential reads and prevent old results from authorizing work.
 

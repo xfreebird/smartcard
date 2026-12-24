@@ -21,6 +21,11 @@ public enum Validator {
         public var coversPriorRevision = false
         public var signatureValid: Bool      // RSA signature over attrs/SignedInfo valid
         public var chainTrusted: Bool        // chain builds to embedded mdtrustca root
+        /// The provider's legacy XAdES profile can verify, but cannot establish a trusted verdict.
+        public var usesLegacySHA1 = false
+        public var trustConfirmed: Bool {
+            contentIntact && signatureValid && chainTrusted && !usesLegacySHA1
+        }
         public var signingTime: String
         public var timestampTime: String?    // CMS only exposes a verified RFC 3161 time
         public var hasUnverifiedTimestamp = false
@@ -38,7 +43,7 @@ public enum Validator {
         public var summary: String {
             let ok = contentIntact && signatureValid
             let complete = missingDetachedReferences.isEmpty
-            let scope = coversPriorRevision ? "PRIOR REVISION" : "VALID"
+            let scope = usesLegacySHA1 ? "UNCONFIRMED" : (coversPriorRevision ? "PRIOR REVISION" : "VALID")
             let status: String = complete ? (ok ? scope : "INVALID") : "INCOMPLETE"
             var text: String = "\(name): \(status) — \(signer), \(level)"
             text += ", signed \(signingTime)"
