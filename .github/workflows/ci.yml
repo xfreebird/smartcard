@@ -15,6 +15,8 @@ concurrency:
 
 env:
   BUILD_NUMBER: ${{ github.run_number }}
+  # Opt in on a same-repository PR. The PR body is only compared here, never run in a shell.
+  DESKTOP_PREVIEW: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- desktop-preview -->') }}
 
 jobs:
   changes:
@@ -107,6 +109,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash apple/scripts/require-siri-sdk.sh
+      - name: Package universal macOS app and CLI for testers
+        if: env.DESKTOP_PREVIEW == 'true'
+        run: bash scripts/package-macos-preview.sh
+      - name: Upload macOS preview
+        if: env.DESKTOP_PREVIEW == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esemnbun-macos-universal
+          retention-days: 7
+          path: |
+            dist/macos-preview/eSemnBun-macOS.zip
+            dist/macos-preview/esemnbun-cli-macOS.tar.gz
+          if-no-files-found: error
       - name: Build mock-capable macOS app
         run: xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS -configuration Debug -derivedDataPath "$RUNNER_TEMP/macos-build" CODE_SIGNING_ALLOWED=NO build
       - name: Application integration tests
@@ -255,7 +270,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: esemnbun-linux-${{ github.sha }}
-          retention-days: 1
+          retention-days: ${{ env.DESKTOP_PREVIEW == 'true' && 7 || 1 }}
           path: dist/linux/
           if-no-files-found: error
 
@@ -463,9 +478,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: esemnbun-windows-x64
-          retention-days: 1
+          retention-days: ${{ env.DESKTOP_PREVIEW == 'true' && 7 || 1 }}
           path: |
             dist/windows/*.msi
+            dist/windows/esemnbun-cli-*-windows-x64.zip
             dist/windows/*.msix
             dist/windows/SHA256SUMS.txt
             dist/windows/winget/

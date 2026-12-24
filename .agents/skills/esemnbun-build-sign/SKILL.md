@@ -24,6 +24,8 @@ Use `fastlane/Fastfile`, `fastlane/SIGNING.md`, `fastlane/Matchfile` and `apple/
 
 A runnable macOS build must retain the correct smart-card entitlement; merely compiling or ad-hoc signing without entitlements is insufficient. Inspect `codesign -d --entitlements :- APP` and run `apple/scripts/verify-macos-distribution.sh` with the distribution mode its usage requires. Verify the nested reader helper too. Preserve hardened runtime and notarize/staple Developer ID releases; do not apply Developer ID packaging rules to the sandboxed Store build.
 
+For a secret-free desktop PR preview use `scripts/package-macos-preview.sh`. It keeps the smart-card entitlements and omits the iCloud entitlement. The universal app and CLI are ad hoc signed and unnotarized. See [the preview instructions](../../../docs/14-github-actions.md) for GitHub downloads.
+
 The localhost PKCS#12 import must stay in memory: persisting it in the login keychain can cause hidden prompts and block bridge handshakes after rebuilding. PKI HTTP requests deliberately bypass URLSession HSTS/proxy behavior; retain that path.
 
 ## Android

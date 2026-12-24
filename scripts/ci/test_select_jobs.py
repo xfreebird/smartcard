@@ -59,6 +59,7 @@ class SelectionTests(unittest.TestCase):
                      '.github/dependabot.yml'):
             self.assertEqual(chosen(path), set(), path)
         self.assertEqual(chosen('scripts/ci/robolectric-cache.sh'), {'android'})
+        self.assertEqual(chosen('scripts/package-macos-preview.sh'), {'macos'})
         self.assertEqual(chosen('scripts/ci/apt-install.sh'), {'linux'})
         for path in ('scripts/ci/test-apple-ui.sh', 'scripts/ci/check-xctest-result.py'):
             self.assertEqual(chosen(path), {'macos', 'ios'}, path)
@@ -66,6 +67,13 @@ class SelectionTests(unittest.TestCase):
     def test_unknown_and_ci_changes_fail_open(self):
         for path in ['new-build-system.toml', 'scripts/ci/new-tool.py', '.github/workflows/ci.yml']:
             self.assertTrue(all(select([path]).values()), path)
+
+    def test_preview_rebuilds_all_desktops_and_preserves_other_jobs(self):
+        change = changed_paths({'before': 'old', 'after': 'new'}, lambda *a, **k: b'android/app/build.gradle\0')
+        def enabled(preview):
+            return {k for k, v in selection(change, desktop_preview=preview).items() if v}
+        self.assertEqual(enabled(False), {'android', 'localization'})
+        self.assertEqual(enabled(True), {'android', 'localization', 'macos', 'linux', 'windows'})
 
     def test_union(self):
         self.assertEqual(chosen('linux/a.swift', 'windows/b.cs'), {'linux', 'windows', 'localization'})
