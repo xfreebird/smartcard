@@ -110,7 +110,7 @@ final class AppController {
     /// One editor, one consent. A nil answer cancels, a nil element signs that PDF without a stamp.
     var askAgentBatch: (([SignItem], String, String, [String], @escaping ([PDFStampPlacement?]?) -> Void) -> (() -> Void))?
     private var cancelStamp: (() -> Void)?
-    var askConsent: ((ConsentRequest, @escaping (_ approved: Bool, _ trust: Bool) -> Void) -> Void)?
+    var askConsent: ((ConsentRequest, @escaping (_ approved: Bool) -> Void) -> Void)?
     var askAgentApproval: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var askConfirm: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var toast: ((String) -> Void)?
@@ -1551,7 +1551,7 @@ final class AppController {
 
     /// The phone's card for web pages while "Phone" is chosen (PS-08, spec/phone-signer.md §5). Nil: the
     /// readers sign. Throws while the phone is chosen but not connected, so a page hears why and no reader's
-    /// card stands in. The phone approves (it is told the site), asks for the PIN and signs: nothing is asked here.
+    /// card stands in. The phone approves, asks for the PIN and signs. Native file paths also need host consent.
     private func bridgePhoneCard() throws -> MoldSignServer.RemoteCard? {
         guard usesPhone, !isDemo else { return nil }
         guard let session = phone.liveSession, let certificate = phone.certificate else {
@@ -1580,17 +1580,29 @@ final class AppController {
         changed()
     }
 
-    /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
+    /// The user approves this request before any PIN is used, including a saved PIN.
     private func authorize(_ request: BridgeRequest, completion: @escaping (BridgeDecision) -> Void) {
-        guard !isSigning, !identityCards.busy else { completion(.deny); return }
-        let target: CardSlot? = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
-            ?? selectedCard
-        let certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex
-        let holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
-        authorization.authorize(request, certID: certID, holder: holder,
-            hasStoredPIN: target?.hasStoredPIN ?? false,
+        guard !isSigning, !identityCards.busy, usesPhone == request.remoteCard else { completion(.deny); return }
+        let session = request.remoteCard ? identitySession : nil
+        let phoneCertificate = request.remoteCard ? phone.certificate : nil
+        let certID: String?, holder: String, hasStoredPIN: Bool
+        if request.remoteCard {
+            guard session != nil, let cert = phoneCertificate, request.certificateSHA1 == cert.sha1Hex else {
+                return completion(.deny)
+            }
+            certID = cert.sha1Hex
+            holder = cert.holder
+            hasStoredPIN = false
+        } else {
+            let target: CardSlot? = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
+                ?? selectedCard
+            certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex
+            holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
+            hasStoredPIN = target?.hasStoredPIN ?? false
+        }
+        authorization.authorize(request, certID: certID, holder: holder, hasStoredPIN: hasStoredPIN,
             ask: { [weak self] consent, answer in
-                guard let self, let ask = self.askConsent else { answer(false, false); return }
+                guard let self, let ask = self.askConsent else { answer(false); return }
                 self.presentWindow?()
                 ask(consent, answer)
             }, obtainPIN: { [weak self] certID, holder, isCurrent, answer in
@@ -1601,7 +1613,12 @@ final class AppController {
                                confirmStored: nil, allowRemember: false, fromBrowser: true,
                                isCurrent: isCurrent) { answer($0?.pin) }
             }, completion: { [weak self] decision in
-                if case .allow = decision { self?.markBridgeSigning() }
+                if case .allow = decision {
+                    guard let self, !self.isSigning, !self.identityCards.busy, self.usesPhone == request.remoteCard,
+                          !request.remoteCard || (self.identitySession === session && session?.certificate == phoneCertificate?.der)
+                    else { return completion(.deny) }
+                    self.markBridgeSigning()
+                }
                 completion(decision)
             })
     }

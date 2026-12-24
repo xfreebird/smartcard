@@ -305,7 +305,7 @@ final class ControllerHarness {
     var actionToasts: [(text: String, button: String, action: () -> Void)] = []
     var pinRequests: [(request: PinRequest, answer: (PinEntry?) -> Void)] = []
     var confirmations: [(heading: String, body: String, answer: (Bool) -> Void)] = []
-    var consents: [(request: ConsentRequest, answer: (Bool, Bool) -> Void)] = []
+    var consents: [(request: ConsentRequest, answer: (Bool) -> Void)] = []
     var stamps: [(item: SignItem, holder: String, origin: String?, answer: (PDFStampDecision) -> Void)] = []
     var approvals: [(heading: String, body: String, answer: (Bool) -> Void)] = []
     var presented = 0

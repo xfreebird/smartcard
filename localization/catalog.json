@@ -3635,11 +3635,11 @@
     },
     {
       "platform": "apple",
-      "key": "ui_trust_this_site_for_10_minutes",
+      "key": "bridge_output_path",
       "translations": {
-        "ro": "Ai încredere în site 10 minute",
-        "en": "Trust this site for 10 minutes",
-        "ru": "Доверять сайту 10 минут"
+        "ro": "Fișier de ieșire",
+        "en": "Output file",
+        "ru": "Выходной файл"
       }
     },
     {
@@ -5372,11 +5372,11 @@
     },
     {
       "platform": "linux",
-      "key": "ui_trust_this_site_for_10_minutes",
+      "key": "bridge_output_path",
       "translations": {
-        "ro": "Ai încredere în site 10 minute",
-        "en": "Trust this site for 10 minutes",
-        "ru": "Доверять сайту 10 минут"
+        "ro": "Fișier de ieșire",
+        "en": "Output file",
+        "ru": "Выходной файл"
       }
     },
     {

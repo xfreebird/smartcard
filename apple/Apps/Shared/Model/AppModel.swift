@@ -1522,7 +1522,6 @@ final class AppModel {
         monitor.stop()
         monitor.onChange = nil
         stopBridge()
-        authorization.resetTrust()
         #if os(macOS)
         lockIdentityDetails()
         demoIdentity = MacDemoIdentity()
@@ -2469,8 +2468,7 @@ final class AppModel {
         }
         #endif
         #if os(macOS)
-        // The card at a paired phone (PS-08). While "Phone" is chosen it is the only card a page sees: the
-        // phone approves (it is told the site), asks for the PIN and signs. Nothing is asked on this Mac.
+        // The phone handles its PIN and signature. The Mac also confirms local file paths for desktop callers.
         server.remoteCard = { [weak self] in
             try Self.onMain { try self?.bridgePhoneCard() } ?? nil
         }
@@ -2600,7 +2598,6 @@ final class AppModel {
         #endif
     }
 
-    /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
     private func previewBridgePDF(_ request: BridgeRequest, data: Data) async -> PDFStampDecision {
         #if os(macOS)
         guard !readingIdentityDocument else { return .cancel }
@@ -2648,7 +2645,7 @@ final class AppModel {
         #else
         guard canChangeSigningMethod else { return .deny }
         #endif
-        guard !demoMode, !signing, !obtainingPIN, consentRequest == nil else { return .deny }
+        guard !demoMode, !signing, !obtainingPIN, consentRequest == nil, request.remoteCard == usesPhone else { return .deny }
         #if os(iOS)
         // The bridge freezes the transport before approval. A stale page must
         // never borrow a PIN for another card or silently fall back to USB.
@@ -2667,10 +2664,20 @@ final class AppModel {
             target = selected
         }
         #else
-        let target = request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
+        let target: SigningService.CertificateSummary?
+        if request.remoteCard {
+            guard let session = phoneSigner.liveSession, session.isOpen, let selected = phoneSigner.certificate,
+                  selected.sha1Hex == request.certificateSHA1, session.certificate == selected.der else { return .deny }
+            let result = await authorization.authorize(request, target: selected,
+                present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _ in nil })
+            guard usesPhone, phoneSigner.liveSession === session, session.isOpen,
+                  session.certificate == selected.der else { return .deny }
+            return result
+        }
+        target = request.certificateSHA1.flatMap { sha in cards.first { $0.certificate?.sha1Hex == sha }?.certificate }
             ?? (request.certificateSHA1 == nil ? certificate : nil)
         #endif
-        return await authorization.authorize(request, target: target, vault: vault,
+        return await authorization.authorize(request, target: target,
             present: { [weak self] in self?.presentAuthUI?() },
             obtainPIN: { [weak self] certID, holder in
                 await self?.obtainPIN(certID: certID, holder: holder, allowRemember: false)?.pin
@@ -2695,8 +2702,8 @@ final class AppModel {
         return ActivityItem(title: host, subtitle: L10n.text(.ui_failed_value_value, what, describe(error).message), ok: false)
     }
 
-    func answerConsent(approved: Bool, trust: Bool) {
-        authorization.answer(approved: approved, trust: trust)
+    func answerConsent(_ consent: ConsentRequest, approved: Bool) {
+        authorization.answer(consent, approved: approved)
     }
 
     // MARK: - Activity

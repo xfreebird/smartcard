@@ -34,7 +34,32 @@ final class OfflinePAdESTests: XCTestCase {
         XCTAssertEqual(reports.first?.contentIntact, true, file: file, line: line)
         XCTAssertEqual(reports.first?.signatureValid, true, reports.first?.summary ?? "", file: file, line: line)
         XCTAssertEqual(reports.first?.signer, "TEST SEMNATAR", file: file, line: line)
-        XCTAssertEqual(reports.first?.level, "PAdES-B-T", "the RFC 3161 token is embedded", file: file, line: line)
+        XCTAssertEqual(reports.first?.hasUnverifiedTimestamp, true, "the RFC 3161 token is embedded", file: file, line: line)
+        XCTAssertEqual(reports.first?.level, "PAdES-B-B", file: file, line: line)
+    }
+
+    func testUnsignedTimestampCannotEstablishTheSignatureLevelOrTime() throws {
+        let original = try Fixtures.data("unsigned.pdf")
+        let signer = TestIdentity.shared
+        let oid = DER.tlv(0x06, PAdESSigner.oidTimeStampToken)
+        // The fixture is a real token for another signature. Neither it nor a malformed
+        // token should affect the document signature or supply an authenticated time.
+        let token = try Fixtures.data("tstoken.der")
+        let unrelated = DER.seq(oid + DER.tlv(0x31, token))
+        let malformed = DER.seq(oid + DER.tlv(0x31, Data()))
+        for attributes in [Data(), unrelated, malformed] {
+            let signed = try PAdESSigner().signPDF(original, certDER: signer.certDER, tsaUnsignedAttr: attributes) {
+                signer.sign(digestInfo: $0)
+            }
+            let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+            XCTAssertTrue(report.contentIntact && report.signatureValid, report.summary)
+            XCTAssertEqual(report.level, "PAdES-B-B")
+            XCTAssertNil(report.timestampTime)
+            XCTAssertNil(report.cmsTimestampTime)
+            XCTAssertEqual(report.hasUnverifiedTimestamp, !attributes.isEmpty)
+            XCTAssertEqual(report.summary.contains("timestamp unverified"), !attributes.isEmpty)
+            XCTAssertFalse(report.summary.contains(", tst "))
+        }
     }
 
     // MARK: - Timestamp client
@@ -460,7 +485,7 @@ final class OfflinePAdESTests: XCTestCase {
     }
 
     func testDesktopPDFPathSigningWritesTheRequestedFile() throws {
-        let server = try makeServer()
+        let server = try makeServer(legacy: true)
         var signedCertificates: [Data] = []
         server.onLocalCardSigned = { signedCertificates.append($0) }
         server.authorize = { _ in .allow(pin: "1234") }
@@ -474,54 +499,91 @@ final class OfflinePAdESTests: XCTestCase {
         try original.write(to: input)
         let body = Data("<signPdfModel><originalFile>\(input.path)</originalFile><signedFile>\(output.path)</signedFile></signPdfModel>".utf8)
         let created = try bridge(server, "POST", "/sign/pdf", body: body, contentType: "application/xml",
-                                 headers: ["moldSign: DesktopSuiteClient"])
-        let result = try bridge(server, "GET", try path(ofLocation: created), headers: ["moldSign: DesktopSuiteClient"])
+                                 headers: [])
+        let result = try bridge(server, "GET", try path(ofLocation: created), headers: [])
         XCTAssertTrue(result.hasPrefix("HTTP/1.1 200"), result)
         XCTAssertTrue(result.hasSuffix(#"{"path":"\#(BridgeWireFormat.jsonEsc(output.path))"}"#), String(result.suffix(300)))
         let signed = try Data(contentsOf: output)
         assertValidSignedPDF(signed, original: original)
         XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
 
-        // The bridge's own verification routes agree, and reject the unsigned original.
-        for (file, expected) in [(output, true), (input, false)] {
-            let verify = Data("<verifyPdfModel><signedFile>\(file.path)</signedFile></verifyPdfModel>".utf8)
-            let started = try bridge(server, "POST", "/sign/pdf/verify", body: verify, contentType: "application/xml",
-                                     headers: ["moldSign: DesktopSuiteClient"])
-            let answer = try bridge(server, "GET", try path(ofLocation: started), headers: ["moldSign: DesktopSuiteClient"])
-            XCTAssertTrue(answer.hasSuffix("<verifyPdfResponseModel><valid>\(expected)</valid></verifyPdfResponseModel>"), String(answer.suffix(300)))
+        // Native verification is not in the legacy client's opt-in scope.
+        for route in ["/verify/pdf", "/sign/pdf/verify", "/sign/file/verify"] {
+            let denied = try bridge(server, "POST", route, body: body, contentType: "application/xml",
+                                    headers: ["moldSign: DesktopSuiteClient"])
+            XCTAssertTrue(denied.hasPrefix("HTTP/1.1 403"), denied)
         }
-        // Signing can succeed on the card and still fail to deliver the file.
-        let missing = directory.appendingPathComponent("missing/signed.pdf")
-        let badPath = try JSONSerialization.data(withJSONObject: ["originalFile": input.path, "signedFile": missing.path])
-        let failed = try bridge(server, "POST", "/sign/pdf", body: badPath, headers: ["moldSign: DesktopSuiteClient"])
-        let answer = try bridge(server, "GET", try path(ofLocation: failed), headers: ["moldSign: DesktopSuiteClient"])
-        XCTAssertTrue(answer.hasPrefix("HTTP/1.1 400"), answer)
-        XCTAssertEqual(card.signedDigestInfos.count, 2)
-        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER], "no registration for a failed output write")
+        // Even after approval, check the destination before spending a card operation.
+        for target in [output.path, directory.appendingPathComponent("missing/signed.pdf").path] {
+            let badPath = try JSONSerialization.data(withJSONObject: ["originalFile": input.path, "signedFile": target])
+            let failed = try bridge(server, "POST", "/sign/pdf", body: badPath, headers: [])
+            let answer = try bridge(server, "GET", try path(ofLocation: failed), headers: [])
+            XCTAssertTrue(answer.hasPrefix("HTTP/1.1 400"), answer)
+        }
+        XCTAssertEqual(try Data(contentsOf: output), signed)
+        XCTAssertEqual(card.signedDigestInfos.count, 1)
+        XCTAssertEqual(signedCertificates, [TestIdentity.shared.certDER])
     }
 
-    func testDetachedXAdESVerificationRouteChecksTheReferencedFile() throws {
-        let server = try makeServer()
-        try startBridge(server)
+    func testNativePhoneApprovalPrecedesFileAccessAndShowsEveryDocument() throws {
+        let server = try makeServer(legacy: true)
+        let identity = TestIdentity.shared
+        let cert = SigningService.CertificateSummary(der: identity.certDER)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let document = directory.appendingPathComponent("request.txt")
-        try Data("Cerere semnata".utf8).write(to: document)
-        let signature = directory.appendingPathComponent("request.xml")
-        try SigningService.shared.signXAdES(files: [document], format: .bes, type: .detached, pin: "1234").write(to: signature)
-
-        func verify() throws -> String {
-            let body = Data("<verifySignedFileModel><signedFiles>\(document.path)</signedFiles><signature>\(signature.path)</signature></verifySignedFileModel>".utf8)
-            let started = try bridge(server, "POST", "/sign/file/verify", body: body, contentType: "application/xml",
-                                     headers: ["moldSign: DesktopSuiteClient"])
-            return try bridge(server, "GET", try path(ofLocation: started), headers: ["moldSign: DesktopSuiteClient"])
+        let pdf = directory.appendingPathComponent("contract.pdf")
+        let second = directory.appendingPathComponent("other.txt")
+        let xml = directory.appendingPathComponent("result.xml")
+        let outPDF = directory.appendingPathComponent("signed.pdf")
+        var approved = false
+        var decisions = 0
+        var phone: [PhoneSignerSignRequest] = []
+        server.remoteCard = {
+            MoldSignServer.RemoteCard(certificate: cert) { digestInfo, request, batch in
+                XCTAssertTrue(approved)
+                phone.append(MoldSignServer.RemoteCard.approval(for: request, batch: batch, certificate: cert.der, digestInfo: digestInfo))
+                return identity.sign(digestInfo: digestInfo)
+            }
         }
-        XCTAssertTrue(try verify().hasSuffix("<verifySignedFileResponseModel><valid>true</valid></verifySignedFileResponseModel>"))
-        try Data("Cerere modificata".utf8).write(to: document)
-        XCTAssertTrue(try verify().hasSuffix("<valid>false</valid></verifySignedFileResponseModel>"))
-        try FileManager.default.removeItem(at: signature)
-        XCTAssertTrue(try verify().hasSuffix("<valid>false</valid></verifySignedFileResponseModel>"))
+        server.authorize = { request in
+            decisions += 1
+            XCTAssertTrue(request.remoteCard)
+            XCTAssertFalse(request.pinIncluded)
+            XCTAssertNil(request.contentBytes)
+            XCTAssertEqual(request.certificateSHA1, cert.sha1Hex)
+            XCTAssertEqual(request.inputPaths, request.operation == .signPDF ? [pdf.path] : [pdf.path, second.path])
+            XCTAssertEqual(request.outputPath, request.operation == .signPDF ? outPDF.path : xml.path)
+            return approved ? .allow(pin: nil, certificateSHA1: cert.sha1Hex) : .deny
+        }
+        try startBridge(server)
+        func submit(_ isPDF: Bool) throws -> String {
+            let model: [String: Any] = isPDF
+                ? ["originalFile": pdf.path, "signedFile": outPDF.path, "pin": "ignored"]
+                : ["filesToSign": [pdf.path, second.path], "destinationFile": xml.path, "signFormat": "XAdES-BES"]
+            let created = try bridge(server, "POST", isPDF ? "/sign/pdf" : "/sign/file",
+                                     body: JSONSerialization.data(withJSONObject: model), headers: [])
+            return try bridge(server, "GET", try path(ofLocation: created), headers: [])
+        }
+        // Files do not exist. The denial is identical for both routes and never consults the phone.
+        for isPDF in [true, false] {
+            let answer = try submit(isPDF)
+            XCTAssertTrue(answer.hasPrefix("HTTP/1.1 400") && answer.contains("user denied"), answer)
+        }
+        XCTAssertEqual(decisions, 2)
+        XCTAssertTrue(phone.isEmpty)
+        let original = try Fixtures.data("unsigned.pdf")
+        try original.write(to: pdf)
+        try Data("Other document".utf8).write(to: second)
+        approved = true
+        for isPDF in [true, false] { XCTAssertTrue(try submit(isPDF).hasPrefix("HTTP/1.1 200")) }
+        XCTAssertEqual(decisions, 4)
+        XCTAssertEqual(phone.map(\.documents), [["contract.pdf"], ["contract.pdf", "other.txt"]])
+        XCTAssertEqual(phone.map(\.origin), ["Local app → " + outPDF.path, "Local app → " + xml.path])
+        XCTAssertNotEqual(phone.first?.batch, phone.last?.batch)
+        assertValidSignedPDF(try Data(contentsOf: outPDF), original: original)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: xml.path))
+        XCTAssertEqual(card.verifyAttempts, 0)
     }
 
     func testPreflightUnknownRoutesAndMalformedRequestLines() throws {
@@ -538,16 +600,16 @@ final class OfflinePAdESTests: XCTestCase {
         let malformed = try bridge(server, "GET x", "/hello", headers: ["Origin: https://msign.gov.md"])
         XCTAssertTrue(malformed.hasPrefix("HTTP/1.1 400"), malformed)
         let missing = try bridge(server, "POST", "/sign/pdf", body: Data("{}".utf8), headers: ["moldSign: DesktopSuiteClient"])
-        XCTAssertTrue(missing.hasPrefix("HTTP/1.1 400") && missing.contains("missing originalFile"), missing)
+        XCTAssertTrue(missing.hasPrefix("HTTP/1.1 403"), missing)
     }
 
     // MARK: - Helpers
 
     private var bridgePort: UInt16 = 0
 
-    private func makeServer() throws -> MoldSignServer {
+    private func makeServer(legacy: Bool = false) throws -> MoldSignServer {
         bridgePort = try LoopbackHTTPServer.freePort()
-        return MoldSignServer(tlsP12: nil, httpPort: bridgePort, httpsPort: try LoopbackHTTPServer.freePort())
+        return MoldSignServer(tlsP12: nil, httpPort: bridgePort, httpsPort: try LoopbackHTTPServer.freePort(), allowsLegacyDesktopClient: legacy)
     }
 
     // NWListener.start queues the bind. A signing POST must never be the readiness probe or be retried.

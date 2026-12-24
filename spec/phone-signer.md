@@ -229,6 +229,18 @@ While the owner has chosen the phone, the computer's browser bridge (docs/04) si
 6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
    computer keeps it.
 
+Swift limits each retained portal batch to ten requests including the first, within five
+minutes of the initial approval. Reusing a request never extends either limit. Each new
+batch gets its own identifier and needs a new approval.
+
+The optional Swift native desktop client sends paths instead of web content. For every such
+request the computer shows all inputs and the destination before opening files. Approval
+is bound to the selected connected phone. The phone receives every document name and a
+`Local app → <output path>` label in the origin field. The computer refuses a destination
+that would truncate that label. A single XML signature can cover several inputs, listed
+together for this decision. Native requests never reuse a batch or ask for a PIN on the host
+when the phone signs.
+
 ### Local agents
 
 While the owner has chosen the phone, a local agent's request to the approval broker (`prepare_signing`,

@@ -129,7 +129,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
 
 // MARK: - Consent (ConsentSheet, SEC-02)
 
-func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @escaping (_ approved: Bool, _ trust: Bool) -> Void) {
+func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @escaping (_ approved: Bool) -> Void) {
     let request = consent.request
     let operation: String
     switch request.operation {
@@ -140,25 +140,34 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     let dialog = alert(heading: localized(.linux_consent_heading, consent.originHost), body: operation)
     addResponse(dialog, "deny", L10n.text(.ui_refuse))
     addResponse(dialog, "sign", L10n.text(.ui_sign), ADW_RESPONSE_SUGGESTED)
-    adw_alert_dialog_set_default_response(dialog.cast(), "sign")
+    adw_alert_dialog_set_default_response(dialog.cast(), "deny")
     adw_alert_dialog_set_close_response(dialog.cast(), "deny")
 
     let list = boxedList()
-    gtk_list_box_append(list.opaque, actionRow(title: request.documentName ?? L10n.text(.linux_data_to_sign),
-                                               subtitle: signatureLabels(request.format ?? L10n.text(.ui_qualified_electronic_signature)),
-                                               icon: "x-office-document-symbolic"))
-    gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: L10n.text(.ui_mdqsign_certificate),
-                                               icon: "auth-smartcard-symbolic"))
-    if request.pinIncluded {
-        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_pin_entered_on_the_page), icon: "dialog-password-symbolic"))
+    let format = signatureLabels(request.format ?? L10n.text(.ui_qualified_electronic_signature))
+    for name in consent.documentNames {
+        gtk_list_box_append(list.opaque, actionRow(title: name, subtitle: format, icon: "x-office-document-symbolic"))
     }
-    let trust = adw_switch_row_new()!
-    adw_preferences_row_set_title(trust.cast(), L10n.text(.ui_trust_this_site_for_10_minutes))
-    gtk_list_box_append(list.opaque, trust)
+    if let digest = request.contentSHA256 {
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.cert_label_sha_256_fingerprint), subtitle: digest,
+                                                  icon: "document-properties-symbolic", subtitleSelectable: true))
+    }
+    if let output = request.outputPath {
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.bridge_output_path), subtitle: output,
+                                                  icon: "document-save-symbolic", subtitleSelectable: true))
+    }
+    let source = request.remoteCard ? L10n.text(.phone_source_phone) : L10n.text(.ui_mdqsign_certificate)
+    gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: source,
+                                               icon: "auth-smartcard-symbolic"))
+    if consent.usesPagePIN {
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_pin_entered_on_the_page), icon: "dialog-password-symbolic"))
+    } else if consent.hasStoredPIN {
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring), icon: "dialog-password-symbolic"))
+    }
     adw_alert_dialog_set_extra_child(dialog.cast(), list)
 
-    onResponse(dialog, ifUnanswered: { completion(false, false) }) { response in
-        completion(response == "sign", response == "sign" && adw_switch_row_get_active(trust.opaque) != 0)
+    onResponse(dialog, ifUnanswered: { completion(false) }) { response in
+        completion(response == "sign")
     }
     presentSigningPrompt(dialog, parent: parent, fromBrowser: true)
 }

@@ -145,8 +145,8 @@ struct RootTabView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.consentRequest) { consent in
-            ConsentView(consent: consent) { model.answerConsent(approved: $0, trust: $1) }
-                .presentationDetents([.medium])
+            ConsentView(consent: consent) { model.answerConsent(consent, approved: $0) }
+                .presentationDetents([.large])
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.computerSignRequest) { request in

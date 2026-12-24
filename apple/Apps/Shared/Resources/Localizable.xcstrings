@@ -1,24 +1,24 @@
 {
   "sourceLanguage": "ro",
   "strings": {
-    "ui_trust_this_site_for_10_minutes": {
+    "bridge_output_path": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ai încredere în site 10 minute"
+            "value": "Fișier de ieșire"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trust this site for 10 minutes"
+            "value": "Output file"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Доверять сайту 10 минут"
+            "value": "Выходной файл"
           }
         }
       }

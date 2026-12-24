@@ -15,10 +15,41 @@ final class BridgeOriginPolicyTests: XCTestCase {
         XCTAssertTrue(p.allows(origin: "https://sgre.micb.md", moldSignHeader: nil))
         XCTAssertFalse(p.allows(origin: "https://evil.example", moldSignHeader: nil))
         XCTAssertFalse(p.allows(origin: "https://msign.gov.md.evil.example", moldSignHeader: nil))
-        // the header only counts for origin-less (non-browser) clients, like the vendor server
         XCTAssertFalse(p.allows(origin: "https://evil.example", moldSignHeader: "DesktopSuiteClient"))
-        XCTAssertTrue(p.allows(origin: nil, moldSignHeader: "DesktopSuiteClient"))
+        XCTAssertFalse(p.allows(origin: nil, moldSignHeader: "DesktopSuiteClient"))
+        XCTAssertFalse(p.allows(origin: "", moldSignHeader: "DesktopSuiteClient"))
         XCTAssertFalse(p.allows(origin: nil, moldSignHeader: nil))
+    }
+
+    func testOnlyFullyQualifiedHTTPSOriginsMatchVendorPatterns() {
+        let policy = BridgeOriginPolicy.vendorDefault
+        XCTAssertTrue(policy.allows(origin: "https://nested.portal.gov.md"))
+        XCTAssertTrue(policy.allows(origin: "https://portal.maib.md"))
+        for origin in ["http://siaas.gov.md", "http://msign.gov.md", "http://localhost",
+                       "https://dms", "https://dev-dms", "null", "https://gov.md",
+                       "https://-portal.gov.md", "https://portal..gov.md", "https://.gov.md",
+                       "https://user@msign.gov.md", "https://example.org/portal.gov.md",
+                       "https://msign.gov.md:8443", "https://msign.gov.md/",
+                       "https://other.example https://msign.gov.md"] {
+            XCTAssertFalse(policy.allows(origin: origin, moldSignHeader: "DesktopSuiteClient"), origin)
+        }
+    }
+
+    func testRequestRequiresOneLocalHostWithTheListenerPortAndAtMostOneOrigin() {
+        func source(_ fields: [String]) -> BridgeRequestSource? {
+            BridgeRequestSource(headers: fields.map { $0[...] }[...], port: 18443)
+        }
+        let host = "Host: localhost.cts.md:18443"
+        let origin = "Origin: https://msign.gov.md"
+        XCTAssertEqual(source([host, origin])?.origin, "https://msign.gov.md")
+        XCTAssertNotNil(source(["Host: 127.0.0.1:18443"]))
+        XCTAssertEqual(source(["HOST: Localhost:18443", "Sec-Fetch-Mode: cors"])?.hasFetchMetadata, true)
+        for fields in [[origin], ["Host: localhost.cts.md"], ["Host: localhost.cts.md:18480"],
+                       ["Host: other.example:18443"], ["Host: localhost.cts.md.example:18443"],
+                       [host, "host: 127.0.0.1:18443"], [host, origin, "origin: https://mpass.gov.md"],
+                       [host, "Origin : https://msign.gov.md"], [host, " Origin: null"]] {
+            XCTAssertNil(source(fields), "\(fields)")
+        }
     }
 }
 

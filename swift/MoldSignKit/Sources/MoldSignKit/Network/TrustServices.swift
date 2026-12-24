@@ -74,7 +74,8 @@ enum PlainHTTP {
             throw TrustServices.NetworkError.transport(url, "only http:// URLs are supported")
         }
         let path = (u.percentEncodedPath.isEmpty ? "/" : u.percentEncodedPath) + (u.percentEncodedQuery.map { "?" + $0 } ?? "")
-        var head = "\(method) \(path) HTTP/1.1\r\nHost: \(host)\r\nUser-Agent: MoldSign\r\nAccept: */*\r\nConnection: close\r\n"
+        let authority = u.port.map { "\(host):\($0)" } ?? host
+        var head = "\(method) \(path) HTTP/1.1\r\nHost: \(authority)\r\nUser-Agent: MoldSign\r\nAccept: */*\r\nConnection: close\r\n"
         if let contentType { head += "Content-Type: \(contentType)\r\n" }
         if let body { head += "Content-Length: \(body.count)\r\n" }
         for header in extraHeaders { head += header + "\r\n" }

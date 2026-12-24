@@ -98,7 +98,7 @@ enum MacGuideCapture {
         switch scene {
         case "onboarding": return host(OnboardingView(completion: {}).fixedSize(horizontal: false, vertical: true))
         case "menu-bar": return host(MenuBarPopover())
-        case "consent": return host(ConsentView(consent: model.consentRequest!, onAnswer: { _, _ in }))
+        case "consent": return host(ConsentView(consent: model.consentRequest!, onAnswer: { _ in }))
         case "pin": return host(PinEntryView(request: model.pinRequest!, onSubmit: { _, _ in }, onCancel: {}).frame(width: 384, height: 440))
         case "details":
             return host(SavedDocumentDetails(url: model.savedDocuments.first!.fileURL!), title: L10n.text(.saved_details))

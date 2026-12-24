@@ -51,7 +51,7 @@ struct DemoScenarioState {
                 let names = scenario == "consent-batch" ? (1...8).map { "Document-\($0).pdf" } : ["contract.pdf"]
                 consent = ConsentRequest(request: BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
                     documentName: names.first, documentNames: names, contentBytes: 65536, format: "PAdES-T", pinIncluded: false),
-                    holder: "Popescu Ion", hasStoredPIN: false)
+                    holder: "Popescu Ion")
             }
         case "pin", "pin-warning", "pin-empty":
             pin = PinRequest(holder: holder ?? "Popescu Ion", attemptsLeft: scenario == "pin-warning" ? 1 : 3,

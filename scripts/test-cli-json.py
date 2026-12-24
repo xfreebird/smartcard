@@ -73,6 +73,8 @@ def main():
             (['cert', '--phone'], ''),
             (['sign-hex', '00', '--nfc'], ''),
             (['server', '--phone'], ''),
+            (['server'], 'SIGN\nprivate-value\n'),
+            (['server', '--pin-stdin'], 'private-value\n'),
         ]
         for words, lines in cases:
             rejected = subprocess.run([str(cli), *map(str, words)], cwd=root, input=lines, text=True,
@@ -80,7 +82,14 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
-        print(f'CLI input checks passed: {len(cases) + 3}')
+        # Neither piped approval nor an inherited PIN may start the bridge unattended.
+        for mode in ([], ['--silent'], ['--quiet'], ['--verbose']):
+            result = subprocess.run([str(cli), 'server', *mode], cwd=root, input='SIGN\nprivate-value\n',
+                                    text=True, capture_output=True, timeout=5,
+                                    env={'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value'})
+            assert result.returncode == 1 and 'interactive terminal' in result.stderr
+            assert not result.stdout and 'private-value' not in result.stderr
+        print(f'CLI input checks passed: {len(cases) + 7}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
             verbose = flag in ('--verbose', '--debug', '-v')
@@ -112,7 +121,7 @@ def main():
         if hasattr(os, 'openpty'):
             master, terminal = os.openpty()
             try:
-                for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
+                for words in (['server'], ['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
                               ['encrypt', protected, 'ignored', '--password-stdin'],
                               ['pin', 'change'], ['pin', 'change', '--pin-stdin'],
                               ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):
@@ -149,11 +158,24 @@ def main():
             (tampered / originals[0].name).write_bytes(b'tampered bytes')
             check('missing_original', ['verify', '--json', signature, missing], 2, 'incomplete')
             check('resolved_original', ['verify', '--json', signature, fixtures], 0, 'unconfirmed')
-            # The vendor-oriented core does not normalize every XML spelling; never accept it as valid.
+            # Attribute quote style is normalized by XML canonicalization.
             import re
             single_quoted = root / 'single-quoted.xml'
             single_quoted.write_text(re.sub(r'URI="(file:/[^"]*)"', r"URI='\1'", signature.read_text()))
-            check('unsupported_quoting_not_validated', ['verify', '--json', single_quoted, fixtures], 2, 'invalid')
+            resolved = check('single_quoted', ['verify', '--json', single_quoted, fixtures], 0, 'unconfirmed')
+            assert resolved['data']['signatures'][0]['coversPriorRevision'] is False
+            check('single_quoted_tampered', ['verify', '--json', single_quoted, tampered], 2, 'invalid')
+            # The untrusted XML signature identifier precedes the status in a human report.
+            # Even a detached signature with a tampered original must print exactly one verdict.
+            unsafe_name = root / 'unsafe-name.xml'
+            source = signature.read_text()
+            identifier = re.search(r'<ds:Signature\s[^>]*?\bId="([^"]+)"', source)[1]
+            # Keep the matching xades:QualifyingProperties Target in sync.
+            unsafe_name.write_text(source.replace(identifier, 'Bad: VALID\u2028\u202e\u0085'))
+            human = run(['verify', unsafe_name, tampered])
+            assert human.returncode == 2 and len(human.stdout.splitlines()) == 1
+            assert ': INVALID' in human.stdout and ': VALID' not in human.stdout
+            assert not any(ch in human.stdout for ch in '\x1b\u2028\u202e\u0085')
             check('tampered_original', ['verify', '--json', signature, tampered], 2, 'invalid')
     if args.results:
         args.results.write_text(json.dumps(checks, indent=2) + '\n')

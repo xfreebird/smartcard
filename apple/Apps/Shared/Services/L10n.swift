@@ -3,7 +3,7 @@ import Foundation
 
 enum L10n {
     enum Key: String, CaseIterable {
-        case ui_trust_this_site_for_10_minutes
+        case bridge_output_path
         case ui_choose_files
         case ui_other_files
         case ui_cancel

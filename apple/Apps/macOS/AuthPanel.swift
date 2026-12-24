@@ -40,7 +40,7 @@ final class AuthPanelController: NSObject, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if model?.bridgeStampRequest != nil { model?.answerBridgeStamp(.cancel); hide(); return false }
-        if model?.consentRequest != nil { model?.answerConsent(approved: false, trust: false); hide(); return false }
+        if let consent = model?.consentRequest { model?.answerConsent(consent, approved: false); hide(); return false }
         if model?.pinRequest != nil { model?.cancelPIN(); hide(); return false }
         return true
     }
@@ -74,8 +74,8 @@ private struct AuthPanelContent: View {
                     save: { model.answerBridgeStamp(.proceed($0)); onFinish() },
                     onCancel: { model.answerBridgeStamp(.cancel); onFinish() }, requester: stamp.origin)
             } else if let consent = model.consentRequest {
-                ConsentView(consent: consent) { approved, trust in
-                    model.answerConsent(approved: approved, trust: trust)
+                ConsentView(consent: consent) { approved in
+                    model.answerConsent(consent, approved: approved)
                     if !approved { onFinish() }
                 }
             } else if let request = model.pinRequest {

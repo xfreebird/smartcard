@@ -544,7 +544,7 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.consents.count, 1)
         XCTAssertEqual(h.consents[0].request.originHost, "msign.gov.md")
         XCTAssertEqual(h.consents[0].request.holder, "POPESCU ION")
-        h.consents[0].answer(true, true)
+        h.consents[0].answer(true)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
         XCTAssertTrue(h.pinRequests[0].request.purpose.contains("msign.gov.md · cerere.pdf"))
         XCTAssertTrue(h.pinRequests[0].request.fromBrowser)
@@ -558,20 +558,59 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.onSignResult?(request, nil)
         XCTAssertFalse(h.controller.bridgeSigning)
         XCTAssertEqual(h.controller.activity.first?.kind, .bridge)
-        // A trusted page can go straight to the PIN while the browser still has focus.
+        // The same page still needs consent before the next PIN prompt.
         decision = nil
         h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        h.consents.last?.answer(true)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
-        XCTAssertEqual(h.consents.count, 1)
         XCTAssertTrue(h.pinRequests[1].request.fromBrowser)
         h.pinRequests[1].answer(nil)
         guard case .deny? = decision else { return XCTFail("Closing the PIN prompt should deny the request") }
-        // Trusted for 10 minutes: no second consent, the page's PIN is used directly.
+        // A PIN supplied by the page replaces only the PIN prompt.
         decision = nil
         h.bridge.authorize?(BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
                                           format: "XAdES-T", pinIncluded: true)) { decision = $0 }
-        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertEqual(h.consents.count, 3)
+        XCTAssertNil(decision)
+        h.consents.last?.answer(true)
         guard case .allow(nil, _)? = decision else { return XCTFail("Expected allow without a PIN") }
+    }
+
+    func testBrowserApprovalWithASavedPINDoesNotAuthorizeTheNextDocument() {
+        let h = make(cards: 0)
+        h.vault.stored["cert0"] = "1111"
+        h.cardData.stored.insert("cert0")
+        h.insert(1)
+        h.controller.setBridgeEnabled(true)
+        var decision: BridgeDecision?
+        func request(_ name: String) -> BridgeRequest {
+            BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: name,
+                          format: "PAdES", pinIncluded: false)
+        }
+        let first = request("a.pdf")
+        h.bridge.authorize?(first) { decision = $0 }
+        XCTAssertNil(decision)
+        XCTAssertEqual(h.consents.first?.request.hasStoredPIN, true)
+        h.consents.first?.answer(true)
+        XCTAssertTrue(h.settle(until: { decision != nil }))
+        guard case .allow(let pin, let id)? = decision else { return XCTFail("Expected the approved card's saved PIN") }
+        XCTAssertEqual(pin, "1111")
+        XCTAssertEqual(id, "cert0")
+        h.bridge.onSignResult?(first, nil)
+
+        decision = nil
+        h.bridge.authorize?(request("b.pdf")) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        XCTAssertEqual(h.consents.last?.request.request.documentName, "b.pdf")
+        h.consents.first?.answer(true)
+        XCTAssertNil(decision)
+        XCTAssertFalse(h.controller.bridgeSigning)
+        h.consents.last?.answer(false)
+        guard case .deny? = decision else { return XCTFail("Refusal must override any saved PIN") }
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertFalse(h.controller.bridgeSigning)
     }
 
     func testBrowserRequestIsDeniedWhileSigningOrWhenRefused() throws {
@@ -580,7 +619,7 @@ final class AppControllerTests: GnomeTestCase {
         var decisions: [BridgeDecision] = []
         let request = BridgeRequest(origin: "https://example.org", operation: .signFile, documentName: nil, format: nil, pinIncluded: false)
         h.bridge.authorize?(request) { decisions.append($0) }
-        h.consents.last?.answer(false, false)
+        h.consents.last?.answer(false)
         h.controller.askConsent = nil
         h.bridge.authorize?(request) { decisions.append($0) }
         h.controller.addFiles([try pdf().path])

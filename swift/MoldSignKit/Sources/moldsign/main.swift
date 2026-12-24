@@ -127,7 +127,8 @@ if discoveryCommand == "verify", json {
     let signatures: [[String: Any]] = reports.enumerated().map { index, report in
         ["index": index + 1, "kind": report.kind, "level": report.level,
          "contentIntact": report.contentIntact, "signatureValid": report.signatureValid,
-         "chainTrusted": report.chainTrusted, "missingDocumentCount": report.missingDetachedReferences.count]
+         "chainTrusted": report.chainTrusted, "coversPriorRevision": report.coversPriorRevision,
+         "missingDocumentCount": report.missingDetachedReferences.count]
     }
     jsonResult(["ok": true, "data": ["status": status, "mode": "offline", "revocationChecked": false,
                                      "signatureCount": reports.count, "signatures": signatures]],
@@ -337,7 +338,9 @@ func usage(_ status: Int32 = 1) -> Never {
 
     Utilities
       capabilities [--json]                    supported commands and formats
-      server [<port> [<https_port>]]           browser bridge (MoldSign Server protocol)
+      server [<port> [<https_port>]]           browser bridge for in-memory documents only
+                                               approve each request and enter its PIN in the terminal
+                                               ignores MSIGN_PIN and refuses website PINs, --silent and --pin-stdin
       sign-hex <digestinfo_hex>                raw card signature
       cms-for-hash <sha256_hex>                detached CMS for a content digest
       probe [--out <file>]                     read-only device report without a PIN
@@ -689,8 +692,8 @@ case "verify":
         outputMode.finish(2)
     }
     var anyInvalid = false
-    for r in reports {
-        print(r.summary)
+    for (index, r) in reports.enumerated() {
+        print(Terminal.summary(r, index: index + 1))
         if !(r.contentIntact && r.signatureValid) { anyInvalid = true }
     }
     outputMode.finish(anyInvalid ? 2 : 0)
@@ -698,18 +701,16 @@ case "verify":
 // server [port] — MoldSign Server protocol replica on 127.0.0.1
 case "server":
     guard args.count <= 4, args.dropFirst(2).allSatisfy({ (UInt16($0) ?? 0) > 0 }) else { usage() }
+    guard outputMode != .silent, !pinFromStdin, Terminal.interactive else {
+        commandFailure("INVALID_ARGUMENT", "The bridge needs an interactive terminal for each approval and PIN. Omit --silent and --pin-stdin.")
+    }
     let port: UInt16 = args.count >= 3 ? (UInt16(args[2]) ?? 18480) : 18480
     let tlsPort: UInt16 = args.count >= 4 ? (UInt16(args[3]) ?? 18443) : 18443
     do {
-        let server = MoldSignServer(httpPort: port, httpsPort: tlsPort)
-        if outputMode == .silent {
-            // Prevent the bridge's fallback dialog or tty prompt for unattended requests.
-            server.authorize = { request in
-                if request.pinIncluded { return .allow(pin: nil) }
-                guard let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty else { return .deny }
-                return .allow(pin: pin)
-            }
-        } else if outputMode == .standard {
+        let server = MoldSignServer(httpPort: port, httpsPort: tlsPort, allowsFileSystemRoutes: false)
+        server.requiresFreshHostPIN = true
+        server.authorize = Terminal.authorize
+        if outputMode == .standard {
             print("Starting the browser bridge. Press Ctrl+C to stop.")
         }
         try server.run()

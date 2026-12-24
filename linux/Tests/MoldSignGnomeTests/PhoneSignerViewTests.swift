@@ -1,7 +1,7 @@
 import CAdwaita
 import Foundation
 import XCTest
-import MoldSignKit
+@testable import MoldSignKit
 @testable import MoldSignGnome
 
 /// The phone's widgets and signing run on GNOME (PS-12): the connection dialog in every state, Preferences ›
@@ -536,6 +536,45 @@ final class PhoneSignerViewTests: GnomeTestCase {
 
         h.controller.setSigningSource(phone: false)
         XCTAssertFalse(h.controller.trayStatus.text.hasPrefix(source))
+    }
+
+    func testNativePhoneSigningNeedsHostConsentForTheConnectedCardAndNeverALocalPIN() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Telefonul Anei", certificate: card)])
+        h.controller.setBridgeEnabled(true)
+        connect(h, phoneKey: key)
+        let cert = try XCTUnwrap(h.controller.phone.certificate)
+        h.vault.stored[cert.sha1Hex] = "1111"
+        var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "contract.pdf",
+                                    format: "PAdES-T", pinIncluded: false,
+                                    inputPaths: ["/documents/contract.pdf"], outputPath: "/documents/signed.pdf")
+        request.remoteCard = true
+        request.certificateSHA1 = "cert0"
+        var answer: BridgeDecision?
+        h.bridge.authorize?(request) { answer = $0 }
+        guard case .deny? = answer else { return XCTFail("The reader cannot stand in for the phone") }
+        XCTAssertTrue(h.consents.isEmpty)
+
+        request.certificateSHA1 = cert.sha1Hex
+        answer = nil
+        h.bridge.authorize?(request) { answer = $0 }
+        XCTAssertNil(answer)
+        let prompt = try XCTUnwrap(h.consents.last)
+        XCTAssertEqual(prompt.request.holder, cert.holder)
+        XCTAssertFalse(prompt.request.hasStoredPIN)
+        prompt.answer(true)
+        guard case .allow(nil, let id)? = answer else { return XCTFail("Only the phone should handle its PIN") }
+        XCTAssertEqual(id, cert.sha1Hex)
+        h.bridge.onSignResult?(request, nil)
+
+        answer = nil
+        h.bridge.authorize?(request) { answer = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        h.controller.setSigningSource(phone: false)
+        h.consents.last?.answer(true)
+        guard case .deny? = answer else { return XCTFail("Approval cannot outlive the phone's connection") }
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertFalse(h.controller.bridgeSigning)
     }
 
     /// PS-08: while "Phone" is chosen a web page is offered the phone's card and no reader's card, and the

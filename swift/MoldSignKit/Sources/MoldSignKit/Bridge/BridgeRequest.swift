@@ -12,6 +12,11 @@ public struct BridgeRequest: Sendable {
     /// Exact request content size, when the bridge receives bytes or can inspect a
     /// local file.  The authorization UI must not claim a size it cannot establish.
     public let contentBytes: Int?
+    /// Digest of the exact bytes submitted by a web page, for host consent.
+    public internal(set) var contentSHA256: String?
+    /// Native clients must show every file and its proposed destination before access.
+    public internal(set) var inputPaths: [String]
+    public internal(set) var outputPath: String?
     public let format: String?
     /// The caller already sent a PIN (typed into the web page); the host should not ask for one.
     public let pinIncluded: Bool
@@ -25,7 +30,7 @@ public struct BridgeRequest: Sendable {
     /// Consent and PIN must be for this card; the server signs with the reader that holds it.
     public internal(set) var certificateSHA1: String? = nil
     public internal(set) var certificateHolder: String? = nil
-    /// The card that signs is at another device (a paired phone, PS-08). Nothing was asked on this computer:
+    /// The card that signs is at another device (a paired phone, PS-08). Its PIN stays on the phone:
     /// a failure says nothing about a PIN saved here.
     public internal(set) var remoteCard = false
 
@@ -34,12 +39,14 @@ public struct BridgeRequest: Sendable {
     public init(origin: String?, operation: Operation, documentName: String?,
                 documentNames: [String] = [], contentBytes: Int? = nil,
                 format: String?, pinIncluded: Bool, algorithm: String? = nil,
-                batchSession: String? = nil) {
+                batchSession: String? = nil, inputPaths: [String] = [], outputPath: String? = nil) {
         self.origin = origin
         self.operation = operation
         self.documentName = documentName
         self.documentNames = documentNames
         self.contentBytes = contentBytes
+        self.inputPaths = inputPaths
+        self.outputPath = outputPath
         self.format = format
         self.pinIncluded = pinIncluded
         self.algorithm = algorithm

@@ -6,7 +6,7 @@ enum L10n {
         case ui_previous_card
         case ui_next_card
         case ui_add_documents_first
-        case ui_trust_this_site_for_10_minutes
+        case bridge_output_path
         case ui_choose_files
         case ui_choose_files_2
         case ui_choose_file
@@ -783,10 +783,10 @@ enum L10n {
     "en": "Add documents first",
     "ru": "Сначала добавьте документы"
   },
-  "ui_trust_this_site_for_10_minutes": {
-    "ro": "Ai încredere în site 10 minute",
-    "en": "Trust this site for 10 minutes",
-    "ru": "Доверять сайту 10 минут"
+  "bridge_output_path": {
+    "ro": "Fișier de ieșire",
+    "en": "Output file",
+    "ru": "Выходной файл"
   },
   "ui_choose_files": {
     "ro": "Alege fișiere",
