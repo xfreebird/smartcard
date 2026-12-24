@@ -34,6 +34,9 @@ final class IdentityCards {
     private(set) var lockGeneration = 0
     private(set) var revision = 0
     private var previews = [String: Preview]()
+    // An approved phone transfer is a temporary grant, not a local copy.
+    // Never return it to reader views or overwrite a saved copy on refresh.
+    private var phoneDraft: (copy: Preview, token: UUID)?
     private(set) var demoCards = [Preview]()
     private var preferredInsertion: String?
     static let durations = [0, 1, 5, 15, 30, 60, -1]
@@ -106,7 +109,11 @@ final class IdentityCards {
         return true
     }
 
-    func register(_ id: String, pin: Bool? = nil) { update { $0.register(id, pin: pin) } }
+    @discardableResult
+    func register(_ id: String, pin: Bool? = nil) -> Bool {
+        guard SavedCardIndex.valid(id) else { return false }
+        return update { $0.register(id, pin: pin) }
+    }
 
     func setPIN(_ saved: Bool, id: String) {
         if saved || index.cards.contains(where: { $0.id == id }) { register(id, pin: saved) }
@@ -123,7 +130,33 @@ final class IdentityCards {
     func portrait(for id: String) -> Data? { previews[id]?.document.portrait }
     func expiry(for id: String) -> String? { previews[id].map { CardDates.display($0.document.expiryDate, birth: false) } }
     func preview(_ id: String) -> Preview? { previews[id] }
-    var unlocked: Bool { !previews.isEmpty }
+    var unlocked: Bool { !previews.isEmpty || phoneDraft != nil }
+
+    func shared(on session: PhoneSignerComputerSession) -> Preview? {
+        guard let copy = phoneDraft?.copy, session.supportsPreview,
+              copy.source.matches(copy.certificate, cards: [], phone: session) else { return nil }
+        return copy
+    }
+
+    func revealShared(_ copy: Preview) {
+        guard case .phone(let session) = copy.source, session.supportsPreview,
+              copy.source.matches(copy.certificate, cards: [], phone: session) else { return }
+        let token = UUID()
+        phoneDraft = (copy, token)
+        if index.minutes > 0 {
+            schedule(UInt32(min(60, index.minutes)) * 60_000) { [weak self] in
+                guard let self, self.phoneDraft?.token == token else { return }
+                self.clearShared()
+            }
+        }
+        notify()
+    }
+
+    private func clearShared() {
+        guard phoneDraft != nil else { return }
+        phoneDraft = nil
+        notify()
+    }
 
     /// Respect a manual selection until a fresh insertion, even when reader
     /// discovery finishes out of order. Switching providers is not removal.
@@ -137,6 +170,7 @@ final class IdentityCards {
         // cached while reconnecting. Neither extends a previous live grant.
         let departed = previews.filter { !$0.value.source.matches($0.value.certificate, cards: cards, phone: phone) }
         for id in departed.keys { conceal(id) }
+        if phone.flatMap({ shared(on: $0) }) == nil { clearShared() }
         guard let preferred = index.preferred, let slot = cards.first(where: { $0.certificate?.sha1Hex == preferred }) else {
             preferredInsertion = nil
             return
@@ -152,6 +186,7 @@ final class IdentityCards {
     }
 
     func lock() {
+        phoneDraft = nil
         timers.removeAll()
         lockGeneration += 1
         previews.removeAll()
@@ -163,12 +198,15 @@ final class IdentityCards {
         if previews.removeValue(forKey: id) != nil { notify() }
     }
 
-    func previewClosed(_ id: String) {
-        if index.minutes == 0 { conceal(id) }
+    func previewClosed(_ id: String, shared: Bool = false) {
+        guard index.minutes == 0 else { return }
+        if !shared { conceal(id) }
+        else if phoneDraft?.copy.certificate.sha1Hex == id { clearShared() }
     }
 
     func reveal(_ preview: Preview) {
         let id = preview.certificate.sha1Hex
+        if case .phone(let session) = preview.source, shared(on: session) != nil { phoneDraft = nil }
         previews[id] = preview
         // A second card or a reconnect must not extend an existing grant.
         // 0 lasts for this sheet only, -1 lasts until a manual/session lock.
@@ -280,6 +318,7 @@ final class IdentityCards {
             onMain {
                 guard let self else { return }
                 self.finish()
+                if self.phoneDraft?.copy.certificate.sha1Hex == id { self.clearShared() }
                 self.conceal(id)
                 let persisted = self.update {
                     if entireCard && pinGone && copyGone { $0.forget(id) }

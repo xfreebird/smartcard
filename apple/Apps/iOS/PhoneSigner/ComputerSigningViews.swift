@@ -372,30 +372,30 @@ struct ComputerPreviewRequestView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: 12) {
-                Button(role: .cancel) {
-                    signer.answerPreview(request.id, account: nil)
-                } label: {
-                    Text(L10n.text(signer.unlockingPreview ? .ui_cancel : .ui_refuse)).frame(minHeight: 32)
-                }
-                .nativeButtonStyle(.automatic)
-                .accessibilityIdentifier("computer.preview.decline")
-                Spacer(minLength: 0)
+            VStack(spacing: 12) {
                 Button {
                     guard let account else { return }
                     signer.answerPreview(request.id, account: account)
                 } label: {
                     if signer.unlockingPreview {
-                        ProgressView().accessibilityLabel(L10n.text(.identity_preview_progress)).frame(minHeight: 32)
+                        ProgressView().accessibilityLabel(L10n.text(.identity_preview_progress)).frame(maxWidth: .infinity, minHeight: 32)
                     } else {
                         Label(L10n.text(.computer_preview_share), systemImage: MobileIdentityDisclosure.Action.unlock.symbol)
-                            .frame(minHeight: 32)
+                            .frame(maxWidth: .infinity, minHeight: 32)
                     }
                 }
                 .nativeButtonStyle(.prominent).tint(Theme.brand)
                 .disabled(account == nil || signer.unlockingPreview)
                 .accessibilityIdentifier("computer.preview.share")
+                Button(role: .cancel) {
+                    signer.answerPreview(request.id, account: nil)
+                } label: {
+                    Text(L10n.text(signer.unlockingPreview ? .ui_cancel : .ui_refuse)).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.automatic)
+                .accessibilityIdentifier("computer.preview.decline")
             }
+            .multilineTextAlignment(.center)
             .controlSize(.large)
             .frame(maxWidth: 520).padding(.horizontal, 24).padding(.vertical, 12)
         }

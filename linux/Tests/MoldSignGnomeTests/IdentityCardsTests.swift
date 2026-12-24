@@ -122,7 +122,7 @@ final class IdentityCardsTests: GnomeTestCase {
                 XCTAssertEqual(delay, 15 * 60_000)
                 timers.append(callback)
             }, changed: {}, storageError: { XCTFail() })
-        let document = try sampleDocument()
+        let document = try Fixtures.sampleDocument()
         let a = IdentityCards.Preview(document: document, certificate: Fixtures.certificate(sha1: first))
         let b = IdentityCards.Preview(document: document, certificate: Fixtures.certificate(sha1: second))
         cards.reveal(a)
@@ -147,17 +147,8 @@ final class IdentityCardsTests: GnomeTestCase {
         XCTAssertFalse(cards.unlocked)
     }
 
-    private func sampleDocument() throws -> IdentityDocument {
-        // ICAO TD1 sample adapted to MDA, without optional DG11. The DG2 is the
-        // same four greyscale pixels as the core IdentityDocument tests.
-        let zone = "I<MDAD231458907<<<<<<<<<<<<<<<7408122F1204159MDA<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
-        let dg1 = Data([0x61, 93, 0x5F, 0x1F, 90]) + Data(zone.utf8)
-        let dg2 = try XCTUnwrap(Data(base64Encoded: "dYHvf2GB6wIBAX9ggeShC4EBAocCAQGIAgAIXy6B00ZBQwAwMTAAAAAA0wABAAAAxQAAAAAAAAAAAAAAAAAAAAABAAACAAIAAAAAAAD/2P/gABBKRklGAAEBAAABAAEAAP/bAEMAAwICAgICAwICAgMDAwMEBgQEBAQECAYGBQYJCAoKCQgJCQoMDwwKCw4LCQkNEQ0ODxAQERAKDBITEhATDxAQEP/AAAsIAAIAAgEBEQD/xAAUAAEAAAAAAAAAAAAAAAAAAAAJ/8QAFxABAAMAAAAAAAAAAAAAAAAAAQARMf/aAAgBAQAAPwAsQKwn/9k="))
-        return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: nil)
-    }
-
     func testSecureCopyRoundTripLocksAndRejectsAnotherCertificate() throws {
-        let document = try sampleDocument()
+        let document = try Fixtures.sampleDocument()
         let certificate = try XCTUnwrap(DemoMode("1").certificates.values.first)
         let id = certificate.sha1Hex
         let copies = FakeVault()

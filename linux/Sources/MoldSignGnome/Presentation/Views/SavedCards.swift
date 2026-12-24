@@ -31,16 +31,16 @@ func showSavedCards(parent: Widget, controller: AppController) {
     var rendered = -1
     var insertions = [CardSlot]()
     var previousBusy: Bool?
-    var phoneID: String?
+    var phoneSelection: PhoneCardSelection?
     let token = controller.observe {
-        let busy = controller.isSigning || controller.bridgeSigning || directory.busy
-        let currentPhone = controller.identitySession == nil ? nil : controller.phone.certificate?.sha1Hex
+        let busy = controller.isSigning || controller.bridgeSigning || directory.busy || controller.phone.stage != nil
+        let selection = PhoneCardSelection(controller)
         guard rendered != directory.revision || insertions != controller.cards ||
-              previousBusy != busy || phoneID != currentPhone else { return }
+              previousBusy != busy || phoneSelection != selection else { return }
         rendered = directory.revision
         insertions = controller.cards
         previousBusy = busy
-        phoneID = currentPhone
+        phoneSelection = selection
         setSensitive(add, !busy && (!controller.isDemo || !directory.demoCards.isEmpty))
         clearBox(body)
         if directory.index.cards.isEmpty {
@@ -52,7 +52,8 @@ func showSavedCards(parent: Widget, controller: AppController) {
         }
         for card in directory.index.cards {
             let slot = controller.cards.first { $0.certificate?.sha1Hex == card.id }
-            let phone = currentPhone == card.id && slot == nil
+            let live = selection?.certificate.sha1Hex == card.id && (controller.usesPhone || slot == nil) ? selection : nil
+            let phone = live != nil
             let preview = directory.preview(card.id)
             let certificate = slot?.certificate ?? preview?.certificate ?? (phone ? controller.phone.certificate : nil)
             let list = boxedList()
@@ -93,8 +94,13 @@ func showSavedCards(parent: Widget, controller: AppController) {
                 .compactMap { $0 }.joined(separator: " · ")
             gtk_list_box_append(list.opaque, actionRow(title: title, subtitle: subtitle,
                 icon: isDefault ? "starred-symbolic" : "avatar-default-symbolic", iconClasses: ["accent"], suffix: [menu]))
-            let view = button(L10n.text(preview != nil ? .linux_cards_show : card.preview ? .identity_preview_open : .identity_read)) {
-                IdentitySheet(controller, phone: phone, id: card.id).present(parent, open: true)
+            let titleKey: L10n.Key = preview != nil ? .linux_cards_show : card.preview ? .identity_preview_open : .identity_read
+            let view = button(live?.action?.fullTitle ?? L10n.text(titleKey)) {
+                if let live, live.action != nil {
+                    showPhoneDetails(parent: parent, controller: controller, selection: live)
+                } else {
+                    IdentitySheet(controller, phone: false, id: card.id).present(parent, open: true)
+                }
             }
             gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.identity_title), icon: "avatar-default-symbolic", suffix: [view]))
             var suffix = [Widget]()
@@ -181,8 +187,17 @@ func showSavedCards(parent: Widget, controller: AppController) {
     adw_dialog_present(dialog, parent)
 }
 
+func showPhoneDetails(parent: Widget, controller: AppController, selection: PhoneCardSelection) {
+    guard selection.canOpen(controller), selection.action != nil else { return }
+    IdentitySheet(controller, phone: true, id: selection.certificate.sha1Hex)
+        .present(parent, open: true, requested: selection)
+}
+
 func showIdentityDetails(parent: Widget, controller: AppController, usingPhone: Bool) {
-    guard !usingPhone || controller.isDemo || controller.identitySession != nil else { return }
+    if usingPhone, !controller.isDemo {
+        guard let selection = PhoneCardSelection(controller) else { return }
+        return showPhoneDetails(parent: parent, controller: controller, selection: selection)
+    }
     let cert = usingPhone ? controller.phonePanel.certificate : controller.certificate
     IdentitySheet(controller, phone: usingPhone, id: cert?.sha1Hex).present(parent, open: true)
 }

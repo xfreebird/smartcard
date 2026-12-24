@@ -531,11 +531,35 @@ func presentCardSettings(parent: Widget, controller: AppController) {
     adw_dialog_set_content_width(dialog, 620)
     adw_dialog_set_content_height(dialog, 640)
     let toolbar = adw_toolbar_view_new()!
-    adw_toolbar_view_add_top_bar(toolbar.opaque, adw_header_bar_new()!)
+    let header = adw_header_bar_new()!
+    adw_toolbar_view_add_top_bar(toolbar.opaque, header)
     var cardPage: CardPage? = CardPage(controller: controller)
-    adw_toolbar_view_set_content(toolbar.opaque, cardPage!.root)
+    var phonePanel = controller.offersPhone ? PhonePanel(controller: controller, inSettings: true) : nil
+    let owner = UUID()
+    if let panel = phonePanel {
+        panel.onConnect = { presentPhonePairing(parent: parent, controller: controller) }
+        let stack = adw_view_stack_new()!
+        let switcher = adw_view_switcher_new()!
+        adw_view_stack_add_titled_with_icon(stack.opaque, cardPage!.root, "reader", L10n.text(.phone_source_reader), "auth-smartcard-symbolic")
+        adw_view_stack_add_titled_with_icon(stack.opaque, scrolledPage(panel.root), "phone", L10n.text(.phone_source_phone), "phone-symbolic")
+        adw_view_switcher_set_stack(switcher.opaque, stack.opaque)
+        adw_view_switcher_set_policy(switcher.opaque, ADW_VIEW_SWITCHER_POLICY_WIDE)
+        adw_header_bar_set_title_widget(header.opaque, switcher)
+        onSignal(stack, "notify::visible-child-name") { _ in
+            let phone = adw_view_stack_get_visible_child_name(stack.opaque).map { String(cString: $0) } == "phone"
+            controller.setIdentityPhoneWanted(phone, owner: owner)
+        }
+        if controller.usesPhone { adw_view_stack_set_visible_child_name(stack.opaque, "phone") }
+        adw_toolbar_view_set_content(toolbar.opaque, stack)
+    } else {
+        adw_toolbar_view_set_content(toolbar.opaque, cardPage!.root)
+    }
     adw_dialog_set_child(dialog, toolbar)
     // Retain the live page until its dialog closes; its model observer is weak.
-    onSignal(dialog, "closed") { cardPage = nil }
+    onSignal(dialog, "closed") {
+        phonePanel = nil
+        cardPage = nil
+        controller.setIdentityPhoneWanted(false, owner: owner)
+    }
     adw_dialog_present(dialog, parent)
 }

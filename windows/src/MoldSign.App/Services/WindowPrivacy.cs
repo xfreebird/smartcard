@@ -7,7 +7,18 @@ namespace MoldSign.App.Services;
 internal static class WindowPrivacy
 {
     internal static bool IsActive { get; private set; } = true;
+    private static bool _trayActive;
+    internal static bool CanShowPortrait => IsActive || _trayActive;
     internal static event Action? Changed;
+
+    // The flyout is another surface of this app. It can show the same portrait,
+    // but only an active main window can offer an automatic local unlock.
+    internal static void SetTray(bool active)
+    {
+        if (_trayActive == active) return;
+        _trayActive = active;
+        Changed?.Invoke();
+    }
 
     internal static void Set(bool active)
     {

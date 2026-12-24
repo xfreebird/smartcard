@@ -30,8 +30,8 @@ enum UserFacingError {
             switch failure.code {
             case .declined: return .phone_preview_declined
             case .cancelled: return .phone_preview_cancelled
-            case .busy: return .phone_error_busy_recovery
-            case .noCard: return .linux_cards_phone_error
+            case .busy: return .phone_preview_busy
+            case .noCard: return .phone_preview_missing
             case .cardChanged: return .phone_preview_mismatch
             case .unsupported: return .phone_error_update
             case .connectionLost: return .phone_error_connection

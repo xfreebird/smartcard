@@ -127,7 +127,7 @@ internal fun IdentityPreview(document: IdentityDocument, saved: Boolean, illustr
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 520.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.width(144.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                Column(Modifier.width(if (saved) 188.dp else 144.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp), content = photo)
                 Box(Modifier.weight(1f)) { details() }
             }
@@ -168,10 +168,13 @@ private fun ExportPhoto(portrait: ImageBitmap) {
         }
     }) { it?.let { uri -> export(uri) } }
     Box {
-        TextButton(onClick = { expanded = true }) {
-            Icon(Icons.Outlined.FileDownload, null)
+        FilledTonalButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Icon(Icons.Outlined.FileDownload, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.eidui_export))
+            Text(stringResource(R.string.eidui_export), textAlign = TextAlign.Center)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(

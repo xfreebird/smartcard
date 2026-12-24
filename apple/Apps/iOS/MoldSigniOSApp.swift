@@ -158,7 +158,7 @@ struct RootTabView: View {
         }
         .sheet(item: Binding(get: { model.computerSigner.previewRequest }, set: { _ in })) { request in
             ComputerPreviewRequestView(request: request, signer: model.computerSigner)
-                .presentationDetents(request.accounts.count > 1 ? [.fraction(0.80), .large] : [.fraction(0.56), .large])
+                .presentationDetents([.fraction(request.accounts.count > 1 ? 0.86 : 0.68), .large])
                 .presentationBackground(Color(uiColor: .systemBackground))
                 .interactiveDismissDisabled()
         }

@@ -223,7 +223,7 @@ internal sealed class IdCardFace : Grid
         };
         if (photo is null) return frame;
         var picture = new Border { Background = new ImageBrush { ImageSource = photo, Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(radius) };
-        void Show() => frame.Child = Services.WindowPrivacy.IsActive ? picture : silhouette;
+        void Show() => frame.Child = Services.WindowPrivacy.CanShowPortrait ? picture : silhouette;
         frame.Loaded += (_, _) => { Services.WindowPrivacy.Changed += Show; Show(); };
         frame.Unloaded += (_, _) => Services.WindowPrivacy.Changed -= Show;
         Show();
@@ -281,12 +281,13 @@ internal sealed class IdCardFace : Grid
 
         // The selected-card caption uses the full bottom edge, below the portrait.
         // This keeps longer translations readable in the compact tray card.
-        if (ready && usedForSigning) x = 0.045 * w;
-        var top = (ready && usedForSigning ? 0.86 : 0.84) * h;
+        var belowPortrait = ready && (usedForSigning || item.DisclosureWidth > 0);
+        if (belowPortrait) x = 0.045 * w;
+        var top = (belowPortrait ? 0.86 : 0.84) * h;
         var textSize = Math.Max(0.034 * w, 10);
         var dotSize = Math.Max(0.022 * w, 7);
         var textX = x + dotSize + 0.015 * w;
-        var right = 0.955 * w;
+        var right = 0.955 * w - item.DisclosureWidth;
         if (ready && usedForSigning)
         {
             // Check badge: a green disc with a white check mark, in place of the status dot.

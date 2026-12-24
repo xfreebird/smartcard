@@ -1,6 +1,7 @@
 package md.moldsign.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -199,7 +200,7 @@ private enum class Removal(val label: Int, val hint: Int) {
 }
 
 @Composable
-private fun ManageCard(vm: MainViewModel, card: CertificateSummary, onDismiss: () -> Unit, onRead: () -> Unit) {
+private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, onDismiss: () -> Unit, onRead: () -> Unit) {
     val id = card.sha1Hex
     val pins by vm.savedPinIds.collectAsStateWithLifecycle()
     val photos by vm.savedDetailIds.collectAsStateWithLifecycle()
@@ -240,15 +241,17 @@ private fun ManageCard(vm: MainViewModel, card: CertificateSummary, onDismiss: (
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.card_details_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.eidui_close)) }
+        CardCloseButton(onDismiss)
     }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(card.commonName, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (id == primary) {
             Text(stringResource(R.string.eidui_default_card), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             OutlinedButton(onClick = { vm.setDefaultCard(id) }, enabled = enabled) {
+                Icon(Icons.Outlined.StarOutline, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.eidui_make_default))
             }
         }
@@ -271,7 +274,7 @@ private fun ManageCard(vm: MainViewModel, card: CertificateSummary, onDismiss: (
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
                 CardAction(Icons.Outlined.Key, R.string.eidui_pin,
-                    if (id in pins) R.string.eidui_pin_remove else R.string.eidui_pin_set, enabled) {
+                    if (id in pins) R.string.eidui_pin_remove else R.string.eidui_pin_set, enabled, removing = id in pins) {
                     when {
                         id in pins -> confirm = Removal.Pin
                         !vm.pinVaultAvailable -> error = R.string.eidui_biometric_setup
@@ -288,17 +291,30 @@ private fun ManageCard(vm: MainViewModel, card: CertificateSummary, onDismiss: (
                 if (certificate) CardDetails(card)
             }
         }
-        if (id in photos) TextButton(onClick = { confirm = Removal.Photo }, enabled = enabled) {
-            Text(stringResource(R.string.eidui_preview_delete))
+        if (id in photos) {
+            OutlinedButton(
+                onClick = { confirm = Removal.Photo },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            ) {
+                Icon(Icons.Outlined.HideImage, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.eidui_preview_delete), textAlign = TextAlign.Center)
+            }
         }
-        TextButton(
-            onClick = { confirm = Removal.Card },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().testTag("saved_card_remove"),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) {
-            Text(stringResource(R.string.eidui_remove), textAlign = TextAlign.Center)
-        }
+    }
+    HorizontalDivider()
+    OutlinedButton(
+        onClick = { confirm = Removal.Card },
+        enabled = enabled,
+        modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("saved_card_remove"),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (enabled) 0.45f else 0.12f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) {
+        Icon(Icons.Outlined.Delete, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.eidui_remove), textAlign = TextAlign.Center)
     }
     if (pinPrompt) SavePinDialog(onDismiss = { pinPrompt = false }) { pin ->
         pinPrompt = false
@@ -334,12 +350,34 @@ private fun ConfirmRemoval(action: Removal, enabled: Boolean, onDismiss: () -> U
 }
 
 @Composable
-private fun CardAction(icon: ImageVector, label: Int, action: Int, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null)
-        Text(stringResource(label), Modifier.weight(1f))
-        TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.widthIn(max = 164.dp)) {
+internal fun CardCloseButton(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalButton(onClick = onDismiss, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp)) {
+        Text(stringResource(R.string.eidui_close))
+    }
+}
+
+@Composable
+private fun CardAction(
+    icon: ImageVector, label: Int, action: Int, enabled: Boolean, removing: Boolean = false, onClick: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(label))
+        }
+        FilledTonalButton(
+            onClick = onClick, enabled = enabled, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = if (removing) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (removing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+        ) {
             Text(stringResource(action), textAlign = TextAlign.Center)
         }
     }

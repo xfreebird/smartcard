@@ -1,3 +1,4 @@
+using MoldSign.App.Presentation;
 using MoldSign.Core.PhoneSigner;
 using MoldSign.Desktop.Identity;
 using static MoldSign.Core.Tests.IdentityFixtures;
@@ -32,6 +33,49 @@ public class IdentityPhonePreviewTests
         Assert.Null(preview.Document);
         Assert.Null(preview.Source);
         Assert.False(preview.Busy);
+    }
+
+    [Fact]
+    public async Task AConnectedPhoneOffersExplicitImportThenShowsThePreviewOnlyForThatCard()
+    {
+        var preview = new PhoneIdentityPreview();
+        var card = Selection();
+        var certificate = card.Certificate;
+        Assert.Null(PhoneDetailsOffer.For(preview, certificate, true));
+        preview.Connect(card);
+        Assert.Null(PhoneDetailsOffer.For(preview, certificate with { Der = [.. certificate.Der, 0] }, true));
+        var import = PhoneDetailsOffer.For(preview, certificate, false)!;
+        Assert.Equal(PhoneDetailsAction.Import, import.Action);
+        Assert.False(import.CanAutoUnlock(preview, foreground: true, idle: true));
+        await preview.LoadAsync(card, Origin.Phone, _ =>
+        {
+            Assert.True(PhoneDetailsOffer.For(preview, certificate, false)!.Busy);
+            return Task.FromResult(Copy(card));
+        });
+        Assert.Equal(PhoneDetailsAction.View, PhoneDetailsOffer.For(preview, certificate, false)!.Action);
+        Assert.Equal(PhoneDetailsAction.View, PhoneDetailsOffer.For(preview, certificate, true)!.Action);
+        preview.Connect(null);
+        Assert.Null(PhoneDetailsOffer.For(preview, certificate, true));
+    }
+
+    [Fact]
+    public async Task AutoUnlockOnlyUsesTheLocalCopyOnceOnTheIdleForegroundScreen()
+    {
+        var preview = new PhoneIdentityPreview();
+        var card = Selection(supportsImport: false);
+        preview.Connect(card);
+        Assert.Equal(PhoneDetailsAction.Unavailable, PhoneDetailsOffer.For(preview, card.Certificate, false)!.Action);
+        var offer = PhoneDetailsOffer.For(preview, card.Certificate, true)!;
+        Assert.Equal(PhoneDetailsAction.Unlock, offer.Action);
+        Assert.False(offer.CanAutoUnlock(preview, foreground: false, idle: true));
+        Assert.False(offer.CanAutoUnlock(preview, foreground: true, idle: false));
+        Assert.True(offer.CanAutoUnlock(preview, foreground: true, idle: true));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            preview.LoadAsync(card, Origin.SavedCopy, _ => throw new OperationCanceledException()));
+        Assert.False(offer.CanAutoUnlock(preview, foreground: true, idle: true));
+        preview.Connect(new Card(card.Certificate, false));
+        Assert.False(offer.CanAutoUnlock(preview, foreground: true, idle: true));
+        Assert.True(PhoneDetailsOffer.For(preview, card.Certificate, true)!.CanAutoUnlock(preview, true, true));
     }
 
     [Fact]

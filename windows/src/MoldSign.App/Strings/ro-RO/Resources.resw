@@ -656,6 +656,9 @@ eSemnBun</value></data>
   <data name="identity_preview_failed" xml:space="preserve"><value>Copia salvată nu a putut fi deschisă. Încearcă din nou sau citește de pe cip.</value></data>
   <data name="identity_access_delete_failed" xml:space="preserve"><value>Datele salvate nu au putut fi șterse.</value></data>
   <data name="identity_private" xml:space="preserve"><value>Poți salva fotografia și datele după ce citești cardul.</value></data>
+  <data name="card_view_short" xml:space="preserve"><value>Vezi</value></data>
+  <data name="card_unlock_short" xml:space="preserve"><value>Deblochează</value></data>
+  <data name="phone_preview_privacy" xml:space="preserve"><value>Previzualizarea se închide când deconectezi telefonul sau schimbi cardul. Salvează o copie pentru a o deschide mai târziu.</value></data>
   <data name="phone_preview_short" xml:space="preserve"><value>Preia</value></data>
   <data name="ui_signing_certificate" xml:space="preserve"><value>Certificat de semnătură</value></data>
   <data name="ui_identity_card" xml:space="preserve"><value>Card de identitate</value></data>

@@ -163,6 +163,19 @@ final class TestActivityStore: ActivityStoring {
 
 /// The four fictional demo certificates as real parsed X.509 summaries, plus a minimal explicit one.
 enum Fixtures {
+    static func sampleDocument(holderID: String? = nil) throws -> IdentityDocument {
+        // ICAO TD1 sample adapted to MDA, with optional DG11. The DG2 is the
+        // same four greyscale pixels as the core IdentityDocument tests.
+        let zone = "I<MDAD231458907<<<<<<<<<<<<<<<7408122F1204159MDA<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
+        let dg1 = Data([0x61, 93, 0x5F, 0x1F, 90]) + Data(zone.utf8)
+        let dg2 = try XCTUnwrap(Data(base64Encoded: "dYHvf2GB6wIBAX9ggeShC4EBAocCAQGIAgAIXy6B00ZBQwAwMTAAAAAA0wABAAAAxQAAAAAAAAAAAAAAAAAAAAABAAACAAIAAAAAAAD/2P/gABBKRklGAAEBAAABAAEAAP/bAEMAAwICAgICAwICAgMDAwMEBgQEBAQECAYGBQYJCAoKCQgJCQoMDwwKCw4LCQkNEQ0ODxAQERAKDBITEhATDxAQEP/AAAsIAAIAAgEBEQD/xAAUAAEAAAAAAAAAAAAAAAAAAAAJ/8QAFxABAAMAAAAAAAAAAAAAAAAAAQARMf/aAAgBAQAAPwAsQKwn/9k="))
+        let dg11 = holderID.map { value in
+            let length = UInt8(value.utf8.count)
+            return Data([0x6B, length + 3, 0x5F, 0x10, length]) + Data(value.utf8)
+        }
+        return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: dg11)
+    }
+
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11", notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000)) -> SigningService.CertificateSummary {
         .init(der: Data(holder.utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
               serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter)
@@ -274,6 +287,7 @@ final class ControllerHarness {
     let names = FakeNames()
     let monitor = FakeMonitor()
     let vault = FakeVault()
+    let previewVault = FakeVault()
     let bridge = FakeBridge()
     let cardData: FakeCardData
     let signer = FakeSigner()
@@ -313,7 +327,7 @@ final class ControllerHarness {
         vault.problem = vaultProblem
         let logFile = diagnosticsFile ?? TestEnvironment.directory().appendingPathComponent("log/esemnbun-diagnostics.jsonl")
         diagnostics = AppDiagnostics(file: logFile, log: diagnosticLog)
-        controller = AppController(service: service, vault: vault, monitor: monitor, transportFactory: transport,
+        controller = AppController(service: service, vault: vault, previewVault: previewVault, monitor: monitor, transportFactory: transport,
                                    batchSigner: BatchSigningService(signer: signer, vault: vault),
                                    documentVerifier: verifier, cardData: cardData, activityStore: activity,
                                    settingsStore: self.settings, bridge: bridge,

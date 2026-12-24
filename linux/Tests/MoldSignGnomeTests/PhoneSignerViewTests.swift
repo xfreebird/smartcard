@@ -308,6 +308,143 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertNil(h.controller.identitySession)
     }
 
+    /// Same fictional subject serial and minimal public fields as the Mac phone-preview tests.
+    private func previewCertificate(_ holder: String) -> Data {
+        func tlv(_ tag: UInt8, _ value: Data) -> Data { Data([tag, UInt8(value.count)]) + value }
+        let empty = tlv(0x30, Data())
+        let attribute = tlv(0x06, Data([0x55, 4, 5])) + tlv(0x0C, Data(holder.utf8))
+        let subject = tlv(0x30, tlv(0x31, tlv(0x30, attribute)))
+        let key = tlv(0x30, empty + tlv(0x03, Data([0, 1])))
+        let fields = tlv(0x02, Data([1])) + empty + empty + empty + subject + key
+        return tlv(0x30, tlv(0x30, fields))
+    }
+
+    func testApprovedPhonePortraitSurvivesClosingUntilSavedAndUnlockIsLocal() throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone")])
+        let panel = PhonePanel(controller: h.controller)
+        adw_application_window_set_content(window.cast(), panel.root)
+        let holder = "0000000000000", requests = Locked(0)
+        let der = previewCertificate(holder)
+        let document = try Fixtures.sampleDocument(holderID: holder)
+        XCTAssertTrue(document.matchesSigningCertificate(der))
+        let bytes = try document.savedPreview(certificateDER: der)
+        var host = phoneHost()
+        host.certificate = { der }
+        host.sharePreview = { _, _ in requests.value += 1; return bytes }
+        connect(h, phoneKey: phoneKey, host: host)
+        let cards = h.controller.identityCards
+        let choice = try XCTUnwrap(PhoneCardSelection(h.controller))
+        let id = choice.certificate.sha1Hex
+        func click(_ key: L10n.Key) throws {
+            let button = try XCTUnwrap(GTKTest.buttons(panel.root, tooltip: L10n.text(key)).first)
+            XCTAssertNotEqual(gtk_widget_get_visible(button), 0)
+            GTKTest.click(button)
+            GTKTest.pump(0.4)
+        }
+        GTKTest.pump()
+        XCTAssertEqual(choice.action, .importPhone)
+        XCTAssertEqual(requests.value, 0)
+        try click(.phone_preview_hint)
+        let first = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(first.widget, text: L10n.text(.phone_preview_source)) }))
+        XCTAssertNotNil(GTKTest.button(first.widget, labelled: L10n.text(.identity_export)))
+        XCTAssertFalse(GTKTest.buttons(first.widget, tooltip: localized(.identity_copy_value, L10n.text(.identity_number))).isEmpty)
+        XCTAssertEqual(cards.shared(on: choice.session)?.document.portrait, document.portrait)
+        XCTAssertFalse(cards.hasSaved(for: id))
+        XCTAssertNil(cards.portrait(for: id), "A temporary phone grant does not populate the reader")
+        GTKTest.dismissDialogs(window)
+        XCTAssertTrue(GTKTest.widgets(panel.root, ofType: gtk_picture_get_type()).contains {
+            gtk_widget_get_visible($0) != 0 && gtk_picture_get_paintable($0.opaque) != nil
+        })
+        XCTAssertFalse(choice.canOpen(h.controller), "The old Import button must be stale after consent")
+        try click(.linux_cards_show)
+        let again = try XCTUnwrap(dialog)
+        GTKTest.click(GTKTest.button(again.widget, labelled: L10n.text(.linux_cards_save)))
+        XCTAssertTrue(GTKTest.pump(until: { cards.hasSaved(for: id) && !cards.busy }))
+        XCTAssertEqual(h.previewVault.saves.count, 1)
+        XCTAssertNil(cards.shared(on: choice.session))
+        cards.lock()
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == nil }))
+        XCTAssertEqual(PhoneCardSelection(h.controller)?.action, .unlock)
+        try click(.identity_preview_open)
+        XCTAssertTrue(GTKTest.pump(until: { cards.portrait(for: id) == document.portrait }))
+        let reopened = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(reopened.widget, text: L10n.text(.identity_preview_source)))
+        XCTAssertEqual(requests.value, 1, "View and Unlock must not send another request")
+        XCTAssertTrue(h.vault.saves.isEmpty && h.pinRequests.isEmpty && h.signer.signed.isEmpty)
+    }
+
+    func testChangingThePhoneCardWithdrawsThePhotoAndInvalidatesTheOldAction() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Phone")])
+        let holder = "0000000000000"
+        let announced = Locked(previewCertificate(holder))
+        let updates = AsyncStream<Void>.makeStream()
+        defer { updates.continuation.finish() }
+        let bytes = try Fixtures.sampleDocument(holderID: holder).savedPreview(certificateDER: announced.value)
+        let requests = Locked(0)
+        var host = phoneHost()
+        host.certificate = { announced.value }
+        host.identityChanges = { updates.stream }
+        host.sharePreview = { _, _ in requests.value += 1; return bytes }
+        connect(h, phoneKey: key, host: host)
+        let first = try XCTUnwrap(PhoneCardSelection(h.controller))
+        showPhoneDetails(parent: window.widget, controller: h.controller, selection: first)
+        let cards = h.controller.identityCards
+        XCTAssertTrue(GTKTest.pump(until: { cards.shared(on: first.session) != nil }))
+        let view = try XCTUnwrap(PhoneCardSelection(h.controller))
+        XCTAssertEqual(view.action, .view)
+        // A reader with the same eID has a separate grant and lifetime.
+        let same = view.certificate
+        h.cardData.certificates[Fixtures.readers[0]] = same
+        h.insert(1)
+        let slot = try XCTUnwrap(h.controller.cards.first)
+        cards.reveal(.init(document: try Fixtures.sampleDocument(), certificate: same, source: .reader(slot.key)))
+        h.insert(0)
+        XCTAssertFalse(cards.hasDetails(for: same.sha1Hex))
+        XCTAssertNotNil(cards.shared(on: first.session))
+        announced.value = previewCertificate("0000000000001")
+        updates.continuation.yield(())
+        XCTAssertTrue(h.settle(until: {
+            h.controller.phone.certificate?.der == announced.value && !cards.unlocked &&
+                GTKTest.visibleDialog(self.window) == nil
+        }, timeout: 3))
+        XCTAssertEqual(PhoneCardSelection(h.controller)?.action, .importPhone)
+        XCTAssertFalse(first.canOpen(h.controller))
+        showPhoneDetails(parent: window.widget, controller: h.controller, selection: view)
+        GTKTest.pump()
+        XCTAssertEqual(requests.value, 1)
+        XCTAssertNil(GTKTest.visibleDialog(window))
+        XCTAssertTrue(h.previewVault.saves.isEmpty && h.vault.saves.isEmpty && h.pinRequests.isEmpty)
+    }
+
+    func testPhoneWithNoSharingCapabilityCanRegisterButNeverRequestsAPhoto() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Phone")])
+        connect(h, phoneKey: key)
+        let selected = try XCTUnwrap(PhoneCardSelection(h.controller))
+        XCTAssertNil(selected.action)
+        presentCardSettings(parent: window.widget, controller: h.controller)
+        GTKTest.pump(0.4)
+        let settings = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(settings.widget, text: L10n.text(.card_phone_no_import)))
+        XCTAssertTrue(GTKTest.buttons(settings.widget, tooltip: L10n.text(.phone_preview_hint)).isEmpty)
+        GTKTest.dismissDialogs(window)
+        showSavedCards(parent: window.widget, controller: h.controller)
+        GTKTest.pump(0.4)
+        let saved = try XCTUnwrap(dialog)
+        GTKTest.click(GTKTest.button(saved.widget, labelled: L10n.text(.linux_cards_add)))
+        GTKTest.pump(0.4)
+        let add = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(add.widget, text: L10n.text(.card_phone_add_hint)))
+        XCTAssertTrue(GTKTest.buttons(add.widget, labelled: L10n.text(.phone_preview_get)).isEmpty)
+        GTKTest.click(GTKTest.button(add.widget, labelled: L10n.text(.linux_cards_add)))
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == saved }))
+        XCTAssertEqual(h.controller.identityCards.index.cards, [.init(id: selected.certificate.sha1Hex)])
+        XCTAssertTrue(h.previewVault.saves.isEmpty && h.vault.saves.isEmpty && h.pinRequests.isEmpty)
+    }
+
     func testPhonePreviewExplainsTheFailureWithoutRequestingAPIN() throws {
         let phoneKey = PhoneSignerIdentityKey()
         let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])
@@ -318,14 +455,16 @@ final class PhoneSignerViewTests: GnomeTestCase {
         showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
         let sheet = try XCTUnwrap(dialog).cast(GtkWidget.self)
         let cases: [(PhoneSignerFailureCode, L10n.Key)] = [
-            (.declined, .phone_preview_declined), (.busy, .phone_error_busy_recovery),
-            (.cancelled, .phone_preview_cancelled), (.noCard, .linux_cards_phone_error),
+            (.declined, .phone_preview_declined), (.busy, .phone_preview_busy),
+            (.cancelled, .phone_preview_cancelled), (.noCard, .phone_preview_missing),
             (.cardChanged, .phone_preview_mismatch), (.unsupported, .phone_error_update),
             (.connectionLost, .phone_error_connection), (.invalidRequest, .phone_preview_failed)
         ]
         for (code, key) in cases {
             refusal.value = code
-            GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet, labelled: L10n.text(.identity_read)).last))
+            if code != .declined { // Clicking Import starts the first request, retries are explicit.
+                GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet, labelled: L10n.text(.phone_preview_get)).last))
+            }
             XCTAssertTrue(h.settle(until: {
                 !h.controller.identityCards.busy && GTKTest.contains(sheet, text: L10n.text(key))
             }, timeout: 3), code.rawValue)
@@ -353,8 +492,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
         let id = try XCTUnwrap(h.controller.phone.certificate?.sha1Hex)
         showIdentityDetails(parent: window.widget, controller: h.controller, usingPhone: true)
         let sheet = try XCTUnwrap(dialog)
-        GTKTest.click(try XCTUnwrap(GTKTest.buttons(sheet.cast(), labelled: L10n.text(.identity_read)).last))
         XCTAssertTrue(h.settle(until: { started.value && cards.busy }, timeout: 3))
+        XCTAssertTrue(GTKTest.contains(sheet.widget, text: L10n.text(.phone_preview_wait)))
         cards.lock()
         XCTAssertTrue(h.settle(until: {
             cancelled.value && !cards.busy && GTKTest.visibleDialog(self.window) == nil

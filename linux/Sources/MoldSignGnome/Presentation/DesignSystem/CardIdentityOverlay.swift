@@ -5,13 +5,23 @@ import Foundation
 /// own keyboard focus, and keeps the card's ordinary click and selection actions intact.
 final class CardIdentityOverlay {
     enum Action {
-        case read, unlock, view
+        case read, unlock, view, importPhone
 
         var title: String {
             switch self {
             case .read: return L10n.text(.linux_read_details)
             case .unlock: return L10n.text(.linux_unlock_details)
             case .view: return L10n.text(.linux_view_details)
+            case .importPhone: return L10n.text(.phone_preview_short)
+            }
+        }
+
+        var fullTitle: String {
+            switch self {
+            case .read: return title
+            case .unlock: return L10n.text(.identity_preview_open)
+            case .view: return L10n.text(.linux_cards_show)
+            case .importPhone: return L10n.text(.phone_preview_get)
             }
         }
 
@@ -20,6 +30,7 @@ final class CardIdentityOverlay {
             case .read: return "camera-photo-symbolic"
             case .unlock: return "changes-prevent-symbolic"
             case .view: return "dialog-information-symbolic"
+            case .importPhone: return "document-save-symbolic"
             }
         }
     }
@@ -92,8 +103,8 @@ final class CardIdentityOverlay {
         guard let action else { return }
         gtk_image_set_from_icon_name(icon.opaque, action.icon)
         setLabel(caption, action.title)
-        gtk_widget_set_tooltip_text(button, action.title)
-        setAccessibleLabel(button, action.title)
+        gtk_widget_set_tooltip_text(button, action == .importPhone ? L10n.text(.phone_preview_hint) : action.fullTitle)
+        setAccessibleLabel(button, action.fullTitle)
         updateCaption()
     }
 }

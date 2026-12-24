@@ -656,6 +656,9 @@ eSemnBun</value></data>
   <data name="identity_preview_failed" xml:space="preserve"><value>Не удалось открыть сохранённую копию. Повторите попытку или прочитайте чип.</value></data>
   <data name="identity_access_delete_failed" xml:space="preserve"><value>Не удалось удалить сохранённые данные.</value></data>
   <data name="identity_private" xml:space="preserve"><value>Фото и данные можно сохранить после чтения карты.</value></data>
+  <data name="card_view_short" xml:space="preserve"><value>Открыть</value></data>
+  <data name="card_unlock_short" xml:space="preserve"><value>Разблокировать</value></data>
+  <data name="phone_preview_privacy" xml:space="preserve"><value>При отключении телефона или смене карты предпросмотр закроется. Сохраните копию, чтобы открыть её позже.</value></data>
   <data name="phone_preview_short" xml:space="preserve"><value>Получить</value></data>
   <data name="ui_signing_certificate" xml:space="preserve"><value>Сертификат подписи</value></data>
   <data name="ui_identity_card" xml:space="preserve"><value>Удостоверение личности</value></data>

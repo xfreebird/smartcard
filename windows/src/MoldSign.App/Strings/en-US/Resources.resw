@@ -656,6 +656,9 @@ eSemnBun</value></data>
   <data name="identity_preview_failed" xml:space="preserve"><value>Couldn’t open the saved copy. Try again or read the chip instead.</value></data>
   <data name="identity_access_delete_failed" xml:space="preserve"><value>Couldn’t remove the saved details.</value></data>
   <data name="identity_private" xml:space="preserve"><value>You can save the photo and details after reading the card.</value></data>
+  <data name="card_view_short" xml:space="preserve"><value>View</value></data>
+  <data name="card_unlock_short" xml:space="preserve"><value>Unlock</value></data>
+  <data name="phone_preview_privacy" xml:space="preserve"><value>The preview clears when you disconnect or switch cards. Save a copy to open it later.</value></data>
   <data name="phone_preview_short" xml:space="preserve"><value>Import</value></data>
   <data name="ui_signing_certificate" xml:space="preserve"><value>Signing certificate</value></data>
   <data name="ui_identity_card" xml:space="preserve"><value>Identity card</value></data>

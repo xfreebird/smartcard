@@ -138,7 +138,7 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(if (reviewing) R.string.eidui_details else R.string.eidui_title), Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (!reviewing) TextButton(onClick = {
+        if (!reviewing) FilledTonalButton(onClick = {
             if (step == Entry.Camera) step = Entry.Choose else onDismiss()
         }) { Text(stringResource(R.string.action_cancel)) }
     }
@@ -198,7 +198,8 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
             if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             else Text(stringResource(if (result == null) R.string.eidui_read_certificate else R.string.eidui_save_card))
         }
-        TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = onDismiss, enabled = !saving,
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.eidui_close))
         }
         return
@@ -212,7 +213,7 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
                     error = R.string.eidui_camera_failed
                     step = Entry.Choose
                 })
-                TextButton(onClick = { step = Entry.Choose }) { Text(stringResource(R.string.eidui_entry_change)) }
+                OutlinedButton(onClick = { step = Entry.Choose }) { Text(stringResource(R.string.eidui_entry_change)) }
                 return@Column
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -288,7 +289,7 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
                     else ActionText(Icons.Outlined.CreditCard, R.string.eidui_entry_reader)
                 }
                 Text(stringResource(R.string.eidui_entry_no_pin), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { error = 0; step = Entry.Choose }) { Text(stringResource(R.string.eidui_entry_change)) }
+                OutlinedButton(onClick = { error = 0; step = Entry.Choose }) { Text(stringResource(R.string.eidui_entry_change)) }
             }
         }
     }

@@ -16,6 +16,7 @@ public sealed record IdentityCardContent
     public CardStatusTone Tone { get; init; }
     public string StatusText { get; init; } = "";
     public bool IsSelected { get; init; }
+    public double DisclosureWidth { get; init; }
     public bool UsedForSigning { get; init; }
     public string AccessibilityLabel { get; init; } = "";
     public string PlaceholderGlyph { get; init; } = "";

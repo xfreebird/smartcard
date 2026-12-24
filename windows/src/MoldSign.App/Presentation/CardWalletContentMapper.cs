@@ -26,7 +26,7 @@ internal static class CardWalletContentMapper
             Reader = item.Reader, Surname = certificate is null ? null : surname,
             GivenNames = certificate is null ? null : given,
             ValidUntil = expiry?.Date,
-            Portrait = App.Current.Services?.PortraitFor(item.Reader, certificate?.Sha1),
+            Portrait = App.Current.Services?.PortraitFor(item.Reader, certificate),
             Issuer = certificate?.IssuerName, HueOffset = CardArt.HueOffset(certificate?.Sha1),
             Tone = tone, IsSelected = item.IsSelected, UsedForSigning = used,
             StatusText = item.Problem is { } problem ? AppState.ErrorText(problem)
@@ -48,7 +48,7 @@ internal static class CardWalletContentMapper
         {
             IsCard = true, Surname = surname, GivenNames = given,
             ValidUntil = expiry.Date,
-            Portrait = App.Current.Services.PortraitFor(null, certificate.Sha1),
+            Portrait = App.Current.Services.PortraitFor(null, certificate),
             Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1),
             Tone = connected ? CardStatusTone.Ready : CardStatusTone.Reading, IsSelected = true, StatusText = phone,
             AccessibilityLabel = $"{certificate.CommonName}, {phone}", Labels = Labels(expiry),

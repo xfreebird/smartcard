@@ -16198,19 +16198,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Citește cardul"
+            "value": "Adaugă un card"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the card"
+            "value": "Add a card"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Считать карту"
+            "value": "Добавить карту"
           }
         }
       }

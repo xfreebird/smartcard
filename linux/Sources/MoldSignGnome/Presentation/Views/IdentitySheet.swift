@@ -3,7 +3,7 @@ import Foundation
 import MoldSignKit
 
 /// One dialog for a fresh read, an offline saved copy or a refresh. Closing it
-/// cancels the in-flight request. The main wallet sees only committed results.
+/// cancels the in-flight request. Phone grants stay confined to that connection.
 final class IdentitySheet {
     private let controller: AppController
     private var phone: Bool
@@ -21,9 +21,12 @@ final class IdentitySheet {
     private var reading = false
     private var unsaved = false
     private var preview: IdentityCards.Preview?
+    private var boundPhone: PhoneCardSelection?
+    private let phoneOwner = UUID()
     private var slotKey: String?
     private var form = [String](repeating: "", count: 3)
     private var previous: String?
+    private var previousPhone: PhoneCardSelection?
     private var fieldGeneration = 0
 
     init(_ controller: AppController, phone: Bool, id: String? = nil) {
@@ -49,7 +52,7 @@ final class IdentitySheet {
         copy.source.matches(copy.certificate, cards: controller.cards, phone: controller.identitySession)
     }
 
-    func present(_ parent: Widget, open: Bool = false) {
+    func present(_ parent: Widget, open: Bool = false, requested: PhoneCardSelection? = nil) {
         self.parent = parent
         adw_dialog_set_title(dialog, L10n.text(.identity_details))
         adw_dialog_set_content_width(dialog, 540)
@@ -69,40 +72,57 @@ final class IdentitySheet {
             closed = true
             controller.unobserve(token)
             task?.cancel()
-            if !unsaved, let preview { directory.previewClosed(preview.certificate.sha1Hex) }
+            if let preview, !unsaved || phone {
+                directory.previewClosed(preview.certificate.sha1Hex, shared: unsaved)
+            }
             preview = nil
             form.removeAll()
-            controller.setIdentityPhoneWanted(false)
+            controller.setIdentityPhoneWanted(false, owner: phoneOwner)
         }
         adw_dialog_present(dialog, parent)
-        if open, let id = requestedID {
-            if let copy = directory.preview(id), valid(copy) {
-                show(copy, saved: directory.hasSaved(for: id))
-                return
-            }
-            if directory.hasSaved(for: id) {
-                loading(.identity_preview_progress)
-                let expected = certificate?.der
-                let source: IdentityCards.Source
-                if let session = controller.identitySession, phone, expected != nil { source = .phone(session) }
-                else if !phone, let slot, expected != nil { source = .reader(slot.key) }
-                else { source = .local }
-                directory.unlock(id, matching: expected) { [weak self] copy in
-                    guard let self, self.current else { return }
-                    if var copy {
-                        copy.source = source
-                        guard self.valid(copy) else { return self.invalidate() }
-                        self.directory.reveal(copy)
-                        self.show(copy, saved: true)
-                    } else {
-                        self.start()
-                        self.message(.identity_preview_failed)
-                    }
-                }
-                return
+        if let requested { return openPhone(requested) }
+        if open, let id = requestedID { return openCopy(id) }
+        start()
+    }
+
+    private func openPhone(_ selected: PhoneCardSelection, refresh: Bool = false) {
+        guard current, phone, selected.canOpen(controller),
+              certificate?.der == selected.certificate.der else { return invalidate() }
+        boundPhone = selected
+        if refresh || selected.action == .importPhone {
+            guard selected.session.supportsPreview else { return message(.card_phone_no_import) }
+            reading = true
+            read(cert: selected.certificate)
+        } else if let shared = directory.shared(on: selected.session) {
+            show(shared, saved: false)
+        } else {
+            openCopy(selected.certificate.sha1Hex)
+        }
+    }
+
+    private func openCopy(_ id: String) {
+        let expected = certificate?.der
+        if let copy = directory.preview(id), valid(copy), expected == nil || copy.certificate.der == expected {
+            return show(copy, saved: directory.hasSaved(for: id))
+        }
+        guard directory.hasSaved(for: id) else { return start() }
+        loading(.identity_preview_progress)
+        let source: IdentityCards.Source
+        if let session = controller.identitySession, phone, expected != nil { source = .phone(session) }
+        else if !phone, let slot, expected != nil { source = .reader(slot.key) }
+        else { source = .local }
+        directory.unlock(id, matching: expected) { [weak self] copy in
+            guard let self, self.current else { return }
+            if var copy {
+                copy.source = source
+                guard self.valid(copy) else { return self.invalidate() }
+                self.directory.reveal(copy)
+                self.show(copy, saved: true)
+            } else {
+                self.start()
+                self.message(.identity_preview_failed)
             }
         }
-        start()
     }
 
     private func invalidate() {
@@ -126,6 +146,9 @@ final class IdentitySheet {
 
     private func update() {
         guard current else { return invalidate() }
+        if let boundPhone, boundPhone.session !== controller.identitySession ||
+            boundPhone.certificate.der != certificate?.der { return invalidate() }
+        if unsaved, let boundPhone, directory.shared(on: boundPhone.session) == nil { return invalidate() }
         if let preview, !valid(preview) || (!unsaved && !directory.hasDetails(for: preview.certificate.sha1Hex)) {
             return invalidate()
         }
@@ -188,16 +211,20 @@ final class IdentitySheet {
         unsaved = false
         previous = nil
         adw_dialog_set_title(dialog, L10n.text(.identity_read))
-        controller.setIdentityPhoneWanted(phone)
+        controller.setIdentityPhoneWanted(phone, owner: phoneOwner)
         renderForm()
     }
 
     private func renderForm() {
         let available = controller.cards.compactMap { $0.certificate == nil ? nil : $0 }
-        let connected = controller.identitySession != nil
+        let selection = phone ? PhoneCardSelection(controller) : nil
+        let connected = selection != nil
+        let busy = controller.isSigning || controller.bridgeSigning || directory.busy || controller.phone.stage != nil
         let key = [phone ? "P" : "R", certificate?.sha1Hex ?? "", slot?.key ?? "", controller.status.title,
-                   String(connected), String(describing: controller.phonePanel.kind), available.map(\.key).joined()].joined(separator: "|")
-        guard previous != key else { return }
+                   String(connected), String(describing: controller.phonePanel.kind), available.map(\.key).joined(),
+                   phone ? "\(directory.revision):\(busy)" : ""].joined(separator: "|")
+        guard previous != key || previousPhone != selection else { return }
+        previousPhone = selection
         previous = key
         reset()
         let methods = hbox(classes: ["linked"])
@@ -208,6 +235,7 @@ final class IdentitySheet {
             onSignal(method, "clicked") { [weak self] in
                 guard let self else { return }
                 if self.phone == choice { gtk_toggle_button_set_active(method.cast(), 1); return }
+                self.boundPhone = nil
                 self.phone = choice
                 self.start()
             }
@@ -217,16 +245,11 @@ final class IdentitySheet {
         if phone {
             let content = PhonePanelContent(panel: controller.phonePanel, stage: nil, busy: false)
             append(body, image("phone-symbolic", size: 64, classes: ["accent"]))
-            if let cert = certificate, connected {
+            if let cert = certificate, let selection {
                 append(body, centered(cert.holder))
-                append(body, centered(L10n.text(.linux_cards_phone)))
-                if controller.identitySession?.supportsPreview == true {
-                    append(footer, button(L10n.text(.identity_read), classes: ["suggested-action"]) { [weak self] in
-                        self?.read(cert: cert)
-                    })
-                } else { message(.phone_error_update) }
+                phoneActions(selection)
             } else if connected && controller.phone.certificate != nil {
-                message(.phone_preview_mismatch)
+                message(.card_phone_match)
             } else {
                 append(body, centered(content.title))
                 if !content.hint.isEmpty { append(body, centered(content.hint)) }
@@ -298,6 +321,41 @@ final class IdentitySheet {
         }
     }
 
+    /// Registering a phone card only records its public identifier. Requesting
+    /// the portrait is a separate explicit action, approved on the phone.
+    private func phoneActions(_ selected: PhoneCardSelection) {
+        let id = selected.certificate.sha1Hex
+        let adding = requestedID == nil
+        let register = adding && !directory.index.cards.contains { $0.id == id }
+        if adding {
+            append(body, centered(L10n.text(register ? .card_phone_add_hint : .card_phone_registered)))
+        }
+        let refresh = !adding && boundPhone == nil && directory.hasSaved(for: id)
+        let action: CardIdentityOverlay.Action? = refresh ? (selected.supportsImport ? .importPhone : nil) : selected.action
+        if let action {
+            if action == .importPhone {
+                append(body, centered(L10n.text(.phone_preview_hint)))
+                append(body, centered(L10n.text(.phone_preview_privacy)))
+            }
+            let details = button(action.fullTitle, classes: register ? [] : ["suggested-action"]) { [weak self] in
+                self?.openPhone(selected, refresh: refresh)
+            }
+            setSensitive(details, selected.canOpen(controller))
+            append(footer, details)
+        } else {
+            append(body, centered(L10n.text(.card_phone_no_import)))
+        }
+        if register {
+            let add = button(L10n.text(.linux_cards_add), classes: ["suggested-action"]) { [weak self] in
+                guard let self, self.current, selected.canOpen(self.controller) else { return }
+                guard self.directory.register(id) else { return self.message(.card_phone_failed) }
+                adw_dialog_close(self.dialog)
+            }
+            setSensitive(add, selected.canOpen(controller))
+            append(footer, add)
+        }
+    }
+
     private func entries() -> [Widget] {
         let generation = fieldGeneration
         return [L10n.Key.identity_number, .identity_birth, .identity_expiry].enumerated().map { index, key in
@@ -356,7 +414,7 @@ final class IdentitySheet {
             return message(.identity_invalid)
         }
         guard directory.begin() else { return message(.identity_failed) }
-        loading(activePhone ? .phone_stage_approval : .identity_reading)
+        loading(activePhone ? .phone_preview_wait : .identity_reading)
         task = Task.detached { [weak self] in
             let result: Result<IdentityDocument, Error>
             do {
@@ -385,7 +443,12 @@ final class IdentitySheet {
                 switch result {
                 case .success(let document):
                     self.form = ["", "", ""]
-                    self.show(.init(document: document, certificate: cert, source: source), saved: false)
+                    let copy = IdentityCards.Preview(document: document, certificate: cert, source: source)
+                    if activePhone {
+                        guard session?.supportsPreview == true else { return self.invalidate() }
+                        self.directory.revealShared(copy)
+                    }
+                    self.show(copy, saved: false)
                 case .failure(let error):
                     self.start()
                     self.message(UserFacingError.identityRead(error, phone: activePhone))
@@ -410,10 +473,13 @@ final class IdentitySheet {
         } else { append(body, centered(L10n.text(.identity_photo_unavailable))) }
         if !controller.isDemo || !DemoMode.screenshotCapture {
             let source: L10n.Key = controller.isDemo ? .ui_demo_data_no_real_card_pin_or_signatures :
-                (saved ? .identity_preview_source : .identity_chip)
+                (saved ? .identity_preview_source : phone ? .phone_preview_source : .identity_chip)
             append(body, centered(L10n.text(source)))
         }
-        if saved {
+        // A regular approved phone preview can be used without also agreeing
+        // to keep a local copy. Add card remains a review-only step until Save.
+        let usable = saved || (phone && requestedID != nil && !controller.isDemo)
+        if usable {
             let export = button(L10n.text(.identity_export)) { [weak self] in self?.exportPhoto() }
             setSensitive(export, !controller.isDemo)
             gtk_widget_set_halign(export, GTK_ALIGN_CENTER)
@@ -425,14 +491,15 @@ final class IdentitySheet {
             let title = L10n.text(key)
             let heading = label(title, classes: ["dim-label"], wrap: true)
             gtk_widget_set_size_request(heading, 128, -1)
-            let text = label(value, xalign: 1, wrap: true, selectable: saved)
+            let text = label(value, xalign: 1, wrap: true, selectable: usable)
             gtk_label_set_justify(text.opaque, GTK_JUSTIFY_RIGHT)
             gtk_label_set_wrap_mode(text.opaque, PANGO_WRAP_WORD_CHAR)
             gtk_widget_set_hexpand(text, 1)
             let row = hbox(spacing: 8, [heading, text])
             margins(row, 8)
-            if saved {
-                let action = iconButton("edit-copy-symbolic", tooltip: localized(.identity_copy_value, title)) {
+            if usable {
+                let action = iconButton("edit-copy-symbolic", tooltip: localized(.identity_copy_value, title)) { [weak self] in
+                    guard let self, self.current, let preview = self.preview, self.valid(preview) else { return }
                     copyToClipboard(value)
                 }
                 append(row, action)
@@ -452,7 +519,7 @@ final class IdentitySheet {
         field(.identity_certificate, copy.certificate.notAfter.map(Format.cardDate))
         append(body, list)
         if saved {
-            if !controller.isDemo, let slot = controller.cards.first(where: { $0.certificate?.der == copy.certificate.der }), !slot.hasStoredPIN {
+            if !phone, !controller.isDemo, let slot = controller.cards.first(where: { $0.certificate?.der == copy.certificate.der }), !slot.hasStoredPIN {
                 append(footer, button(L10n.text(.linux_cards_set_pin)) { [weak self] in
                     self?.controller.savePINForCard(slot)
                 })
@@ -460,14 +527,17 @@ final class IdentitySheet {
             append(footer, button(L10n.text(.identity_lock_now)) { [weak self] in self?.directory.lock() })
         } else {
             // A pending save is outside the wallet's cache, but still private.
-            if directory.index.minutes > 0 {
+            if !phone, directory.index.minutes > 0 {
                 let draft = fieldGeneration
                 after(milliseconds: UInt32(min(60, directory.index.minutes)) * 60_000) { [weak self] in
                     guard let self, self.current, self.unsaved, self.fieldGeneration == draft else { return }
                     self.invalidate()
                 }
             }
-            if !controller.isDemo { append(body, centered(L10n.text(.linux_cards_privacy))) }
+            if !controller.isDemo { append(body, centered(L10n.text(phone ? .phone_preview_privacy : .linux_cards_privacy))) }
+            if phone {
+                append(footer, button(L10n.text(.identity_lock_now)) { [weak self] in self?.directory.lock() })
+            }
             append(footer, button(L10n.text(.linux_cards_save), classes: ["suggested-action"]) { [weak self] in
                 guard let self, self.current, let copy = self.preview, self.valid(copy) else { return }
                 setSensitive(self.footer, false)
@@ -489,7 +559,7 @@ final class IdentitySheet {
             portrait.starts(with: [0xff, 0x4f]) ? ".j2k" : ".jp2"
         chooseSaveLocation(parent: parent.cast(), title: L10n.text(.identity_export_title),
                            name: L10n.text(.identity_photo_filename) + suffix) { [weak self] path in
-            guard let self, self.current, let path, let copy = self.preview else { return }
+            guard let self, self.current, let path, let copy = self.preview, self.valid(copy) else { return }
             do {
                 try copy.document.portrait.write(to: URL(fileURLWithPath: path), options: .atomic)
                 self.controller.toast?(L10n.text(.identity_exported))

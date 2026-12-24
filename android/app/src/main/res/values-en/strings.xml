@@ -542,7 +542,7 @@ eSemnBun</string>
   <string name="computer_section_card">Card used</string>
   <string name="computer_card_none">No card chosen</string>
   <string name="computer_card_none_hint">The computer needs to know which card signs. No PIN is required.</string>
-  <string name="computer_card_read">Read the card</string>
+  <string name="computer_card_read">Add a card</string>
   <string name="computer_section_computers">Computers</string>
   <string name="computer_connected_badge">Connected</string>
   <string name="computer_paired_on">Added on %1$s</string>

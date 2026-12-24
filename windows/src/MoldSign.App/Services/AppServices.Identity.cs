@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.UI.Xaml.Media;
+using MoldSign.App.Presentation;
 using MoldSign.Core;
 using MoldSign.Core.PhoneSigner;
 using MoldSign.Desktop;
@@ -114,24 +115,39 @@ public sealed partial class AppServices
         _details is { } open && open.Reader == reader && open.Certificate.AsSpan().SequenceEqual(certificate)
             ? (open.Document, open.FromSavedCopy) : null;
 
-    /// <summary>The photo for the card on screen, while its details are open.</summary>
-    public ImageSource? PortraitFor(string? reader, string? certificateSha1)
+    // Cached certificates remain visible between connections. Neither a preview nor a
+    // sharing request may use them until the exact certificate is live on the paired session.
+    internal bool IsLivePhoneCard(PhoneIdentityPreview.Card card) =>
+        !_disposed && !IsDemo && UsePhone && Phone.SessionFor(card) is not null;
+
+    internal bool CanOpenPhoneDetails => _mainWindowVisible && !IsOperationActive && _phoneCancel is null
+        && Volatile.Read(ref _bridgePhoneRequests) == 0 && Phone.Stage is null && Phone.Pairing is null;
+
+    internal PhoneDetailsOffer? PhoneOffer(CertificateSummary? displayed)
     {
-        if (certificateSha1 is null) return null;
-        if (IsDemo) return _demoPortraits.GetValueOrDefault(certificateSha1);
-        if (reader is null)
-            return Phone.Preview.Document is not null && Phone.Preview.Selected?.Certificate.Sha1 == certificateSha1
-                ? _phonePortrait : null;
-        return _details is { } open && open.Reader == reader && Convert.ToHexString(SHA1.HashData(open.Certificate))
-            .Equals(certificateSha1, StringComparison.OrdinalIgnoreCase) ? open.Portrait : null;
+        if (displayed is null || Phone.Preview.Selected is not { } card || !IsLivePhoneCard(card)) return null;
+        return PhoneDetailsOffer.For(Phone.Preview, displayed, Cards.HasDetails(card.Certificate.Sha1));
     }
 
-    /// <summary>The document's last day for the card on screen (YYMMDD), while its details are open; null when not known.</summary>
+    private bool ShowsPhoneDocument(CertificateSummary certificate) =>
+        Phone.Preview.Selected is { } card && IsLivePhoneCard(card)
+            && card.Certificate.Der.AsSpan().SequenceEqual(certificate.Der) && Phone.Preview.Document is not null;
+
+    /// <summary>The photo for the card on screen, while its details are open.</summary>
+    public ImageSource? PortraitFor(string? reader, CertificateSummary? certificate)
+    {
+        if (certificate is null) return null;
+        if (IsDemo) return _demoPortraits.GetValueOrDefault(certificate.Sha1);
+        if (reader is null) return ShowsPhoneDocument(certificate) ? _phonePortrait : null;
+        return DetailsOf(reader, certificate.Der) is not null ? _details?.Portrait : null;
+    }
+
+    /// <summary>The document's last day for the card on screen (YYMMDD), while its details are open.</summary>
     public string? DocumentExpiryFor(string? reader, CertificateSummary certificate)
     {
         if (IsDemo) return DemoIdentity.ExpiryOf(certificate);
         if (reader is not null) return DetailsOf(reader, certificate.Der)?.Document.ExpiryDate;
-        return Phone.Preview.Selected?.Certificate.Sha1 == certificate.Sha1 ? Phone.Preview.Document?.ExpiryDate : null;
+        return ShowsPhoneDocument(certificate) ? Phone.Preview.Document?.ExpiryDate : null;
     }
 
     private async Task OpenAsync(OpenDetails details)
@@ -150,8 +166,9 @@ public sealed partial class AppServices
         try
         {
             _phonePortrait = null;
-            if (Phone.Preview.Document is null) DetailsChanged?.Invoke();
-            else await Phone.Preview.DecodePortraitAsync<ImageSource>(CardPortrait.SourceAsync, portrait =>
+            DetailsChanged?.Invoke();
+            if (Phone.Preview.Document is null) return;
+            await Phone.Preview.DecodePortraitAsync<ImageSource>(CardPortrait.SourceAsync, portrait =>
             {
                 _phonePortrait = portrait;
                 DetailsChanged?.Invoke();
@@ -208,6 +225,7 @@ public sealed partial class AppServices
     /// <summary>The same for the card on the phone.</summary>
     public Task OpenSavedPhoneDetailsAsync(PhoneIdentityPreview.Card card, CancellationToken cancellation)
     {
+        if (!CanOpenPhoneDetails || !IsLivePhoneCard(card)) throw new OperationCanceledException();
         var id = card.Certificate.Sha1;
         return Phone.Preview.LoadAsync(card, PhoneIdentityPreview.Origin.SavedCopy, async cancelled =>
             await Unlock.LoadAsync(card.Certificate.Der, id, Reader(id), silent: false, cancelled)

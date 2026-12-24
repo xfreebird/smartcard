@@ -642,6 +642,19 @@ enum L10n {
         case linux_cards_connect
         case linux_cards_phone
         case linux_cards_phone_error
+        case phone_preview_get
+        case phone_preview_short
+        case phone_preview_hint
+        case phone_preview_wait
+        case phone_preview_source
+        case card_phone_no_import
+        case card_phone_registered
+        case card_phone_match
+        case card_phone_failed
+        case phone_preview_missing
+        case phone_preview_busy
+        case card_phone_add_hint
+        case phone_preview_privacy
         case phone_preview_cancelled
         case phone_preview_declined
         case phone_preview_mismatch
@@ -3916,6 +3929,71 @@ enum L10n {
     "ro": "Nu s-au primit date. Salvează fotografia și datele pe telefon și încearcă din nou.",
     "en": "No details received. Save the photo and details on your phone and try again.",
     "ru": "Данные не получены. Сохраните фотографию и данные на телефоне и повторите попытку."
+  },
+  "phone_preview_get": {
+    "ro": "Preia datele de pe telefon",
+    "en": "Get details from phone",
+    "ru": "Получить данные с телефона"
+  },
+  "phone_preview_short": {
+    "ro": "Preia",
+    "en": "Import",
+    "ru": "Получить"
+  },
+  "phone_preview_hint": {
+    "ro": "Solicită fotografia și datele salvate pe telefon. Confirmă pe telefon pentru a le trimite pe acest calculator.",
+    "en": "Request the saved photo and card details. Approve on your phone to send them to this computer.",
+    "ru": "Запросите сохранённые фото и данные карты. Подтвердите на телефоне отправку на этот компьютер."
+  },
+  "phone_preview_wait": {
+    "ro": "Confirmă pe telefon pentru a primi fotografia și datele cărții…",
+    "en": "Approve on your phone to share the photo and card details…",
+    "ru": "Подтвердите на телефоне отправку фото и данных карты…"
+  },
+  "phone_preview_source": {
+    "ro": "De pe telefon",
+    "en": "From phone",
+    "ru": "С телефона"
+  },
+  "card_phone_no_import": {
+    "ro": "Acest telefon nu poate trimite fotografia și datele. Folosește un cititor de carduri.",
+    "en": "This phone can’t share card details. Use a card reader instead.",
+    "ru": "Этот телефон не может отправить данные карты. Используйте считыватель."
+  },
+  "card_phone_registered": {
+    "ro": "Cardul este deja salvat pe acest calculator.",
+    "en": "This card is already saved on this computer.",
+    "ru": "Эта карта уже сохранена на этом компьютере."
+  },
+  "card_phone_match": {
+    "ro": "Alege același card în eSemnBun pe telefon.",
+    "en": "Select this same card in eSemnBun on your phone.",
+    "ru": "Выберите эту же карту в eSemnBun на телефоне."
+  },
+  "card_phone_failed": {
+    "ro": "Cardul nu a putut fi adăugat. Verifică legătura cu telefonul și încearcă din nou.",
+    "en": "Couldn’t add the card. Check your phone connection and try again.",
+    "ru": "Не удалось добавить карту. Проверьте подключение телефона и повторите попытку."
+  },
+  "phone_preview_missing": {
+    "ro": "În eSemnBun pe telefon, deschide Setări și salvează fotografia și datele acestui card.",
+    "en": "On your phone, open eSemnBun Settings and save the photo and details for this card first.",
+    "ru": "Сначала сохраните фото и данные этой карты в настройках eSemnBun на телефоне."
+  },
+  "phone_preview_busy": {
+    "ro": "Termină operațiunea de pe telefon, apoi încearcă din nou.",
+    "en": "Finish the current step on your phone, then try again.",
+    "ru": "Завершите текущее действие на телефоне и повторите попытку."
+  },
+  "card_phone_add_hint": {
+    "ro": "Adaugă acest card fără să soliciți fotografia, datele sau PIN-ul.",
+    "en": "Add this card without requesting its photo, details or PIN.",
+    "ru": "Добавьте карту без запроса фотографии, данных или PIN-кода."
+  },
+  "phone_preview_privacy": {
+    "ro": "Previzualizarea se închide când deconectezi telefonul sau schimbi cardul. Salvează o copie pentru a o deschide mai târziu.",
+    "en": "The preview clears when you disconnect or switch cards. Save a copy to open it later.",
+    "ru": "При отключении телефона или смене карты предпросмотр закроется. Сохраните копию, чтобы открыть её позже."
   },
   "phone_preview_cancelled": {
     "ro": "Transferul a fost anulat sau a expirat. Încearcă din nou.",

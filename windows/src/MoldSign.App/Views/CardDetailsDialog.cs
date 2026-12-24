@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using MoldSign.App.Controls;
+using MoldSign.App.Presentation;
 using MoldSign.App.Services;
 using MoldSign.Core;
 using MoldSign.Core.PhoneSigner;
@@ -16,8 +17,13 @@ namespace MoldSign.App.Views;
 
 /// <summary>Whose details: the card in a reader, the card on the phone, or a saved copy opened in Settings.</summary>
 internal sealed record CardDetailsTarget(CertificateSummary Certificate, string? Reader = null, PhoneIdentityPreview.Card? Phone = null,
-                                         SavedCard? Saved = null)
+                                         SavedCard? Saved = null, PhoneDetailsAction? Requested = null)
 {
+    internal static CardDetailsTarget? FromPhone(AppServices services, PhoneDetailsOffer offer) =>
+        services.CanOpenPhoneDetails && !offer.Busy && offer.Action != PhoneDetailsAction.Unavailable &&
+        services.PhoneOffer(services.Phone.Certificate) == offer
+            ? new CardDetailsTarget(offer.Card.Certificate, Phone: offer.Card, Requested: offer.Action) : null;
+
     /// <summary>The card that signs now, when its photo and details can be shown: in a reader, or live on a phone that shares them.</summary>
     internal static CardDetailsTarget? Current(AppServices services)
     {
@@ -25,8 +31,7 @@ internal sealed record CardDetailsTarget(CertificateSummary Certificate, string?
             return AppState.Current.Certificate is { } fictional && MoldSign.Desktop.Identity.DemoIdentity.Person(fictional) is not null
                 ? new CardDetailsTarget(fictional) : null;
         if (services.UsePhone)
-            return services.Phone.Preview.Selected is { } phone && (phone.SupportsImport || services.Cards.HasDetails(phone.Certificate.Sha1))
-                ? new CardDetailsTarget(phone.Certificate, Phone: phone) : null;
+            return services.PhoneOffer(services.Phone.Certificate) is { } offer ? FromPhone(services, offer) : null;
         return AppState.Current is { SelectedReader: { } reader, Certificate: { Der.Length: > 0 } certificate }
             ? new CardDetailsTarget(certificate, Reader: reader) : null;
     }
@@ -39,7 +44,7 @@ internal sealed record CardDetailsTarget(CertificateSummary Certificate, string?
 internal sealed class CardDetailsDialog
 {
     private const double ContentWidth = 500;
-    private static bool s_open;
+    internal static bool IsOpen { get; private set; }
 
     private readonly AppServices _services = App.Current.Services;
     private readonly CardDetailsTarget _target;
@@ -87,11 +92,14 @@ internal sealed class CardDetailsDialog
 
     internal static async Task ShowAsync(FrameworkElement owner, CardDetailsTarget target)
     {
-        if (s_open || !App.Current.Services.IsDemo && target.Certificate.Der.Length == 0) return;
-        s_open = true;
+        var services = App.Current.Services;
+        if (IsOpen || !services.IsDemo && target.Certificate.Der.Length == 0) return;
+        if (target.Phone is { } phone && (!services.CanOpenPhoneDetails || !services.IsLivePhoneCard(phone) || services.Phone.Preview.Busy ||
+            !target.Certificate.Der.AsSpan().SequenceEqual(phone.Certificate.Der))) return;
         var dialog = new CardDetailsDialog(owner, target);
+        IsOpen = true;
         try { await dialog.RunAsync(); }
-        finally { s_open = false; dialog.Dispose(); }
+        finally { IsOpen = false; dialog.Dispose(); }
     }
 
     private async Task RunAsync()
@@ -111,9 +119,13 @@ internal sealed class CardDetailsDialog
         // Opening the window is the person's action: a saved copy opens, and the phone is asked, once.
         _dialog.Opened += (_, _) =>
         {
+            if (_target.Phone is not null && !IsPresent) { Close(); return; }
             if (Document is not null) return;
-            if (HasSavedCopy) _ = OpenSavedAsync();
-            else if (_target.Phone is { SupportsImport: true }) _ = AskPhoneAsync();
+            // The card or saved-copy state may have changed during the dialog transition.
+            // Never turn View or Unlock into a request to transfer data from the phone.
+            if (HasSavedCopy && _target.Requested is null or PhoneDetailsAction.Unlock) _ = OpenSavedAsync();
+            else if (!HasSavedCopy && _target.Phone is { SupportsImport: true } &&
+                     _target.Requested is null or PhoneDetailsAction.Import) _ = AskPhoneAsync();
         };
         await _dialog.ShowAsync();
     }
@@ -142,12 +154,12 @@ internal sealed class CardDetailsDialog
     private bool HasSavedCopy => _services.HasSavedDetails(Id);
 
     private bool IsPresent => _target.Reader is { } reader ? _services.ReaderHolding(Id) == reader
-        : _target.Phone is not { } phone || ReferenceEquals(phone, _services.Phone.Preview.Selected);
+        : _target.Phone is not { } phone || _services.IsLivePhoneCard(phone);
 
     private IdentityDocument? Document => _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate)?.Document
         : _target.Phone is not null ? (IsPresent ? _services.Phone.Preview.Document : null) : _local;
 
-    private ImageSource? Portrait => _target.Saved is not null && !_services.IsDemo ? _localPortrait : _services.PortraitFor(_target.Reader, Id);
+    private ImageSource? Portrait => _target.Saved is not null && !_services.IsDemo ? _localPortrait : _services.PortraitFor(_target.Reader, _target.Certificate);
 
     private string SourceKey => _services.IsDemo ? DemoMode.ScreenshotCapture ? "identity_preview_source" : "demo_banner" : _target.Reader is { } reader ? _services.DetailsOf(reader, _certificate) is { FromSavedCopy: false } ? "identity_chip" : "identity_preview_source"
         : _target.Phone is not null && _services.Phone.Preview.Source == PhoneIdentityPreview.Origin.Phone ? "phone_preview_source" : "identity_preview_source";
@@ -230,6 +242,7 @@ internal sealed class CardDetailsDialog
         {
             _dialog.PrimaryButtonText = Loc.Get("identity_preview_open");
             if (_target.Reader is not null) _dialog.SecondaryButtonText = Loc.Get("identity_manual");
+            else if (_target.Phone is { SupportsImport: true }) _dialog.SecondaryButtonText = Loc.Get("phone_preview_get");
         }
         else if (_target.Phone is { SupportsImport: true }) _dialog.PrimaryButtonText = Loc.Get("phone_preview_get");
         _dialog.DefaultButton = document is null && _dialog.PrimaryButtonText.Length > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close;
@@ -263,6 +276,7 @@ internal sealed class CardDetailsDialog
             return;
         }
         args.Cancel = true;
+        if (_target.Phone is { SupportsImport: true }) { _ = AskPhoneAsync(); return; }
         _message = null;
         _entering = true;
         Show();
@@ -305,7 +319,7 @@ internal sealed class CardDetailsDialog
             TravelDocumentFailure.IntegrityFailed or TravelDocumentFailure.InvalidDocument or TravelDocumentFailure.InvalidResponse => "identity_integrity",
             _ => "identity_failed",
         },
-        _ when HasSavedCopy => "identity_preview_failed",
+        _ when _progress == "identity_preview_progress" => "identity_preview_failed",
         PhoneSignerException phone => phone.Code switch
         {
             PhoneSignerFailureCode.Declined or PhoneSignerFailureCode.Cancelled => "phone_preview_declined",
@@ -327,6 +341,7 @@ internal sealed class CardDetailsDialog
 
     private Task AskPhoneAsync() => WorkAsync("phone_preview_wait", async cancelled =>
     {
+        if (!_services.CanOpenPhoneDetails || !IsPresent) return "phone_preview_busy";
         await _services.Phone.ImportPreviewAsync(_target.Phone!, cancelled);
         return null;
     });
@@ -541,7 +556,7 @@ internal sealed class CardDetailsDialog
         Grid.SetColumn(button, 1);
         row.Children.Add(button);
         _body.Children.Add(row);
-        if (!saved) _body.Children.Add(Text(Loc.Get("identity_export_privacy"), caption: true));
+        if (!saved) _body.Children.Add(Text(Loc.Get(_target.Phone is null ? "identity_export_privacy" : "phone_preview_privacy"), caption: true));
     }
 
     private async Task ExportAsync(Button button)

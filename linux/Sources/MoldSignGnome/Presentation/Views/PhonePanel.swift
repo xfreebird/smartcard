@@ -11,6 +11,8 @@ final class PhonePanel {
     var onConnect: (() -> Void)?
 
     private let controller: AppController
+    private let inSettings: Bool
+    private var selection: PhoneCardSelection?
     private let card = gtk_drawing_area_new()!
     private let cardFrame = gtk_overlay_new()!
     private let identity = CardIdentityOverlay()
@@ -33,8 +35,9 @@ final class PhonePanel {
     private var optionsKey: String?
     private var compact = false
 
-    init(controller: AppController) {
+    init(controller: AppController, inSettings: Bool = false) {
         self.controller = controller
+        self.inSettings = inSettings
 
         addClasses(card, ["phone-card"])
         gtk_widget_set_halign(cardFrame, GTK_ALIGN_CENTER)
@@ -67,6 +70,7 @@ final class PhonePanel {
         gtk_widget_set_valign(dot, GTK_ALIGN_CENTER)
         gtk_label_set_justify(status.opaque, GTK_JUSTIFY_CENTER)
         gtk_label_set_justify(hint.opaque, GTK_JUSTIFY_CENTER)
+        gtk_label_set_max_width_chars(hint.opaque, 52)
 
         gtk_menu_button_set_icon_name(options.opaque, "view-more-symbolic")
         addClasses(options, ["flat", "circular"])
@@ -94,9 +98,13 @@ final class PhonePanel {
             CardArt.drawIDCard(cr, width: Double(width), height: Double(height), face: face, font: font)
         }
         onSignal(identity.button, "clicked") { [weak self] in
-            guard let self, self.controller.usesPhone,
+            guard let self, self.controller.usesPhone || self.inSettings,
                   let parent = gtk_widget_get_root(self.root)?.widget else { return }
-            showIdentityDetails(parent: parent, controller: self.controller, usingPhone: true)
+            if self.controller.isDemo {
+                showIdentityDetails(parent: parent, controller: self.controller, usingPhone: true)
+            } else if let selection = self.selection {
+                showPhoneDetails(parent: parent, controller: self.controller, selection: selection)
+            }
         }
         onSignal(connect, "clicked") { [weak self] in self?.onConnect?() }
         setCompact(false)
@@ -120,18 +128,34 @@ final class PhonePanel {
 
     private func render() {
         let c = controller
-        guard c.usesPhone else {
+        guard c.usesPhone || inSettings else {
+            selection = nil
             identity.display(c, id: nil, selected: false)
             content = nil
             return
         }
         let panel = c.phonePanel
         var next = PhonePanelContent(panel: panel, stage: c.phone.stage, busy: c.isSigning)
-        let connected = c.isDemo || c.identitySession != nil
-        let id = connected && next.face != nil ? panel.certificate?.sha1Hex : nil
-        next.face?.documentExpiry = id.flatMap { c.identityCards.expiry(for: $0) }
-        next.face?.reservesDetails = id != nil
-        identity.display(c, id: id, selected: true)
+        selection = panel.kind == .connected ? PhoneCardSelection(c) : nil
+        if c.isDemo {
+            let id = panel.kind == .connected ? panel.certificate?.sha1Hex : nil
+            next.face?.documentExpiry = id.flatMap { c.identityCards.expiry(for: $0) }
+            next.face?.reservesDetails = id != nil
+            identity.display(c, id: id, selected: true)
+        } else {
+            let copy = selection.flatMap { selected -> IdentityCards.Preview? in
+                guard selected.action == .view else { return nil }
+                return c.identityCards.shared(on: selected.session) ?? c.identityCards.preview(selected.certificate.sha1Hex)
+            }
+            next.face?.documentExpiry = copy.map { CardDates.display($0.document.expiryDate, birth: false) }
+            next.face?.reservesDetails = selection?.action != nil
+            identity.show(action: selection?.action, portrait: copy?.document.portrait,
+                          enabled: selection?.canOpen(c) == true, decode: identityTexture)
+            if let selection, !c.isSigning, !c.bridgeSigning, c.phone.stage == nil {
+                if selection.action == .importPhone { next.hint = L10n.text(.phone_preview_hint) }
+                if selection.action == nil { next.hint = L10n.text(.card_phone_no_import) }
+            }
+        }
         renderOptions()
         setSensitive(options, !c.isSigning)
         guard next != content else { return }

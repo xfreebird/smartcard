@@ -4,6 +4,8 @@ import md.moldsign.app.presentation.toCardWalletContent
 
 import md.moldsign.app.hostActivity
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -190,7 +192,10 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                 signedCard?.takeIf { !working && !status.busy && pinSave == null }?.let { id ->
                     Text(stringResource(R.string.eidui_signed_card_hint),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { addingDetailsFor = id }, modifier = Modifier.testTag("sign.addCardDetails")) {
+                    FilledTonalButton(onClick = { addingDetailsFor = id },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sign.addCardDetails")) {
+                        Icon(Icons.Outlined.Badge, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.eidui_signed_card_add))
                     }
                 }

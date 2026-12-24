@@ -113,7 +113,7 @@ internal fun DemoIdentityDialog(sample: DemoIdentity, onDismiss: () -> Unit) {
                 Row(Modifier.widthIn(max = 608.dp).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.card_details_title), Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    TextButton(onDismiss, Modifier.testTag("demo.identity.close")) { Text(stringResource(R.string.eidui_close)) }
+                    CardCloseButton(onDismiss, Modifier.testTag("demo.identity.close"))
                 }
                 Column(Modifier.widthIn(max = 608.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -35,7 +35,8 @@ final class AppController {
     /// Set by the window (`setWindowVisible`): the app can start, and stay, without one.
     private var windowVisible = false
     private var pairingRequested = false
-    private var identityPhoneWanted = false
+    private var phoneViews = Set<UUID>()
+    private var identityPhoneWanted: Bool { !phoneViews.isEmpty }
     private var phoneSession: PhoneSignerComputerSession?
     private var phoneCancel: PhoneSigningCancel?
     /// Tests replace the document builder behind the phone's signature.
@@ -123,7 +124,8 @@ final class AppController {
 
     let service: SigningService
     private let vault: any PINStoring
-    private(set) lazy var identityCards = IdentityCards(pins: vault, queue: vaultQueue,
+    private let previewVault: (any PINStoring)?
+    private(set) lazy var identityCards = IdentityCards(pins: vault, previews: previewVault, queue: vaultQueue,
         changed: { [weak self] in self?.changed() },
         storageError: { [weak self] in self?.toast?(L10n.text(.linux_cards_error)) })
     private let readers: ReaderSession
@@ -133,7 +135,7 @@ final class AppController {
     private let stampPictures: any StampPictureStoring
     private let diagnostics: AppDiagnostics
 
-    init(service: SigningService = .shared, vault: any PINStoring = PinVault(),
+    init(service: SigningService = .shared, vault: any PINStoring = PinVault(), previewVault: (any PINStoring)? = nil,
          monitor: any CardMonitoring = ReaderMonitor(),
          transportFactory: ((String?) throws -> CardTransport)? = nil,
          batchSigner: (any BatchSigning)? = nil, documentVerifier: (any DocumentVerifying)? = nil,
@@ -177,6 +179,7 @@ final class AppController {
         self.documentVerifier = documentVerifier ?? DocumentVerifier(service: service)
         self.service = service
         self.vault = vault
+        self.previewVault = demoSession ? nil : previewVault
         let resolvedCardData: any CardDataProviding
         if let demo {
             resolvedCardData = cardData ?? DemoCardDataProvider(demo: demo)
@@ -646,10 +649,12 @@ final class AppController {
 
     /// Settings can ask a paired phone for a preview without changing the
     /// signing source used by the document queue, browser or agent requests.
-    func setIdentityPhoneWanted(_ wanted: Bool) {
-        guard identityPhoneWanted != wanted else { return }
-        identityPhoneWanted = wanted
-        applyPhoneWanted()
+    func setIdentityPhoneWanted(_ wanted: Bool, owner: UUID) {
+        let previous = identityPhoneWanted
+        if wanted { phoneViews.insert(owner) } else { phoneViews.remove(owner) }
+        // A nested preview closing must not disconnect the phone shown by
+        // the card settings underneath, or change the signing preference.
+        if previous != identityPhoneWanted && !usesPhone { applyPhoneWanted() }
     }
 
     private func applyPhoneWanted() {
