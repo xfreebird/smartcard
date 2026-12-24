@@ -188,7 +188,7 @@ if let i = args.firstIndex(of: "--reader") {
 }
 /// Diagnostic log (spec/diagnostics.md): what this run did, without PINs, names, documents or file names.
 if let i = args.firstIndex(of: "--diagnostic-log") {
-    guard i + 1 < args.count else {
+    guard i + 1 < args.count, !args[i + 1].hasPrefix("--") else {
         FileHandle.standardError.write(Data("error: --diagnostic-log needs a file\n".utf8))
         outputMode.finish(1)
     }
@@ -210,6 +210,26 @@ if let i = args.firstIndex(of: "--diagnostic-log") {
 /// Experimental USB token recognition (Phase TOK): `--experimental-tokens` or MSIGN_EXPERIMENTAL_TOKENS=1.
 let experimentalTokens = ExperimentalTokens.enabled(arguments: &args, environment: ProcessInfo.processInfo.environment)
 SigningService.shared.experimentalTokens = experimentalTokens
+
+// An explicit selector keeps ordinary eID commands, auto-discovery and the browser bridge out of this pilot.
+var ePassReader: String?
+if let i = args.firstIndex(of: "--epass2003") {
+    args.remove(at: i)
+    guard experimentalTokens, let readerName, args.count >= 2, !args.contains("--epass2003") else {
+        commandFailure("INVALID_ARGUMENT", "Use --epass2003 with --experimental-tokens and --reader NAME.")
+    }
+    switch args[1] {
+    case "cert" where !pinFromStdin: break
+    #if DEBUG && EPASS2003_SIGNING
+    case "sign" where args.contains("--signing-certificate") && outputMode != .silent:
+        guard !pinFromStdin || isatty(STDIN_FILENO) == 0 else {
+            commandFailure("INVALID_ARGUMENT", "Redirect --pin-stdin or use the hidden prompt.")
+        }
+    #endif
+    default: commandFailure("INVALID_ARGUMENT", "Use cert without a PIN. ePass2003 signing requires a dedicated test build and certificate selection.")
+    }
+    ePassReader = readerName
+}
 
 // MARK: - Helpers
 
@@ -366,8 +386,12 @@ func usage(_ status: Int32 = 1) -> Never {
                                                redirect private input with --pin-stdin, --password-stdin
                                                or --mrz-stdin as required, or use MSIGN_PIN for signing
              --diagnostic-log <file>           append a diagnostic report without personal data
-             --experimental-tokens             recognize USB tokens (not signing yet)
+             --experimental-tokens             recognize USB tokens
+             --epass2003                       cert only, with --experimental-tokens and --reader NAME
     """)
+    #if DEBUG && EPASS2003_SIGNING
+    print("Test tokens only. For sign --epass2003 also specify --signing-certificate SHA256. Login is unverified.")
+    #endif
     outputMode.finish(status)
 }
 
@@ -397,9 +421,26 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
             guard !pin.isEmpty else { throw NoPINProvided() }
             return pin
         }
-        let signedPDF = try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
-                                                          appearance: options.stamp, expectedCertificateSHA256: certificate,
-                                                          reason: options.reason) { step in
+        func signWithReader() throws -> Data {
+            #if DEBUG && EPASS2003_SIGNING
+            if let reader = ePassReader {
+                guard let certificate else { usage() }
+                return try SigningService.shared.signEPass2003PDF(pdfData, reader: reader, expectedSHA256: certificate,
+                                                                appearance: options.stamp, reason: options.reason) {
+                    // Never use MSIGN_PIN here. It may belong to the owner's eID.
+                    FileHandle.standardError.write(Data("Test token only. This unverified login can cost a PIN attempt.\n".utf8))
+                    if pinFromStdin { return readLine(strippingNewline: true) ?? "" }
+                    guard isatty(STDIN_FILENO) == 1, let raw = getpass("Test ePass2003 PIN: ") else { throw NoPINProvided() }
+                    defer { memset(raw, 0, strlen(raw)) }
+                    return String(cString: raw)
+                }
+            }
+            #endif
+            return try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
+                                                     appearance: options.stamp, expectedCertificateSHA256: certificate,
+                                                     reason: options.reason, progress: progress)
+        }
+        func progress(_ step: SigningService.Step) {
             outputMode.step(step)
             guard outputMode == .standard else { return }
             switch step {
@@ -409,6 +450,7 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
             default: break
             }
         }
+        let signedPDF = try signWithReader()
         try ProtectedFileIO.saveNew(signedPDF, to: URL(fileURLWithPath: outputPath))
         print("✅ Signed PDF saved to: \(outputPath)")
         if outputMode == .standard { print("Verify at: https://msign.gov.md/#/") }
@@ -491,12 +533,17 @@ case "card":
 case "cert":
     guard args.count == 2 || (args.count == 4 && args[2] == "--out" && !args[3].hasPrefix("-")) else { usage() }
     do {
-        let card = try openCard()
-        defer { card.disconnect() }
-        try card.authenticate()
-        try card.selectMF()
-        try card.selectGenericADF()
-        let der = try card.readCertificate()
+        let der: Data
+        if let reader = ePassReader {
+            der = try SigningService.shared.ePass2003Certificate(reader: reader)
+        } else {
+            let card = try openCard()
+            defer { card.disconnect() }
+            try card.authenticate()
+            try card.selectMF()
+            try card.selectGenericADF()
+            der = try card.readCertificate()
+        }
         let s = SigningService.CertificateSummary(der: der)
         print("Holder:   \(s.holder)")
         print("Subject:  \(s.subjectDN)")

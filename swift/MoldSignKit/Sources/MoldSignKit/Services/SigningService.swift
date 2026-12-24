@@ -171,6 +171,45 @@ public final class SigningService: @unchecked Sendable {
         }
     }
 
+    #if os(macOS) || os(Linux)
+    // Explicit CLI only. Automatic listing, the bridge, NFC and the device probe retain their existing gates.
+    private func withEPass2003<T>(reader: String, _ body: (EPass2003Card) throws -> T) throws -> T {
+        guard experimentalTokens, !reader.isEmpty else { throw UnsupportedTokenError(family: .ePass2003) }
+        cardLock.lock()
+        defer { cardLock.unlock() }
+        let transport = try PCSCTransport(readerName: reader, exclusive: true)
+        defer { transport.disconnect() }
+        guard transport.atr == EPass2003Channel.atr else { throw CardError.cardChanged }
+        transport.unpowerOnDisconnect = true
+        let card = try EPass2003Card(transport: transport)
+        guard Validator.verifiesOfflineChain(leafDER: card.certificate) else {
+            throw CardError.signFailed("Expected an MDQSign ePass2003 certificate")
+        }
+        return try body(card)
+    }
+
+    public func ePass2003Certificate(reader: String) throws -> Data {
+        try withEPass2003(reader: reader) { $0.certificate }
+    }
+
+    #if DEBUG && EPASS2003_SIGNING
+    /// Hardware lab only until the new COS PIN method has been verified with a test token.
+    public func signEPass2003PDF(_ pdf: Data, reader: String, expectedSHA256: String,
+                                 appearance: PDFStampPlacement?, reason: PDFSignatureReason,
+                                 askingPIN: () throws -> String) throws -> Data {
+        try withEPass2003(reader: reader) { card in
+            let validity = try X509Validity(card.certificate)
+            let now = Date()
+            guard let start = validity.notBefore, let end = validity.notAfter, start <= now, now <= end else {
+                throw CardError.signFailed("ePass2003 certificate is outside its validity period")
+            }
+            return try card.signPDF(pdf, expectedSHA256: expectedSHA256, appearance: appearance,
+                                    reason: reason, askingPIN: askingPIN)
+        }
+    }
+    #endif
+    #endif
+
     /// The read-only report about the device in `reader` (spec/diagnostics.md §2), serialized with every
     /// other card call. No authentication and no PIN: only what `DeviceProbe.allows` knows is sent.
     public func probeDevice(reader: String? = nil) throws -> String {

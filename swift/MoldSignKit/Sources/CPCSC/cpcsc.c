@@ -228,6 +228,40 @@ int32_t c_aes256_cbc_decrypt(const uint8_t *key, uint32_t key_len, const uint8_t
 
 #endif
 
+// This token's external-key method takes a 20-byte SHA-1 digest and a big-endian
+// PIN byte count as its TDEA key. Never send a response after a provider failure.
+int32_t c_epass_answer(const uint8_t *pin, size_t pin_len, const uint8_t challenge[8], uint8_t out[8]) {
+    if (!pin || pin_len < 4 || pin_len > 16 || !challenge || !out) return -1;
+    uint8_t key[24] = {0};
+#ifdef CPCSC_OPENSSL
+    unsigned int n = 0;
+    int ok = EVP_Digest(pin, pin_len, key, &n, EVP_sha1(), NULL) == 1 && n == 20;
+#else
+    int ok = CC_SHA1(pin, (CC_LONG)pin_len, key) != NULL;
+#endif
+    key[23] = (uint8_t)pin_len;
+    int32_t result = ok ? c_bac_tdea_cbc(1, key, sizeof(key), challenge, 8, out) : -1;
+    volatile uint8_t *wipe = key;
+    for (size_t i = 0; i < sizeof(key); i++) wipe[i] = 0;
+    return result;
+}
+
+// ePass2003 uses a separate AES-128 profile. Keep the eID primitive strictly AES-256.
+int32_t c_epass_aes_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
+                        const uint8_t *iv, const uint8_t *input, size_t length, uint8_t *output) {
+    if (!key || key_len != 16 || !iv || !input || !output || !length || length > 4096 || length % 16) return -1;
+#ifdef CPCSC_OPENSSL
+    uint32_t written = 0;
+    int32_t result = evp_aes(encrypt, EVP_aes_128_cbc(), key, iv, input, (uint32_t)length, output, &written);
+    return result == 0 && written == length ? 0 : -1;
+#else
+    size_t written = 0;
+    CCCryptorStatus result = CCCrypt(encrypt ? kCCEncrypt : kCCDecrypt, kCCAlgorithmAES, 0,
+                                     key, key_len, iv, input, length, output, length, &written);
+    return result == kCCSuccess && written == length ? 0 : -1;
+#endif
+}
+
 // MARK: - AES-CMAC (RFC 4493), backend-independent
 
 int32_t c_aes256_cmac(const uint8_t *key, uint32_t key_len, const uint8_t *msg, uint32_t msg_len, uint8_t *out) {

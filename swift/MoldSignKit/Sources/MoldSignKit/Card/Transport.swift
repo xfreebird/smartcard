@@ -236,8 +236,11 @@ public final class PCSCTransport: CardTransport {
         return Data(recvBuf[0..<Int(recvLen)])
     }
 
+    /// Only set for an exclusive token session, to clear the login on disconnect.
+    var unpowerOnDisconnect = false
+
     public func disconnect() {
-        if hCard != 0 { endTransaction(); _ = c_scard_disconnect(&hCard, 0); hCard = 0 }
+        if hCard != 0 { endTransaction(); _ = c_scard_disconnect(&hCard, unpowerOnDisconnect ? 2 : 0); hCard = 0 }
         if ctx != 0 { _ = c_scard_release(&ctx); ctx = 0 }
     }
 }

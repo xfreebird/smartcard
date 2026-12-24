@@ -2,10 +2,9 @@ import Foundation
 
 /// USB signing tokens that the vendor suite supports and we recognize by ATR (Phase TOK, experimental).
 ///
-/// Recognition only: no token driver exists yet (TOK-06…). With `SigningService.experimentalTokens` on, a
-/// recognized token is reported as `UnsupportedTokenError` instead of being sent IAS/ECC commands. With it
-/// off (the default) nothing changes. The table mirrors `spec/tokens/token-families.json`; the ATRs come
-/// from the token modules shipped with MoldSign Desktop Suite 2.4.12 and are still unconfirmed on a real token.
+/// Automatic discovery stays recognition-only. With `SigningService.experimentalTokens` on, a recognized
+/// token is refused before any IAS/ECC command. Only the explicit ePass2003 CLI pilot uses its own driver.
+/// The table mirrors `spec/tokens/token-families.json`, including one field-confirmed ePass2003 ATR.
 public enum TokenFamily: String, CaseIterable, Sendable {
     case ePass2003 = "epass2003"
     case safeNetJava = "safenet-etoken-java"
@@ -92,6 +91,7 @@ public enum ExperimentalTokens {
     /// The CLI `readers` state of a reader that holds a card.
     public static func cardState(atr: Data?, enabled: Bool) -> String {
         guard enabled, let family = TokenRecognizer.family(atr: atr) else { return "card present" }
+        if atr == EPass2003Channel.atr { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
         return "card present — USB token \(family.displayName), not supported yet"
     }
 }
