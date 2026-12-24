@@ -286,6 +286,16 @@ class ScreenshotClockTests(TempCase):
             self.clocks.main()
         return out.getvalue()
 
+    def test_native_capture_never_applies_legacy_clock_edits(self):
+        screenshot, manifest = self.fixture()
+        data = json.loads(manifest.read_text())
+        data['images'][0].update(edited=False, sha256='changed')
+        manifest.write_text(json.dumps(data))
+        before = screenshot.read_bytes()
+        with self.assertRaisesRegex(SystemExit, 'changed without clock review'):
+            self.normalize()
+        self.assertEqual(screenshot.read_bytes(), before)
+
     def test_clock_and_status_bar_edits_stay_inside_their_rectangles(self):
         screenshot, manifest = self.fixture(status_bar=True, alpha=True)
         before = Image.open(screenshot).convert('RGB')
