@@ -15,8 +15,11 @@ capture_failure() {
         "$adb" -s "$serial" logcat -d -t 2000 > "$out/logcat.txt" 2>&1 || true
         "$adb" -s "$serial" shell dumpsys activity lastanr > "$out/last-anr.txt" 2>&1 || true
         "$adb" -s "$serial" shell dumpsys meminfo > "$out/memory.txt" 2>&1 || true
-        "$adb" -s "$serial" exec-out run-as md.esemnbun.app cat cache/native-ui-failure.png > "$out/failure.png" 2>/dev/null ||
+        # exec-out can return success with a remote cat error written to stdout.
+        if ! "$adb" -s "$serial" exec-out run-as md.esemnbun.app cat cache/native-ui-failure.png > "$out/failure.png" 2>/dev/null ||
+            [[ "$(head -c 4 "$out/failure.png")" != $'\x89PNG' ]]; then
             "$adb" -s "$serial" exec-out screencap -p > "$out/failure.png" 2>/dev/null || true
+        fi
     fi
     exit "$status"
 }

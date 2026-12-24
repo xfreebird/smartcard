@@ -51,9 +51,22 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     check(kotlin.math.abs(actionBounds.centerY() - titleBounds.centerY()) <= 24 * activity.resources.displayMetrics.density) {
                         "Clear results must be beside the navigation-bar title: action=$actionBounds title=$titleBounds"
                     }
-                    ui.clickIdAndAwait("verify.clearResults", "cleared verdict") { ui.text(title) == null && ui.text(clear) == null }
-                    check(ui.id("verify.pickFiles") != null)
-                    check(ui.text(activity.getString(R.string.action_choose_document)) != null)
+                    // These scenarios run in user demo mode. Clearing a fixture must return
+                    // to the sample action, never to the system document picker.
+                    ui.clickIdAndAwait("verify.clearResults", "cleared verdict and available sample preview") {
+                        ui.text(title) == null && ui.text(clear) == null &&
+                            ui.id("verify.pickFiles")?.isEnabled == true &&
+                            ui.text(activity.getString(R.string.demo_verify_sample)) != null &&
+                            ui.text(activity.getString(R.string.demo_verify_sample_hint)) != null
+                    }
+                    check(ui.text(activity.getString(R.string.action_choose_document)) == null)
+                    if (scenario == "verify-valid") {
+                        ui.clickIdAndAwait("verify.pickFiles", "simulated verification without a trust verdict") {
+                            ui.text(activity.getString(R.string.demo_verify_success)) != null &&
+                                ui.text(activity.getString(R.string.demo_verify_description)) != null &&
+                                ui.text(title) == null && ui.text(activity.getString(R.string.verdict_valid_body)) == null
+                        }
+                    }
                     results += "$scenario:pass"
                 } finally {
                     runner.checkedOnMain { activity.finish() }

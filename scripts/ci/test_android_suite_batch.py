@@ -13,7 +13,7 @@ PHASES = ['journeys', 'storage', 'prepare', 'verify', 'saved-identities', 'brows
 
 
 class AndroidSuiteBatchTests(unittest.TestCase):
-    def run_batch(self, failure=None, wrong_marker=None):
+    def run_batch(self, failure=None, wrong_marker=None, cached_capture=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             adb = root / 'adb'
@@ -21,6 +21,14 @@ class AndroidSuiteBatchTests(unittest.TestCase):
 import os, sys
 from pathlib import Path
 args = sys.argv[1:]
+if 'exec-out' in args:
+    if 'screencap' in args:
+        sys.stdout.buffer.write(b'\\x89PNG\\r\\n\\x1a\\nlive')
+    elif os.environ.get('CACHED_CAPTURE') == '1':
+        sys.stdout.buffer.write(b'\\x89PNG\\r\\n\\x1a\\ncached')
+    else:
+        print('cat: cache/native-ui-failure.png: No such file or directory')
+    sys.exit(0)
 if 'instrument' not in args:
     sys.exit(0)
 if 'phase' in args:
@@ -48,9 +56,20 @@ else:
             result = subprocess.run(['bash', str(ROOT / 'android/scripts/test-journeys.sh'),
                                      'emulator-5554', 'app.apk', 'tests.apk', str(root / 'evidence')],
                                     env=dict(os.environ, ADB=str(adb), CALLS=str(calls), FAIL_PHASE=failure or '',
-                                             WRONG_MARKER=wrong_marker or ''),
+                                             WRONG_MARKER=wrong_marker or '', CACHED_CAPTURE='1' if cached_capture else '0'),
                                     capture_output=True, text=True)
+            if failure or wrong_marker:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual((root / 'evidence/failure.png').read_bytes(),
+                                 b'\x89PNG\r\n\x1a\n' + (b'cached' if cached_capture else b'live'))
             return result.returncode, calls.read_text().splitlines()
+
+    def test_failure_uses_cached_png_or_falls_back_when_adb_returns_error_text_as_success(self):
+        for cached in (True, False):
+            with self.subTest(cached=cached):
+                status, calls = self.run_batch(failure='journeys', cached_capture=cached)
+                self.assertNotEqual(status, 0)
+                self.assertEqual(calls, ['journeys'])
 
     def test_all_suites_are_required_including_both_restart_phases(self):
         status, calls = self.run_batch()
