@@ -45,6 +45,24 @@ The Swift and Windows `TravelDocumentReaderTests` and the Android
 Keep interoperability checks and rejection of altered protected replies
 in each implementation.
 
+### Existing Swift compatibility exceptions
+
+Six CodeQL findings for `swift/weak-sensitive-data-hashing` occur on both
+the release base `a0407b32` and PR #33. They were reviewed separately from
+BAC for 0.2.21. Each decision applies only to the listed use.
+
+| Alerts | Use | Compatibility constraint |
+|---|---|---|
+| 15, 20 | `SavedCardIdentityStore.account` and `SigningService.CertificateSummary` | Published clients address saved cards and PIN accounts by the SHA-1 fingerprint of the public certificate. Changing the lookup key requires a migration. |
+| 14, 16 | `SigningService.signPDF` and `Server.withCertificate` | Existing callers identify the selected card using the same fingerprint. Preserve the additional SHA-256 check when supplied and exact certificate comparisons for approved sessions. |
+| 17, 19 | `XAdESSigner.DigestAlgorithm.digestInfo` and `hash` | The legacy XML/Text portal request can explicitly select SHA-1. Its digest, signature method and signed references must agree. SHA-256 remains the default. |
+
+The legacy fingerprint alone is insufficient for proving identity. Keep
+new credential bindings on full certificate bytes or SHA-256. Retire the
+lookup exceptions after migrating existing accounts and callers, and the XML
+exceptions when the portal no longer requires that format. Keep the card
+swap, SHA-256 mismatch and portal batch cases in `BridgeEndToEndTests`.
+
 ## Connection rules
 
 1. `SCardEstablishContext` → `SCardConnect(SCARD_SHARE_SHARED)`.
