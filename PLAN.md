@@ -2705,3 +2705,8 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - The iPhone Duo run in CI 51596185735 showed the NFC / reader picker at y=40 under the sheet navigation bar ending at y=82. The toolbar’s Close action disappeared from the accessibility tree after the keyboard closed. The test now brings the picker back to its measured pre-entry position, with the same input and no-read assertions. The iPad keypad gesture targets the sheet navigation bar itself. No product behavior, test count, timeout or retry rules changed.
 - The manual-entry test and three related cases passed on the iPhone 17 Pro and iPad mini simulators. The first tablet test process terminated during launch and the affected case passed in a separate run. The isolated local Duo runtime reported a simulator migration failure and excessive load, so it was shut down. The hosted Duo and iPad runs remain the release check.
+
+### 2026-12-24 — Pause iPhone and iPad mock journeys until re-enabled (PR #33)
+
+- The owner asked to defer the mobile mock UI journeys on the PR and main. With APPLE_UI_TESTS=true and IOS_UI_TESTS=false, only the iPhone and iPad UI fixture setup and gesture runs are paused. Set IOS_UI_TESTS=true to resume them. The job names show the pause. Both mobile builds, Swift core and app unit tests and their evidence remain required. Other platforms retain their UI coverage.
+- The last hosted iPhone job in 51607696622 stopped when XCTest hung before connecting to the simulator for core tests. The revised reader picker gesture still needs a completed hosted Duo run after UI journeys resume. Local checks passed for 143 CI automation tests, 23 release tooling tests and all 19 journey step references.

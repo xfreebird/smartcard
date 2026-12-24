@@ -242,9 +242,13 @@ class WorkflowContracts(unittest.TestCase):
             self.assertIn(command, body, job)
             self.assertNotIn('continue-on-error:', body, job)
             if job in ('apple-apps', 'ios-app'):
-                # Apple UI journeys are paused unless the repository variable enables them.
                 step = body.split(command, 1)[0].rsplit('\n      - ', 1)[1]
-                self.assertIn("if: vars.APPLE_UI_TESTS == 'true'", step, job)
+                condition = "if: vars.APPLE_UI_TESTS == 'true'"
+                if job == 'ios-app':
+                    condition += " && vars.IOS_UI_TESTS != 'false'"
+                else:
+                    self.assertNotIn("IOS_UI_TESTS", body)
+                self.assertIn(condition, step, job)
             self.assertIn('if: always()', body, job)
             self.assertIn(job, re.search(r'needs: \[([^\]]+)\]', aggregate).group(1))
         self.assertIn('windows/scripts/test-verification-journeys.ps1', ci)
@@ -287,7 +291,10 @@ class WorkflowContracts(unittest.TestCase):
             self.assertEqual(limit, expected, name)
         build = ios.split('- name: Prepare the UI test harness and fixtures', 1)[1].split('- name: Native iOS mock UI journeys', 1)[0]
         self.assertIn('prepare-ios-ui-resources.sh', build)
-        self.assertIn("if: vars.APPLE_UI_TESTS == 'true'", build)
+        gate = "vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'"
+        self.assertIn('if: ' + gate, build)
+        self.assertIn(gate, ios.split('steps:', 1)[0])
+        self.assertEqual(ios.count('vars.IOS_UI_TESTS'), 3)
         self.assertIn('MSIGN_UI_RESOURCES_DIR=', ios)
         # Unit tests run on both families even while the UI journeys are paused.
         unit = ios.split('- name: Swift core and app policy unit tests on the simulator\n', 1)[1].split('\n      - ', 1)[0]

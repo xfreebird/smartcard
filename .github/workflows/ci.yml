@@ -141,10 +141,11 @@ jobs:
       max-parallel: 1
       matrix:
         family: [iPhone, iPad]
+    # IOS_UI_TESTS=false pauses just the iPhone and iPad UI journeys. Builds and unit tests stay required.
     # The Xcode 27 pool can service one Apple job at a time. Avoid expiring queued acquisitions.
     needs: [changes, apple-apps]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ios == 'true' }}
-    name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && ', mock UI' || ' (UI journeys paused)' }}
+    name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false' && ', mock UI' || ' (UI journeys paused)' }}
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -162,13 +163,13 @@ jobs:
         timeout-minutes: 20
         run: bash apple/scripts/run-ios-unit-tests.sh "${{ matrix.family }}" "$RUNNER_TEMP/ios-unit"
       - name: Prepare the UI test harness and fixtures
-        if: vars.APPLE_UI_TESTS == 'true'
+        if: vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'
         timeout-minutes: 5
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           bash scripts/ci/prepare-ios-ui-resources.sh "$RUNNER_TEMP/ios-build/Build/Products/Debug-iphonesimulator/eSemnBun.app" "$RUNNER_TEMP/ios-ui-build"
       - name: Native iOS mock UI journeys
-        if: vars.APPLE_UI_TESTS == 'true'
+        if: vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'
         # Cold simulator startup is included, and one rerun on an erased simulator after XCTest loses the app;
         # the outer job cap also includes compilation.
         timeout-minutes: 60

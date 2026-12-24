@@ -18,7 +18,7 @@
     "Native iOS mock UI journeys": {
       "job": "ios-app",
       "command": "bash scripts/ci/test-apple-ui.sh ios",
-      "if": "vars.APPLE_UI_TESTS == 'true'"
+      "if": "vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'"
     },
     "Test (Apple frameworks)": {
       "job": "swift-macos",

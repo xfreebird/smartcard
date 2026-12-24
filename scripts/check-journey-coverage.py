@@ -115,7 +115,7 @@ def main():
         if covered != platforms or row['coverage'] != 'automated':
             incomplete.append(row['id'])
     print(f'{len(documented)} documented journeys + 3 current protection journeys mapped.')
-    print(f'{len(catalog["workflow_steps"])} CI step references checked. Apple UI steps require APPLE_UI_TESTS.')
+    print(f'{len(catalog["workflow_steps"])} CI step references checked. Apple UI steps require APPLE_UI_TESTS. IOS_UI_TESTS=false pauses the mobile journeys.')
     print(f'{len(scenario_ids)} mock scenario groups mapped across their native suites.')
     print(f'{len(incomplete)} journeys have partial automation or native runtime requirements. No tests executed.')
     if args.require_full_automation and incomplete:
