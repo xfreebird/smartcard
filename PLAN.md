@@ -2786,3 +2786,11 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Swift analysis on the old PR and on `main` fell back to SwiftPM after the direct CertificateProbe target build missed `CPCSC.modulemap` and the resource bundle. The probe and its package used different product directories and configurations.
 - A standalone workspace selects the shared Debug scheme. The unsigned probe build also compiles the Apple policy package for macOS to retain the previous fallback coverage. Signed device builds skip this step. The repository keeps GitHub's default scanning setup.
+
+### 2026-12-24 — Swift verification and bridge consent (PR #27)
+
+- Resolve PDF signatures from the AcroForm and the signed revision. Match each byte gap to its own signature dictionary and mark prior revisions. Offline checks report an unverified timestamp without assigning its claimed time or a higher level.
+- Verify unique XAdES references and authenticated signing properties with SHA-256. Keep the vendor's legacy signing option for portals. Quote untrusted fields in CLI summaries.
+- Require the listener's loopback Host and a fully qualified HTTPS portal origin. Each new Swift app request needs explicit consent before PIN retrieval. A retained web batch is limited to its original ID, origin and card, five minutes and ten requests.
+- The opt-in desktop client needs separate approval of every input and output, including phone signing. Read approved regular files once and create only a new sibling output. The CLI server requires a terminal and fresh approval and PIN per request. Retire the optional unattended Linux unit.
+- Keep the test coverage in the Swift core, CLI fixtures, Apple integration and GNOME suites. Real-card PIN testing and release approval remain separate.

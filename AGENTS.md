@@ -294,7 +294,7 @@ inherited namespaces, expand empties, and prefix-strip URIs only for lookup, not
 Browser facts (msign.gov.md frontend):
 * Server prefix comes from `GET /api/direct/GetInstrumentConfig` →
   `https://localhost.cts.md:18443` (resolves to 127.0.0.1).
-* Auth: any `Origin` from the vendor's allow-list, **or header `moldSign: DesktopSuiteClient`**.
+* Swift requires a loopback Host and a fully qualified HTTPS Origin from the vendor list. The vendor header grants no access. See docs/04 for the opt-in native desktop client.
 * Async signing: `POST` → `201 Created` + **`Location` with ABSOLUTE URL**
   (relative paths get resolved against the portal by axios — this was a real bug).
   The result `GET` is a **long-poll** (vendor `Future.get()`): held until the signature exists, then `200`
@@ -303,14 +303,16 @@ Browser facts (msign.gov.md frontend):
   certificate; **the card's certificate is compared before every VERIFY** (`CosmoXCard.prepareForSigning`), so a
   swapped card never receives another card's PIN. Display names are decoded (`X509Name`), never `\XX` escapes.
 * Portal batches: `use_pin_session=<first id>` on later POSTs, `keep_pin_session=1` on the first poll → one consent
-  + PIN per batch (same origin, memory only, 5 min TTL). XAdES honours the request's `algorithm` (portal: SHA-1
+  + PIN per batch (Swift apps require the same origin and card, at most ten requests in five minutes from approval). XAdES honours the request's `algorithm` (portal: SHA-1
   for Xml/Text; vendor-faithful); `signatureType:"Embedded"` = enveloping. PAdES stays SHA-256 (portal-accepted).
 * Model field names (JSON or Jersey-XML): `data, contentType, algorithm, signFormat,
   signatureType, certificate{...base64...}, pin` → `{"base64File": "..."}`;
   `/sign/pdf` → `{"path": "..."}`; verify → `<valid>true|false</valid>`.
 * Jersey serializes lists as repeated tags (`<filesToSign><filesToSign>x</...>`) — parse leaf pairs only.
-* CMS/PIN: posts may omit `pin` → vendor pops a GUI dialog; replica shows an osascript
-  password prompt (fallbacks: JSON pin → `MSIGN_PIN` env → dialog → tty).
+* Swift bridge signing needs explicit approval. The CLI server requires a terminal, a fresh
+  `SIGN` confirmation and hidden PIN entry per request. It ignores the environment PIN and
+  refuses caller PINs. Native desktop file access requires host approval for each operation,
+  including signatures made on a phone. Existing files cannot be overwritten.
 
 Our replica (`Bridge/Server.swift`) serves `http://127.0.0.1:18480` and `https://localhost.cts.md:18443`
 (bound to 127.0.0.1 only) with the vendor's cert chain. CORS echoes the origin **only for origins on

@@ -58,13 +58,6 @@ install_cli() {
   # Separate ownership avoids overlapping files when GUI and CLI packages coexist.
   install_stamp_resources moldsign-cli
   install -Dm644 "$repo/swift/MoldSignKit/Resources/localhost.p12" "$root/share/moldsign-cli/localhost.p12"
-  # systemd --user unit for the browser bridge (LNX-06); not enabled by default. systemd looks in
-  # <prefix>/lib/systemd/user for /usr and /usr/local, but in ~/.local/share/systemd/user for a home prefix.
-  local unitdir="$root/lib/systemd/user"
-  [[ "$prefix" == "$HOME"/* ]] && unitdir="$root/share/systemd/user"
-  install -d "$unitdir"
-  sed "s|@bindir@|$prefix/bin|g" "$here/systemd/esemnbun-server.service.in" > "$unitdir/esemnbun-server.service"
-  chmod 644 "$unitdir/esemnbun-server.service"
 }
 
 case "$what" in

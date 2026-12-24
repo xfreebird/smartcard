@@ -4,9 +4,9 @@
 #   scripts/package-linux.sh                 # everything whose tools are installed
 #   MOLDSIGN_PACKAGES="tar deb" scripts/package-linux.sh
 #
-# Public name eSemnBun (UX-12): packages esemnbun (GNOME app) + esemnbun-cli (the `esemnbun` CLI + user unit);
+# Public name eSemnBun (UX-12): packages esemnbun (GNOME app) + esemnbun-cli (the `esemnbun` CLI);
 # the app ID stays md.moldsign.MoldSign.
-#   tar      esemnbun-<v>-linux-<arch>.tar.gz   CLI (static Swift stdlib) + systemd user unit
+#   tar      esemnbun-<v>-linux-<arch>.tar.gz   CLI (static Swift stdlib), PDF stamp resources and TLS identity
 #   deb      esemnbun_<v>-1_<arch>.deb + esemnbun-cli_<v>-1_<arch>.deb    (dpkg-buildpackage, debhelper)
 #   rpm      esemnbun-<v>-1.<arch>.rpm + esemnbun-cli-<v>-1.<arch>.rpm    (rpmbuild)
 #   flatpak  eSemnBun-<v>.flatpak                                        (flatpak-builder, Flathub runtime)
@@ -104,7 +104,6 @@ if wants tar; then
   install -Dm755 "$STAGE/usr/bin/esemnbun" "$tarroot/esemnbun"
   cp -R "$STAGE/usr/share/moldsign-cli/PDFStamp" "$tarroot/PDFStamp"
   install -Dm644 "$ROOT/swift/MoldSignKit/Resources/localhost.p12" "$tarroot/share/moldsign/localhost.p12"
-  install -Dm644 "$STAGE/usr/lib/systemd/user/esemnbun-server.service" "$tarroot/esemnbun-server.service"
   tar -C "$WORK/tar" -czf "$OUT/esemnbun-$VERSION-linux-$ARCH.tar.gz" "esemnbun-$VERSION"
   built+=("tar")
 fi

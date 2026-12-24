@@ -1,7 +1,8 @@
 # 04 — MoldSign Server Protocol Replica
 
-`swift/MoldSignKit/Sources/MoldSignKit/Bridge/Server.swift` — a drop-in replacement for the Java MoldSign Server,
-so the msign.gov.md "Sign with MoldSign / IdCard" browser flows work with our app.
+The [Swift bridge](../swift/MoldSignKit/Sources/MoldSignKit/Bridge/Server.swift) implements the MoldSign
+protocol used by the msign.gov.md "Sign with MoldSign / IdCard" flows. The access and approval rules
+below apply to Swift hosts. The vendor Java server, Windows and Android have separate implementations.
 
 ## Which local server?
 
@@ -14,36 +15,68 @@ For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or L
 - Binds **http://127.0.0.1:18480** (plain, like vendor) and
   **https://localhost.cts.md:18443** (TLS), the latter being what the portal's
   `GET /api/direct/GetInstrumentConfig` returns as `moldSignDesktopServerUrlPrefix`.
-- `localhost.cts.md` resolves to 127.0.0.1 system-wide; the TLS identity is the vendor's
-  publicly-issued Certum DV certificate (see doc 07 / AGENTS.md for extraction).
-- HTTP: one request per connection (`Connection: close`), `Content-Length` framed,
-  NWListener on a serial queue; heavy work (card ops) runs inside server sessions, never
-  inside a connection callback.
+- Public DNS maps `localhost.cts.md` to 127.0.0.1. The TLS identity is the vendor's
+  publicly issued Certum DV certificate.
+- The bridge accepts one `Content-Length` framed request per connection (`Connection: close`).
+  Apple uses `NWListener` and Linux uses POSIX sockets. A separate queue handles card operations.
 
-## Auth / CORS (mirrors vendor CORSFilter + Certificates.sec)
+## Request origin and CORS
 
-- Browser requests need an origin on the allow-list. The bridge echoes an approved origin for CORS. A native request with no origin can use the vendor `moldSign: DesktopSuiteClient` header. That header never overrides a disallowed browser origin.
-- The Swift host also has an optional legacy desktop path for certain native routes without an origin or browser fetch metadata. It requires native authorization and filesystem routes to be enabled. It is disabled in the CLI.
-- Headers allowed+exposed: `Origin, x-requested-with, content-type, accept, error, Location`.
-- `OPTIONS` → 200 + `Access-Control-Allow-Methods: GET, POST, OPTIONS`.
+Every Swift listener requires exactly one `Host` header. Use `127.0.0.1`, `localhost` or
+`localhost.cts.md` with the listener's explicit port, for example `localhost.cts.md:18443`.
+The same check applies to preflights, native requests and result polls.
+
+Browser requests need one `Origin` matching the HTTPS subset of the
+[vendor list](../spec/bridge/allowed-origins.properties). `BridgeOriginPolicy` accepts fully qualified
+DNS names. A wildcard such as `*.gov.md` matches HTTPS subdomains only. Plain HTTP, single-label
+names, explicit ports, credentials, paths and `null` are rejected. Invalid hosts and disallowed
+origins receive `403` without CORS headers. The vendor's `moldSign: DesktopSuiteClient` header
+grants no access in Swift.
+
+The bridge echoes the approved origin. Its CORS allow and expose lists include `Origin`,
+`x-requested-with`, `content-type`, `accept`, `error` and `Location`. An approved `OPTIONS` request returns `200` with
+`Access-Control-Allow-Methods: GET, POST, OPTIONS`.
 
 ## Endpoint inventory
 
-| Method/Path | In | Out |
+| Swift browser route | Request and response |
+|---|---|
+| `GET /certificates[?private_only=true]` | Returns `{"certificateModel":[CertificateModel…]}`. |
+| `POST /sign/data` | Send the document bytes as base64 in JSON. The response is `201` with an absolute `Location`, a `sessionId` header and an empty body. |
+| `GET /sign/data/PKCS11/{sessionId}/{type}[?keep_pin_session=1]` | The long-poll returns `200 {"base64File": "…"}` or `400` with an `error` header. |
+
+Browser requests cannot name local files. Swift denies the vendor verification routes
+`/sign/file/verify`, `/verify/pdf` and `/sign/pdf/verify` to both browser and desktop clients.
+Use the app's Verify screen or `esemnbun verify` for a local file.
+
+### Optional legacy desktop client
+
+Native desktop access is off by default. GNOME and the directly distributed macOS app can enable it.
+The host must enable `allowsLegacyDesktopClient` and `allowsFileSystemRoutes` and supply `authorize`.
+The Mac App Store build, iOS and the CLI leave this access disabled. Native requests must omit
+`Origin` and every `Sec-Fetch-*` header. The only supported native routes are `GET /hello`,
+`POST /certificates/refresh`, the following two signing operations and their result polls.
+Native clients cannot list certificates or call `/sign/data`.
+
+| Native signing route | Inputs | Result from the returned `Location` |
 |---|---|---|
-| `GET /certificates[?private_only=true]` | — | `{"certificateModel":[CertificateModel…]}` (XML if Accept xml) |
-| `POST /sign/data` | `SignDataInputModel` (JSON or Jersey-XML) | 201 + `Location: <absolute>` + `sessionId` header, **empty body** |
-| `GET /sign/data/PKCS11/{sessionId}/{type}[?keep_pin_session=1]` | — | **long-poll**: held until the worker finishes, then `200 {"base64File": "…"}` or `400` + `error` header |
-| `POST /sign/pdf` | `SignPdfInputModel` | same async, poll → `{"path": "…"}` |
-| `POST /sign/file` | `SignFileInputModel` (XML from tool, JSON from browser) | poll → `<XadesSignatureModelContainer>` |
-| `POST /sign/file/verify` | `VerifySignedFileInputModel` | poll → `<verifySignedFileResponseModel><valid>bool</valid></…>` |
-| `POST /verify/pdf` (alias `/sign/pdf/verify`) | `VerifyPdfInputModel` | poll → `<verifyPdfResponseModel><valid>bool</valid></…>` |
+| `POST /sign/pdf` | One `.pdf` in `originalFile` and optional `signedFile` | JSON `path` for a new `.pdf` file |
+| `POST /sign/file` | `filesToSign` and optional `destinationFile` | JSON or XML `fileLocation` for a new `.xml` or `.xades` file |
+
+The desktop app shows every absolute input path and the destination for approval before opening the
+files. Each signing operation needs fresh approval on the computer, including when a paired phone
+holds the card. The bridge ignores caller-supplied PINs and batch parameters on these routes.
+
+Use regular files totaling at most **64 MiB** per request. The output must be a new file in the
+first input's directory. The bridge refuses links and existing destinations. If the client omits
+the output path, the PDF name ends in `-signed.pdf` and the XAdES name appends `.xades` to the
+first input name. Choose a different name if the destination already exists.
 
 ## Required wire habits (bugs we hit)
 
 1. **`Location` must be ABSOLUTE** (`https://localhost.cts.md:18443/sign/data/PKCS11/{id}/Any`
-   built from the request's Host). Axios resolves relative Locations against the PORTAL,
-   not localhost — the reason browser signing failed with a cryptic error once.
+   for HTTPS). Swift uses `localhost.cts.md` with the listener's scheme and port. Axios resolves
+   relative locations against the portal, which sends the poll to the wrong server.
 2. **Long-poll, never 303** (corrected 2026-10-25). The vendor's `GET` handler calls
    `Scheduler.getResult` → `Future.get()`, which blocks until the worker finishes; no vendor class emits 303.
    The portal issues **one** GET per document and fails with "Failed to obtain signature location." if it
@@ -51,7 +84,8 @@ For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or L
    redirects (that regression shipped in 0.1.0). Earlier notes claiming "303 until ready" described our first
    replica, which in practice also long-polled by accident: the poll queued behind the work on one serial queue.
    Failures are `400` with header `error: <message>` (exposed via CORS), like the vendor.
-3. Model names/fields (from `re/decompiled/TransferObjects-2.0`):
+3. The vendor's `re/decompiled/TransferObjects-2.0` defines these wire models. The Swift routes
+   above support a subset of them.
    - `SignDataInputModel`: `data`(b64), `contentType`("Pdf"), `algorithm`("SHA-256"),
      `signFormat`("PAdES-T", "XAdES-T"…), `signatureType`("Embedded"/"Detached"),
      `certificate{…}`, `signatureReference`, `requester` (no PIN field).
@@ -71,11 +105,17 @@ For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or L
    `Data(base64Encoded: "")` returns EMPTY-not-nil Data and crashes the cert parser:
    guard `!b64.isEmpty` before decoding (crashed the whole server once).
 
-## PIN UX
+## Approval and PIN entry
 
-Apps supply a native authorization handler. A request that already carries a PIN still goes through that handler. With a paired phone the PIN stays on the phone.
+Apple and GNOME apps ask for approval on each new web signing request or portal batch. They no
+longer trust a site for ten minutes after approval. A PIN saved by the app or supplied by a portal
+for a reader never substitutes for approval. A paired phone handles its own approvals and PIN entry.
+Native desktop signing always requires a separate approval on the computer.
 
-The Swift CLI’s `server` command uses a request PIN or the development `MSIGN_PIN` environment variable. In normal mode macOS also has a password dialog and a last-resort interactive terminal fallback. Linux has no such fallback. In silent mode the CLI denies requests missing both sources. These server rules are separate from direct CLI signing and from desktop MCP.
+The [Swift CLI](../spec/cli.md#browser-bridge-on-macos-and-linux) requires a foreground terminal.
+For each signature, check the origin and document hash, type `SIGN` and enter the PIN without echo.
+Press Enter at either prompt to decline. The CLI rejects `--silent`, `--pin-stdin` and requests
+containing a PIN. It ignores `MSIGN_PIN` and never reuses an earlier approval.
 
 ## Browser frontend map (chunk-4385ef64 on msign.gov.md)
 
@@ -91,11 +131,12 @@ The Swift CLI’s `server` command uses a request PIN or the development `MSIGN_
      "Introduceți PIN-ul semnăturii".
   4. **One** `GET` on `Location` (+ `?keep_pin_session=1` for the first of several documents) → `base64File`.
   5. `POST MoldNationalSign/Signature?id=…` with `base64File` → expects `"Signature received"`, then the next document.
-- `use_pin_session` / `keep_pin_session=1` keep the PIN alive across a multi-document batch (vendor
-  `PinDistributor`). **Implemented (MAC-19):** after a successful signature the PIN is remembered under that
-  session id. A later `POST …/sign/data?use_pin_session=<id>` from the **same origin** reuses it with no new consent
-  or PIN prompt. A poll without `keep_pin_session=1` ends its session's entry. Entries live in memory only, expire after
-  5 idle minutes, and are wiped by `stop()`. The card still VERIFYs the PIN for every document.
+- In Swift apps, the first successful signature can start a web batch only if its result poll
+  explicitly requests `keep_pin_session=1`. Later `POST /sign/data?use_pin_session=<first sessionId>`
+  requests can reuse that approval for the same origin and card. A batch ends after **10 signing
+  requests including the first, or five minutes**, whichever comes first. Later requests cannot
+  renew either limit. A new batch requires approval. The bridge keeps batch state in memory and
+  clears it on `stop()`. A reader still verifies the PIN for every document.
 - `algorithm` (portal default `"SHA-1"`) is honoured for **XAdES** (R-11), like the vendor
   (`SignFileInputModel.signAlgorithm = SignDataInputModel.algorithm`): `rsa-sha1` + SHA-1 reference,
   SignedProperties and certificate digests, and a SHA-1 DigestInfo to the card. PAdES stays SHA-256; the live portal
@@ -129,13 +170,13 @@ first replica:
 
 | Change | Why |
 |---|---|
-| **Origin allow-list enforced** (`BridgeOriginPolicy`, vendor list in `spec/bridge/allowed-origins.properties`). Unknown origins → `403` with **no** CORS headers. `moldSign: DesktopSuiteClient` only counts when `Origin` is absent | The first replica echoed any `Origin`: any website could drive signing (with `MSIGN_PIN` set, silently). Matches vendor `Certificates.java` logic |
+| `BridgeOriginPolicy` and `BridgeRequestSource` check the origin, listener address and port | Only approved HTTPS origins receive browser access. Native access requires explicit opt-in. |
 | **Bound to 127.0.0.1** via `requiredLocalEndpoint` | `NWListener(on:)` listened on all interfaces → LAN-reachable |
 | Preflight answers `Access-Control-Allow-Private-Network: true` | Chrome/Edge Private Network / Local Network Access |
 | Card work on its own queue; result polls are **long-polls** answered when the session finishes; failures → `400` + `error` header | Matches the vendor (`Future.get()`); consent + PIN may take long. (0.1.0 used 0.5 s/303 and broke browser signing) |
-| `authorize` and `onEvent` for hosts. In `server --silent` the Swift CLI denies a request without a supplied PIN or `MSIGN_PIN` instead of opening a prompt | SEC-02 per-request consent in the apps |
+| `authorize` and `onEvent` for hosts | The host handles consent and observes request results. |
 | `onListenerError` reports `EADDRINUSE` | The vendor Java server holds 18480/18443 while it runs (MAC-08) |
-| Request bodies capped at 64 MB | SEC-03 |
+| HTTP requests capped at 64 MiB | The cap includes base64 and protocol overhead. |
 
 The vendor answers denied origins with `401` + header `error: Web site not authorized` (and still echoes CORS);
 ours returns `403` without CORS, so a disallowed page cannot even read the refusal.
@@ -150,12 +191,14 @@ and batch"), or throws while the phone is chosen but cannot be asked.
 
 * `/certificates` lists the remote card and nothing else; with the phone away the list is empty. A reader's
   card never stands in for the owner's choice, and a request that names one is refused.
-* `/sign/data`, `/sign/pdf` and `/sign/file` skip `authorize` (no consent sheet, no PIN) and build the document
-  around the remote signature: XAdES with the page's `algorithm`, PAdES with SHA-256, timestamps fetched here.
-  The PDF stamp preview still runs first. A signature that does not verify against the listed certificate
-  fails the request.
-* The phone hears the page's origin and a batch id: the bridge session that started the page's batch,
-  continued under the `use_pin_session` / `keep_pin_session` rules above (same origin, same card, 5 minutes).
+* For web `/sign/data` the phone presents the portal origin and asks for approval and PIN entry.
+  The computer shows the PDF stamp preview first when enabled. Swift passes the original batch ID
+  only under the bounded web batch rules above.
+* For native `/sign/pdf` and `/sign/file`, Swift first asks the user to approve the paths on the
+  computer. Each operation then goes to the phone separately. The PIN stays on the phone.
+* The computer builds the document around the remote signature, uses the requested digest for XAdES
+  and SHA-256 for PAdES, and fetches any timestamp. If the signature fails verification against the
+  listed certificate, the request fails.
 * Results are marked (`BridgeRequest.remoteCard`, `BridgeOutcome.Remote`): a wrong PIN typed on the phone must
   not delete a PIN saved on the computer for the same card.
 

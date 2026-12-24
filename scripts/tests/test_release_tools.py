@@ -278,7 +278,7 @@ class MacDistributionTests(TempCase):
 
 class PackageDefinitionTests(TempCase):
     def test_linux_cli_stages_its_own_resources_and_ignores_a_stale_helper(self):
-        copy_into(self.tmp, 'linux/packaging/install.sh', 'linux/packaging/systemd/esemnbun-server.service.in')
+        copy_into(self.tmp, 'linux/packaging/install.sh')
         kit = self.tmp / 'swift/MoldSignKit'
         binaries = kit / '.build/release'
         binaries.mkdir(parents=True)
@@ -299,7 +299,8 @@ class PackageDefinitionTests(TempCase):
                        env={'PATH': f'{binaries}:/usr/bin:/bin', 'HOME': str(self.tmp)})
         self.assertEqual(list((dest / 'usr/bin').iterdir()), [dest / 'usr/bin/esemnbun'])
         self.assertEqual((dest / 'usr/share/moldsign-cli/PDFStamp/metrics.txt').read_bytes(), b'stamp')
-        self.assertTrue((dest / 'usr/lib/systemd/user/esemnbun-server.service').is_file())
+        self.assertEqual((dest / 'usr/share/moldsign-cli/localhost.p12').read_bytes(), b'fixture')
+        self.assertFalse(list(dest.rglob('esemnbun-server.service')), 'The CLI bridge needs a terminal')
 
 
     def test_definitions_reference_the_public_mirror_and_release_digests(self):
@@ -318,9 +319,12 @@ class PackageDefinitionTests(TempCase):
         self.assertEqual(scoop['architecture']['64bit']['hash'], hashlib.sha256(b'esemnbun-cli-1.4.2-windows-x64.zip').hexdigest())
         self.assertIn('<version>1.4.2</version>', (self.tmp / 'out/chocolatey/esemnbun-cli.nuspec').read_text())
         self.assertIn(hashlib.sha256((REPO / 'LICENSE').read_bytes()).hexdigest(), (self.tmp / 'out/arch/PKGBUILD').read_text())
-        arch = (self.tmp / 'out/arch/PKGBUILD').read_text()
-        self.assertIn('usr/bin/esemnbun"', arch)
-        self.assertNotIn('esemnbun-mcp', arch)
+        for arch in (self.tmp / 'out/arch/PKGBUILD', REPO / 'distribution/packages/generated/arch/PKGBUILD'):
+            definition = arch.read_text()
+            self.assertIn('usr/bin/esemnbun"', definition)
+            self.assertIn('usr/share/moldsign-cli/localhost.p12"', definition)
+            self.assertNotIn('esemnbun-mcp', definition)
+            self.assertNotIn('esemnbun-server.service', definition)
 
     def test_untrusted_or_unstable_releases_are_rejected(self):
         data = self.tmp / 'release.json'

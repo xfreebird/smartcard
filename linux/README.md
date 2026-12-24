@@ -7,8 +7,8 @@ Behavior mirrors the macOS app (`apple/Apps/Shared/Model/AppModel.swift`). The U
 implements docs/10 §0 (status light) and §0.2b ("v3": ID-card face, card and selector as one component).
 
 **Names (UX-12).** The public name is **eSemnBun**: window title, About, `.desktop` / metainfo name, the
-`esemnbun-gnome` binary, the `esemnbun` CLI, the `esemnbun` / `esemnbun-cli` packages and the
-`esemnbun-server.service` user unit. The codename stays in code and IDs: app ID `md.moldsign.MoldSign` (and the
+`esemnbun-gnome` binary, the `esemnbun` CLI and the `esemnbun` / `esemnbun-cli` packages.
+The codename stays in code and IDs: app ID `md.moldsign.MoldSign` (and the
 data file names), the Swift module `MoldSignGnome`, settings/activity paths (`…/moldsign/`), the Secret Service
 schema `md.moldsign.pin`, `MSIGN_*` variables. Vendor references stay "MoldSign" (MoldSign Desktop, its bridge protocol).
 
@@ -152,7 +152,7 @@ only for `all`):
 ```bash
 (cd ../swift/MoldSignKit && swift build -c release --product esemnbun --static-swift-stdlib)
 swift build -c release --static-swift-stdlib
-packaging/install.sh "" ~/.local all          # bin/, share/{applications,metainfo,icons,systemd/user}
+packaging/install.sh "" ~/.local all          # bin/, share/{applications,metainfo,icons}
 ```
 
 ## Packages (LNX-07, LNX-13, LNX-15)
@@ -166,9 +166,9 @@ uploads the tarball, `.deb` and `.rpm` as artifacts.
 |---|---|---|
 | `eSemnBun-<v>.flatpak` | the GNOME app (primary for GNOME), app ID `md.moldsign.MoldSign` | `flatpak-builder`, [`flatpak/md.moldsign.MoldSign.yml`](flatpak/md.moldsign.MoldSign.yml) |
 | `esemnbun_<v>-1_<arch>.deb` | GNOME app `esemnbun-gnome`; Depends pcscd, libccid, libpcsclite1, libadwaita-1-0, libwebkitgtk-6.0-4, libsecret-1-0, libssl3t64 \| libssl3 | `dpkg-buildpackage`, [`packaging/debian/`](packaging/debian) |
-| `esemnbun-cli_<v>-1_<arch>.deb` | `esemnbun` CLI + `esemnbun-server.service` (systemd user unit) | same |
+| `esemnbun-cli_<v>-1_<arch>.deb` | `esemnbun` CLI | same |
 | `esemnbun-<v>-1.<arch>.rpm`, `esemnbun-cli-…rpm` | same split, Fedora names (pcsc-lite, pcsc-lite-ccid, libadwaita, webkitgtk6.0, libsecret, openssl-libs) | `rpmbuild`, [`packaging/rpm/esemnbun.spec`](packaging/rpm/esemnbun.spec) |
-| `esemnbun-<v>-linux-<arch>.tar.gz` | the CLI (static Swift stdlib) + the user unit | `tar` |
+| `esemnbun-<v>-linux-<arch>.tar.gz` | the CLI (static Swift stdlib) | `tar` |
 
 ```bash
 sudo apt install dpkg-dev debhelper rpm flatpak flatpak-builder   # whichever packages you want
@@ -204,18 +204,28 @@ The Background portal needs no permission. The Flatpak sandbox has no direct web
 and does not include Tesseract. To add a card, enter the printed fields manually or use a paired phone
 to share an existing saved copy.
 
-### Browser bridge as a user service (LNX-06)
+### Browser bridge
 
-`esemnbun-cli` ships `esemnbun-server.service`, **not enabled by default**:
+Enable **Preferences → Conexiune browser** in GNOME or run `esemnbun server` in a foreground
+terminal with a local reader. Run only one bridge at a time. The GNOME app, CLI and MoldSign
+Desktop all use ports 18480 and 18443 by default. If you previously enabled the retired
+`esemnbun-server.service` user unit, stop and disable it before switching.
 
-```bash
-systemctl --user enable --now esemnbun-server.service
-journalctl --user -u esemnbun-server.service -f
-```
+The [CLI bridge](../spec/cli.md#browser-bridge-on-macos-and-linux) requires an interactive terminal.
+For each signature, check the displayed origin and SHA-256 digest, type `SIGN` and enter the PIN
+without echo. Press Enter to decline. The command rejects `--silent`, `--pin-stdin` and PINs from
+the caller. It ignores `MSIGN_PIN` and disables all filesystem routes.
 
-It has no consent or PIN dialog (headless): a page that does not send the PIN gets an error. For consent
-and PIN dialogs, use the GNOME app's "Conexiune browser" instead. Run one or the other, never both, and not
-alongside MoldSign Desktop: they all need 18480/18443.
+Both Swift hosts accept browser requests from approved, fully qualified HTTPS origins. Each request
+needs a single `Host` naming `127.0.0.1`, `localhost` or `localhost.cts.md` with the listener's port.
+The vendor desktop header grants no access. For portal signing, send document bytes to `/sign/data`.
+
+GNOME's optional [legacy desktop client](../docs/04-server-replica.md#optional-legacy-desktop-client)
+can request `/sign/pdf` and `/sign/file` without browser headers. Each operation requires fresh
+approval in GNOME, even when a paired phone holds the card. Check every input path and the output
+path before approving. The bridge ignores PINs from native clients. Inputs may total up to 64 MiB
+per request. Use a new `.pdf`, `.xml` or `.xades` destination beside the first input.
+For verification, open the file in GNOME or use `esemnbun verify`. The bridge denies file verification.
 
 ### Bridge TLS identity
 
@@ -350,10 +360,12 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   A wrong or blocked PIN deletes the stored one, and the PIN is never retried automatically. The Secret
   Service has no per-read user-presence gate, so a stored PIN is always used after a confirmation dialog.
   That dialog is the consent step.
-* **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on (Preferences → Conexiune
-  browser). Every request shows the consent dialog (origin host, document, format, holder, "Ai încredere în
-  site 10 minute"), and the PIN dialog follows unless the page sent a PIN. When the vendor suite holds
-  18480/18443, a banner offers "Reîncearcă".
+* **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. GNOME asks for
+  approval for each new signing request or portal batch. The ten-minute site trust option has been
+  removed. A portal can continue a batch only after a successful first poll with `keep_pin_session=1`,
+  using the first session ID, same origin and same card. Approval covers at most 10 requests including
+  the first, or five minutes, whichever comes first. For a paired phone, the phone handles web
+  approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
   `g_application_hold()` keeps the process (and the bridge) alive, and the app asks the Background portal
   (`RequestBackground`, no autostart). Launching the app again shows the window. `--background` starts without
@@ -411,7 +423,7 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 | LNX-12 | Autostart toggle (`RequestBackground` with `autostart: true` + `--background`). |
 | LNX-13 | First real Flatpak build (CI has no privileged container for `flatpak-builder` yet). Check that Swift 6.4's static Foundation links in the 26.08 SDK and that `--socket=pcsc` reaches the reader. |
 | LNX-14 | Final icon, screenshots in metainfo, project license (also `debian/copyright`, the spec's `License:`, the maintainer address). |
-| LNX-15 | Run the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora: install, launch from the overview, `systemctl --user start esemnbun-server`. Build the RPM on Fedora itself. Sign the packages / publish a repository. |
+| LNX-15 | Install the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora, launch from the overview and check `esemnbun server` in a terminal. Build the RPM on Fedora itself. Sign the packages / publish a repository. |
 | UX-01 | Blue status light for bridge requests starts when the request is approved, not when it arrives. On host (non-Flatpak) installs the Background Apps list may not show the app (GNOME lists sandboxed apps there). |
 | UX-09 | The headings shrink to fit the system font next to the chip (Cantarell/Inter are wider than the spec's reference); long field values shrink (to 70 %) before they are cut. |
 | UX-10 | GTK has no "adjustable" accessible role, so increment/decrement on the collapsed card is not exposed: ←/→ and the disclosure list are the accessible ways to change cards. |

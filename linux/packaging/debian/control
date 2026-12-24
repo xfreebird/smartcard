@@ -64,7 +64,5 @@ Depends: ${shlibs:Depends},
 Description: sign and verify documents with the Moldovan eID card (command line)
  The `esemnbun` command signs PDF (PAdES-T) and other files (XAdES), verifies
  signatures offline, reads the card certificate, and runs the browser bridge
- (MoldSign Server protocol on localhost) for msign.gov.md.
- .
- Ships a systemd user unit, esemnbun-server.service, which is not enabled
- by default: systemctl --user enable --now esemnbun-server.service
+ (MoldSign Server protocol on localhost) for msign.gov.md. The bridge
+ requires an interactive terminal for approval and PIN entry.

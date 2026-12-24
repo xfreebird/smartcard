@@ -83,7 +83,6 @@ package() {{
     install -Dm644 -t "$pkgdir/usr/share/moldsign-cli/PDFStamp" "esemnbun-$pkgver/PDFStamp/"*
   fi
   install -Dm644 "esemnbun-$pkgver/share/moldsign/localhost.p12" "$pkgdir/usr/share/moldsign-cli/localhost.p12"
-  install -Dm644 "esemnbun-$pkgver/esemnbun-server.service" "$pkgdir/usr/lib/systemd/user/esemnbun-server.service"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }}
 ''')
