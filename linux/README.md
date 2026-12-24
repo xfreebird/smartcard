@@ -144,8 +144,7 @@ swift build                                  # debug
 swift build -c release --static-swift-stdlib # self-contained binary
 ```
 
-The `esemnbun` CLI (sign / verify / server from a terminal, spec/cli.md) is built from the core package:
-`cd ../swift/MoldSignKit && swift build`. On Linux the core uses OpenSSL and POSIX sockets automatically.
+Build the [`esemnbun` CLI](../spec/cli.md) with `cd ../swift/MoldSignKit && swift build --product esemnbun`. The CLI uses an attached PC/SC reader for `sign`, `xades` and optional `card` reads. `verify --json` checks PDF/XML signatures offline. `server` hosts the browser bridge. The GNU/Linux backend uses OpenSSL, POSIX sockets and zlib. Install GdkPixbuf for PNG and JPEG stamps.
 
 Install a local build into `~/.local` (same layout as the packages; the GNOME app needs both release builds
 only for `all`):
@@ -380,11 +379,13 @@ hardware first: that connecting to an iPhone raises no Bluetooth pairing request
 battery may read protected characteristics on their own; if so, they must be kept away from this device), the
 negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
 
-A local agent's request (`AgentApprovalBroker`) follows the choice (PS-13): `AppController.signAgentPDF` opens the
-window, looks for the phone while the PDF is reviewed and approved here, then sends the digest to the phone, which
-asks its owner again and takes the PIN. No PIN dialog opens on this computer. The job is reported as signing once
-the phone's owner approved; until then `cancelAgentPreview` withdraws it from the phone. The core's
-`PhoneSignerAgentFailure` maps the phone's answers to the broker's codes (a lost link is `OUTCOME_UNKNOWN`).
+### Local MCP server
+
+Open **Preferences → General → Local automation → Local MCP server**. Select a dedicated PDF folder, enable MCP and use **Add Client…** to copy a private configuration. Keep the GNOME app running. The listener in [Infrastructure/MCP](Sources/MoldSignGnome/Infrastructure/MCP) accepts authenticated Streamable HTTP requests at `http://127.0.0.1:18481/mcp`. No CLI helper is involved.
+
+`verify_pdf` returns an offline verdict. `prepare_signing` opens the captured PDF for native review with an optional editable stamp suggestion. `AppController.signAgentPDF` follows the selected reader or paired phone. In phone mode, authorization and PIN entry take place on the phone after desktop review. The client sees only the job state and result metadata. Use `get_job` after `cancel_job` to check the final outcome. Never retry a signing request automatically.
+
+[Setup and client presets](../website/docs/integrations/mcp-agents.md) · [MCP contract](../spec/mcp.md)
 
 ## Known gaps / TODO
 

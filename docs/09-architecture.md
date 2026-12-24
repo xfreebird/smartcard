@@ -49,7 +49,8 @@ Rules:
 | Validation | `Validator` | `Validator` | `Validator` |
 | Bridge | `MoldSignServer` + `BridgeOriginPolicy` | `BridgeServer` | `BridgeServer` (Kestrel) |
 | Facade | `SigningService` | `SigningService` | `SigningService` |
-| CLI | `esemnbun` (macOS **and Linux**, spec/cli.md) | — | `MoldSign.Cli` (Windows only) |
+| Reader-only CLI | `esemnbun` (macOS and Linux, [contract](../spec/cli.md)) | — | `MoldSign.Cli` (Windows) |
+| Desktop MCP | `apple/Apps/macOS/Automation` and `linux/Sources/MoldSignGnome/Infrastructure/MCP` | — | `windows/src/MoldSign.Desktop/Mcp` |
 | Apps | `apple/eSemnBun.xcodeproj` → `Apps/{Shared,macOS,iOS}`; `linux/` GNOME (GTK4/libadwaita C API) | `android/app` | `windows/src/MoldSign.App` |
 | Linux backends | `MOLDSIGN_PORTABLE`: OpenSSL (AES/CMAC/SHA/RSA/TLS), POSIX sockets, pcsc-lite | — | — |
 
@@ -271,7 +272,7 @@ Protocol details: [04-server-replica.md](04-server-replica.md). Additions every 
    the file has a duplicate `gov` key, and Java keeps only the last one, but `*.gov.md` covers it anyway.
    Convert each value to a regex the way the vendor does (`.` → `\.`, `?` → `.?`, `*` → `.*`) and require a
    full match of the `Origin` header. Accept `moldSign: DesktopSuiteClient` **only when `Origin`
-   is absent**. Anything else gets `403` and no CORS headers.
+   is absent**. Swift hosts may separately opt into the [legacy native route policy](04-server-replica.md). Reject disallowed browser origins with `403` and no CORS headers.
 2. **Consent (SEC-02)** before any operation that touches the private key. `GET /certificates`
    is allowed without consent (it only reads the public certificate).
 3. **Loopback only (SEC-03):** bind `127.0.0.1`; cap request bodies (64 MB); one signing at a time.
@@ -292,6 +293,14 @@ Per-platform hosting:
 | iOS | `NWListener` | only while foreground (in-app browser, Split View), R-01 |
 | Android | `ServerSocket` / `SSLServerSocket` (PKCS12 `KeyManagerFactory`) | foreground service `connectedDevice` while the reader is attached or the bridge toggle is on |
 | Windows | Kestrel (`ListenLocalhost`, `UseHttps(pfx)`) | tray app lifetime |
+
+### Desktop MCP and terminal commands
+
+Each desktop app hosts its own optional [MCP listener](../spec/mcp.md) on `http://127.0.0.1:18481/mcp`. The user selects one folder for visible PDFs and issues a separate token per client. The app checks the token on each request and restricts job status and cancellation to the originating client. Replacing the folder revokes the existing clients.
+
+`verify_pdf` works offline. `prepare_signing` captures one PDF and opens native review. A client can suggest pages and placement. The user can edit or remove the stamp before approving. The app uses its selected reader or paired phone, and only the app knows which. A signed copy receives a new filename in the same folder. `get_job` and `cancel_job` expose the outcome without the PIN, certificate, device or PDF contents.
+
+The native [CLI](../spec/cli.md) is a separate process with no MCP entry point or desktop approval dependency. It supports reader-based signing, file protection, a PIN-free optional card details read and offline PDF/XML verification. Only the Swift CLI also offers `server` for the browser bridge.
 
 ### 3.7 ReaderMonitor
 
@@ -320,8 +329,7 @@ Considered and rejected for now (D-01):
 
 * **Swift everywhere** (Swift SDK for Android, Swift on Windows): keeps one core, but the Android
   side would need JNI glue and the toolchains are young. Debugging smart-card I/O across FFI is painful.
-  (Swift *is* used on Linux, for the CLI only, where it is native and the core ports with modest
-  `#if` work: LNX-01…05.)
+  The GNOME app and CLI both use the Swift core on Linux, with conditional adapters for the native libraries.
 * **Rust core with UniFFI:** one core and good bindings, but it means rewriting the proven
   Swift code and throwing away the reference implementation.
 * **Kotlin Multiplatform:** good for Android and iOS, awkward for a native Windows tray app.

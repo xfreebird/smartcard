@@ -52,8 +52,9 @@ CryptoTokenKit) · `Formats/` (PAdES + CMS, XAdES, Validator, ChainCerts, RFC316
 (app facade, card lock) · `Support/Log`. `CPCSC` = PC/SC + CommonCrypto C shims. `moldsign` = CLI source (product `esemnbun`).
 Apps: `apple/Apps/{Shared,macOS,iOS}` (Xcode project `apple/eSemnBun.xcodeproj`) · `linux/` (GNOME) · `android/` · `windows/`.
 
-## Agent integrations
+## Command-line and agent integrations
 
-[Connect ten AI agents](../website/docs/integrations/mcp-agents.md) — per-client MCP configuration,
-macOS/Linux/Windows exports, a portable document skill, native workflow/rule adapters and a
-Claude Code plugin. See the [protocol contract](../spec/mcp.md) for signing authority and limits.
+- [CLI contract](../spec/cli.md) — native `esemnbun` on macOS, Linux and Windows. Card operations require an attached reader. Use `capabilities --json` for discovery and `verify --json` for offline PDF/XML checks. The explicit `card` command can read a portrait without the signing PIN.
+- [Connect a local agent](../website/docs/integrations/mcp-agents.md) — configure a PDF folder and a named client in the desktop app. Ten presets and a generic Streamable HTTP option are available. Each signature requires native review, including any suggested stamp.
+- [Desktop MCP contract](../spec/mcp.md) — authenticated loopback HTTP, tool arguments, job ownership, cancellation and privacy. The desktop app must be running. It owns the signing method and approval.
+- [Browser bridge](04-server-replica.md) — the separate MoldSign-compatible website interface.

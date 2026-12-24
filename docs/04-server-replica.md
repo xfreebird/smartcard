@@ -3,6 +3,12 @@
 `swift/MoldSignKit/Sources/MoldSignKit/Bridge/Server.swift` — a drop-in replacement for the Java MoldSign Server,
 so the msign.gov.md "Sign with MoldSign / IdCard" browser flows work with our app.
 
+## Which local server?
+
+The browser bridge handles portal requests. On macOS and Linux the reader-only CLI can host it with `esemnbun server`. The Windows CLI has no server command. Running a CLI bridge and the desktop bridge on the same ports causes a listener conflict.
+
+For agent requests, use [desktop MCP](../spec/mcp.md) in the macOS, Windows or Linux app. It uses its own folder permission, bearer tokens and Streamable HTTP endpoint at `http://127.0.0.1:18481/mcp`. Neither the browser bridge setting nor the legacy desktop-client option enables MCP.
+
 ## Transport
 
 - Binds **http://127.0.0.1:18480** (plain, like vendor) and
@@ -16,9 +22,8 @@ so the msign.gov.md "Sign with MoldSign / IdCard" browser flows work with our ap
 
 ## Auth / CORS (mirrors vendor CORSFilter + Certificates.sec)
 
-- Allowed if the `Origin` matches the vendor's allow-list, **OR** the request carries
-  `moldSign: DesktopSuiteClient` header. Our replica echoes `Access-Control-Allow-Origin: <Origin>`
-  and allows any localhost origin (loopback only).
+- Browser requests need an origin on the allow-list. The bridge echoes an approved origin for CORS. A native request with no origin can use the vendor `moldSign: DesktopSuiteClient` header. That header never overrides a disallowed browser origin.
+- The Swift host also has an optional legacy desktop path for certain native routes without an origin or browser fetch metadata. It requires native authorization and filesystem routes to be enabled. It is disabled in the CLI.
 - Headers allowed+exposed: `Origin, x-requested-with, content-type, accept, error, Location`.
 - `OPTIONS` → 200 + `Access-Control-Allow-Methods: GET, POST, OPTIONS`.
 
@@ -68,11 +73,9 @@ so the msign.gov.md "Sign with MoldSign / IdCard" browser flows work with our ap
 
 ## PIN UX
 
-- Request carries `pin` → use it.
-- Else `MSIGN_PIN` env (dev/testing).
-- Else native dialog (`osascript display dialog … with hidden answer`) — what the user
-  sees when the page says "input PIN" and the Java suite would show its own GUI popup.
-- Fallback to tty `readLine` only when interactive.
+Apps supply a native authorization handler. A request that already carries a PIN still goes through that handler. With a paired phone the PIN stays on the phone.
+
+The Swift CLI’s `server` command uses a request PIN or the development `MSIGN_PIN` environment variable. In normal mode macOS also has a password dialog and a last-resort interactive terminal fallback. Linux has no such fallback. In silent mode the CLI denies requests missing both sources. These server rules are separate from direct CLI signing and from desktop MCP.
 
 ## Browser frontend map (chunk-4385ef64 on msign.gov.md)
 
@@ -121,7 +124,7 @@ URI-building `replacePath(...).path(sessionId)` calls — they dictate the Locat
 ## Hardening and embedding (2026-10, F-07 / SEC-01…03)
 
 The replica is now an embeddable component (`MoldSignServer`: `start()` / `stop()` / `run()`), hosted by the
-macOS menu-bar app, the iOS app (foreground only) and the `esemnbun server` CLI. Behavior changes vs. the
+macOS menu-bar app, the iOS app (foreground only), the GNOME app and the macOS/Linux `esemnbun server` CLI. Behavior changes vs. the
 first replica:
 
 | Change | Why |
@@ -130,7 +133,7 @@ first replica:
 | **Bound to 127.0.0.1** via `requiredLocalEndpoint` | `NWListener(on:)` listened on all interfaces → LAN-reachable |
 | Preflight answers `Access-Control-Allow-Private-Network: true` | Chrome/Edge Private Network / Local Network Access |
 | Card work on its own queue; result polls are **long-polls** answered when the session finishes; failures → `400` + `error` header | Matches the vendor (`Future.get()`); consent + PIN may take long. (0.1.0 used 0.5 s/303 and broke browser signing) |
-| `authorize` hook (consent + PIN) and `onEvent` (activity) for hosts; CLI fallback unchanged (`MSIGN_PIN` → osascript dialog → tty) | SEC-02 per-request consent in the apps |
+| `authorize` and `onEvent` for hosts. In `server --silent` the Swift CLI denies a request without a supplied PIN or `MSIGN_PIN` instead of opening a prompt | SEC-02 per-request consent in the apps |
 | `onListenerError` reports `EADDRINUSE` | The vendor Java server holds 18480/18443 while it runs (MAC-08) |
 | Request bodies capped at 64 MB | SEC-03 |
 
@@ -139,7 +142,7 @@ ours returns `403` without CORS, so a disallowed page cannot even read the refus
 
 ## The card on a paired phone (2026-12, PS-08)
 
-While the owner has chosen "Phone" on the Sign screen, the bridge signs with the card at the phone
+In desktop apps with "Phone" chosen on the Sign screen, the bridge signs with the card at the phone
 (contract: [`spec/phone-signer.md`](../spec/phone-signer.md) §5 "Browser bridge"). One hook per language carries it:
 `MoldSignServer.remoteCard` in the Swift core (macOS, GNOME) and `BridgeHost.RemoteCard` in the Windows host.
 It answers nil (the readers sign), a remote card (its certificate and "sign this DigestInfo for this request

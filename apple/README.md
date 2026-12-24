@@ -26,26 +26,18 @@ use an in-memory vault/activity store, and optionally use a separate preferences
 `MSIGN_DEMO_PREFERENCES_SUITE` must start with `md.esemnbun.qa.`. Release builds ignore it.
 
 See `scripts/README.md` for captures and `Helpers/ReaderWatcher/README.md` for activation.
-The App Store configuration excludes the separate helper and uses CryptoTokenKit/container
-output/native export. Signing credentials are not part of this source tree.
+The App Store configuration uses a sandboxed reader watcher, CryptoTokenKit, container output and native export. Signing credentials are not part of this source tree.
 
 ## User demo mode
 
 The persistent native setting, disclaimer, hardware interlock, mock output behavior and validation
 are documented in [DEMO.md](DEMO.md).
 
-## Built-in MCP on macOS (unreleased)
+## Built-in MCP on macOS
 
-Both standalone and Mac App Store builds run [the MCP server](Apps/macOS/Automation/MCP)
-inside the app. It is off by default and inactive in Demo mode. The [Mac setup guide](../website/docs/platforms/macos/automation.md#approve-a-local-automation-request)
-covers folder selection and per-client configuration. The app server has no unattended signing mode.
+Both standalone and Mac App Store builds run [the MCP server](Apps/macOS/Automation/MCP) inside the app. It is off by default and inactive in Demo mode. Open **Settings → General → Local automation → Manage MCP…**, select a dedicated PDF folder and enable MCP. See the [setup guide](../website/docs/integrations/mcp-agents.md) and [protocol contract](../spec/mcp.md).
 
-The separate [stdio helper](../spec/mcp.md) `esemnbun-mcp` can verify documents under a configured
-`--root` with the Mac app closed. Its [unattended signing policy](../spec/mcp.md#explicit-unattended-signing)
-also works independently and requires explicit configuration. Only foreground approval needs
-the standalone app running with **Command-line requests → Review signing requests from esemnbun-mcp**
-enabled and the helper pointed at the displayed folder with `--broker-directory`. Leave this
-switch off for built-in HTTP clients, including clients that run in a terminal.
+The separate [CLI](../spec/cli.md) uses a connected reader and does not host MCP. Its `server` command is the browser bridge. No CLI installation, helper process or approval directory is required for MCP.
 
 While eSemnBun is running and MCP is enabled, a local client sends one JSON-RPC message per
 HTTP POST to `http://127.0.0.1:18481/mcp`. Send `Content-Type: application/json`, `Content-Length`
@@ -69,7 +61,7 @@ individual clients in Settings. Replacing or forgetting the folder revokes every
 | `verify_pdf` | `filename` | Offline signature status, count and input SHA-256 |
 | `prepare_signing` | `filename`, optional `stamp` | A `job_id` for review of the captured PDF in eSemnBun |
 | `get_job` | `job_id` | State and hashes, plus `output_filename` on completion |
-| `cancel_job` | `job_id` | Cancels a pending request and returns its state |
+| `cancel_job` | `job_id` | Requests cancellation. Poll the same job for its final state |
 
 All clients share the chosen folder. Use the exact filename of a regular, visible PDF directly
 in that folder, up to 32 MiB. Only the requesting client can query or cancel its jobs. Approval

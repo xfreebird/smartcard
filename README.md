@@ -9,12 +9,19 @@
 
 Sign and verify documents with a Moldovan electronic identity card. eSemnBun supports macOS, iOS, Android, Windows and Linux, with a command-line interface for desktop systems.
 
-![Native eSemnBun signing screens on macOS, Windows, Linux, iOS and Android](docs/media/platforms.png)
+| [macOS](https://esemnbun.md/docs/platforms/macos/) | [Windows](https://esemnbun.md/docs/platforms/windows/) | [Linux](https://esemnbun.md/docs/platforms/linux/) |
+| --- | --- | --- |
+| ![Mac signing workspace](website/static/img/landing/macos/ready-light.png) | ![Windows signing workspace](website/static/img/landing/windows/ready-light.png) | ![Linux signing workspace](website/static/img/landing/linux/ready-light.png) |
+
+Mobile guides cover [iPhone](https://esemnbun.md/docs/platforms/ios/), [iPad](https://esemnbun.md/docs/platforms/ipad/), [Android phones](https://esemnbun.md/docs/platforms/android/) and [Android tablets](https://esemnbun.md/docs/platforms/android-tablet/).
 
 ## What you can do
 
 - Sign PDFs and other documents with a compatible identity card. Use NFC on supported iPhones and Android phones or connect a USB card reader.
-- Verify signatures and choose between connected cards.
+- Pair a phone to approve desktop signatures. Your PIN stays on the phone.
+- Choose a default card in Settings. A saved portrait and document details are optional. Sharing a saved copy with a paired computer needs separate approval.
+- Preview a PDF stamp, choose an image and position it on individual pages. Verify signed documents offline.
+- [Connect an AI client using MCP](https://esemnbun.md/docs/integrations/mcp-agents/). Choose a PDF folder and review each signing request in the desktop app.
 - Use supported government services through the browser integration.
 - Work in Romanian, English or Russian, with light and dark themes.
 
@@ -30,7 +37,7 @@ Sign and verify documents with a Moldovan electronic identity card. eSemnBun sup
 
 Install eSemnBun from the [Downloads page](https://esemnbun.md/downloads/). Choose the documents to sign, select NFC or a card reader where supported, and authorize signing with your card’s PIN.
 
-For the CLI, use [Homebrew, Scoop, Chocolatey, APT, DNF or the Arch recipe](https://esemnbun.md/downloads/). On macOS: `brew install xfreebird/utils/esemnbun-cli`. Packaging and signing details are in [CLI distribution](distribution/packages/README.md).
+The `esemnbun` CLI uses a physical reader for card operations and can verify files without hardware. See the [command reference](spec/cli.md). Install with [Homebrew, Scoop, Chocolatey, APT, DNF or the Arch recipe](https://esemnbun.md/downloads/). On macOS: `brew install xfreebird/utils/esemnbun-cli`. Packaging and signing details are in [CLI distribution](distribution/packages/README.md).
 
 New contributors: start with [developer onboarding](docs/13-developer-onboarding.md), including your own VM/device access setup and the [repo skills](.agents/skills/). Build instructions and platform requirements are in the [documentation](docs/README.md). See [build automation](distribution/BUILD-AUTOMATION.md) for installer and store-upload actions. The [development plan](PLAN.md) tracks platform support and outstanding work.
 

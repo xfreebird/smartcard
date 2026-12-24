@@ -78,7 +78,7 @@ dotnet run --project src/MoldSign.Cli -- --help
 dotnet run --project src/MoldSign.Cli -- readers # non-Windows: "error: PC/SC transport is only available on Windows", exit 5
 ```
 
-The MCP roots refuse symlinked path components, and macOS's default `TMPDIR` (`/var/folders/…`) sits under the
+The CLI verification tests reject symlinked path components, and macOS's default `TMPDIR` (`/var/folders/…`) sits under the
 `/var` → `/private/var` link. On macOS run the suite with the resolved directory:
 `TMPDIR="$(realpath "$TMPDIR")/" dotnet test MoldSign.Portable.slnf`.
 
@@ -256,14 +256,11 @@ esemnbun --help                                           # new terminal after i
 
 ## CLI (spec/cli.md)
 
-The command is `esemnbun`. `readers`, `cert [--out f.der]`, `sign-hex <digestinfo_hex>` and `probe [--out report.txt]`
-(read-only device report, no PIN; spec/diagnostics.md §2) are real, and `--diagnostic-log <file>` works on each of
-them. `sign`, `xades`,
-`verify`, `server`, `cms-for-hash` print `error: not implemented yet (WIN-01)` and exit 1. Global options:
-`--reader <name|substring>` (default: first reader with a card), `--quiet`, `--pin-stdin`. PIN order: `--pin-stdin` →
-`MSIGN_PIN` → prompt without echo (`Console.ReadKey(intercept: true)`); `--pin` is rejected. Exit codes: 0 ok,
-1 usage/unexpected, 2 verify invalid, 3 wrong PIN (remaining attempts on stderr), 4 PIN blocked, 5 no reader/card
-(and non-Windows), 6 network.
+The [`esemnbun` CLI](../spec/cli.md) uses an attached WinSCard reader. Run `capabilities --json` for supported commands and `verify --json` for offline PDF/XML verification. `readers` lists devices, `cert` shows the public certificate and `card` reads optional identity details without a PIN. Use `card --photo-out NEW_FILE` to save the original chip portrait. Enter the printed document information privately.
+
+`sign` creates a PAdES-T PDF with optional stamp placement, per-page overrides and a custom emblem. `xades` supports BES, T and C. Both accept `--signing-certificate SHA256`. Signing never requires the portrait or a saved card. File protection, `probe`, `sign-hex` and `cms-for-hash` are also available. The Windows CLI has no browser server or MCP mode.
+
+Use `--reader NAME` to choose a reader. PIN order is `--pin-stdin`, `MSIGN_PIN`, then a hidden prompt. `--verbose` or `--debug` writes progress metadata to stderr. `--silent` or `--quiet` suppresses prompts and progress while preserving results and errors. See the CLI contract for redirected input and exit codes.
 
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows
@@ -459,19 +456,16 @@ so the pill beside the title is left out) and hide what belongs to a reader (re-
 re-insert advice). The flyout's Sign button follows `AppState.SourceCanSign`, and the flyout is placed again when
 the panel's size changes. The Card page lives in a dialog, so its "Connect a phone…" raises
 `ConnectPhoneRequested` and Settings opens the connection dialog after closing that one. The preview variables
-above also drive these two surfaces. A local agent's request
-(`McpApprovalBroker`) goes to the phone as well: `AppServices.SignMcpPdfWithPhoneAsync` opens the window (nothing
-looks for the phone behind a closed one), shows the PDF preview, then `PhoneAgentRequest` (Core) sends the digest;
-no consent or PIN dialog opens here. The job is reported as signing once the phone's owner approved and can be
-withdrawn from the phone until then; `PhoneSignerAgentFailure` maps the phone's answers to the broker's codes.
+above also drive these two surfaces.
+
+A local MCP request follows the selected signing method. `AppServices.SignForClientWithPhoneAsync` opens desktop review for the captured PDF. The paired phone asks its owner for approval and handles PIN entry. The agent receives a job status without any device-specific details.
 
 Checked in the Windows 11 ARM64 VM: build, the whole test suite in the desktop session, every preview state, and the
 real connection dialog without an adapter ("This computer has no Bluetooth"). Not yet run against a phone. The
 previews skip `BeginPairing` and the radio, so after changing either press "Connect a phone…" in a real run too.
 PS-13 was checked there as well: the flyout (connected, no phone yet, first opening after start) and the Card page
 (connected, phone away) in the previews; without previews, "Phone" chosen and nothing paired, the Card page's
-"Connect a phone…" closed the cards dialog and opened the connection dialog, and a `prepare_signing` request sent
-through the MCP helper opened the closed window and ended with `NO_CARD`.
+"Connect a phone…" closed the cards dialog and opened the connection dialog. These checks cover the phone UI only.
 
 ## User demo mode
 
@@ -508,44 +502,13 @@ GitHub Actions can sign only the standalone MSI using `WINDOWS_MSI_CERTIFICATE_P
 
 ## Local MCP interface
 
-The CLI also serves MCP over stdin/stdout: `esemnbun.exe mcp --root documents=C:\Documents\Signing`.
-Configure an absolute executable path in the MCP host and pass `mcp` as its first argument.
-It supports protocol `2026-07-28` and the `2025-11-25` initialize adapter. Discovery and offline
-PDF/XAdES verification never access credentials or a reader. Only explicit root IDs are exposed;
-reparse points, alternate data streams, traversal and Windows device names are rejected.
-Root directory handles prevent replacement while the helper is running. Verification returns
-integrity/trust flags without document text, certificate identities or local paths.
+Open **Settings → Local automation** in the Windows app. Select a dedicated PDF folder, enable MCP and use **Add Client…** to issue a private configuration. The [desktop listener](src/MoldSign.Desktop/Mcp) runs while the app is open and accepts authenticated Streamable HTTP requests at `http://127.0.0.1:18481/mcp`. It rejects browser origins, paths and reparse points.
 
-Unattended PDF signing is listed only with explicit launch options:
+A client can use `verify_pdf` for offline checks or `prepare_signing` to open native approval with an optional editable stamp. The signer controls the card reader or paired phone. Only the requesting client can call `get_job` or `cancel_job` for its job. Review a completed result using the returned `output_filename`. Cancellation cannot undo a signature. Never retry a signing request automatically.
 
-```text
-mcp --root documents=C:\Documents\Signing
---allow-unattended-signing
---signing-certificate-sha256 <64 hex digits>
---signing-output-directory C:\PrivateSigningOutput
---pin-source env:ESEMNBUN_AUTOMATION_PIN
-```
+The standalone MSI includes the separate CLI under `bin`. Store packaging includes its console execution alias alongside the CLI payload. Neither is required to start MCP. Test the packaged desktop app and CLI independently.
 
-The output directory must already exist, be owned by the current user, and grant access only
-to that user, SYSTEM or Administrators. Alternative secret references are
-`credential:TARGET` (a separately provisioned generic Windows Credential Manager item containing
-a UTF-16 PIN) or `onepassword:op://Vault/Item/field` with an explicit
-`--onepassword-executable C:\absolute\path\op.exe`. Never put the PIN itself in launch arguments
-or MCP requests. There is no desktop approval broker in this Windows interface.
-
-The full certificate fingerprint is checked before reading the secret or verifying the PIN.
-Signing uses exclusive PC/SC access and writes a persistent `.unattended-signing-lock` before
-attempting the operation. Success clears it only after saving the output; failures and crashes
-leave it in place across restarts. After inspecting the card and output state, the operator must
-explicitly remove the marker before attempting another job. There is no reset or automatic
-PIN retry tool. A request watchdog exits the helper after 120 seconds with unattended mode
-configured (30 seconds otherwise); a signing timeout has an uncertain outcome.
-
-The standalone MSI includes this CLI in `bin`. The Store packaging workflow also includes the
-CLI payload and an `esemnbun.exe` execution alias; Store installation/alias behavior requires
-validation of the resulting signed package. See [`spec/mcp.md`](../spec/mcp.md) for schemas and
-privacy limits. No physical-card, Credential Manager ACL or 1Password authentication validation
-is implied by the simulated-card suite.
+[Client setup](../website/docs/integrations/mcp-agents.md) · [Protocol, limits and errors](../spec/mcp.md)
 
 ## Browser
 
