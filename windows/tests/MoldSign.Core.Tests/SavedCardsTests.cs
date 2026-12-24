@@ -96,11 +96,16 @@ public sealed class SavedCardsTests : IDisposable
     {
         var cards = Cards();
         cards.Remember(s_ana);
+        Assert.True(cards.SaveDetails(s_ana, [1, 2, 3]));
         _pins.Save("1111", Ana);
         _pins.Refuses = true;
         Assert.False(cards.DeletePin(Ana));
         Assert.False(cards.Forget(Ana));
+        Assert.Null(cards.LoadDetails(Ana));
         Assert.Equal(s_ana, Assert.Single(cards.List()).CertificateDer);
+        _pins.Refuses = false;
+        Assert.True(cards.Forget(Ana));
+        Assert.Empty(cards.List());
     }
 
     [Fact]

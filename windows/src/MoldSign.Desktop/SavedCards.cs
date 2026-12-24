@@ -138,7 +138,13 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     /// Deletes everything kept for one card: PIN, details, then the certificate, which goes last so that a card with
     /// something left is still in the list. Signed documents are untouched.
     /// </summary>
-    public bool Forget(string id) => DeletePin(id) & DeleteDetails(id) && Remove(id, CertificateExtension);
+    public bool Forget(string id)
+    {
+        // Try both stores even if the first one is unavailable. Keep the certificate for a retry.
+        var pinRemoved = DeletePin(id);
+        var detailsRemoved = DeleteDetails(id);
+        return pinRemoved && detailsRemoved && Remove(id, CertificateExtension);
+    }
 
     private static bool IsSealing(Exception error) =>
         error is System.ComponentModel.Win32Exception or CryptographicException or System.Runtime.InteropServices.ExternalException;
