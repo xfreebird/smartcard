@@ -238,6 +238,8 @@ struct PDFSyntaxError: Error {
 struct PDFParser {
     let bytes: [UInt8]
     var position: Int
+    /// Exact source span of a top-level dictionary's /Contents value, including its delimiters.
+    private(set) var contentsRange: Range<Int>?
 
     init(_ bytes: [UInt8], at position: Int = 0) {
         self.bytes = bytes
@@ -348,6 +350,7 @@ struct PDFParser {
 
     mutating func value(depth: Int = 0) throws -> PDFValue {
         guard depth < 200 else { throw failure() }
+        if depth == 0 { contentsRange = nil }
         skipSpace()
         guard position < bytes.count else { throw failure() }
         switch bytes[position] {
@@ -366,7 +369,11 @@ struct PDFParser {
                     guard bytes[position] == UInt8(ascii: "/") else { throw failure() }
                     position += 1
                     let key = "/" + regularToken()
-                    dict.entries.append((key, try value(depth: depth + 1)))
+                    skipSpace()
+                    let start = position
+                    let entry = try value(depth: depth + 1)
+                    if depth == 0, PDFDict.decodedName(key) == "/Contents" { contentsRange = start..<position }
+                    dict.entries.append((key, entry))
                 }
             }
             let start = position

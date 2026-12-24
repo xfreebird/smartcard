@@ -18,7 +18,7 @@ public enum PDFSigningFailure {
 /// A file whose cross-reference data cannot be followed is read once from start to end instead, as viewers
 /// do, and counts as `rebuilt`.
 final class PDFStructure {
-    enum Location {
+    enum Location: Equatable {
         case free(next: Int)
         case offset(Int, generation: Int)
         case compressed(stream: Int, index: Int)
@@ -30,6 +30,10 @@ final class PDFStructure {
     private(set) var trailer = PDFDict()
     /// The number after the file's last `startxref`: what `/Prev` of an update names.
     let lastXRefOffset: Int?
+    /// Only sections reached via startxref and /Prev may identify a signed revision.
+    private(set) var revisionOffsets = Set<Int>()
+    private(set) var hasCompleteTrailer = false
+    private let allowRebuild: Bool
     /// The newest cross-reference section is a stream, so an update is written as one too.
     private(set) var usesXRefStream = false
     private(set) var rebuilt = false
@@ -56,7 +60,10 @@ final class PDFStructure {
     /// offsets of an update are written the same way. Zero in an ordinary file.
     let origin: Int
 
-    init(_ data: Data) throws {
+    /// Signature verification requires an authoritative cross-reference chain. Only signing may
+    /// repair a broken input and append a fresh cross-reference section.
+    init(_ data: Data, allowRebuild: Bool = true) throws {
+        self.allowRebuild = allowRebuild
         let all = [UInt8](data)
         guard let header = Self.find("%PDF-", in: all, from: 0, to: min(all.count, 1024)) else { throw Self.damaged() }
         origin = header
@@ -64,6 +71,10 @@ final class PDFStructure {
         if let keyword = Self.findLast("startxref", in: bytes) {
             var parser = PDFParser(bytes, at: keyword + 9)
             lastXRefOffset = try? parser.unsignedInteger()
+            var start = parser.position, end = bytes.count
+            while start < end, PDFParser.isSpace(bytes[start]) { start += 1 }
+            while end > start, PDFParser.isSpace(bytes[end - 1]) { end -= 1 }
+            hasCompleteTrailer = bytes[start..<end].elementsEqual("%%EOF".utf8)
         } else {
             lastXRefOffset = nil
         }
@@ -73,6 +84,7 @@ final class PDFStructure {
             // An encrypted file is refused by the signer; its objects cannot be read here.
             if !isEncrypted { _ = try catalog() }
         } catch {
+            guard allowRebuild else { throw error }
             try rebuild()
             if !isEncrypted { _ = try catalog() }
         }
@@ -105,15 +117,17 @@ final class PDFStructure {
         switch locations[number] {
         case nil, .free?:
             break
-        case .offset(let offset, _)?:
+        case .offset(let offset, let generation)?:
             guard offset >= 0, offset < bytes.count else { throw Self.damaged() }
             var parser = PDFParser(bytes, at: offset)
-            guard let object = try? parser.indirectObject(), object.number == number else { throw Self.damaged() }
+            guard let object = try? parser.indirectObject(), object.number == number,
+                  allowRebuild || object.generation == generation else { throw Self.damaged() }
             value = object.value
         case .compressed(let stream, let index)?:
             let container = try objectStream(stream, depth: depth + 1)
-            let slot = container.index.indices.contains(index) && container.index[index].number == number
-                ? container.index[index] : container.index.first { $0.number == number }
+            let matches = container.index.indices.contains(index) && container.index[index].number == number
+            guard matches || allowRebuild else { throw Self.damaged() }
+            let slot = matches ? container.index[index] : container.index.first { $0.number == number }
             guard let slot, slot.offset < container.data.count else { throw Self.damaged() }
             var parser = PDFParser(container.data, at: slot.offset)
             guard let parsed = try? parser.value() else { throw Self.damaged() }
@@ -277,9 +291,14 @@ final class PDFStructure {
         var sizes: [Int] = []
         while !pending.isEmpty {
             let offset = pending.removeFirst()
-            guard seen.insert(offset).inserted else { continue }
+            guard seen.insert(offset).inserted else {
+                guard allowRebuild else { throw Self.damaged() }
+                continue
+            }
             guard seen.count <= 4096 else { throw Self.damaged() }
             var section = try readSection(at: offset)
+            revisionOffsets.insert(offset)
+            if !allowRebuild { try section.trailer.requireUniqueKeys(["/Root", "/Prev", "/XRefStm", "/Encrypt"]) }
             if newest { usesXRefStream = section.isStream; newest = false }
             // Hybrid file: the stream named by /XRefStm supplies what this table lists as free.
             if !section.isStream, let hybrid = section.trailer["/XRefStm"]?.intValue, seen.insert(hybrid).inserted {
@@ -320,7 +339,10 @@ final class PDFStructure {
                         // Some writers number the first subsection from 1 although it starts with the free head.
                         if index == 0, start == 1, free, generation == 65535 { start = 0 }
                         let number = start + index
-                        guard entries[number] == nil else { continue }
+                        guard entries[number] == nil else {
+                            guard allowRebuild else { throw Self.damaged() }
+                            continue
+                        }
                         entries[number] = free || position == 0 ? .free(next: position) : .offset(position, generation: generation)
                     }
                 }
@@ -355,7 +377,10 @@ final class PDFStructure {
                     let second = field(widths[1])
                     let third = field(widths[2])
                     let number = first + index
-                    guard entries[number] == nil else { continue }
+                    guard entries[number] == nil else {
+                        guard allowRebuild else { throw Self.damaged() }
+                        continue
+                    }
                     switch kind {
                     case 0: entries[number] = .free(next: second)
                     case 1: entries[number] = second == 0 ? .free(next: 0) : .offset(second, generation: third)

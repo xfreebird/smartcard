@@ -1,12 +1,7 @@
 import XCTest
 @testable import MoldSignKit
 
-/// What `Validator.validatePDF` requires of a signature's `/ByteRange` before it calls the content intact
-/// (docs/05-offline-validation.md): it starts at the beginning of the file, lies inside it, leaves out exactly
-/// one hexadecimal string that follows a `/Contents` key and holds the signature, and the signature that
-/// reaches furthest ends at the end of the file.
-/// The Kotlin and C# validators had these checks and their tests (`OfflineValidatorTest`, `SigningCoreTests`);
-/// the Swift one hashed the two ranges and asked nothing else.
+/// Only the signature dictionary of an actual field can supply the signed ranges and /Contents.
 final class PDFValidationCoverageTests: XCTestCase {
     /// A real key where the platform has one for tests, so the signature itself verifies too.
     private func sign(_ pdf: Data) throws -> Data {
@@ -87,6 +82,12 @@ final class PDFValidationCoverageTests: XCTestCase {
         reports.forEach { assertSignatureItselfVerifies($0) }
         XCTAssertTrue(reports[0].details.contains { $0.contains("the first \(once.count) of \(twice.count) bytes") }, reports[0].summary)
         XCTAssertTrue(reports[1].details.isEmpty, reports[1].summary)
+        XCTAssertEqual(reports.map(\.name), ["Signature1", "Signature2"])
+        XCTAssertEqual(reports.map(\.coversPriorRevision), [true, false])
+        #if canImport(Security)
+        XCTAssertTrue(reports[0].summary.contains(": PRIOR REVISION"))
+        XCTAssertTrue(reports[1].summary.contains(": VALID"))
+        #endif
     }
 
     func testBytesAddedAfterACounterSignedFileFailTheSignatureThatReachesFurthest() throws {
@@ -128,9 +129,6 @@ final class PDFValidationCoverageTests: XCTestCase {
         XCTAssertFalse(report.contentIntact)
         XCTAssertFalse(report.signatureValid)
         XCTAssertTrue(report.details.contains { $0.contains("does not enclose a /Contents string") }, report.summary)
-        XCTAssertTrue(Validator.followsContentsKey(Data("<< /Contents \n <30>".utf8), at: 15), "white space, as iText writes it")
-        XCTAssertFalse(Validator.followsContentsKey(Data("<< /Reason <30>".utf8), at: 11))
-        XCTAssertFalse(Validator.followsContentsKey(Data("<30>".utf8), at: 0))
         XCTAssertNil(Validator.signatureBytes(inGap: Data("<30 82 zz>".utf8)))
         XCTAssertNil(Validator.signatureBytes(inGap: Data("<308>".utf8)))
         XCTAssertNil(Validator.signatureBytes(inGap: Data(" <3082>".utf8)))
@@ -167,23 +165,126 @@ final class PDFValidationCoverageTests: XCTestCase {
             XCTAssertFalse(report.signatureValid)
             XCTAssertTrue(report.details.contains { $0.contains("does not fit the file") }, report.summary)
         }
-        // Numbers written after the file, in a comment. Each is a report that is not valid, and none of them
-        // becomes "the signature that reaches furthest": the real one still answers for the bytes after it.
-        let text = try XCTUnwrap(String(data: signed, encoding: .isoLatin1))
-        let tails: [(String, String)] = [
-            ("\n% /ByteRange [0 99999999999999999999999999 5 5]\n", "cannot be read"),            // no integer holds it
-            ("\n% /ByteRange [0 5 10 9223372036854775807]\n", "does not fit the file"),          // adding it would overflow
-            ("\n% /ByteRange [0 5 9223372036854775807 9223372036854775807]\n", "does not fit the file"),
+        let ranges = [
+            ("0 99999999999999999999999999 5 5", "cannot be read"),
+            ("0 5 10 9223372036854775807", "does not fit the file"),
+            ("0 5 9223372036854775807 9223372036854775807", "does not fit the file"),
+            ("0 5 10 -1", "does not fit the file"),
+            ("0 1 2 3 4 5", "cannot be read"),
         ]
-        for (tail, reason) in tails {
-            let reports = Validator.validatePDF(try XCTUnwrap((text + tail).data(using: .isoLatin1)))
-            XCTAssertEqual(reports.count, 2, tail)
-            XCTAssertFalse(reports[0].contentIntact, "the bytes after the signature are not covered")
-            XCTAssertTrue(reports[0].details.contains { $0.contains("\(tail.utf8.count) bytes after the signed range are not covered") }, reports[0].summary)
-            XCTAssertFalse(reports[1].contentIntact)
-            XCTAssertFalse(reports[1].signatureValid)
-            XCTAssertTrue(reports[1].details.contains { $0.contains(reason) }, reports[1].summary)
+        for (range, reason) in ranges {
+            let invalid = fieldPDF("/ByteRange [\(range)] /Contents <3000>")
+            let report = try XCTUnwrap(Validator.validatePDF(invalid).first)
+            XCTAssertFalse(report.contentIntact)
+            XCTAssertFalse(report.signatureValid)
+            XCTAssertTrue(report.details.contains { $0.contains(reason) }, report.summary)
         }
+        let tail = Data("\n% /ByteRange [0 5 10 9223372036854775807]\n".utf8)
+        let reports = Validator.validatePDF(signed + tail)
+        XCTAssertEqual(reports.count, 1, "a comment is not a second signature")
+        let report = try XCTUnwrap(reports.first)
+        XCTAssertFalse(report.contentIntact)
+        XCTAssertTrue(report.details.contains { $0.contains("\(tail.count) bytes after the signed range are not covered") })
+    }
+
+    private func fieldPDF(_ entries: String, field: String = "/V 4 0 R") -> Data {
+        TestPDF.build([
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields 5 0 R >> >>"),
+            (2, "<< /Type /Pages /Kids [] /Count 0 >>"),
+            (3, "<< /FT /Sig /Kids [6 0 R] >>"),
+            (4, "<< /Type /Sig \(entries) >>"),
+            (5, "[3 0 R]"),
+            (6, "<< /Parent 3 0 R /T (Review) \(field) >>"),
+        ], root: 1)
+    }
+
+    func testOnlyTheFieldsOwnContentsTokenIsEligible() throws {
+        let range = "/ByteRange [0 0000000000 0000000000 0000000000 ]"
+        let pdf = fieldPDF("\(range) /Other << /Contents <3000> >> /Cont#65nts \n <30 01>")
+        let document = try PDFStructure(pdf, allowRebuild: false)
+        let field = try XCTUnwrap(document.signatureFields().first)
+        XCTAssertEqual(field.name, "Review", "the parent supplies the inherited field type")
+        let value = try document.signatureDictionary(field)
+        XCTAssertEqual(value.contents, pdf.range(of: Data("<30 01>".utf8)))
+        let other = try XCTUnwrap(pdf.range(of: Data("<3000>".utf8)))
+        let changed = try rewritingByteRange(pdf) { _ in [0, other.lowerBound, other.upperBound, pdf.count - other.upperBound] }
+        let report = try XCTUnwrap(Validator.validatePDF(changed).first)
+        XCTAssertFalse(report.signatureValid)
+        XCTAssertTrue(report.details.contains { $0.contains("in its signature dictionary") })
+    }
+
+    func testAmbiguousOrCyclicFieldsAreRefusedAndEmptyFieldsAreIgnored() throws {
+        let entries = "/ByteRange [0 5 10 15] /Contents <3000>"
+        XCTAssertTrue(Validator.validatePDF(fieldPDF(entries, field: "")).isEmpty, "an unreferenced signature object is ignored")
+        for pdf in [fieldPDF(entries + " /Cont#65nts <3001>"),
+                    fieldPDF(entries + " /Byte#52ange [0 5 10 15]"),
+                    fieldPDF(entries, field: "/V 4 0 R /V 4 0 R"),
+                    fieldPDF(entries, field: "/V 4 1 R"),
+                    fieldPDF(entries, field: "/Kids [3 0 R]")] {
+            let report = try XCTUnwrap(Validator.validatePDF(pdf).first)
+            XCTAssertFalse(report.signatureValid)
+            XCTAssertFalse(report.contentIntact)
+            XCTAssertTrue(report.details.contains { $0.contains("cannot be read unambiguously") })
+        }
+    }
+
+    func testVerificationRequiresAnAuthoritativeCrossReferenceTable() throws {
+        var signed = try sign(Fixtures.data("unsigned.pdf"))
+        let marker = try XCTUnwrap(signed.range(of: Data("startxref\n".utf8), options: .backwards))
+        signed.replaceSubrange(marker.upperBound..<signed.endIndex, with: Data("7\n%%EOF\n".utf8))
+        XCTAssertTrue(try PDFStructure(signed).rebuilt, "recovery remains available for signing")
+        XCTAssertThrowsError(try PDFStructure(signed, allowRebuild: false))
+        XCTAssertTrue(Validator.validatePDF(signed).isEmpty)
+    }
+
+    func testPriorSignatureMustBelongToTheFieldInItsSignedRevision() throws {
+        let signed = try sign(Fixtures.data("unsigned.pdf"))
+        let document = try PDFStructure(signed)
+        let field = try XCTUnwrap(document.signatureFields().first)
+        var revision = PDFIncrement(document)
+        let number = try XCTUnwrap(field.fieldNumber)
+        var dictionary = try XCTUnwrap(document.object(number).dictValue)
+        dictionary["/T"] = .text("Renamed")
+        revision.put(number, dictionary.serialized)
+        let renamed = signed + Data(try revision.finish(appendOffset: signed.count))
+        let reports = Validator.validatePDF(try sign(renamed))
+        let earlier = try XCTUnwrap(reports.first)
+        XCTAssertEqual(reports.count, 2)
+        XCTAssertFalse(earlier.contentIntact)
+        XCTAssertFalse(earlier.signatureValid)
+        XCTAssertTrue(earlier.details.contains { $0.contains("complete revision") })
+        XCTAssertEqual(reports.last?.contentIntact, true)
+    }
+
+    func testUnrelatedSignatureTextInPageStreamIsIgnored() throws {
+        let data = "% /ByteRange [0 1 3 5] /Contents <3000> /Root 99 0 R /AcroForm 88 0 R\n"
+            + "% 1 0 obj << /Type /Catalog /Pages 99 0 R >> endobj\n"
+            + "% 3 0 obj << /Type /Page /MediaBox [0 0 1 1] >> endobj\n"
+        let original = TestPDF.build([
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R >>"),
+            (4, "<< /Length \(data.utf8.count) >>\nstream\n\(data)endstream"),
+        ], root: 1)
+        XCTAssertTrue(Validator.validatePDF(original).isEmpty)
+        let signed = try PAdESSigner().signPDF(original, certDER: Fixtures.dummySignerCert,
+                                               tsaUnsignedAttr: Data(), appearance: .init()) { _ in
+            Data(repeating: 0xAB, count: 512)
+        }
+        let reports = Validator.validatePDF(signed)
+        XCTAssertEqual(reports.count, 1)
+        XCTAssertEqual(reports.first?.contentIntact, true)
+        let document = try PDFStructure(signed)
+        XCTAssertEqual(try document.root().number, 1)
+        let catalog = try document.catalog()
+        XCTAssertEqual(catalog["/Pages"]?.refValue?.number, 2)
+        let pages = try StampPDF.pages(document, catalog: catalog)
+        XCTAssertEqual(pages.count, 1)
+        let page = try XCTUnwrap(pages.first)
+        XCTAssertEqual(page.number, 3)
+        XCTAssertEqual(page.box, [0, 0, 600, 800])
+        XCTAssertEqual(page.dict["/Contents"]?.refValue?.number, 4)
+        XCTAssertEqual(page.dict["/Annots"]?.arrayValue?.count, 1)
     }
 
     /// What every screen and command asks: the service's reports for a file, all of them.

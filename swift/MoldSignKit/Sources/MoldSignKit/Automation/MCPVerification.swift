@@ -29,13 +29,14 @@ public struct MCPVerification: Sendable {
 
     private static func status(_ report: Validator.Report) -> String {
         guard report.signatureValid, report.contentIntact else { return "invalid" }
-        return report.chainTrusted ? "valid" : "unconfirmed"
+        return report.chainTrusted && !report.coversPriorRevision ? "valid" : "unconfirmed"
     }
 
     private static func signature(_ report: Validator.Report, index: Int) -> Fields {
         var fields: Fields = ["index": index, "kind": report.kind, "status": status(report),
                               "content_intact": report.contentIntact, "signature_valid": report.signatureValid,
                               "chain_trusted": report.chainTrusted]
+        if report.coversPriorRevision { fields["covers_prior_revision"] = true }
         if !report.level.isEmpty { fields["level"] = report.level }
         fields["signing_time"] = instant(report.cmsSigningTime)
         fields["timestamp_time"] = instant(report.cmsTimestampTime)

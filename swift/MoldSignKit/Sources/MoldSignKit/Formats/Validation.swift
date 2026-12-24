@@ -17,10 +17,13 @@ public enum Validator {
         public var name: String              // signature field name or Signature Id
         public var signer: String            // CN from signing cert
         public var contentIntact: Bool       // referenced content digest matches
+        /// A counter-signature follows this signature. Its integrity applies only to the earlier revision.
+        public var coversPriorRevision = false
         public var signatureValid: Bool      // RSA signature over attrs/SignedInfo valid
         public var chainTrusted: Bool        // chain builds to embedded mdtrustca root
         public var signingTime: String
-        public var timestampTime: String?    // RFC3161 genTime if present
+        public var timestampTime: String?    // CMS only exposes a verified RFC 3161 time
+        public var hasUnverifiedTimestamp = false
         public var level: String             // "PAdES-B-T" / "XAdES-C" etc.
         // Keep the original CMS times for machine-readable reports. Display strings
         // are localized and cannot be reliably converted back to UTC.
@@ -35,10 +38,12 @@ public enum Validator {
         public var summary: String {
             let ok = contentIntact && signatureValid
             let complete = missingDetachedReferences.isEmpty
-            let status: String = complete ? (ok ? "VALID" : "INVALID") : "INCOMPLETE"
+            let scope = coversPriorRevision ? "PRIOR REVISION" : "VALID"
+            let status: String = complete ? (ok ? scope : "INVALID") : "INCOMPLETE"
             var text: String = "\(name): \(status) — \(signer), \(level)"
             text += ", signed \(signingTime)"
-            if let timestampTime { text += ", tst \(timestampTime)" }
+            if hasUnverifiedTimestamp { text += ", timestamp unverified" }
+            else if let timestampTime { text += ", tst \(timestampTime)" }
             text += chainTrusted ? ", chain trusted" : ", chain untrusted"
             if !complete {
                 text += ", original document unavailable"
@@ -194,39 +199,49 @@ public enum Validator {
 
     // MARK: - PAdES
 
-    /// One report per CMS signer, with an invalid result for any unreadable PDF signature. The content counts as intact only when the range
-    /// starts at the beginning of the file, lies inside it, leaves out exactly one hexadecimal string that is
-    /// the value of a `/Contents` key (the signature is read from that string) and, for the signature that
-    /// reaches furthest, ends at the end of the file: hashing the two ranges alone would call a file valid
-    /// that was extended after signing, or a signed file placed inside another one. An earlier signature of
-    /// a counter-signed file ends before the end; it stays intact for the document as it was, and its report
-    /// says so. What this does not look at, and how the Kotlin and C# validators differ:
-    /// docs/05-offline-validation.md.
+    /// Only the signature fields reached from the catalog count. Each range must cover an entire
+    /// revision except the exact /Contents token of that field's own signature dictionary.
     public static func validatePDF(_ pdf: Data) -> [Report] {
         let pdf = Data(pdf)   // offsets below start at 0, whatever slice the caller passed
-        // Latin-1: one character per byte, so a place in the text is a place in the file.
-        guard let text = String(data: pdf, encoding: .isoLatin1),
-              let re = try? NSRegularExpression(pattern: #"/ByteRange\s*\[\s*([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s*\]"#) else { return [] }
+        guard let document = try? PDFStructure(pdf, allowRebuild: false) else { return [] }
+        guard let fields = try? document.signatureFields() else {
+            var report = invalidCMS("Signature", "PAdES")
+            report.details = ["the PDF signature fields cannot be read unambiguously"]
+            return [report]
+        }
         let length = pdf.count
         var found: [(report: Report, end: Int?)] = []
-        for (idx, m) in re.matches(in: text, range: NSRange(text.startIndex..., in: text)).enumerated() {
-            guard let r0 = Range(m.range, in: text) else { continue }
-            let name = fieldNameForSigObject(text: text, byteRangePos: r0.lowerBound) ?? "Signature\(idx + 1)"
-            // Never left out: a signature that cannot be read is a signature that does not verify.
+        for (idx, field) in fields.enumerated() {
+            let name = field.name ?? "Signature\(idx + 1)"
             func unreadable(_ why: String) {
-                var report = Report(kind: "PAdES", name: name, signer: "?", contentIntact: false, signatureValid: false,
-                                    chainTrusted: false, signingTime: "-", timestampTime: nil, level: "PAdES-B-B")
+                var report = invalidCMS(name, "PAdES")
                 report.details = [why]
                 found.append((report, nil))
             }
-            let nums = (1...4).compactMap { g -> Int? in Range(m.range(at: g), in: text).flatMap { Int(text[$0]) } }
+            guard let object = try? document.signatureDictionary(field) else {
+                unreadable("the signature dictionary cannot be read unambiguously")
+                continue
+            }
+            guard let range = object.dict["/ByteRange"]?.arrayValue, range.count == 4 else {
+                unreadable("the ByteRange cannot be read")
+                continue
+            }
+            let nums = range.compactMap(\.intValue)
             guard nums.count == 4 else { unreadable("the ByteRange cannot be read"); continue }
             let (a, b, c, d) = (nums[0], nums[1], nums[2], nums[3])
             guard a == 0 else { unreadable("the ByteRange does not start at the beginning of the file"); continue }
-            // The numbers come from the file: compared with its length before anything is added or cut.
-            guard b > 0, b < c, c <= length, d <= length - c else { unreadable("the ByteRange does not fit the file"); continue }
-            guard followsContentsKey(pdf, at: b), let cms = signatureBytes(inGap: pdf.subdata(in: b..<c)) else {
-                unreadable("the ByteRange does not enclose a /Contents string")
+            // Compare with the file length before adding offsets or making slices.
+            guard b > 0, b < c, c <= length, d >= 0, d <= length - c else {
+                unreadable("the ByteRange does not fit the file")
+                continue
+            }
+            guard object.contents == (b..<c), let cms = signatureBytes(inGap: pdf.subdata(in: b..<c)) else {
+                unreadable("the ByteRange does not enclose a /Contents string in its signature dictionary")
+                continue
+            }
+            let end = c + d
+            guard object.end <= end, document.containsSignature(field, inRevision: pdf.prefix(end)) else {
+                unreadable("the ByteRange does not cover a complete revision with this signature field")
                 continue
             }
             // After the signature the string holds only the zeros a signer leaves in the space it reserved.
@@ -236,9 +251,9 @@ public enum Validator {
                 continue
             }
             var content = pdf.subdata(in: 0..<b)
-            content.append(pdf.subdata(in: c..<(c + d)))
+            content.append(pdf.subdata(in: c..<end))
             let signers = cmsReports(signature, content: content, name: name, kind: "PAdES")
-            for report in signers { found.append((report, c + d)) }
+            for report in signers { found.append((report, end)) }
         }
         // The signature that reaches furthest answers for the whole file. Bytes after it are signed by nobody.
         let furthest = found.compactMap(\.end).max()
@@ -248,22 +263,11 @@ public enum Validator {
                 found[index].report.contentIntact = false
                 found[index].report.details.append("\(length - end) bytes after the signed range are not covered")
             } else {
+                found[index].report.coversPriorRevision = true
                 found[index].report.details.append("covers the document as it was before a later signature: the first \(end) of \(length) bytes")
             }
         }
         return found.map(\.report)
-    }
-
-    /// The string that starts at `offset` is the value of a `/Contents` key: the key stands right before it, with
-    /// at most PDF white space between (iText writes `/Contents <…>`, this repo's signers `/Contents<…>`). This
-    /// looks at the key only; it does not check that the key is in the dictionary that holds the `/ByteRange`.
-    static func followsContentsKey(_ pdf: Data, at offset: Int) -> Bool {
-        let pdf = Data(pdf)
-        let key = Array("/Contents".utf8)
-        var end = min(max(offset, 0), pdf.count)
-        while end > 0, [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20].contains(pdf[end - 1]) { end -= 1 }
-        guard end >= key.count else { return false }
-        return pdf[(end - key.count)..<end].elementsEqual(key)
     }
 
     /// The signature of a gap that is exactly `<`, hexadecimal digits and `>`. White space between the digits
@@ -330,13 +334,12 @@ public enum Validator {
             (r.certificateDetails, r.certificateValidity) = certificateInfo(c)
         }
         r.cmsSigningTime = parts.signingTime
-        r.cmsTimestampTime = parts.tstGenTime
         r.signingTime = readableDate(parts.signingTime ?? "-")
         r.contentIntact = (parts.messageDigest == digest)
-        if parts.hasTimestamp {
-            r.level = kind + "-B-T"
-            r.timestampTime = parts.tstGenTime.map(readableDate)
-        }
+        // The document signature does not cover unsigned attributes. This offline check
+        // verifies neither the TSA signature and chain nor the imprint of this signature.
+        // Keep the baseline level and withhold the token's time from display and MCP.
+        r.hasUnverifiedTimestamp = parts.hasTimestamp
 
         // RSA verify: signature over sha256(SET(attrs)) with signer cert key
         if let certDER = parts.cert {
@@ -350,24 +353,6 @@ public enum Validator {
             r.chainTrusted = Self.verifiesOfflineChain(leafDER: certDER)
         }
         return r
-    }
-
-    /// Resolve a display name for the signature near the given position (object-local scan).
-    private static func fieldNameForSigObject(text: String, byteRangePos: String.Index) -> String? {
-        let lo = text.index(byteRangePos, offsetBy: -6000, limitedBy: text.startIndex) ?? text.startIndex
-        let hi = text.index(byteRangePos, offsetBy: 6000, limitedBy: text.endIndex) ?? text.endIndex
-        let window = text[lo..<hi]
-        if let r = window.range(of: "/T(", options: .backwards),
-           let e = window[r.upperBound...].firstIndex(of: ")") {
-            let candidate = String(window[r.upperBound..<e])
-            if candidate.contains("Signature") { return candidate }
-        }
-        if let r = window.range(of: "/T("),
-           let e = window[r.upperBound...].firstIndex(of: ")") {
-            let candidate = String(window[r.upperBound..<e])
-            if candidate.contains("Signature") { return candidate }
-        }
-        return nil
     }
 
     /// Offline chain verification (no SecTrust — it hangs fetching missing intermediates):
@@ -404,52 +389,11 @@ public enum Validator {
         var signature: Data
         var cert: Data?
         var hasTimestamp: Bool
-        var tstGenTime: String?
     }
 
     static func parseSignedData(_ data: Data) -> CMSParts? {
         guard let parts = try? CMSSigners.read(stripDERPadding(data)), parts.count == 1 else { return nil }
         return parts[0]
-    }
-
-    /// Read the reported RFC 3161 time without asserting trust in the token.
-    /// A message imprint can itself contain the byte for GeneralizedTime.
-    static func timestampMetadata(_ attributes: Data) -> (present: Bool, time: String?) {
-        var offset = 0
-        while offset < attributes.count {
-            guard let attribute = try? DER.element(attributes, at: offset), attribute.tag == 0x30,
-                  let type = try? DER.element(attributes, at: attribute.content.lowerBound),
-                  type.tag == 0x06, type.range.upperBound <= attribute.content.upperBound else { break }
-            if attributes[type.content].elementsEqual(PAdESSigner.oidTimeStampToken) {
-                return (true, timestampTime(attributes, in: type.range.upperBound..<attribute.content.upperBound))
-            }
-            offset = attribute.range.upperBound
-        }
-        return (false, nil)
-    }
-
-    private static func timestampTime(_ bytes: Data, in values: Range<Int>) -> String? {
-        // Walk only expected children, retaining the enclosing bounds at each level.
-        var remaining = values
-        func take(_ tag: UInt8, enter: Bool = false) -> Range<Int>? {
-            guard !remaining.isEmpty, let part = try? DER.element(bytes, at: remaining.lowerBound),
-                  part.tag == tag, part.range.upperBound <= remaining.upperBound else { return nil }
-            remaining = enter ? part.content : part.range.upperBound..<remaining.upperBound
-            return part.content
-        }
-        let infoOID: [UInt8] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x09, 0x10, 0x01, 0x04]
-        // Attribute values, ContentInfo, SignedData and its encapsulated TSTInfo.
-        guard take(0x31, enter: true) != nil, take(0x30, enter: true) != nil,
-              let type = take(0x06), bytes[type].elementsEqual(PAdESSigner.oidIdSignedData),
-              take(0xA0, enter: true) != nil, take(0x30, enter: true) != nil,
-              take(0x02) != nil, take(0x31) != nil, take(0x30, enter: true) != nil,
-              let oid = take(0x06), bytes[oid].elementsEqual(infoOID),
-              take(0xA0, enter: true) != nil, take(0x04, enter: true) != nil,
-              take(0x30, enter: true) != nil else { return nil }
-        // TSTInfo version, policy, messageImprint, serialNumber, genTime.
-        guard take(0x02) != nil, take(0x06) != nil, take(0x30) != nil, take(0x02) != nil,
-              let time = take(0x18), (15...30).contains(time.count) else { return nil }
-        return String(data: bytes.subdata(in: time), encoding: .ascii)
     }
 
     private static func lengthBytes(_ n: Int) -> Data {

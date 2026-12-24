@@ -513,6 +513,27 @@ final class JobTests: XCTestCase {
         session.review.finish()
     }
 
+    /// Actual AcroForm signatures with out-of-bounds ranges, one invalid report per field.
+    private func invalidSignatures(_ count: Int) -> Data {
+        let fields = (0..<count).map { "\($0 * 2 + 3) 0 R" }.joined(separator: " ")
+        var objects = ["<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [\(fields)] >> >>",
+                       "<< /Type /Pages /Count 0 /Kids [] >>"]
+        for index in 0..<count {
+            objects.append("<< /FT /Sig /T (Signature\(index + 1)) /V \(index * 2 + 4) 0 R >>")
+            objects.append("<< /Type /Sig /Name (Synthetic) /ByteRange [0 1 999999 2] /Contents <3000> >>")
+        }
+        var pdf = Data("%PDF-1.7\n".utf8)
+        let size = objects.count + 1
+        var table = "xref\n0 \(size)\n0000000000 65535 f \n"
+        for (index, body) in objects.enumerated() {
+            table += String(format: "%010d 00000 n \n", pdf.count)
+            pdf.append(contentsOf: "\(index + 1) 0 obj\n\(body)\nendobj\n".utf8)
+        }
+        table += "trailer\n<< /Size \(size) /Root 1 0 R >>\nstartxref\n\(pdf.count)\n%%EOF\n"
+        pdf.append(contentsOf: table.utf8)
+        return pdf
+    }
+
     func testVerificationReturnsOnlyOfflineMetadataAndExtraArgumentsNeverPrompt() async throws {
         let session = try session()
         for key in ["pin", "output", "certificate", "approve", "method", "source", "reader", "phone"] {
@@ -528,7 +549,7 @@ final class JobTests: XCTestCase {
         XCTAssertEqual(empty.signatureCount, "0")
         XCTAssertTrue(empty.signatures.isEmpty)
         XCTAssertNil(empty.signaturesTruncated)
-        let invalid = Data("%PDF-1.7\n/Name (Synthetic) /ByteRange [0 1 9999 2]\n%%EOF\n".utf8)
+        let invalid = invalidSignatures(1)
         try invalid.write(to: directory.appendingPathComponent("review.pdf"))
         let fields = try await session.object("verify_pdf", file)
         let report = try verification(fields, pdf: invalid)
@@ -552,8 +573,7 @@ final class JobTests: XCTestCase {
     func testVerificationLimitsDetailsWithoutUndercountingSignatures() async throws {
         let session = try session()
         for count in [100, 101] {
-            let ranges = String(repeating: "/ByteRange [0 1 999999 2]\n", count: count)
-            let bytes = Data("%PDF-1.7\n\(ranges)%%EOF\n".utf8)
+            let bytes = invalidSignatures(count)
             try bytes.write(to: directory.appendingPathComponent("review.pdf"))
             let fields = try await session.object("verify_pdf", file)
             let report = try verification(fields, pdf: bytes)
