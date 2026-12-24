@@ -23,7 +23,7 @@ internal class DemoSigningService : SigningService {
     override fun pinStatus(reader: String?, expectedCertificateSha1: String?) = md.moldsign.core.CardPinStatus(10, 10, 5, 5)
 
     /** Fictional cards: the steps are shown and nothing is sent anywhere. */
-    override fun changePin(current: CharArray, new: CharArray, reader: String?, expectedCertificateSha1: String?,
+    override fun changePin(current: CharArray, new: CharArray, selected: WalletCard,
                            progress: (md.moldsign.core.PinChangeStep) -> Unit): md.moldsign.core.CardPinStatus? {
         try {
             md.moldsign.core.CardPinRules.validateChange(current, new)
@@ -33,7 +33,7 @@ internal class DemoSigningService : SigningService {
                 progress(step)
                 Thread.sleep(300)
             }
-            return pinStatus(reader, expectedCertificateSha1)
+            return pinStatus(selected.readerId, selected.certificate?.sha1Hex)
         } finally {
             current.fill('\u0000')
             new.fill('\u0000')

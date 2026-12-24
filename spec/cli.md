@@ -195,6 +195,10 @@ Never retry automatically after a wrong PIN.
 
 ### PIN change
 
+`pin status` and `pin change` use a locally attached reader. Use `esemnbun readers` to find the full
+name for `--reader`. An explicit name must match exactly, including on Windows. With no name the CLI
+uses the first reader with a card. Neither command is exposed by a service or the browser bridge.
+
 `pin change` takes the current PIN and a new PIN of exactly eight digits. A current PIN that is not eight
 characters long is refused: the card stores eight bytes, and how a shorter one has to be sent in a change is
 not established. Both are checked before a reader is opened.

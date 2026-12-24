@@ -53,6 +53,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
     }
 
     public string ReaderName { get; }
+    public bool IsLocalReader => true;
 
     /// <summary>Negotiated protocol (<c>SCARD_PROTOCOL_T0</c> = 1, <c>SCARD_PROTOCOL_T1</c> = 2).</summary>
     public uint ActiveProtocol => _activeProtocol;

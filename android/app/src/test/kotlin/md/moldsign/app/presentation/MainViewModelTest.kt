@@ -14,6 +14,7 @@ import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
 import md.moldsign.app.testing.resetStaticAndroidState
+import md.moldsign.app.testing.testCertificate
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.PdfSignatureReason
@@ -23,6 +24,7 @@ import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
 import md.moldsign.core.Verdict
+import md.moldsign.core.WalletCard
 import md.moldsign.core.protection.PasswordFileProtection
 import md.moldsign.core.protection.ProtectionHeader
 import org.junit.After
@@ -41,7 +43,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MainViewModelTest {
     private val app = ApplicationProvider.getApplicationContext<MoldSignApp>()
-    private val signing = FakeSigningService()
+    private val signing = FakeSigningService(testCertificate(der = byteArrayOf(1, 2, 3)))
     private val readers = FakeReaderGateway()
     private val documents = FakeDocumentAccess()
     private lateinit var container: AppContainer
@@ -251,10 +253,10 @@ class MainViewModelTest {
         assertTrue(vm.knownCards.value.none { it.sha1Hex == signing.certificate.sha1Hex })
     }
 
-    private fun changePin(current: String, new: String): MainViewModel.PinChangeOutcome {
+    private fun changePin(current: String, new: String, target: WalletCard = container.wallet.value.selectedCard!!): MainViewModel.PinChangeOutcome {
         val activity = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
         val typed = current.toCharArray() to new.toCharArray()
-        val outcome = runBlocking { vm.changeCardPin(activity, typed.first, typed.second) }
+        val outcome = runBlocking { vm.changeCardPin(activity, target, typed.first, typed.second) }
         assertTrue("both typed PINs are wiped", (typed.first + typed.second).all { it == '\u0000' })
         assertFalse(vm.working.value)
         assertNull(vm.pinChangeStep.value)
@@ -262,13 +264,60 @@ class MainViewModelTest {
     }
 
     @Test fun pinChangeGoesToTheSelectedReaderCardAndReportsTheCounters() {
+        val forgotten = mutableListOf<String>()
+        container.forgetBrowserPin = {
+            assertTrue(container.busy.value)
+            assertTrue(container.bridgeCards().isEmpty())
+            forgotten += it
+        }
         val outcome = changePin("12345678", "87651234")
 
         val card = container.wallet.value.selectedCard!!
         assertEquals(listOf(card.readerId to signing.certificate.sha1Hex), signing.pinChanges)
+        assertEquals(listOf(signing.certificate.sha1Hex), forgotten)
+        assertEquals(card.readerId, container.bridgeCards().single().readerId)
         assertEquals(MainViewModel.PinChangeOutcome.Changed(md.moldsign.core.CardPinStatus(10, 10, 5, 5), md.moldsign.core.SavedPinAction.KEEP), outcome)
         assertTrue(outcome.isFinal)
         assertEquals(2, pinChangeLines(app, outcome).size) // changed, attempts left; no PIN was saved for this card
+    }
+
+    @Test fun pinChangeRejectsAStaleSheetAfterRemovalReinsertionOrSelectionOfAnotherReader() {
+        val original = container.wallet.value.selectedCard!!
+        val first = readers.readers.value.single()
+        readers.readers.value = emptyList()
+        awaitMain { container.wallet.value.selectedCard == null }
+        assertEquals(MainViewModel.PinChangeOutcome.Unavailable, changePin("12345678", "87651234", original))
+
+        readers.readers.value = listOf(first.copy(generation = 2), first.copy(id = "usb-2", generation = 3))
+        awaitMain { container.wallet.value.readyCards.size == 2 }
+        val reinserted = container.wallet.value.selectedCard!!
+        assertEquals(original.certificate, reinserted.certificate)
+        assertEquals(MainViewModel.PinChangeOutcome.Unavailable, changePin("12345678", "87651234", original))
+        vm.selectCard("usb-2")
+        assertEquals(MainViewModel.PinChangeOutcome.Unavailable, changePin("12345678", "87651234", reinserted))
+        assertTrue(signing.pinChanges.isEmpty())
+    }
+
+    @Test fun pinChangeRequiresAnIdleReaderAndChecksTheMonitorWhileWalletUpdatesAreDeferred() {
+        val original = container.wallet.value.selectedCard!!
+        container.beginBusy()
+        try {
+            assertEquals(MainViewModel.PinChangeOutcome.Unavailable, changePin("12345678", "87651234", original))
+            assertTrue(container.busy.value)
+            readers.readers.value = emptyList()
+            assertEquals(original, container.wallet.value.selectedCard)
+            assertFalse(vm.isCurrentPinChangeCard(original))
+            assertTrue(signing.pinChanges.isEmpty())
+        } finally { container.endBusy() }
+    }
+
+    @Test fun pinChangeRefusesNfcEvenWhenTheReaderWalletStillContainsTheCard() {
+        val original = container.wallet.value.selectedCard!!
+        container.showDemo(container.wallet.value) { signing.certificate }
+        vm.selectSigningMethod(MainViewModel.SigningMethod.NFC)
+        assertEquals(MainViewModel.SigningMethod.NFC, vm.signingMethod.value)
+        assertEquals(MainViewModel.PinChangeOutcome.Unavailable, changePin("12345678", "87651234", original))
+        assertTrue(signing.pinChanges.isEmpty())
     }
 
     @Test fun pinChangeRefusesPinsTheCardCannotTakeBeforeAnythingIsSent() {
@@ -282,9 +331,12 @@ class MainViewModelTest {
     }
 
     @Test fun pinChangeSaysHowFarItGotAndNeverRetries() {
+        val forgotten = mutableListOf<String>()
+        container.forgetBrowserPin = { forgotten += it }
         val two = listOf(md.moldsign.core.CardPinReference.SIGNATURE, md.moldsign.core.CardPinReference.ENCRYPTION)
         signing.pinChangeFailure = md.moldsign.core.PinChangeError.OutcomeUnknown(md.moldsign.core.CardPinReference.MAIN, two)
         val unknown = changePin("12345678", "87651234")
+        assertEquals(listOf(signing.certificate.sha1Hex), forgotten)
         assertFalse(unknown.isFinal)
         assertEquals(3, pinChangeLines(app, unknown).size) // interrupted, run it again, the new PIN may already sign
 
@@ -298,6 +350,7 @@ class MainViewModelTest {
         assertTrue(failed is MainViewModel.PinChangeOutcome.Failed)
         assertFalse(failed.isFinal)
         assertEquals("one command sequence per request", 4, signing.pinChanges.size)
+        assertEquals("definite failures leave cached credentials alone", 1, forgotten.size)
     }
 
     @Test fun signingNeedsAReadyCard() {

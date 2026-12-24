@@ -37,12 +37,15 @@ import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ChainCerts
 import md.moldsign.core.MdTrustServices
 import md.moldsign.core.PadesCmsSigner
+import md.moldsign.core.PinChangeError
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SigningService
 import md.moldsign.core.StatusLight
 import md.moldsign.core.WalletCard
 import md.moldsign.core.WalletState
 import md.moldsign.core.XadesDocumentSigner
+import md.moldsign.core.phonesigner.PhoneSignerFailure
+import md.moldsign.core.phonesigner.PhoneSignerFailureCode
 import java.util.concurrent.atomic.AtomicInteger
 
 /** What the status light shows (docs/10 §0.1): the light plus the wallet it was computed from (for its text). */
@@ -104,14 +107,30 @@ class AppContainer(
         experimentalTokens = { experimentalTokens },
     )
 
+    /** Installed by the active bridge for the lifetime of its in-memory portal batches. */
+    @Volatile internal var forgetBrowserPin: ((String) -> Unit)? = null
+    @Volatile private var changingPin = false
+
     /**
      * Changes the PIN of a card in a reader. Fictional cards, those of demo mode and those of a debug preview alike,
      * show the steps and send nothing: a preview keeps the real signing service, which must never see their readers.
      */
-    fun changeCardPin(current: CharArray, new: CharArray, reader: String?, certificateSha1: String,
-                      progress: (md.moldsign.core.PinChangeStep) -> Unit): md.moldsign.core.CardPinStatus? =
-        (if (isDemo && !userDemoMode) DemoSigningService() else signingService)
-            .changePin(current, new, reader, certificateSha1, progress)
+    fun changeCardPin(current: CharArray, new: CharArray, selected: WalletCard,
+                      progress: (md.moldsign.core.PinChangeStep) -> Unit): md.moldsign.core.CardPinStatus? {
+        val service = if (isDemo && !userDemoMode) DemoSigningService() else signingService
+        fun invalidateBatches() {
+            if (isDemo) return
+            val id = selected.certificate?.sha1Hex ?: return
+            computerSigning.forgetBatch(id)
+            forgetBrowserPin?.invoke(id)
+        }
+        return try {
+            service.changePin(current, new, selected, progress).also { invalidateBatches() }
+        } catch (error: PinChangeError) {
+            if (error.mainPinMayHaveChanged) invalidateBatches()
+            throw error
+        }
+    }
 
     /** Phase TOK: recognize USB signing tokens (experimental, off by default). Re-reads the inserted cards. */
     var experimentalTokens: Boolean
@@ -131,7 +150,13 @@ class AppContainer(
 
     /** Approval, PIN and card for a paired computer's request; the screen's model says which card signs. */
     val computerSigning = ComputerSigning(consentBroker, nfc, signingService,
-        whileBusy = { job -> whileBusy(job) }, isBusy = { _busy.value },
+        whileBusy = { job ->
+            whileBusy {
+                // A PIN change may have started after the computer's initial idle check.
+                if (changingPin) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
+                job()
+            }
+        }, isBusy = { _busy.value },
         signed = { document, computer ->
             activity.browser(document, ok = true, app.appString(R.string.computer_activity_signed, computer))
         },
@@ -213,9 +238,22 @@ class AppContainer(
         }
     }
 
-    fun beginBusy() {
+    @Synchronized fun beginBusy() {
         busyJobs.incrementAndGet()
         _busy.value = true
+    }
+
+    /** Reserve an idle reader before dispatching a PIN change to the card worker. */
+    @Synchronized internal fun tryBeginPinChange(): Boolean {
+        if (busyJobs.get() != 0) return false
+        changingPin = true
+        beginBusy()
+        return true
+    }
+
+    internal fun endPinChange() {
+        changingPin = false
+        endBusy()
     }
 
     fun endBusy() {
@@ -225,7 +263,7 @@ class AppContainer(
 
     /** The cards a browser may sign with: every ready card whose certificate DER is known (not the demo cards). */
     fun bridgeCards(): List<BridgeCard> {
-        if (isDemo) return emptyList()
+        if (isDemo || changingPin) return emptyList()
         if (browserNfc.enabled.value) return browserNfc.cards()
         val wallet = _wallet.value
         val selected = wallet.selectedCard?.readerId

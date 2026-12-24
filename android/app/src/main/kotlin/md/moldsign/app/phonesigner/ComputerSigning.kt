@@ -73,23 +73,25 @@ class ComputerSigning(
     val failures: SharedFlow<Pair<String, Throwable>> = _failures.asSharedFlow()
 
     /** One approval and one PIN entry serve the documents of one batch. Memory only. */
-    private class Batch(val key: String, val pin: CharArray, var used: Long)
+    private data class BatchKey(val computer: String, val batch: String, val certificateSha1: String)
+    private class Batch(val key: BatchKey, val pin: CharArray, var used: Long)
 
     private var batch: Batch? = null
 
     /** Dropped on any failure, when the app leaves the foreground and after [PhoneSigner.BATCH_IDLE_LIMIT_MS]. */
-    @Synchronized fun forgetBatch() {
+    @Synchronized fun forgetBatch(certificateSha1: String? = null) {
+        if (certificateSha1 != null && !certificateSha1.equals(batch?.key?.certificateSha1, ignoreCase = true)) return
         batch?.pin?.fill('\u0000')
         batch = null
     }
 
-    @Synchronized private fun batchPin(key: String): CharArray? {
+    @Synchronized private fun batchPin(key: BatchKey): CharArray? {
         val current = batch?.takeIf { it.key == key && now() - it.used < PhoneSigner.BATCH_IDLE_LIMIT_MS }
         if (current == null) forgetBatch()
         return current?.pin?.copyOf()
     }
 
-    @Synchronized private fun keep(key: String, pin: CharArray) {
+    @Synchronized private fun keep(key: BatchKey, pin: CharArray) {
         val current = batch
         if (current != null && current.key == key) current.used = now()
         else {
@@ -107,7 +109,7 @@ class ComputerSigning(
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
         }
         val name = request.documents[request.index]
-        val key = listOf(computer.id, request.batch, certificate.sha1Hex).joinToString("|")
+        val key = BatchKey(computer.id, request.batch, certificate.sha1Hex)
         return whileBusy {
             val pin = batchPin(key) ?: ask(request, computer, certificate)
             try {

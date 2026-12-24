@@ -78,7 +78,8 @@ internal static class CliApp
           esemnbun <in.pdf> <out.pdf>                        Legacy form of 'sign'
 
         Options:
-          --reader <name>   Reader name or substring (default: first reader with a card)
+          --reader <name>   Reader name (default: first reader with a card). PIN commands require the exact name.
+                            Other commands also accept a substring.
           --verbose, --debug, -v   Show command, progress and exit status on stderr without private data
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
@@ -446,7 +447,7 @@ internal static class CliApp
 
     private static int PinStatus(CliHost host, CliOptions options)
     {
-        var status = Service(host, options).PinStatus();
+        var status = Service(host, options).PinStatus(options.Reader);
         host.Out.WriteLine($"PIN: {status.TriesLeft} of {status.MaxTries} attempts left{(status.IsBlocked ? " (blocked)" : "")}");
         if (status is { PukTriesLeft: { } left, PukMaxTries: { } maximum })
             host.Out.WriteLine($"PUK: {left} of {maximum} attempts left");
@@ -488,7 +489,7 @@ internal static class CliApp
         }
 
         // The service checks both PINs before a reader is opened: a PIN the card cannot take is never sent.
-        var status = Service(host, options).ChangePin(current, replacement);
+        var status = Service(host, options).ChangePin(current, replacement, options.Reader);
         host.Out.WriteLine("PIN changed.");
         if (status is not null) host.Out.WriteLine($"PIN: {status.TriesLeft} of {status.MaxTries} attempts left");
         return ExitCodes.Success;

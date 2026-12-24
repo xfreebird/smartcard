@@ -516,6 +516,7 @@ case "cert":
 
 case "pin":
     guard args.count == 3, ["status", "change"].contains(args[2]) else { usage() }
+    if let readerName, readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { usage() }
     if args[2] == "status" {
         do {
             let card = try openCard()

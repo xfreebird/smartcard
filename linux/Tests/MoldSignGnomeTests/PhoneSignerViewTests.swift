@@ -275,6 +275,28 @@ final class PhoneSignerViewTests: GnomeTestCase {
         XCTAssertEqual(second.controller.phonePanel.kind, .intro)
     }
 
+    func testPINChangeCannotOpenOrSubmitForThePhoneEvenWithTheSameCertificate() throws {
+        let key = PhoneSignerIdentityKey()
+        let h = make(phones: [PhoneSignerPeer(key: key.publicKey, name: "Phone", certificate: card)])
+        h.cardData.certificates[Fixtures.readers[0]] = SigningService.CertificateSummary(der: card)
+        h.insert(1, generation: 2)
+        let reader = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.controller.pinChanger = { _, _, _, _, _ in XCTFail("The phone cannot change a reader PIN"); return nil }
+        connect(h, phoneKey: key)
+        XCTAssertEqual(h.controller.phone.certificate?.der, reader.certificateDER)
+        for count in [1, 0] {
+            h.insert(count, generation: 2)
+            XCTAssertFalse(h.controller.canChangeCardPIN)
+            XCTAssertNil(h.controller.pinChangeTarget)
+            XCTAssertNil(ChangePINDialog(controller: h.controller, target: reader, parent: window.widget) {})
+            XCTAssertNil(GTKTest.visibleDialog(window))
+            var result: AppController.PINChangeOutcome?
+            h.controller.changeCardPIN(for: reader, current: "12345678", new: "87651234") { result = $0 }
+            guard case .unavailable? = result else { return XCTFail("A reader must be active and selected") }
+            XCTAssertTrue(h.bridge.forgotten.isEmpty)
+        }
+    }
+
     func testPreviewEndsWithItsOwnSourceEvenWhenTheOtherSourceHasTheSameCard() throws {
         let phoneKey = PhoneSignerIdentityKey()
         let h = make(phones: [PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone", certificate: card)])

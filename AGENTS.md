@@ -134,8 +134,10 @@ the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); i
   PIN in the Generic ADF. Eight bytes each. **PIN change** (PLAN phase PIN): the three PINs in the vendor's order
   (`0A`, `0B`, `03`), CHANGE REFERENCE DATA `24 00 8x` old‖new then VERIFY of the new one, counters by GET DATA
   `CB 3F FF`; eight-character PINs only, a card in a reader only, never through the bridge, MCP, the phone link or
-  Shortcuts, nothing retried. Built against the simulated cards and **not yet proven on a real card**: no vendor PIN
-  change has been captured. Do not run it on a real card, and do not release it, before the owner's capture and test.
+  Shortcuts or the unattended service. Only local reader transports opt in. The owner confirmed a change in
+  MoldSign 2.4.12 and subsequent use in eSemnBun. The metadata capture confirms the order of the PIN operations
+  but does not identify the data read by the extra GET DATA commands. Use simulated cards. The real-card change
+  in eSemnBun is owner-only and remains a release gate (PIN-09 and PIN-10).
 * **Card-state traps**: `SW=6988` (SM out of sync — re-check SSC/Le logic), `SW=6985`
   (stuck state / counter — physically re-insert the card; do NOT keep blindly probing auth —
   the retry counter was already burned once this way).

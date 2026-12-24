@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.ConnectionGuide
+import md.moldsign.core.WalletCard
 
 /** Help is shared between Sign and Settings and never requests an identity read. */
 @Composable
@@ -24,8 +25,12 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
     val reader = if (nfc) null else status.wallet.selectedCard
     val certificate = if (nfc) identity else reader?.certificate
     var details by remember(certificate?.sha1Hex) { mutableStateOf(false) }
-    var changingPin by remember { mutableStateOf(false) }
-    if (changingPin) ChangePinSheet(vm) { changingPin = false }
+    val pinCard = reader?.takeIf(vm::isCurrentPinChangeCard)
+    val idle = !working && !status.busy
+    var changingPin by remember { mutableStateOf<WalletCard?>(null) }
+    changingPin?.let { target ->
+        ChangePinSheet(vm, target, selected = target == pinCard, idle = idle) { changingPin = null }
+    }
     if (nfc) NfcHelpContent() else ConnectionGuide()
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -42,8 +47,8 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
                 Text(stringResource(R.string.card_details_title))
             }
             // Over NFC the card could leave the field between commands.
-            if (reader != null) {
-                TextButton(onClick = { changingPin = true }, enabled = !working && !status.busy,
+            if (pinCard != null) {
+                TextButton(onClick = { changingPin = pinCard }, enabled = idle,
                     modifier = Modifier.testTag("card.pin.change")) {
                     Icon(Icons.Outlined.Password, null)
                     Spacer(Modifier.width(8.dp))

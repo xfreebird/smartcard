@@ -67,6 +67,23 @@ class SettingsAndSigningUiTest : AppUiTest() {
         }
     }
 
+    @Test fun changePinSheetCannotFollowTheSelectionToNfc() {
+        launch("cards", "settings").use { scenario ->
+            clickTag("settings.signingMethod")
+            clickTag("settings.method.reader")
+            clickTag("settings.help")
+            clickTag("card.pin.change")
+            awaitTag("pinChange.current")
+            scenario.onActivity { activity -> vm(activity).selectSigningMethod(MainViewModel.SigningMethod.NFC) }
+            awaitText(string(R.string.pin_change_reader_only))
+            assertFalse(showsTag("pinChange.current"))
+            assertFalse(showsTag("pinChange.submit"))
+            clickTag("pinChange.close")
+            compose.waitUntil(30_000) { !showsTag("pinChange.sheet") }
+            assertFalse(showsTag("card.pin.change"))
+        }
+    }
+
     @Test fun appearanceAndDocumentPreferences() {
         launchRecreatable("cards", "settings").let { scenario ->
             assertTrue(showsTag("settings.experimentalTokens"))

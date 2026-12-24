@@ -260,6 +260,7 @@ class ComputerSigningTest {
         // The origin a computer relays is named next to the computer.
         assertEquals("Birou · msign.gov.md", prompts.single().requester)
         assertEquals("contract.pdf|Birou|usb-1|${certificate.sha1Hex}", reader.calls.single())
+        signing.forgetBatch("0".repeat(40))
         assertTrue(verified(sign(request("2", index = 1, origin = "msign.gov.md")).first, request("2", index = 1)))
         assertEquals(1, prompts.size)
 
@@ -276,7 +277,7 @@ class ComputerSigningTest {
         assertEquals(5, prompts.size)
         sign(request("7", batch = "other"))
         assertEquals(5, prompts.size)
-        signing.forgetBatch()
+        signing.forgetBatch(certificate.sha1Hex)
         sign(request("8", batch = "other"))
         assertEquals(6, prompts.size)
         assertEquals(List(8) { card.pin }, reader.pins.toList())

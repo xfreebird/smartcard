@@ -54,6 +54,14 @@ public sealed class CosmoXCard
 
     public string ReaderName => _transport.ReaderName;
 
+    internal void RequireLocalReader(string? selectedReader = null)
+    {
+        if (!_transport.IsLocalReader || string.IsNullOrWhiteSpace(ReaderName))
+            throw new CardException(CardErrorKind.NoReader, "PIN management requires a local card reader.");
+        if (selectedReader is not null && ReaderName != selectedReader)
+            throw new CardException(CardErrorKind.NoReader, "Use the exact name of the selected local card reader.");
+    }
+
     /// <summary>ASCII serial read from EF D003 (16 bytes).</summary>
     public byte[] SerialNumber { get; private set; } = [];
 

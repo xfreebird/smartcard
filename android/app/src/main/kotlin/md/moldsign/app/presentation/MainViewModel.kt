@@ -66,6 +66,8 @@ import md.moldsign.app.bridge.BridgeService
 import md.moldsign.core.ActivityEntry
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.CardError
+import md.moldsign.core.ReaderSlot
+import md.moldsign.core.WalletCard
 import md.moldsign.core.savedPinAction
 import md.moldsign.core.Document
 import md.moldsign.core.SignFormat
@@ -426,12 +428,22 @@ class MainViewModel @JvmOverloads constructor(
     /** The step of a running PIN change. */
     val pinChangeStep = _pinChangeStep.asStateFlow()
 
+    /** The sheet belongs to one insertion. The monitor can be ahead of the wallet while another operation finishes. */
+    internal fun isCurrentPinChangeCard(card: WalletCard): Boolean {
+        val wallet = container.wallet.value
+        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.generation <= 0 ||
+            card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || wallet.selectedCard != card) return false
+        if (!container.isDemo && card.certificate?.der?.isNotEmpty() != true) return false
+        val readers = if (container.isDemo) wallet.readers else container.readerMonitor.readers.value
+        return readers.any { it.id == card.readerId && it.generation == card.generation && it.state == ReaderSlot.State.Card }
+    }
+
     /**
      * Changes the PIN of the card in the reader. Never over NFC: the change is several commands in one session and
      * the card must not leave between them. Nothing is retried. A PIN saved for this card follows the PIN that
      * signs: replaced after a confirmation, deleted when that is not possible. Both arrays are wiped.
      */
-    suspend fun changeCardPin(activity: androidx.fragment.app.FragmentActivity, current: CharArray, new: CharArray): PinChangeOutcome {
+    suspend fun changeCardPin(activity: FragmentActivity, card: WalletCard, current: CharArray, new: CharArray): PinChangeOutcome {
         val kept = new.copyOf() // the service wipes what it is given; a saved PIN needs the new one afterwards
         try {
             try {
@@ -439,17 +451,15 @@ class MainViewModel @JvmOverloads constructor(
             } catch (e: md.moldsign.core.PinChangeError) {
                 return PinChangeOutcome.Stopped(e, md.moldsign.core.SavedPinAction.KEEP)
             }
-            val card = container.wallet.value.selectedCard
-            val certificate = card?.certificate
-            if (signingMethod.value != SigningMethod.Reader && !container.isDemo || card == null || certificate == null ||
-                _working.value || container.busy.value) return PinChangeOutcome.Unavailable
-            _working.value = true
-            _pinChangeStep.value = md.moldsign.core.PinChangeStep.CheckingCard
+            val certificate = card.certificate ?: return PinChangeOutcome.Unavailable
+            if (!isCurrentPinChangeCard(card) || !_working.compareAndSet(false, true)) return PinChangeOutcome.Unavailable
+            val reserved = container.tryBeginPinChange()
             try {
+                if (!reserved) return PinChangeOutcome.Unavailable
+                _pinChangeStep.value = md.moldsign.core.PinChangeStep.CheckingCard
                 val status = withContext(Dispatchers.IO) {
-                    container.whileBusy {
-                        container.changeCardPin(current, new, card.readerId, certificate.sha1Hex) { _pinChangeStep.value = it }
-                    }
+                    if (!isCurrentPinChangeCard(card)) throw CardError.NoCard()
+                    container.changeCardPin(current, new, card) { _pinChangeStep.value = it }
                 }
                 return PinChangeOutcome.Changed(status, followSavedPin(activity, md.moldsign.core.SavedPinAction.REPLACE, kept, certificate))
             } catch (e: md.moldsign.core.PinChangeError) {
@@ -462,6 +472,8 @@ class MainViewModel @JvmOverloads constructor(
                 if (e is CardError.CardChanged) container.rereadCards()
                 return PinChangeOutcome.Failed(e)
             } finally {
+                // Keep the reader reserved until the old saved PIN has been replaced or discarded.
+                if (reserved) container.endPinChange()
                 _pinChangeStep.value = null
                 _working.value = false
             }
@@ -475,8 +487,9 @@ class MainViewModel @JvmOverloads constructor(
     /** Only a card that already has a saved PIN gets the new one saved; a PIN that cannot be replaced is deleted. */
     private suspend fun followSavedPin(activity: androidx.fragment.app.FragmentActivity, action: md.moldsign.core.SavedPinAction,
                                        new: CharArray, certificate: CertificateSummary): md.moldsign.core.SavedPinAction {
-        if (action == md.moldsign.core.SavedPinAction.KEEP || container.isDemo || certificate.sha1Hex !in savedPinIds.value)
-            return md.moldsign.core.SavedPinAction.KEEP
+        if (action == md.moldsign.core.SavedPinAction.KEEP || container.isDemo) return md.moldsign.core.SavedPinAction.KEEP
+        discardPendingPin(certificate.sha1Hex)
+        if (certificate.sha1Hex !in savedPinIds.value) return md.moldsign.core.SavedPinAction.KEEP
         return identityChanges.withLock {
             val replaced = action == md.moldsign.core.SavedPinAction.REPLACE && runCatching {
                 container.pinVault.save(activity, certificate.sha1Hex, new, text(R.string.pin_remember), certificate.commonName)
@@ -507,6 +520,10 @@ class MainViewModel @JvmOverloads constructor(
     private suspend fun deletePin(id: String) {
         container.pinVault.delete(id)
         container.computerSigning.forgetBatch()
+        discardPendingPin(id)
+    }
+
+    private fun discardPendingPin(id: String) {
         _pendingPinSave.value?.takeIf { it.certificate.sha1Hex == id }?.let { pending ->
             if (_pendingPinSave.compareAndSet(pending, null)) pending.pin.fill('\u0000')
         }

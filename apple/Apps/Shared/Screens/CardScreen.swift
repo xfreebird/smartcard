@@ -136,12 +136,15 @@ struct CardScreen: View {
     }
     #endif
 
-    private func changePINButton(for card: CardSlot) -> some View {
-        Button { changingPINFor = card } label: {
-            Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+    @ViewBuilder
+    private func changePINButton(for certificate: SigningService.CertificateSummary) -> some View {
+        if let card = model.pinChangeCard, card.certificate == certificate {
+            Button { changingPINFor = card } label: {
+                Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+            }
+            .disabled(!model.canChangeCardPIN(for: card))
+            .accessibilityIdentifier("card.pin.change")
         }
-        .disabled(!model.canChangeCardPIN(for: card))
-        .accessibilityIdentifier("card.pin.change")
     }
 
     private var showsReaderCard: Bool {
@@ -223,7 +226,7 @@ struct CardScreen: View {
                             }.accessibilityIdentifier("card.pin.phone")
                         } else if let card = model.selectedCard, card.certificate?.der == cert.der {
                             readerPIN(card, certificate: cert)
-                            changePINButton(for: card)
+                            changePINButton(for: cert)
                                 .buttonStyle(.borderless)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 16).padding(.bottom, 14)
@@ -359,9 +362,7 @@ struct CardScreen: View {
                 .disabled(!model.canChangeSigningMethod)
                 .accessibilityIdentifier("card.pin.delete")
             }
-            if showsReaderCard, let card = model.selectedCard, card.certificate?.der == cert.der {
-                changePINButton(for: card)
-            }
+            changePINButton(for: cert)
             if showsReaderCard && model.nfcAvailable {
                 Button {
                     model.useReaderCardWithNFC()

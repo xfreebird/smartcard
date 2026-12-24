@@ -84,7 +84,7 @@
   },
 
   "pin_change": {
-    "comment": "Commands a whole PIN change sends under secure messaging after the certificate (EF 0001) was read and compared, as 'INS P1 P2 body-length'. It is the vendor driver's order (signature PIN in the eSIGN application, encryption PIN in the Generic application, main PIN under the MF, each followed by VERIFY with the new PIN) after one VERIFY of the current PIN with the command signing uses. Current and new PIN are eight bytes each, so CHANGE REFERENCE DATA carries sixteen. Every port's simulated card must log exactly this.",
+    "comment": "eSemnBun commands after the certificate check, as 'INS P1 P2 body-length'. MoldSign 2.4.12 confirmed the same seven VERIFY and CHANGE operations in order. Its surrounding SELECT and GET DATA calls differ (docs/09 §3.2b). Each CHANGE carries an eight-byte current PIN and an eight-byte replacement. Every port's simulated card must log this eSemnBun sequence.",
     "sequence": [
       "A4 00 0C 2", "CB 3F FF 10", "CB 3F FF 10",
       "A4 04 04 14", "20 00 03 8",

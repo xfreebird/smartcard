@@ -15,7 +15,7 @@ internal class SimulatedCard(
     certificateDer: ByteArray? = null,
     /** PIN objects by reference. Pass the same map to several instances for a chip that keeps its PINs across presentations. */
     val pins: MutableMap<Int, PinObject> = issuedPins(PIN, 3),
-) : ApduTransport {
+) : LocalReaderTransport {
     companion object {
         const val PIN = "123456"
 
@@ -37,6 +37,8 @@ internal class SimulatedCard(
     }
 
     override val readerName = "Simulated miniLector"
+    override val readerId = "usb-1"
+    override val generation = 1L
     val plainLog = mutableListOf<String>()
     var getResponses = 0
     var verifyOverride: Int? = null

@@ -304,7 +304,33 @@ public class CardPinChangeTests
         Assert.Equal(Current, card.Pins![0x0B].Value);
     }
 
+    [Fact]
+    public void An_unknown_transport_cannot_manage_pins_even_with_a_card_session()
+    {
+        using var transport = new ScriptedTransport();
+        var card = new CosmoXCard(transport) { Channel = SecureChannelVectorTests.FreshChannel() };
+
+        Assert.Equal(CardErrorKind.NoReader, Assert.Throws<CardException>(() => card.ReadPinStatus()).Kind);
+        Assert.Equal(CardErrorKind.NoReader, Assert.Throws<CardException>(() => card.ChangePin(Current, New, null)).Kind);
+        transport.AssertDone();
+    }
+
     // MARK: - Service
+
+    [Fact]
+    public void Service_checks_the_exact_dialog_certificate_before_sending_a_pin()
+    {
+        var session = SessionAfterAuthentication();
+        var card = new SimulatedSmCard(session.SessEnc, session.SessMac, session.Ssc) { EfContent = s_certificate, Pins = IssuedPins() };
+        var service = new SigningService(() => new IdentityGuardTests.AuthenticatingTransport(card, "Reader A"));
+
+        var error = Assert.Throws<CardException>(() => service.ChangePin(Current, New, "Reader A", s_sha1,
+            expectedCertificateDer: [.. s_certificate, 0]));
+
+        Assert.Equal(CardErrorKind.CardChanged, error.Kind);
+        Assert.Empty(AfterCertificate(card));
+        Assert.Equal(0, card.VerifyAttempts + card.ChangeAttempts);
+    }
 
     [Fact]
     public void The_service_changes_the_pin_and_refuses_another_card()
@@ -322,7 +348,7 @@ public class CardPinChangeTests
         Assert.Equal(10, service.PinStatus(expectedCertificateSha1: s_sha1).TriesLeft);
         Assert.Equal(CardErrorKind.CardChanged,
             Assert.Throws<CardException>(() => service.PinStatus(expectedCertificateSha1: new string('0', 40))).Kind);
-        Assert.Equal(10, service.ChangePin(Current, New, expectedCertificateSha1: s_sha1)?.TriesLeft);
+        Assert.Equal(10, service.ChangePin(Current, New, "Reader A", s_sha1, expectedCertificateDer: s_certificate)?.TriesLeft);
         Assert.All(s_objects, reference => Assert.Equal(New, pins[reference].Value));
 
         var before = opened;

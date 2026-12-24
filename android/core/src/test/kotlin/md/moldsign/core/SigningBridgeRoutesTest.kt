@@ -243,6 +243,24 @@ class SigningBridgeRoutesTest {
     }
 
     @Test
+    fun changingAPinForgetsOnlyTheMatchingCardsPortalBatch() {
+        val asked = IntArray(1)
+        val r = routes(askPin(counter = asked))
+        val first = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
+        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$first/Any", query = "keep_pin_session=1")).status)
+        fun next() {
+            val id = sessionOf(r.handle(request("POST", "/sign/data", query = "use_pin_session=$first", body = signBody())))
+            assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
+        }
+        r.forgetPinSessions("0".repeat(40))
+        next()
+        assertEquals(1, asked[0])
+        r.forgetPinSessions(cert.sha1Hex.lowercase())
+        next()
+        assertEquals(2, asked[0])
+    }
+
+    @Test
     fun aPollWithoutKeepEndsThePinSession() {
         val asked = IntArray(1)
         val r = routes(askPin(counter = asked))

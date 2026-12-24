@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,13 +48,14 @@ import md.moldsign.app.presentation.pinChangeStepText
 import md.moldsign.core.CardPinRules
 import md.moldsign.core.PinChangeError
 import md.moldsign.core.PinChangeStep
+import md.moldsign.core.WalletCard
 
 /**
  * Change the PIN of the card in the reader: the current PIN, the new one twice, then the card's own steps.
  * The PINs live only in this sheet while it is open.
  */
 @Composable
-fun ChangePinSheet(vm: MainViewModel, onDismiss: () -> Unit) {
+fun ChangePinSheet(vm: MainViewModel, card: WalletCard, selected: Boolean, idle: Boolean, onDismiss: () -> Unit) {
     val step by vm.pinChangeStep.collectAsStateWithLifecycle()
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     val scope = rememberCoroutineScope()
@@ -62,7 +64,16 @@ fun ChangePinSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     var repeated by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<PinChangeOutcome?>(null) }
-    val final = outcome?.isFinal == true
+    val final = outcome?.isFinal == true || (!selected && !running)
+    // Never move the typed PINs to a different reader or a newly inserted card.
+    LaunchedEffect(selected, running) {
+        if (!selected && !running) {
+            current = ""
+            new = ""
+            repeated = ""
+            if (outcome == null) outcome = PinChangeOutcome.Unavailable
+        }
+    }
 
     val hint = when {
         new.length == CardPinRules.LENGTH && new == current -> R.string.pin_change_same
@@ -70,7 +81,7 @@ fun ChangePinSheet(vm: MainViewModel, onDismiss: () -> Unit) {
         current.isNotEmpty() && current.length < CardPinRules.LENGTH && new.isNotEmpty() -> R.string.pin_change_current_length
         else -> null
     }
-    val canSubmit = !running && activity != null && CardPinRules.isChangeableCurrent(current.toCharArray()) &&
+    val canSubmit = selected && idle && !running && activity != null && CardPinRules.isChangeableCurrent(current.toCharArray()) &&
         CardPinRules.isValidNew(new.toCharArray()) && new == repeated && new != current
 
     // The sheet stays while the card is at work: the change is never abandoned half-way by a swipe.
@@ -104,7 +115,7 @@ fun ChangePinSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                         running = true
                         outcome = null
                         scope.launch {
-                            val result = vm.changeCardPin(host, current.toCharArray(), new.toCharArray())
+                            val result = vm.changeCardPin(host, card, current.toCharArray(), new.toCharArray())
                             running = false
                             outcome = result
                             if (result.isFinal) { current = ""; new = ""; repeated = "" }

@@ -1342,7 +1342,8 @@ final class AppModel {
         #if DEBUG
         let offlineQA = ProcessInfo.processInfo.environment["MSIGN_QA_NO_HARDWARE"] == "1" &&
             ProcessInfo.processInfo.environment["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true
-        self.monitor = offlineQA ? MockReaderMonitor() : monitor
+        // Keep an injected mock so offline tests can drive removal and reinsertion.
+        self.monitor = offlineQA ? (monitor as? MockReaderMonitor ?? MockReaderMonitor()) : monitor
         #else
         self.monitor = monitor
         #endif
@@ -2228,25 +2229,30 @@ final class AppModel {
     /// The step of a running PIN change, for its sheet.
     private(set) var pinChangeStep: PINChangeStep?
 
-    /// Never for a card on a paired phone or one read over NFC: the change is several commands in one session,
-    /// with the card held in a reader.
-    func canChangeCardPIN(for card: CardSlot) -> Bool {
-        guard !cardIsOnPhone, canChangeSigningMethod, selectedCard == card, card.certificate != nil,
-              readingCount == 0, pinRequest == nil, !batchRunner.isRunning, !stampDecision.isPending else { return false }
+    /// A saved NFC identity or a phone may have the same certificate as a card in a reader.
+    /// Require the local reader to be selected and ready, even if a previous card is still displayed.
+    var pinChangeCard: CardSlot? {
         #if os(iOS)
-        return signingMethod == .reader
-        #else
-        return true
+        guard signingMethod == .reader else { return nil }
         #endif
+        guard !cardIsOnPhone, case .ready(let reader, _, _) = status, !reader.isEmpty, readers.contains(reader),
+              let card = selectedCard, card.reader == reader, cards.contains(card), card.problemText == nil,
+              let certificate = card.certificate, demoMode || !certificate.der.isEmpty else { return nil }
+        return card
+    }
+
+    func canChangeCardPIN(for card: CardSlot) -> Bool {
+        pinChangeCard == card && canChangeSigningMethod && readingCount == 0 &&
+            pinRequest == nil && !batchRunner.isRunning && !stampDecision.isPending
     }
 
     /// Changes the PIN of the selected card. Nothing is retried. A PIN saved for this card follows the PIN that
     /// signs (`PINChangeError.savedPINAction`).
     func changeCardPIN(for card: CardSlot, current: String, new: String) async -> PINChangeOutcome {
+        guard canChangeCardPIN(for: card), let certificate = card.certificate else { return .unavailable }
         do { try CardPINRules.validateChange(current: current, new: new) }
         catch let error as PINChangeError { return .stopped(error, saved: .keep) }
         catch { return .failed(Self.describe(error)) }
-        guard canChangeCardPIN(for: card), let certificate = card.certificate else { return .unavailable }
         let certID = certificate.sha1Hex
         signing = true
         signingCards = cards

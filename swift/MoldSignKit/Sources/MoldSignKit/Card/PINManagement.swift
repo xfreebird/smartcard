@@ -185,6 +185,7 @@ extension CosmoXCard {
     /// Tries left on the main PIN and the unblocking code. No PIN is sent and no try is spent: this is the
     /// vendor driver's GET DATA for the objects' control parameters (`get_DOCP`).
     public func readPINStatus() throws -> CardPINStatus {
+        try requireLocalReader()
         try selectMF()
         guard let pin = try pinCounters(reference: CardPINReference.main.rawValue) else { throw CardError.cardNotResponding }
         let puk = try pinCounters(reference: 0x04)
@@ -222,6 +223,7 @@ extension CosmoXCard {
     public func changePIN(current: String, new: String, expectedCertificateDER: Data?,
                           progress: ((PINChangeStep) -> Void)? = nil) throws -> CardPINStatus? {
         try CardPINRules.validateChange(current: current, new: new)
+        try requireLocalReader()
         let currentBytes = Data(current.utf8), newBytes = Data(new.utf8)
 
         progress?(.checkingCard)

@@ -257,6 +257,7 @@ public static class CosmoXCardPinExtensions
     public static CardPinStatus ReadPinStatus(this CosmoXCard card)
     {
         ArgumentNullException.ThrowIfNull(card);
+        card.RequireLocalReader();
         card.SelectMF();
         var pin = Counters(card, (byte)CardPinReference.Main)
             ?? throw new CardException(CardErrorKind.UnexpectedResponse, "The card did not describe its PIN");
@@ -281,9 +282,11 @@ public static class CosmoXCardPinExtensions
     /// </summary>
     /// <returns>The counters after the change, null when the card could not be read once more.</returns>
     public static CardPinStatus? ChangePin(this CosmoXCard card, string current, string replacement,
-                                           string? expectedCertificateSha1, Action<PinChangeStep>? progress = null)
+                                           string? expectedCertificateSha1, Action<PinChangeStep>? progress = null,
+                                           byte[]? expectedCertificateDer = null)
     {
         ArgumentNullException.ThrowIfNull(card);
+        card.RequireLocalReader();
         CardPinRules.ValidateChange(current, replacement);
         var currentBytes = System.Text.Encoding.ASCII.GetBytes(current);
         var newBytes = System.Text.Encoding.ASCII.GetBytes(replacement);
@@ -292,7 +295,10 @@ public static class CosmoXCardPinExtensions
             progress?.Invoke(new PinChangeStep(PinChangeStage.CheckingCard));
             card.SelectMF();
             card.SelectGenericAdf();
-            CosmoXCard.EnsureExpectedCard(card.ReadCertificate(), expectedCertificateSha1);
+            var certificate = card.ReadCertificate();
+            CosmoXCard.EnsureExpectedCard(certificate, expectedCertificateSha1);
+            if (expectedCertificateDer is not null && !certificate.AsSpan().SequenceEqual(expectedCertificateDer))
+                throw new CardException(CardErrorKind.CardChanged, "The card in the reader changed.");
             if (card.ReadPinStatus().IsBlocked) throw Blocked(CardPinReference.Main, []);
 
             progress?.Invoke(new PinChangeStep(PinChangeStage.CheckingCurrentPin));

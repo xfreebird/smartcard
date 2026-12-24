@@ -840,14 +840,28 @@ final class AppController {
     var pinChanger: ((_ current: String, _ new: String, _ reader: String, _ certificateDER: Data,
                       _ progress: @escaping (PINChangeStep) -> Void) throws -> CardPINStatus?)?
 
-    /// Never for a card on a paired phone: the change is several commands in one session, with the card in a reader.
+    /// Bind the form to one reader insertion, even when the wallet later selects a different card.
+    struct PINChangeTarget: Equatable {
+        let insertion: String
+        let certificateDER: Data
+    }
+
+    var pinChangeTarget: PINChangeTarget? {
+        guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
+              let cert = card.certificate, !cert.der.isEmpty else { return nil }
+        return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
+    }
+
     var canChangeCardPIN: Bool {
-        !usesPhone && !isSigning && !bridgeSigning && !identityCards.busy && selectedCard?.certificate != nil
+        pinChangeTarget != nil && !isSigning && !bridgeSigning && !identityCards.busy
     }
 
     /// Changes the PIN of the selected card. Nothing is retried. A PIN saved for this card follows the PIN that
     /// signs (`PINChangeError.savedPINAction`). `completion` runs once, on the main thread.
-    func changeCardPIN(current: String, new: String, completion: @escaping (PINChangeOutcome) -> Void) {
+    func changeCardPIN(for target: PINChangeTarget, current: String, new: String,
+                       completion: @escaping (PINChangeOutcome) -> Void) {
+        guard canChangeCardPIN, pinChangeTarget == target, let card = selectedCard,
+              let cert = card.certificate else { return completion(.unavailable) }
         do {
             try CardPINRules.validateChange(current: current, new: new)
         } catch let error as PINChangeError {
@@ -856,7 +870,6 @@ final class AppController {
             let text = Self.describe(error)
             return completion(.failed(message: text.message, recovery: text.recovery))
         }
-        guard canChangeCardPIN, let card = selectedCard, let cert = card.certificate else { return completion(.unavailable) }
         isSigning = true
         pinChangeStep = .checkingCard
         status = .busy(reader: card.reader, holder: cert.holder)
@@ -878,7 +891,7 @@ final class AppController {
                 }
                 result = .success(CardPINStatus(triesLeft: 10, maxTries: 10))
             } else {
-                result = Result { try change(current, new, card.reader, cert.der, report) }
+                result = Result { try change(current, new, card.reader, target.certificateDER, report) }
             }
             var wanted = SavedPINAction.keep
             switch result {

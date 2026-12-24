@@ -70,6 +70,55 @@ final class SharedScreenTests: XCTestCase {
         XCTAssertEqual(view.bounds.size, size)
     }
 
+    func testGatedTransportOnlyReportsAConnectedLocalReader() {
+        final class Transport: CardTransport {
+            let readerName = "Fixture reader"
+            let isLocalReader: Bool
+            init(local: Bool) { isLocalReader = local }
+            func transmit(_ apdu: Data) throws -> Data { throw CardError.noCard }
+            func disconnect() {}
+        }
+        let gate = DemoHardwareGate(demo: false)
+        for local in [true, false] {
+            XCTAssertTrue(gate.begin())
+            let wrapped = GatedCardTransport(base: Transport(local: local), gate: gate)
+            XCTAssertEqual(wrapped.isLocalReader, local)
+            wrapped.disconnect()
+            XCTAssertFalse(wrapped.isLocalReader)
+        }
+    }
+
+    @MainActor func testPINChangeRequiresTheSameReadyReaderAndInsertionAtSubmission() async throws {
+        let model = try wallet()
+        let card = try XCTUnwrap(model.selectedCard)
+        XCTAssertEqual(model.pinChangeCard, card)
+        XCTAssertTrue(model.canChangeCardPIN(for: card))
+        let current = String(repeating: "x", count: CardPINRules.length)
+        let new = String(repeating: "7", count: CardPINRules.length)
+        #if os(iOS)
+        model.useReaderCardWithNFC()
+        XCTAssertEqual(model.signingMethod, .nfc)
+        XCTAssertEqual(model.signingCertificate, card.certificate)
+        XCTAssertNil(model.pinChangeCard)
+        let nfc = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(nfc, .unavailable)
+        model.selectSigningMethod(.reader)
+        XCTAssertTrue(model.canChangeCardPIN(for: card))
+        #endif
+        let ready = model.status
+        model.status = .unavailable
+        XCTAssertNil(model.pinChangeCard)
+        let unavailable = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(unavailable, .unavailable)
+        model.status = ready
+        let replacement = CardSlot(reader: card.reader, generation: card.generation + 1, certificate: card.certificate)
+        model.cards = [replacement]
+        XCTAssertTrue(model.canChangeCardPIN(for: replacement))
+        XCTAssertFalse(model.canChangeCardPIN(for: card))
+        let stale = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(stale, .unavailable)
+    }
+
     @MainActor func testReaderChoiceAndDocumentExpiryOnCardFace() async throws {
         let model = try wallet()
         let first = try XCTUnwrap(model.cards.first)

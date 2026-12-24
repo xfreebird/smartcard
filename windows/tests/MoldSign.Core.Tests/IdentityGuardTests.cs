@@ -162,6 +162,7 @@ public class IdentityGuardTests
         private int _authenticationLeft = CosmoXCardTests.AuthenticationScript().Length;
 
         public string ReaderName => readerName;
+        public bool IsLocalReader => true;
 
         public byte[] Transmit(byte[] apdu) =>
             _authenticationLeft-- > 0 ? _authentication.Transmit(apdu) : card.Transmit(apdu);

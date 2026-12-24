@@ -80,6 +80,50 @@ public sealed class DesktopPinChangeTests
     }
 
     [Fact]
+    public void The_dialog_targets_one_local_wallet_card_and_one_insertion()
+    {
+        var certificate = CertificateSummary.FromDer(IdentityGuardTests.TestCertificate("CN=Reader A"));
+        var card = new WalletCard("Reader A", 1, 1, certificate);
+        Assert.Null(CardPinChangeTarget.Capture(null, false, false));
+        Assert.Null(CardPinChangeTarget.Capture(card, true, false));
+        Assert.Null(CardPinChangeTarget.Capture(card with { Reader = "" }, false, false));
+        Assert.Null(CardPinChangeTarget.Capture(card with { Problem = CardErrorKind.NoCard }, false, false));
+        Assert.Null(CardPinChangeTarget.Capture(card with { Certificate = null }, false, false));
+        var target = Assert.IsType<CardPinChangeTarget>(CardPinChangeTarget.Capture(card, false, false));
+
+        Assert.True(target.Matches(card, false, false));
+        Assert.False(target.Matches(card, true, false));
+        Assert.False(target.Matches(card, false, true));
+        Assert.False(target.Matches(null, false, false));
+        Assert.False(target.Matches(card with { Reader = "Reader B" }, false, false));
+        Assert.False(target.Matches(card with { Generation = 2 }, false, false));
+        Assert.False(target.Matches(card with { ReadToken = 2 }, false, false));
+        certificate.Der[0] ^= 1;
+        Assert.False(target.Matches(card, false, false));
+    }
+
+    [Fact]
+    public void Demo_cards_only_allow_a_simulated_change()
+    {
+        var card = new WalletCard("Demo", 1, 1, MoldSign.Desktop.Identity.DemoIdentity.Certificate());
+        Assert.Null(CardPinChangeTarget.Capture(card, false, false));
+        var target = Assert.IsType<CardPinChangeTarget>(CardPinChangeTarget.Capture(card, false, true));
+        Assert.True(target.Matches(card, false, true));
+        Assert.False(target.Matches(card, false, false));
+    }
+
+    [Fact]
+    public void Changed_identity_ends_the_dialog_and_keeps_the_saved_pin()
+    {
+        var vault = new Vault { ["card-a"] = Current };
+        var outcome = CardPinChange.Run(Current, New, "card-a", vault,
+            () => throw new CardException(CardErrorKind.CardChanged, "changed"));
+        Assert.True(outcome.IsFinal);
+        Assert.Equal(["PinChange_CardChanged"], Lines(outcome));
+        Assert.Equal(Current, vault["card-a"]);
+    }
+
+    [Fact]
     public void Without_a_card_in_a_reader_nothing_runs()
     {
         var outcome = CardPinChange.Run(Current, New, null, new Vault(), () => throw new InvalidOperationException("sent"));

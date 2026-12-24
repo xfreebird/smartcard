@@ -338,10 +338,15 @@ final class AppControllerTests: GnomeTestCase {
     private typealias PINChangeCall = (current: String, new: String, reader: String, certificateDER: Data)
 
     /// Runs a change against a stand-in for the card and returns how the controller reported it.
-    private func changePIN(_ h: ControllerHarness, current: String = "12345678", new: String = "87651234",
+    private func changePIN(_ h: ControllerHarness, target: AppController.PINChangeTarget? = nil,
+                           current: String = "12345678", new: String = "87651234",
                            card: @escaping () throws -> CardPINStatus? = { CardPINStatus(triesLeft: 10, maxTries: 10) })
         -> (outcome: AppController.PINChangeOutcome?, sent: [PINChangeCall], steps: [PINChangeStep]) {
         var sent: [PINChangeCall] = [], steps: [PINChangeStep] = [], outcome: AppController.PINChangeOutcome?
+        guard let target = target ?? h.controller.pinChangeTarget else {
+            XCTFail("Expected a reader card for this test")
+            return (nil, [], [])
+        }
         // GTK coalesces renders. Hold the fake card on each step until the main loop has shown it.
         let rendered = DispatchSemaphore(value: 0)
         h.controller.pinChanger = { current, new, reader, certificateDER, progress in
@@ -357,7 +362,7 @@ final class AppControllerTests: GnomeTestCase {
             steps.append(step)
             rendered.signal()
         }
-        h.controller.changeCardPIN(current: current, new: new) { outcome = $0 }
+        h.controller.changeCardPIN(for: target, current: current, new: new) { outcome = $0 }
         XCTAssertTrue(h.settle(until: { outcome != nil }, timeout: 3))
         h.controller.unobserve(observer)
         XCTAssertFalse(h.controller.isSigning)
@@ -389,6 +394,34 @@ final class AppControllerTests: GnomeTestCase {
         guard case .changed(_, let saved)? = changePIN(h).outcome else { return XCTFail() }
         XCTAssertEqual(saved, .keep)
         XCTAssertTrue(h.vault.stored.isEmpty)
+    }
+
+    func testPINChangeRejectsStaleSelectionInsertionOrCertificateBeforeAnyCardOrVaultWork() throws {
+        let h = make(cards: 2)
+        let original = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.vault.stored = ["cert0": "12345678"]
+        func refused(_ target: AppController.PINChangeTarget) {
+            let run = changePIN(h, target: target)
+            guard case .unavailable? = run.outcome else { return XCTFail("Stale reader target accepted") }
+            XCTAssertTrue(run.sent.isEmpty)
+            XCTAssertTrue(run.steps.isEmpty)
+            XCTAssertTrue(h.bridge.forgotten.isEmpty)
+            XCTAssertTrue(h.vault.saves.isEmpty)
+            XCTAssertTrue(h.vault.deleted.isEmpty)
+        }
+        h.controller.selectCard(Fixtures.readers[1])
+        refused(original)
+        h.controller.selectCard(Fixtures.readers[0])
+        h.insert(2, generation: 2)
+        refused(original)
+        let reinserted = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate("OTHER", sha1: "cert0")
+        h.controller.rereadCard(reader: Fixtures.readers[0])
+        refused(reinserted)
+        let current = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.insert(0)
+        refused(current)
+        XCTAssertNil(h.controller.pinChangeTarget)
     }
 
     func testPINChangeRefusesPINsTheCardCannotTakeBeforeAnythingIsSent() {

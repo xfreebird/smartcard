@@ -1817,6 +1817,15 @@
     },
     {
       "platform": "windows",
+      "key": "PinChange_CardChanged",
+      "translations": {
+        "ro": "Cardul sau cititorul s-a schimbat. Verifică ce card este selectat și redeschide fereastra de schimbare a PIN-ului.",
+        "en": "The card or reader changed. Check the selected card and open Change PIN again.",
+        "ru": "Карта или считыватель изменились. Проверьте выбранную карту и снова откройте окно смены PIN-кода."
+      }
+    },
+    {
+      "platform": "windows",
       "key": "PinChange_ReaderOnly",
       "translations": {
         "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",

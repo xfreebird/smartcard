@@ -91,6 +91,8 @@ public sealed class AppState : INotifyPropertyChanged
 
     public int CardCount => _wallet.Cards.Count;
 
+    internal WalletCard? SelectedCard => _wallet.Selected;
+
     public CertificateSummary? Certificate => _wallet.Selected?.Certificate;
 
     public IReadOnlyList<CardEntry> BridgeCards => _wallet.Cards

@@ -441,20 +441,17 @@ public sealed partial class AppServices : IAsyncDisposable
     // MARK: - PIN change
 
     /// <summary>
-    /// The selected card sits in a reader of this computer and nothing else is at work. Never for a card on a
-    /// paired phone: the change is several commands in one session with the card.
-    /// </summary>
-    public bool CanChangeCardPin =>
-        !UsePhone && !IsOperationActive && State.SelectedReader is not null && State.Certificate is not null;
-
-    /// <summary>
     /// Changes the PIN of the selected card (<see cref="CardPinChange.Run"/>): nothing is retried, and a PIN saved
     /// for this card follows the PIN that signs. <paramref name="progress"/> runs on the UI thread.
     /// </summary>
-    public async Task<PinChangeOutcome> ChangeCardPinAsync(string current, string replacement, Action<PinChangeStep> progress)
+    public async Task<PinChangeOutcome> ChangeCardPinAsync(CardPinChangeTarget target, string current, string replacement,
+                                                          Action<PinChangeStep> progress)
     {
-        if (!CanChangeCardPin || State.SelectedReader is not { } reader || State.Certificate is not { } certificate)
-            return new PinChangeOutcome(PinChangeEnd.Unavailable);
+        if (_disposed || UsePhone || IsOperationActive) return new PinChangeOutcome(PinChangeEnd.Unavailable);
+        if (!target.Matches(State.SelectedCard, UsePhone, IsDemo))
+            return new PinChangeOutcome(PinChangeEnd.Failed, Failure: CardErrorKind.CardChanged);
+        var reader = target.Reader;
+        var certificate = target.Certificate;
         void Report(PinChangeStep step) => _ui.TryEnqueue(() => { if (!_disposed) progress(step); });
         var demo = IsDemo;
         SetBusy(true);
@@ -462,7 +459,7 @@ public sealed partial class AppServices : IAsyncDisposable
         {
             var outcome = await Task.Run(() => CardPinChange.Run(current, replacement, certificate.Sha1, Pins, () => demo
                 ? CardPinChange.Simulate(Report, TimeSpan.FromMilliseconds(300))   // fictional cards: nothing is sent
-                : Signing.ChangePin(current, replacement, reader, certificate.Sha1, Report)));
+                : Signing.ChangePin(current, replacement, reader, certificate.Sha1, Report, certificate.Der)));
             if (outcome.Succeeded) Consent.LastRemainingAttempts = null;
             else if (outcome.WrongCurrentPin) Consent.LastRemainingAttempts = outcome.Stop?.RemainingAttempts;
             // Another card sits in the reader now: read it, so the user sees whose PIN would change.

@@ -354,6 +354,7 @@ public class CosmoXCardTests
         public int GetResponseCount { get; private set; }
 
         public string ReaderName => "Simulated CosmoX";
+        public bool IsLocalReader => true;
 
         public byte[] Transmit(byte[] apdu)
         {

@@ -24,6 +24,7 @@ final class CardPage {
     private let forget: Widget
     private let setPIN: Widget
     private let changePINRow: Widget
+    private var displayedTarget: AppController.PINChangeTarget?
     private var changePIN: ChangePINDialog?
 
     init(controller: AppController) {
@@ -100,12 +101,17 @@ final class CardPage {
     }
 
     func showChangePIN() {
-        guard changePIN == nil, controller.canChangeCardPIN else { return }
-        changePIN = ChangePINDialog(controller: controller, parent: root) { [weak self] in self?.changePIN = nil }
+        guard changePIN == nil, let displayedTarget else { return }
+        changePIN = ChangePINDialog(controller: controller, target: displayedTarget, parent: root) { [weak self] in
+            self?.changePIN = nil
+        }
     }
 
     private func render() {
         let c = controller
+        displayedTarget = c.pinChangeTarget
+        setVisible(changePINRow, displayedTarget != nil)
+        setSensitive(changePINRow, c.canChangeCardPIN)
         guard !c.cards.isEmpty else {
             let status = c.status
             emptyArt.show(content: .init(status: status), retry: nil)
@@ -157,7 +163,6 @@ final class CardPage {
         setVisible(forget, c.hasStoredPIN)
         setVisible(setPIN, !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
         setSensitive(setPIN, !c.isSigning && !c.bridgeSigning && !c.identityCards.busy)
-        setSensitive(changePINRow, c.canChangeCardPIN || changePIN != nil)
     }
 }
 

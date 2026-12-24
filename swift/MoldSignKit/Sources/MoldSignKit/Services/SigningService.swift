@@ -139,6 +139,11 @@ public final class SigningService: @unchecked Sendable {
     /// Runs `body` with a freshly authenticated card (secure channel up), serialized with every other card call.
     public func withCard<T>(reader: String? = nil, progress: ((Step) -> Void)? = nil,
                             _ body: (CosmoXCard) throws -> T) throws -> T {
+        try withCard(reader: reader, progress: progress, requireLocalReader: false, body)
+    }
+
+    private func withCard<T>(reader: String?, progress: ((Step) -> Void)? = nil, requireLocalReader: Bool,
+                             _ body: (CosmoXCard) throws -> T) throws -> T {
         cardLock.lock()
         defer { cardLock.unlock() }
         progress?(.connecting)
@@ -153,6 +158,7 @@ public final class SigningService: @unchecked Sendable {
             try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
             let card = CosmoXCard(transport: transport)
             defer { card.disconnect() }
+            if requireLocalReader { try card.requireLocalReader(named: reader) }
             progress?(.authenticating)
             try card.authenticate()
             let result = try body(card)
@@ -418,7 +424,7 @@ public final class SigningService: @unchecked Sendable {
     /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
     /// When the caller has selected a card, require its exact certificate before reading the counters.
     public func pinStatus(reader: String? = nil, expectedCertificateDER: Data? = nil) throws -> CardPINStatus {
-        try withCard(reader: reader) { card in
+        try withCard(reader: reader, requireLocalReader: true) { card in
             if let expectedCertificateDER {
                 try card.selectMF()
                 try card.selectGenericADF()
@@ -434,7 +440,7 @@ public final class SigningService: @unchecked Sendable {
     public func changePIN(current: String, new: String, reader: String? = nil, expectedCertificateDER: Data? = nil,
                           progress: ((PINChangeStep) -> Void)? = nil) throws -> CardPINStatus? {
         try CardPINRules.validateChange(current: current, new: new)
-        return try withCard(reader: reader) { card in
+        return try withCard(reader: reader, requireLocalReader: true) { card in
             try card.changePIN(current: current, new: new, expectedCertificateDER: expectedCertificateDER, progress: progress)
         }
     }

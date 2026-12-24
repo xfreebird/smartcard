@@ -195,6 +195,8 @@ internal sealed record CliOptions
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
+        if (Command == "pin" && Reader is not null && string.IsNullOrWhiteSpace(Reader))
+            throw new UsageException("--reader needs the full name of a local card reader");
         if (Command == "pin" && Arguments[0] is not ("status" or "change"))
             throw new UsageException("use 'pin status' or 'pin change'");
         if (Out is not null && Command is not ("cert" or "probe"))

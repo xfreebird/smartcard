@@ -3,6 +3,7 @@ package md.moldsign.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -17,6 +18,7 @@ class CardPinChangeTest {
     private val current = "12345678"
     private val new = "87651234"
     private val sha = Sha.sha1(TestCertificates.mdQSign).toHex()
+    private val selected = WalletCard("usb-1", "Simulated miniLector", 1, CertificateSummary.parse(TestCertificates.mdQSign))
     private val objects = listOf(0x03, 0x0A, 0x0B)
 
     private fun simulated(pins: MutableMap<Int, SimulatedCard.PinObject> = SimulatedCard.issuedPins(current)) =
@@ -41,7 +43,7 @@ class CardPinChangeTest {
 
     private fun change(card: CosmoXCard, from: String = current, to: String = new, expected: String? = null,
                        progress: (PinChangeStep) -> Unit = {}) =
-        card.changePin(from.toCharArray(), to.toCharArray(), expected, progress)
+        card.changePin(from.toCharArray(), to.toCharArray(), expected, progress = progress)
 
     // ------------------------------------------------------------------ status
 
@@ -256,6 +258,41 @@ class CardPinChangeTest {
     // ------------------------------------------------------------------ service
 
     @Test
+    fun anUnknownTransportCannotChangePinsEvenWithAReaderNameAndValidSelection() {
+        val transport = object : ApduTransport {
+            override val readerName = "USB reader"
+            override fun transmit(apdu: ByteArray): ByteArray = error("No commands may reach this transport")
+            override fun close() = Unit
+        }
+        val service = CardSigningService({ transport }, kotlinx.coroutines.flow.MutableStateFlow(ReaderState.CardPresent("USB reader")))
+        val old = current.toCharArray()
+        val fresh = new.toCharArray()
+        assertThrows(CardError.NoReader::class.java) { service.pinStatus(selected.readerId, sha) }
+        assertThrows(CardError.NoReader::class.java) { service.changePin(old, fresh, selected) }
+        assertTrue(old.all { it == '\u0000' } && fresh.all { it == '\u0000' })
+        assertThrows(CardError.NoReader::class.java) { CosmoXCard(transport).readPinStatus() }
+        assertThrows(CardError.NoReader::class.java) { change(CosmoXCard(transport), expected = sha) }
+    }
+
+    @Test
+    fun pinManagementRequiresTheOpenedReaderInsertionAndExactCertificate() {
+        val card = simulated()
+        val service = CardSigningService({ card }, kotlinx.coroutines.flow.MutableStateFlow(ReaderState.CardPresent(card.readerName)))
+        fun change(target: WalletCard) = service.changePin(current.toCharArray(), new.toCharArray(), target)
+        assertThrows(CardError.NoReader::class.java) { service.pinStatus("usb-2", sha) }
+        assertThrows(CardError.NoReader::class.java) { change(selected.copy(readerId = "usb-2")) }
+        assertThrows(CardError.NoCard::class.java) { change(selected.copy(generation = 2)) }
+        val certificate = requireNotNull(selected.certificate)
+        assertThrows(CardError.NoCard::class.java) { change(selected.copy(certificate = certificate.copy(der = null))) }
+        assertTrue(card.executed.isEmpty())
+        // Keep the routing fingerprint unchanged. The bytes must also match before any PIN is sent.
+        assertThrows(CardError.CardChanged::class.java) {
+            change(selected.copy(certificate = certificate.copy(der = TestCertificates.mdTrustCa)))
+        }
+        assertEquals(0, card.verifyAttempts + card.changeAttempts)
+    }
+
+    @Test
     fun theServiceChangesThePinWipesBothArraysAndRefusesAnotherCard() {
         val pins = SimulatedCard.issuedPins(current)
         val service = CardSigningService({ simulated(pins) }, kotlinx.coroutines.flow.MutableStateFlow(ReaderState.NoReader))
@@ -267,12 +304,12 @@ class CardPinChangeTest {
         }
         val old = current.toCharArray()
         val fresh = new.toCharArray()
-        assertEquals(10, service.changePin(old, fresh, expectedCertificateSha1 = sha)?.triesLeft)
+        assertEquals(10, service.changePin(old, fresh, selected)?.triesLeft)
         assertTrue(old.all { it == '\u0000' } && fresh.all { it == '\u0000' })
         for (reference in objects) assertEquals(new, pins.getValue(reference).value)
 
         val short = "1234".toCharArray()
-        failure<PinChangeError.NewPinFormat> { service.changePin(new.toCharArray(), short) }
+        failure<PinChangeError.NewPinFormat> { service.changePin(new.toCharArray(), short, selected) }
         assertTrue(short.all { it == '\u0000' })
     }
 

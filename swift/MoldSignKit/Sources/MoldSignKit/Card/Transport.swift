@@ -8,6 +8,9 @@ import CPCSC
 /// `CosmoXCard` handles `61xx` GET RESPONSE itself.
 public protocol CardTransport: AnyObject {
     var readerName: String { get }
+    /// PIN management is restricted to a card in a local reader. NFC and other
+    /// transports can sign without gaining permission to change a card's PIN.
+    var isLocalReader: Bool { get }
     /// Answer-to-reset of the card, when the transport knows it (token recognition, TOK-04). nil by default.
     var atr: Data? { get }
     func transmit(_ apdu: Data) throws -> Data
@@ -18,6 +21,7 @@ public protocol CardTransport: AnyObject {
 }
 
 extension CardTransport {
+    public var isLocalReader: Bool { false }
     public var atr: Data? { nil }
     public func powerCycle() -> Bool { false }
 }
@@ -54,6 +58,8 @@ public enum CardTransports {
 
 #if os(macOS) || os(Linux)
 public final class PCSCTransport: CardTransport {
+    public var isLocalReader: Bool { true }
+
     public struct ReaderState: Equatable, Sendable {
         public let name: String
         public let cardPresent: Bool
@@ -243,6 +249,7 @@ public final class PCSCTransport: CardTransport {
 /// USB CCID readers on iPhone/iPad (USB-C or Lightning camera adapter) and, with the entitlement, on macOS.
 /// The core is synchronous, so TK's async replies are bridged with semaphores: never call from the main thread.
 public final class TKSmartCardTransport: CardTransport {
+    public var isLocalReader: Bool { true }
     public let readerName: String
     private let card: TKSmartCard
     private let timeout: TimeInterval

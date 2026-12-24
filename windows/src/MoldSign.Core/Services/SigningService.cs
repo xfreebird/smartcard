@@ -94,7 +94,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             if (!string.IsNullOrEmpty(expectedCertificateSha1)) ReadCertificate(card, expectedCertificateSha1);
             return card.ReadPinStatus();
-        });
+        }, localReaderOnly: true);
 
     /// <summary>
     /// Changes the holder's PIN on the card (<see cref="CosmoXCardPinExtensions.ChangePin"/>): all three PIN
@@ -102,10 +102,12 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// the change got. The two PINs are checked before a reader is opened: a PIN the card cannot take is never sent.
     /// </summary>
     public CardPinStatus? ChangePin(string current, string replacement, string? reader = null,
-                                    string? expectedCertificateSha1 = null, Action<PinChangeStep>? progress = null)
+                                    string? expectedCertificateSha1 = null, Action<PinChangeStep>? progress = null,
+                                    byte[]? expectedCertificateDer = null)
     {
         CardPinRules.ValidateChange(current, replacement);
-        return WithCard(reader, card => card.ChangePin(current, replacement, expectedCertificateSha1, progress));
+        return WithCard(reader, card => card.ChangePin(current, replacement, expectedCertificateSha1, progress, expectedCertificateDer),
+            localReaderOnly: true);
     }
 
     /// <summary>
@@ -410,7 +412,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     // MARK: - Internals
 
-    private T WithCard<T>(string? reader, Func<CosmoXCard, T> operation)
+    private T WithCard<T>(string? reader, Func<CosmoXCard, T> operation, bool localReaderOnly = false)
     {
         lock (s_cardLock)
         {
@@ -442,9 +444,10 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                     if (ExperimentalTokens && TokenRecognizer.Family(transport.Atr) is { } token)
                         throw new CardException(CardErrorKind.UnsupportedToken,
                             $"{token.DisplayName()} recognized; signing with USB tokens is not available yet");
+                    var card = new CosmoXCard(transport, _trace);
+                    if (localReaderOnly) card.RequireLocalReader(reader);
                     PublishReaderState(new ReaderState.Busy(connected, SigningStep.Authenticating));
                     Report(SigningStep.Authenticating);
-                    var card = new CosmoXCard(transport, _trace);
                     card.Authenticate();
                     var result = operation(card);
                     PublishReaderState(idle);

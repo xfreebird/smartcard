@@ -359,6 +359,38 @@ public class CliCardCommandTests
 
     private const string CurrentPin = "12345678", NewPin = "87651234";
 
+    [Theory]
+    [InlineData("--nfc")]
+    [InlineData("--phone")]
+    [InlineData("--reader=")]
+    [InlineData("--reader=  ")]
+    public void Pin_change_rejects_invalid_sources_before_prompts_or_card_access(string option)
+    {
+        var cards = new SimulatedCards();
+        var result = Run(["pin", "change", option], cards, redirected: false,
+            prompt: _ => throw new InvalidOperationException("Unexpected prompt"));
+        Assert.Equal(1, result.Code);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("status")]
+    [InlineData("change")]
+    public void Pin_commands_reject_unknown_transports_and_reader_substitutions_before_authentication(string action)
+    {
+        var device = new UnknownDevice();
+        var refused = Run(["pin", action, "--quiet"], device, environmentPin: CurrentPin, environmentNewPin: NewPin);
+        Assert.Equal(5, refused.Code);
+        Assert.Empty(device.Commands);
+
+        var cards = new SimulatedCards { ConnectedReader = "Reader 10", Pins = Issued() };
+        var switched = Run(["pin", action, "--reader", "Reader 1"], cards, environmentPin: CurrentPin, environmentNewPin: NewPin);
+        Assert.Equal(5, switched.Code);
+        Assert.Equal(["Reader 1"], cards.Connections);
+        Assert.Empty(cards.Last!.Commands);
+        Assert.Equal(CurrentPin, cards.Pins[0x03].Value);
+    }
+
     [Fact]
     public void Pin_status_prints_the_counters_and_sends_no_pin()
     {
@@ -378,7 +410,10 @@ public class CliCardCommandTests
     {
         var cards = new SimulatedCards { Pins = Issued() };
 
-        var (code, output, error) = Run(["pin", "change", "--quiet", "--pin-stdin"], cards, stdin: $"{CurrentPin}\r\n{NewPin}\n");
+        var (code, output, error) = Run(["pin", "change", "--quiet", "--pin-stdin", "--reader", "Simulated"], cards,
+            stdin: $"{CurrentPin}\r\n{NewPin}\n");
+
+        Assert.Equal(["Simulated"], cards.Connections);
 
         Assert.Equal(0, code);
         Assert.Equal("", error);
@@ -499,6 +534,7 @@ public class CliCardCommandTests
     /// <summary>A fresh authenticated SM simulator per connection, like a real reader session.</summary>
     private sealed class SimulatedCards : ICardAccess
     {
+        public string? ConnectedReader { get; init; }
         public ushort VerifyStatus { get; init; } = 0x9000;
         /// <summary>PIN objects that outlive a connection, for the PIN commands.</summary>
         public Dictionary<int, CosmoXCardTests.PinObject>? Pins { get; init; }
@@ -514,7 +550,7 @@ public class CliCardCommandTests
             Last = IdentityGuardTests.Simulator(s_certificate, CosmoXCardTests.SessionAfterAuthentication(), Pins);
             Last.VerifyStatus = VerifyStatus;
             Last.FaultFor = FaultFor;
-            return new IdentityGuardTests.AuthenticatingTransport(Last, readerName ?? "Simulated");
+            return new IdentityGuardTests.AuthenticatingTransport(Last, ConnectedReader ?? readerName ?? "Simulated");
         }
     }
 }

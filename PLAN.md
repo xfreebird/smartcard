@@ -858,7 +858,7 @@ Exit criteria: the owner changes the PIN of their own card in a reader from one 
 line and the vendor suite all sign with the new PIN afterwards; a change stopped on purpose is finished by a second
 run. **Release gate: nothing of this phase ships before PIN-09 and PIN-10.**
 
-`[~]` below means built and tested against the simulated cards only. No real card has run it.
+`[~]` marks work in progress. Only simulated cards have run eSemnBun's PIN change.
 
 - [~] PIN-01 Swift core (`Card/PINManagement.swift`): `readPINStatus` (counters by GET DATA, no try spent), `changePIN` (certificate compared, current PIN verified once, the three PIN objects in the vendor driver's order, each change confirmed with a VERIFY of the new PIN, nothing repeated), failures that say how far the change got, resuming a change that stopped half-way. Simulated card with the three PIN objects, counters, faults before and after a command. Vectors in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, `sm.wrap` for INS 24 and CB). CLI `pin status` and `pin change` (spec/cli.md, exit code 7)
 - [~] PIN-02 Kotlin core port (`md.moldsign.core.card.PinManagement`) with its simulated card and the same vectors
@@ -868,7 +868,7 @@ run. **Release gate: nothing of this phase ships before PIN-09 and PIN-10.**
 - [~] PIN-06 Android: "Change PIN" beside Card details in reader help and the same sheet (`ChangePinSheet`), view-model tests
 - [~] PIN-07 GNOME: row on the Card page and `ChangePINDialog`; controller and dialog tests run under Xvfb
 - [~] PIN-08 Windows: button on the Card page and `ChangePinDialog`; the run, the field rules, the words and the saved PIN are in `MoldSign.Desktop.CardPinChange`, tested without WinUI
-- [ ] PIN-09 Capture one PIN change made by the vendor suite on the owner's card (`re/run_capture.sh`: needs `re/jre_trace` and a rebuilt interposer; the driver's clear-text PIN log stays off; traces go to `.local/captures/`) and compare command for command with `pin_change.sequence`. Open questions the capture answers: whether the driver's order and its GET DATA calls are exactly ours, whether a PIN shorter than eight characters is padded in a change, and what the card answers after the last change
+- [~] PIN-09 The owner confirmed a successful MoldSign 2.4.12 change and subsequent use of the new PIN in eSemnBun. A private metadata capture confirms the seven VERIFY and CHANGE operations and their references. Additional SELECT and GET DATA calls differ from the shared vector (docs/09 §3.2b). Their targets, protected replies and short-PIN padding remain unverified. Keep the eight-character restriction.
 - [ ] PIN-10 Real-card acceptance, run by the owner only: `pin status` first, one change, signing with the new PIN in our apps and in the vendor suite, then back to the old PIN
 - [ ] PIN-11 Unblocking a blocked PIN with the PUK (the vendor suite offers it; needs its own capture). Not started
 - [ ] PIN-12 After PIN-10: user guides and website in three languages (they still say three incorrect attempts block the card, in the iPhone and iPad signing pages), screenshots, release notes
@@ -2795,3 +2795,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Preserve the opt-in desktop certificate chooser. Require separate approval for every native input and output, including phone signing. Read approved regular files once and create only a new sibling output.
 - Restore v0.2.21 browser CLI behavior. Use a portal PIN, then `MSIGN_PIN`, then the macOS prompt unless silent. The browser CLI can sign without a separate approval. The optional Linux service requires systemd credentials, a pinned card and a separate token per client. Suspend service signing after failed preparation or PIN verification until a manual restart.
 - Send the issuing intermediate in the Apple TLS handshake. Checked the live MSign bridge configuration, MSign and MPass preflights, a single real-card test PDF through the HTTPS CLI bridge and the live timestamp service. OpenSSL verified the document signature and timestamp imprint and rejected changed bytes. Card retry counters stayed unchanged. No portal login, submission or PIN change was attempted. The unmodified MoldSign 2.4.12 Java client listed and refreshed certificates, requested a signature and collected verified XAdES through the simulated card.
+
+### 2026-12-25 — Reader-only PIN change (PR #27)
+
+- The Swift, Kotlin and C# services reject non-reader transports before authentication. The card APIs repeat the reader check. A local reader can change the PIN through the apps and CLI. NFC, paired phones, the browser bridge, MCP and the unattended service have no PIN-change path.
+- Bind each form to the selected reader, insertion and certificate. A different card or a removed and reinserted card invalidates the form. Android drops the matching cached PIN for browser and computer batches if the main PIN changed or its state is uncertain. Windows PIN commands require the exact reader name when supplied.
+- The owner confirmed that a PIN set with MoldSign 2.4.12 worked in eSemnBun. The private capture confirmed the seven PIN operations. It did not identify the extra data reads, so the shared command sequence is unchanged. The owner still needs to validate a change initiated in eSemnBun before release.

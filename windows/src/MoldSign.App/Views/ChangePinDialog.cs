@@ -26,8 +26,11 @@ internal sealed partial class ChangePinDialog : ContentDialog
     private bool _running;
     private bool _finished;
 
-    private ChangePinDialog()
+    private readonly CardPinChangeTarget _target;
+
+    private ChangePinDialog(CardPinChangeTarget target)
     {
+        _target = target;
         Title = Loc.Get("PinChange_Title");
         PrimaryButtonText = Loc.Get("PinChange_Title");
         CloseButtonText = Loc.Get("Action_Cancel");
@@ -64,15 +67,35 @@ internal sealed partial class ChangePinDialog : ContentDialog
             if (!_running && !_finished) await StartAsync();
         };
         Closing += (_, args) => { if (_running) args.Cancel = true; };
-        Closed += (_, _) => Clear();
-        Opened += (_, _) => _current.Focus(FocusState.Programmatic);
+        Closed += (_, _) =>
+        {
+            AppState.Current.WalletChanged -= OnWalletChanged;
+            Clear();
+        };
+        Opened += (_, _) =>
+        {
+            AppState.Current.WalletChanged += OnWalletChanged;
+            CheckTarget();
+            if (!_finished) _current.Focus(FocusState.Programmatic);
+        };
         Refresh();
     }
 
-    public static async Task ShowAsync(FrameworkElement owner)
+    private void OnWalletChanged(object? sender, EventArgs args) => CheckTarget();
+
+    private void CheckTarget()
+    {
+        // A running operation may temporarily hide its own reader. Preserve its result.
+        if (_running || _finished) return;
+        var services = App.Current.Services;
+        if (!_target.Matches(AppState.Current.SelectedCard, services.UsePhone, services.IsDemo))
+            Show(new PinChangeOutcome(PinChangeEnd.Failed, Failure: CardErrorKind.CardChanged));
+    }
+
+    public static async Task ShowAsync(FrameworkElement owner, CardPinChangeTarget target)
     {
         // ContentDialog is hosted in a popup, so explicitly follow the window's selected theme.
-        var dialog = new ChangePinDialog { XamlRoot = owner.XamlRoot, RequestedTheme = owner.ActualTheme };
+        var dialog = new ChangePinDialog(target) { XamlRoot = owner.XamlRoot, RequestedTheme = owner.ActualTheme };
         await dialog.ShowAsync();
     }
 
@@ -120,7 +143,7 @@ internal sealed partial class ChangePinDialog : ContentDialog
         PinChangeOutcome outcome;
         try
         {
-            outcome = await App.Current.Services.ChangeCardPinAsync(_current.Password, _new.Password,
+            outcome = await App.Current.Services.ChangeCardPinAsync(_target, _current.Password, _new.Password,
                 step => _progressText.Text = CardPinChange.Step(step, Text));
         }
         finally
@@ -128,6 +151,7 @@ internal sealed partial class ChangePinDialog : ContentDialog
             _running = false;
         }
         Show(outcome);
+        CheckTarget();
     }
 
     private void Show(PinChangeOutcome outcome)

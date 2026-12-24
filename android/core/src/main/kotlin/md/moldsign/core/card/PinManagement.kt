@@ -229,6 +229,7 @@ fun CosmoXCard.selectSignatureADF() {
  * driver's GET DATA for the objects' control parameters (`get_DOCP`).
  */
 fun CosmoXCard.readPinStatus(): CardPinStatus {
+    if (!isLocalReader) throw CardError.NoReader()
     selectMF()
     val pin = pinCounters(CardPinReference.MAIN.id) ?: throw CardError.Protocol("The card did not describe its PIN")
     val puk = pinCounters(0x04)
@@ -256,8 +257,10 @@ fun CosmoXCard.changePin(
     current: CharArray,
     new: CharArray,
     expectedCertificateSha1: String?,
+    expectedCertificateDer: ByteArray? = null,
     progress: (PinChangeStep) -> Unit = {},
 ): CardPinStatus? {
+    if (!isLocalReader) throw CardError.NoReader()
     CardPinRules.validateChange(current, new)
     val currentBytes = ByteArray(current.size) { current[it].code.toByte() }
     val newBytes = ByteArray(new.size) { new[it].code.toByte() }
@@ -265,7 +268,11 @@ fun CosmoXCard.changePin(
         progress(PinChangeStep.CheckingCard)
         selectMF()
         selectGenericADF()
-        CosmoXCard.checkIdentity(readCertificate(), expectedCertificateSha1)
+        val actual = readCertificate()
+        CosmoXCard.checkIdentity(actual, expectedCertificateSha1)
+        if (expectedCertificateDer != null && !actual.contentEquals(expectedCertificateDer)) {
+            throw CardError.CardChanged(Sha.sha1(expectedCertificateDer).toHex(), Sha.sha1(actual).toHex())
+        }
         if (readPinStatus().isBlocked) throw PinChangeError.Blocked(CardPinReference.MAIN, emptyList())
 
         progress(PinChangeStep.CheckingCurrentPin)

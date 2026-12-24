@@ -33,6 +33,7 @@ class CosmoXCard(
         private set
 
     val isAuthenticated: Boolean get() = channel != null
+    internal val isLocalReader: Boolean get() = transport is LocalReaderTransport
 
     // ---------------------------------------------------------------- raw APDUs
 

@@ -80,6 +80,6 @@ class T1EdgeCasesTest {
             override fun receive(buffer: ByteArray, timeoutMs: Int): Int { reply.copyInto(buffer); return reply.size }
             override fun release() = Unit
         }
-        assertEquals(CcidTransport.SlotState.Inactive, CcidTransport(reader, null, "r", null, 100).slotStatus())
+        assertEquals(CcidTransport.SlotState.Inactive, CcidTransport(reader, null, "r", null, 100, "usb-1").slotStatus())
     }
 }

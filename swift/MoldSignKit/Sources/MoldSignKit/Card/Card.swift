@@ -86,6 +86,11 @@ public final class CosmoXCard {
 
     public var readerName: String? { transport?.readerName }
 
+    func requireLocalReader(named reader: String? = nil) throws {
+        guard let transport, transport.isLocalReader else { throw CardError.noReader }
+        if let reader, reader != transport.readerName { throw CardError.cardChanged }
+    }
+
     public init() {}
 
     public init(transport: CardTransport) {

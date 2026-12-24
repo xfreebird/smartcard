@@ -156,9 +156,11 @@ changePIN(current, new, expectedCertificate?)
                   5. readPINStatus again → the counters shown after the change
 ```
 
-The Swift PIN status and change APIs compare the selected certificate's complete DER before reading
-the counters or verifying the PIN. They still use the existing account ID for saved PINs. The Windows
-and Android APIs take the selected certificate fingerprint.
+The apps bind the dialog to the selected reader, card insertion and certificate. A changed selection,
+removal or reinsertion invalidates the form. The service checks the local reader before authentication,
+and the card driver checks the transport again before a change. The app verifies the complete certificate
+before sending a PIN. Production support covers PC/SC, CryptoTokenKit reader slots and Android USB CCID.
+Saved PINs keep their existing account IDs.
 
 Nothing is repeated. Each failure says how far the change got (`changed`), so the app can tell which PIN signs now:
 
@@ -179,11 +181,17 @@ the holder, and which PIN signs now) and `SavedPINAction` (`keep`, `replace` onc
 
 Apps offer the change only for a card in a reader of the device, in a sheet with the current PIN, the new one and
 its repetition. A saved PIN is replaced only when the card already had one. The change is not reachable through the
-bridge, the MCP server, the phone-signer link, Shortcuts, NFC or a paired phone's card. The golden bytes for the
+bridge, the MCP server, the unattended Linux service, the phone-signer link, Shortcuts, NFC or a paired phone's card. The golden bytes for the
 commands are in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, the `sm.wrap` cases with INS 24 and CB).
 
-**Unproven on a real card.** The sequence follows the vendor driver's Lua source and the card standard; no vendor PIN
-change was captured, and only the simulated cards have run it. Unblocking with the PUK is not implemented.
+**Real-card evidence.** The owner confirmed a successful change in MoldSign 2.4.12 and subsequent use of
+the new PIN in eSemnBun. The seven PIN operations and references matched the sequence above. MoldSign
+issued extra SELECT and GET DATA calls between the first verification and the first change, and read
+data before the final verification. eSemnBun reads the final counters afterwards. The metadata capture
+does not identify the selected files, data objects or protected response contents. The vector specifies
+eSemnBun's full sequence. Only the PIN operation order was confirmed against the vendor.
+
+Changing the PIN from eSemnBun itself still needs owner testing on a real card. PUK unblocking is out of scope.
 
 ### 3.3 Error taxonomy (UI copy keys in parentheses)
 

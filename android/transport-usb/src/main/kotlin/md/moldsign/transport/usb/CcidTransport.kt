@@ -28,6 +28,7 @@ class CcidTransport internal constructor(
     override val readerName: String,
     val descriptor: Ccid.Descriptor?,
     private val timeoutMs: Int,
+    internal val readerId: String,
 ) : ApduTransport {
     private val lock = Any()
     private var seq = 0
@@ -294,7 +295,8 @@ class CcidTransport internal constructor(
                 connection.close()
                 throw CardError.NoReader("${displayName(device)} needs ${descriptor.exchangeLevel} exchange, not supported")
             }
-            return CcidTransport(UsbCcidLink(connection, iface, bulkIn, bulkOut), intIn, displayName(device), descriptor, timeoutMs)
+            return CcidTransport(UsbCcidLink(connection, iface, bulkIn, bulkOut), intIn, displayName(device), descriptor, timeoutMs,
+                readerId = device.deviceName)
         }
     }
 }

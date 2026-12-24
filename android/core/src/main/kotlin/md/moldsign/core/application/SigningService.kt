@@ -42,7 +42,7 @@ interface SigningService {
      * Changes the holder's PIN on the card ([changePin]): all three PIN objects, vendor order, nothing retried.
      * Failures are [PinChangeError]s that say how far the change got. Both arrays are wiped before returning.
      */
-    fun changePin(current: CharArray, new: CharArray, reader: String? = null, expectedCertificateSha1: String? = null,
+    fun changePin(current: CharArray, new: CharArray, selected: WalletCard,
                   progress: (PinChangeStep) -> Unit = {}): CardPinStatus? =
         throw CardError.Format("PIN change is unavailable")
 
@@ -225,16 +225,21 @@ class CardSigningService(
         RawSignature(sig, certDer)
     }
 
-    override fun pinStatus(reader: String?, expectedCertificateSha1: String?): CardPinStatus = withCard(reader) { card ->
+    override fun pinStatus(reader: String?, expectedCertificateSha1: String?): CardPinStatus = withCard(reader, localReaderOnly = true) { card ->
         if (expectedCertificateSha1 != null) readCertificate(card, expectedCertificateSha1)
         card.readPinStatus()
     }
 
-    override fun changePin(current: CharArray, new: CharArray, reader: String?, expectedCertificateSha1: String?,
+    override fun changePin(current: CharArray, new: CharArray, selected: WalletCard,
                            progress: (PinChangeStep) -> Unit): CardPinStatus? = try {
         // Checked before a reader is opened: a PIN the card cannot take is never sent.
         CardPinRules.validateChange(current, new)
-        withCard(reader) { card -> card.changePin(current, new, expectedCertificateSha1, progress) }
+        val certificate = selected.certificate ?: throw CardError.NoCard()
+        val expected = certificate.der?.copyOf() ?: throw CardError.NoCard()
+        if (!selected.isReady || selected.readerId.isBlank() || selected.generation <= 0 || expected.isEmpty()) throw CardError.NoCard()
+        withCard(selected.readerId, localReaderOnly = true, generation = selected.generation) { card ->
+            card.changePin(current, new, certificate.sha1Hex, expected, progress)
+        }
     } finally {
         current.fill('\u0000')
         new.fill('\u0000')
@@ -245,13 +250,18 @@ class CardSigningService(
 
     // ------------------------------------------------------------------ card session
 
-    private fun <T> withCard(reader: String?, block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
+    private fun <T> withCard(reader: String?, localReaderOnly: Boolean = false, generation: Long? = null,
+                             block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
         step(SigningStep.Connecting)
         val diagnostics = DiagnosticLog.shared
         val started = System.nanoTime()
         fun elapsed() = DiagnosticValue.int((System.nanoTime() - started) / 1_000_000)
         try {
             transports.open(reader).use { transport ->
+                if (localReaderOnly) {
+                    if (transport !is LocalReaderTransport || (reader != null && transport.readerId != reader)) throw CardError.NoReader()
+                    if (generation != null && transport.generation != generation) throw CardError.NoCard()
+                }
                 if (diagnostics.isEnabled) {
                     diagnostics.record("card.session", "reader" to DiagnosticValue.code(DiagnosticLog.readerCode(transport.readerName)),
                         "atr" to DiagnosticValue.hex(transport.answerToReset() ?: ByteArray(0)))

@@ -8,9 +8,10 @@ import MoldSignKit
 final class ChangePINDialog {
     private let dialog: UnsafeMutablePointer<AdwDialog>
     private let controller: AppController
-    private let current = adw_password_entry_row_new()!
-    private let new = adw_password_entry_row_new()!
-    private let repeated = adw_password_entry_row_new()!
+    private let target: AppController.PINChangeTarget
+    private let current: Widget
+    private let new: Widget
+    private let repeated: Widget
     private let form: Widget
     private let hint: Widget
     private let progress: Widget
@@ -25,8 +26,13 @@ final class ChangePINDialog {
     private var filtering = false
     private var observer: Int?
 
-    init(controller: AppController, parent: Widget, closed: @escaping () -> Void) {
+    init?(controller: AppController, target: AppController.PINChangeTarget, parent: Widget, closed: @escaping () -> Void) {
+        guard controller.canChangeCardPIN, controller.pinChangeTarget == target else { return nil }
         self.controller = controller
+        self.target = target
+        current = adw_password_entry_row_new()!
+        new = adw_password_entry_row_new()!
+        repeated = adw_password_entry_row_new()!
         dialog = adw_dialog_new()!
         adw_dialog_set_title(dialog, L10n.text(.pin_change_title))
         adw_dialog_set_content_width(dialog, 440)
@@ -78,7 +84,7 @@ final class ChangePINDialog {
             if let observer = self?.observer { controller.unobserve(observer) }
             closed()
         }
-        observer = controller.observe { [weak self] in self?.showStep() }
+        observer = controller.observe { [weak self] in self?.controllerChanged() }
         refresh()
         adw_dialog_set_focus(dialog, current)
         adw_dialog_present(dialog, parent)
@@ -106,8 +112,9 @@ final class ChangePINDialog {
     }
 
     private var canSubmit: Bool {
+        guard open, !finished, !running, controller.canChangeCardPIN, controller.pinChangeTarget == target else { return false }
         let (old, fresh) = (text(current), text(new))
-        return !running && CardPINRules.isChangeableCurrent(old) && CardPINRules.isValidNew(fresh)
+        return CardPINRules.isChangeableCurrent(old) && CardPINRules.isValidNew(fresh)
             && fresh == text(repeated) && fresh != old
     }
 
@@ -133,9 +140,15 @@ final class ChangePINDialog {
         adw_dialog_set_can_close(dialog, running ? 0 : 1)
     }
 
-    private func showStep() {
-        guard open, running, let step = controller.pinChangeStep else { return }
-        setLabel(progressLabel, ChangePINText.step(step))
+    private func controllerChanged() {
+        guard open, !finished else { return }
+        if running {
+            if let step = controller.pinChangeStep { setLabel(progressLabel, ChangePINText.step(step)) }
+        } else if controller.pinChangeTarget != target {
+            show(.unavailable)
+        } else {
+            setSensitive(submit, canSubmit)
+        }
     }
 
     private func start() {
@@ -145,7 +158,7 @@ final class ChangePINDialog {
         setLabel(progressLabel, ChangePINText.step(.checkingCard))
         gtk_spinner_start(spinner.opaque)
         refresh()
-        controller.changeCardPIN(current: text(current), new: text(new)) { [weak self] outcome in
+        controller.changeCardPIN(for: target, current: text(current), new: text(new)) { [weak self] outcome in
             guard let self else { return }
             self.running = false
             gtk_spinner_stop(self.spinner.opaque)
@@ -155,7 +168,7 @@ final class ChangePINDialog {
     }
 
     private func show(_ outcome: AppController.PINChangeOutcome) {
-        finished = ChangePINText.isFinal(outcome)
+        finished = ChangePINText.isFinal(outcome) || controller.pinChangeTarget != target
         if finished {
             clear()
         } else if case .stopped(.wrongPIN, _) = outcome {

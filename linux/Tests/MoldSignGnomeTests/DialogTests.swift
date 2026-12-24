@@ -91,7 +91,8 @@ final class DialogTests: GnomeTestCase {
             return CardPINStatus(triesLeft: 10, maxTries: 10)
         }
         var closed = 0
-        let change = ChangePINDialog(controller: h.controller, parent: window.widget) { closed += 1 }
+        let target = try XCTUnwrap(h.controller.pinChangeTarget)
+        let change = try XCTUnwrap(ChangePINDialog(controller: h.controller, target: target, parent: window.widget) { closed += 1 })
         let shown = try XCTUnwrap(dialog)
         func text(_ entry: Widget) -> String { String(cString: gtk_editable_get_text(entry.opaque)) }
         let entries = GTKTest.widgets(shown.cast(), ofType: adw_password_entry_row_get_type())
@@ -126,6 +127,35 @@ final class DialogTests: GnomeTestCase {
         GTKTest.click(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ui_close)).last)
         XCTAssertTrue(GTKTest.pump(until: { closed == 1 }, timeout: 3))
         _ = change
+    }
+
+    func testChangePINRejectsAStalePageAndClearsTheOpenFormOnCardReplacement() throws {
+        let h = ControllerHarness(cards: 2)
+        harness = h
+        h.controller.pinChanger = { _, _, _, _, _ in XCTFail("No card command expected"); return nil }
+        let page = CardPage(controller: h.controller)
+        adw_application_window_set_content(window.cast(), page.root)
+        GTKTest.pump()
+        // Activation from the old row can arrive before GTK renders the newly selected card.
+        h.controller.selectCard(Fixtures.readers[1])
+        page.showChangePIN()
+        XCTAssertNil(GTKTest.visibleDialog(window))
+        GTKTest.pump()
+        page.showChangePIN()
+        let shown = try XCTUnwrap(dialog)
+        let entries = GTKTest.widgets(shown.cast(), ofType: adw_password_entry_row_get_type())
+        XCTAssertEqual(entries.count, 3)
+        for (entry, value) in zip(entries, ["11112222", "87651234", "87651234"]) { GTKTest.setText(entry, value) }
+        let submit = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.pin_change_title)).last)
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 1)
+        h.insert(2, generation: 2)
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_reader_only)))
+        XCTAssertTrue(entries.allSatisfy { String(cString: gtk_editable_get_text($0.opaque)).isEmpty })
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.bridge.forgotten.isEmpty)
+        GTKTest.pump(0.5)
+        GTKTest.click(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ui_close)).last)
+        withExtendedLifetime(page) { GTKTest.pump() }
     }
 
     // MARK: - Consent

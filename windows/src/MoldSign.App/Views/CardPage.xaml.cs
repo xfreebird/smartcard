@@ -28,7 +28,8 @@ public sealed partial class CardPage : Page
     public event EventHandler? ConnectPhoneRequested;
 
     /// <summary>"Change PIN" was pressed: a dialog too, so the host closes first and opens it.</summary>
-    public event EventHandler? ChangePinRequested;
+    internal event EventHandler<CardPinChangeTarget>? ChangePinRequested;
+    private CardPinChangeTarget? _pinChangeTarget;
 
     /// <summary>The photo and details of the card shown were asked for; the host closes this dialog and opens that window.</summary>
     internal event EventHandler<CardDetailsTarget>? DetailsRequested;
@@ -114,7 +115,9 @@ public sealed partial class CardPage : Page
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";
         ForgetPinButton.IsEnabled = !onPhone && !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
-        ChangePinButton.IsEnabled = !onPhone && services.CanChangeCardPin;
+        _pinChangeTarget = CardPinChangeTarget.Capture(State.SelectedCard, UsePhone, services.IsDemo);
+        ChangePinButton.Visibility = _pinChangeTarget is null ? Visibility.Collapsed : Visibility.Visible;
+        ChangePinButton.IsEnabled = !State.IsBusy && _pinChangeTarget is not null;
     }
 
     private void OnScrollKeyDown(object sender, KeyRoutedEventArgs e)
@@ -136,7 +139,9 @@ public sealed partial class CardPage : Page
 
     private void OnChangePinClick(object sender, RoutedEventArgs e)
     {
-        if (!UsePhone && App.Current.Services.CanChangeCardPin) ChangePinRequested?.Invoke(this, EventArgs.Empty);
+        var services = App.Current.Services;
+        if (!services.IsOperationActive && _pinChangeTarget is { } target && target.Matches(State.SelectedCard, UsePhone, services.IsDemo))
+            ChangePinRequested?.Invoke(this, target);
     }
 
     private void OnForgetClick(object sender, RoutedEventArgs e)

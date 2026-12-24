@@ -157,6 +157,7 @@ final class SimulatedCardState: @unchecked Sendable {
 /// READ BINARY (EF 0001 = certificate), MSE SET and INTERNAL AUTHENTICATE. Mirrors docs/01; every
 /// byte the host sends is checked (MACs, challenge), so protocol regressions fail here, not on a real card.
 final class SimulatedCosmoXCard: CardTransport {
+    var isLocalReader: Bool { true }
     let readerName = "Simulated miniLector"
     private let state: SimulatedCardState
     private let identity: TestIdentity

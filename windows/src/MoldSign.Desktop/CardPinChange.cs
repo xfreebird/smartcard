@@ -2,6 +2,33 @@ using MoldSign.Core;
 
 namespace MoldSign.Desktop;
 
+/// <summary>One card insertion, captured when the holder opens the dialog.</summary>
+public sealed class CardPinChangeTarget
+{
+    private readonly WalletCard _card;
+    public string Reader => _card.Reader;
+    public CertificateSummary Certificate { get; }
+
+    private CardPinChangeTarget(WalletCard card, CertificateSummary certificate)
+    {
+        _card = card;
+        Certificate = certificate with { Der = [.. certificate.Der] };
+    }
+
+    public static CardPinChangeTarget? Capture(WalletCard? selected, bool usePhone, bool isDemo)
+    {
+        if (usePhone || selected is not { Problem: null, Certificate: { } certificate } ||
+            string.IsNullOrWhiteSpace(selected.Reader) || string.IsNullOrWhiteSpace(certificate.Sha1)) return null;
+        if (isDemo ? Identity.DemoIdentity.Person(certificate) is null : certificate.Der.Length == 0) return null;
+        return new CardPinChangeTarget(selected, certificate);
+    }
+
+    // CardWallet keeps the same object across reader snapshots, replacing it on a re-read or re-insertion.
+    public bool Matches(WalletCard? selected, bool usePhone, bool isDemo) =>
+        !usePhone && ReferenceEquals(_card, selected) && isDemo == (Certificate.Der.Length == 0) &&
+        Certificate.Der.AsSpan().SequenceEqual(_card.Certificate!.Der);
+}
+
 /// <summary>How a PIN change ended.</summary>
 public enum PinChangeEnd
 {
@@ -32,7 +59,7 @@ public sealed record PinChangeOutcome(PinChangeEnd End, SavedPinAction Saved = S
     public bool IsFinal => End switch
     {
         PinChangeEnd.Changed or PinChangeEnd.Unavailable => true,
-        PinChangeEnd.Failed => false,
+        PinChangeEnd.Failed => Failure == CardErrorKind.CardChanged,
         _ => Stop is null || !Stop.Messages.Any(message => message is PinChangeMessage.RunAgain or PinChangeMessage.WrongPin
             or PinChangeMessage.NewPinFormat or PinChangeMessage.CurrentPinLength or PinChangeMessage.NewPinSameAsCurrent),
     };
@@ -54,6 +81,9 @@ public sealed record PinChangeOutcome(PinChangeEnd End, SavedPinAction Saved = S
                 break;
             case PinChangeEnd.Stopped when Stop is { } stop:
                 lines.AddRange(stop.Messages.Select(message => CardPinChange.Message(message, stop, text)));
+                break;
+            case PinChangeEnd.Failed when Failure == CardErrorKind.CardChanged:
+                lines.Add(text("PinChange_CardChanged", []));
                 break;
             case PinChangeEnd.Unavailable:
                 lines.Add(text("PinChange_ReaderOnly", []));

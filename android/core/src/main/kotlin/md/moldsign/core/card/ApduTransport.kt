@@ -24,6 +24,13 @@ interface ApduTransport : java.io.Closeable {
     fun powerCycle(): Boolean = false
 }
 
+/** A card held in a local contact reader for the whole operation. NFC and remote links cannot change PINs. */
+interface LocalReaderTransport : ApduTransport {
+    /** Device ID and card insertion from the live reader, independent of the requested selection. */
+    val readerId: String
+    val generation: Long
+}
+
 /** Response APDU split into data and status word. */
 class ApduResponse(val data: ByteArray, val sw: Int) {
     val sw1: Int get() = sw ushr 8

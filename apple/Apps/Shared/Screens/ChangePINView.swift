@@ -95,6 +95,13 @@ struct ChangePINView: View {
         }
         .formStyle(.grouped)
         .onAppear { focus = .current }
+        .onChange(of: !running && model.pinChangeCard != card, initial: true) { _, stale in
+            // The operation itself makes the reader busy. Keep its result visible.
+            guard stale else { return }
+            focus = nil
+            current = ""; new = ""; repeated = ""
+            if outcome == nil { outcome = .unavailable }
+        }
     }
 
     private func field(_ title: L10n.Key, text: Binding<String>, field: Field, digitsOnly: Bool, id: String) -> some View {

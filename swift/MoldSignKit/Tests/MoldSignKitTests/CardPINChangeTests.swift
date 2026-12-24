@@ -244,6 +244,75 @@ final class CardPINChangeTests: XCTestCase {
 
     // MARK: Service
 
+    /// A transport can present the same reader name and certificate without being a local reader.
+    private final class NonReader: CardTransport {
+        let base: SimulatedCosmoXCard
+        var readerName: String { base.readerName }
+        private(set) var transmissions = 0
+        private(set) var closed = false
+
+        init(_ state: SimulatedCardState) { base = SimulatedCosmoXCard(state: state) }
+        func transmit(_ apdu: Data) throws -> Data {
+            transmissions += 1
+            return try base.transmit(apdu)
+        }
+        func disconnect() { closed = true; base.disconnect() }
+    }
+
+    func testPINManagementRequiresLocalReaderBeforeAuthentication() {
+        let state = SimulatedCardState(pin: current, tries: 10)
+        let service = SigningService()
+        var sessions: [NonReader] = []
+        service.transportFactory = { _ in
+            let session = NonReader(state)
+            sessions.append(session)
+            return session
+        }
+        let reader = SimulatedCosmoXCard(state: state).readerName
+        XCTAssertThrowsError(try service.pinStatus(reader: reader)) {
+            guard case CardError.noReader = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertThrowsError(try service.changePIN(current: current, new: new, reader: reader,
+                                                   expectedCertificateDER: TestIdentity.shared.certDER)) {
+            guard case CardError.noReader = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertTrue(sessions.allSatisfy { $0.closed && $0.transmissions == 0 })
+    }
+
+    func testAuthenticatedNonReaderCanStillSignButCannotChangePIN() throws {
+        let state = SimulatedCardState(pin: current, tries: 10)
+        let transport = NonReader(state)
+        let card = CosmoXCard(transport: transport)
+        defer { card.disconnect() }
+        try card.authenticate()
+        let count = transport.transmissions
+        XCTAssertThrowsError(try card.readPINStatus()) {
+            guard case CardError.noReader = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertThrowsError(try card.changePIN(current: current, new: new, expectedCertificateDER: nil)) {
+            guard case CardError.noReader = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(transport.transmissions, count)
+        XCTAssertEqual(state.verifyAttempts + state.changeAttempts, 0)
+        XCTAssertNoThrow(try card.prepareForSigning(pin: current, expectedCertificateSHA1: nil))
+    }
+
+    func testPINChangeRequiresTheRequestedReaderEvenWithTheSameCertificate() throws {
+        let state = SimulatedCardState(pin: current, tries: 10)
+        let service = SigningService()
+        service.transportFactory = { _ in SimulatedCosmoXCard(state: state) }
+        let certificate = TestIdentity.shared.certDER
+        XCTAssertThrowsError(try service.changePIN(current: current, new: new, reader: "Other reader",
+                                                   expectedCertificateDER: certificate)) {
+            guard case CardError.cardChanged = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(state.verifyAttempts + state.changeAttempts, 0)
+        let reader = SimulatedCosmoXCard(state: state).readerName
+        _ = try service.changePIN(current: current, new: new, reader: reader, expectedCertificateDER: certificate)
+        XCTAssertEqual(state.changeAttempts, 3)
+    }
+
     func testTheServiceReadsStatusAndRefusesAnotherCard() throws {
         let state = SimulatedCardState(pin: current, tries: 10)
         let service = SigningService()

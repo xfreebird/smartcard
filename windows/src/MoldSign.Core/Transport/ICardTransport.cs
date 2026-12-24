@@ -8,6 +8,9 @@ public interface ICardTransport : IDisposable
 {
     string ReaderName { get; }
 
+    /// <summary>Only an attached reader may manage the PIN. Unknown, remote and NFC transports default to false.</summary>
+    bool IsLocalReader => false;
+
     /// <summary>Answer-to-reset of the connected card, when the transport knows it (token recognition, Phase TOK).</summary>
     byte[]? Atr => null;
 
