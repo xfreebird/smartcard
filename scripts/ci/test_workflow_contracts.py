@@ -102,10 +102,45 @@ class WorkflowContracts(unittest.TestCase):
                 self.assertNotIn('branches:', push)
             if '  workflow_run:' in triggers:
                 self.assertIn('workflows: [', triggers)
-                # Only explicit Release/feed completion can chain delivery workflows.
+                # Only explicit Release/feed completion can chain delivery workflows; new download counts rebuild the website.
                 sources = re.search(r'workflows: \[([^\]]+)\]', triggers).group(1)
-                self.assertTrue(set(s.strip() for s in sources.split(',')) <=
-                                {'Release', 'CLI package repositories'}, path.name)
+                allowed = {'Release', 'CLI package repositories'} | ({'Download statistics'} if path.name == 'website.yml' else set())
+                self.assertTrue(set(s.strip() for s in sources.split(',')) <= allowed, path.name)
+
+    def test_download_counts_are_read_only_questions_published_on_their_own_branch(self):
+        flows = ROOT/'.github/workflows'
+        counts = (flows/'download-stats.yml').read_text()
+        triggers = counts.split('\non:\n', 1)[1].split('\npermissions:', 1)[0]
+        self.assertEqual(re.findall(r'(?m)^  (\w+):', triggers), ['workflow_dispatch', 'schedule'])
+        self.assertIn("    - cron: '41 3 */3 * *'", triggers)
+        self.assertIn('\npermissions:\n  contents: read\nconcurrency:\n  group: download-statistics\n  cancel-in-progress: false\n', counts)
+        # One job-scoped write permission, for the stats branch, and only on main.
+        self.assertEqual(re.findall(r'(?m)^\s+(\w+): write$', counts), ['contents'])
+        self.assertIn("    if: github.ref == 'refs/heads/main'\n", counts)
+        self.assertIn('persist-credentials: false', counts)
+        self.assertIn('--only-binary=:all: --require-hashes -r scripts/requirements/store-publish.txt', counts)
+        self.assertLess(counts.index('-p test_download_stats.py'), counts.index('download_stats.py collect --publish'))
+        self.assertEqual(set(re.findall(r'secrets\.([A-Z][A-Z0-9_]*)', counts)), {
+            'ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8', 'ASC_VENDOR_NUMBER', 'MSSTORE_TENANT_ID', 'MSSTORE_CLIENT_ID',
+            'MSSTORE_CLIENT_SECRET', 'HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON', 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'})
+        # The collector asks and never changes a store: no publisher, upload or submission is called.
+        source = (ROOT/'scripts/download_stats.py').read_text()
+        for forbidden in ('PlayAPI', 'Gallery(', 'api.call(', '.put(', '.delete(', "'DELETE'", "'PUT'"):
+            self.assertNotIn(forbidden, source, forbidden)
+        website = (flows/'website.yml').read_text()
+        self.assertIn('    workflows: [Release, CLI package repositories, Download statistics]\n', website)
+        step = website.split('      - name: Take the download counts\n', 1)[1].split('\n      - ', 1)[0]
+        self.assertIn("        if: github.event_name != 'pull_request'\n", step)
+        self.assertIn('contents/downloads.json?ref=stats', step)
+        self.assertIn('python3 scripts/download_stats.py site "$counts" website/src/data/download-stats.json', step)
+        self.assertLess(website.index('Take the download counts'), website.index('      - run: npm run build\n'))
+        # The repository's own data file holds the starting counts in the shape the collector checks.
+        import json
+        start = json.loads((ROOT/'website/src/data/download-stats.json').read_text())
+        self.assertEqual(set(start), {'asOf', 'platforms'})
+        self.assertRegex(start['asOf'], r'^\d{4}-\d{2}-\d{2}$')
+        self.assertEqual(set(start['platforms']), {'ios', 'android', 'macos', 'windows', 'linux'})
+        self.assertTrue(all(type(count) is int and count > 0 for count in start['platforms'].values()))
 
     def test_android_jobs_take_robolectric_from_the_cache_before_gradle(self):
         # Maven Central rate-limits the 151 MB framework jar from CI addresses; Gradle must find it cached.

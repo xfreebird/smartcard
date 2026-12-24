@@ -150,14 +150,14 @@ Configured values are managed under [repository Actions secrets](https://github.
 
 | Repository secret(s) | Consumer / purpose | Owner backup location relative to external folder |
 | --- | --- | --- |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | Apple TestFlight, Mac Store, Apple App Review, Release: App Store Connect auth, match, notarization, review submission | `secrets.env`; `apple/AuthKey_<KEY_ID>.p8` (`ASC_KEY_PATH` is the local file alternative) |
-| `ASC_VENDOR_NUMBER` | No workflow yet. The account number App Store Connect asks for with its sales reports, kept for the download counts on the website (PLAN.md X-22) | `secrets.env` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | Apple TestFlight, Mac Store, Apple App Review, Release: App Store Connect auth, match, notarization, review submission. Download statistics: sales reports (read-only) | `secrets.env`; `apple/AuthKey_<KEY_ID>.p8` (`ASC_KEY_PATH` is the local file alternative) |
+| `ASC_VENDOR_NUMBER` | Download statistics: the account number App Store Connect asks for with its sales reports (Payments and Financial Reports shows it) | `secrets.env` |
 | `APPLE_TEAM_ID` | Release macOS signing identity/team | `secrets.env`; public team identifier, stored as a secret for existing workflow compatibility |
 | `MATCH_PASSWORD` | Decrypt Apple signing storage | `secrets.env`; Apple certificates/profiles are encrypted in `github.com/xfreebird/fastlanecerts`, branch `master` |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Android build/Release: sign upload APK/AAB | `android/esemnbun-upload.jks` and `secrets.env` |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Play artifact, closed-track and production submission (production permission granted 27 November 2026); no use in normal CI | `google/GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.json` |
-| `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON` | Huawei draft API | `huawei/HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON.json` |
-| `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, `MSSTORE_SELLER_ID` | Windows credential check; explicitly opted-in Store submission. Client ID also supplies package identity integration. | `windows/MSSTORE_CREDENTIALS.json` (legacy notes in `windows/secrets.txt`) |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Play artifact, closed-track and production submission (production permission granted 27 November 2026); no use in normal CI. Download statistics: the install reports in Google's bucket (read-only; needs the account permission "View app information and download bulk reports") | `google/GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.json` |
+| `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON` | Huawei draft API. Download statistics: the download report (read-only) | `huawei/HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON.json` |
+| `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, `MSSTORE_SELLER_ID` | Windows credential check; explicitly opted-in Store submission. Client ID also supplies package identity integration. Download statistics: the acquisitions report (read-only, without the seller ID) | `windows/MSSTORE_CREDENTIALS.json` (legacy notes in `windows/secrets.txt`) |
 | `WINDOWS_MSI_CERTIFICATE_PFX_BASE64`, `WINDOWS_MSI_CERTIFICATE_PASSWORD` | Windows build/Release: current optional self-signed MSI signing | `windows/esemnbun-msi-self-signed.pfx`, `windows/esemnbun-msi-password.txt`; `.cer` is the public certificate |
 | `RELEASE_BRIDGE_P12_BASE64` | Release packaging restores the PKCS#12 approved for distribution with the browser bridge | Maintainer-provisioned runtime resource |
 | `PACKAGE_SIGNING_KEY` | CLI package repositories: sign APT metadata/RPM packages | `packages/signing-private.asc`; revocation certificate beside it |
@@ -205,6 +205,29 @@ The Chocolatey `.nupkg` is not among them: the page links to the release file, a
 Addresses that stop answering: `/release-downloads/<tag>/<file>` and `/packages/downloads/<tag>/esemnbun-cli.<version>.nupkg`. GitHub Pages serves files only and cannot redirect an address to another host; a page with a redirect in place of a binary would hand HTML to whatever asked for an installer, so none is published and these addresses answer 404. They were never stable: every deployment rebuilt `/release-downloads/` with only the files offered at that moment. The installed apps are not affected: `/updates/{macos,windows,linux}.json` still name the page `https://esemnbun.md/downloads/`, not a file.
 
 After the build, `npm run verify:downloads` (`website/scripts/verify-downloads.mjs`) reads the built pages in the three languages: every offered file must be a link to its release file on GitHub, no link may point at a copy on the site, and no installer may be in the output outside the table above.
+
+### Download counts on the website
+
+`download-stats.yml` counts downloads per platform about every third day (and on a manual run from `main`) and the Website workflow builds the site again when it completes. `scripts/download_stats.py` asks five sources, each for totals only, and changes nothing in any store:
+
+| Source | What is counted | Platforms |
+| --- | --- | --- |
+| GitHub releases | The download count of every installer and CLI archive (`.dmg`, `.msi`, `.msix`, `.apk`, `.deb`, `.rpm`, `.flatpak`, the CLI archives and the Chocolatey package). Checksums, the certificate and the package feeds are left out. | macOS, Windows, Linux, Android |
+| App Store Connect sales reports | First downloads (product types `1`, `1F`, `1T`, `F1`); updates and downloads again are not counted. One daily report per day, up to two days back. | iOS, macOS |
+| Microsoft Store analytics | Acquisitions | Windows |
+| AppGallery Connect | New downloads | Android |
+| Google Play install reports | `Daily User Installs` from the monthly overview files in Google's bucket | Android |
+
+APT, RPM, Homebrew, Scoop and Arch installs are not counted: those feeds report no numbers.
+
+The run keeps two files on the `stats` branch, one commit per run and nothing else on it: `state.json` (what was learned: the last count of every release file, the last day read from Apple, each source's last answer) and `downloads.json` (what the site shows). The rules:
+
+- **A platform is published only when every source of it has a count.** A count that leaves a store out would be read as the whole. A source that cannot be asked yet starts from `BASELINE` in the script: Google Play counts with the 217 installs its public store page reported on 24 December 2026, until Google lets the service account read the install reports. The first real answer replaces that value once it is higher.
+- **A source that fails keeps its last count, and no count goes down.** GitHub forgets a deleted release file's downloads, so a file's last known count stays in the state. Run the workflow by hand before deleting release files, so the last downloads are counted.
+- **The run fails when a source that answered before stops answering** (the counts stay published from its last answer). A source still on its starting value is a warning. The run's summary lists every source.
+- **Only checked numbers reach the site.** The website build takes `downloads.json` with `gh api` and passes it through `download_stats.py site`, which lets through a date and positive whole numbers for known platforms and nothing else. `website/src/data/download-stats.json` in the repository holds the starting counts of 24 December 2026 (a local run of the collector, with Google Play's public figure); a pull request build and a build before the first run show those.
+
+A look before publishing: `python3 scripts/download_stats.py collect --state <file> --output <file>` with the same variables as the workflow writes local files and touches nothing on GitHub (`ASC_KEY_PATH` works in place of `ASC_KEY_P8`). The failure texts are status codes and fixed words only: an answer's own text can carry account names.
 
 ### Temporary website runner recovery
 

@@ -26,6 +26,7 @@ EXACT_RULES = (
     # The automation job and the routing checks run these on every event.
     (('scripts/ci/test_', 'scripts/ci/select_jobs.py', 'scripts/tests/', 'scripts/agents/',
       'scripts/test_play_publish.py', 'scripts/test_appgallery.py', 'scripts/test_app_store_submit.py',
+      'scripts/test_download_stats.py', 'scripts/download_stats.py',
       'apple/Tests/Scripts/'), ()),
     # Used only by the Sonar or release workflows, which validate them.
     (('scripts/ci/sonar', 'scripts/ci/lock-publisher-wheels.py', 'scripts/ci/reserve-android-version.sh',

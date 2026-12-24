@@ -1,0 +1,46 @@
+name: Download statistics
+on:
+  workflow_dispatch:
+  schedule:
+    # About every third day. The Website workflow builds the site again when a run completes.
+    - cron: '41 3 */3 * *'
+permissions:
+  contents: read
+concurrency:
+  group: download-statistics
+  cancel-in-progress: false
+jobs:
+  collect:
+    name: Count downloads on GitHub and in the stores
+    # Only main publishes counts: a manual run from another branch would publish with that branch's rules.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      # The run adds one commit to the stats branch (state.json, downloads.json). It writes nowhere else.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install the store clients
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r scripts/requirements/store-publish.txt
+      - name: Check the counting rules
+        run: python -m unittest discover -s scripts -p test_download_stats.py
+      # Read-only questions to every source. A source that does not answer keeps its last count.
+      - name: Count and publish on the stats branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON: ${{ secrets.HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/download_stats.py collect --publish

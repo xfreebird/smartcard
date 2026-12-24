@@ -55,6 +55,7 @@ class SelectionTests(unittest.TestCase):
                      'scripts/agents/test_agents.py', 'apple/Tests/Scripts/test_apple_scripts.py',
                      'scripts/ci/sonar-lcov.py', 'scripts/ci/sonar_reports.py', 'scripts/test_play_publish.py', 'scripts/play_publish.py',
                      'scripts/app_store_submit.py', 'scripts/test_app_store_submit.py', '.sonarcloud.properties',
+                     'scripts/download_stats.py', 'scripts/test_download_stats.py', '.github/workflows/download-stats.yml',
                      '.github/dependabot.yml'):
             self.assertEqual(chosen(path), set(), path)
         self.assertEqual(chosen('scripts/ci/robolectric-cache.sh'), {'android'})
