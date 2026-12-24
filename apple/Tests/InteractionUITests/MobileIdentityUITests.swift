@@ -77,12 +77,13 @@ final class MobileIdentityUITests: XCTestCase {
         capture(app, "identity-intro")
 
         let read = app.buttons["identity.entry.read"]
+        let pickerTop = app.segmentedControls["identity.method"].frame.minY
         fillManualEntry(in: app)
         wait { read.exists && read.isEnabled }
         XCTAssertTrue(read.label.contains("Read via NFC"))
         XCTAssertFalse(result(in: app).exists)
         // Exercise the route change without initiating either transport.
-        switchMethod(to: reader, in: app)
+        switchMethod(to: reader, restingTop: pickerTop, in: app)
         let missing = app.descendants(matching: .any).matching(identifier: "identity.reader.missing").firstMatch
         wait { reader.isSelected && missing.exists && manual.exists && !read.exists }
         capture(app, "identity-reader-disconnected")
@@ -91,7 +92,7 @@ final class MobileIdentityUITests: XCTestCase {
         XCTAssertFalse(read.isEnabled)
         XCTAssertFalse(result(in: app).exists)
 
-        switchMethod(to: nfc, in: app)
+        switchMethod(to: nfc, restingTop: pickerTop, in: app)
         wait { nfc.isSelected && manual.exists && !missing.exists && !read.exists }
         closeAndReopen(app)
         XCTAssertTrue(manual.waitForPresence(timeout: 5))
@@ -469,16 +470,16 @@ final class MobileIdentityUITests: XCTestCase {
         wait { !app.filePicker.exists && !save.exists }
     }
 
-    private func switchMethod(to method: XCUIElement, in app: XCUIApplication) {
-        // Dismissing the keyboard on small phones can leave the picker behind
-        // the translucent navigation bar even when XCTest calls it hittable.
+    private func switchMethod(to method: XCUIElement, restingTop: CGFloat, in app: XCUIApplication) {
+        // On the Duo the keyboard can leave the picker behind the navigation bar
+        // while the toolbar buttons are absent from the accessibility snapshot.
+        // Restore the picker's own position measured before entering the fields.
         let picker = app.segmentedControls["identity.method"]
         let form = app.scrollViews.containing(.segmentedControl, identifier: "identity.method").firstMatch
-        let top = app.buttons["settings.sheet.done"].frame.maxY + 12
-        let delta = top - picker.frame.minY
-        if delta > 0 {
-            let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.36))
-            let end = start.withOffset(CGVector(dx: 0, dy: delta + 24))
+        let delta = restingTop - picker.frame.minY
+        if delta > 2 {
+            let start = form.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.36))
+            let end = start.withOffset(CGVector(dx: 0, dy: delta + 12))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
         }
         capture(app, method.label == "NFC" ? "identity-manual-reader" : "identity-manual-nfc")
@@ -500,8 +501,11 @@ final class MobileIdentityUITests: XCTestCase {
         // The keypad can cover any field. Tap the neutral sheet title first.
         let keypad = app.popovers.keys["1"].firstMatch
         if keypad.exists {
-            app.navigationBars.containing(.button, identifier: "settings.sheet.done").firstMatch
-                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // A keyboard transition can hide individual toolbar actions from XCTest.
+            guard let bar = app.navigationBars.allElementsBoundByIndex.last else {
+                return XCTFail("Expected the card sheet navigation bar above the keypad")
+            }
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             wait { !keypad.exists }
         }
         // Dismiss only the keyboard's Done, never the sheet's confirmation action.
