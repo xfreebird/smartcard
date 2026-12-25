@@ -1,8 +1,16 @@
 package md.moldsign.app.presentation
 
+import android.content.Intent
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import md.moldsign.app.AppShortcuts
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.R
@@ -13,6 +21,7 @@ import md.moldsign.app.testing.FakeReaderGateway
 import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
+import md.moldsign.app.testing.mainViewModel
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
@@ -37,6 +46,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** The screen state machine against fake card, reader and document adapters: no USB, NFC or PIN. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +55,7 @@ class MainViewModelTest {
     private val signing = FakeSigningService.withSigningCertificate()
     private val readers = FakeReaderGateway()
     private val documents = FakeDocumentAccess()
+    private val models = ViewModelStore()
     private lateinit var container: AppContainer
     private lateinit var vm: MainViewModel
 
@@ -56,11 +67,36 @@ class MainViewModelTest {
         container = AppContainer(app, signingFactory = { signing }, readerFactory = { _, _ -> readers })
         container.start()
         awaitReadyCard(container)
-        vm = MainViewModel(app, documents = documents, container = container)
+        vm = models.mainViewModel(app, documents, container)
         vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
     }
 
-    @After fun tearDown() = container.stop()
+    @After fun tearDown() {
+        models.clear()
+        container.stop()
+    }
+
+    @Test fun clearingViewModelReleasesScreenReceiverBeforeSlowChildrenFinish() {
+        fun receivers() = shadowOf(app).getReceiversForIntent(Intent(Intent.ACTION_SCREEN_OFF)).size
+        val registered = receivers()
+        val generation = vm.identityLockGeneration.value
+        // Keep cancellation pending until after the point where Robolectric could reset the app.
+        val finish = CompletableDeferred<Unit>()
+        val child = vm.viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { finish.await() }
+        }
+        try {
+            models.clear()
+            assertFalse(child.isCompleted)
+            assertEquals(registered - 1, receivers())
+            assertEquals(generation + 1, vm.identityLockGeneration.value)
+        } finally {
+            finish.complete(Unit)
+            awaitMain { child.isCompleted }
+        }
+        assertEquals(registered - 1, receivers())
+        assertEquals(generation + 1, vm.identityLockGeneration.value)
+    }
 
     /**
      * Nothing runs any more as far as sign() can tell: it checks the derived [AppContainer.status], which follows
