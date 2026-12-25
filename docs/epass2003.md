@@ -45,8 +45,12 @@ file decryption and PIN storage remain unavailable for this USB profile.
 | No eligible certificate | Signing is unavailable. Check the issuer, certificate dates and signing permissions. |
 | Missing or conflicting key metadata | Discovery stops before login. No other container is tried. |
 
-A short fingerprint helps tell similar certificates apart on screen. The app compares the full
-certificate again on the live reader. Removing the token clears the local choice. A browser request
+When several certificates qualify, the blue ePass2003 card shows their count. Open the selector
+below it to compare holders, expiry dates and fingerprints. Once you choose, the card shows
+the holder, issuer and expiry. The selector keeps the first 16 hexadecimal digits of the SHA-256
+fingerprint visible. The app compares the full certificate again on the live reader.
+
+Removing the token clears the local choice. A browser request
 for a stale certificate cannot switch to a renewed certificate on the same device. Choose the
 certificate on the phone before using the phone as a desktop signer.
 

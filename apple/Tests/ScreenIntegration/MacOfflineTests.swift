@@ -138,7 +138,7 @@ final class MacOfflineTests: XCTestCase {
                 // An offscreen NSScrollView doesn't expose its SwiftUI document's children.
                 // Host the face directly at the same width to check its VoiceOver element.
                 let width = size.faceWidth(available: size == .compact ? 300 : 520)
-                let face = USBTokenFace(slot: slot, width: width, busy: false).environment(\.accessibilityEnabled, true)
+                let face = USBTokenFace(token: .init(slot: slot), width: width).environment(\.accessibilityEnabled, true)
                 MacScreenFixture.render(face, model: model, width: width) { host in
                     let element = (host.accessibilityChildren() ?? []).first {
                         ($0 as AnyObject).accessibilityIdentifier?() == "signing.token.face"

@@ -38,6 +38,7 @@ install_stamp_resources() {
 install_gui() {
   need "$gui_bin" "build it: cd linux && swift build -c release --static-swift-stdlib"
   install_stamp_resources moldsign
+  install -Dm644 "$repo/design/usb-token/epass2003.png" "$root/share/moldsign/epass2003.png"
   install -Dm644 "$repo/spec/browser/services.json" "$root/share/moldsign/browser/services.json"
   for icon_file in "$repo/spec/browser/icons/"*.png; do
     install -Dm644 "$icon_file" "$root/share/moldsign/browser/icons/$(basename "$icon_file")"

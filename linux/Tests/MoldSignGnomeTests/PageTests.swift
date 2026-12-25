@@ -301,20 +301,27 @@ final class PageTests: GnomeTestCase {
         h.controller.setExperimentalTokensEnabled(true)
         GTKTest.pump()
         let wallet = main.signPage.wallet.root
-        let row = try XCTUnwrap(GTKTest.rows(wallet, titled: L10n.text(.ui_signing_certificate)).first)
+        let row = try XCTUnwrap(GTKTest.widgets(wallet, ofType: gtk_drop_down_get_type()).first)
         XCTAssertTrue(gtk_widget_is_visible(row) != 0)
-        XCTAssertEqual(adw_combo_row_get_selected(row.cast()), 0)
+        XCTAssertEqual(gtk_drop_down_get_selected(row.opaque), 0)
+        XCTAssertTrue(GTKTest.contains(row, text: L10n.text(.token_choose_certificate)))
         XCTAssertNil(h.controller.certificate)
         let card = try XCTUnwrap(h.controller.selectedCard)
         for cert in choices {
             let label = card.certificateLabel(cert)
-            XCTAssertTrue(label.contains(Format.cardDate(try XCTUnwrap(cert.notAfter))))
+            XCTAssertTrue(label.contains(Format.tokenDate(try XCTUnwrap(cert.notAfter))))
             XCTAssertTrue(label.contains(cert.der.sha256().hexString.prefix(16)))
             XCTAssertFalse(label.contains(cert.sha1Hex))
         }
-        adw_combo_row_set_selected(row.cast(), 2)
+        gtk_drop_down_set_selected(row.opaque, 2)
         GTKTest.pump()
         XCTAssertEqual(h.controller.certificate, choices[1])
+        let value = "SHA-256  " + card.fingerprint(choices[1])
+        let selected = try XCTUnwrap(GTKTest.widgets(row, ofType: gtk_label_get_type()).first {
+            gtk_widget_is_visible($0) != 0 && String(cString: gtk_label_get_text($0.opaque)) == value
+        })
+        XCTAssertTrue(gtk_label_get_single_line_mode(selected.opaque) != 0)
+        XCTAssertEqual(pango_layout_is_ellipsized(gtk_label_get_layout(selected.opaque)), 0)
         presentCardSettings(parent: main.window.widget, controller: h.controller)
         GTKTest.pump(0.5)
         let details = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
@@ -322,13 +329,13 @@ final class PageTests: GnomeTestCase {
         XCTAssertTrue(gtk_widget_get_visible(hash) != 0)
         XCTAssertEqual(String(cString: try XCTUnwrap(adw_action_row_get_subtitle(hash.cast()))), choices[1].der.sha256().hexString)
         GTKTest.dismissDialogs(main.window)
-        adw_combo_row_set_selected(row.cast(), 1)
+        gtk_drop_down_set_selected(row.opaque, 1)
         GTKTest.pump()
         XCTAssertEqual(h.controller.certificate, choices[0])
         h.controller.rereadCards()
         GTKTest.pump()
         XCTAssertNil(h.controller.certificate)
-        XCTAssertEqual(adw_combo_row_get_selected(row.cast()), 0)
+        XCTAssertEqual(gtk_drop_down_get_selected(row.opaque), 0)
     }
 
     func testCardDialogShowsTheCertificateAndSavedPIN() throws {

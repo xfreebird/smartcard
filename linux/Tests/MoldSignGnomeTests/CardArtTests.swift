@@ -70,14 +70,43 @@ final class CardArtTests: GnomeTestCase {
     }
 
     func testEPass2003UsesTokenArtworkAndAccessibleName() {
+        XCTAssertTrue(CardArt.hasUSBTokenIllustration)
         let certificate = Fixtures.certificate(sha1: "token", isEPass2003: true)
         let slot = CardSlot(reader: "Reader", generation: 1, certificate: certificate)
         for expanded in [true, false] {
             let content = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: expanded)
             XCTAssertTrue(content.label.contains(TokenFamily.ePass2003.displayName))
             XCTAssertEqual(content.face.tokenName, TokenFamily.ePass2003.displayName)
+            XCTAssertEqual(content.face.tokenHolder, certificate.holder)
+            XCTAssertTrue(content.label.contains(certificate.issuerName))
+            XCTAssertEqual(content.face.validUntil, certificate.notAfter.map(Format.tokenDate))
             let (opaque, _) = render { CardArt.drawIDCard($0, width: 340, height: 210, face: content.face, font: nil) }
             XCTAssertGreaterThan(opaque, 340 * 210 / 2)
+        }
+    }
+
+    func testEPass2003ChoiceAndBusyFacesFitBothWalletSizes() {
+        let original = L10n.language
+        defer { L10n.language = original }
+        for language in ["en", "ro", "ru"] {
+            L10n.language = language
+            var slot = CardSlot(reader: "Feitian ePass2003 USB", generation: 1, certificateChoices: Fixtures.tokenChoices)
+            let prompt = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: true)
+            XCTAssertTrue(prompt.label.contains(L10n.text(.token_signing_certificates)))
+            XCTAssertEqual(prompt.face.tokenCertificateCount, 2)
+            XCTAssertNil(prompt.face.tokenHolder)
+            slot.certificate = Fixtures.tokenChoices[1]
+            let busy = CardItemContent(card: slot, index: 0, count: 1, busy: true, selected: true, expanded: true)
+            XCTAssertTrue(busy.label.contains(L10n.text(.ui_signing)))
+            for size in [CardArt.large, CardArt.compact] {
+                for face in [prompt.face, busy.face] {
+                    let result = render(width: size.width, height: size.height) {
+                        CardArt.drawIDCard($0, width: Double(size.width), height: Double(size.height), face: face, font: nil)
+                    }
+                    XCTAssertGreaterThan(result.opaque, Int(size.width * size.height) * 9 / 10)
+                    XCTAssertGreaterThan(result.distinct, 100)
+                }
+            }
         }
     }
 

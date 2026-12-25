@@ -7,11 +7,14 @@ import md.moldsign.core.Sha
 import md.moldsign.core.toHex
 import java.text.DateFormat
 
+/** Human-readable prefix only. Selection and approval use the full DER. */
+internal fun CertificateSummary.tokenFingerprint(): String =
+    der?.let { "SHA-256 ${Sha.sha256(it).toHex().take(16)}" }.orEmpty()
+
 /** Match the picker and the native approval sheet, even for two certificates with the same name. */
 internal fun CertificateSummary.tokenDescription(): String {
     val date = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    val fingerprint = der?.let { Sha.sha256(it).toHex().take(16) } ?: return ""
-    return "${date.format(notBefore)} – ${date.format(notAfter)} · SHA-256 $fingerprint…"
+    return "${date.format(notBefore)} – ${date.format(notAfter)}\n${tokenFingerprint()}"
 }
 
 private fun CertificateSummary.approvalName(): String =

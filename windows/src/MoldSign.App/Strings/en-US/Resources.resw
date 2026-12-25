@@ -546,6 +546,7 @@ eSemnBun</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Connected on {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB tokens (experimental)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.</value></data>
+  <data name="Token_SigningCertificates" xml:space="preserve"><value>Signing certificates</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Choose a signing certificate</value></data>
   <data name="Token_EpassPinHint" xml:space="preserve"><value>ePass2003 PIN (4–16 characters)</value></data>
   <data name="Token_EpassPinDescription" xml:space="preserve"><value>Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.</value></data>

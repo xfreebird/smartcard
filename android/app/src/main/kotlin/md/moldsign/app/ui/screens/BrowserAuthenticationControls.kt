@@ -111,7 +111,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            if (!nfc) CardWallet(status.wallet.toCardWalletContent(), selectionEnabled = enabled,
+            if (!nfc) CardWallet(status.wallet.toCardWalletContent(status.busy), selectionEnabled = enabled,
                 onSelect = vm::selectCard, onReread = vm::rereadCards, onAllowUsb = vm::requestUsbPermission)
             if (!nfc) status.wallet.selectedCard?.takeIf { it.choices.isNotEmpty() }?.let {
                 TokenCertificatePicker(vm, it, enabled)

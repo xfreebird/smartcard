@@ -18,5 +18,7 @@ data class IdentityCardContent(
     val portrait: ImageBitmap? = null,
     val documentExpiry: Boolean = false,
     val savedCopy: Boolean = false,
-    val needsCertificateChoice: Boolean = false,
+    /** Zero for an eID. Positive values keep all credentials on a single USB token face. */
+    val tokenCertificateCount: Int = 0,
+    val tokenBusy: Boolean = false,
 )

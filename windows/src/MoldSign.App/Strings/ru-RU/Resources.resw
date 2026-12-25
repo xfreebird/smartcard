@@ -546,6 +546,7 @@ eSemnBun</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Подключён {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB-токены (экспериментально)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Подписывайте документы с помощью совместимого токена STISC ePass2003. Вводите PIN-код токена при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться.</value></data>
+  <data name="Token_SigningCertificates" xml:space="preserve"><value>Сертификаты для подписи</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Выберите сертификат для подписи</value></data>
   <data name="Token_EpassPinHint" xml:space="preserve"><value>PIN-код ePass2003 (4–16 символов)</value></data>
   <data name="Token_EpassPinDescription" xml:space="preserve"><value>Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</value></data>

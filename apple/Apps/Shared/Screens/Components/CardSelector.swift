@@ -338,7 +338,7 @@ struct CardSelector: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.currentStep != nil)
-                            .accessibilityLabel(card.isToken ? card.tokenAccessibilityLabel :
+                            .accessibilityLabel(card.isToken ? USBTokenContent(slot: card).accessibilityLabel :
                                 IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
                             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
                         }
@@ -468,7 +468,7 @@ struct CardSelector: View {
         let cardWidth = width ?? self.cardWidth
         if card.isToken {
             let selected = card.reader == model.selectedCard?.reader
-            USBTokenFace(slot: card, width: cardWidth, busy: selected && model.currentStep != nil)
+            USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil), width: cardWidth)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .contextMenu {
                     Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }

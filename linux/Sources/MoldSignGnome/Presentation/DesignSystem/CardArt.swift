@@ -106,6 +106,8 @@ enum CardArt {
         var reservesDetails = false
         var carousel = false
         var tokenName: String?
+        var tokenHolder: String?
+        var tokenCertificateCount = 0
     }
 
     // fixed palette (§0.2b)
@@ -122,6 +124,9 @@ enum CardArt {
 
     /// `font`: the widget's font description (system font family; sizes are set here, relative to W).
     static func drawIDCard(_ cr: OpaquePointer, width W: Double, height H: Double, face: Face, font: OpaquePointer?) {
+        if face.tokenName != nil {
+            return drawUSBToken(cr, width: W, height: H, face: face, font: font)
+        }
         let corner = 0.045 * W
         roundedRect(cr, 0, 0, W, H, corner)
         cairo_save(cr)
@@ -174,39 +179,10 @@ enum CardArt {
         cairo_set_line_width(cr, 1)
         cairo_stroke(cr)
 
-        if let name = face.tokenName {
-            drawToken(cr, W: W, H: H, name: name, font: font)
-        } else {
-            drawHeader(cr, W: W, H: H, font: font)
-            drawPortrait(cr, W: W, H: H)
-        }
+        drawHeader(cr, W: W, H: H, font: font)
+        drawPortrait(cr, W: W, H: H)
         drawFields(cr, W: W, H: H, face: face, font: font)
         drawStatus(cr, W: W, H: H, face: face, font: font)
-    }
-
-    /// The reader and status stay in their usual positions. A USB key replaces the eID portrait and headings.
-    private static func drawToken(_ cr: OpaquePointer, W: Double, H: Double, name: String, font: OpaquePointer?) {
-        text(cr, name, x: 0.045 * W, y: 0.06 * H, size: 0.057 * W, weight: PANGO_WEIGHT_BOLD,
-             color: navy, maxWidth: 0.91 * W, font: font)
-        text(cr, L10n.text(.ui_signing_certificate), x: 0.045 * W, y: 0.18 * H, size: 0.032 * W,
-             weight: PANGO_WEIGHT_NORMAL, color: labelGrey, maxWidth: 0.91 * W, font: font)
-        cairo_save(cr)
-        cairo_translate(cr, 0.145 * W, 0.30 * H)
-        cairo_scale(cr, W, W)
-        roundedRect(cr, -0.052, 0, 0.104, 0.094, 0.008)
-        cairo_set_source_rgb(cr, 0.67, 0.71, 0.78)
-        cairo_fill(cr)
-        cairo_set_source_rgb(cr, navy.r, navy.g, navy.b)
-        for x in [-0.032, 0.012] { cairo_rectangle(cr, x, 0.023, 0.020, 0.029) }
-        roundedRect(cr, -0.075, 0.078, 0.15, 0.25, 0.032)
-        cairo_fill(cr)
-        roundedRect(cr, -0.035, 0.113, 0.07, 0.013, 0.006)
-        cairo_set_source_rgb(cr, 0.45, 0.92, 0.84)
-        cairo_fill(cr)
-        cairo_arc(cr, 0, 0.28, 0.017, 0, 2 * .pi)
-        cairo_set_source_rgb(cr, 0.91, 0.92, 0.96)
-        cairo_fill(cr)
-        cairo_restore(cr)
     }
 
     /// "REPUBLICA MOLDOVA / REPUBLIC OF MOLDOVA" · neutral shield · "CARTE DE IDENTITATE / IDENTITY CARD" · chip.
@@ -426,7 +402,7 @@ enum CardArt {
 
     // MARK: - Text (Pango; the face is one accessible element, its text is described by the button's label)
 
-    private static func layout(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
+    static func layout(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
                                letterSpacing: Double, maxWidth: Double?, font: OpaquePointer?) -> OpaquePointer? {
         guard let layout = pango_cairo_create_layout(cr) else { return nil }
         let description = font.map { pango_font_description_copy($0) } ?? pango_font_description_from_string("Sans")
@@ -447,7 +423,7 @@ enum CardArt {
         return layout
     }
 
-    private static func measure(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
+    static func measure(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
                                 letterSpacing: Double = 0, font: OpaquePointer?) -> (w: Double, h: Double) {
         guard let layout = layout(cr, string, size: size, weight: weight, letterSpacing: letterSpacing,
                                   maxWidth: nil, font: font) else { return (0, 0) }
@@ -458,7 +434,7 @@ enum CardArt {
     }
 
     @discardableResult
-    private static func text(_ cr: OpaquePointer, _ string: String, x: Double, y: Double, size: Double,
+    static func text(_ cr: OpaquePointer, _ string: String, x: Double, y: Double, size: Double,
                              weight: PangoWeight, color: RGB, maxWidth: Double? = nil, letterSpacing: Double = 0,
                              font: OpaquePointer?) -> (w: Double, h: Double) {
         guard let layout = layout(cr, string, size: size, weight: weight, letterSpacing: letterSpacing,
