@@ -18,7 +18,7 @@ final class BridgeAuthorizationCoordinator {
         guard let activeCard else { return }
         // A browser can select a different certificate from the same USB token
         // without changing the wallet. An unrelated reader event must preserve it.
-        if activeCard.isEPass2003, let certificate = activeCard.certificate {
+        if activeCard.isUSBToken, let certificate = activeCard.certificate {
             if !cards.contains(where: { $0.key == activeCard.key && $0.availableCertificates.contains(certificate) }) {
                 cancel()
             }
@@ -44,7 +44,7 @@ final class BridgeAuthorizationCoordinator {
         pending = (id, completion)
         let certID = card?.certificate?.sha1Hex
         let fingerprint = card?.certificate?.der.sha256().hexString
-        let consent = ConsentRequest(request: request, holder: holder, hasStoredPIN: !request.isEPass2003 && card?.hasStoredPIN == true,
+        let consent = ConsentRequest(request: request, holder: holder, hasStoredPIN: !request.isUSBToken && card?.hasStoredPIN == true,
                                      localCertificateID: certID)
         let trustDeadline: ContinuousClock.Instant?
         if let origin = consent.trustOrigin, let fingerprint {

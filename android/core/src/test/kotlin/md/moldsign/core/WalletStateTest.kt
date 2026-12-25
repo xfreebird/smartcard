@@ -93,6 +93,20 @@ class WalletStateTest {
     }
 
     @Test
+    fun safeNetChoiceRequiresTheLivePinRole() {
+        val (wallet, reads) = WalletState().reconcile(listOf(card("a", 1)))
+        val user = certA.copy(isIDPrime = true)
+        val signature = certB.copy(isIDPrime = true, usesSignaturePin = true)
+        val pending = wallet.withCertificates(reads.single(), listOf(user, signature))
+        val current = requireNotNull(pending.selectedCard)
+        assertTrue(current.needsCertificateChoice)
+        assertNull(pending.selectCertificate(current, signature.copy(usesSignaturePin = false)).selectedCard?.certificate)
+        assertSame(signature, pending.selectCertificate(current, signature).selectedCard?.certificate)
+        val mixed = wallet.withCertificates(reads.single(), listOf(user, certB.copy(isEPass2003 = true)))
+        assertTrue(mixed.readyCards.isEmpty() && mixed.selectedCard?.problem != null)
+    }
+
+    @Test
     fun anUnusableChoiceListNeverMakesTheReaderReady() {
         val (wallet, reads) = WalletState().reconcile(listOf(card("a", 1)))
         val one = certA.copy(isEPass2003 = true)

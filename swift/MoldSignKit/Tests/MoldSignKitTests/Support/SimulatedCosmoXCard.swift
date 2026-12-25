@@ -12,7 +12,7 @@ final class TestIdentity {
     let certDER: Data
 
     init(commonName: String = "TEST SEMNATAR", encryption: Bool = false, keySize: Int = 2048,
-         subjectSerialNumber: String? = nil, expired: Bool = false) throws {
+         subjectSerialNumber: String? = nil, expired: Bool = false, signing: Bool = false) throws {
         let attrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits as String: keySize]
         var error: Unmanaged<CFError>?
         guard let key = SecKeyCreateRandomKey(attrs as CFDictionary, &error),
@@ -32,7 +32,9 @@ final class TestIdentity {
         let start = expired ? "150101000000Z" : "250101000000Z"
         let end = expired ? "200101000000Z" : "350101000000Z"
         let validity = DER.seq(DER.tlv(0x17, Data(start.utf8)) + DER.tlv(0x17, Data(end.utf8)))
-        let extensions = encryption ? DER.tlv(0xA3, DER.seq(DER.seq(DER.tlv(0x06, Data([0x55,0x1D,0x0F])) + DER.tlv(0x04, DER.tlv(0x03, Data([5,0x20])))))) : Data()
+        let usage = encryption ? Data([5, 0x20]) : Data([6, 0x40]) // keyEncipherment or contentCommitment
+        let keyUsage = DER.seq(DER.tlv(0x06, Data([0x55, 0x1D, 0x0F])) + DER.tlv(0x04, DER.tlv(0x03, usage)))
+        let extensions = encryption || signing ? DER.tlv(0xA3, DER.seq(keyUsage)) : Data()
         let tbs = DER.seq(DER.tlv(0xA0, DER.tlv(0x02, Data([0x02]))) + DER.tlv(0x02, Data([0x01, 0x23, 0x45]))
                           + sha256WithRSA + name + validity + name + spki + extensions)
         guard let signature = SecKeyCreateSignature(key, .rsaSignatureMessagePKCS1v15SHA256, tbs as CFData, &error) as Data? else {

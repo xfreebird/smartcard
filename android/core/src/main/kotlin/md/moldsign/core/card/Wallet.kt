@@ -149,7 +149,8 @@ data class WalletState(
     /** A browser can request any eligible certificate. Local signers need one unambiguous selection. */
     fun withCertificates(card: WalletCard, summaries: List<CertificateSummary>): WalletState {
         summaries.singleOrNull()?.let { return withCertificate(card, it) }
-        if (summaries.isEmpty() || summaries.any { !it.isEPass2003 || it.der == null || it.der.isEmpty() } ||
+        if (summaries.isEmpty() || summaries.any { !it.isUsbToken || it.der == null || it.der.isEmpty() } ||
+            summaries.any { it.isIDPrime != summaries.first().isIDPrime } ||
             summaries.distinctBy { it.sha1Hex }.size != summaries.size)
             return withProblem(card, CardError.Protocol("No unambiguous token credentials"))
         return replace(card) { it.copy(certificate = null, problem = null, choices = summaries.toList()) }
@@ -159,9 +160,7 @@ data class WalletState(
     fun selectCertificate(card: WalletCard, certificate: CertificateSummary): WalletState {
         if (selectedCard?.readerId != card.readerId || certificate.der == null) return this
         return replace(card) { current ->
-            val choice = current.choices.singleOrNull {
-                it.isEPass2003 == certificate.isEPass2003 && it.der.contentEquals(certificate.der)
-            }
+            val choice = current.choices.singleOrNull { it.sameCard(certificate) }
             if (choice == null) current else current.copy(certificate = choice)
         }
     }

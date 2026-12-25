@@ -409,7 +409,7 @@ struct CardSelector: View {
                 guard let page = pages.first(where: { $0.id == id }) else { return "" }
                 switch page {
                 case .inserted(let slot):
-                    return slot.isToken ? slot.tokenAccessibilityLabel : IdentityCardContent(card: slot).accessibilityLabel
+                    return slot.isToken ? USBTokenContent(slot: slot).accessibilityLabel : IdentityCardContent(card: slot).accessibilityLabel
                 case .saved(let cert): return cert.holder + ", " + L10n.text(.home_card_saved)
                 }
             }, select: { id in

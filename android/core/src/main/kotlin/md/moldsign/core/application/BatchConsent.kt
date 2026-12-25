@@ -27,16 +27,23 @@ class BatchConsent(
             close()
             return ConsentResult.Cancelled
         }
-        pin?.let { return ConsentResult.Pin(it.copyOf()) }
+        // SafeNet always needs a fresh, single-document prompt. Never release or retain a batch PIN.
+        val fresh = request.certificate.isIDPrime
+        pin?.let {
+            if (!fresh) return ConsentResult.Pin(it.copyOf())
+            close()
+            return ConsentResult.Cancelled
+        }
         val answer = try {
-            inner.obtain(request.copy(documentNames = documents ?: request.documentNames, format = batchFormat ?: request.format))
+            inner.obtain(if (fresh) request else request.copy(
+                documentNames = documents ?: request.documentNames, format = batchFormat ?: request.format))
         } catch (failure: Throwable) {
             close()
             throw failure
         }
         if (answer is ConsentResult.Pin) {
             certificateSha1 = certificate
-            pin = answer.pin.copyOf()
+            if (!fresh) pin = answer.pin.copyOf()
         } else close()
         return answer
     }

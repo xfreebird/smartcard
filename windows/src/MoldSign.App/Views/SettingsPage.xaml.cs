@@ -117,7 +117,7 @@ public sealed partial class SettingsPage : Page
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
         foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
-            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle,
+            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle, SafeNetClientToggle,
             DiagnosticLogToggle })
         {
             toggle.OnContent = Loc.Get("toggle_on");
@@ -145,6 +145,10 @@ public sealed partial class SettingsPage : Page
         ExperimentalTokensDescription.Text = Loc.Get("Token_ExperimentalDetail");
         ExperimentalTokensToggle.IsOn = settings.ExperimentalTokensEnabled && !App.Current.Services.IsDemo;
         ExperimentalTokensToggle.IsEnabled = !App.Current.Services.IsDemo;
+        SafeNetClientToggle.Header = Loc.Get("Token_SafenetClientTitle");
+        SafeNetClientDescription.Text = Loc.Get("Token_SafenetClientDetail");
+        SafeNetClientToggle.IsEnabled = ExperimentalTokensToggle.IsOn;
+        SafeNetClientToggle.IsOn = ExperimentalTokensToggle.IsOn && settings.SafeNetClientEnabled;
         LegacyClientToggle.Header = Loc.Get("Legacy_ClientTitle");
         LegacyClientDescription.Text = Loc.Get("Legacy_ClientDescription");
         LegacyClientToggle.IsOn = settings.LegacyDesktopClientEnabled && !StartupRegistration.IsPackaged;
@@ -216,6 +220,14 @@ public sealed partial class SettingsPage : Page
     {
         if (_loadingPreferences) return;
         App.Current.Services.SetExperimentalTokens(ExperimentalTokensToggle.IsOn);
+        SafeNetClientToggle.IsEnabled = ExperimentalTokensToggle.IsOn;
+        if (!ExperimentalTokensToggle.IsOn) SafeNetClientToggle.IsOn = false;
+    }
+
+    private void OnSafeNetClientToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences || !ExperimentalTokensToggle.IsOn) return;
+        App.Current.Services.SetSafeNetClient(SafeNetClientToggle.IsOn);
     }
 
     private void OnLegacyClientToggled(object sender, RoutedEventArgs e)

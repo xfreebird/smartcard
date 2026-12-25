@@ -180,6 +180,8 @@ public class DiagnosticsTests
     [InlineData("3BD5180081313A7D8073C8211030", "exact", "unsupported")]
     [InlineData("3B9F958131FE9F006646530501001171DF00000000005A", "masked", "unsupported")]
     [InlineData("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental")]
+    [InlineData("3BFF9600008131FE4380318065B085A1B2C3120FFE82900024", "masked", "experimental")]
+    [InlineData("3B7F96000080318065B0850300EF120FFE829000", "masked", "unsupported")]
     public void Atr_summary_never_requires_an_extra_command(string atr, string match, string signing)
     {
         using var script = JsonDocument.Parse($$"""

@@ -57,6 +57,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
 
     /// <summary>Negotiated protocol (<c>SCARD_PROTOCOL_T0</c> = 1, <c>SCARD_PROTOCOL_T1</c> = 2).</summary>
     public uint ActiveProtocol => _activeProtocol;
+    bool ICardTransport.UsesT0 => ActiveProtocol == SCARD_PROTOCOL_T0;
 
     /// <summary>Names of the attached readers (empty when none, or when the Smart Card service is stopped).</summary>
     public static IReadOnlyList<string> ListReaders()

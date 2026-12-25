@@ -55,7 +55,7 @@ struct FileProtectionScreen: View {
             if operation == 0 {
                 return certificate.map { cardPublicKeyCompatibility ? .encryptCardPublicKey($0) : .encryptCertificate($0) }
             }
-            guard let identity, let identityReader, identityReader == model.selectedCard?.reader,
+            guard let identity, let identityReader, let card = model.selectedCard, !card.isToken, identityReader == card.reader,
                   !pin.isEmpty else { return nil }
             return .decryptCertificate(reader: identityReader, identity: identity)
         case nil:
@@ -201,7 +201,7 @@ struct FileProtectionScreen: View {
                 // Keep public data through that transition; PIN admission still
                 // requires a present matching reader and fresh core revalidation.
                 guard let current = model.selectedCard else { pin = ""; return }
-                if current.reader != reader ||
+                if current.isToken || current.reader != reader ||
                     (identitySigningCertificate != nil && current.certificate != nil &&
                      current.certificate?.der != identitySigningCertificate) { clearRecipient() }
             }
@@ -294,7 +294,7 @@ struct FileProtectionScreen: View {
             }.accessibilityIdentifier("protect.chooseCertificate")
         }
         Button(action: readCard) { Label(L10n.text(.protect_read_card), systemImage: "creditcard") }
-            .disabled(model.demoMode || model.selectedCard == nil)
+            .disabled(model.demoMode || model.selectedCard?.isToken != false)
         if identities.count > 1 {
             Picker(L10n.text(.protect_recipient), selection: Binding(
                 get: { identity?.fingerprint ?? "" },
@@ -367,7 +367,7 @@ struct FileProtectionScreen: View {
     }
 
     private func readCard() {
-        guard !busy, !model.demoMode, let card = model.selectedCard else { return }
+        guard !busy, !model.demoMode, let card = model.selectedCard, !card.isToken else { return }
         let reader = card.reader
         let policy = recipientPolicy
         let expectedSigningCertificate = card.certificate?.der
@@ -384,7 +384,7 @@ struct FileProtectionScreen: View {
                 }.value
                 guard model.selectedReaderName == preferredReader else { return }
                 if let current = model.selectedCard {
-                    guard current.reader == reader else { return }
+                    guard !current.isToken, current.reader == reader else { return }
                     if let expectedSigningCertificate, let currentCertificate = current.certificate?.der {
                         guard currentCertificate == expectedSigningCertificate else { return }
                     }

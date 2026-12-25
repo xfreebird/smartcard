@@ -2,8 +2,8 @@ import Foundation
 
 /// USB signing tokens that the vendor suite supports and we recognize by ATR (Phase TOK, experimental).
 ///
-/// Only the exact supported STISC profile can open a signing session. Other recognized
-/// tokens are refused before any IAS/ECC command when the setting is on.
+/// Native drivers support the STISC ePass2003 and compatible IDPrime profiles. On desktop,
+/// the installed SafeNet client requires separate authorization for the Java profile.
 /// The table mirrors `spec/tokens/token-families.json`, including one field-confirmed ePass2003 ATR.
 public enum TokenFamily: String, CaseIterable, Sendable {
     case ePass2003 = "epass2003"
@@ -36,7 +36,28 @@ public struct ATRPattern: Equatable, Sendable {
     }
 }
 
+enum IDPrimeProfile: String { case md930, md930Plus, md940 }
+
 public enum TokenRecognizer {
+    private static let idPrimeProfiles: [(IDPrimeProfile, ATRPattern)] = [
+        (.md930, ATRPattern(atr: "3B7F00000080318065B0846160FB120FFD829000", mask: "FFFF00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")),
+        (.md930, ATRPattern(atr: "3B7F00000080318065B0846160FB120FFE829000", mask: "FFFF00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")),
+        (.md930Plus, ATRPattern(atr: "3BFF0000008131004380318065B08400000012017882900000", mask: "FFFF00FFFFFFFF00FFFFFFFFFFFFFF000000FFFFFFFFFFFF00")),
+        (.md940, ATRPattern(atr: "3B7F00000080318065B085000000120FFE829000", mask: "FFFF00FFFFFFFFFFFFFFFF000000FFFFFFFFFFFF")),
+        (.md940, ATRPattern(atr: "3BFF0000008131004380318065B085000000120FFE82900000", mask: "FFFF00FFFFFFFF00FFFFFFFFFFFFFF000000FFFFFFFFFFFF00")),
+        (.md940, ATRPattern(atr: "3BFF0000008131004380318065B08500000012017882900000", mask: "FFFF00FFFFFFFF00FFFFFFFFFFFFFF000000FFFFFFFFFFFF00")),
+    ]
+
+    /// An ATR admits a profile to discovery only. MD 840 uses different key references.
+    static func idPrimeProfile(atr: Data?) -> IDPrimeProfile? {
+        guard let atr, let (profile, _) = idPrimeProfiles.first(where: { $0.1.matches(atr) }) else { return nil }
+        if profile == .md940 {
+            let marker = atr.count == 20 ? 11 : 15
+            guard !atr.dropFirst(marker).starts(with: [0x03, 0x00, 0xef]) else { return nil }
+        }
+        return profile
+    }
+
     /// Order matters only if two patterns overlap (none do today). Keep in sync with the spec file.
     public static let patterns: [(family: TokenFamily, pattern: ATRPattern)] = [
         (.ePass2003, ATRPattern(atr: "3B9F958131FE9F006646530500000071DF000000000000",
@@ -53,7 +74,7 @@ public enum TokenRecognizer {
                               mask: "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")),
         (.idPrime, ATRPattern(atr: "3BFF0000008131004380318065B00000000012021082900000",
                               mask: "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00")),
-    ]
+    ] + idPrimeProfiles.map { (.idPrime, $0.1) }
 
     /// The token family for this ATR, or nil (an eID card, another card, or no ATR).
     public static func family(atr: Data?) -> TokenFamily? {
@@ -75,6 +96,16 @@ public enum ExperimentalTokens {
         (4...16).contains(pin.utf8.count) && pin.utf8.allSatisfy { (0x20...0x7E).contains($0) }
     }
 
+    /// The supported IDPrime user and signature PIN profiles both use decimal ASCII.
+    public static func acceptsSafeNetPIN(_ pin: String) -> Bool {
+        (4...16).contains(pin.utf8.count) && pin.utf8.allSatisfy { (0x30...0x39).contains($0) }
+    }
+
+    /// The optional desktop client accepts a SafeNet user PIN (Token Password).
+    public static func acceptsSafeNetClientPIN(_ pin: String) -> Bool {
+        (4...64).contains(pin.utf8.count) && pin.utf8.allSatisfy { (0x20...0x7E).contains($0) }
+    }
+
     public static let argument = "--experimental-tokens"
     public static let environmentVariable = "MSIGN_EXPERIMENTAL_TOKENS"
 
@@ -89,7 +120,8 @@ public enum ExperimentalTokens {
     /// The experimental switch extends this protection to the other recognized families.
     public static func refuseRecognizedToken(on transport: CardTransport, enabled: Bool) throws {
         let atr = transport.atr
-        guard enabled || atr == EPass2003Channel.atr, let family = TokenRecognizer.family(atr: atr) else { return }
+        guard let family = TokenRecognizer.family(atr: atr),
+              enabled || family == .safeNetJava || atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
         transport.disconnect()
         throw UnsupportedTokenError(family: family)
     }
@@ -97,6 +129,12 @@ public enum ExperimentalTokens {
     /// The CLI `readers` state of a reader that holds a card.
     public static func cardState(atr: Data?, enabled: Bool) -> String {
         guard enabled, let family = TokenRecognizer.family(atr: atr) else { return "card present" }
+        if TokenRecognizer.idPrimeProfile(atr: atr) != nil {
+            return "card present — USB token SafeNet IDPrime, try cert --safenet"
+        }
+        #if os(macOS) || os(Linux)
+        if family == .safeNetJava { return "card present — USB token SafeNet eToken, try cert --safenet-client" }
+        #endif
         if atr == EPass2003Channel.atr { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
         return "card present — USB token \(family.displayName), not supported yet"
     }

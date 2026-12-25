@@ -239,7 +239,7 @@ private fun WalletCardItem(
         tween(MOTION_MS),
         label = "ring",
     )
-    val description = if (expanded && card.tokenCertificateCount == 0) {
+    val description = if (expanded && card.tokenBrand == null) {
         stringResource(R.string.action_sign_with, holderOrReader(card))
     } else {
         card.description
@@ -291,7 +291,7 @@ private fun WalletCardItem(
                 }
             }
             .combinedClickable(onClick = onTap, onLongClick = openMenu)
-        if (card.tokenCertificateCount > 0) {
+        if (card.tokenBrand != null) {
             UsbTokenFace(card, interaction)
         } else {
             IdCardFace(

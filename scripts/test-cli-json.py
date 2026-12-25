@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Process-level Swift CLI JSON regression checks. Never opens a card or requests a PIN.
+"""Process-level Swift CLI JSON and cross-platform USB token input checks. Never opens a card or requests a PIN.
 
+The Windows CLI runs the shared input and capability checks only.
 Optional genuine synthetic detached fixtures can be exported by the Swift missing-reference test.
 Usage: python3 scripts/test-cli-json.py /path/esemnbun --detached-fixtures /path/fixtures
 """
@@ -123,6 +124,87 @@ def check_bridge_credentials(cli, root, platform, bridge_env):
         saved.rename(path)
     return count
 
+TOKEN_SELECTORS = ('--epass2003', '--safenet', '--safenet-client')
+
+
+def check_usb_tokens(cli, root, unsigned, protected):
+    env = {k: v for k, v in os.environ.items() if k not in ('MSIGN_PIN', 'MSIGN_EXPERIMENTAL_TOKENS')}
+    count = 0
+
+    def reject(words, required=None, defaults=None):
+        nonlocal count
+        result = subprocess.run([str(cli), *map(str, words)], cwd=root, stdin=subprocess.DEVNULL,
+                                env={**env, **(defaults or {})}, text=True, capture_output=True, timeout=5)
+        assert result.returncode == 1, (words, result.returncode, result.stderr)
+        if required:
+            assert required in result.stderr, (words, result.stderr)
+        assert 'private-value' not in result.stdout + result.stderr
+        assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
+        count += 1
+        return result
+
+    for selector in TOKEN_SELECTORS:
+        token = ['--experimental-tokens', selector, '--reader', 'test']
+        fingerprint = ['--signing-certificate', 'A0' * 32]
+        signing = [*token, *fingerprint, '--pin-stdin']
+        cases = [
+            ['cert', *token, '--signing-certificate'],
+            ['cert', *token, '--signing-certificate', 'A0' * 31],
+            ['cert', *token, '--signing-certificate', 'GG' * 32],
+            ['cert', *token, *fingerprint, *fingerprint],
+            ['cert', *token, *fingerprint, '--pin-stdin'],
+            ['cert', *token, *fingerprint, '--out'],
+            ['cert', selector, '--reader', 'test'],
+            ['cert', selector, '--experimental-tokens'],
+            ['cert', selector, '--experimental-tokens', '--reader', '  '],
+            ['cert', *token, '--experimental-tokens'],
+            ['cert', selector, '--experimental-tokens', '--reader', 'test', '--pin-stdin'],
+            ['cert', '--diagnostic-log', selector, '--experimental-tokens', '--reader', 'test'],
+            ['sign', unsigned, 'ignored', *token, '--pin-stdin'],
+            ['sign', unsigned, 'ignored', *token, '--pin-stdin', '--signing-certificate', 'bad'],
+            ['sign', protected, 'ignored', *signing],
+            ['sign', unsigned, protected, *signing],
+            ['xades', 'XAdES-BES', unsigned, 'ignored', *token, '--pin-stdin'],
+            ['xades', 'XAdES-T', root, 'ignored', *signing],
+            ['xades', 'XAdES-C', unsigned, 'ignored', '--digest', 'MD5', *signing],
+            ['sign-hex', '00', *token, '--pin-stdin'],
+            ['sign-hex', '00' * 256, *signing],
+            ['sign-hex', '00' * 51, *signing],
+            ['sign-hex', '3031300d060960864801650304020105000420' + '00' * 31, *signing],
+            ['cms-for-hash', 'BB' * 32, *token, '--pin-stdin'],
+            ['cms-for-hash', 'BB' * 31, *signing],
+            ['probe', *token],
+            ['server', *token],
+            ['cert', *token, selector],
+            ['cert', *token, '--out', protected],
+        ]
+        for other in TOKEN_SELECTORS:
+            if other != selector:
+                cases.append(['cert', *token, other])
+                cases.append(['sign', unsigned, 'ignored', *signing, other])
+        if selector in ('--safenet', '--safenet-client'):
+            sha1 = '3021300906052b0e03021a05000414' + '00' * 20
+            reject(['sign-hex', sha1, *signing], 'SHA-256')
+            reject(['xades', 'XAdES-BES', unsigned, 'ignored', '--digest', 'SHA-1', *signing], 'SHA-256')
+        for words in cases:
+            reject(words)
+        # An accepted fingerprint must reach the output check before opening a reader.
+        selected = reject(['cert', *token, '--out', protected, '--signing-certificate', 'a0B1' * 16],
+                          'destination already exists')
+        assert not selected.stdout
+        if selector == '--safenet-client':
+            # Provider discovery also requires an explicit opt-in on this invocation.
+            reject(['cert', *token[1:]], '--experimental-tokens', {'MSIGN_EXPERIMENTAL_TOKENS': '1'})
+        # Environment defaults may enable discovery but must never authorize a token login.
+        for flags, required in [
+            ([*token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens'),
+            ([*token, *fingerprint, '--silent'], '--pin-stdin'),
+            ([*token, *fingerprint], '--pin-stdin'),
+        ]:
+            reject(['sign', unsigned, 'ignored', *flags], required,
+                   {'MSIGN_EXPERIMENTAL_TOKENS': '1', 'MSIGN_PIN': 'private-value'})
+    print(f'USB token input checks passed: {count}')
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -153,10 +235,18 @@ def main():
             return result
 
         capability = check('capabilities', ['capabilities', '--json'], 0)
-        assert capability['data']['verification']['json'], 'This suite targets the Swift JSON verifier'
+        assert capability['data']['verification']['json']
         assert capability['data']['signingMethods'] == ['card-reader']
         assert 'mcp' not in capability['data']['commands']
         assert not capability['data']['mcpServerAvailable']
+        unsigned = repo / 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf'
+        protected = root / 'existing'
+        protected.write_bytes(b'original')
+        check_usb_tokens(cli, root, unsigned, protected)
+        if capability['data']['platform'] == 'windows':
+            if args.results:
+                args.results.write_text(json.dumps(checks, indent=2) + '\n')
+            return
         # Never load an installed TLS identity or inherit real service credentials.
         tls_stub = root / 'test.p12'
         tls_stub.write_bytes(b'not a TLS identity')
@@ -172,15 +262,10 @@ def main():
                                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
             assert rejected.returncode == 1 and b'Usage' in rejected.stdout + rejected.stderr
             assert not (root / 'ignored').exists()
-        unsigned = repo / 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf'
         assert 'card' in capability['data']['commands']
         assert 'pin' in capability['data']['commands']
         assert capability['data']['cardDetails'] == {'requiresPIN': False, 'photoExport': True}
-        protected = root / 'existing'
-        protected.write_bytes(b'original')
-        token = ['--experimental-tokens', '--epass2003', '--reader', 'test']
         fingerprint = ['--signing-certificate', 'A0' * 32]
-        signing = [*token, *fingerprint, '--pin-stdin']
         cases = [
             (['card', '--mrz-stdin', '--photo-out', protected], ''),
             (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
@@ -200,33 +285,6 @@ def main():
             (['xades', 'XAdES-BES', unsigned, 'ignored', '--nfc'], ''),
             (['cert', '--phone'], ''),
             (['cert', *fingerprint], ''),
-            (['cert', *token, '--signing-certificate'], ''),
-            (['cert', *token, '--signing-certificate', 'A0' * 31], ''),
-            (['cert', *token, '--signing-certificate', 'GG' * 32], ''),
-            (['cert', *token, *fingerprint, *fingerprint], ''),
-            (['cert', *token, *fingerprint, '--pin-stdin'], ''),
-            (['cert', *token, *fingerprint, '--out'], ''),
-            (['cert', '--epass2003', '--reader', 'test'], ''),
-            (['cert', '--epass2003', '--experimental-tokens'], ''),
-            (['cert', '--epass2003', '--experimental-tokens', '--reader', 'test', '--pin-stdin'], ''),
-            (['cert', '--diagnostic-log', '--epass2003', '--experimental-tokens', '--reader', 'test'], ''),
-            (['sign', unsigned, 'ignored', *token, '--pin-stdin'], ''),
-            (['sign', unsigned, 'ignored', *token, '--pin-stdin', '--signing-certificate', 'bad'], ''),
-            (['sign', protected, 'ignored', *signing], ''),
-            (['sign', unsigned, protected, *signing], ''),
-            (['xades', 'XAdES-BES', unsigned, 'ignored', *token, '--pin-stdin'], ''),
-            (['xades', 'XAdES-T', root, 'ignored', *signing], ''),
-            (['xades', 'XAdES-C', unsigned, 'ignored', '--digest', 'MD5', *signing], ''),
-            (['sign-hex', '00', *token, '--pin-stdin'], ''),
-            (['sign-hex', '00' * 256, *signing], ''),
-            (['sign-hex', '00' * 51, *signing], ''),
-            (['sign-hex', '3031300d060960864801650304020105000420' + '00' * 31, *signing], ''),
-            (['cms-for-hash', 'BB' * 32, *token, '--pin-stdin'], ''),
-            (['cms-for-hash', 'BB' * 31, *signing], ''),
-            (['probe', *token], ''),
-            (['server', *token], ''),
-            (['cert', *token, '--epass2003'], ''),
-            (['cert', *token, '--out', protected], ''),
             (['sign-hex', '00', '--nfc'], ''),
             (['server', '--phone'], ''),
         ]
@@ -236,27 +294,7 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
-        # Accepted selectors must reach the output check before opening the named reader.
-        selected = subprocess.run([str(cli), 'cert', *token, '--out', str(protected),
-                                   '--signing-certificate', 'a0B1' * 16],
-                                  cwd=root, stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=5,
-                                  env={'PATH': os.environ['PATH']})
-        assert selected.returncode == 1 and 'destination already exists' in selected.stderr, selected.stderr
-        assert not selected.stdout and protected.read_bytes() == b'original'
-        # Environment defaults must never authorize a token PIN. Each case fails before opening a reader.
-        token_rejections = [
-            ([*token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens'),
-            ([*token, *fingerprint, '--silent'], '--pin-stdin'),
-            ([*token, *fingerprint], '--pin-stdin'),
-        ]
-        for flags, required in token_rejections:
-            rejected = subprocess.run([str(cli), 'sign', str(unsigned), 'ignored', *flags], cwd=root,
-                                      stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=5,
-                                      env={'PATH': os.environ['PATH'], 'MSIGN_EXPERIMENTAL_TOKENS': '1',
-                                           'MSIGN_PIN': 'private-value'})
-            assert rejected.returncode == 1 and required in rejected.stderr, (flags, rejected.stderr)
-            assert 'private-value' not in rejected.stdout + rejected.stderr and not (root / 'ignored').exists()
-        input_checks = len(cases) + len(unsupported) + credential_checks + len(browser_modes) + len(token_rejections) + 1
+        input_checks = len(cases) + len(unsupported) + credential_checks + len(browser_modes)
         print(f'CLI input checks passed: {input_checks}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
@@ -293,7 +331,8 @@ def main():
                               ['encrypt', protected, 'ignored', '--password-stdin'],
                               ['pin', 'change'], ['pin', 'change', '--pin-stdin'],
                               ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin'],
-                              ['sign', unsigned, 'ignored', *signing]):
+                              *(['sign', unsigned, 'ignored', '--experimental-tokens', selector, '--reader', 'test',
+                                 *fingerprint, '--pin-stdin'] for selector in TOKEN_SELECTORS)):
                     result = run(['--silent', *words], stdin=terminal)
                     assert result.returncode == 1 and not result.stdout and 'debug:' not in result.stderr
                     assert not (root / 'ignored').exists()

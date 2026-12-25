@@ -96,7 +96,7 @@ class BridgeService : Service() {
                     } catch (error: CardError.WrongPin) {
                         // Reader and NFC both bind the certificate before sending a PIN.
                         // Invalidate only that card's PIN and never retry a signing request.
-                        if (!container.isDemo && !card.certificate.isEPass2003) container.scope.launch { container.pinVault.delete(card.certificate.sha1Hex) }
+                        if (!container.isDemo && !card.certificate.isUsbToken) container.scope.launch { container.pinVault.delete(card.certificate.sha1Hex) }
                         throw error
                     }
                 },

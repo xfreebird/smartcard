@@ -42,6 +42,7 @@ private val TokenMint = Color(0xFF65EDBE)
 /** One reader page for the physical token. The numbers below are relative to a 400 dp face. */
 @Composable
 fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
+    val brand = requireNotNull(card.tokenBrand)
     BoxWithConstraints(
         Modifier.testTag("signing.token.face").then(modifier)
             .fillMaxWidth().aspectRatio(Tokens.IdCardRatio)
@@ -74,13 +75,15 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxSize().padding(horizontal = unit * 22, vertical = unit * 21)) {
             Row(Modifier.fillMaxWidth().height(unit * 60), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(unit * 2)) {
-                    Text("FEITIAN", style = secondary.copy(fontSize = font(12), letterSpacing = font(2),
+                    Text(brand.maker, style = secondary.copy(fontSize = font(12), letterSpacing = font(2),
                         fontWeight = FontWeight.Bold), maxLines = 1)
-                    Text("ePass2003", style = TextStyle(color = Color.White, fontSize = font(26),
-                        fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(brand.product, style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
+                        autoSize = TextAutoSize.StepBased(font(19), font(26)), maxLines = 1)
                 }
-                Image(painterResource(R.drawable.epass2003), contentDescription = null,
-                    modifier = Modifier.padding(end = unit * 4).width(unit * 148).aspectRatio(3.35f).rotate(-10f))
+                val art = painterResource(brand.artwork)
+                Image(art, contentDescription = null,
+                    modifier = Modifier.padding(end = unit * 4).width(unit * 148)
+                        .aspectRatio(art.intrinsicSize.width / art.intrinsicSize.height).rotate(-10f))
             }
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
                 if (card.hasIdentity) {

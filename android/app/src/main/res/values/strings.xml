@@ -605,11 +605,16 @@ eSemnBun</string>
   <string name="computer_scan_other_code">Acesta nu este un cod de conectare eSemnBun.</string>
   <string name="computer_scan_unavailable">Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.</string>
   <string name="token_experimental_title">Token-uri USB (experimental)</string>
-  <string name="token_experimental_detail">Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</string>
+  <string name="token_experimental_detail">Semnează cu un token STISC ePass2003 sau SafeNet eToken cu profil IDPrime compatibil. Introdu PIN-ul la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</string>
   <string name="token_signing_certificates">Certificate de semnare</string>
   <string name="token_choose_certificate">Alege certificatul de semnare</string>
   <string name="token_epass_pin_hint">PIN ePass2003 (4–16 caractere)</string>
   <string name="token_epass_pin_description">Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</string>
+  <string name="token_safenet_pin_hint">PIN utilizator SafeNet (4–16 cifre)</string>
+  <string name="token_safenet_pin_description">Introdu PIN-ul de utilizator al tokenului SafeNet. Folosește 4–16 cifre. Un PIN greșit consumă o încercare.</string>
+  <string name="token_safenet_signature_pin_hint">PIN de semnare SafeNet (4–16 cifre)</string>
+  <string name="token_safenet_signature_pin_description">Acest certificat folosește un PIN separat pentru semnare. Introdu cele 4–16 cifre ale PIN-ului de semnare SafeNet. Un PIN greșit consumă o încercare.</string>
+  <string name="token_safenet_signature_pin_single">Această cheie necesită PIN-ul de semnare pentru fiecare document. Semnează câte un document pe rând.</string>
   <string name="token_epass_pin_unknown">Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.</string>
   <string name="token_recognized_unsupported">%1$s recunoscut. Această operație nu este disponibilă pentru acest token.</string>
   <string name="bridge_name_blocked">DNS Rebind Protection din router blochează browserele</string>

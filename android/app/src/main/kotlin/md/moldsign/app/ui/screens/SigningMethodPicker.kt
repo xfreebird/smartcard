@@ -68,7 +68,7 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     }
     val identityIdle = enabled && !help && !methods
     val token = signCards.selected.reader?.takeIf {
-        !nfc && (it.needsCertificateChoice || it.certificate?.isEPass2003 == true)
+        !nfc && (it.needsCertificateChoice || it.certificate?.isUsbToken == true)
     }
     val previewPane: @Composable () -> Unit = {
         Column(Modifier.widthIn(max = 442.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,

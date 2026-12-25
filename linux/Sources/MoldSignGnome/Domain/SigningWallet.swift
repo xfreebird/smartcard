@@ -15,7 +15,7 @@ struct SigningWallet {
         var account: String? {
             switch self {
             case .reader(let slot):
-                guard let certificate = slot.certificate, !certificate.isEPass2003 else { return nil }
+                guard let certificate = slot.certificate, !certificate.isUSBToken else { return nil }
                 return certificate.sha1Hex.lowercased()
             case .saved(let id): return id
             }

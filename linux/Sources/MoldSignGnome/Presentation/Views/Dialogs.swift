@@ -59,8 +59,16 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
 // MARK: - PIN
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
-    let heading = request.isEPass2003 ? TokenFamily.ePass2003.displayName + " · " + L10n.text(.ui_pin)
-        : L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin)
+    let token: (family: TokenFamily, hint: L10n.Key, description: L10n.Key)?
+    switch request.tokenPIN {
+    case .ePass2003: token = (.ePass2003, .token_epass_pin_hint, .token_epass_pin_description)
+    case .safeNetUser: token = (.idPrime, .token_safenet_pin_hint, .token_safenet_pin_description)
+    case .safeNetSignature: token = (.idPrime, .token_safenet_signature_pin_hint, .token_safenet_signature_pin_description)
+    case .safeNetClient: token = (.safeNetJava, .token_safenet_client_pin_hint, .token_safenet_client_pin_description)
+    case nil: token = nil
+    }
+    let heading = token.map { $0.family.displayName + " · " + L10n.text(.ui_pin) }
+        ?? L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin)
     let dialog = alert(heading: heading, body: request.purpose)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
     addResponse(dialog, "sign", L10n.text(request.saveOnly ? .browser_bookmark_save : .ui_sign), ADW_RESPONSE_SUGGESTED)
@@ -72,14 +80,14 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_margin_top(content, 12)
     gtk_widget_set_margin_bottom(content, 12)
     let entry = gtk_password_entry_new()!
-    if !request.isEPass2003 { addClasses(entry, ["pin-entry"]) }
+    if token == nil { addClasses(entry, ["pin-entry"]) }
     gtk_editable_set_alignment(entry.opaque, 0.5)
-    gtk_editable_set_max_width_chars(entry.opaque, request.isEPass2003 ? 20 : 12)
+    gtk_editable_set_max_width_chars(entry.opaque, token != nil ? 20 : 12)
     gtk_widget_set_size_request(entry, 320, 64)
     gtk_widget_set_halign(entry, GTK_ALIGN_CENTER)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
-    setProperty(entry, "placeholder-text", string: L10n.text(request.isEPass2003 ? .token_epass_pin_hint : .ui_48_digits))
-    setAccessibleLabel(entry, request.isEPass2003 ? heading : L10n.text(.ui_qscd_pin))
+    setProperty(entry, "placeholder-text", string: L10n.text(token?.hint ?? .ui_48_digits))
+    setAccessibleLabel(entry, L10n.text(token?.hint ?? .ui_qscd_pin))
     append(content, entry)
 
     if let left = request.attemptsLeft {
@@ -90,8 +98,8 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     }
 
     var rememberRow: Widget?
-    if request.isEPass2003 {
-        append(content, label(L10n.text(.token_epass_pin_description), classes: ["dim-label", "caption"], xalign: 0.5, wrap: true))
+    if let token {
+        append(content, label(L10n.text(token.description), classes: ["dim-label", "caption"], xalign: 0.5, wrap: true))
     } else if request.canRemember {
         let list = boxedList()
         let row = adw_switch_row_new()!
@@ -110,7 +118,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     onSignal(entry, "changed") {
         guard !filtering else { return }
         let text = String(cString: gtk_editable_get_text(entry.opaque))
-        let candidate = request.isEPass2003 ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
+        let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
         if candidate != text {
             filtering = true
             gtk_editable_set_text(entry.opaque, candidate)
@@ -160,7 +168,8 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.bridge_output_path), subtitle: output,
                                                   icon: "document-save-symbolic", subtitleSelectable: true))
     }
-    let certificate = request.isEPass2003 ? TokenFamily.ePass2003.displayName : L10n.text(.ui_mdqsign_certificate)
+    let family: TokenFamily = request.isSafeNetClient ? .safeNetJava : (request.isIDPrime ? .idPrime : .ePass2003)
+    let certificate = request.isUSBToken ? family.displayName : L10n.text(.ui_mdqsign_certificate)
     let source = request.remoteCard ? L10n.text(.phone_source_phone) : certificate
     gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: source,
                                                icon: "auth-smartcard-symbolic"))
@@ -360,6 +369,9 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let tokens = adw_switch_row_new()!
     adw_preferences_row_set_title(tokens.cast(), L10n.text(.token_experimental_title))
     adw_action_row_set_subtitle(tokens.cast(), L10n.text(.token_experimental_detail))
+    let safeNetClient = adw_switch_row_new()!
+    adw_preferences_row_set_title(safeNetClient.cast(), L10n.text(.token_safenet_client_title))
+    adw_action_row_set_subtitle(safeNetClient.cast(), L10n.text(.token_safenet_client_detail))
     adw_preferences_page_add(page.cast(), cardsGroup.cast())
 
     let stampSettings = StampSettings(parent: parent, controller: controller) { text in
@@ -456,6 +468,8 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
     }
     groupAdd(diagnostics.group, tokens)
+    groupAdd(diagnostics.group, safeNetClient)
+    setVisible(safeNetClient, controller.offersSafeNetClient)
     adw_preferences_page_add(page.cast(), diagnostics.group.cast())
 
     let about = preferencesGroup(title: nil)
@@ -475,6 +489,8 @@ func presentPreferences(parent: Widget, controller: AppController) {
         gtk_widget_set_sensitive(agents, controller.isDemo ? 0 : 1)
         adw_switch_row_set_active(stamps.opaque, controller.settings.browserStampsEnabled ? 1 : 0)
         adw_switch_row_set_active(tokens.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
+        adw_switch_row_set_active(safeNetClient.opaque, controller.settings.safeNetClientEnabled ? 1 : 0)
+        setSensitive(safeNetClient, controller.offersSafeNetClient && controller.settings.experimentalTokensEnabled)
         adw_switch_row_set_active(bridgeRow.opaque, controller.settings.bridgeEnabled ? 1 : 0)
         adw_switch_row_set_active(legacy.opaque, controller.settings.legacyDesktopClientEnabled ? 1 : 0)
         let nameBlocked = controller.bridgeState == .running && controller.bridgeNameBlocked
@@ -503,6 +519,10 @@ func presentPreferences(parent: Widget, controller: AppController) {
     onSignal(tokens, "notify::active") { _ in
         guard !updating else { return }
         controller.setExperimentalTokensEnabled(adw_switch_row_get_active(tokens.opaque) != 0)
+    }
+    onSignal(safeNetClient, "notify::active") { _ in
+        guard !updating else { return }
+        controller.setSafeNetClientEnabled(adw_switch_row_get_active(safeNetClient.opaque) != 0)
     }
     onSignal(bridgeRow, "notify::active") { _ in
         guard !updating else { return }

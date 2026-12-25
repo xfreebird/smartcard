@@ -70,7 +70,7 @@ internal static class PinSource
 
     public static ConsentResult Obtain(CliHost host, CliOptions options, ConsentRequest request)
     {
-        if (request.Certificate.IsEPass2003 != options.EPass2003 ||
+        if (!options.MatchesFamily(request.Certificate) ||
             (options.SigningCertificate is { } fingerprint &&
              !request.Certificate.Sha256.Equals(fingerprint, StringComparison.OrdinalIgnoreCase)))
             throw new CardException(CardErrorKind.CardChanged, "The card does not match the selected signing certificate.");
@@ -81,9 +81,11 @@ internal static class PinSource
             return ConsentResult.WithPin(line);
         }
 
-        if (options.EPass2003)
+        if (options.IsUsbToken)
         {
-            var tokenPin = host.PromptHidden("ePass2003 PIN: ");
+            var prompt = options.EPass2003 ? "ePass2003 PIN: "
+                : request.Certificate.UsesSignaturePin ? "SafeNet signature PIN: " : "SafeNet user PIN: ";
+            var tokenPin = host.PromptHidden(prompt);
             return tokenPin is null ? ConsentResult.Cancelled : ConsentResult.WithPin(tokenPin);
         }
         var fromEnvironment = host.GetEnvironmentVariable(EnvironmentVariable);

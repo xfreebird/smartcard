@@ -68,7 +68,7 @@ internal static class CardWalletContentMapper
             {
                 Token = token, IsCard = true, Reader = item.Reader, IsSelected = active,
                 Tone = tone, StatusText = status,
-                AccessibilityLabel = $"Feitian ePass2003, {item.Reader}, {description}, {status}",
+                AccessibilityLabel = $"{token.Brand} {token.Product}, {item.Reader}, {description}, {status}",
             };
         }
         var (surname, given) = certificate?.NameParts() ?? ("", "");

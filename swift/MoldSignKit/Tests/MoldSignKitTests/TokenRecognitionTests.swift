@@ -30,8 +30,40 @@ final class TokenRecognitionTests: XCTestCase {
             let atr = try XCTUnwrap(vector["atr"] as? String)
             let expected = vector["family"] as? String
             XCTAssertEqual(TokenRecognizer.family(atr: Data(hex: atr))?.rawValue, expected, vector["comment"] as? String ?? atr)
+            XCTAssertEqual(TokenRecognizer.idPrimeProfile(atr: Data(hex: atr))?.rawValue,
+                           vector["profile"] as? String, vector["comment"] as? String ?? atr)
         }
         XCTAssertNil(TokenRecognizer.family(atr: nil))
+    }
+
+    func testIDPrimeDiagnosticsAndGate() throws {
+        let vectors = try XCTUnwrap(try spec()["vectors"] as? [[String: Any]])
+        for vector in vectors where vector["family"] as? String == "idprime" {
+            let atr = Data(hex: try XCTUnwrap(vector["atr"] as? String))
+            let eligible = vector["profile"] is String
+            let probe = RecordingTransport(atr: atr)
+            let report = DeviceProbe.run(transport: probe)
+            XCTAssertTrue(report.contains("token-signing " + (eligible ? "experimental" : "unsupported")))
+            XCTAssertFalse(report.contains("A1B2C3"))
+            XCTAssertTrue(probe.sent.allSatisfy(DeviceProbe.allows))
+            XCTAssertEqual(ExperimentalTokens.cardState(atr: atr, enabled: true).contains("--safenet"), eligible)
+            if !eligible { continue }
+            let disabled = RecordingTransport(atr: atr)
+            let service = SigningService()
+            service.transportFactory = { _ in disabled }
+            XCTAssertThrowsError(try service.readCertificate(reader: "disabled"))
+            XCTAssertTrue(disabled.sent.isEmpty)
+            XCTAssertThrowsError(try ExperimentalTokens.refuseRecognizedToken(on: disabled, enabled: false))
+        }
+    }
+
+    func testSafeNetPINIsIndependentOfFeitian() {
+        XCTAssertTrue(ExperimentalTokens.acceptsSafeNetPIN("0123"))
+        XCTAssertTrue(ExperimentalTokens.acceptsSafeNetPIN(String(repeating: "0", count: 16)))
+        for bad in ["", "012", "012X", "０１２３", "1234 ", String(repeating: "0", count: 17)] {
+            XCTAssertFalse(ExperimentalTokens.acceptsSafeNetPIN(bad))
+        }
+        XCTAssertTrue(ExperimentalTokens.acceptsPIN("012X"))
     }
 
     func testDiagnosticLogMasksOnlyIDPrimeVariableBytes() {
@@ -98,7 +130,11 @@ final class TokenRecognitionTests: XCTestCase {
 
     func testReadersStateNamesATokenOnlyWhenEnabled() {
         let token = Data(hex: "3BD5180081313A7D8073C8211030")
+        #if os(macOS) || os(Linux)
+        XCTAssertEqual(ExperimentalTokens.cardState(atr: token, enabled: true), "card present — USB token SafeNet eToken, try cert --safenet-client")
+        #else
         XCTAssertEqual(ExperimentalTokens.cardState(atr: token, enabled: true), "card present — USB token SafeNet eToken, not supported yet")
+        #endif
         XCTAssertEqual(ExperimentalTokens.cardState(atr: token, enabled: false), "card present")
         XCTAssertEqual(ExperimentalTokens.cardState(atr: nil, enabled: true), "card present")
     }

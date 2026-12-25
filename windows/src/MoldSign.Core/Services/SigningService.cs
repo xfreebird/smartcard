@@ -15,14 +15,18 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     private readonly XadesSigner _xades;
     private ReaderState _readerState = new ReaderState.NoReader();
     private volatile bool _experimentalTokens;
+    private volatile bool _safeNetClientEnabled;
 
-    // All keys on one token share the same PIN counter. A delayed completion from an old
-    // insertion can only update its old object, never the replacement token's warning.
+    // Keys using the same PIN share its warning. IDPrime can have a separate signature PIN.
+    // A delayed completion from an old insertion can only update its old object.
     private sealed class TokenInsertion(int? generation)
     {
         public int? Generation { get; } = generation;
-        public volatile int Attempts = -1;
-        public int? Remaining => Attempts is >= 0 and var count ? count : null;
+        private readonly int[] _attempts = [-1, -1];
+        public int? Remaining(bool signaturePin) =>
+            Volatile.Read(ref _attempts[signaturePin ? 1 : 0]) is >= 0 and var count ? count : null;
+        public void SetRemaining(bool signaturePin, int count) =>
+            Volatile.Write(ref _attempts[signaturePin ? 1 : 0], count);
     }
     private readonly Dictionary<string, TokenInsertion> _insertions = new(StringComparer.Ordinal);
 
@@ -41,9 +45,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         }
     }
 
-    public int? TokenRemainingAttempts(string reader)
+    public int? TokenRemainingAttempts(string reader, bool usesSignaturePin = false)
     {
-        lock (_insertions) return _insertions.GetValueOrDefault(reader)?.Remaining;
+        lock (_insertions) return _insertions.GetValueOrDefault(reader)?.Remaining(usesSignaturePin);
     }
 
     private TokenInsertion InsertionFor(string reader)
@@ -65,11 +69,24 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         set => _experimentalTokens = value;
     }
 
+    /// <summary>Separately opt in to the installed provider for original SafeNet eToken devices.</summary>
+    public bool SafeNetClientEnabled
+    {
+        get => _safeNetClientEnabled;
+        set => _safeNetClientEnabled = value;
+    }
+
     // Synthetic-token tests supply a private test chain without changing the production trust anchors.
     internal Func<ICardTransport, bool, EPass2003Card>? OpenEPass2003 { get; init; }
+    internal Func<ICardTransport, bool, IDPrimeCard>? OpenIDPrime { get; init; }
+    internal (ISafeNetClientProvider Provider, UsbTokenTrust Trust)? SyntheticSafeNetClient { get; init; }
 
     /// <summary>When explicitly selecting ePass2003, never fall back to an eID or a partial reader-name match.</summary>
     public string? RequiredEPass2003Reader { get; init; }
+    /// <summary>Require the exact IDPrime reader and a supported signing profile.</summary>
+    public string? RequiredIDPrimeReader { get; init; }
+    /// <summary>Allow the optional client only for a matching original SafeNet eToken in this reader.</summary>
+    public string? RequiredSafeNetClientReader { get; init; }
 
     /// <param name="connect">Opens a fresh transport per operation (e.g. <c>() =&gt; WinSCardTransport.Connect()</c>).</param>
     /// <param name="trust">TSA/OCSP/CRL client; a default <see cref="TrustServices"/> when null.</param>
@@ -284,6 +301,12 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var der = summary.Der;
+            if ((summary.UsesSignaturePin || summary.IsSafeNetClient) && files.Count != 1)
+                throw new CardException(CardErrorKind.Format, "This SafeNet token requires separate approval for each document.");
+            if ((summary.IsIDPrime || summary.IsSafeNetClient) && digestAlgorithm is not null &&
+                !digestAlgorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
+                !digestAlgorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
+                throw new CardException(CardErrorKind.Format, "SafeNet signing requires SHA-256.");
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
                                 files.Select(Path.GetFileName).OfType<string>().ToArray(), label), digestAlgorithm);
@@ -473,33 +496,54 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             throw new TravelDocumentException(TravelDocumentFailure.InvalidInput);
         lock (s_cardLock)
         {
-            return IdentityDocumentConnection.Read(IdentityConnect ?? _connect, ExperimentalTokens, reader,
+            return IdentityDocumentConnection.Read(IdentityConnect ?? _connect, reader,
                 expectedCertificateDer, documentNumber, birthDate, expiryDate, cancellation);
         }
     }
 
     // MARK: - Internals
 
-    private sealed record LocalCard(CosmoXCard? Eid, EPass2003Card? Token, TokenInsertion? Insertion = null);
+    private sealed record LocalCard(CosmoXCard? Eid, IUsbSigningToken? Token, TokenInsertion? Insertion = null);
 
-    private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly,
+    private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly, Action releaseReader,
                                bool localReaderOnly = false, string? selectedReader = null)
     {
-        var supported = EPass2003Card.Matches(atr);
+        var epass = EPass2003Card.Matches(atr);
+        var idPrime = IDPrimeCard.Matches(atr);
+        var family = TokenRecognizer.Family(atr);
         if (RequiredEPass2003Reader is { } required &&
-            (!supported || !string.Equals(required, transport.ReaderName, StringComparison.Ordinal)))
+            (!epass || !string.Equals(required, transport.ReaderName, StringComparison.Ordinal)))
             throw new CardException(CardErrorKind.CardChanged, "Expected ePass2003 in the selected reader.");
+        if (RequiredIDPrimeReader is { } expected &&
+            (!idPrime || !string.Equals(expected, transport.ReaderName, StringComparison.Ordinal)))
+            throw new CardException(CardErrorKind.CardChanged, "Expected SafeNet IDPrime in the selected reader.");
+        if (RequiredSafeNetClientReader is { } clientReader &&
+            (family != TokenFamily.SafeNetJava || !string.Equals(clientReader, transport.ReaderName, StringComparison.Ordinal)))
+            throw new CardException(CardErrorKind.CardChanged, "Expected SafeNet eToken in the selected reader.");
 
         var enabled = ExperimentalTokens;
-        if (supported && !eidOnly && enabled)
+        if (family == TokenFamily.SafeNetJava && enabled && SafeNetClientEnabled && !eidOnly)
+        {
+            var reader = transport.ReaderName;
+            var original = (byte[])atr!.Clone();
+            var insertion = InsertionFor(reader);
+            // The installed client owns its own connection. Never hold PC/SC across a provider call.
+            releaseReader();
+            var (provider, trust) = SyntheticSafeNetClient ??
+                (new SafeNetClientProvider(), new UsbTokenTrust(ChainCertificates.MdqSign, ChainCertificates.MdTrustCa));
+            return new LocalCard(null, new SafeNetClientToken(reader, original, _connect, provider, trust), insertion);
+        }
+        if ((epass || idPrime) && !eidOnly && enabled)
         {
             var insertion = InsertionFor(transport.ReaderName);
-            var token = OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled);
+            IUsbSigningToken token = idPrime
+                ? OpenIDPrime?.Invoke(transport, enabled) ?? new IDPrimeCard(transport, enabled)
+                : OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled);
             return new LocalCard(null, token, insertion);
         }
 
-        if ((supported || ExperimentalTokens || eidOnly) && TokenRecognizer.Family(atr) is { } family)
-            throw new CardException(CardErrorKind.UnsupportedToken, $"{family.DisplayName()} is unavailable for this operation.");
+        if (family is { } known && (epass || known != TokenFamily.EPass2003 || enabled || eidOnly))
+            throw new CardException(CardErrorKind.UnsupportedToken, $"{known.DisplayName()} is unavailable for this operation.");
 
         var eid = new CosmoXCard(transport, _trace);
         if (localReaderOnly) eid.RequireLocalReader(selectedReader);
@@ -525,7 +569,14 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                 throw;
             }
 
-            using (transport)
+            var held = true;
+            void ReleaseReader()
+            {
+                if (!held) return;
+                held = false;
+                transport.Dispose();
+            }
+            try
             {
                 var connected = transport.ReaderName;
                 var idle = previous as ReaderState.CardPresent ?? new ReaderState.CardPresent(connected, null);
@@ -541,9 +592,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                     PublishReaderState(new ReaderState.Busy(connected, SigningStep.Authenticating));
                     Report(SigningStep.Authenticating);
                     // PC/SC also accepts substrings. A wallet selection must never drift to a similar reader name.
-                    if (reader is not null && EPass2003Card.Matches(atr) && !string.Equals(reader, connected, StringComparison.Ordinal))
+                    if (reader is not null && TokenRecognizer.Family(atr) is not null && !string.Equals(reader, connected, StringComparison.Ordinal))
                         throw new CardException(CardErrorKind.CardChanged, "The selected token reader changed.");
-                    var result = operation(OpenCard(transport, atr, eidOnly || localReaderOnly, localReaderOnly, reader));
+                    var result = operation(OpenCard(transport, atr, eidOnly || localReaderOnly, ReleaseReader, localReaderOnly, reader));
                     PublishReaderState(idle);
                     log.Record("card.session.done", ("ms", Elapsed()));
                     return result;
@@ -562,6 +613,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                     throw;
                 }
             }
+            finally { ReleaseReader(); }
         }
     }
 
@@ -587,7 +639,13 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     {
         Report(SigningStep.ReadingCertificate);
         if (card.Token is not { } token) return [CertificateSummary.FromDer(card.Eid!.ReadCertificate())];
-        return token.Certificates.Select(der => CertificateSummary.FromDer(der) with { IsEPass2003 = true }).ToArray();
+        return token.Certificates.Select(der => CertificateSummary.FromDer(der) with
+        {
+            IsEPass2003 = token.Family == TokenFamily.EPass2003,
+            IsIDPrime = token.Family == TokenFamily.IdPrime,
+            IsSafeNetClient = token.Family == TokenFamily.SafeNetJava,
+            UsesSignaturePin = token.UsesSignaturePin(der),
+        }).ToArray();
     }
 
     private static Func<string?, ICardTransport> AnyReader(Func<ICardTransport> connect)
@@ -603,7 +661,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         if (card.Token is not null)
         {
             digestInfo = (byte[])digestInfo.Clone();
-            EPass2003Card.ValidateDigestInfo(digestInfo);
+            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: summary.IsIDPrime || summary.IsSafeNetClient);
         }
         // Keep the DER used for signing separate from the copy given to the consent code.
         var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
@@ -613,7 +671,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             Documents = documents,
             Format = format,
             Certificate = presented,
-            RemainingAttempts = card.Insertion?.Remaining,
+            RemainingAttempts = card.Insertion?.Remaining(summary.UsesSignaturePin),
         });
         if (answer.IsCancelled)
             throw new CardException(CardErrorKind.Cancelled, "Signing cancelled by the user");
@@ -625,18 +683,22 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         Report(SigningStep.VerifyingPin);
         if (card.Token is { } token)
         {
-            if (!ExperimentalTokens)
-                throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
+            void EnsureEnabled()
+            {
+                if (!ExperimentalTokens || (summary.IsSafeNetClient && !SafeNetClientEnabled))
+                    throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
+            }
+            EnsureEnabled();
             Report(SigningStep.Signing);
             try
             {
-                var signature = token.Sign(digestInfo, answer.Pin!, summary.Der);
-                card.Insertion!.Attempts = -1;
+                var signature = token.Sign(digestInfo, answer.Pin!, summary.Der, EnsureEnabled);
+                card.Insertion!.SetRemaining(summary.UsesSignaturePin, -1);
                 return signature;
             }
             catch (CardException error) when (error.Kind is CardErrorKind.WrongPin or CardErrorKind.PinBlocked)
             {
-                if (error.RemainingAttempts is { } attempts) card.Insertion!.Attempts = attempts;
+                if (error.RemainingAttempts is { } attempts) card.Insertion!.SetRemaining(summary.UsesSignaturePin, attempts);
                 throw;
             }
         }

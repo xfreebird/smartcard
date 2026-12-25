@@ -70,7 +70,7 @@ class SigningBridgeRoutes(
     private fun stamp(id: String, job: SignJob, certificate: CertificateSummary): PdfStampPlacement? {
         val preview = previewPdf ?: return null
         // A USB token approval never grants or extends a portal session, including stamp previews.
-        if (certificate.isEPass2003) {
+        if (certificate.isUsbToken) {
             if (!previewPdfEnabled()) return null
             return when (val decision = preview(Document("document.pdf", job.data), certificate, job.origin)) {
                 PdfStampDecision.Cancel -> throw CardError.Cancelled()
@@ -130,11 +130,11 @@ class SigningBridgeRoutes(
         val models = cards().mapIndexed { index, card ->
             val c = card.certificate
             // A renewal can leave two valid certificates with the same holder and issuer.
-            val name = if (c.isEPass2003) {
+            val name = if (c.isUsbToken) {
                 val expiry = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(c.notAfter)
                 "${c.commonName} · $expiry · SHA-256 ${Sha.sha256(card.der).toHex().take(16)}…"
             } else c.commonName
-            val label = if (c.isEPass2003) name else name + ByteArray(2).also(random::nextBytes).toHex()
+            val label = if (c.isUsbToken) name else name + ByteArray(2).also(random::nextBytes).toHex()
             "{" + listOf(
                 "certificateId" to MiniJson.quote(c.sha1Hex),
                 "label" to MiniJson.quote(label),
@@ -252,14 +252,16 @@ class SigningBridgeRoutes(
         var reused: CharArray? = null
         try {
             val card = pickCard(job.certificateDer)
+            if (card.certificate.isIDPrime && !job.pdf && job.digest != XadesDigest.SHA256)
+                throw CardError.Protocol("Unsupported SafeNet signature input")
             val placement = if (job.pdf) stamp(id, job, card.certificate) else null
             // Token PINs never enter the portal's reusable eID PIN sessions.
-            if (!card.certificate.isEPass2003)
+            if (!card.certificate.isUsbToken)
                 reused = job.usePinSession?.let { reusablePin(it, job.origin, card.certificate.sha1Hex) }
             val reusable = reused
             val sessionConsent = Consent { request ->
                 card.certificate.requireSameCard(request.certificate)
-                if (card.certificate.isEPass2003) {
+                if (card.certificate.isUsbToken) {
                     val current = pickCard(card.der)
                     if (current.readerId != card.readerId) throw CardError.NoCard()
                     card.certificate.requireSameCard(current.certificate)

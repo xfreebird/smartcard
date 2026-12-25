@@ -18,17 +18,20 @@ class ConsentBrokerTest {
     @Test fun tokenPinCannotBeRememberedEvenWhenTheCallerRequestsIt() {
         val broker = ConsentBroker()
         val executor = Executors.newSingleThreadExecutor()
-        val token = request.certificate.copy(isEPass2003 = true)
+        val tokens = listOf(request.certificate.copy(isEPass2003 = true),
+            request.certificate.copy(isIDPrime = true), request.certificate.copy(isIDPrime = true, usesSignaturePin = true))
         try {
-            val result = executor.submit<ConsentResult> { broker.obtain(request.copy(certificate = token)) }
-            val prompt = runBlocking { withTimeout(2_000) { broker.pending.filterNotNull().first() } }
-            assertTrue(prompt.request.isEPass2003)
-            val entered = "Synthetic!".toCharArray()
-            prompt.answer(ConsentResult.Pin(entered), rememberPin = true)
-            assertSame(entered, (result.get(2, TimeUnit.SECONDS) as ConsentResult.Pin).pin)
-            entered.fill('\u0000')
-            assertNull(broker.afterSuccess(request.certificate))
-            assertNull(broker.afterSuccess(token))
+            for (token in tokens) {
+                val result = executor.submit<ConsentResult> { broker.obtain(request.copy(certificate = token)) }
+                val prompt = runBlocking { withTimeout(2_000) { broker.pending.filterNotNull().first() } }
+                assertTrue(prompt.request.isUsbToken)
+                val entered = CharArray(6) { '7' }
+                prompt.answer(ConsentResult.Pin(entered), rememberPin = true)
+                assertSame(entered, (result.get(2, TimeUnit.SECONDS) as ConsentResult.Pin).pin)
+                entered.fill('\u0000')
+                assertNull(broker.afterSuccess(request.certificate))
+                assertNull(broker.afterSuccess(token))
+            }
         } finally { broker.cancelPending(); broker.discardRemembered(); executor.shutdownNow() }
     }
 

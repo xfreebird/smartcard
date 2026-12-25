@@ -805,6 +805,15 @@ enum L10n {
         case token_choose_certificate
         case token_epass_pin_hint
         case token_epass_pin_description
+        case token_safenet_pin_hint
+        case token_safenet_pin_description
+        case token_safenet_signature_pin_hint
+        case token_safenet_signature_pin_description
+        case token_safenet_signature_pin_single
+        case token_safenet_client_title
+        case token_safenet_client_detail
+        case token_safenet_client_pin_hint
+        case token_safenet_client_pin_description
         case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked

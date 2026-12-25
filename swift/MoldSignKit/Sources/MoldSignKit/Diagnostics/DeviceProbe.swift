@@ -1,7 +1,6 @@
 import Foundation
 
-/// A report about the device in the reader for people who help us support more devices: the Feitian
-/// ePass2003 and SafeNet tokens the vendor suite supports and we do not drive yet (spec/diagnostics.md §2).
+/// A read-only report for checking reader and token compatibility (spec/diagnostics.md §2).
 ///
 /// The probe is read-only by construction. Every command passes `allows`, which knows SELECT, READ BINARY,
 /// GET RESPONSE and GET DATA and nothing else: no PIN command, no authentication, no signature, no write.
@@ -66,7 +65,8 @@ public enum DeviceProbe {
             ?? (atr?.isEmpty == false ? "unknown" : "unavailable")
         session.lines.append("# summary")
         session.lines.append("atr-match " + confidence)
-        let signing = atr == EPass2003Channel.atr ? "experimental" : (match == nil ? "not-tested" : "unsupported")
+        let supported = atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil
+        let signing = supported ? "experimental" : (match == nil ? "not-tested" : "unsupported")
         session.lines.append("token-signing " + signing)
         session.lines.append("applications " + (session.statuses.isEmpty ? "-" : session.statuses.joined(separator: ",")))
         session.lines.append("result " + session.result)

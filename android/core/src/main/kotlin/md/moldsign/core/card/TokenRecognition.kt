@@ -2,9 +2,8 @@ package md.moldsign.core
 
 /**
  * USB signing tokens recognized by ATR (Phase TOK, experimental, off by default). Port of the Swift
- * `TokenRecognition.swift`; the table mirrors `spec/tokens/token-families.json`, whose ATRs come from the token
- * modules of MoldSign Desktop Suite 2.4.12 with one confirmed ePass2003 profile.
- * Only [EPass2003Card.matches] enables that driver. Other profiles remain recognition-only.
+ * `TokenRecognition.swift`; the table mirrors `spec/tokens/token-families.json`.
+ * Only [EPass2003Card.matches] and [IDPrimeCard.matches] enable signing.
  */
 enum class TokenFamily(val id: String, val displayName: String) {
     EPASS2003("epass2003", "Feitian ePass2003"),
@@ -25,8 +24,36 @@ class AtrPattern(atrHex: String, maskHex: String) {
     }
 }
 
+internal enum class IDPrimeProfile { MD930, MD930_PLUS, MD940 }
+
 object TokenRecognizer {
     private const val EXACT14 = "FFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+
+    private const val CONTACT_930 = "FFFF00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+    private const val USB_IDPRIME = "FFFF00FFFFFFFF00FFFFFFFFFFFFFF000000FFFFFFFFFFFF00"
+
+    private val idPrimeProfiles = listOf(
+        AtrPattern("3B7F00000080318065B0846160FB120FFD829000", CONTACT_930) to IDPrimeProfile.MD930,
+        AtrPattern("3B7F00000080318065B0846160FB120FFE829000", CONTACT_930) to IDPrimeProfile.MD930,
+        AtrPattern("3BFF0000008131004380318065B08400000012017882900000", USB_IDPRIME) to IDPrimeProfile.MD930_PLUS,
+        AtrPattern("3B7F00000080318065B085000000120FFE829000", "FFFF00FFFFFFFFFFFFFFFF000000FFFFFFFFFFFF") to IDPrimeProfile.MD940,
+        AtrPattern("3BFF0000008131004380318065B085000000120FFE82900000", USB_IDPRIME) to IDPrimeProfile.MD940,
+        AtrPattern("3BFF0000008131004380318065B08500000012017882900000", USB_IDPRIME) to IDPrimeProfile.MD940,
+    )
+
+    /** The 840 overlaps the 940 ATR mask but uses different key and PIN rules. */
+    internal fun idPrimeProfile(atr: ByteArray?): IDPrimeProfile? {
+        if (atr == null) return null
+        val profile = idPrimeProfiles.firstOrNull { it.first.matches(atr) }?.second ?: return null
+        val offset = if (atr.size == 20) 11 else 15
+        if (profile == IDPrimeProfile.MD940 && atr.u8(offset) == 3 && atr.u8(offset + 1) == 0 &&
+            atr.u8(offset + 2) == 0xEF) return null
+        return profile
+    }
+
+    /** Only the supported 3B 7F contact profiles use the Android reader's T=0 TPDU path. */
+    fun supportsIDPrimeT0(atr: ByteArray): Boolean =
+        atr.size == 20 && atr.u8(1) == 0x7F && idPrimeProfile(atr) != null
 
     /** Keep in sync with the spec file (TokenRecognitionTest compares them). */
     val patterns: List<Pair<TokenFamily, AtrPattern>> = listOf(
@@ -44,7 +71,7 @@ object TokenRecognizer {
             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"),
         TokenFamily.IDPRIME to AtrPattern("3BFF0000008131004380318065B00000000012021082900000",
             "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00"),
-    )
+    ) + idPrimeProfiles.map { TokenFamily.IDPRIME to it.first }
 
     /** The token family for this ATR, or null (an eID card, another card, or no ATR). */
     fun family(atr: ByteArray?): TokenFamily? {

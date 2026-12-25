@@ -4,25 +4,25 @@ import MoldSignKit
 extension CardItemContent {
     init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
         let cert = card.certificate
-        let tokenName = card.isEPass2003 ? TokenFamily.ePass2003.displayName : nil
+        let token: CardArt.USBToken? = card.tokenFamily.map { $0 == .ePass2003 ? .ePass2003 : .safeNet }
         let state: CardArt.Face.State
         if cert != nil { state = busy ? .busy : .ready }
         else if card.needsCertificateChoice { state = .chooseCertificate }
         else if let problem = card.problem { state = .problem(problem) }
         else { state = .reading }
         face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
-            validUntil: cert?.notAfter.map(card.isEPass2003 ? Format.tokenDate : Format.cardDate), issuer: cert?.issuerName,
+            validUntil: cert?.notAfter.map(card.isUSBToken ? Format.tokenDate : Format.cardDate), issuer: cert?.issuerName,
             state: state, reader: card.reader,
             hueShift: CardArt.hueShift(sha1Hex: cert?.sha1Hex, fallback: card.reader),
-            showsReader: true, reservesDisclosure: false, chosen: selected && expanded, tokenName: tokenName,
-            tokenHolder: card.isEPass2003 ? cert?.holder : nil,
-            tokenCertificateCount: card.isEPass2003 ? card.availableCertificates.count : 0)
+            showsReader: true, reservesDisclosure: false, chosen: selected && expanded, token: token,
+            tokenHolder: card.isUSBToken ? cert?.holder : nil,
+            tokenCertificateCount: card.isUSBToken ? card.availableCertificates.count : 0)
         self.selected = selected
         self.expanded = expanded
         disclosureLabel = localized(.linux_choose_card_count, String(count))
         disclosureTooltip = expanded ? L10n.text(.ui_close_list) : disclosureLabel
-        if let tokenName {
-            var parts = [tokenName]
+        if let family = card.tokenFamily {
+            var parts = [family.displayName]
             if let cert {
                 parts += [card.certificateLabel(cert), cert.issuerName, L10n.text(busy ? .ui_signing : .ui_ready_to_sign)]
             } else {

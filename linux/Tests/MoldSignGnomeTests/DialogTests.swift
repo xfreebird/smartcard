@@ -64,7 +64,7 @@ final class DialogTests: GnomeTestCase {
     func testEPass2003PINDialogPreservesPunctuationAndRejectsInvalidInputWithoutTruncation() throws {
         var result: PinEntry?
         presentPINDialog(parent: window.widget, request: PinRequest(holder: "TEST", purpose: "example.pdf", attemptsLeft: nil,
-                                                                     canRemember: false, vaultProblem: nil, isEPass2003: true)) { result = $0 }
+                                                                     canRemember: false, vaultProblem: nil, tokenPIN: .ePass2003)) { result = $0 }
         let pin = try XCTUnwrap(dialog)
         XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
         let field = passwordEntry(pin)
@@ -78,6 +78,59 @@ final class DialogTests: GnomeTestCase {
         GTKTest.pump(0.5)
         GTKTest.respond(pin, "sign")
         XCTAssertEqual(result?.pin, "aB#9 mixed")
+        XCTAssertEqual(result?.remember, false)
+    }
+
+    func testSafeNetUserPINDialog() throws {
+        try checkSafeNetPIN(.safeNetUser, description: .token_safenet_pin_description)
+    }
+
+    func testSafeNetSignaturePINDialog() throws {
+        try checkSafeNetPIN(.safeNetSignature, description: .token_safenet_signature_pin_description)
+    }
+
+    func testSafeNetClientPINPreservesPrintableASCIIWithoutTruncationOrSaving() throws {
+        var result: PinEntry?
+        let request = PinRequest(holder: "TEST", purpose: "example.pdf", attemptsLeft: nil,
+                                 canRemember: false, vaultProblem: nil, tokenPIN: .safeNetClient)
+        presentPINDialog(parent: window.widget, request: request) { result = $0 }
+        let pin = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(.token_safenet_client_pin_description)))
+        XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
+        let field = passwordEntry(pin)
+        let example = String(repeating: " A#9", count: 16)
+        for value in ["123", "1234ț", "1234\t", example + "X"] {
+            GTKTest.setText(field, value)
+            XCTAssertEqual(String(cString: gtk_editable_get_text(field.opaque)), value)
+            XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
+        }
+        GTKTest.setText(field, example)
+        XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 1)
+        GTKTest.pump(0.5)
+        GTKTest.respond(pin, "sign")
+        XCTAssertEqual(result?.pin, example)
+        XCTAssertEqual(result?.remember, false)
+    }
+
+    private func checkSafeNetPIN(_ type: PinRequest.TokenPIN, description: L10n.Key) throws {
+        var result: PinEntry?
+        let request = PinRequest(holder: "TEST", purpose: "example.pdf", attemptsLeft: nil,
+                                 canRemember: false, vaultProblem: nil, tokenPIN: type)
+        presentPINDialog(parent: window.widget, request: request) { result = $0 }
+        let pin = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(description)))
+        XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
+        let field = passwordEntry(pin)
+        for value in ["123", "1234A", "12 34", "１２３４", "12345678901234567"] {
+            GTKTest.setText(field, value)
+            XCTAssertEqual(String(cString: gtk_editable_get_text(field.opaque)), value)
+            XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
+        }
+        GTKTest.setText(field, "0123456789012345")
+        XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 1)
+        GTKTest.pump(0.5)
+        GTKTest.respond(pin, "sign")
+        XCTAssertEqual(result?.pin, "0123456789012345")
         XCTAssertEqual(result?.remember, false)
     }
 
@@ -339,6 +392,22 @@ final class DialogTests: GnomeTestCase {
 
     // MARK: - Preferences
 
+    func testSafeNetClientIsUnavailableInsideFlatpakEvenWithPriorOptIn() throws {
+        setenv("FLATPAK_ID", "md.moldsign.MoldSign", 1)
+        defer { unsetenv("FLATPAK_ID") }
+        var settings = TestSettings.defaults
+        settings.experimentalTokensEnabled = true
+        settings.safeNetClientEnabled = true
+        let h = ControllerHarness(cards: 1, settings: settings)
+        harness = h
+        presentPreferences(parent: window.widget, controller: h.controller)
+        let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
+        let client = try XCTUnwrap(GTKTest.rows(preferences, titled: L10n.text(.token_safenet_client_title)).first)
+        XCTAssertEqual(gtk_widget_get_visible(client), 0)
+        XCTAssertTrue(h.controller.service.experimentalTokens)
+        XCTAssertFalse(h.controller.service.safeNetClientEnabled)
+    }
+
     func testPreferencesSwitchesDriveTheController() throws {
         let h = ControllerHarness(cards: 2)
         harness = h
@@ -358,8 +427,19 @@ final class DialogTests: GnomeTestCase {
         XCTAssertFalse(h.controller.settings.browserExternal)
         h.controller.setBrowserExternal(true)
         XCTAssertTrue(h.controller.settings.browserExternal)
+        let client = try XCTUnwrap(row(.token_safenet_client_title))
+        XCTAssertEqual(gtk_widget_get_sensitive(client), 0)
         GTKTest.setActive(row(.token_experimental_title), true)
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
+        GTKTest.pump()
+        XCTAssertTrue(gtk_widget_get_sensitive(client) != 0)
+        GTKTest.setActive(client, true)
+        XCTAssertTrue(h.controller.settings.safeNetClientEnabled)
+        GTKTest.setActive(row(.token_experimental_title), false)
+        GTKTest.pump()
+        XCTAssertFalse(h.controller.settings.safeNetClientEnabled)
+        XCTAssertEqual(adw_switch_row_get_active(client.opaque), 0)
+        XCTAssertEqual(gtk_widget_get_sensitive(client), 0)
         GTKTest.setActive(row(.legacy_client_title), true)
         XCTAssertTrue(h.controller.settings.legacyDesktopClientEnabled)
         XCTAssertNotNil(row(.automation_mcp_title))

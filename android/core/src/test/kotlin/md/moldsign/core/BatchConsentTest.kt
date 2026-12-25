@@ -24,6 +24,17 @@ class BatchConsentTest {
         second.pin.fill('\u0000')
     }
 
+    @Test fun idPrimeNeverReusesOrStoresTheBatchPin() {
+        val prompts = mutableListOf<ConsentRequest>()
+        val signature = cert.copy(isIDPrime = true, usesSignaturePin = true)
+        val names = listOf("one.pdf", "two.pdf")
+        BatchConsent(Consent { prompts += it; ConsentResult.Pin(CharArray(4)) }, names).use { batch ->
+            for (name in names) assertTrue(batch.obtain(request(name).copy(certificate = signature)) is ConsentResult.Pin)
+        }
+        assertEquals(names.map { listOf(it) }, prompts.map { it.documentNames })
+        assertTrue(prompts.all { it.certificate.usesSignaturePin })
+    }
+
     @Test fun changedCertificateStopsTheSessionWithoutAnotherPrompt() {
         var prompts = 0
         val batch = BatchConsent(Consent { prompts++; ConsentResult.Pin(charArrayOf('0')) })

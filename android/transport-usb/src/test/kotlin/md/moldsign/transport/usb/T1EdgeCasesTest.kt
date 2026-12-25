@@ -31,6 +31,16 @@ class T1EdgeCasesTest {
         assertFalse(T1({ _, _ -> byteArrayOf(0, 0xE1.toByte()) }).negotiateIfsd(254))
     }
 
+    @Test fun verifyBlocksAreErasedAndNeverRetransmitted() {
+        val (engine, sent) = scripted(block(0x81))
+        try {
+            engine.transmit("0020008304".decodeHex() + ByteArray(4))
+            fail("unexpected VERIFY success")
+        } catch (_: CardError.CardNotResponding) {}
+        assertEquals(1, sent.size)
+        assertTrue(sent.single().all { it.toInt() == 0 })
+    }
+
     @Test fun repeatedBlocksAndRetransmissionRequestsAreBounded() {
         // The card keeps sending the I-block the host already accepted.
         val (outOfSequence, _) = scripted(block(0x20, "90".decodeHex()), block(0x00, "00".decodeHex()))

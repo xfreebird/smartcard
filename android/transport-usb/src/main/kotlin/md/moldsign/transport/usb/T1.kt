@@ -42,17 +42,25 @@ class T1(
 
     /** Sends [apdu] and returns the card's complete response (data + SW). */
     fun transmit(apdu: ByteArray): ByteArray {
-        val chunks = if (apdu.isEmpty()) listOf(apdu) else apdu.asList().chunked(ifsc).map { it.toByteArray() }
+        val verify = apdu.size > 5 && apdu[0].toInt() == 0 && apdu[1].toInt() == 0x20
+        val blocks = if (apdu.isEmpty()) 1 else 1 + (apdu.size - 1) / ifsc
+        fun commandBlock(index: Int): ByteArray {
+            val start = index * ifsc
+            val chunk = apdu.copyOfRange(start, minOf(start + ifsc, apdu.size))
+            return try { iBlock(chunk, more = index + 1 < blocks) } finally { chunk.fill(0) }
+        }
         val received = ByteArrayOutputStream()
         var index = 0
         var receiving = false
         var errors = 0
-        var next = iBlock(chunks[0], more = chunks.size > 1)
+        var next = commandBlock(0)
         var lastNonS = next
         var bwi = 0
 
         while (true) {
-            val reply = parse(transceive(next, bwi))
+            val reply = try { parse(transceive(next, bwi)) } finally {
+                if (verify) next.fill(0)
+            }
             bwi = 0
             if (reply == null) { // bad LRC or length: ask the card to repeat its block
                 if (++errors > MAX_RETRIES) throw CardError.CardNotResponding("T=1: damaged blocks")
@@ -62,7 +70,7 @@ class T1(
             when {
                 reply.isI -> {
                     if (!receiving) {
-                        if (index + 1 < chunks.size) throw CardError.CardNotResponding("T=1: card answered before the command was sent")
+                        if (index + 1 < blocks) throw CardError.CardNotResponding("T=1: card answered before the command was sent")
                         hostNs = hostNs xor 1 // the first reply block acknowledges our last I-block
                         receiving = true
                     }
@@ -78,12 +86,13 @@ class T1(
                     }
                 }
                 reply.isR -> {
-                    if (!receiving && index + 1 < chunks.size && reply.nr == (hostNs xor 1)) {
+                    if (!receiving && index + 1 < blocks && reply.nr == (hostNs xor 1)) {
                         hostNs = hostNs xor 1 // chained I-block acknowledged
                         index++
                         errors = 0
-                        next = iBlock(chunks[index], more = index + 1 < chunks.size).also { lastNonS = it }
+                        next = commandBlock(index).also { lastNonS = it }
                     } else { // the card asks to repeat
+                        if (verify) throw CardError.CardNotResponding("T=1: VERIFY retransmission refused")
                         if (++errors > MAX_RETRIES) throw CardError.CardNotResponding("T=1: card keeps requesting retransmission")
                         next = lastNonS
                     }

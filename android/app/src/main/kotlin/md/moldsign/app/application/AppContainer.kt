@@ -132,7 +132,7 @@ class AppContainer(
         }
     }
 
-    /** Phase TOK: recognize tokens and sign with the supported ePass2003 profile (experimental, off by default). Re-reads the inserted cards. */
+    /** Phase TOK: recognize tokens and sign with supported USB token profiles (experimental, off by default). Re-reads the inserted cards. */
     var experimentalTokens: Boolean
         get() = app.getSharedPreferences("settings", 0).getBoolean(EXPERIMENTAL_TOKENS, false)
         set(value) {

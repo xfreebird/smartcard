@@ -4,7 +4,7 @@ namespace MoldSign.Core;
 
 /// <summary>
 /// A report about the device in the reader for people who help us support more devices: the Feitian ePass2003
-/// and SafeNet tokens the vendor suite supports and we do not drive yet (spec/diagnostics.md §2). Port of the
+/// and SafeNet USB token families (spec/diagnostics.md §2). Port of the
 /// Swift <c>DeviceProbe</c>; <c>spec/diagnostics/vectors.json</c> holds what both must write.
 /// <para>
 /// The probe is read-only by construction. Every command passes <see cref="Allows"/>, which knows SELECT,
@@ -116,7 +116,7 @@ public static class DeviceProbe
             }
             Lines.Add("# summary");
             Lines.Add("atr-match " + match);
-            Lines.Add("token-signing " + (EPass2003Card.Matches(atr) ? "experimental" : family is null ? "not-tested" : "unsupported"));
+            Lines.Add("token-signing " + (TokenRecognizer.SupportsSigning(atr) ? "experimental" : family is null ? "not-tested" : "unsupported"));
             Lines.Add("applications " + (_applications.Count == 0 ? "-" : string.Join(",", _applications)));
             Lines.Add("result " + Result);
         }

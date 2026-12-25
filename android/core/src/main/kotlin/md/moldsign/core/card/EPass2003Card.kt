@@ -1,10 +1,7 @@
 package md.moldsign.core
 
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
-import java.io.Closeable
 import java.security.GeneralSecurityException
-import java.security.cert.X509Certificate
-import java.util.Date
 
 /**
  * TOK-08. One login for a selected STISC certificate on a borrowed USB transport. The service owns
@@ -14,7 +11,7 @@ internal class EPass2003Card private constructor(
     private val transport: ApduTransport,
     issuerDER: ByteArray,
     rootDER: ByteArray?,
-) : Closeable {
+) : UsbSigningToken {
     constructor(transport: ApduTransport) : this(transport, ChainCerts.mdQSign, ChainCerts.mdTrustCA)
 
     /** A synthetic token has a locally issued certificate. No issuer is selected by the token. */
@@ -24,7 +21,9 @@ internal class EPass2003Card private constructor(
     private val identities: List<EPass2003Objects>
     private var consumed = false
 
-    val certificates: List<ByteArray> get() = identities.map { it.certificate.copyOf() }
+    override val family = TokenFamily.EPASS2003
+    override fun summary(der: ByteArray) = CertificateSummary.parse(der.copyOf()).copy(isEPass2003 = true)
+    override val certificates: List<ByteArray> get() = identities.map { it.certificate.copyOf() }
     val certificate: ByteArray get() = identities.singleOrNull()?.certificate?.copyOf()
         ?: throw CardError.Protocol("Select an ePass2003 certificate")
 
@@ -35,37 +34,10 @@ internal class EPass2003Card private constructor(
                 throw CardError.Protocol("Unsupported ePass2003 application")
             }
             val candidates = EPass2003Objects.load(readFile(0x6F01, 1500), ::readFile)
-            val issuer = EPass2003Objects.parseCertificate(issuerDER)
-            if (rootDER != null) verifyIssuer(issuer, EPass2003Objects.parseCertificate(rootDER))
-            val now = Date()
-            identities = candidates.filter { candidate ->
-                val leaf = candidate.leaf
-                if (leaf.issuerX500Principal != issuer.subjectX500Principal ||
-                    now.before(leaf.notBefore) || now.after(leaf.notAfter)
-                ) return@filter false
-                verifyIssuer(leaf, issuer)
-                true
-            }
-            if (identities.isEmpty()) throw CardError.Protocol("No current MDQSign signing certificate")
-            if (identities.distinctBy { Sha.sha1(it.certificate).toHex() }.size != identities.size) {
-                throw CardError.Protocol("Ambiguous ePass2003 certificate identity")
-            }
+            identities = UsbTokenTrust(issuerDER, rootDER).eligible(candidates) { it.leaf }
         } catch (error: Exception) {
             channel.close()
             throw error
-        }
-    }
-
-    private fun verifyIssuer(subject: X509Certificate, issuer: X509Certificate) {
-        if (subject.issuerX500Principal != issuer.subjectX500Principal) {
-            throw CardError.Protocol("Unexpected ePass2003 certificate issuer")
-        }
-        try {
-            subject.checkValidity()
-            issuer.checkValidity()
-            subject.verify(issuer.publicKey)
-        } catch (_: GeneralSecurityException) {
-            throw CardError.Protocol("Invalid or expired ePass2003 certificate chain")
         }
     }
 
@@ -90,7 +62,8 @@ internal class EPass2003Card private constructor(
 
     /** Bind the live certificate and validate the complete DigestInfo before requesting a PIN challenge. */
     @Synchronized
-    fun sign(digestInfo: ByteArray, expectedCertificateDER: ByteArray, pin: CharArray): ByteArray {
+    override fun sign(digestInfo: ByteArray, expectedCertificateDER: ByteArray, pin: CharArray,
+                      enabled: () -> Boolean): ByteArray {
         if (consumed) throw CardError.Protocol("ePass2003 session ended")
         consumed = true
         try {
@@ -107,6 +80,7 @@ internal class EPass2003Card private constructor(
             if (!acceptsPIN(pin)) throw CardError.Protocol("Unsupported ePass2003 PIN format")
             transport.requirePowerOffOnClose()
             val challenge = channel.send(0x84, 0, 0, le = 8)
+            if (!enabled()) throw UnsupportedTokenException(family)
             authenticate(EPass2003Crypto.answer(challenge, pin))
 
             val handle = selected.privateHandle

@@ -85,7 +85,7 @@ final class EPass2003Tests: XCTestCase {
 
     /// Only this test service trusts the simulated identity. One connection per request.
     private func service(for token: SimulatedEPass2003, issuers: [Data]? = nil) -> SigningService {
-        let service = SigningService(ePass2003Issuers: issuers ?? [certificate])
+        let service = SigningService(tokenIssuers: issuers ?? [certificate])
         service.experimentalTokens = true
         service.readersWithCards = { [token.readerName] }
         var opened = false
@@ -123,7 +123,7 @@ final class EPass2003Tests: XCTestCase {
         legacy.atr = Data(hex: "3B9F958131FE9F006646530501001171DF00000000005A")
         let eidState = SimulatedCardState()
         let eid = try TestIdentity(commonName: "TEST EID")
-        let service = SigningService(ePass2003Issuer: certificate)
+        let service = SigningService(tokenIssuers: [certificate])
         service.experimentalTokens = true
         service.readersWithCards = { [token.readerName, "Legacy", "eID"] }
         service.transportFactory = { reader in
@@ -147,7 +147,7 @@ final class EPass2003Tests: XCTestCase {
         let second = try TestIdentity(commonName: "TEST REÎNNOIT")
         let identities = [TestIdentity.shared, second]
         let issuers = identities.map(\.certDER)
-        let service = SigningService(ePass2003Issuers: issuers)
+        let service = SigningService(tokenIssuers: issuers)
         service.experimentalTokens = true
         let reader = "Simulated ePass2003"
         service.readersWithCards = { [reader] }
@@ -500,7 +500,8 @@ private extension EPass2003Card {
     }
 
     func signPDF(_ pdf: Data, expectedSHA256: String, askingPIN: () throws -> String) throws -> Data {
-        try SigningCredential.ePass2003(self).withSignature(expectedSHA256: expectedSHA256, askingPIN: askingPIN) { cert, sign in
+        try SigningCredential.ePass2003(self).withSignature(expectedSHA256: expectedSHA256,
+                                                           askingPIN: { _ in try askingPIN() }) { cert, sign in
             try PAdESSigner().signPDF(pdf, certDER: cert, signBlock: sign)
         }
     }

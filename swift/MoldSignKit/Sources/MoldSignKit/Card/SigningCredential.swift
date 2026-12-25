@@ -1,24 +1,31 @@
 import Foundation
 
-/// The only two card operations shared by the eID and the supported USB signing token.
+/// The two operations shared by the eID and supported USB signing tokens.
 /// Keep eID-specific features (including file decryption) on SigningService.withCard.
 enum SigningCredential {
     case eid(CosmoXCard)
     case ePass2003(EPass2003Card)
+    case idPrime(IDPrimeCard)
+    #if os(macOS) || os(Linux)
+    case safeNetClient(SafeNetClientCard)
+    #endif
 
-    var isEPass2003: Bool {
-        if case .ePass2003 = self { return true }
-        return false
-    }
-
-    func certificates() throws -> [Data] {
+    func certificates() throws -> [SigningService.CertificateSummary] {
         switch self {
         case .eid(let card):
             try card.selectMF()
             try card.selectGenericADF()
-            return [try card.readCertificate()]
+            return [.init(der: try card.readCertificate())]
         case .ePass2003(let token):
-            return token.identities.map(\.certificate)
+            return token.identities.map { .init(der: $0.certificate, isEPass2003: true) }
+        case .idPrime(let token):
+            return token.identities.map {
+                .init(der: $0.certificate, isIDPrime: true, usesSignaturePIN: $0.usesSignaturePIN)
+            }
+        #if os(macOS) || os(Linux)
+        case .safeNetClient(let token):
+            return token.certificates.map { .init(der: $0, isSafeNetClient: true) }
+        #endif
         }
     }
 
@@ -26,18 +33,23 @@ enum SigningCredential {
     /// its complete input before invoking the single-use signature callback.
     func withSignature<T>(
         expectedSHA1: String? = nil, expectedSHA256: String? = nil, expectedDER: Data? = nil,
-        askingPIN: () throws -> String, progress: ((SigningService.Step) -> Void)? = nil,
+        expectedSignaturePIN: Bool? = false, askingPIN: (Bool) throws -> String,
+        progress: ((SigningService.Step) -> Void)? = nil,
         _ body: (Data, (Data) throws -> Data) throws -> T
     ) throws -> T {
         progress?(.readingCertificate)
-        if isEPass2003 && expectedDER == nil && expectedSHA256 == nil { throw CardError.cardChanged }
-        let matching = try certificates().filter { der in
-            if let expectedDER, der != expectedDER { return false }
-            if let expectedSHA1, der.sha1().hexString.lowercased() != expectedSHA1.lowercased() { return false }
-            if let expectedSHA256, der.sha256().hexString.lowercased() != expectedSHA256.lowercased() { return false }
+        let matching = try certificates().filter { candidate in
+            if candidate.isUSBToken && expectedDER == nil && expectedSHA256 == nil { return false }
+            if let expectedDER, candidate.der != expectedDER { return false }
+            if let expectedSHA1, candidate.sha1Hex != expectedSHA1.lowercased() { return false }
+            if let expectedSHA256, candidate.der.sha256().hexString.lowercased() != expectedSHA256.lowercased() { return false }
             return true
         }
-        guard matching.count == 1, let cert = matching.first else { throw CardError.cardChanged }
+        guard matching.count == 1, let selected = matching.first else { throw CardError.cardChanged }
+        // The CLI prompts from this live identity. App and bridge prompts have already
+        // named a PIN, so a replacement with a different PIN role must be rejected.
+        if let expectedSignaturePIN, selected.usesSignaturePIN != expectedSignaturePIN { throw CardError.cardChanged }
+        let cert = selected.der
         var used = false
         // Both callbacks are synchronous. The format writer may request its one signature
         // only while this reader session is held.
@@ -45,9 +57,12 @@ enum SigningCredential {
             return try body(cert) { digestInfo in
                 guard !used else { throw CardError.cardChanged }
                 used = true
+                if (selected.isIDPrime || selected.isSafeNetClient) && PhoneSignerDigestPolicy.algorithm(of: digestInfo) != .sha256 {
+                    throw CardError.signFailed("SafeNet requires SHA-256")
+                }
                 switch self {
                 case .eid(let card):
-                    let pin = try askingPIN()
+                    let pin = try askingPIN(false)
                     try card.selectGenericADF()
                     progress?(.verifyingPIN)
                     try card.verifyPIN(pin)
@@ -56,7 +71,14 @@ enum SigningCredential {
                     progress?(.signing)
                     return try card.sign(digestInfo: digestInfo)
                 case .ePass2003(let token):
-                    return try token.sign(digestInfo, certificate: cert, askingPIN: askingPIN, progress: progress)
+                    return try token.sign(digestInfo, certificate: cert, askingPIN: { try askingPIN(false) }, progress: progress)
+                case .idPrime(let token):
+                    return try token.sign(digestInfo, certificate: cert,
+                                          askingPIN: { try askingPIN(selected.usesSignaturePIN) }, progress: progress)
+                #if os(macOS) || os(Linux)
+                case .safeNetClient(let token):
+                    return try token.sign(digestInfo, certificate: cert, askingPIN: { try askingPIN(false) }, progress: progress)
+                #endif
                 }
             }
         }

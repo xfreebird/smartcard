@@ -91,7 +91,7 @@ public sealed partial class CardPage : Page
         RereadButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         StatusPill.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible; // the panel's own line says it
         var showEidActions = !onPhone &&
-                             State.SelectedItem?.Card?.Certificates.Any(c => c.IsEPass2003) != true;
+                             State.SelectedItem?.Card?.Certificates.Any(c => c.IsUsbToken) != true;
         PinActions.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
         TipsHeader.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
         TipsText.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;

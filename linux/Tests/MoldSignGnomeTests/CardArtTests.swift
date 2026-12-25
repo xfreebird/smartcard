@@ -70,13 +70,13 @@ final class CardArtTests: GnomeTestCase {
     }
 
     func testEPass2003UsesTokenArtworkAndAccessibleName() {
-        XCTAssertTrue(CardArt.hasUSBTokenIllustration)
+        XCTAssertNotNil(CardArt.USBToken.ePass2003.illustration)
         let certificate = Fixtures.certificate(sha1: "token", isEPass2003: true)
         let slot = CardSlot(reader: "Reader", generation: 1, certificate: certificate)
         for expanded in [true, false] {
             let content = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: expanded)
             XCTAssertTrue(content.label.contains(TokenFamily.ePass2003.displayName))
-            XCTAssertEqual(content.face.tokenName, TokenFamily.ePass2003.displayName)
+            XCTAssertEqual(content.face.token, .ePass2003)
             XCTAssertEqual(content.face.tokenHolder, certificate.holder)
             XCTAssertTrue(content.label.contains(certificate.issuerName))
             XCTAssertEqual(content.face.validUntil, certificate.notAfter.map(Format.tokenDate))
@@ -86,18 +86,35 @@ final class CardArtTests: GnomeTestCase {
     }
 
     func testEPass2003ChoiceAndBusyFacesFitBothWalletSizes() {
+        checkTokenWallet(family: .ePass2003, choices: Fixtures.tokenChoices, artwork: .ePass2003)
+    }
+
+    func testSafeNetUsesThalesArtworkBeforeAndAfterSelectingAKey() {
+        XCTAssertNotNil(CardArt.USBToken.safeNet.illustration)
+        XCTAssertNotEqual(CardArt.USBToken.safeNet.illustration, CardArt.USBToken.ePass2003.illustration)
+        XCTAssertEqual(CardArt.USBToken.safeNet.brand, "THALES")
+        XCTAssertEqual(CardArt.USBToken.safeNet.title, "SafeNet eToken")
+        checkTokenWallet(family: .idPrime, choices: Fixtures.safeNetChoices, artwork: .safeNet)
+        checkTokenWallet(family: .safeNetJava, choices: Fixtures.safeNetClientChoices, artwork: .safeNet)
+    }
+
+    private func checkTokenWallet(family: TokenFamily, choices: [SigningService.CertificateSummary], artwork: CardArt.USBToken) {
         let original = L10n.language
         defer { L10n.language = original }
         for language in ["en", "ro", "ru"] {
             L10n.language = language
-            var slot = CardSlot(reader: "Feitian ePass2003 USB", generation: 1, certificateChoices: Fixtures.tokenChoices)
+            var slot = CardSlot(reader: "Reader", generation: 1, certificateChoices: choices)
             let prompt = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: true)
             XCTAssertTrue(prompt.label.contains(L10n.text(.token_signing_certificates)))
             XCTAssertEqual(prompt.face.tokenCertificateCount, 2)
             XCTAssertNil(prompt.face.tokenHolder)
-            slot.certificate = Fixtures.tokenChoices[1]
+            XCTAssertTrue(prompt.label.contains(family.displayName))
+            XCTAssertEqual(prompt.face.token, artwork)
+            slot.certificate = choices[1]
             let busy = CardItemContent(card: slot, index: 0, count: 1, busy: true, selected: true, expanded: true)
             XCTAssertTrue(busy.label.contains(L10n.text(.ui_signing)))
+            XCTAssertTrue(busy.label.contains(family.displayName))
+            XCTAssertEqual(busy.face.token, artwork)
             for size in [CardArt.large, CardArt.compact] {
                 for face in [prompt.face, busy.face] {
                     let result = render(width: size.width, height: size.height) {

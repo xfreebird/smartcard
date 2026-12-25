@@ -16,12 +16,16 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
         method.value = nfc && controller.available
         preferences.edit().putBoolean("nfc", method.value).apply()
     }
-    fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate?.takeUnless { it.isEPass2003 }) }
-    fun choose(certificate: CertificateSummary?) { identity.value = certificate?.takeUnless { it.isEPass2003 } }
+    fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate?.takeUnless { it.isUsbToken }) }
+    fun choose(certificate: CertificateSummary?) { identity.value = certificate?.takeUnless { it.isUsbToken } }
 
     fun forget(id: String) { identity.update { it?.takeUnless { card -> card.sha1Hex == id } } }
 
-    fun select(certificate: CertificateSummary?) { choose(certificate); setEnabled(true) }
+    fun select(certificate: CertificateSummary?) {
+        if (certificate?.isUsbToken == true) return
+        choose(certificate)
+        setEnabled(true)
+    }
     fun cards(): List<BridgeCard> = if (enabled.value && controller.available)
         identity.value?.let { listOf(BridgeCard("nfc:${it.sha1Hex}", it)) } ?: emptyList() else emptyList()
 
@@ -41,7 +45,8 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
             if (enabled.value) throw CardError.Cancelled()
             return operation(fallback, consent)
         }
-        if (card.certificate.isEPass2003 || !enabled.value || identity.value?.sha1Hex != card.certificate.sha1Hex) throw CardError.Cancelled()
+        if (card.certificate.isUsbToken || !enabled.value || identity.value?.sha1Hex != card.certificate.sha1Hex) throw CardError.Cancelled()
+        card.certificate.requireSameCard(request.certificate)
         val answer = consent.obtain(request)
         val pin = (answer as? ConsentResult.Pin)?.pin ?: throw CardError.Cancelled()
         try {

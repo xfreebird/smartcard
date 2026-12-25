@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import md.moldsign.app.R
@@ -37,17 +38,19 @@ import java.util.Locale
 /** Fictional USB presentations in Robolectric. Both renewals belong to the same holder. */
 @Config(qualifiers = "ro-rRO-w411dp-h891dp-xhdpi")
 class TokenWalletUiTest : AppUiTest() {
-    private fun token(year: Int): CertificateSummary {
+    private fun token(year: Int, safeNet: Boolean = false, signaturePin: Boolean = false): CertificateSummary {
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
         return CertificateSummary.parse(TestEidCard("POPESCU ION").certificate).copy(
-            isEPass2003 = true, issuerCommonName = "MDQSign CA",
+            isEPass2003 = !safeNet, isIDPrime = safeNet, usesSignaturePin = signaturePin,
+            issuerCommonName = "MDQSign CA",
             notBefore = date.parse("${year - 4}-06-12")!!, notAfter = date.parse("$year-06-12")!!,
         )
     }
 
-    private fun present(cards: List<CertificateSummary>) {
+    private fun present(cards: List<CertificateSummary>, askPin: Boolean = false) {
         ShadowNfcAdapter.setNfcHardwareExists(false)
-        val service = object : SigningService by FakeSigningService(cards.first()) {
+        val signer = FakeSigningService(cards.first()).apply { askConsent = askPin }
+        val service = object : SigningService by signer {
             override fun certificates(reader: String?) = cards
             override fun certificate(reader: String?) = cards.single()
         }
@@ -55,15 +58,15 @@ class TokenWalletUiTest : AppUiTest() {
         awaitMain { app.container.wallet.value.selectedCard?.certificates?.size == cards.size }
     }
 
-    private fun assertTokenFace() {
+    private fun assertTokenFace(safeNet: Boolean = false) {
         assertTrue(showsTag("signing.token.face"))
-        assertTrue(shows("FEITIAN"))
-        assertTrue(shows("ePass2003"))
+        assertTrue(shows(if (safeNet) "THALES" else "FEITIAN"))
+        assertTrue(shows(if (safeNet) "SafeNet eToken" else "ePass2003"))
         assertFalse(showsTag("sign.identity"))
     }
 
     private fun assertReady(certificate: CertificateSummary) {
-        assertTokenFace()
+        assertTokenFace(certificate.isIDPrime)
         assertTrue(shows(certificate.commonName))
         val issuer = requireNotNull(certificate.issuerCommonName)
         val expiry = SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(certificate.notAfter)
@@ -90,15 +93,18 @@ class TokenWalletUiTest : AppUiTest() {
 
     @Test fun chooseARenewalByFingerprintAndSwitchWithoutChangingReaders() = chooseAndSwitch()
 
-    private fun chooseAndSwitch() {
-        val credentials = listOf(token(2029), token(2030))
+    @Config(qualifiers = "ru-rRU-w320dp-h640dp-night-xhdpi")
+    @Test fun safeNetFitsTheNarrowPhoneAndKeepsTheChosenCertificate() = chooseAndSwitch(safeNet = true)
+
+    private fun chooseAndSwitch(safeNet: Boolean = false) {
+        val credentials = listOf(token(2029, safeNet), token(2030, safeNet, signaturePin = safeNet))
         present(credentials)
         launch(capture = false).use { scenario ->
             lateinit var vm: MainViewModel
             scenario.onActivity { vm = ViewModelProvider(it)[MainViewModel::class.java] }
             awaitTag("token.certificate.choose")
             drawAll()
-            assertTokenFace()
+            assertTokenFace(safeNet)
             assertTrue(shows(string(R.string.token_signing_certificates)))
             assertTrue(shows("2", substring = false))
             assertFalse(shows(string(R.string.card_ready_to_sign)))
@@ -113,14 +119,9 @@ class TokenWalletUiTest : AppUiTest() {
                     row.assertTextEquals(certificate.commonName, optionDetails(certificate))
                     if (selected == option) row.assertIsSelected() else row.assertIsNotSelected()
                 }
-                clickTag("token.certificate.$index")
                 val chosen = credentials[index]
+                selectCertificate(vm, index, chosen)
                 val prefix = fingerprint(chosen)
-                until("selected certificate") {
-                    !showsTag("token.certificate.$index") && shows(prefix) &&
-                        vm.signCards.value.selected.certificate?.der.contentEquals(chosen.der)
-                }
-                assertNull(app.container.wallet.value.selectedCard?.certificate)
                 drawAll()
                 selected = index
                 tag("token.certificate.choose").assertTextEquals(prefix)
@@ -136,6 +137,20 @@ class TokenWalletUiTest : AppUiTest() {
         }
     }
 
+    private fun selectCertificate(vm: MainViewModel, index: Int, chosen: CertificateSummary) {
+        // Wallet state arrives from a worker. Drive the sheet's dismissal frames on the test's main thread.
+        compose.mainClock.autoAdvance = false
+        try {
+            clickTag("token.certificate.$index")
+            until("selected certificate") {
+                !showsTag("token.certificate.$index") && shows(fingerprint(chosen)) &&
+                    vm.signCards.value.selected.certificate?.der.contentEquals(chosen.der)
+            }
+            assertEquals(chosen.usesSignaturePin, vm.signCards.value.selected.certificate?.usesSignaturePin)
+            assertNull(app.container.wallet.value.selectedCard?.certificate)
+        } finally { compose.mainClock.autoAdvance = true }
+    }
+
     @Test fun documentReviewRequiresAnExplicitChoiceAndKeepsTheTokenVisible() {
         val credentials = listOf(token(2029), token(2030))
         present(credentials)
@@ -146,8 +161,9 @@ class TokenWalletUiTest : AppUiTest() {
             tag("sign.submit").assertIsNotEnabled()
             assertTokenFace()
             clickTag("token.certificate.choose")
-            clickTag("token.certificate.1")
-            awaitText(fingerprint(credentials[1]))
+            lateinit var vm: MainViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[MainViewModel::class.java] }
+            selectCertificate(vm, 1, credentials[1])
             drawAll()
             assertReady(credentials[1])
             tag("token.certificate.choose").assertTextEquals(fingerprint(credentials[1]))
@@ -169,6 +185,36 @@ class TokenWalletUiTest : AppUiTest() {
                 awaitText(string(R.string.step_signing))
                 assertFalse(shows(string(R.string.card_ready_to_sign)))
             } finally { app.container.endBusy() }
+        }
+    }
+
+    @Test fun safeNetSignaturePinIsExplicitAndCannotBeSavedOrSilentlyEdited() {
+        val selected = token(2029, safeNet = true, signaturePin = true)
+        present(listOf(selected), askPin = true)
+        launch(capture = false).use { scenario ->
+            awaitTag("reader.cards")
+            drawAll()
+            assertReady(selected)
+            clickTag("sign.pickFiles")
+            answerPicker(scenario, Uri.fromFile(File(app.filesDir, "example.pdf").apply { writeText("%PDF-1.7\n%%EOF\n") }))
+            awaitTag("sign.submit")
+            compose.mainClock.autoAdvance = false
+            clickTag("sign.submit")
+            until("the PIN sheet") { app.container.consentBroker.pending.value != null && showsTag("pin.field") }
+            drawAll()
+            assertTrue(showsDescription(string(R.string.token_safenet_signature_pin_hint)))
+            assertTrue(shows(string(R.string.token_safenet_signature_pin_description)))
+            assertFalse(shows(string(R.string.pin_remember)))
+            assertFalse(showsTag("pin.useSaved"))
+            tag("pin.field").performTextReplacement("1".repeat(16))
+            settle()
+            tag("pin.confirm").assertIsEnabled()
+            tag("pin.field").performTextReplacement("1".repeat(17))
+            settle()
+            tag("pin.confirm").assertIsNotEnabled()
+            clickTag("pin.cancel")
+            compose.mainClock.autoAdvance = true
+            until("cancelled signing") { app.container.consentBroker.pending.value == null && !app.container.busy.value }
         }
     }
 

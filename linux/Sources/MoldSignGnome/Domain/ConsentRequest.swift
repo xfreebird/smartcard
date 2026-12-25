@@ -14,7 +14,7 @@ struct ConsentRequest {
     var trustOrigin: String? {
         guard let localCertificateID, !localCertificateID.isEmpty,
               request.certificateSHA1 == nil || request.certificateSHA1 == localCertificateID,
-              !request.requiresNativePIN, !request.remoteCard, !request.contactlessCard, !request.isEPass2003,
+              !request.requiresNativePIN, !request.remoteCard, !request.contactlessCard, !request.isUSBToken,
               request.operation == .signData, request.batchSession == nil,
               request.inputPaths.isEmpty, request.outputPath == nil,
               let origin = request.origin,
@@ -33,6 +33,6 @@ struct ConsentRequest {
     }
 
     var usesPagePIN: Bool {
-        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && !request.isEPass2003 && request.inputPaths.isEmpty
+        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && !request.isUSBToken && request.inputPaths.isEmpty
     }
 }

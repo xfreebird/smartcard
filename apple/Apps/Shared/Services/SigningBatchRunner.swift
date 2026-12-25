@@ -8,7 +8,7 @@ final class SigningBatchRunner {
     private(set) var isRunning = false
 
     func run<Item, Context, Credential, Output>(
-        items: [Item], context: Context,
+        items: [Item], context: Context, authorizeEachItem: Bool = false,
         authorize: (Context, [Item]) async -> Credential?,
         sign: (Item, Context, Credential) async throws -> Output,
         didSign: (Item, Output, Credential) -> Void,
@@ -18,14 +18,23 @@ final class SigningBatchRunner {
         guard !isRunning else { return .alreadyRunning }
         isRunning = true
         defer { isRunning = false }
-        guard let credential = await authorize(context, items) else { return .cancelled }
+        var batchCredential: Credential?
         for item in items {
+            guard !Task.isCancelled else { return .cancelled }
+            let credential: Credential
+            if let batchCredential {
+                credential = batchCredential
+            } else {
+                guard let entry = await authorize(context, authorizeEachItem ? [item] : items) else { return .cancelled }
+                if !authorizeEachItem { batchCredential = entry }
+                credential = entry
+            }
             do {
                 let output = try await sign(item, context, credential)
                 didSign(item, output, credential)
             } catch {
                 didFail(item, error)
-                if shouldContinue(error) { continue }
+                if !authorizeEachItem && shouldContinue(error) { continue }
                 return .failed
             }
         }

@@ -8,14 +8,18 @@ extension SigningService {
     /// before VERIFY, the PIN is sent once, and the result is checked against that certificate before it
     /// is returned. Same card order as the browser-bridge signature (docs/09 §3.1b).
     public func signDigestInfo(_ digestInfo: Data, pin: String, reader: String? = nil, expectedCertificateDER: Data,
-                               expectedEPass2003: Bool = false,
+                               expectedEPass2003: Bool = false, expectedIDPrime: Bool = false,
+                               expectedSignaturePIN: Bool = false,
                                progress: ((Step) -> Void)? = nil) throws -> Data {
-        guard PhoneSignerDigestPolicy.algorithm(of: digestInfo) != nil else {
+        guard let algorithm = PhoneSignerDigestPolicy.algorithm(of: digestInfo),
+              !expectedIDPrime || algorithm == .sha256 else {
             throw PhoneSignerFailure(.invalidRequest)
         }
-        return try withCredential(reader: reader, route: expectedEPass2003 ? .ePass2003 : .eid, progress: progress) { credential in
+        let route = try Route(ePass2003: expectedEPass2003, idPrime: expectedIDPrime)
+        return try withCredential(reader: reader, route: route, progress: progress) { credential in
             let signature = try credential.withSignature(expectedDER: expectedCertificateDER,
-                                                          askingPIN: { pin }, progress: progress) { _, sign in
+                                                          expectedSignaturePIN: expectedSignaturePIN,
+                                                          askingPIN: { _ in pin }, progress: progress) { _, sign in
                 try sign(digestInfo)
             }
             guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: digestInfo,

@@ -48,10 +48,19 @@ data class CertificateSummary(
     val der: ByteArray? = null,
     /** Live USB credential only. Never register it as an eID or use a saved eID PIN. */
     val isEPass2003: Boolean = false,
+    val isIDPrime: Boolean = false,
+    /** IDPrime 940 can require the signature PIN instead of the user PIN. */
+    val usesSignaturePin: Boolean = false,
 ) {
+    val isUsbToken: Boolean get() = isEPass2003 || isIDPrime
+
+    internal fun sameCard(live: CertificateSummary): Boolean =
+        isEPass2003 == live.isEPass2003 && isIDPrime == live.isIDPrime &&
+            usesSignaturePin == live.usesSignaturePin && der != null && der.contentEquals(live.der)
+
     /** Bind a selected identity to the actual credential before releasing any PIN. */
     fun requireSameCard(live: CertificateSummary) {
-        if (isEPass2003 != live.isEPass2003 || der == null || !der.contentEquals(live.der))
+        if (!sameCard(live))
             throw CardError.CardChanged(sha1Hex, live.sha1Hex)
     }
 

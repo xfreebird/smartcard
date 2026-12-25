@@ -21,4 +21,5 @@ data class IdentityCardContent(
     /** Zero for an eID. Positive values keep all credentials on a single USB token face. */
     val tokenCertificateCount: Int = 0,
     val tokenBusy: Boolean = false,
+    val tokenBrand: UsbTokenBrand? = null,
 )

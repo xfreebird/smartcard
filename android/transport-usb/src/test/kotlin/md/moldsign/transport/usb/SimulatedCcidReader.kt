@@ -15,6 +15,8 @@ internal class SimulatedCcidReader(
     var t1: FakeT1Card? = null
         private set
     var failParameters = false
+    var parameterProtocol: Int? = null
+    var parameterReply: ByteArray? = null
     var powerOffReply: ((seq: Int) -> ByteArray)? = null
     @Volatile var cardPresent = true
     var atr: ByteArray = COSMOX_ATR
@@ -54,8 +56,9 @@ internal class SimulatedCcidReader(
                 ?: reply(0x81, seq, if (cardPresent) Ccid.ICC_PRESENT_INACTIVE else Ccid.ICC_ABSENT, 0, ByteArray(0))
             Ccid.PC_TO_RDR_SET_PARAMETERS -> {
                 parameters += data
-                if (failParameters) reply(0x82, seq, 0x40 or icc, Ccid.ERR_HW_ERROR, ByteArray(0))
-                else reply(0x82, seq, icc, 0, ByteArray(0))
+                parameterProtocol = message[7].toInt()
+                if (failParameters) reply(Ccid.RDR_TO_PC_PARAMETERS, seq, 0x40 or icc, Ccid.ERR_HW_ERROR, ByteArray(0))
+                else Ccid.command(Ccid.RDR_TO_PC_PARAMETERS, 0, seq, parameterReply ?: data, b7 = icc, b9 = message[7].toInt())
             }
             Ccid.PC_TO_RDR_ICC_POWER_ON -> when {
                 !cardPresent -> reply(0x80, seq, 0x40 or Ccid.ICC_ABSENT, Ccid.ERR_ICC_MUTE, ByteArray(0))

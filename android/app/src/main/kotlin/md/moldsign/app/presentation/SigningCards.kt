@@ -19,8 +19,8 @@ internal data class SigningCard(
     fun matches(other: SigningCard): Boolean {
         // A USB credential belongs to its exact slot and insertion, even if a second
         // reader presents the same certificate. It cannot become a saved eID page.
-        if (reader?.choices?.isNotEmpty() == true || certificate?.isEPass2003 == true ||
-            other.reader?.choices?.isNotEmpty() == true || other.certificate?.isEPass2003 == true) return key == other.key
+        if (reader?.choices?.isNotEmpty() == true || certificate?.isUsbToken == true ||
+            other.reader?.choices?.isNotEmpty() == true || other.certificate?.isUsbToken == true) return key == other.key
         val der = certificate?.der
         if (der != null) return der.contentEquals(other.certificate?.der)
         // A still-reading slot and a demo card have no DER. Never match by name or reader ID alone.
@@ -60,7 +60,7 @@ internal fun signingCards(
                     it.certificate != null && slot.choices.any { candidate -> candidate === it.certificate }
             } ?: slot
             val der = reader.certificate?.der?.takeIf { reader.isReady }
-            val saved = der?.takeUnless { reader.certificate?.isEPass2003 == true }
+            val saved = der?.takeUnless { reader.certificate?.isUsbToken == true }
                 ?.let { known.firstOrNull { der.contentEquals(it.der) } }
             val card = SigningCard(reader, saved)
             val duplicate = if (der != null) pages.indexOfFirst { it.matches(card) } else -1

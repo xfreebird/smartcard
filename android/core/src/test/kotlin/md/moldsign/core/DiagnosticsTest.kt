@@ -121,6 +121,8 @@ class DiagnosticsTest {
             Triple("3BD518008131FE7D8073C82110F4", "exact", "unsupported"),
             Triple("3B9F958131FE9F006646530500000071DF000000000000", "masked", "unsupported"),
             Triple("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental"),
+            Triple("3BFF9600008131FE4380318065B085A1B2C3120178829000AC", "masked", "experimental"),
+            Triple("3B7F96000080318065B0850300EF120FFE829000", "masked", "unsupported"),
             Triple("3B00", "unknown", "not-tested"),
             Triple("", "unavailable", "not-tested"),
         )) {

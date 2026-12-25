@@ -23,6 +23,7 @@ import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.DigestInfo
 import md.moldsign.core.TestEidCard
+import md.moldsign.core.XadesDigest
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import md.moldsign.core.phonesigner.PhoneSignerFailure
@@ -250,6 +251,37 @@ class ComputerSigningTest {
     }
 
     // MARK: In a reader
+
+    @Test fun safeNetAsksForEachDocumentAndChecksThePinRoleBeforeReleasingAPin() {
+        val token = certificate.copy(isIDPrime = true, usesSignaturePin = true)
+        signing.card = { ComputerSigningCard(token, "usb-1") }
+        reader.credential = { it.copy(isIDPrime = true, usesSignaturePin = true) }
+        for (index in 0..1) {
+            val req = request("sign-$index", index)
+            assertTrue(verified(sign(req).first, req))
+            assertEquals(listOf(req.documents[index]), prompts[index].documentNames)
+            assertTrue(prompts[index].certificate?.usesSignaturePin == true)
+        }
+        assertEquals(2, prompts.size)
+        reader.credential = { it.copy(isIDPrime = true) }
+        assertTrue(sign(request("changed")).first.exceptionOrNull() is CardError.CardChanged)
+        assertEquals(2, reader.pins.size)
+        assertTrue(wrongPins.isEmpty())
+    }
+
+    @Test fun safeNetRefusesNfcAndSha1BeforeAskingForAPin() {
+        val token = certificate.copy(isIDPrime = true)
+        signing.card = { ComputerSigningCard(token, null) }
+        val req = request("one")
+        assertEquals(PhoneSignerFailureCode.NoCard, code(sign(req).first))
+        signing.card = { ComputerSigningCard(token, "usb-1") }
+        val unsupported = PhoneSignerSignRequest("two", req.batch, 0, req.documents, null,
+            req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))
+        assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(unsupported).first))
+        assertTrue(prompts.isEmpty())
+        assertTrue(reader.calls.isEmpty())
+        assertTrue(radio.calls.isEmpty())
+    }
 
     @Test fun inAReaderOneApprovalServesTheBatchUntilItEnds() {
         signing.card = { ComputerSigningCard(certificate, "usb-1") }

@@ -22,7 +22,9 @@ final class AppController {
 
     // Sign
     private(set) var signItems: [SignItem] = []
-    private(set) var isSigning = false
+    private(set) var isSigning = false {
+        didSet { if !isSigning { readers.reloadTokensIfNeeded() } }
+    }
     private(set) var currentStep: UIStep?
     private(set) var lastSigned: [URL] = []
     private(set) var lastError: (message: String, recovery: String)?
@@ -200,6 +202,7 @@ final class AppController {
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
         phone.onChange = { [weak self] in self?.cardsChanged() }
         service.experimentalTokens = settings.experimentalTokensEnabled
+        service.safeNetClientEnabled = offersSafeNetClient && settings.experimentalTokensEnabled && settings.safeNetClientEnabled
     }
     private let bridge: any BridgeHosting
     private let authorization = BridgeAuthorizationCoordinator()
@@ -219,6 +222,8 @@ final class AppController {
     /// The interactive demo has no card, keyring or bridge I/O.
     private let demo: DemoMode?
     var isDemo: Bool { demo != nil }
+    /// Flatpak has its own /usr and cannot load a client installed on the host.
+    var offersSafeNetClient: Bool { !isDemo && !LoginStartup.sandboxed }
     var requestDemoMode: ((Bool) -> Void)?
     #if MOLDSIGN_DEMO
     private var demoDocuments: DemoDocuments?
@@ -444,7 +449,7 @@ final class AppController {
     func saveCurrentPIN() { savePINForCard(selectedCard) }
 
     func savePINForCard(_ card: CardSlot?) {
-        guard card?.isEPass2003 != true else { return }
+        guard card?.isUSBToken != true else { return }
         guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy,
               let card, let cert = card.certificate, vaultProblem == nil else {
             toast?(vaultProblem ?? L10n.text(.linux_cards_connect))
@@ -528,8 +533,13 @@ final class AppController {
         changed()
     }
 
+    /// A dedicated signature PIN or a SafeNet client login authorizes one signature.
+    var needsSingleDocument: Bool {
+        !usesPhone && preview == nil && certificate?.requiresSingleDocument == true && signItems.count > 1
+    }
+
     var canSign: Bool {
-        guard !signItems.isEmpty, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
+        guard !signItems.isEmpty, !needsSingleDocument, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
         return usesPhone ? phonePanel.canSign : preview == nil && status.canSign
     }
 
@@ -571,7 +581,7 @@ final class AppController {
         for index in signItems.indices where items.contains(where: { $0.id == signItems[index].id }) { signItems[index].error = nil }
         let what = items.count == 1 ? items[0].url.lastPathComponent : localized(.ui_value_documents, String(items.count))
         let holder = card.certificateLabel(cert)
-        obtainPIN(certID: cert.sha1Hex, holder: holder, isEPass2003: cert.isEPass2003,
+        obtainPIN(certID: cert.sha1Hex, holder: holder, tokenPIN: PinRequest.TokenPIN(cert),
                   purpose: holder + "\n" + items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: "\n"),
                   confirmStored: (heading: localized(.ui_sign_value, what),
                                   body: localized(.ui_using_the_certificate_of_value_mdqsign_and_the_saved_pin_value, cert.holder,
@@ -601,7 +611,7 @@ final class AppController {
                     onMain {
                         guard let self else { return }
                         if stored { self.setStoredPIN(true, certID: cert.sha1Hex) }
-                        if case .success = result, !cert.isEPass2003 { self.identityCards.register(cert.sha1Hex) }
+                        if case .success = result, !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
                         self.itemFinished(item, result, describe: Self.describe)
                     }
                 })
@@ -647,12 +657,12 @@ final class AppController {
         if let failure {
             switch failure {
             case CardError.wrongPIN(let remaining):
-                if !cert.isEPass2003 {
+                if !cert.isUSBToken {
                     lastAttemptsLeft = remaining
                     setStoredPIN(false, certID: certID)
                 }
             case CardError.pinBlocked:
-                if !cert.isEPass2003 { setStoredPIN(false, certID: certID) }
+                if !cert.isUSBToken { setStoredPIN(false, certID: certID) }
             case CardError.apduError(0x6985):
                 // card stuck: a re-insert gives it a new generation and a fresh read
                 if let index = cards.firstIndex(where: { $0.certificate?.sha1Hex == certID }) {
@@ -664,7 +674,7 @@ final class AppController {
             default:
                 break
             }
-            if cert.isEPass2003, case CardError.pinBlocked = failure {
+            if cert.isUSBToken, case CardError.pinBlocked = failure {
                 lastError = (L10n.text(.linux_pin_blocked), "")
             } else {
                 lastError = Self.describe(failure)
@@ -862,19 +872,21 @@ final class AppController {
     // MARK: - PIN (LNX-10)
 
     /// Stored PIN (after a confirmation when `confirmStored` is set) or the PIN dialog.
-    private func obtainPIN(certID: String, holder: String, isEPass2003: Bool, purpose: String,
+    private func obtainPIN(certID: String, holder: String, tokenPIN: PinRequest.TokenPIN?, purpose: String,
                            confirmStored: (heading: String, body: String)?, allowRemember: Bool,
                            fromBrowser: Bool = false,
                            isCurrent: @escaping () -> Bool = { true },
                            completion: @escaping (PinEntry?) -> Void) {
         // Token passwords are entered for this operation only. Bypass even the keyring lookup.
-        if isEPass2003 {
-            guard settings.experimentalTokensEnabled, isCurrent(), let ask = askPIN else { return completion(nil) }
+        if let tokenPIN {
+            guard tokenPIN.enabled(in: settings), isCurrent(), let ask = askPIN else { return completion(nil) }
+            let revision = readers.tokenSettingsRevision
             let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: nil, canRemember: false,
-                                     vaultProblem: nil, fromBrowser: fromBrowser, isEPass2003: true)
+                                     vaultProblem: nil, fromBrowser: fromBrowser, tokenPIN: tokenPIN)
             presentWindow?()
             ask(request) { [weak self] entry in
-                guard self?.settings.experimentalTokensEnabled == true, isCurrent(), let entry,
+                guard let self, self.readers.tokenSettingsRevision == revision,
+                      tokenPIN.enabled(in: self.settings), isCurrent(), let entry,
                       request.accepts(entry.pin) else { return completion(nil) }
                 completion(PinEntry(pin: entry.pin, remember: false))
             }
@@ -939,7 +951,7 @@ final class AppController {
 
     var pinChangeTarget: PINChangeTarget? {
         guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
-              !card.isEPass2003,
+              !card.isUSBToken,
               let cert = card.certificate, !cert.der.isEmpty else { return nil }
         return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
     }
@@ -1026,7 +1038,7 @@ final class AppController {
     }
 
     func forgetPIN() {
-        guard let cert = certificate, !cert.isEPass2003 else { return }
+        guard let cert = certificate, !cert.isUSBToken else { return }
         forgetPIN(forCertificateID: cert.sha1Hex)
     }
 
@@ -1193,12 +1205,17 @@ final class AppController {
         guard let cert = viaPhone ? phone.certificate : card?.certificate else {
             done(AgentSigningError.noCard); return
         }
+        if multiple && cert.requiresSingleDocument {
+            toast?(L10n.text(.token_safenet_signature_pin_single))
+            done(AgentSigningError.unavailable)
+            return
+        }
         isSigning = true
         if viaPhone { lookForPhoneDuringReview() }
         changed()
         if !viaPhone { presentWindow?() }
         func finish(_ count: Int, _ error: Error?) {
-            if count > 0 && !cert.isEPass2003 { self.identityCards.register(cert.sha1Hex) }
+            if count > 0 && !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
             self.isSigning = false
             if viaPhone {
                 self.currentStep = nil
@@ -1215,6 +1232,7 @@ final class AppController {
         }
 
         let certificateHash = cert.der.sha256().hexString
+        let tokenRevision = readers.tokenSettingsRevision
         let items = zip(documents, urls).map { document, url in
             agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp)
         }
@@ -1229,12 +1247,13 @@ final class AppController {
         let purpose = multiple ? String(format: L10n.text(.automation_mcp_batch_approve), documents.count) : documents[0].filename
         func reviewed(_ answer: [PDFStampPlacement?]?) {
             self.cancelStamp = nil
-            guard let placements = answer, placements.count == documents.count, authorized() else {
+            guard let placements = answer, placements.count == documents.count, authorized(),
+                  !cert.isUSBToken || self.readers.tokenSettingsRevision == tokenRevision else {
                 finish(0, AgentSigningError.cancelled); return
             }
             if let card {
-                self.obtainPIN(certID: cert.sha1Hex, holder: signingIdentity, isEPass2003: cert.isEPass2003,
-                               purpose: cert.isEPass2003 ? signingIdentity + "\n" + purpose : purpose,
+                self.obtainPIN(certID: cert.sha1Hex, holder: signingIdentity, tokenPIN: PinRequest.TokenPIN(cert),
+                               purpose: cert.isUSBToken ? signingIdentity + "\n" + purpose : purpose,
                                confirmStored: nil, allowRemember: false, isCurrent: authorized) { entry in
                     guard let entry, authorized() else { finish(0, AgentSigningError.cancelled); return }
                     willSign()
@@ -1248,7 +1267,7 @@ final class AppController {
                                appearance: placement, expectedCertificateSHA256: certificateHash)
                         }
                         onMain {
-                            if let error = result.error, !cert.isEPass2003 {
+                            if let error = result.error, !cert.isUSBToken {
                                 switch error {
                                 case CardError.wrongPIN, CardError.pinBlocked:
                                     self.vault.delete(certID: cert.sha1Hex)
@@ -1458,9 +1477,21 @@ final class AppController {
     /// Re-read inserted cards after changing token support so the selected credential reflects the new setting.
     func setExperimentalTokensEnabled(_ on: Bool) {
         guard on != settings.experimentalTokensEnabled else { return }
-        preferences.update { $0.experimentalTokensEnabled = on }
+        preferences.update {
+            $0.experimentalTokensEnabled = on
+            if !on { $0.safeNetClientEnabled = false }
+        }
         service.experimentalTokens = on
-        readers.rereadCards()
+        if !on { service.safeNetClientEnabled = false }
+        readers.tokenSettingsChanged()
+        changed()
+    }
+
+    func setSafeNetClientEnabled(_ on: Bool) {
+        guard offersSafeNetClient, settings.experimentalTokensEnabled, on != settings.safeNetClientEnabled else { return }
+        preferences.update { $0.safeNetClientEnabled = on }
+        service.safeNetClientEnabled = on
+        readers.tokenSettingsChanged()
         changed()
     }
 
@@ -1663,7 +1694,7 @@ final class AppController {
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             guard let error, !request.remoteCard else { return }
-            if request.isEPass2003 {
+            if request.isUSBToken {
                 if case CardError.cardChanged = error { self.rereadCards() }
                 let text = Self.describe(error)
                 if case CardError.wrongPIN = error { self.toast?(text.message + ". " + text.recovery) }
@@ -1713,10 +1744,14 @@ final class AppController {
 
     private func bridgeTarget(_ request: BridgeRequest) -> CardSlot? {
         // Browser selection is independent of the wallet. Bind it to the insertion and DER the core discovered.
-        if request.isEPass2003 {
-            guard let der = request.tokenCertificateDER, let reader = request.tokenReader,
+        if request.isUSBToken {
+            guard !request.isSafeNetClient || service.safeNetClientEnabled,
+                  let der = request.tokenCertificateDER, let reader = request.tokenReader,
                   var slot = cards.first(where: { $0.reader == reader }),
-                  let cert = slot.availableCertificates.first(where: { $0.isEPass2003 && $0.der == der }),
+                  let cert = slot.availableCertificates.first(where: { $0.der == der }),
+                  cert.isEPass2003 == request.isEPass2003, cert.isIDPrime == request.isIDPrime,
+                  cert.isSafeNetClient == request.isSafeNetClient,
+                  cert.usesSignaturePIN == request.usesSignaturePIN,
                   cert.sha1Hex == request.certificateSHA1 else { return nil }
             slot.certificate = cert
             return slot
@@ -1745,14 +1780,16 @@ final class AppController {
             target = bridgeTarget(request)
             holder = target.flatMap { slot in slot.certificate.map(slot.certificateLabel) } ?? request.certificateHolder ?? "—"
         }
-        let token = request.isEPass2003
-        guard token == (target?.isEPass2003 == true) else {
+        let token = request.isUSBToken
+        guard token == (target?.isUSBToken == true) else {
             authorization.resetTrust()
             return completion(.deny)
         }
         if token {
             guard settings.experimentalTokensEnabled, request.requiresNativePIN, !request.contactlessCard,
-                  let certificate = target?.certificate, request.certificateSHA1 == certificate.sha1Hex else {
+                  let certificate = target?.certificate,
+                  !certificate.requiresSingleDocument || request.documentCount == 1,
+                  request.certificateSHA1 == certificate.sha1Hex else {
                 authorization.resetTrust()
                 return completion(.deny)
             }
@@ -1766,7 +1803,7 @@ final class AppController {
                 guard let self else { answer(nil); return }
                 let host = ConsentRequest(request: request, holder: holder, hasStoredPIN: false).originHost
                 let purpose = request.documentName.map { "\(host) · \($0)" } ?? localized(.ui_value_document, host)
-                self.obtainPIN(certID: certID, holder: holder, isEPass2003: token,
+                self.obtainPIN(certID: certID, holder: holder, tokenPIN: target?.certificate.flatMap(PinRequest.TokenPIN.init),
                                purpose: token ? holder + "\n" + purpose : purpose,
                                confirmStored: nil, allowRemember: false, fromBrowser: true,
                                isCurrent: { [weak self] in

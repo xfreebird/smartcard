@@ -370,7 +370,12 @@ class SigningBridgeRoutesTest {
 
     @Test
     fun tokenPinAndStampApprovalAreNeverReusedByThePortal() {
-        val token = cert.copy(isEPass2003 = true)
+        checkTokenConsent(cert.copy(isEPass2003 = true))
+        checkTokenConsent(cert.copy(isIDPrime = true))
+        checkTokenConsent(cert.copy(isIDPrime = true, usesSignaturePin = true))
+    }
+
+    private fun checkTokenConsent(token: CertificateSummary) {
         val asked = IntArray(1)
         var previews = 0
         val r = SigningBridgeRoutes(FakeService(token), { listOf(BridgeCard("token", token)) },
@@ -403,9 +408,11 @@ class SigningBridgeRoutesTest {
     @Test
     fun tokenSwapBeforeConsentFailsEvenWithTheSameSummaryFingerprint() {
         val token = cert.copy(isEPass2003 = true)
-        for (live in listOf(cert, token.copy(der = TestCertificates.mdTrustCa))) {
+        val signature = cert.copy(isIDPrime = true, usesSignaturePin = true)
+        for ((selected, live) in listOf(token to cert, token to token.copy(der = TestCertificates.mdTrustCa),
+            signature to token, signature to signature.copy(usesSignaturePin = false))) {
             val asked = IntArray(1)
-            val r = routes(askPin(counter = asked), listOf(BridgeCard("token", token)), FakeService(live))
+            val r = routes(askPin(counter = asked), listOf(BridgeCard("token", selected)), FakeService(live))
             val id = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
             assertEquals(400, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
             assertEquals(0, asked[0])

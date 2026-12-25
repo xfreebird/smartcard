@@ -184,13 +184,18 @@ enum Fixtures {
 
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
                             notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000),
-                            isEPass2003: Bool = false) -> SigningService.CertificateSummary {
-        .init(der: Data((isEPass2003 ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
-              serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter, isEPass2003: isEPass2003)
+                            isEPass2003: Bool = false, isIDPrime: Bool = false, isSafeNetClient: Bool = false,
+                            usesSignaturePIN: Bool = false) -> SigningService.CertificateSummary {
+        .init(der: Data((isEPass2003 || isIDPrime || isSafeNetClient ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)",
+              issuer: "CN=MDQSign", issuerName: "MDQSign", serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter,
+              isEPass2003: isEPass2003, isIDPrime: isIDPrime, isSafeNetClient: isSafeNetClient, usesSignaturePIN: usesSignaturePIN)
     }
 
     /// Same name and end date, so a person must be able to distinguish these by their fingerprints.
     static let tokenChoices = ["111122223333", "444455556666"].map { certificate(sha1: $0, isEPass2003: true) }
+    static let safeNetChoices = [certificate(sha1: String(repeating: "a", count: 40), isIDPrime: true),
+                                 certificate(sha1: String(repeating: "b", count: 40), isIDPrime: true, usesSignaturePIN: true)]
+    static let safeNetClientChoices = ["c", "d"].map { certificate(sha1: String(repeating: $0, count: 40), isSafeNetClient: true) }
 
     static let readers = ["Reader A 00 00", "Reader B 01 00", "Reader C 02 00"]
 

@@ -88,14 +88,16 @@ class SignDocuments(
             expectedCertificateSha1 = certificateSHA1,
             allowedFormats = items.map { it.format.label }.toSet(),
         ).use { batch ->
-            // Check the selected certificate before every document, even when the batch already has a PIN.
-            val consent = Consent { live ->
-                if (selected == null && live.certificate.isEPass2003)
-                    throw CardError.Protocol("Select a token certificate before signing")
-                selected?.requireSameCard(live.certificate)
-                batch.obtain(live)
-            }
             for (item in items) {
+                // The core asks afresh for each SafeNet document. Bind every request to the selected PIN type.
+                val consent = Consent { live ->
+                    if (selected == null && live.certificate.isUsbToken)
+                        throw CardError.Protocol("Select a token certificate before signing")
+                    selected?.requireSameCard(live.certificate)
+                    if (live.certificate.isIDPrime && (live.documentNames != listOf(item.doc.name) || live.format != item.format.label))
+                        throw CardError.Cancelled()
+                    batch.obtain(live)
+                }
                 emit(Event.Started(item))
                 val saved = try {
                     val result = signing.signItem(data.document(item.doc), item, reason, consent, reader, certificateSHA1)
@@ -108,7 +110,7 @@ class SignDocuments(
                     throw error
                 } catch (error: Exception) {
                     emit(Event.Failed(item, error))
-                    if (selected?.isEPass2003 != true &&
+                    if (selected?.isUsbToken != true &&
                         (error is CardError.Format || error is CardError.Network || error is IOException)) continue
                     throw error
                 }

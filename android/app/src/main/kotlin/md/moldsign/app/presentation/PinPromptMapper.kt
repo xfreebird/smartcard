@@ -18,10 +18,12 @@ internal fun CertificateSummary.tokenDescription(): String {
 }
 
 private fun CertificateSummary.approvalName(): String =
-    if (isEPass2003) "$commonName\n${tokenDescription()}" else commonName
+    if (isUsbToken) "$commonName\n${tokenDescription()}" else commonName
 
 fun ConsentRequest.toPinPromptContent() =
-    PinPromptContent(certificate.approvalName(), requester, documentNames, format, attemptsLeft, certificate.isEPass2003)
+    PinPromptContent(certificate.approvalName(), requester, documentNames, format, attemptsLeft,
+        certificate.tokenBrand, certificate.usesSignaturePin)
 
 fun md.moldsign.app.application.PinRequest.toPinPromptContent(unknownHolder: String) =
-    PinPromptContent(certificate?.approvalName() ?: unknownHolder, requester, documentNames, format, attemptsLeft, isEPass2003)
+    PinPromptContent(certificate?.approvalName() ?: unknownHolder, requester, documentNames, format, attemptsLeft,
+        certificate?.tokenBrand, certificate?.usesSignaturePin == true)

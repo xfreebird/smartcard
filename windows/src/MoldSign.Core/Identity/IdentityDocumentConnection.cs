@@ -18,7 +18,7 @@ public sealed class ReaderBusyException() : Exception("Another program is using 
 /// </summary>
 internal static class IdentityDocumentConnection
 {
-    public static IdentityDocument Read(Func<string?, ICardTransport> connect, bool experimentalTokens, string reader,
+    public static IdentityDocument Read(Func<string?, ICardTransport> connect, string reader,
                                         byte[] expectedCertificateDer, string documentNumber, string birthDate, string expiryDate,
                                         CancellationToken cancellation)
     {
@@ -26,7 +26,8 @@ internal static class IdentityDocumentConnection
         try
         {
             using var transport = connect(reader);
-            if (TokenRecognizer.Family(transport.Atr) is { } family && (experimentalTokens || family == TokenFamily.EPass2003)) throw Fail(TravelDocumentFailure.WrongCard);
+            if (TokenRecognizer.Family(transport.Atr) is not null)
+                throw Fail(TravelDocumentFailure.WrongCard);
             cancellation.ThrowIfCancellationRequested();
             if (transport.ReaderName != reader) throw Fail(TravelDocumentFailure.WrongCard);
 
