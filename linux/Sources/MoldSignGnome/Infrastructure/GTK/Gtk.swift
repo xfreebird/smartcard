@@ -557,6 +557,22 @@ struct StatusHeader {
     }
 }
 
+/// GTK ticks run before layout. The second tick sees the allocation of
+/// widgets added this turn. Stop ticking once that layout has been used.
+func afterLayout(_ widget: Widget, _ action: @escaping () -> Void) {
+    var first = true
+    let update = { () -> gboolean in
+        if first { first = false; return 1 }
+        action()
+        return 0
+    }
+    let thunk: GtkTickCallback = { _, _, data in
+        unbox(data, as: (() -> gboolean).self)()
+    }
+    gtk_widget_add_tick_callback(widget, thunk, retained(update), releaseData)
+}
+
+
 /// Frame callbacks for layout-dependent behavior (e.g. centering a card after allocation).
 func onFrame(_ widget: Widget, _ update: @escaping () -> Void) {
     let thunk: GtkTickCallback = { _, _, data in

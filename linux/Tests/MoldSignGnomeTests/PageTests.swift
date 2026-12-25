@@ -346,6 +346,22 @@ final class PageTests: GnomeTestCase {
 
     // MARK: - Wallet
 
+    func testWalletCentersTheSelectedReaderAfterDiscoveryChangesPageCount() throws {
+        let (h, main) = window(cards: 2)
+        let c = h.controller
+        let wallet = main.signPage.wallet.root
+        let carousel = try XCTUnwrap(GTKTest.widgets(wallet, ofType: adw_carousel_get_type()).first)
+        c.selectCard(Fixtures.readers[1])
+        c.identityCards.register(String(repeating: "a", count: 40))
+        XCTAssertTrue(GTKTest.pump(until: {
+            adw_carousel_get_n_pages(carousel.opaque) == 3 &&
+            adw_carousel_get_interactive(carousel.opaque) != 0 &&
+            abs(adw_carousel_get_position(carousel.opaque) - 1) < 0.001
+        }))
+        XCTAssertEqual(c.selectedReaderName, Fixtures.readers[1])
+        XCTAssertEqual(gtk_widget_has_css_class(GTKTest.buttons(wallet, labelled: "●")[1], "accent"), 1)
+    }
+
     func testWalletSwipesToRegisteredCardWithoutPINAndKeepsReaderForBridge() throws {
         let (h, main) = window(cards: 1)
         let c = h.controller
@@ -362,9 +378,13 @@ final class PageTests: GnomeTestCase {
         let dots = GTKTest.buttons(wallet, labelled: "●")
         XCTAssertEqual(dots.count, 2)
         let savedPage = try XCTUnwrap(adw_carousel_get_nth_page(carousel.opaque, 1))
-        // The same native page-changed signal is delivered at the end of a swipe.
+        // Wait for the rebuilt carousel to become interactive, then ask
+        // libadwaita to settle a native swipe and report page-changed.
+        XCTAssertTrue(GTKTest.pump(until: { adw_carousel_get_interactive(carousel.opaque) != 0 }))
         adw_carousel_scroll_to(carousel.opaque, savedPage, 1)
-        XCTAssertTrue(GTKTest.pump(until: { c.signingWallet.selected == .saved(offline) }))
+        guard GTKTest.pump(until: { c.signingWallet.selected == .saved(offline) }) else {
+            return XCTFail("A native page change must update the signing selection")
+        }
         GTKTest.pump()
         XCTAssertEqual(gtk_widget_has_css_class(dots[1], "accent"), 1)
         XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.linux_wallet_insert)))

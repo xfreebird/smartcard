@@ -20,6 +20,7 @@ final class CardWallet {
     private var pages = [SigningWallet.Page]()
     private var compact = false
     private var rendering = false
+    private var aligning = false
     private var lastSelected: String?
 
     /// Reader whose context menu is open.
@@ -93,7 +94,7 @@ final class CardWallet {
 
         onSignal(carousel, "notify::position") { [weak self] _ in self?.fadeNeighbours() }
         onCarouselPageChanged(carousel) { [weak self] index in
-            guard let self, !self.rendering, self.pages.indices.contains(index),
+            guard let self, !self.rendering, !self.aligning, self.pages.indices.contains(index),
                   self.pages[index].key != self.lastSelected else { return }
             self.select(index)
         }
@@ -151,7 +152,10 @@ final class CardWallet {
         let state = wallet
         let rebuildNeeded = pages.map(\.key) != state.pages.map(\.key)
         pages = state.pages
-        if rebuildNeeded { rebuild() }
+        if rebuildNeeded {
+            rebuild()
+            if !pages.isEmpty { alignAfterLayout() }
+        }
         let multiple = pages.count > 1
         for widget in [pageDots, previousButton, nextButton] { setVisible(widget, multiple) }
         let saved: Bool
@@ -168,7 +172,7 @@ final class CardWallet {
         let enabled = canNavigate
         setSensitive(previousButton, enabled && current > 0)
         setSensitive(nextButton, enabled && current + 1 < pages.count)
-        adw_carousel_set_interactive(carousel.opaque, enabled && multiple ? 1 : 0)
+        adw_carousel_set_interactive(carousel.opaque, !aligning && enabled && multiple ? 1 : 0)
         let directory = controller.identityCards
         let accounts = Dictionary(grouping: pages.compactMap(\.account), by: { $0 })
         for (index, page) in pages.enumerated() {
@@ -207,12 +211,28 @@ final class CardWallet {
                 announce(root, content.label)
             }
         }
-        if rebuildNeeded || selected.key != lastSelected {
-            let animate = !rebuildNeeded && gtk_widget_get_mapped(root) != 0
-            lastSelected = selected.key
-            adw_carousel_scroll_to(carousel.opaque, items[current].root, animate ? 1 : 0)
+        if !aligning && lastSelected != selected.key {
+            adw_carousel_scroll_to(carousel.opaque, items[current].root, gtk_widget_get_mapped(root))
         }
+        lastSelected = selected.key
         fadeNeighbours()
+    }
+
+    /// New pages have no snap points until GTK allocates them. An early
+    /// scroll can silently leave the wrong face over the selected reader.
+    private func alignAfterLayout() {
+        guard !aligning else { return }
+        aligning = true
+        gtk_widget_set_opacity(carousel, 0)
+        afterLayout(carousel) { [weak self] in
+            guard let self else { return }
+            if let index = self.pages.firstIndex(where: { $0.key == self.lastSelected }) {
+                adw_carousel_scroll_to(self.carousel.opaque, self.items[index].root, 0)
+            }
+            self.aligning = false
+            gtk_widget_set_opacity(self.carousel, 1)
+            adw_carousel_set_interactive(self.carousel.opaque, self.canNavigate && self.pages.count > 1 ? 1 : 0)
+        }
     }
 
     private func fadeNeighbours() {
