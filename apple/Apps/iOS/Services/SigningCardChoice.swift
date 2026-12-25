@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// NFC keeps a compact choice; the reader exposes its live setup and card selection inline.
+/// Home pages through cards. Document review keeps the compact method and card choices.
 struct SigningCardChoice: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -24,12 +24,19 @@ struct SigningCardChoice: View {
     }
     private var readerHero: Bool { signing && !compact && !nfc }
 
+    private var homeWidth: CGFloat {
+        guard shortWorkspace else { return .infinity }
+        let multiple = model.homeReaderPages.count > 1 || (nfc && !model.knownSigningCertificates.isEmpty)
+        return multiple ? 400 : 336
+    }
+
     var body: some View {
         VStack(spacing: compact || shortWorkspace ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
             if !compact {
                 if signing {
                     MobileIdentityHome(nfc: nfc, idle: homeIdle && !showsGuide && !showsReaderGuide)
-                        .frame(maxWidth: shortWorkspace ? 336 : .infinity)
+                        .frame(maxWidth: homeWidth)
+                        .padding(.horizontal, sizeClass == .compact ? -24 : 0)
                 }
                 VStack(spacing: 10) {
                     Text(L10n.text(signing ? .guided_start : .guided_card_title))
@@ -58,23 +65,28 @@ struct SigningCardChoice: View {
                 if nfc && !model.knownSigningCertificates.isEmpty && !(signing && !compact) {
                     Divider().padding(.leading, 56)
                     Menu {
-                        Button(L10n.text(.nfc_use_another_card)) { model.useAnotherNFCCard() }
+                        Button(L10n.text(.nfc_use_another_card)) {
+                            if signing { model.selectHomeNFCCard(nil) }
+                            else { model.useAnotherNFCCard() }
+                        }
                             .accessibilityIdentifier("signing.nfc.anotherCard")
                         ForEach(model.knownSigningCertificates, id: \.sha1Hex) { certificate in
                             Button("\(certificate.holder) · \(certificate.sha1Hex.suffix(8))") {
-                                model.selectNFCCard(certificate.sha1Hex)
+                                if signing { model.selectHomeNFCCard(certificate) }
+                                else { model.selectNFCCard(certificate.sha1Hex) }
                             }
                             .accessibilityIdentifier("signing.nfc.identity.\(certificate.sha1Hex)")
                         }
                     } label: {
-                        choiceRow(icon: "person.crop.circle", title: model.nfcCertificate?.holder ?? L10n.text(.nfc_card_any))
+                        choiceRow(icon: "person.crop.circle", title: (signing ? model.documentNFCCertificate : model.nfcCertificate)?.holder ?? L10n.text(.nfc_card_any))
                     }.disabled(!model.canChangeSigningMethod).accessibilityIdentifier("signing.nfc.card")
                 } else if !nfc && !inlineReaderCards && !readerHero {
                     Divider().padding(.leading, 56)
                     Button { showsReaderCards = true } label: {
                         choiceRow(icon: model.status.cardPresent ? "person.crop.circle" : "cable.connector",
-                                  title: model.certificate?.holder ?? model.status.title,
-                                  caption: model.certificate == nil ? nil : model.selectedCard?.reader)
+                                  title: (signing ? model.documentCertificate : model.certificate)?.holder ?? model.status.title,
+                                  caption: signing && model.waitingForHomeCard ? L10n.text(.home_card_saved)
+                                     : model.certificate == nil ? nil : model.selectedCard?.reader)
                     }.disabled(!model.canChangeSigningMethod).accessibilityIdentifier("signing.reader.cards")
                 }
             }
@@ -91,7 +103,7 @@ struct SigningCardChoice: View {
                     }
                 }
             }
-            if readerHero, let card = model.pinChangeCard {
+            if readerHero, !model.waitingForHomeCard, let card = model.pinChangeCard {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 20) { readerActions(card) }
                     VStack(spacing: 0) { readerActions(card) }
@@ -108,7 +120,7 @@ struct SigningCardChoice: View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 16) {
-                        CardSelector(size: .large)
+                        CardSelector(size: .large, home: signing)
                         if model.displayedCards.count > 1 {
                             Text(L10n.text(.guided_reader_swipe))
                                 .font(.subheadline).foregroundStyle(.secondary)
@@ -178,6 +190,7 @@ struct NFCGuideView: View {
 
 struct CardHelpSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.documentSigningWorkspace) private var forDocument
     let usesReader: Bool
 
     var body: some View {
@@ -190,7 +203,7 @@ struct CardHelpSection: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if model.signingCertificate != nil {
+            if (forDocument ? model.documentCertificate : model.signingCertificate) != nil {
                 NavigationLink {
                     CardScreen(detailsOnly: true)
                 } label: {

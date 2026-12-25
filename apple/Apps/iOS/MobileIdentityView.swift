@@ -59,6 +59,7 @@ struct MobileIdentityView: View {
 
 struct IdentitySession: View {
     let source: MobileIdentitySource
+    @Environment(\.documentSigningWorkspace) private var forDocument
     @Environment(MobileIdentityPreview.self) private var preview
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -213,7 +214,7 @@ struct IdentitySession: View {
                 return
             case .nfc:
                 useNFC = nfcAvailable
-                let certificate = model.signingCertificate
+                let certificate = forDocument ? model.documentCertificate : model.signingCertificate
                 if let copy = preview.matching(requiresHolder: certificate != nil, holder: certificate?.subjectSerialNumber,
                                                certificate: certificate?.der) {
                     result = .saved(copy)
@@ -229,7 +230,7 @@ struct IdentitySession: View {
                     return
                 }
             }
-            let certificate = sourceCard?.certificate ?? model.signingCertificate
+            let certificate = sourceCard?.certificate ?? (forDocument ? model.documentCertificate : model.signingCertificate)
             let candidates = preview.index.candidates(for: certificate?.der)
             if candidates.isEmpty || (sourceCard != nil && candidates.count == 1 && candidates.first == preview.copy?.account) {
                 // No saved match. Go directly to the printed fields for this reader.

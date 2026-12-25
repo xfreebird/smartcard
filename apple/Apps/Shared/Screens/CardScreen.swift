@@ -38,6 +38,10 @@ struct CardScreen: View {
     #endif
     #if os(iOS)
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.documentSigningWorkspace) private var forDocument
+    private var detailCertificate: SigningService.CertificateSummary? {
+        forDocument ? model.documentCertificate : model.signingCertificate
+    }
     @State private var presentedSetting: MobileSettingsDestination?
     @State private var removal: SavedCardRemoval?
     #endif
@@ -80,7 +84,7 @@ struct CardScreen: View {
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: {
             if detailsOnly && !showsReaderCard { dismiss() }
         }))
-        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in removal = nil }
+        .onChange(of: detailCertificate?.sha1Hex) { _, _ in removal = nil }
         #endif
         #if os(macOS)
         .navigationTitle(L10n.text(.ui_card))
@@ -159,7 +163,7 @@ struct CardScreen: View {
     #if os(iOS)
     @ViewBuilder
     private var expandedDetails: some View {
-        if !model.demoMode {
+        if !model.demoMode && !(forDocument && showsReaderCard && model.waitingForHomeCard) {
             Section {
                 Button { presentedSetting = .identity } label: {
                     HStack {
@@ -173,7 +177,7 @@ struct CardScreen: View {
                 .disabled(!model.canChangeSigningMethod)
             }
         }
-        if let cert = model.signingCertificate {
+        if let cert = detailCertificate {
             pinSection(for: cert)
             Section(L10n.text(.ui_signing_certificate)) {
                 certificateDetails(cert)

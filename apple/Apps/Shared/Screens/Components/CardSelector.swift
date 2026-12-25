@@ -131,6 +131,7 @@ struct CardSelector: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var size: Size = .large
     var showsConnectionHelp = true
+    var home = false
     #if os(iOS)
     var homeDocument: IdentityDocument?
     var homeDetails: MobileIdentityDisclosure?
@@ -145,9 +146,11 @@ struct CardSelector: View {
     var presentDocument: ((CardSlot) -> Void)?
     @State private var hoveringCard = false
     @State private var documentCard: CardSlot?
+    @State private var savedCopy: CardRecord?
     @Environment(\.controlActiveState) private var controlState
     private var resumableReader: CardSlot? {
-        guard size != .compact, controlState == .key, documentCard == nil else { return nil }
+        guard size != .compact, controlState == .key, documentCard == nil,
+              !home || !model.waitingForHomeCard else { return nil }
         return model.resumableReaderCard
     }
     #endif
@@ -162,7 +165,7 @@ struct CardSelector: View {
         #if os(macOS)
         return size == .compact ? size.maxWidth.map { $0 + (model.displayedCards.count > 1 ? 88 : 0) } : nil
         #else
-        return size.maxWidth
+        return home && model.homeReaderPages.count > 1 ? 580 : size.maxWidth
         #endif
     }
     private var sideInset: CGFloat { max(4, (width - cardWidth) / 2) }
@@ -171,7 +174,9 @@ struct CardSelector: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if model.displayedCards.isEmpty {
+            if home, let current = model.homeReaderPage, model.homeReaderPages.count > 1 || model.waitingForHomeCard {
+                homeWallet(current)
+            } else if model.displayedCards.isEmpty {
                 EmptyCardFace(content: .init(status: model.status), compact: size == .compact,
                               showsAction: showsConnectionHelp) { showGuide = true }
                     .frame(width: cardWidth)
@@ -286,6 +291,10 @@ struct CardSelector: View {
         #if os(iOS)
         .sheet(isPresented: $showGuide) { ConnectionGuideView() }
         #elseif os(macOS)
+        .sheet(item: $savedCopy) { record in
+            if model.demoMode { MacDemoDocumentSheet(account: record.id) }
+            else { RegisteredCopySheet(record: record) }
+        }
         .sheet(item: $documentCard) { card in
             IdentityDocumentSheet(card: card)
         }
@@ -323,7 +332,72 @@ struct CardSelector: View {
         #endif
     }
 
-    private func cardFace(_ card: CardSlot) -> some View {
+    @ViewBuilder private func homeWallet(_ current: HomeCard) -> some View {
+        let pages = model.homeReaderPages
+        if pages.count > 1 {
+            HomeCardPager(ids: pages.map(\.id), selected: current.id,
+                          enabled: model.canChangeSigningMethod && model.status != .unavailable,
+                          label: { id in
+                guard let page = pages.first(where: { $0.id == id }) else { return "" }
+                switch page {
+                case .inserted(let slot): return slot.certificate?.holder ?? slot.reader
+                case .saved(let cert): return cert.holder + ", " + L10n.text(.home_card_saved)
+                }
+            }, select: { id in
+                if let page = pages.first(where: { $0.id == id }) { model.selectHomeReaderPage(page) }
+            }) { id, width in
+                if let page = pages.first(where: { $0.id == id }) {
+                    switch page {
+                    case .inserted(let slot): cardFace(slot, width: width)
+                    case .saved(let cert): savedFace(cert, width: width)
+                    }
+                }
+            }
+        } else if case .saved(let cert) = current {
+            savedFace(cert, width: cardWidth)
+        }
+        if model.waitingForHomeCard {
+            Text(model.homeReaderInstruction)
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .accessibilityIdentifier("home.card.insert")
+        }
+    }
+
+    private func savedFace(_ certificate: HomeCard.Certificate, width: CGFloat) -> some View {
+        let content = IdentityCardContent(certificate: certificate)
+        let status = L10n.text(.home_card_saved)
+        #if os(macOS)
+        let hasCopy = model.hasStoredIdentityPreview(certID: certificate.sha1Hex)
+        let disclosure = hasCopy ? CardDetailsLabel.width(for: width) : 0
+        #else
+        let disclosure = model.homeReaderPage?.certificate == certificate && homeDetails != nil
+            ? homeDetails?.width ?? width * 0.35 : 0
+        #endif
+        return IDCardFace(card: content, disclosureWidth: disclosure, savedStatus: status)
+            .frame(width: width, height: width / IDCardFace.ratio)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(content.accessibilityLabel + ", " + status)
+            .accessibilityAddTraits(model.homeReaderPage == .saved(certificate) ? .isSelected : [])
+            #if os(iOS)
+            .overlay { if disclosure > 0 { homeDetails?.onCard } }
+            #else
+            .overlay(alignment: .bottomTrailing) {
+                if hasCopy {
+                    Button {
+                        savedCopy = model.registeredCards.first { $0.id == certificate.sha1Hex }
+                    } label: { CardDetailsLabel(action: .unlock, cardWidth: width) }
+                        .accessibilityLabel(L10n.text(.identity_preview_open))
+                        .buttonStyle(.plain)
+                        .padding(.trailing, width * 0.045)
+                        .padding(.bottom, max(0, width / IDCardFace.ratio * 0.132 - 17))
+                }
+            }
+            #endif
+    }
+
+    private func cardFace(_ card: CardSlot, width: CGFloat? = nil) -> some View {
+        let cardWidth = width ?? self.cardWidth
+        let cardHeight = cardWidth / IDCardFace.ratio
         #if os(macOS)
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
@@ -337,7 +411,7 @@ struct CardSelector: View {
         let wraps = false
         let sample = MobileDemoCard(card.certificate, model: model)
         let document = sample?.document ?? (card == model.selectedCard ? homeDocument : nil)
-        let showAction = homeDetails != nil && card == model.selectedCard
+        let showAction = homeDetails != nil && card == model.selectedCard && (!home || !model.waitingForHomeCard)
         let actionWidth = showAction ? (homeDetails?.width ?? cardWidth * 0.35) : 0
         let content = IdentityCardContent(card: card, documentExpiry: document?.expiryDate)
         let illustration = sample?.illustration
@@ -429,6 +503,13 @@ struct CardSelector: View {
     }
 
     private func move(_ delta: Int) {
+        if home {
+            let pages = model.homeReaderPages
+            guard let current = model.homeReaderPage, let index = pages.firstIndex(of: current),
+                  pages.indices.contains(index + delta) else { return }
+            model.selectHomeReaderPage(pages[index + delta])
+            return
+        }
         guard !model.displayedCards.isEmpty, model.currentStep == nil else { return }
         let next = min(max(selectedIndex + delta, 0), model.displayedCards.count - 1)
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {

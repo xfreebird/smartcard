@@ -37,9 +37,11 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["signing.method"].frame.minY, methodY, accuracy: 1)
         XCTAssertEqual(app.buttons["sign.pickFiles"].frame.minY, documentActionY, accuracy: 1)
         XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].exists)
+        let pager = app.scrollViews["home.card.pager"]
+        XCTAssertTrue(pager.waitForPresence(timeout: 5))
         // Duo's system tab rail occupies part of the app frame. Measure the usable
         // content column shared by the card and fixed document action instead.
-        XCTAssertGreaterThanOrEqual(app.collectionViews["signing.reader.cards"].frame.width,
+        XCTAssertGreaterThanOrEqual(pager.frame.width,
                                     min(400, app.buttons["sign.pickFiles"].frame.width) - 12)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
@@ -147,8 +149,12 @@ final class SettingsNavigationUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         selectTab("Sign", in: app)
         assertSelection("Rusu Ana", in: picker)
+        XCTAssertFalse(app.scrollViews["home.card.pager"].exists)
+        capture(app, "review-saved-card-nfc")
         app.selectSigningMethod("reader")
         assertSelection("Rusu Ana", in: app.buttons["signing.reader.cards"])
+        XCTAssertFalse(app.scrollViews["home.card.pager"].exists)
+        capture(app, "review-saved-card-reader")
     }
 
     func testBrowserUsesSettingsMethodAndUpdatesSigning() {

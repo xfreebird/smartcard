@@ -1,8 +1,13 @@
 import Foundation
+import MoldSignKit
 
 extension IdentityCardContent {
     init(card: CardSlot, documentExpiry: String? = nil) {
-        let certificate = card.certificate
+        self.init(certificate: card.certificate, reader: card.reader, problem: card.problem, documentExpiry: documentExpiry)
+    }
+
+    init(certificate: SigningService.CertificateSummary?, reader: String = "", problem: String? = nil,
+         documentExpiry: String? = nil) {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "dd MM yyyy"
@@ -13,17 +18,17 @@ extension IdentityCardContent {
             ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
         let accessible: String
-        if let problem = card.problem {
-            accessible = "\(certificate?.holder ?? card.reader), \(problem)"
+        if let problem {
+            accessible = "\(certificate?.holder ?? reader), \(problem)"
         } else if let certificate {
             accessible = [certificate.holder, validityLabel, validity ?? "—"].joined(separator: ", ")
         } else {
-            accessible = L10n.text(.ui_card_in_value_reading, card.reader)
+            accessible = L10n.text(.ui_card_in_value_reading, reader)
         }
         let byte = certificate.flatMap { UInt8($0.sha1Hex.prefix(2), radix: 16) } ?? 128
-        self.init(reader: card.reader, surname: certificate?.surname, givenNames: certificate?.givenNames,
+        self.init(reader: reader, surname: certificate?.surname, givenNames: certificate?.givenNames,
                   validUntil: validity,
-                  issuer: certificate?.issuerName, hasIdentity: certificate != nil, problem: card.problem,
+                  issuer: certificate?.issuerName, hasIdentity: certificate != nil, problem: problem,
                   hueShift: Double(byte) / 255 * 40 - 20, accessibilityLabel: accessible,
                   labels: IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
                     validUntil: validityLabel, issuer: L10n.text(.ui_issuer),

@@ -86,7 +86,7 @@ class AppleUISingleSessionTests(unittest.TestCase):
         case_count = sum(len(re.findall(r'^\s*func test\w+\(', (ROOT / 'apple/Tests/InteractionUITests' /
                                                          f'{suite}.swift').read_text(), re.MULTILINE))
                          for suite in suites)
-        self.assertEqual(case_count, 60)
+        self.assertEqual(case_count, 61)
         self.assertEqual(calls[-3:], [f'result {case_count} <- summary:NativeBatch',
                                      'protection verify out', 'documents verify out'])
 
@@ -102,7 +102,7 @@ class AppleUISingleSessionTests(unittest.TestCase):
             'protection prepare Rerun', 'documents prepare Rerun',
             'native NativeRerun ' + suites,
             'skip VerificationJourneyUITests/testA MockWorkflowUITests/testB',
-            'result --combined 60 <- tests:NativeBatch summary:NativeRerun tests:NativeRerun',
+            'result --combined 61 <- tests:NativeBatch summary:NativeRerun tests:NativeRerun',
             'protection verify Rerun', 'documents verify Rerun'])
 
     def test_prepare_native_count_rerun_and_postcheck_failures_cannot_turn_green(self):

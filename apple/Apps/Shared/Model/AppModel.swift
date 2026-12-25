@@ -59,6 +59,59 @@ final class AppModel {
     }
     var certificate: SigningService.CertificateSummary? { selectedCard?.certificate }
 
+    // A swipe is a choice for this Sign workspace, never a change of default
+    // or a synthetic reader offered to Browser, the menu bar or a paired phone.
+    private var homeReaderChoice: HomeCard.Certificate?
+    var homeReaderPages: [HomeCard] {
+        HomeCard.pages(slots: displayedCards, saved: knownSigningCertificates)
+    }
+    var homeReaderPage: HomeCard? {
+        let pages = homeReaderPages
+        if let target = homeReaderChoice {
+            if let current = selectedCard, HomeCard.inserted(current).matches(target) { return .inserted(current) }
+            if let page = pages.first(where: { $0.matches(target) }) { return page }
+        }
+        return selectedCard.map(HomeCard.inserted) ?? pages.first
+    }
+    var waitingForHomeCard: Bool {
+        if case .saved = homeReaderPage { return true }
+        if let homeReaderChoice {
+            return certificate?.sha1Hex != homeReaderChoice.sha1Hex || certificate?.der != homeReaderChoice.der
+        }
+        return false
+    }
+    var homeReaderInstruction: String {
+        switch status {
+        case .empty, .noReader, .unavailable: status.title
+        default: L10n.text(.home_card_insert)
+        }
+    }
+
+    func selectHomeReaderPage(_ page: HomeCard) {
+        guard canChangeSigningMethod, status != .unavailable, homeReaderPages.contains(page) else { return }
+        #if os(iOS)
+        guard signingMethod == .reader else { return }
+        // A late certificate read shouldn't persist a previous explicit Settings selection.
+        explicitReader = nil
+        #else
+        guard !cardIsOnPhone else { return }
+        #endif
+        // Track an explicit choice across unplug/replug if the identity is registered.
+        homeReaderChoice = page.certificate.flatMap { knownCertificates[$0.sha1Hex] }.flatMap {
+            page.matches($0) ? $0 : nil
+        }
+        if case .inserted(let slot) = page {
+            selectedReaderName = slot.reader
+        }
+    }
+
+    private func followHomeReaderChoice() {
+        guard let target = homeReaderChoice, !signing, status != .unavailable,
+              let slot = cards.first(where: { $0.problemText == nil && HomeCard.inserted($0).matches(target) }),
+              selectedCard.map({ HomeCard.inserted($0).matches(target) }) != true else { return }
+        selectedReaderName = slot.reader
+    }
+
     // The signing picker uses only public certificates. It must never unlock a
     // document or require a PIN just to list registered cards.
     private var knownCertificates: [String: SigningService.CertificateSummary] = [:]
@@ -141,6 +194,28 @@ final class AppModel {
     enum SigningMethod: String, CaseIterable { case nfc, reader }
     private(set) var signingMethod: SigningMethod = .reader
     private var nfcChoice = NFCCardChoice<SigningService.CertificateSummary>.automatic
+    private var documentNFCChoice = NFCCardChoice<HomeCard.Certificate>.automatic
+    var documentNFCCertificate: HomeCard.Certificate? {
+        documentNFCChoice.resolved(defaultCard: nfcCertificate)
+    }
+    var documentUsesAnotherCard: Bool {
+        if case .automatic = documentNFCChoice { return usingAnotherNFCCard }
+        return documentNFCCertificate == nil
+    }
+    var hasHomeNFCChoice: Bool {
+        if case .automatic = documentNFCChoice { return false }
+        return true
+    }
+    func selectHomeNFCCard(_ card: HomeCard.Certificate?) {
+        guard canChangeSigningMethod, signingMethod == .nfc else { return }
+        if let card {
+            guard knownCertificates[card.sha1Hex]?.der == card.der else { return }
+            documentNFCChoice = .selected(card)
+        } else {
+            documentNFCChoice = .another
+        }
+        lastError = nil
+    }
     private var defaultNFCAccount: String?
     private var explicitReader: (name: String, generation: Int)?
     var defaultSigningCertificate: SigningService.CertificateSummary? {
@@ -177,6 +252,8 @@ final class AppModel {
             guard !fixtureMode, !identityOffline, savedCardIdentities.setDefaultSigningCard(known.der) else { return false }
         }
         if signingMethod == .nfc, nfcCertificate?.der != known.der { authorization.resetTrust() }
+        homeReaderChoice = nil
+        documentNFCChoice = .automatic
         defaultNFCAccount = known.sha1Hex
         nfcChoice = .selected(known)
         explicitReader = nil
@@ -190,7 +267,7 @@ final class AppModel {
     /// and never override a live manual choice or a frozen signing operation.
     private func preferMatchingReader() {
         guard signingMethod == .reader, canChangeSigningMethod, status != .unavailable,
-              explicitReader == nil, let preferred = defaultSigningCertificate,
+              homeReaderChoice == nil, explicitReader == nil, let preferred = defaultSigningCertificate,
               let slot = cards.first(where: {
                   $0.problemText == nil && $0.certificate?.sha1Hex == preferred.sha1Hex &&
                   $0.certificate?.der == preferred.der
@@ -423,6 +500,7 @@ final class AppModel {
     func useAnotherNFCCard() {
         guard canChangeSigningMethod else { return }
         authorization.resetTrust()
+        documentNFCChoice = .automatic
         nfcChoice = .another
         browserNFC.error = nil
         lastError = nil
@@ -1063,6 +1141,14 @@ final class AppModel {
         #endif
         return certificate
     }
+    var documentCertificate: HomeCard.Certificate? {
+        #if os(iOS)
+        if signingMethod == .nfc { return documentNFCCertificate }
+        #else
+        if usesPhone { return phoneSigner.certificate }
+        #endif
+        return homeReaderPage?.certificate
+    }
     var canSignDocuments: Bool {
         guard canChangeSigningMethod, !signItems.isEmpty else { return false }
         #if os(iOS)
@@ -1070,7 +1156,7 @@ final class AppModel {
         #else
         if usesPhone { return phoneSigner.canSign }
         #endif
-        return status.canSign
+        return status.canSign && !waitingForHomeCard
     }
 
     // Sign
@@ -1546,7 +1632,9 @@ final class AppModel {
         AppPreferencesStore.defaults.set(enabled, forKey: "demoModeEnabled")
         cards = []; readers = []; selectedReaderName = nil
         knownCertificates = [:]
+        homeReaderChoice = nil
         #if os(iOS)
+        documentNFCChoice = .automatic
         browserNFC.error = nil
         nfcChoice = .automatic
         defaultNFCAccount = nil
@@ -1615,6 +1703,7 @@ final class AppModel {
         }) { self.explicitReader = nil }
         preferMatchingReader()
         #endif
+        followHomeReaderChoice()
         selectedReader.name = selectedCard?.reader
         recomputeStatus()
         for card in toRead { Task { await readCertificate(of: card) } }
@@ -1640,6 +1729,7 @@ final class AppModel {
         switch result {
         case .success(let summary):
             cards[index].certificate = summary; cards[index].problemText = nil
+            followHomeReaderChoice()
             // Rediscovery keeps the physical reader usable without restoring a forgotten NFC identity.
             if hasLegacyItem(summary.sha1Hex) { rememberCard(summary) }
             #if os(iOS)
@@ -1828,6 +1918,7 @@ final class AppModel {
             if slot.problemText == nil, let card = slot.certificate { setDefaultSigningCard(card) }
         }
         #endif
+        homeReaderChoice = nil
         guard selectedReaderName != reader else { return }
         selectedReaderName = reader
     }
@@ -1940,7 +2031,10 @@ final class AppModel {
                     // Only share a successfully registered choice with Browser.
                     guard self.rememberCard(certificate) else { return }
                     #if os(iOS)
-                    if context.contactless { self.nfcChoice = .selected(certificate) }
+                    if context.contactless {
+                        if self.hasHomeNFCChoice { self.documentNFCChoice = .selected(certificate) }
+                        else { self.nfcChoice = .selected(certificate) }
+                    }
                     #endif
                     if entry.remember {
                         do {
@@ -2170,8 +2264,8 @@ final class AppModel {
         #if os(iOS)
         if signingMethod == .nfc {
             guard nfcAvailable else { throw NFCSigningError.unavailable }
-            let identity = NFCSigningIdentity(expectedCertificate: nfcCertificate?.der)
-            return BatchContext(reader: "Core NFC", certificate: nfcCertificate,
+            let identity = NFCSigningIdentity(expectedCertificate: documentNFCCertificate?.der)
+            return BatchContext(reader: "Core NFC", certificate: documentNFCCertificate,
                                 signer: NFCDocumentSigner(hardwareGate: hardwareGate, identity: identity,
                                                           batch: NFCBatch(documents: documentNames.count)),
                                 contactless: true, scannedCertificate: {
@@ -2340,6 +2434,10 @@ final class AppModel {
         #if os(iOS)
         let wasSelected = nfcCertificate?.sha1Hex == certID
         let wasDefault = defaultNFCAccount == certID
+        #endif
+        if homeReaderChoice?.sha1Hex == certID { homeReaderChoice = nil }
+        #if os(iOS)
+        if documentNFCCertificate?.sha1Hex == certID { documentNFCChoice = .automatic }
         #endif
         knownCertificates.removeValue(forKey: certID)
         #if os(macOS)

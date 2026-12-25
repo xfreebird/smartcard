@@ -28,7 +28,7 @@ struct MobileIdentityHome: View {
 
     /// A saved NFC copy never makes an empty or still-reading slot available.
     private var readerCard: CardSlot? {
-        guard !nfc, case .ready = model.status, let card = model.selectedCard,
+        guard !nfc, !model.waitingForHomeCard, case .ready = model.status, let card = model.selectedCard,
               card.certificate != nil, card.problemText == nil, model.cards.contains(card) else { return nil }
         return card
     }
@@ -41,9 +41,9 @@ struct MobileIdentityHome: View {
     // Presenting the sheet pauses automatic unlock and repeat taps without dimming the badge.
     private var eligible: Bool { canOfferDetails && !showingDetails }
     private var certificate: SigningService.CertificateSummary? {
-        nfc ? model.signingCertificate : readerCard?.certificate
+        nfc ? model.documentNFCCertificate : readerCard?.certificate
     }
-    private var anotherCard: Bool { nfc && model.usingAnotherNFCCard }
+    private var anotherCard: Bool { nfc && model.documentUsesAnotherCard }
     private var unlocked: MobileIdentityVault.Copy? {
         guard visible, protected, phase == .active, !model.demoMode, !anotherCard,
               nfc || readerCard != nil else { return nil }
@@ -65,29 +65,25 @@ struct MobileIdentityHome: View {
         } ?? disclosure(viewing: face != nil || result != nil)
         ZStack {
             if nfc {
-                if let face {
-                    IDCardFace(card: face.content, disclosureWidth: details?.width ?? 0,
-                               portrait: sample?.illustration == nil ? face.portrait : nil,
-                               illustration: sample?.illustration, allowsSwitcherPreview: true)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(face.content.accessibilityLabel)
-                        .overlay { details?.onCard }
-                        .padding(4).frame(maxWidth: 400)
-                } else if let details {
-                    SigningCardIllustration().withBadge { details.nfcBadge }
-                } else {
-                    SigningCardIllustration()
-                }
+                nfcWallet(face: face, sample: sample, details: details)
             }
-            // Reserve the same space for both methods and keep reader paging stable.
-            CardSelector(size: sizeClass == .compact ? .phone : .large,
+            // Keep the height stable when toggling methods. A hidden reader
+            // can't offer an action or affect the NFC selection.
+            CardSelector(size: sizeClass == .compact ? .phone : .large, home: true,
                          homeDocument: nfc ? nil : document,
-                         homeDetails: nfc ? nil : details)
-                .frame(maxWidth: 400)
+                         homeDetails: nfc ? nil : (savedDetails ?? details))
+                .frame(maxWidth: model.homeReaderPages.count > 1 ? 580 : 400)
+                .padding(.horizontal, sizeClass == .compact && model.homeReaderPages.count <= 1 ? 24 : 0)
                 .opacity(nfc ? 0 : 1)
                 .allowsHitTesting(!nfc)
+                .accessibilityElement(children: .contain)
                 .accessibilityHidden(nfc)
                 .accessibilityIdentifier("signing.reader.cards")
+        }
+        .task(id: !nfc && model.waitingForHomeCard && !model.demoMode ? model.mobileIdentityRevision : nil) {
+            if !nfc && model.waitingForHomeCard && !model.demoMode {
+                preview.refresh(model.mobileIdentityIndex())
+            }
         }
         .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
         .sheet(isPresented: $showingDetails) {
@@ -132,6 +128,11 @@ struct MobileIdentityHome: View {
                 #endif
                 return
             }
+            // A swipe only selects an identity. Don't start authentication for it.
+            if nfc && model.hasHomeNFCChoice {
+                preview.refresh(model.mobileIdentityIndex())
+                return
+            }
             let vault = MobileIdentityVault()
             preview.check(model.mobileIdentityIndex(), certificate: certificate?.der) { account in
                 let result = try await vault.load(account: account, reason: L10n.text(.mobile_identity_unlock))
@@ -140,6 +141,71 @@ struct MobileIdentityHome: View {
                 if let result { model.registerMobileIdentity(result) }
                 return result
             }
+        }
+    }
+
+    private var savedDetails: MobileIdentityDisclosure? {
+        guard !nfc, case .saved(let cert) = model.homeReaderPage else { return nil }
+        if let sample = MobileDemoCard(cert, model: model) {
+            return MobileIdentityDisclosure(action: .view, enabled: idle, width: $actionWidth) {
+                demoSample = sample
+            }
+        }
+        // Only an exact, previously saved link may open a disconnected document.
+        guard let account = preview.accounts.first(where: {
+            preview.index.confirmsLink(account: $0, certificate: cert.der)
+        }) else { return nil }
+        return MobileIdentityDisclosure(action: .unlock, enabled: idle && protected && model.canChangeSigningMethod,
+                                        width: $actionWidth) {
+            source = .saved(account)
+            showingDetails = true
+        }
+    }
+
+    @ViewBuilder private func nfcWallet(face: NFCFace?, sample: MobileDemoCard?, details: MobileIdentityDisclosure?) -> some View {
+        let cards = model.knownSigningCertificates
+        let selected = certificate?.sha1Hex ?? "another"
+        if cards.isEmpty {
+            nfcFace(face, sample: sample, details: details)
+                .padding(4).frame(maxWidth: 400)
+        } else {
+            HomeCardPager(ids: ["another"] + cards.map(\.sha1Hex), selected: selected,
+                          enabled: model.canChangeSigningMethod && idle && !showingDetails,
+                          label: { id in
+                cards.first { $0.sha1Hex == id }?.holder ?? L10n.text(.nfc_use_another_card)
+            }, select: { id in
+                preview.cancel()
+                model.selectHomeNFCCard(cards.first { $0.sha1Hex == id })
+            }) { id, width in
+                if id == selected, face != nil {
+                    nfcFace(face, sample: sample, details: details)
+                } else if let card = cards.first(where: { $0.sha1Hex == id }) {
+                    let content = IdentityCardContent(certificate: card)
+                    IDCardFace(card: content, disclosureWidth: id == selected ? (details?.width ?? 0) : 0,
+                               savedStatus: L10n.text(.home_card_saved))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(content.accessibilityLabel + ", " + L10n.text(.home_card_saved))
+                        .overlay { if id == selected { details?.onCard } }
+                } else {
+                    nfcFace(nil, sample: nil, details: id == selected ? details : nil)
+                        .accessibilityLabel(L10n.text(.nfc_use_another_card))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func nfcFace(_ face: NFCFace?, sample: MobileDemoCard?, details: MobileIdentityDisclosure?) -> some View {
+        if let face {
+            IDCardFace(card: face.content, disclosureWidth: details?.width ?? 0,
+                       portrait: sample?.illustration == nil ? face.portrait : nil,
+                       illustration: sample?.illustration, allowsSwitcherPreview: true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(face.content.accessibilityLabel)
+                .overlay { details?.onCard }
+        } else if let details {
+            SigningCardIllustration().withBadge { details.nfcBadge }
+        } else {
+            SigningCardIllustration()
         }
     }
 

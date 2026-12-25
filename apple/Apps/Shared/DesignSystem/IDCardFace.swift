@@ -60,6 +60,7 @@ struct IDCardFace: View {
     var disclosureWidth: CGFloat = 0
     /// In the expanded list: the status strip says the card is the one used for signing.
     var inUse = false
+    var savedStatus: String?
     var wrappingWidth: CGFloat? = nil
     var portrait: Data? = nil
     var illustration: CGImage? = nil
@@ -205,14 +206,18 @@ struct IDCardFace: View {
         let (text, color, isProblem) = statusLine
         let checked = inUse && !isProblem && !busy && card.hasIdentity
         return HStack(spacing: w * 0.015) {
-            if checked {
+            if savedStatus != nil {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: w * 0.036, weight: .semibold))
+                    .foregroundStyle(Self.muted)
+            } else if checked {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: w * 0.036, weight: .semibold))
                     .foregroundStyle(Color(rgb: 0x2350D8))
             } else {
                 Circle().fill(color).frame(width: w * 0.024, height: w * 0.024)
             }
-            Text(checked ? card.labels.selected : text)
+            Text(savedStatus ?? (checked ? card.labels.selected : text))
                 .foregroundStyle(isProblem ? color : checked ? Color(rgb: 0x2350D8) : Self.ink)
                 .font(.system(size: w * 0.033, weight: .medium))
                 .minimumScaleFactor(disclosureWidth > 0 ? 0.72 : 1)
