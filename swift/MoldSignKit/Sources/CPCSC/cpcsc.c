@@ -230,17 +230,23 @@ int32_t c_aes256_cbc_decrypt(const uint8_t *key, uint32_t key_len, const uint8_t
 
 #endif
 
+// Existing wire formats and certificate identifiers require SHA-1. Resolve it through
+// the configured provider. Authentication must stop if that provider disallows it.
+static int legacy_sha1(const uint8_t *data, size_t len, uint8_t out[20]) {
+#ifdef CPCSC_OPENSSL
+    size_t written = 0;
+    return EVP_Q_digest(NULL, "SHA1", NULL, data, len, out, &written) == 1 && written == 20;
+#else
+    return len <= UINT32_MAX && CC_SHA1(data, (CC_LONG)len, out) != NULL;
+#endif
+}
+
 // This token's external-key method takes a 20-byte SHA-1 digest and a big-endian
 // PIN byte count as its TDEA key. Never send a response after a provider failure.
 int32_t c_epass_answer(const uint8_t *pin, size_t pin_len, const uint8_t challenge[8], uint8_t out[8]) {
     if (!pin || pin_len < 4 || pin_len > 16 || !challenge || !out) return -1;
     uint8_t key[24] = {0};
-#ifdef CPCSC_OPENSSL
-    unsigned int n = 0;
-    int ok = EVP_Digest(pin, pin_len, key, &n, EVP_sha1(), NULL) == 1 && n == 20;
-#else
-    int ok = CC_SHA1(pin, (CC_LONG)pin_len, key) != NULL;
-#endif
+    int ok = legacy_sha1(pin, pin_len, key);
     key[23] = (uint8_t)pin_len;
     int32_t result = ok ? c_bac_tdea_cbc(1, key, sizeof(key), challenge, 8, out) : -1;
     volatile uint8_t *wipe = key;
@@ -330,8 +336,7 @@ void c_sha256(const uint8_t *data, size_t len, uint8_t out[32]) {
 }
 
 void c_sha1(const uint8_t *data, size_t len, uint8_t out[20]) {
-    unsigned int n = 20;
-    EVP_Digest(data, len, out, &n, EVP_sha1(), NULL);
+    if (!legacy_sha1(data, len, out)) memset(out, 0, 20);
 }
 
 // DER of a PKCS#1 DigestInfo up to the hash itself.

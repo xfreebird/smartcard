@@ -3,9 +3,6 @@ package md.moldsign.core
 import java.io.Closeable
 import java.security.MessageDigest
 import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 /** AES-128 transport profile used by the STISC ePass2003. See docs/epass2003.md. */
 internal object EPass2003Crypto {
@@ -21,23 +18,25 @@ internal object EPass2003Crypto {
         return blocks.copyOfRange(blocks.size - 16, blocks.size - 8)
     }
 
-    /** External-key authentication, reference 1. Keep the PIN out of immutable strings. */
+    /** External-key authentication, reference 1. Consume the mutable PIN even on failure. */
     fun answer(challenge: ByteArray, pin: CharArray): ByteArray {
-        if (challenge.size != 8 || !EPass2003Card.acceptsPIN(pin)) {
-            throw CardError.Protocol("Unsupported ePass2003 PIN or challenge format")
-        }
-        val ascii = ByteArray(pin.size) { pin[it].code.toByte() }
         val key = ByteArray(24)
         try {
-            val digest = MessageDigest.getInstance("SHA-1")
-            digest.update(ascii)
-            if (digest.digest(key, 0, 20) != 20) throw CardError.Protocol("ePass2003 PIN digest unavailable")
-            key[23] = ascii.size.toByte()
-            val cipher = Cipher.getInstance("DESede/CBC/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "DESede"), IvParameterSpec(ByteArray(8)))
-            return cipher.doFinal(challenge)
+            if (challenge.size != 8 || !EPass2003Card.acceptsPIN(pin)) {
+                throw CardError.Protocol("Unsupported ePass2003 PIN or challenge format")
+            }
+            val ascii = ByteArray(pin.size) { pin[it].code.toByte() }
+            val digest = try { Sha.sha1(ascii) } finally { ascii.fill(0) }
+            try {
+                if (digest.size != 20) throw CardError.Protocol("ePass2003 PIN digest unavailable")
+                digest.copyInto(key)
+            } finally {
+                digest.fill(0)
+            }
+            key[23] = pin.size.toByte()
+            return encryptEPass2003Challenge(challenge, key)
         } finally {
-            ascii.fill(0)
+            pin.fill('\u0000')
             key.fill(0)
         }
     }

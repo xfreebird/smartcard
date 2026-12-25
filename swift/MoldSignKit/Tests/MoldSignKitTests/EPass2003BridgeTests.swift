@@ -15,11 +15,11 @@ final class EPass2003BridgeTests: XCTestCase {
         var attempts: Int { connections.reduce(0) { $0 + $1.pinAttempts } }
         var signatures: Int { connections.reduce(0) { $0 + $1.signatures } }
 
-        init(port: UInt16, identities: [TestIdentity] = [.shared], desktop: Bool = false) throws {
+        init(identities: [TestIdentity] = [.shared], desktop: Bool = false) throws {
             struct Fixture: Decodable { let syntheticPIN: String }
             let url = VectorTests.repoRoot.appendingPathComponent("spec/vectors/epass2003.json")
             pin = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url)).syntheticPIN
-            self.port = port
+            port = try LoopbackHTTPServer.freePort()
             self.desktop = desktop
             certificate = identities[0].certDER
             attachedIdentities = identities
@@ -103,6 +103,28 @@ final class EPass2003BridgeTests: XCTestCase {
         }
     }
 
+    private func start(_ portal: Portal) throws {
+        try portal.server.start()
+        addTeardownBlock { portal.server.stop() }
+        // NWListener binds asynchronously. The sandboxed bridge has no /hello route.
+        // A CORS preflight works in both modes without discovering a certificate or signing.
+        let deadline = DispatchTime.now() + .seconds(3)
+        while true {
+            do {
+                let response = try PlainHTTP.sendReturningRaw(
+                    method: "OPTIONS", url: "http://127.0.0.1:\(portal.port)/certificates",
+                    body: nil, contentType: nil, extraHeaders: ["Origin: https://msign.gov.md"], timeout: 0.5)
+                let headers = String(decoding: response, as: UTF8.self)
+                guard headers.hasPrefix("HTTP/1.1 200 "), headers.contains("Access-Control-Allow-Methods:") else {
+                    throw POSIXError(.EPROTO)
+                }
+                return
+            } catch TrustServices.NetworkError.transport where DispatchTime.now() < deadline {
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+    }
+
     private func verifiedSigner(_ response: String, digest: XAdESSigner.DigestAlgorithm = .sha1) throws -> String {
         XCTAssertTrue(response.hasPrefix("HTTP/1.1 200"))
         let body = try XCTUnwrap(response.components(separatedBy: "\r\n\r\n").last)
@@ -119,7 +141,7 @@ final class EPass2003BridgeTests: XCTestCase {
 
     func testSafeNetBindsNativeConsentToTheFamilyAndPINRole() throws {
         let identity = try TestIdentity(signing: true)
-        let portal = try Portal(port: 28882, identities: [identity])
+        let portal = try Portal(identities: [identity])
         let service = portal.server.bridgeSigningService
         let certificate = portal.certificate
         let selection = ["certificateBase64": certificate.base64EncodedString()]
@@ -146,8 +168,7 @@ final class EPass2003BridgeTests: XCTestCase {
             XCTAssertEqual(request.tokenReader, reader)
             return .allow(pin: prompts == 2 ? "invalid" : SimulatedIDPrime.pin, certificateSHA1: request.certificateSHA1)
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
         for algorithm in ["SHA-1", "MD5"] {
             let invalid = try portal.sign(selection: selection, websitePIN: SimulatedIDPrime.pin, algorithm: algorithm)
@@ -188,13 +209,12 @@ final class EPass2003BridgeTests: XCTestCase {
 
     func testSafeNetSignaturePINRejectsMultipleFilesBeforeConsent() throws {
         let identity = try TestIdentity(signing: true)
-        let portal = try Portal(port: 28884, identities: [identity], desktop: true)
+        let portal = try Portal(identities: [identity], desktop: true)
         let service = portal.server.bridgeSigningService
         service.readersWithCards = { ["Simulated IDPrime"] }
         service.transportFactory = { _ in try SimulatedIDPrime(identities: [identity], signaturePIN: true) }
         portal.server.authorize = { _ in XCTFail("A multi-file request reached consent"); return .deny }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -233,7 +253,7 @@ final class EPass2003BridgeTests: XCTestCase {
     }
 
     func testRejectsMalformedJSONSelectionBeforeConsentOrSessionReuse() throws {
-        try checkSelections(port: 28878, file: nil)
+        try checkSelections(file: nil)
     }
 
     func testRejectsMalformedXMLSelectionBeforeConsentOrSessionReuse() throws {
@@ -242,12 +262,12 @@ final class EPass2003BridgeTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("challenge.xml")
         try Data("<challenge/>".utf8).write(to: file)
-        try checkSelections(port: 28880, file: file)
+        try checkSelections(file: file)
     }
 
-    private func checkSelections(port: UInt16, file: URL?) throws {
+    private func checkSelections(file: URL?) throws {
         let second = try TestIdentity(commonName: "SECOND HOLDER")
-        let portal = try Portal(port: port, identities: [.shared, second], desktop: file != nil)
+        let portal = try Portal(identities: [.shared, second], desktop: file != nil)
         let pin = portal.pin, der = second.certDER
         let id = der.sha1().hexString.lowercased()
         let firstID = portal.certificate.sha1().hexString.lowercased()
@@ -265,8 +285,7 @@ final class EPass2003BridgeTests: XCTestCase {
             XCTAssertEqual(request.tokenCertificateDER, der)
             return .allow(pin: pin, certificateSHA1: id)
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
 
         func rejectInvalidSelections(reusing session: String?) throws {
@@ -299,7 +318,7 @@ final class EPass2003BridgeTests: XCTestCase {
 
     func testPortalUsesTheSelectedSecondKeyAndNeverSubstitutesTheFirst() throws {
         let second = try TestIdentity(commonName: "SECOND HOLDER")
-        let portal = try Portal(port: 28876, identities: [.shared, second])
+        let portal = try Portal(identities: [.shared, second])
         let secondDER = second.certDER, pin = portal.pin
         let firstID = portal.certificate.sha1().hexString.lowercased()
         var approvedID = secondDER.sha1().hexString.lowercased()
@@ -309,8 +328,7 @@ final class EPass2003BridgeTests: XCTestCase {
             XCTAssertEqual(request.tokenReader, "Simulated ePass2003")
             return .allow(pin: pin, certificateSHA1: approvedID)
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
         let signed = try portal.sign(certificate: secondDER, websitePIN: "wrong")
         XCTAssertEqual(try verifiedSigner(signed.response), "SECOND HOLDER")
@@ -329,7 +347,7 @@ final class EPass2003BridgeTests: XCTestCase {
     }
 
     func testNativeConsentOverridesTheWebsiteAndCannotBeReused() throws {
-        let portal = try Portal(port: 28870)
+        let portal = try Portal()
         let certificate = portal.certificate, pin = portal.pin
         var prompts = 0
         portal.server.authorize = { request in
@@ -342,8 +360,7 @@ final class EPass2003BridgeTests: XCTestCase {
             default: return .deny
             }
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
         let first = try portal.sign(certificate: certificate, websitePIN: "wrong")
         XCTAssertEqual(try verifiedSigner(first.response), "TEST SEMNATAR")
@@ -363,7 +380,7 @@ final class EPass2003BridgeTests: XCTestCase {
     }
 
     func testExplicitCertificateAndNativePINAreBothRequired() throws {
-        let portal = try Portal(port: 28872)
+        let portal = try Portal()
         let certificate = portal.certificate, pin = portal.pin
         portal.server.authorize = { request in
             if request.certificateSHA1 != nil {
@@ -372,8 +389,7 @@ final class EPass2003BridgeTests: XCTestCase {
             }
             return .allow(pin: pin, certificateSHA1: certificate.sha1().hexString.lowercased())
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         try portal.discover()
         let missingNativePIN = try portal.sign(certificate: certificate, websitePIN: pin)
         XCTAssertTrue(missingNativePIN.response.hasPrefix("HTTP/1.1 400"))
@@ -384,14 +400,13 @@ final class EPass2003BridgeTests: XCTestCase {
     }
 
     func testWebsiteCannotIntroduceATokenIdentityBeforeLocalDiscovery() throws {
-        let portal = try Portal(port: 28874)
+        let portal = try Portal()
         let certificate = portal.certificate, pin = portal.pin
         portal.server.authorize = { request in
             XCTAssertFalse(request.isEPass2003)
             return .allow(pin: pin, certificateSHA1: certificate.sha1().hexString.lowercased())
         }
-        try portal.server.start()
-        defer { portal.server.stop() }
+        try start(portal)
         let result = try portal.sign(certificate: certificate, websitePIN: pin)
         XCTAssertTrue(result.response.hasPrefix("HTTP/1.1 400"))
         XCTAssertEqual(portal.attempts, 0)

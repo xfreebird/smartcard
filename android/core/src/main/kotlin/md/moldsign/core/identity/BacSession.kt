@@ -6,41 +6,70 @@ import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** ICAO 9303-11 §9.7.2, Appendix D. TDEA and ISO 9797-1 MAC algorithm 3 are specific to BAC. */
-private class BacKeys(seed: ByteArray) {
-    private val encryption = derive(seed, 1)
-    private val mac = derive(seed, 2)
-    private val k1 = SecretKeySpec(ByteArray(24) { mac.encoded[it % 8] }, "DESede")
+/** The legacy primitive shared by BAC and the ePass2003 PIN challenge. Each owner gets a fresh cipher. */
+private class CardTdea {
     private val zeroIV = IvParameterSpec(ByteArray(8))
-    // Only the chip's BAC secure messaging uses this cipher. See docs/01-card-protocol.md.
     @Suppress("kotlin:S5547")
     private val cipher = Cipher.getInstance("DESede/CBC/NoPadding")
 
-    private fun derive(seed: ByteArray, counter: Int): SecretKeySpec {
-        val digest = Sha.sha1(seed, bytesOf(0, 0, 0, counter))
-        val key = ByteArray(24) {
-            val value = digest.u8(it % 16)
-            (if (value.countOneBits() % 2 == 0) value xor 1 else value).toByte()
-        }
+    fun key(key: ByteArray): SecretKeySpec {
+        require(key.size == 24)
         return SecretKeySpec(key, "DESede")
     }
 
-    private fun cbc(bytes: ByteArray, key: SecretKeySpec, mode: Int): ByteArray {
+    fun cbc(bytes: ByteArray, key: SecretKeySpec, mode: Int): ByteArray {
         cipher.init(mode, key, zeroIV)
         return cipher.doFinal(bytes)
     }
+}
 
-    fun encrypt(bytes: ByteArray) = cbc(bytes, encryption, Cipher.ENCRYPT_MODE)
-    fun decrypt(bytes: ByteArray) = cbc(bytes, encryption, Cipher.DECRYPT_MODE)
+/** One ePass2003 EXTERNAL AUTHENTICATE block. The caller supplies all three key components. */
+internal fun encryptEPass2003Challenge(challenge: ByteArray, key: ByteArray): ByteArray {
+    require(challenge.size == 8)
+    val cipher = CardTdea()
+    return cipher.cbc(challenge, cipher.key(key), Cipher.ENCRYPT_MODE)
+}
+
+/** ICAO 9303-11 §9.7.2, Appendix D. Two-key TDEA and ISO 9797-1 MAC algorithm 3. */
+private class BacKeys(seed: ByteArray) {
+    private val cipher = CardTdea()
+    private val encryption = derive(seed, 1)
+    private val mac = derive(seed, 2)
+    private val k1 = mac.encoded.let { key ->
+        try {
+            for (i in 8 until key.size) key[i] = key[i % 8]
+            cipher.key(key)
+        } finally {
+            key.fill(0)
+        }
+    }
+
+    private fun derive(seed: ByteArray, counter: Int): SecretKeySpec {
+        val digest = Sha.sha1(seed, bytesOf(0, 0, 0, counter))
+        val key = ByteArray(24)
+        try {
+            for (i in key.indices) {
+                val value = digest.u8(i % 16)
+                key[i] = (if (value.countOneBits() % 2 == 0) value xor 1 else value).toByte()
+            }
+            return cipher.key(key)
+        } finally {
+            digest.fill(0)
+            key.fill(0)
+        }
+    }
+
+    fun encrypt(bytes: ByteArray) = cipher.cbc(bytes, encryption, Cipher.ENCRYPT_MODE)
+    fun decrypt(bytes: ByteArray) = cipher.cbc(bytes, encryption, Cipher.DECRYPT_MODE)
 
     fun tag(message: ByteArray): ByteArray {
         val padded = Iso9797.pad(message, 8)
         val last = padded.copyOfRange(padded.size - 8, padded.size)
         if (padded.size > 8) {
-            val prior = cbc(padded.copyOf(padded.size - 8), k1, Cipher.ENCRYPT_MODE)
+            val prior = cipher.cbc(padded.copyOf(padded.size - 8), k1, Cipher.ENCRYPT_MODE)
             for (i in last.indices) last[i] = (last.u8(i) xor prior.u8(prior.size - 8 + i)).toByte()
         }
-        return cbc(last, mac, Cipher.ENCRYPT_MODE)
+        return cipher.cbc(last, mac, Cipher.ENCRYPT_MODE)
     }
 
     fun authentic(message: ByteArray, expected: ByteArray) = MessageDigest.isEqual(tag(message), expected)

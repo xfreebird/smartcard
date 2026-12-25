@@ -42,7 +42,9 @@ class EPass2003Test {
         val challenge = "0011223344556677".decodeHex()
         check("select", "0CA40000", "2003".decodeHex(), 0, SimulatedEPass2003.DF.decodeHex())
         check("challenge", "0C840000", empty, 8, challenge)
-        check("external", "0C820181", EPass2003Crypto.answer(challenge, pin), null, empty)
+        val login = pin
+        check("external", "0C820181", EPass2003Crypto.answer(challenge, login), null, empty)
+        assertTrue(login.all { it == '\u0000' })
         check("mse", "0C2241B8", "8001848102A020".decodeHex(), null, empty)
         check("pso", "0C2A8086", EPass2003Card.signatureBlock(info), 0, ByteArray(256) { it.toByte() })
     }
@@ -89,7 +91,18 @@ class EPass2003Test {
         refuse(certificate = der.changed(der.lastIndex))
         for (input in listOf(ByteArray(256), ByteArray(51), info.changed(14), info + byteArrayOf(0))) refuse(input)
         for (invalid in listOf("", "abc", "x".repeat(17), "12\n34", "testé")) refuse(login = invalid.toCharArray())
-        assertThrows(CardError.Protocol::class.java) { EPass2003Crypto.answer(ByteArray(7), pin) }
+    }
+
+    @Test fun externalAuthenticationRejectsInvalidInputAndConsumesThePin() {
+        for ((size, login) in listOf(7 to pin, 8 to CharArray(3) { 'x' })) {
+            assertThrows(CardError.Protocol::class.java) { EPass2003Crypto.answer(ByteArray(size), login) }
+            assertTrue(login.all { it == '\u0000' })
+        }
+        for ((block, key) in listOf(8 to 16, 8 to 23, 8 to 25, 16 to 24)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                encryptEPass2003Challenge(ByteArray(block), ByteArray(key))
+            }
+        }
     }
 
     private fun service(token: ApduTransport, enabled: () -> Boolean = { true },
@@ -97,6 +110,28 @@ class EPass2003Test {
         CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
             pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), experimentalTokens = enabled
         ).apply { openEPass2003 = { EPass2003Card(it, issuer) } }
+
+    @Test fun aBatchKeepsItsOwnPinWhenEachEPassSessionErasesItsCopy() {
+        val names = listOf("one", "two")
+        var prompts = 0
+        val copies = mutableListOf<CharArray>()
+        BatchConsent(Consent { prompts++; ConsentResult.Pin(pin) }, names).use { batch ->
+            for (name in names) {
+                val token = SimulatedEPass2003()
+                val consent = Consent { request ->
+                    val answer = batch.obtain(request) as ConsentResult.Pin
+                    copies += answer.pin
+                    answer
+                }
+                service(token).signDigestInfo(info, name, consent, reader = token.readerName, expectedCertificateSha1 = expected)
+                assertEquals(1, token.pinAttempts)
+                assertEquals(1, token.signatures)
+                assertTrue(copies.last().all { it == '\u0000' })
+            }
+        }
+        assertEquals(1, prompts)
+        assertTrue(copies[0] !== copies[1])
+    }
 
     @Test fun bothCredentialsSignWithTheSelectedHandleDespiteReorderedFiles() {
         // Same subject, different certificates and RSA keys. The cert suffix deliberately

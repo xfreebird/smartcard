@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,7 +15,7 @@ internal interface ISafeNetClientProvider
 /// Opt-in Windows SafeNet Authentication Client access for the original Java eToken.
 /// The caller checks the ATR, issuer and key usage, and verifies the resulting signature.
 /// </summary>
-internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvider
+internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
 {
     // Cryptoki's initialization and login state are shared across the process.
     private static readonly object s_gate = new();
@@ -76,7 +77,7 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
             throw Changed();
         lock (s_gate)
         {
-            if (_testFunctions != 0) return Run((Functions*)_testFunctions, reader, operation);
+            if (_testFunctions != 0) return Run(_testFunctions, reader, operation);
             if (!OperatingSystem.IsWindows()) throw Unsupported();
             // Use the OS system directory even if PATH, SystemRoot or the working directory is untrusted.
             const uint LoadLibrarySearchSystem32 = 0x800;
@@ -87,27 +88,27 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
             try
             {
                 if (!NativeLibrary.TryGetExport(module, "C_GetFunctionList", out var address)) throw Unsupported();
-                var getFunctions = (delegate* unmanaged[Cdecl]<Functions**, uint>)address;
-                Functions* functions = null;
-                if (getFunctions(&functions) != Ok) throw Unsupported();
+                var getFunctions = Marshal.GetDelegateForFunctionPointer<GetFunctionList>(address);
+                if (getFunctions(out var functions) != Ok) throw Unsupported();
                 return Run(functions, reader, operation);
             }
             finally { NativeLibrary.Free(module); }
         }
     }
 
-    private static T Run<T>(Functions* api, string reader, Func<Session, T> operation)
+    private static T Run<T>(nint table, string reader, Func<Session, T> operation)
     {
         // A pre-initialized client can have sessions belonging to another consumer. Never finalize those.
-        if (api == null || !api->Complete || api->Initialize(null) != Ok) throw Unsupported();
+        if (table == 0 || Marshal.ReadByte(table) is not (2 or 3)) throw Unsupported();
+        var api = new Functions(table);
+        if (api.Initialize(0) != Ok) throw Unsupported();
         uint close = Ok, finalize;
         T result;
         try
         {
             var slot = ReaderSlot(api, reader);
             var token = ReadToken(api, slot);
-            uint handle = 0;
-            Check(api->OpenSession(slot, SerialSession, null, null, &handle));
+            Check(api.OpenSession(slot, SerialSession, 0, 0, out var handle));
             if (handle == 0) throw Changed();
             try
             {
@@ -115,92 +116,95 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
                 session.RequireState(PublicSession);
                 result = operation(session);
             }
-            finally { close = api->CloseSession(handle); }
+            finally { close = api.CloseSession(handle); }
         }
-        finally { finalize = api->FinalizeModule(null); }
+        finally { finalize = api.FinalizeModule(0); }
         Check(close);
         Check(finalize);
         return result;
     }
 
-    private static ReadOnlySpan<byte> Field(byte* data, int length) =>
-        new ReadOnlySpan<byte>(data, length).TrimEnd(" \0"u8);
+    private static ReadOnlySpan<byte> Field(ReadOnlySpan<byte> data) =>
+        data.TrimEnd(" \0"u8);
 
-    private static uint ReaderSlot(Functions* api, string reader)
+    private static uint ReaderSlot(Functions api, string reader)
     {
         const uint TokenPresent = 1, HardwareSlot = 4;
         var expected = Encoding.UTF8.GetBytes(reader);
         uint count = 0;
-        Check(api->GetSlotList(1, null, &count));
+        Check(api.GetSlotList(1, 0, ref count));
         if (count is 0 or > 64) throw Changed();
         var capacity = count;
-        uint* slots = stackalloc uint[(int)capacity];
-        Check(api->GetSlotList(1, slots, &count));
+        using var slots = new Pinned<uint>(new uint[capacity]);
+        Check(api.GetSlotList(1, slots.Address, ref count));
         if (count != capacity) throw Changed();
         uint? found = null;
         for (var i = 0; i < count; i++)
         {
-            SlotInfo slot = default;
-            Check(api->GetSlotInfo(slots[i], &slot));
+            using var info = new Pinned<SlotInfo>([default]);
+            Check(api.GetSlotInfo(slots.Items[i], info.Address));
+            ref var slot = ref info.Items[0];
             // CK_SLOT_INFO is space-padded UTF-8. No substring, token label, or sole-slot fallback.
-            var description = Field(slot.Description, 64);
+            var description = Field(slot.Description);
             if (!description.SequenceEqual(expected)) continue;
             if (found.HasValue || (slot.Flags & (TokenPresent | HardwareSlot)) != (TokenPresent | HardwareSlot))
                 throw Changed();
-            found = slots[i];
+            found = slots.Items[i];
         }
         return found ?? throw Changed();
     }
 
-    private static TokenInfo ReadToken(Functions* api, uint slot)
+    private static TokenInfo ReadToken(Functions api, uint slot)
     {
         const uint LoginRequired = 4, PinInitialized = 8, ProtectedPath = 0x100, TokenInitialized = 0x400;
         const uint FinalTry = 0x20000, Locked = 0x40000, ChangeRequired = 0x80000, ErrorState = 0x1000000;
         const uint Required = LoginRequired | PinInitialized | TokenInitialized, SignFlag = 0x800;
-        TokenInfo token = default;
-        Check(api->GetTokenInfo(slot, &token));
-        var manufacturer = Field(token.Manufacturer, 32);
-        var model = Field(token.Model, 16);
+        using var info = new Pinned<TokenInfo>([default]);
+        Check(api.GetTokenInfo(slot, info.Address));
+        ref var token = ref info.Items[0];
+        var manufacturer = Field(token.Manufacturer);
+        var model = Field(token.Model);
         if (!(manufacturer.SequenceEqual("SafeNet, Inc."u8) || manufacturer.SequenceEqual("SafeNet"u8) ||
               manufacturer.SequenceEqual("Thales"u8) || manufacturer.SequenceEqual("Gemalto"u8) ||
               manufacturer.SequenceEqual("Aladdin Knowledge Systems Ltd."u8)) ||
             !(model.SequenceEqual("eToken"u8) || model.SequenceEqual("eToken 5110"u8) ||
-              model.SequenceEqual("eToken 5110 SC"u8)) || Field(token.Serial, 16).IsEmpty)
+              model.SequenceEqual("eToken 5110 SC"u8)) || Field(token.Serial).IsEmpty)
             throw Unsupported();
         if ((token.Flags & Locked) != 0) throw Blocked();
         if ((token.Flags & FinalTry) != 0)
             throw new CardException(CardErrorKind.UnsupportedToken, "SafeNet has one PIN attempt left. Check the token before continuing.");
         if ((token.Flags & Required) != Required || (token.Flags & (ProtectedPath | ChangeRequired | ErrorState)) != 0)
             throw Unsupported();
-        MechanismInfo mechanism = default;
-        if (api->GetMechanismInfo(slot, RsaPkcs, &mechanism) != Ok || (mechanism.Flags & SignFlag) == 0)
+        using var mechanism = new Pinned<MechanismInfo>([default]);
+        if (api.GetMechanismInfo(slot, RsaPkcs, mechanism.Address) != Ok || (mechanism.Items[0].Flags & SignFlag) == 0)
             throw Unsupported();
         return token;
     }
 
     private sealed record PublicCertificate(byte[] Der, byte[] Id);
 
-    private readonly struct Session(Functions* api, uint slot, uint handle, string reader, TokenInfo original)
+    private readonly struct Session(Functions api, uint slot, uint handle, string reader, TokenInfo original)
     {
         internal void RequireState(uint state)
         {
-            SessionInfo session = default;
-            Check(api->GetSessionInfo(handle, &session));
+            using var info = new Pinned<SessionInfo>([default]);
+            Check(api.GetSessionInfo(handle, info.Address));
+            var session = info.Items[0];
             if (session.Slot != slot || session.State != state || session.Flags != SerialSession)
                 throw Changed();
         }
 
         internal List<PublicCertificate> PublicCertificates()
         {
-            uint kind = CertificateObject, type = X509;
-            byte yes = 1, no = 0;
-            Attribute* template = stackalloc Attribute[]
-            {
-                new(Class, &kind, 4), new(CertificateType, &type, 4),
-                new(Token, &yes, 1), new(Private, &no, 1),
-            };
+            using var kind = new Pinned<uint>([CertificateObject]);
+            using var type = new Pinned<uint>([X509]);
+            using var yes = new Pinned<byte>([1]);
+            using var no = new Pinned<byte>([0]);
             var certificates = new List<PublicCertificate>();
-            foreach (var cert in Find(template, 4))
+            foreach (var cert in Find([
+                new(Class, kind.Address, 4), new(CertificateType, type.Address, 4),
+                new(Token, yes.Address, 1), new(Private, no.Address, 1),
+            ]))
             {
                 var id = Read(cert, Id, 256);
                 if (id.Length == 0) continue; // No link to a private key, e.g. a CA.
@@ -212,59 +216,53 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
             return certificates;
         }
 
-        private List<uint> Find(Attribute* template, uint length)
+        private List<uint> Find(Attribute[] attributes)
         {
-            Check(api->FindObjectsInit(handle, template, length));
+            using var template = new Pinned<Attribute>(attributes);
+            Check(api.FindObjectsInit(handle, template.Address, (uint)attributes.Length));
             var objects = new List<uint>();
             uint end;
             try
             {
                 while (true)
                 {
-                    uint obj = 0, count = 0;
-                    Check(api->FindObjects(handle, &obj, 1, &count));
+                    Check(api.FindObjects(handle, out var obj, 1, out var count));
                     if (count == 0) break;
                     if (count != 1 || obj == 0 || objects.Count >= 64 || objects.Contains(obj)) throw Changed();
                     objects.Add(obj);
                 }
             }
-            finally { end = api->FindObjectsFinal(handle); }
+            finally { end = api.FindObjectsFinal(handle); }
             Check(end);
             return objects;
         }
 
         private byte[] Read(uint obj, uint type, int capacity)
         {
-            var buffer = new byte[capacity];
-            fixed (byte* bytes = buffer)
-            {
-                var attribute = new Attribute(type, bytes, (uint)capacity);
-                var status = api->GetAttributeValue(handle, obj, &attribute, 1);
-                if (type == Id && status == AttributeTypeInvalid) return [];
-                Check(status);
-                if (attribute.Length > capacity) throw Changed();
-                return buffer[..(int)attribute.Length];
-            }
+            using var buffer = new Pinned<byte>(new byte[capacity]);
+            using var attribute = new Pinned<Attribute>([new(type, buffer.Address, (uint)capacity)]);
+            var status = api.GetAttributeValue(handle, obj, attribute.Address, 1);
+            if (type == Id && status == AttributeTypeInvalid) return [];
+            Check(status);
+            var length = attribute.Items[0].Length;
+            if (length > capacity) throw Changed();
+            return buffer.Items[..(int)length];
         }
 
         private uint SigningKey(byte[] id)
         {
-            uint kind = PrivateKey;
-            byte yes = 1;
-            fixed (byte* bytes = id)
-            {
-                Attribute* template = stackalloc Attribute[]
-                {
-                    new(Class, &kind, 4), new(Token, &yes, 1), new(Id, bytes, (uint)id.Length),
-                };
-                var keys = Find(template, 3);
-                if (keys.Count != 1) throw Changed();
-                var key = keys[0];
-                var type = Read(key, KeyType, 4);
-                if (type.Length != 4 || BitConverter.ToUInt32(type) != Rsa ||
-                    Read(key, Private, 1) is not [1] || Read(key, CanSign, 1) is not [1]) throw Changed();
-                return key;
-            }
+            using var kind = new Pinned<uint>([PrivateKey]);
+            using var yes = new Pinned<byte>([1]);
+            using var bytes = new Pinned<byte>(id);
+            var keys = Find([
+                new(Class, kind.Address, 4), new(Token, yes.Address, 1), new(Id, bytes.Address, (uint)id.Length),
+            ]);
+            if (keys.Count != 1) throw Changed();
+            var key = keys[0];
+            var type = Read(key, KeyType, 4);
+            if (type.Length != 4 || BitConverter.ToUInt32(type) != Rsa ||
+                Read(key, Private, 1) is not [1] || Read(key, CanSign, 1) is not [1]) throw Changed();
+            return key;
         }
 
         private void Login(string pin)
@@ -272,26 +270,24 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
             if (ReaderSlot(api, reader) != slot) throw Changed();
             var token = ReadToken(api, slot);
             var previous = original;
-            if (!new ReadOnlySpan<byte>(token.Serial, 16).SequenceEqual(new ReadOnlySpan<byte>(previous.Serial, 16)))
+            if (!((ReadOnlySpan<byte>)token.Serial).SequenceEqual(previous.Serial))
                 throw Changed();
             if (pin.Length < token.MinPin || pin.Length > token.MaxPin) throw InvalidPin();
             RequireState(PublicSession);
-            Span<byte> encoded = stackalloc byte[pin.Length];
+            using var encoded = new Pinned<byte>(new byte[pin.Length]);
+            uint result;
             try
             {
-                Encoding.ASCII.GetBytes(pin, encoded);
-                fixed (byte* data = encoded)
-                {
-                    var result = api->Login(handle, User, data, (uint)encoded.Length);
-                    if (result is >= PinIncorrect and <= PinExpired)
-                        throw new CardException(CardErrorKind.WrongPin, "SafeNet PIN rejected.");
-                    if (result == PinLocked) throw Blocked();
-                    if (result == AlreadyLoggedIn) throw Unsupported();
-                    if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding,
-                        "SafeNet PIN outcome unknown. Stop and check the token before another attempt.");
-                }
+                Encoding.ASCII.GetBytes(pin, encoded.Items);
+                result = api.Login(handle, User, encoded.Address, (uint)encoded.Items.Length);
             }
-            finally { CryptographicOperations.ZeroMemory(encoded); }
+            finally { CryptographicOperations.ZeroMemory(encoded.Items); }
+            if (result is >= PinIncorrect and <= PinExpired)
+                throw new CardException(CardErrorKind.WrongPin, "SafeNet PIN rejected.");
+            if (result == PinLocked) throw Blocked();
+            if (result == AlreadyLoggedIn) throw Unsupported();
+            if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding,
+                "SafeNet PIN outcome unknown. Stop and check the token before another attempt.");
         }
 
         internal byte[] SignOnce(byte[] id, string pin, byte[] digestInfo)
@@ -303,30 +299,48 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
             {
                 RequireState(UserSession);
                 var key = SigningKey(id);
-                var mechanism = new Mechanism { Type = RsaPkcs };
-                Check(api->SignInit(handle, &mechanism, key));
-                fixed (byte* input = digestInfo, output = signature)
-                    Check(api->Sign(handle, input, (uint)digestInfo.Length, output, &length));
+                using var mechanism = new Pinned<Mechanism>([new() { Type = RsaPkcs }]);
+                Check(api.SignInit(handle, mechanism.Address, key));
+                using var input = new Pinned<byte>(digestInfo);
+                using var output = new Pinned<byte>(signature);
+                Check(api.Sign(handle, input.Address, (uint)digestInfo.Length, output.Address, ref length));
                 if (length is not (256 or 384 or 512)) throw Changed();
             }
-            finally { logout = api->Logout(handle); }
+            finally { logout = api.Logout(handle); }
             Check(logout);
             return signature[..(int)length];
         }
     }
 
+    // Native operations are synchronous. Keep each backing array rooted and at a stable address
+    // until the call (including any nested CK_ATTRIBUTE values) has returned or thrown.
+    private sealed class Pinned<T>(T[] items) : IDisposable where T : unmanaged
+    {
+        private GCHandle _handle = GCHandle.Alloc(items, GCHandleType.Pinned);
+        public T[] Items { get; } = items;
+        public nint Address => _handle.AddrOfPinnedObject();
+        public void Dispose()
+        {
+            if (_handle.IsAllocated) _handle.Free();
+        }
+    }
+
+    [InlineArray(16)] private struct Bytes16 { private byte _element; }
+    [InlineArray(32)] private struct Bytes32 { private byte _element; }
+    [InlineArray(64)] private struct Bytes64 { private byte _element; }
+
     // OASIS Cryptoki 2.40 §§2–3, CK_FUNCTION_LIST through C_Sign. On Windows CK_ULONG is
     // always 32 bits and structures use one-byte packing, including the function table.
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct Attribute(uint type, void* data, uint length)
+    private struct Attribute(uint type, nint data, uint length)
     {
         public uint Type = type;
-        public void* Data = data;
+        public nint Data = data;
         public uint Length = length;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct Mechanism { public uint Type; public void* Parameter; public uint Length; }
+    private struct Mechanism { public uint Type; public nint Parameter; public uint Length; }
 
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct MechanismInfo { public uint MinBits, MaxBits, Flags; }
@@ -334,8 +348,8 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct SlotInfo
     {
-        public fixed byte Description[64];
-        public fixed byte Manufacturer[32];
+        public Bytes64 Description;
+        public Bytes32 Manufacturer;
         public uint Flags;
         public ushort HardwareVersion, FirmwareVersion;
     }
@@ -343,9 +357,9 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
     [StructLayout(LayoutKind.Explicit, Size = 160)]
     private struct TokenInfo
     {
-        [FieldOffset(32)] public fixed byte Manufacturer[32];
-        [FieldOffset(64)] public fixed byte Model[16];
-        [FieldOffset(80)] public fixed byte Serial[16];
+        [FieldOffset(32)] public Bytes32 Manufacturer;
+        [FieldOffset(64)] public Bytes16 Model;
+        [FieldOffset(80)] public Bytes16 Serial;
         [FieldOffset(96)] public uint Flags;
         [FieldOffset(116)] public uint MaxPin;
         [FieldOffset(120)] public uint MinPin;
@@ -354,40 +368,51 @@ internal sealed unsafe partial class SafeNetClientProvider : ISafeNetClientProvi
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private struct SessionInfo { public uint Slot, State, Flags, DeviceError; }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct Functions
-    {
-        public byte Major, Minor;
-        public delegate* unmanaged[Cdecl]<void*, uint> Initialize, FinalizeModule;
-        public nint GetInfo, GetFunctionList;
-        public delegate* unmanaged[Cdecl]<byte, uint*, uint*, uint> GetSlotList;
-        public delegate* unmanaged[Cdecl]<uint, SlotInfo*, uint> GetSlotInfo;
-        public delegate* unmanaged[Cdecl]<uint, TokenInfo*, uint> GetTokenInfo;
-        public nint GetMechanismList;
-        public delegate* unmanaged[Cdecl]<uint, uint, MechanismInfo*, uint> GetMechanismInfo;
-        public nint InitToken, InitPin, SetPin;
-        public delegate* unmanaged[Cdecl]<uint, uint, void*, void*, uint*, uint> OpenSession;
-        public delegate* unmanaged[Cdecl]<uint, uint> CloseSession;
-        public nint CloseAllSessions;
-        public delegate* unmanaged[Cdecl]<uint, SessionInfo*, uint> GetSessionInfo;
-        public nint GetOperationState, SetOperationState;
-        public delegate* unmanaged[Cdecl]<uint, uint, byte*, uint, uint> Login;
-        public delegate* unmanaged[Cdecl]<uint, uint> Logout;
-        public nint CreateObject, CopyObject, DestroyObject, GetObjectSize;
-        public delegate* unmanaged[Cdecl]<uint, uint, Attribute*, uint, uint> GetAttributeValue;
-        public nint SetAttributeValue;
-        public delegate* unmanaged[Cdecl]<uint, Attribute*, uint, uint> FindObjectsInit;
-        public delegate* unmanaged[Cdecl]<uint, uint*, uint, uint*, uint> FindObjects;
-        public delegate* unmanaged[Cdecl]<uint, uint> FindObjectsFinal;
-        public nint EncryptInit, Encrypt, EncryptUpdate, EncryptFinal, DecryptInit, Decrypt, DecryptUpdate, DecryptFinal;
-        public nint DigestInit, Digest, DigestUpdate, DigestKey, DigestFinal;
-        public delegate* unmanaged[Cdecl]<uint, Mechanism*, uint, uint> SignInit;
-        public delegate* unmanaged[Cdecl]<uint, byte*, uint, byte*, uint*, uint> Sign;
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate uint GetFunctionList(out nint table);
 
-        public readonly bool Complete => Major is 2 or 3 && Initialize != null && FinalizeModule != null &&
-            GetSlotList != null && GetSlotInfo != null && GetTokenInfo != null && GetMechanismInfo != null && OpenSession != null &&
-            CloseSession != null && GetSessionInfo != null && Login != null && Logout != null &&
-            GetAttributeValue != null && FindObjectsInit != null && FindObjects != null && FindObjectsFinal != null &&
-            SignInit != null && Sign != null;
+    internal static class Cryptoki
+    {
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Global(nint reserved);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint SlotList(byte present, nint slots, ref uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Query(uint id, nint value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Mechanism(uint slot, uint type, nint data);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Open(uint slot, uint flags, nint app, nint notify, out uint session);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Simple(uint session);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Login(uint session, uint user, nint pin, uint length);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Read(uint session, uint obj, nint attr, uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Init(uint session, nint pointer, uint value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Find(uint session, out uint obj, uint max, out uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate uint Sign(uint session, nint data, uint length, nint signature, ref uint size);
+    }
+
+    // CK_VERSION is two bytes, followed immediately by the packed C function pointers.
+    // Resolve the entire required subset before initializing the module or accepting a PIN.
+    private sealed class Functions(nint table)
+    {
+        private static T Bind<T>(nint table, int index) where T : Delegate
+        {
+            var address = Marshal.ReadIntPtr(table, 2 + index * IntPtr.Size);
+            if (address == 0) throw Unsupported();
+            return Marshal.GetDelegateForFunctionPointer<T>(address);
+        }
+
+        public readonly Cryptoki.Global Initialize = Bind<Cryptoki.Global>(table, 0);
+        public readonly Cryptoki.Global FinalizeModule = Bind<Cryptoki.Global>(table, 1);
+        public readonly Cryptoki.SlotList GetSlotList = Bind<Cryptoki.SlotList>(table, 4);
+        public readonly Cryptoki.Query GetSlotInfo = Bind<Cryptoki.Query>(table, 5);
+        public readonly Cryptoki.Query GetTokenInfo = Bind<Cryptoki.Query>(table, 6);
+        public readonly Cryptoki.Mechanism GetMechanismInfo = Bind<Cryptoki.Mechanism>(table, 8);
+        public readonly Cryptoki.Open OpenSession = Bind<Cryptoki.Open>(table, 12);
+        public readonly Cryptoki.Simple CloseSession = Bind<Cryptoki.Simple>(table, 13);
+        public readonly Cryptoki.Query GetSessionInfo = Bind<Cryptoki.Query>(table, 15);
+        public readonly Cryptoki.Login Login = Bind<Cryptoki.Login>(table, 18);
+        public readonly Cryptoki.Simple Logout = Bind<Cryptoki.Simple>(table, 19);
+        public readonly Cryptoki.Read GetAttributeValue = Bind<Cryptoki.Read>(table, 24);
+        public readonly Cryptoki.Init FindObjectsInit = Bind<Cryptoki.Init>(table, 26);
+        public readonly Cryptoki.Find FindObjects = Bind<Cryptoki.Find>(table, 27);
+        public readonly Cryptoki.Simple FindObjectsFinal = Bind<Cryptoki.Simple>(table, 28);
+        public readonly Cryptoki.Init SignInit = Bind<Cryptoki.Init>(table, 42);
+        public readonly Cryptoki.Sign Sign = Bind<Cryptoki.Sign>(table, 43);
     }
 }

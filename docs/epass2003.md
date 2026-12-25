@@ -154,6 +154,12 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
    reference `81`. The answer and reply are redacted. The drivers implement the
    [OpenSC external-key method](https://github.com/OpenSC/OpenSC/blob/0.27.1/src/libopensc/card-epass2003.c#L3124-L3153)
    with a conservative limit of 4–16 printable ASCII characters for the PIN.
+   This profile requires a SHA-1 digest and TDEA for the single eight-byte PIN challenge.
+   Only the underlying legacy primitives are shared with existing compatibility code.
+   The ePass2003 protocol supplies its own key, separate from travel document BAC.
+   If a provider refuses the operation, stop before sending the authentication command.
+   The PIN digest and response must never be stored or logged. The secure channel stays
+   on AES-128. This compatibility requirement does not apply to SafeNet signing.
    The [original OpenSC test](https://github.com/OpenSC/OpenSC/pull/3835) used COS `01 00 11`.
    The later test on `40 08 18` above reports different vendor and OpenSC PIN limits.
    Do not infer the issuer's PIN policy from the ATR.
