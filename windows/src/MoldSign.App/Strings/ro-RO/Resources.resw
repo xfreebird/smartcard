@@ -802,4 +802,6 @@ eSemnBun</value></data>
   <data name="identity_scanning" xml:space="preserve"><value>Se citește verso-ul cardului…</value></data>
   <data name="identity_scan_failed" xml:space="preserve"><value>Cardul nu a putut fi citit. Include toate cele trei rânduri de pe verso sau introdu datele manual.</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Recunoașterea textului nu este disponibilă. Introdu datele manual.</value></data>
+  <data name="HomeCardSaved" xml:space="preserve"><value>Card salvat</value></data>
+  <data name="HomeCardInsert" xml:space="preserve"><value>Introdu acest card în cititor</value></data>
 </root>

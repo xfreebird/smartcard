@@ -767,4 +767,6 @@ eSemnBun</string>
   <string name="eidui_biometric_setup">Pentru salvare, configurează autentificarea biometrică în setările telefonului.</string>
   <string name="stamp_picture_remove">Elimină imaginea personalizată</string>
   <string name="stamp_picture_photo">Alege fotografia…</string>
+  <string name="home_card_saved">Card salvat</string>
+  <string name="home_card_insert">Introdu acest card în cititor</string>
 </resources>

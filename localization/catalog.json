@@ -25945,6 +25945,24 @@
       }
     },
     {
+      "platform": "apple",
+      "key": "home_card_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "home_card_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "android",
       "key": "identity_save_prompt",
       "translations": {
@@ -28195,6 +28213,24 @@
       }
     },
     {
+      "platform": "android",
+      "key": "home_card_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "linux",
       "key": "linux_scan_file",
       "translations": {
@@ -30031,6 +30067,24 @@
       }
     },
     {
+      "platform": "linux",
+      "key": "linux_wallet_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_wallet_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "windows",
       "key": "demo_mcp_unavailable",
       "translations": {
@@ -30082,6 +30136,24 @@
         "ro": "Recunoașterea textului nu este disponibilă. Introdu datele manual.",
         "en": "Text recognition is unavailable. Enter the details manually.",
         "ru": "Распознавание текста недоступно. Введите данные вручную."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "HomeCardSaved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "HomeCardInsert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
       }
     }
   ],

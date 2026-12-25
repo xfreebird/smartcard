@@ -760,6 +760,8 @@ enum L10n {
         case linux_scan_missing
         case identity_unlock_every_time
         case identity_unlock_until_lock
+        case linux_wallet_saved
+        case linux_wallet_insert
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -4553,6 +4555,16 @@ enum L10n {
     "ro": "Până la blocarea ecranului",
     "en": "Until screen locks",
     "ru": "До блокировки экрана"
+  },
+  "linux_wallet_saved": {
+    "ro": "Card salvat",
+    "en": "Saved card",
+    "ru": "Сохранённая карта"
+  },
+  "linux_wallet_insert": {
+    "ro": "Introdu acest card în cititor",
+    "en": "Insert this card into the reader",
+    "ru": "Вставьте эту карту в считыватель"
   }
 }
 """#.utf8)

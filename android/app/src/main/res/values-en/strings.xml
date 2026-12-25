@@ -764,4 +764,6 @@ eSemnBun</string>
   <string name="eidui_biometric_setup">To save, set up biometric unlock in your phone settings.</string>
   <string name="stamp_picture_remove">Remove custom image</string>
   <string name="stamp_picture_photo">Choose photo…</string>
+  <string name="home_card_saved">Saved card</string>
+  <string name="home_card_insert">Insert this card into the reader</string>
 </resources>

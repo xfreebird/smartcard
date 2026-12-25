@@ -802,4 +802,6 @@ eSemnBun</value></data>
   <data name="identity_scanning" xml:space="preserve"><value>Читаем оборот карты…</value></data>
   <data name="identity_scan_failed" xml:space="preserve"><value>Не удалось прочитать карту. Снимите все три строки на обороте или введите данные вручную.</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Распознавание текста недоступно. Введите данные вручную.</value></data>
+  <data name="HomeCardSaved" xml:space="preserve"><value>Сохранённая карта</value></data>
+  <data name="HomeCardInsert" xml:space="preserve"><value>Вставьте эту карту в считыватель</value></data>
 </root>

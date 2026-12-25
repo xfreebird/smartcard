@@ -770,4 +770,6 @@ eSemnBun</string>
   <string name="eidui_biometric_setup">Чтобы сохранить данные, настройте биометрическую защиту в настройках телефона.</string>
   <string name="stamp_picture_remove">Удалить своё изображение</string>
   <string name="stamp_picture_photo">Выбрать фото…</string>
+  <string name="home_card_saved">Сохранённая карта</string>
+  <string name="home_card_insert">Вставьте эту карту в считыватель</string>
 </resources>

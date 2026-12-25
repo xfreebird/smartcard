@@ -802,4 +802,6 @@ eSemnBun</value></data>
   <data name="identity_scanning" xml:space="preserve"><value>Reading the back of the card…</value></data>
   <data name="identity_scan_failed" xml:space="preserve"><value>Couldn’t read the card. Include all three lines on the back, or enter the details manually.</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Text recognition is unavailable. Enter the details manually.</value></data>
+  <data name="HomeCardSaved" xml:space="preserve"><value>Saved card</value></data>
+  <data name="HomeCardInsert" xml:space="preserve"><value>Insert this card into the reader</value></data>
 </root>
