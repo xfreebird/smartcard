@@ -1,7 +1,11 @@
 import {useEffect, useRef} from 'react';
 
-// Progressive enhancement: server-rendered content is always visible. Only an
-// element entering the viewport gets a short, one-time animation.
+const frames = [{opacity: .25, transform: 'translateY(18px)'}, {opacity: 1, transform: 'translateY(0)'}];
+
+// Progressive enhancement: the server renders everything in its final place. In a browser, content still
+// below the screen waits in the first frame of a short entrance and plays it once when it comes into view.
+// Waiting there matters: content that showed finished and then dropped back to start was a visible jump,
+// most of all on a phone, where the page moves under the finger before the observer answers.
 export default function useScrollReveal() {
  const root = useRef(null);
  useEffect(() => {
@@ -17,17 +21,16 @@ export default function useScrollReveal() {
    for (const {target, isIntersecting} of entries) {
     if (!isIntersecting) continue;
     observer.unobserve(target);
-    if (seen.has(target)) continue;
+    const animation = animations.get(target);
+    if (!animation || seen.has(target)) continue;
     seen.add(target);
-    if (motion.matches || target.contains(document.activeElement)) continue;
-    const index = target.matches('.feature-grid article')
-     ? [...target.parentElement.children].indexOf(target) : 0;
-    const animation = target.animate([
-     {opacity: .25, transform: 'translateY(18px)'},
-     {opacity: 1, transform: 'translateY(0)'}
-    ], {duration: 620, delay: index * 70, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards'});
-    animations.set(target, animation);
+    if (target.contains(document.activeElement)) {
+     animation.cancel();
+     animations.delete(target);
+     continue;
+    }
     animation.onfinish = () => animations.delete(target);
+    animation.play();
    }
   }, {threshold: .08});
   const cancelAnimations = () => {
@@ -37,16 +40,30 @@ export default function useScrollReveal() {
   const configure = () => {
    observer.disconnect();
    cancelAnimations();
-   if (!motion.matches) for (const target of targets) {
-    if (!seen.has(target)) observer.observe(target);
+   if (motion.matches) return;
+   for (const target of targets) {
+    if (seen.has(target)) continue;
+    // What is already on the screen, or above it, stays as it is: it has been read.
+    if (target.getBoundingClientRect().top < window.innerHeight) {
+     seen.add(target);
+     continue;
+    }
+    const index = target.matches('.feature-grid article')
+     ? [...target.parentElement.children].indexOf(target) : 0;
+    const animation = target.animate(frames,
+     {duration: 620, delay: index * 70, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards'});
+    animation.pause();
+    animations.set(target, animation);
+    observer.observe(target);
    }
   };
-  // Keyboard navigation must never wait for an entrance animation.
+  // Keyboard navigation must never wait for an entrance animation, nor read content that still waits for one.
   const focus = event => {
    for (const [target, animation] of animations) {
     if (target.contains(event.target)) {
      animation.cancel();
      animations.delete(target);
+     seen.add(target);
     }
    }
   };

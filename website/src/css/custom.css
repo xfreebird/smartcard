@@ -414,10 +414,12 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 /* NFC: the iPhone's reading sheet opens, the card is held behind the top of the phone, the sheet confirms,
    the app shows the signed document. The still picture is the sheet with the card held in place. */
 .scene-nfc .scene-visual{aspect-ratio:10/11}
-.scene-nfc .scene-phone{left:14%;top:3%;width:46%}
-.scene-nfc .scene-card{left:40%;top:63%;width:56%;transform:translate(-6%,-160%) rotate(-5deg)}
-.scene-nfc .scene-wave{left:61%;top:27%;width:24%;margin:-12% 0 0 -12%}
-.scene-nfc .scene-badge{left:55%;top:50%}
+/* The chip is at the right end of the card: that end goes behind the top of the phone, where the phone reads it,
+   so the phone stands right of the middle and the card comes from the lower left. Waves start where the chip stops. */
+.scene-nfc .scene-phone{left:52%;top:5%;width:46%}
+.scene-nfc .scene-card{left:1%;top:60%;width:48%;transform:translate(53%,-215%) rotate(-6deg)}
+.scene-nfc .scene-wave{left:70%;top:13.7%;width:24%;margin:-12% 0 0 -12%}
+.scene-nfc .scene-badge{right:43%;top:50%}
 .scene-nfc .scene-after,.scene-nfc .scene-badge{opacity:0}
 .nfc-dim{position:absolute;inset:0;background:#00000059}
 .nfc-sheet{position:absolute;left:2.4%;right:2.4%;bottom:1.1%;display:grid;justify-items:center;gap:3cqw;padding:7cqw 5cqw 5cqw;border-radius:10cqw;background:#f7f7f9;color:#1c1c1e;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;text-align:center}
@@ -430,12 +432,12 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 .nfc-sheet i{display:grid;place-items:center;width:100%;height:13.5cqw;margin-top:2cqw;border-radius:3.6cqw;background:#e4e4ea;font-size:4.6cqw;font-style:normal;font-weight:600}
 /* Phone as the reader: the document goes to the phone, the card signs there, the signature comes back. */
 .scene-reader .scene-visual{aspect-ratio:16/11;max-width:760px}
-.scene-reader .scene-window{left:0;top:16%;width:56%}
+.scene-reader .scene-window{left:0;top:16%;width:54%}
 .scene-reader .scene-phone{left:68%;top:8%;width:22%}
-.scene-reader .scene-card{left:73%;top:70%;width:30%;transform:translate(0,-150%) rotate(-5deg)}
-.scene-reader .scene-wave{left:96%;top:43%;width:16%;margin:-8% 0 0 -8%}
+.scene-reader .scene-card{left:38%;top:68%;width:30%;transform:translate(53%,-237%) rotate(-6deg)}
+.scene-reader .scene-wave{left:81%;top:15.8%;width:16%;margin:-8% 0 0 -8%}
 .scene-reader .scene-badge{left:6%;top:7%}
-.scene-link{position:absolute;z-index:3;left:56%;top:46%;width:12%;height:0;border-top:3px dashed #ffffffd9}
+.scene-link{position:absolute;z-index:3;left:54%;top:46%;width:14%;height:0;border-top:3px dashed #ffffffd9}
 .scene-link-hub{position:absolute;left:50%;top:0;display:grid;place-items:center;width:36px;height:36px;margin:-19px -18px;border-radius:50%;background:#fff;color:var(--stage)}
 .scene-link-hub svg{width:20px;height:20px}
 .scene-link-out,.scene-link-back{position:absolute;z-index:1;top:0;left:0;display:grid;place-items:center;width:30px;height:30px;margin:-16px -15px;border-radius:9px;background:#fff;color:var(--stage);opacity:0}
@@ -489,10 +491,10 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 @keyframes nfc-sheet{0%,5%{transform:translateY(112%)}11%,60%{transform:translateY(0)}66%,100%{transform:translateY(112%)}}
 @keyframes nfc-scan{0%,49%{opacity:1}51%,97%{opacity:0}100%{opacity:1}}
 @keyframes nfc-done{0%,49%{opacity:0}51%,97%{opacity:1}100%{opacity:0}}
-@keyframes nfc-card{0%,13%{transform:translate(0,0) rotate(12deg)}27%{transform:translate(-6%,-168%) rotate(-6deg)}30%,92%{transform:translate(-6%,-160%) rotate(-5deg)}100%{transform:translate(0,0) rotate(12deg)}}
+@keyframes nfc-card{0%,13%{transform:translate(0,0) rotate(9deg);animation-timing-function:ease-in-out}21%{transform:translate(7%,-206%) rotate(-3deg);animation-timing-function:ease-in-out}28%{transform:translate(56%,-217%) rotate(-7deg)}31%,92%{transform:translate(53%,-215%) rotate(-6deg)}100%{transform:translate(0,0) rotate(9deg)}}
 @keyframes nfc-after{0%,62%{opacity:0}67%,93%{opacity:1}98%,100%{opacity:0}}
 @keyframes nfc-badge{0%,65%{opacity:0;transform:scale(.3)}70%{opacity:1;transform:scale(1.12)}73%,93%{opacity:1;transform:scale(1)}98%,100%{opacity:0;transform:scale(.7)}}
-@keyframes reader-card{0%,24%{transform:translate(0,0) rotate(8deg)}34%{transform:translate(0,-158%) rotate(-6deg)}38%,90%{transform:translate(0,-150%) rotate(-5deg)}100%{transform:translate(0,0) rotate(8deg)}}
+@keyframes reader-card{0%,23%{transform:translate(0,0) rotate(8deg);animation-timing-function:ease-in-out}29%{transform:translate(3%,-228%) rotate(-3deg);animation-timing-function:ease-in-out}35%{transform:translate(56%,-240%) rotate(-7deg)}37%,90%{transform:translate(53%,-237%) rotate(-6deg)}100%{transform:translate(0,0) rotate(8deg)}}
 @keyframes link-out{0%,5%{opacity:0;left:0}8%{opacity:1;left:0}24%{opacity:1;left:100%}27%,100%{opacity:0;left:100%}}
 @keyframes link-back{0%,42%{opacity:0;left:100%}45%{opacity:1;left:100%}58%{opacity:1;left:0}61%,100%{opacity:0;left:0}}
 @keyframes agent-type{0%{clip-path:inset(0 100% 0 0)}4%{clip-path:inset(0 100% 0 0);animation-timing-function:steps(30,end)}18%,94%{clip-path:inset(0 0 0 0)}98%,100%{clip-path:inset(0 100% 0 0)}}
@@ -540,8 +542,10 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 @media(max-width:1000px){.feature-cards .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.feature-cards .feature-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.feature-cards .feature-grid article,.feature-phone{transition:none}}
-/* The key stays on the card: the sample card with its chip marked. */
-.trust-section{padding:clamp(80px,9vw,120px) 24px;background:#0e5f4a;color:#fff}
+/* The key stays on the card: the sample card with its chip marked. The rings grow past the card, so the section
+   clips them: on a narrow phone they reached past the edge of the page, the page became wider for a moment and
+   the browser fitted it to the screen again, on every loop, wherever the reader was on the page. */
+.trust-section{overflow:hidden;padding:clamp(80px,9vw,120px) 24px;background:#0e5f4a;color:#fff}
 .trust-section .section-label{color:#a7efd0}
 .trust-section h2{color:#fff}
 .trust-section p{color:#d8f0e6}

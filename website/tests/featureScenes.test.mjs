@@ -154,6 +154,68 @@ test('feature, platform and trust pictures carry their texts and links', () => {
   }
 });
 
+// The stylesheet places the pictures. A rule that starts a line, as an object of its declarations.
+const css = await readFile(new URL('../src/css/custom.css', import.meta.url), 'utf8');
+function rule(selector) {
+  const at = css.indexOf(`\n${selector}{`);
+  assert.ok(at >= 0, selector);
+  return Object.fromEntries(css.slice(at + selector.length + 2, css.indexOf('}', at)).split(';').filter(Boolean).map(part => {
+    const colon = part.indexOf(':');
+    return [part.slice(0, colon).trim(), part.slice(colon + 1).trim()];
+  }));
+}
+const number = value => Number.parseFloat(value);
+
+// Places are in hundredths of the picture's width. The chip of card.png sits at 90.7% of the card's width and
+// half its height, where the trust rings mark it; the card turns about its middle.
+function cardScene(scene) {
+  const visual = rule(`.scene-${scene} .scene-visual`), card = rule(`.scene-${scene} .scene-card`);
+  const phone = rule(`.scene-${scene} .scene-phone`), wave = rule(`.scene-${scene} .scene-wave`);
+  const [across, down] = visual['aspect-ratio'].split('/').map(Number);
+  const height = 100 * down / across;
+  const cardWidth = number(card.width), cardHeight = cardWidth * 667 / 1080;
+  const chip = transform => {
+    const [, x, y, turn] = /^translate\((-?[\d.]+)%?,(-?[\d.]+)%?\) rotate\((-?[\d.]+)deg\)$/.exec(transform);
+    const reach = (.907 - .5) * cardWidth, angle = turn * Math.PI / 180;
+    return {x: number(card.left) + x * cardWidth / 100 + cardWidth / 2 + reach * Math.cos(angle),
+      y: number(card.top) * height / 100 + y * cardHeight / 100 + cardHeight / 2 + reach * Math.sin(angle)};
+  };
+  const loop = new RegExp(`@keyframes ${scene}-card\\{([^\\n]*)\\}\\}`).exec(css)[1];
+  return {
+    loop, held: card.transform, chip, chipWidth: cardWidth / 10,
+    phone: {left: number(phone.left), top: number(phone.top) * height / 100, width: number(phone.width), height: number(phone.width) * 2622 / 1206},
+    wave: {x: number(wave.left), y: number(wave.top) * height / 100},
+  };
+}
+
+test('the chip end of the card goes behind the top of the phone, where the phone reads it', () => {
+  for (const scene of ['nfc', 'reader']) {
+    const {loop, held, chip, chipWidth, phone, wave} = cardScene(scene);
+    // The finished picture is the frame the loop holds while the card is read.
+    assert.ok(loop.includes(`{transform:${held}}`), scene);
+    const read = chip(held);
+    const across = (read.x - phone.left) / phone.width, down = (read.y - phone.top) / phone.height;
+    assert.ok(across > .2 && across < .8, `${scene}: chip ${across.toFixed(2)} across the phone`);
+    assert.ok(down > .04 && down < .2, `${scene}: chip ${down.toFixed(2)} down the phone`);
+    // The waves start at the chip.
+    assert.ok(Math.hypot(wave.x - read.x, wave.y - read.y) < 2, `${scene}: waves ${JSON.stringify(wave)}, chip ${JSON.stringify(read)}`);
+    // Before the card moves, and when it has come up beside the phone, the chip is in view left of the phone:
+    // the reader sees which end goes in.
+    const [rest, raised] = [...loop.matchAll(/transform:(translate\([^)]*\) rotate\([^)]*\))/g)].map(match => chip(match[1]));
+    for (const place of [rest, raised]) assert.ok(place.x + chipWidth / 2 < phone.left, `${scene}: chip at ${place.x.toFixed(1)}, phone from ${phone.left}`);
+    assert.ok(Math.abs(raised.y - read.y) < 5 && raised.y < rest.y - 20, `${scene}: the card comes up first, then slides in`);
+  }
+});
+
+test('the rings around the chip stay inside their section on a narrow screen', () => {
+  // They grow to 2.4 times their size beside the right edge of a phone. Unclipped, the page became wider than the
+  // screen for a moment on every loop and a phone browser fitted it again: the whole page jumped.
+  assert.match(css, /@keyframes trust-ring\{[^\n]*scale\(2\.4\)/);
+  assert.equal(rule('.trust-section').overflow, 'hidden');
+  // The scenes clip their own waves the same way.
+  assert.match(css, /\n\.scene\{[^}]*overflow:hidden/);
+});
+
 const platforms = [
   {id: 'ios', icon: 'ios', name: {en: 'iPhone and iPad', ro: 'iPhone și iPad'}},
   {id: 'linux', icon: 'linux', name: {en: 'Linux'}},

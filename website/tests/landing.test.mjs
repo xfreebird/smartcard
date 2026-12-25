@@ -106,7 +106,8 @@ test('local preview selects and remembers a platform, tolerating blocked storage
   assert.equal(blocked.find('section').props['data-platform'], 'linux');
 });
 
-function reveal(options) {
+// Everything stands below a 960 px screen unless `onScreen` picks it.
+function reveal({onScreen = () => false, ...options} = {}) {
   let container;
   const Probe = ({children}) => {
     const ref = useScrollReveal();
@@ -119,38 +120,57 @@ function reveal(options) {
   ]});
   const root = render(tree, {decorate: (element, node) => {
     if (node.type === 'main') container = element;
+    element.rect = {...element.rect, top: onScreen(node) ? 400 : 2000};
   }, ...options});
   return {root, container};
 }
+const selector = '.features > h2, .feature-intro, .feature-grid article, .trust-section > *';
 
-test('scroll reveal animates entering content once and never delays focused content', () => {
+test('scroll reveal keeps content below the screen in its first frame, plays it once and never delays focused content', () => {
   browser = installBrowser();
   const {root, container} = reveal();
   const observer = browser.IntersectionObserver.instances[0];
   assert.equal(observer.options.threshold, .08);
-  const [heading, intro, first, second, trust] = container.querySelectorAll(
-    '.features > h2, .feature-intro, .feature-grid article, .trust-section > *');
+  const [heading, intro, first, second, trust] = container.querySelectorAll(selector);
   assert.equal(observer.observed.size, 5);
+  // Nothing shows finished and then drops back: each one waits, paused, in the frame the entrance starts from.
+  for (const target of [heading, intro, first, second, trust]) {
+    const [[, waiting]] = target.calls;
+    assert.equal(target.calls.length, 1);
+    assert.ok(waiting.paused && !waiting.played && !waiting.cancelled);
+    assert.equal(waiting.options.fill, 'backwards');
+    assert.deepEqual(waiting.keyframes[0], {opacity: .25, transform: 'translateY(18px)'});
+  }
   observer.trigger([{target: heading, isIntersecting: false}, {target: second, isIntersecting: true}, {target: second, isIntersecting: true}]);
   const animation = second.calls[0][1];
   assert.equal(animation.options.delay, 70);
+  assert.equal(animation.played, 1);
+  assert.ok(!animation.paused && heading.calls[0][1].paused);
   assert.equal(second.calls.length, 1);
   browser.document.activeElement = intro;
   observer.trigger([{target: intro, isIntersecting: true}, {target: first, isIntersecting: true}]);
-  assert.equal(intro.calls.length, 0);
+  assert.ok(intro.calls[0][1].cancelled && !intro.calls[0][1].played);
   assert.equal(first.calls[0][1].options.delay, 0);
+  assert.equal(first.calls[0][1].played, 1);
   container.dispatch('focusin', {target: second.firstElementChild});
   assert.ok(animation.cancelled);
   first.calls[0][1].onfinish();
   browser.media(REDUCED).matches = true;
   browser.media(REDUCED).dispatch('change');
   assert.equal(observer.observed.size, 0);
+  assert.ok(heading.calls[0][1].cancelled && trust.calls[0][1].cancelled);
   browser.media(REDUCED).matches = false;
   browser.media(REDUCED).dispatch('change');
   assert.deepEqual([...observer.observed], [heading, trust]);
-  observer.trigger([{target: trust, isIntersecting: true}]);
+  assert.deepEqual([heading, intro, first, second, trust].map(target => target.calls.length), [2, 1, 1, 1, 2]);
+  // Focus reaches content that still waits: it shows at once and has had its turn.
+  container.dispatch('focusin', {target: heading});
+  assert.ok(heading.calls[1][1].cancelled);
+  observer.trigger([{target: heading, isIntersecting: true}, {target: trust, isIntersecting: true}]);
+  assert.equal(heading.calls[1][1].played, 0);
+  assert.equal(trust.calls[1][1].played, 1);
   root.unmount();
-  assert.ok(trust.calls[0][1].cancelled);
+  assert.ok(trust.calls[1][1].cancelled);
   assert.equal(container.listeners.get('focusin').size, 0);
 
   browser.media(REDUCED).matches = true;
@@ -161,6 +181,22 @@ test('scroll reveal animates entering content once and never delays focused cont
   const before = browser.IntersectionObserver.instances.length;
   reveal();
   assert.equal(browser.IntersectionObserver.instances.length, before);
+});
+
+test('scroll reveal leaves alone what is already on the screen when the page starts', () => {
+  browser = installBrowser();
+  const {container} = reveal({onScreen: node => node.type === 'h2' || node.props.className === 'feature-intro'});
+  const [heading, intro, first, second, trust] = container.querySelectorAll(selector);
+  const observer = browser.IntersectionObserver.instances[0];
+  assert.deepEqual([...observer.observed], [first, second, trust]);
+  assert.deepEqual([heading, intro].map(target => target.calls.length), [0, 0]);
+  // It stays so after the motion preference comes back: it has been read.
+  browser.media(REDUCED).matches = true;
+  browser.media(REDUCED).dispatch('change');
+  browser.media(REDUCED).matches = false;
+  browser.media(REDUCED).dispatch('change');
+  assert.deepEqual([...observer.observed], [first, second, trust]);
+  assert.equal(heading.calls.length, 0);
 });
 
 test('home page publishes structured data and platform-specific download actions', () => {
