@@ -178,6 +178,24 @@ class MainViewModel @JvmOverloads constructor(
     // belong in the NFC pickers, even if a forgotten card is still in its reader.
     private val directory get() = container.savedCardIdentities
     val knownCards: StateFlow<List<CertificateSummary>> = if (container.isDemo) MutableStateFlow(emptyList()) else directory.cards
+
+    // Swiping on Sign does not change the preferred card, the browser or a paired computer.
+    private val signChoice = MutableStateFlow<SigningCard?>(null)
+    private fun currentSigningCards() = signingCards(
+        container.wallet.value, if (container.isDemo) container.demoSavedCards else knownCards.value, nfcIdentity.value,
+        signingMethod.value == SigningMethod.NFC, signChoice.value, container.isDemo,
+    )
+    internal val signCards = combine(container.wallet, knownCards, nfcIdentity, signingMethod, signChoice) {
+        wallet, known, preferred, method, choice ->
+        signingCards(wallet, if (container.isDemo) container.demoSavedCards else known, preferred,
+            method == SigningMethod.NFC, choice, container.isDemo)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, currentSigningCards())
+
+    internal fun selectSigningCard(card: SigningCard) {
+        if (working.value || container.busy.value) return
+        if (card in currentSigningCards().pages) signChoice.value = card
+    }
+
     val defaultCardId: StateFlow<String?> = if (container.isDemo) MutableStateFlow(null) else directory.defaultCardId
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -216,6 +234,7 @@ class MainViewModel @JvmOverloads constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, md.moldsign.core.SigningStep.Idle)
     fun selectSigningMethod(method: SigningMethod) {
         if (working.value || container.busy.value || (method == SigningMethod.NFC && !nfcAvailable)) return
+        if (method != signingMethod.value) signChoice.value = null
         _signingMethod.value = method
         if (!container.isDemo) {
             container.browserNfc.setEnabled(method == SigningMethod.NFC)
@@ -233,6 +252,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun applyDefault(id: String) {
         val card = knownCards.value.firstOrNull { it.sha1Hex == id } ?: return
+        signChoice.value = null
         choseAnotherCard = false
         explicitReader = null
         directory.selectDefault(id)
@@ -262,6 +282,7 @@ class MainViewModel @JvmOverloads constructor(
                 applyDefault(card.sha1Hex)
         } else {
             // An explicit one-off scan must never offer the default card's saved PIN.
+            signChoice.value = null
             choseAnotherCard = true
             chooseCard(null)
         }
@@ -309,6 +330,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun findCertificate(id: String): CertificateSummary? =
         knownCards.value.firstOrNull { it.sha1Hex == id }
+            ?: currentSigningCards().selected.certificate?.takeIf { it.sha1Hex == id }
             ?: container.wallet.value.selectedCard?.certificate?.takeIf { it.sha1Hex == id }
 
     private suspend fun readPreview(expectedId: String?, block: (CertificateSummary?) -> CardPreview): CardPreview {
@@ -432,7 +454,7 @@ class MainViewModel @JvmOverloads constructor(
     internal fun isCurrentPinChangeCard(card: WalletCard): Boolean {
         val wallet = container.wallet.value
         if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.generation <= 0 ||
-            card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || wallet.selectedCard != card) return false
+            card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || currentSigningCards().selected.reader != card) return false
         if (!container.isDemo && card.certificate?.der?.isNotEmpty() != true) return false
         val readers = if (container.isDemo) wallet.readers else container.readerMonitor.readers.value
         return readers.any { it.id == card.readerId && it.generation == card.generation && it.state == ReaderSlot.State.Card }
@@ -512,6 +534,7 @@ class MainViewModel @JvmOverloads constructor(
         deleteDetails(id)
         if (container.wallet.value.selectedCard?.certificate?.sha1Hex == id) explicitReader = null
         if (signedCertificate.value?.sha1Hex == id) signedCertificate.value = null
+        if (signChoice.value?.certificate?.sha1Hex == id) signChoice.value = null
         directory.delete(id)
         if (_nfcIdentity.value?.sha1Hex == id) chooseCard(knownCards.value.firstOrNull { it.sha1Hex == defaultCardId.value })
         container.browserNfc.forget(id)
@@ -653,9 +676,7 @@ class MainViewModel @JvmOverloads constructor(
     // optional details sheet, never as part of a signature or by displaying results.
     val signedCardForDetails: StateFlow<String?> = combine(
         signedCertificate, knownCards, savedDetailIds, signItems,
-        combine(signingMethod, nfcIdentity, status) { method, nfc, state ->
-            if (method == SigningMethod.NFC) nfc else state.wallet.selectedCard?.takeIf { it.isReady }?.certificate
-        },
+        signCards.map { it.selected.certificate },
     ) { signed, registered, saved, queue, selected ->
         val der = signed?.der ?: return@combine null
         signed.sha1Hex.takeIf { id ->
@@ -799,6 +820,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun selectCard(readerId: String) {
         if (_working.value || container.busy.value) return
+        signChoice.value = null
         container.selectCard(readerId)
         if (container.isDemo || signingMethod.value != SigningMethod.Reader) return
         val selected = container.wallet.value.selectedCard?.takeIf { it.readerId == readerId } ?: return
@@ -935,13 +957,18 @@ documents.copy(source, target)
         clearSignedResults()
         if (container.isDemo && !demoMode) return
         val status = container.status.value
-        val card = status.wallet.selectedCard
+        val selection = currentSigningCards()
+        val card = selection.selected.reader
         val certificate = card?.certificate
         // Demo explores both choices through the isolated simulated signing service.
         // It must never open a real NFC session or request a real PIN.
         val nfc = signingMethod.value == SigningMethod.NFC && !container.isDemo
-        val selectedNfc = nfcIdentity.value
-        if ((!nfc && (card == null || certificate == null)) || status.busy) {
+        val selectedNfc = selection.selected.certificate
+        if (selection.waitingForCard) {
+            _message.value = UiMessage.Text(R.string.home_card_insert)
+            return
+        }
+        if ((!nfc && (card?.isReady != true || certificate == null)) || status.busy) {
             _message.value = UiMessage.Status(status)
             return
         }
@@ -961,8 +988,11 @@ documents.copy(source, target)
                         successfulCertificate = event.certificate
                         if (!container.isDemo) event.certificate?.let { signed ->
                             if (directory.save(signed) && nfc) {
-                                choseAnotherCard = false
-                                chooseCard(signed)
+                                if (signChoice.value != null) signChoice.value = SigningCard(saved = signed)
+                                else {
+                                    choseAnotherCard = false
+                                    chooseCard(signed)
+                                }
                             }
                         }
                         container.activity.document(event.name, event.uri, ok = true,

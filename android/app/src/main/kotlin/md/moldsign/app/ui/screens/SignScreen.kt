@@ -1,7 +1,5 @@
 package md.moldsign.app.ui.screens
 
-import md.moldsign.app.presentation.toCardWalletContent
-
 import md.moldsign.app.hostActivity
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Badge
@@ -117,7 +115,8 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
     val working = liveWorking || captureStep != null
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addForSigning(it) }
     val method by vm.signingMethod.collectAsStateWithLifecycle()
-    val canSign = items.isNotEmpty() && (method == MainViewModel.SigningMethod.NFC || status.wallet.selectedCard?.isReady == true) && !status.busy && !working
+    val signCards by vm.signCards.collectAsStateWithLifecycle()
+    val canSign = items.isNotEmpty() && signCards.canSign && !status.busy && !working
     val pick = { picker.launch(arrayOf("*/*")) }
     var editingStamp by remember { mutableStateOf<md.moldsign.app.application.SignItem?>(null) }
     var editingBatchStamp by remember { mutableStateOf(false) }
@@ -128,8 +127,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
             editingStamp = items.first()
         }
     }
-    val nfcIdentity by vm.nfcIdentity.collectAsStateWithLifecycle()
-    val holder = if (method == MainViewModel.SigningMethod.NFC) nfcIdentity else status.wallet.selectedCard?.certificate
+    val holder = signCards.selected.certificate
     editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
         onSave = { stamp -> if (editingBatchStamp) vm.setBatchStamp(item, stamp) else vm.setStamp(item, stamp); editingStamp = null }, requester = if (editingBatchStamp) stringResource(R.string.batch_stamp) else null, onBatch = if (editingBatchStamp) null else { stamp -> vm.setBatchStamp(item, stamp) }) }
 
@@ -228,8 +226,12 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
             Column(Modifier.widthIn(max = 608.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = if (shortHome) 6.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (items.isNotEmpty()) Text(if (method == MainViewModel.SigningMethod.Reader && status.wallet.selectedCard?.isReady != true)
-                    statusLabel(context, status) else stringResource(if (method == MainViewModel.SigningMethod.NFC) R.string.guided_next_nfc else R.string.guided_next_reader),
+                if (items.isNotEmpty()) Text(when {
+                    signCards.waitingForCard -> stringResource(R.string.home_card_insert)
+                    !signCards.canSign -> statusLabel(context, status)
+                    method == MainViewModel.SigningMethod.NFC -> stringResource(R.string.guided_next_nfc)
+                    else -> stringResource(R.string.guided_next_reader)
+                },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Button(onClick = { if (items.isEmpty()) pick() else vm.sign() },

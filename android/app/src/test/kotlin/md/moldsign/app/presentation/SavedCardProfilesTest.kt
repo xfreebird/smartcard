@@ -134,6 +134,60 @@ class SavedCardProfilesTest {
         assertEquals(second.sha1Hex, vm.defaultCardId.value)
     }
 
+    @Test fun homeReaderSelectionWaitsForExactCardAndNeverChangesTheDefault() {
+        start()
+        vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
+        container.savedCardIdentities.save(first)
+        container.savedCardIdentities.save(second)
+        awaitMain { vm.signCards.value.pages.size == 2 && vm.browserNfc.certificate.value?.sha1Hex == first.sha1Hex }
+        val saved = vm.signCards.value.pages.single { it.reader == null }
+        assertEquals(second.sha1Hex, saved.certificate?.sha1Hex)
+        assertTrue(vm.savedPinIds.value.isEmpty())
+        assertTrue(vm.savedDetailIds.value.isEmpty())
+        vm.selectSigningCard(saved)
+        awaitMain { vm.signCards.value.waitingForCard }
+        val original = container.wallet.value.selectedCard!!
+        assertFalse(vm.isCurrentPinChangeCard(original))
+        vm.addForSigning(listOf(documents.add("queued.pdf", "%PDF-1.7\n%%EOF\n".toByteArray())))
+        awaitMain { vm.signItems.value.size == 1 && !vm.working.value }
+        vm.sign()
+        assertFalse(vm.working.value)
+        assertTrue(signing.signed.isEmpty())
+        assertNull(container.consentBroker.pending.value)
+
+        readers.readers.value += ReaderSlot("usb-2", "Second", ReaderSlot.State.Card, 2)
+        awaitMain { vm.signCards.value.selected.reader?.readerId == "usb-2" && vm.signCards.value.canSign }
+        assertEquals(2, vm.signCards.value.pages.size)
+        assertTrue(vm.isCurrentPinChangeCard(vm.signCards.value.selected.reader!!))
+        readers.readers.value = readers.readers.value.take(1)
+        awaitMain { vm.signCards.value.waitingForCard }
+        assertEquals(second.sha1Hex, vm.signCards.value.selected.certificate?.sha1Hex)
+        assertFalse(vm.signCards.value.canSign)
+        assertEquals(first.sha1Hex, vm.defaultCardId.value)
+        assertEquals(first.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+        vm.forgetCard(second.sha1Hex)
+        awaitMain { vm.signCards.value.pages.size == 1 && vm.signCards.value.selected.reader == original }
+    }
+
+    @Test fun homeNfcChoiceIsTemporaryAndTheOtherCardPageClearsTheBinding() {
+        start()
+        container.savedCardIdentities.save(first)
+        container.savedCardIdentities.save(second)
+        vm.selectSigningMethod(MainViewModel.SigningMethod.NFC)
+        awaitMain { vm.signCards.value.pages.size == 3 && vm.signCards.value.selected.certificate?.sha1Hex == first.sha1Hex }
+        val pages = vm.signCards.value.pages
+        assertTrue(pages.all { it.reader == null })
+        vm.selectSigningCard(pages.single { it.saved?.sha1Hex == second.sha1Hex })
+        awaitMain { vm.signCards.value.selected.certificate?.sha1Hex == second.sha1Hex }
+        assertEquals(first.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+        vm.selectSigningCard(pages.single { it.saved == null })
+        awaitMain { vm.signCards.value.selected.certificate == null }
+        assertNull(vm.nfcPhase.value)
+        assertNull(container.consentBroker.pending.value)
+        assertEquals(first.sha1Hex, vm.defaultCardId.value)
+        assertEquals(first.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+    }
+
     @Test fun readerAndBrowserFollowAnExactDefaultWhenMultipleCardsArePresent() {
         start()
         container.savedCardIdentities.save(first)

@@ -20,10 +20,10 @@ import md.moldsign.core.WalletCard
 @Composable
 internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
     val status by vm.status.collectAsStateWithLifecycle()
-    val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val signCards by vm.signCards.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
-    val reader = if (nfc) null else status.wallet.selectedCard
-    val certificate = if (nfc) identity else reader?.certificate
+    val reader = if (nfc) null else signCards.selected.reader
+    val certificate = signCards.selected.certificate
     var details by remember(certificate?.sha1Hex) { mutableStateOf(false) }
     val pinCard = reader?.takeIf(vm::isCurrentPinChangeCard)
     val idle = !working && !status.busy

@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
-import md.moldsign.app.presentation.toCardWalletContent
-import md.moldsign.app.ui.components.CardWallet
 import md.moldsign.app.ui.features.SigningMethodMenu
 
 /** NFC stays compact; reader setup and connected cards are visible where the user needs them. */
@@ -37,7 +35,8 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
-    val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val signCards by vm.signCards.collectAsStateWithLifecycle()
+    val identity = signCards.selected.certificate
     val cards by vm.knownCards.collectAsStateWithLifecycle()
     val enabled = !working && !status.busy
     val nfc = method == MainViewModel.SigningMethod.NFC
@@ -79,13 +78,13 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
                 if (!nfc && compact) {
                     HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     ChoiceRow(Icons.Outlined.PersonOutline,
-                        status.wallet.selectedCard?.certificate?.commonName
+                        identity?.commonName
                             ?: md.moldsign.app.presentation.statusLabel(androidx.compose.ui.platform.LocalContext.current, status),
-                        caption = status.wallet.selectedCard?.readerName,
+                        caption = if (signCards.waitingForCard) stringResource(R.string.home_card_saved) else signCards.selected.reader?.readerName,
                         enabled = enabled, onClick = { readerCards = true }, modifier = Modifier.testTag("signing.reader.cards"))
                 }
                 if (nfc && compact && vm.demoMode) {
-                    val certificate = status.wallet.selectedCard?.certificate
+                    val certificate = identity
                     remember(certificate) { DemoIdentity.sample(certificate) }?.let { sample ->
                         HorizontalDivider(Modifier.padding(start = 56.dp))
                         ChoiceRow(Icons.Outlined.PersonOutline, sample.certificate.commonName,
@@ -122,10 +121,8 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(stringResource(R.string.settings_card_reader), style = MaterialTheme.typography.headlineSmall)
-            if (vm.demoMode) SigningIdentityHome(vm, nfc = false, idle = enabled, onOpenCard = onOpenCard)
-            else CardWallet(status.wallet.toCardWalletContent(), onSelect = vm::selectCard, onReread = vm::rereadCards,
-                onAllowUsb = vm::requestUsbPermission, selectionEnabled = enabled, modifier = Modifier.testTag("reader.cards"))
-            if (status.wallet.cards.size > 1) Text(stringResource(R.string.guided_reader_swipe))
+            SigningIdentityHome(vm, nfc = false, idle = enabled, onOpenCard = onOpenCard)
+            if (signCards.pages.size > 1) Text(stringResource(R.string.guided_reader_swipe))
             TextButton(onClick = { readerCards = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_close)) }
         }
     }

@@ -30,7 +30,7 @@ import java.util.TimeZone
  * ```
  * adb shell am start -n md.moldsign.app/.MainActivity --es demo cards
  * ```
- * Scenarios: `cards` (2 ready cards, default for any other value), `one`, `reading`, `error`, `empty`
+ * Scenarios: `cards` (2 ready cards, default for any other value), `saved-cards` (one ready and two saved), `one`, `reading`, `error`, `empty`
  * (reader without card), `permission` (USB access), `noreader`. The demo stops following the USB monitor until
  * the process restarts. "Recitește cardul" re-reads the fake cards with a short delay.
  */
@@ -64,7 +64,7 @@ internal object DemoMode {
         val c1 = WalletCard(r1.id, r1.name, r1.generation, ionPopescu)
         val c2 = WalletCard(r2.id, r2.name, r2.generation, anaRusu)
         val state = when (scenario) {
-            "one" -> WalletState(listOf(r1), listOf(c1), r1.id)
+            "one", "saved-cards" -> WalletState(listOf(r1), listOf(c1), r1.id)
             "reading" -> WalletState(listOf(r1), listOf(c1.copy(certificate = null)), r1.id)
             "error" -> WalletState(listOf(r1, r2), listOf(c1.copy(certificate = null, problem = CardError.CardStateStuck()), c2), r1.id)
             "empty" -> WalletState(listOf(r1.copy(state = ReaderSlot.State.Empty, generation = 0)))
@@ -72,7 +72,10 @@ internal object DemoMode {
             "noreader" -> WalletState()
             else -> WalletState(listOf(r1, r2), listOf(c1, c2), r1.id)
         }
-        container.showDemo(state) { card ->
+        val saved = if (scenario == "saved-cards") listOf(anaRusu,
+            certificate("DAN MUNTEANU", "MUNTEANU", "DAN", "3".repeat(40), notAfterYear = 2035, month = 7)
+        ) else emptyList()
+        container.showDemo(state, saved) { card ->
             Thread.sleep(1_200)
             if (card.readerId == r2.id) anaRusu else ionPopescu
         }

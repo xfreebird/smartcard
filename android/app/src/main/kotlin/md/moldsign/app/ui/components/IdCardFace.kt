@@ -115,7 +115,7 @@ fun IdCardFace(
         else -> Strip.Ready
     }
     val statusText = when (strip) {
-        Strip.Saved -> stringResource(R.string.home_identity_preview_source)
+        Strip.Saved -> stringResource(R.string.home_card_saved)
         Strip.Ready -> stringResource(R.string.card_ready_to_sign)
         Strip.Used -> stringResource(R.string.wallet_used_for_signing)
         Strip.Reading -> stringResource(R.string.status_reading)
@@ -126,7 +126,7 @@ fun IdCardFace(
     val surnameLabel = stringResource(R.string.card_surname)
     val givenNamesLabel = stringResource(R.string.card_given_names)
     val expiryLabel = stringResource(if (card.documentExpiry) R.string.home_identity_expiry else R.string.home_identity_certificate)
-    val issuerLabel = if (card.savedCopy) stringResource(R.string.home_identity_state) else L_ISSUER
+    val issuerLabel = if (card.savedCopy && card.documentExpiry) stringResource(R.string.home_identity_state) else L_ISSUER
     val validUntil = card.validUntil
     val issuer = card.issuer
     val hueShift = card.hueShift
@@ -298,7 +298,13 @@ private fun CacheDrawScope.layoutFace(
         fontWeight = FontWeight.Medium), maxLines = 1)
     val fit = ((rightLimit - textX) / naturalStatus.size.width.coerceAtLeast(1)).coerceIn(.72f, 1f)
     val statusStyle = TextStyle(fontSize = (0.03f * w * fit).toSp(), fontWeight = FontWeight.Medium)
-    val status = measurer.measure(statusText, statusStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1f, rightLimit - textX).toInt()))
+    val statusWidth = Constraints(maxWidth = max(1f, rightLimit - textX).toInt())
+    fun measuredStatus(style: TextStyle) = measurer.measure(statusText, style, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, constraints = statusWidth)
+    // Roboto's hinted advances can round up after fitting, especially at tablet densities.
+    val fitted = measuredStatus(statusStyle)
+    val status = if (!fitted.isLineEllipsized(0)) fitted
+        else measuredStatus(statusStyle.copy(fontSize = statusStyle.fontSize * .94f))
     val readerLayout = reader?.let {
         measurer.measure(it, TextStyle(color = LABEL, fontSize = (0.022f * w).toSp()), maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1f, rightLimit - textX).toInt()))
     }
@@ -352,14 +358,21 @@ private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolea
 
     val color = when (strip) {
         Strip.Ready -> READY
-        Strip.Used, Strip.Saved -> USED
+        Strip.Used -> USED
+        Strip.Saved -> LABEL
         Strip.Reading -> READING
         Strip.Problem -> PROBLEM
     }
-    if (strip == Strip.Used) {
-        drawCheck(color, f.dotCenter, f.dotRadius * 1.35f)
-    } else {
-        drawCircle(color, f.dotRadius, f.dotCenter)
+    when (strip) {
+        Strip.Used -> drawCheck(color, f.dotCenter, f.dotRadius * 1.35f)
+        Strip.Saved -> {
+            val r = f.dotRadius * 1.25f
+            val center = f.dotCenter
+            drawArc(color, 180f, 180f, useCenter = false, center - Offset(.6f * r, .9f * r),
+                Size(1.2f * r, 1.5f * r), style = Stroke(.32f * r))
+            drawRoundRect(color, center - Offset(r, .2f * r), Size(2f * r, 1.4f * r), CornerRadius(.25f * r))
+        }
+        else -> drawCircle(color, f.dotRadius, f.dotCenter)
     }
     drawText(f.status, color = color, topLeft = f.statusAt)
     f.reader?.let { drawText(it, topLeft = f.readerAt) }

@@ -279,8 +279,13 @@ class AppContainer(
     @Volatile var isDemo = userDemoMode
         private set
 
-    internal fun showDemo(state: WalletState, source: (WalletCard) -> CertificateSummary) {
+    internal var demoSavedCards: List<CertificateSummary> = emptyList()
+        private set
+
+    internal fun showDemo(state: WalletState, saved: List<CertificateSummary> = emptyList(),
+                          source: (WalletCard) -> CertificateSummary) {
         isDemo = true
+        demoSavedCards = saved
         setComputerSigningActive(false)
         readerMonitor.stop()
         followMonitor = false
