@@ -559,6 +559,10 @@ eSemnBun</value></data>
   <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую.</value></data>
   <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>Пароль токена SafeNet (4–64 символа)</value></data>
   <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Использовать клиент ACS для CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа.</value></data>
+  <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>PIN-код пользователя CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку.</value></data>
   <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Эта операция недоступна для данного токена.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection в роутере блокирует браузеры</value></data>

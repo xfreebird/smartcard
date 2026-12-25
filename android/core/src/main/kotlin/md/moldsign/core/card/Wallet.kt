@@ -17,6 +17,8 @@ data class ReaderSlot(
     val state: State,
     /** Card generation from [CardGenerations]; 0 while there is no card. */
     val generation: Long = 0,
+    /** USB device hint for the pending state only. An ATR match is required for recognition. */
+    val dedicatedToken: Boolean = false,
 ) {
     enum class State {
         /** Attached, but the user has not granted USB access yet (AND-03). */

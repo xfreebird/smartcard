@@ -15,8 +15,9 @@ struct AppSettings: Codable, Equatable {
     var showWindowAtLaunch = true
     /// Phase TOK: recognize USB signing tokens (experimental, off by default).
     var experimentalTokensEnabled = false
-    /// Separate opt-in to use the installed SafeNet client for classic eTokens.
+    /// Separate opt-ins for each installed desktop token client.
     var safeNetClientEnabled = false
+    var cryptoMateClientEnabled = false
     /// First-run onboarding (docs/10 §4.7): shown until any dismissal completes it.
     var onboardingCompleted = false
     var theme = "system"
@@ -34,7 +35,7 @@ struct AppSettings: Codable, Equatable {
     var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
-        case safeNetClientEnabled
+        case safeNetClientEnabled, cryptoMateClientEnabled
         case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
@@ -53,6 +54,7 @@ struct AppSettings: Codable, Equatable {
         showWindowAtLaunch = try values.decodeIfPresent(Bool.self, forKey: .showWindowAtLaunch) ?? true
         experimentalTokensEnabled = try values.decodeIfPresent(Bool.self, forKey: .experimentalTokensEnabled) ?? false
         safeNetClientEnabled = try experimentalTokensEnabled && values.decodeIfPresent(Bool.self, forKey: .safeNetClientEnabled) == true
+        cryptoMateClientEnabled = try experimentalTokensEnabled && values.decodeIfPresent(Bool.self, forKey: .cryptoMateClientEnabled) == true
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"

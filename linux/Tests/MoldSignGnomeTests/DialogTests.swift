@@ -90,12 +90,21 @@ final class DialogTests: GnomeTestCase {
     }
 
     func testSafeNetClientPINPreservesPrintableASCIIWithoutTruncationOrSaving() throws {
+        try checkClientPIN(.safeNetClient, family: .safeNetJava, description: .token_safenet_client_pin_description)
+    }
+
+    func testCryptoMateClientPINPreservesPrintableASCIIWithoutTruncationOrSaving() throws {
+        try checkClientPIN(.cryptoMateClient, family: .cryptoMate64, description: .token_cryptomate_client_pin_description)
+    }
+
+    private func checkClientPIN(_ type: PinRequest.TokenPIN, family: TokenFamily, description: L10n.Key) throws {
         var result: PinEntry?
         let request = PinRequest(holder: "TEST", purpose: "example.pdf", attemptsLeft: nil,
-                                 canRemember: false, vaultProblem: nil, tokenPIN: .safeNetClient)
+                                 canRemember: false, vaultProblem: nil, tokenPIN: type)
         presentPINDialog(parent: window.widget, request: request) { result = $0 }
         let pin = try XCTUnwrap(dialog)
-        XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(.token_safenet_client_pin_description)))
+        XCTAssertTrue(String(cString: adw_alert_dialog_get_heading(pin.cast())).contains(family.displayName))
+        XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(description)))
         XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
         let field = passwordEntry(pin)
         let example = String(repeating: " A#9", count: 16)
@@ -308,6 +317,22 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(answers, [.sign, .deny, .signAndTrust])
     }
 
+    func testCryptoMateConsentNamesACSAndOffersNoTrustWindowOrPagePIN() throws {
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "example.pdf",
+                                    format: "PAdES", pinIncluded: true, isCryptoMateClient: true)
+        var response: ConsentAnswer?
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "TEST", hasStoredPIN: false)) {
+            response = $0
+        }
+        let consent = try browserDialog()
+        let row = try XCTUnwrap(GTKTest.rows(consent.cast(), titled: "TEST").first)
+        XCTAssertEqual(String(cString: try XCTUnwrap(adw_action_row_get_subtitle(row.cast()))), TokenFamily.cryptoMate64.displayName)
+        XCTAssertFalse(GTKTest.contains(consent.cast(), text: L10n.text(.ui_pin_entered_on_the_page)))
+        XCTAssertTrue(GTKTest.rows(consent.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)).isEmpty)
+        GTKTest.respond(consent, "sign")
+        XCTAssertEqual(response, .sign)
+    }
+
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
         var answers: [ConsentAnswer] = []
         for (operation, text) in [(BridgeRequest.Operation.signPDF, L10n.text(.linux_sign_pdf_operation)),
@@ -393,19 +418,35 @@ final class DialogTests: GnomeTestCase {
     // MARK: - Preferences
 
     func testSafeNetClientIsUnavailableInsideFlatpakEvenWithPriorOptIn() throws {
-        setenv("FLATPAK_ID", "md.moldsign.MoldSign", 1)
-        defer { unsetenv("FLATPAK_ID") }
+        try checkClientsHidden(in: "FLATPAK_ID")
+    }
+
+    func testCryptoMateAndSafeNetClientsAreUnavailableInsideSnapEvenWithPriorOptIn() throws {
+        try checkClientsHidden(in: "SNAP")
+    }
+
+    private func checkClientsHidden(in variable: String) throws {
+        let previous = ProcessInfo.processInfo.environment[variable]
+        setenv(variable, "md.moldsign.MoldSign", 1)
+        defer {
+            if let previous { setenv(variable, previous, 1) }
+            else { unsetenv(variable) }
+        }
         var settings = TestSettings.defaults
         settings.experimentalTokensEnabled = true
         settings.safeNetClientEnabled = true
+        settings.cryptoMateClientEnabled = true
         let h = ControllerHarness(cards: 1, settings: settings)
         harness = h
         presentPreferences(parent: window.widget, controller: h.controller)
         let preferences = try XCTUnwrap(dialog).cast(GtkWidget.self)
         let client = try XCTUnwrap(GTKTest.rows(preferences, titled: L10n.text(.token_safenet_client_title)).first)
         XCTAssertEqual(gtk_widget_get_visible(client), 0)
+        let acs = try XCTUnwrap(GTKTest.rows(preferences, titled: L10n.text(.token_cryptomate_client_title)).first)
+        XCTAssertEqual(gtk_widget_get_visible(acs), 0)
         XCTAssertTrue(h.controller.service.experimentalTokens)
         XCTAssertFalse(h.controller.service.safeNetClientEnabled)
+        XCTAssertFalse(h.controller.service.cryptoMateClientEnabled)
     }
 
     func testPreferencesSwitchesDriveTheController() throws {
@@ -428,16 +469,26 @@ final class DialogTests: GnomeTestCase {
         h.controller.setBrowserExternal(true)
         XCTAssertTrue(h.controller.settings.browserExternal)
         let client = try XCTUnwrap(row(.token_safenet_client_title))
+        let acs = try XCTUnwrap(row(.token_cryptomate_client_title))
         XCTAssertEqual(gtk_widget_get_sensitive(client), 0)
+        XCTAssertEqual(gtk_widget_get_sensitive(acs), 0)
         GTKTest.setActive(row(.token_experimental_title), true)
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         GTKTest.pump()
         XCTAssertTrue(gtk_widget_get_sensitive(client) != 0)
+        XCTAssertTrue(gtk_widget_get_sensitive(acs) != 0)
         GTKTest.setActive(client, true)
+        XCTAssertTrue(h.controller.settings.safeNetClientEnabled)
+        XCTAssertFalse(h.controller.settings.cryptoMateClientEnabled)
+        GTKTest.setActive(acs, true)
+        XCTAssertTrue(h.controller.settings.cryptoMateClientEnabled)
         XCTAssertTrue(h.controller.settings.safeNetClientEnabled)
         GTKTest.setActive(row(.token_experimental_title), false)
         GTKTest.pump()
         XCTAssertFalse(h.controller.settings.safeNetClientEnabled)
+        XCTAssertFalse(h.controller.settings.cryptoMateClientEnabled)
+        XCTAssertEqual(adw_switch_row_get_active(acs.opaque), 0)
+        XCTAssertEqual(gtk_widget_get_sensitive(acs), 0)
         XCTAssertEqual(adw_switch_row_get_active(client.opaque), 0)
         XCTAssertEqual(gtk_widget_get_sensitive(client), 0)
         GTKTest.setActive(row(.legacy_client_title), true)

@@ -11,6 +11,7 @@ public enum TokenFamily
     EPass2003,
     SafeNetJava,
     IdPrime,
+    CryptoMate64,
 }
 
 public static class TokenFamilies
@@ -21,6 +22,7 @@ public static class TokenFamilies
         TokenFamily.EPass2003 => "epass2003",
         TokenFamily.SafeNetJava => "safenet-etoken-java",
         TokenFamily.IdPrime => "idprime",
+        TokenFamily.CryptoMate64 => "cryptomate64",
         _ => throw new ArgumentOutOfRangeException(nameof(family)),
     };
 
@@ -30,6 +32,7 @@ public static class TokenFamilies
         TokenFamily.EPass2003 => "Feitian ePass2003",
         TokenFamily.SafeNetJava => "SafeNet eToken",
         TokenFamily.IdPrime => "SafeNet IDPrime",
+        TokenFamily.CryptoMate64 => "ACS CryptoMate64",
         _ => throw new ArgumentOutOfRangeException(nameof(family)),
     };
 }
@@ -60,7 +63,9 @@ public static class TokenRecognizer
     public static bool IsValidEPass2003Pin(string pin) => EPass2003Card.IsValidPin(pin);
     public static bool IsValidIDPrimePin(string pin) =>
         pin is { Length: >= 4 and <= 16 } && pin.All(char.IsAsciiDigit);
-    public static bool IsValidSafeNetClientPin(string pin) =>
+    public static bool IsValidSafeNetClientPin(string pin) => IsValidClientPin(pin);
+    public static bool IsValidCryptoMatePin(string pin) => IsValidClientPin(pin);
+    private static bool IsValidClientPin(string pin) =>
         pin is { Length: >= 4 and <= 64 } && pin.All(c => c is >= ' ' and <= '~');
 
     public static bool SupportsSigning(byte[]? atr) => EPass2003Card.Matches(atr) || IDPrimeCard.Matches(atr);
@@ -118,14 +123,16 @@ public static class TokenRecognizer
         (TokenFamily.IdPrime, new AtrPattern("3BFF0000008131004380318065B00000000012021082900000",
                                              "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00")),
         .. s_idPrimeProfiles.Select(p => (TokenFamily.IdPrime, p.Pattern)),
+        (TokenFamily.CryptoMate64, new AtrPattern("3BBE9600004105200000000000000000009000",
+                                                 "FFFF00FFFFFFFFFFFF000000000000FFFFFFFF")),
     ];
 
-    // The IDPrime ATR can include a chip serial. Keep ePass COS and other families unchanged.
+    // IDPrime and CryptoMate ATRs can include device identifiers. Keep ePass COS unchanged.
     internal static byte[] DiagnosticAtr(byte[] atr)
     {
         foreach (var (family, pattern) in Patterns)
         {
-            if (family != TokenFamily.IdPrime || !pattern.Matches(atr)) continue;
+            if (family is not (TokenFamily.IdPrime or TokenFamily.CryptoMate64) || !pattern.Matches(atr)) continue;
             var masked = (byte[])atr.Clone();
             for (var i = 0; i < masked.Length; i++) masked[i] &= pattern.Mask[i];
             return masked;

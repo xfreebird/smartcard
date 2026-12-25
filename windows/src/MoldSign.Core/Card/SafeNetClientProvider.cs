@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -5,14 +6,23 @@ using System.Text;
 
 namespace MoldSign.Core;
 
+// A discovery result belongs to one in-memory selection. No reader-to-serial cache
+// on the provider, which can be reused for unrelated requests.
+internal sealed class ClientCertificates(IReadOnlyList<byte[]> certificates, ReadOnlySpan<byte> serial) : IDisposable
+{
+    internal IReadOnlyList<byte[]> Certificates { get; } = certificates;
+    internal byte[] Serial { get; } = serial.ToArray();
+    public void Dispose() => CryptographicOperations.ZeroMemory(Serial);
+}
+
 internal interface ISafeNetClientProvider
 {
-    IReadOnlyList<byte[]> Certificates(string reader);
-    byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader);
+    ClientCertificates Certificates(string reader);
+    byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader, byte[] expectedSerial);
 }
 
 /// <summary>
-/// Opt-in Windows SafeNet Authentication Client access for the original Java eToken.
+/// Opt-in Windows PKCS#11 access for the original Java eToken and ACS CryptoMate64.
 /// The caller checks the ATR, issuer and key usage, and verifies the resulting signature.
 /// </summary>
 internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
@@ -20,30 +30,48 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
     // Cryptoki's initialization and login state are shared across the process.
     private static readonly object s_gate = new();
     private readonly nint _testFunctions;
+    private readonly bool _isCryptoMate;
+    private string TokenName => _isCryptoMate ? "CryptoMate" : "SafeNet";
 
-    internal SafeNetClientProvider() { }
+    // Bind one family to one system module. Never probe another client on failure.
+    internal string ModuleName => _isCryptoMate ? "acospkcs11.dll" : "eTPKCS11.dll";
+
+    internal SafeNetClientProvider(TokenFamily family = TokenFamily.SafeNetJava) =>
+        _isCryptoMate = family switch
+        {
+            TokenFamily.SafeNetJava => false,
+            TokenFamily.CryptoMate64 => true,
+            _ => throw new ArgumentOutOfRangeException(nameof(family)),
+        };
 
     // Tests implement the Cryptoki ABI in memory. No configurable module path.
-    internal SafeNetClientProvider(nint testFunctions) =>
+    internal SafeNetClientProvider(nint testFunctions, TokenFamily family = TokenFamily.SafeNetJava) : this(family) =>
         _testFunctions = testFunctions != 0 ? testFunctions : throw new ArgumentException(nameof(testFunctions));
 
-    public IReadOnlyList<byte[]> Certificates(string reader) => WithSession(reader, session =>
-        session.PublicCertificates().Select(entry => entry.Der).ToArray());
+    public ClientCertificates Certificates(string reader) => WithSession(reader, session => session.Discover());
 
-    public byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader)
+    public byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader, byte[] expectedSerial)
     {
-        if (!TokenRecognizer.IsValidSafeNetClientPin(pin)) throw InvalidPin();
+        var validPin = _isCryptoMate ? TokenRecognizer.IsValidCryptoMatePin(pin) : TokenRecognizer.IsValidSafeNetClientPin(pin);
+        if (!validPin) throw InvalidPin();
         var info = (byte[])digestInfo.Clone();
         TokenRecognizer.ValidateSigningDigestInfo(info, sha256Only: true);
-        if (certificate is not { Length: > 0 and <= MaxCertificate }) throw Changed();
+        if (certificate is not { Length: > 0 and <= MaxCertificate } || expectedSerial is not { Length: 16 })
+            throw Changed();
         var expected = (byte[])certificate.Clone();
-        return WithSession(reader, session =>
+        var serial = (byte[])expectedSerial.Clone();
+        try
         {
-            // Re-enumerate on this session before exposing the PIN. Never use stale object handles.
-            var selected = session.PublicCertificates().SingleOrDefault(c => c.Der.AsSpan().SequenceEqual(expected));
-            if (selected is null) throw Changed();
-            return session.SignOnce(selected.Id, pin, info);
-        });
+            return WithSession(reader, session =>
+            {
+                if (!session.MatchesSerial(serial)) throw Changed();
+                // Re-enumerate on this session before exposing the PIN. Never use stale object handles.
+                var selected = session.PublicCertificates().SingleOrDefault(c => c.Der.AsSpan().SequenceEqual(expected));
+                if (selected is null) throw Changed();
+                return session.SignOnce(selected.Id, pin, info);
+            });
+        }
+        finally { CryptographicOperations.ZeroMemory(serial); }
     }
 
     private const int MaxCertificate = 8192;
@@ -54,27 +82,39 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
     private const uint KeyType = 0x100, Id = 0x102, CanSign = 0x108;
     private const uint CertificateObject = 1, X509 = 0, PrivateKey = 3, Rsa = 0, RsaPkcs = 1;
 
-    private static CardException Unsupported() =>
-        new(CardErrorKind.UnsupportedToken, "A compatible Windows SafeNet Authentication Client is required.");
+    private CardException Unsupported() =>
+        new(CardErrorKind.UnsupportedToken, _isCryptoMate
+            ? "A compatible Windows ACS PKCS#11 client is required."
+            : "A compatible Windows SafeNet Authentication Client is required.");
     private static CardException Changed() =>
-        new(CardErrorKind.CardChanged, "SafeNet reader, certificate or signing key changed.");
-    private static CardException InvalidPin() =>
-        new(CardErrorKind.InvalidPinFormat, "Invalid SafeNet PIN format.");
-    private static CardException Blocked() =>
-        new(CardErrorKind.PinBlocked, "SafeNet PIN blocked.", remainingAttempts: 0);
+        new(CardErrorKind.CardChanged, "Token reader, certificate or signing key changed.");
+    private CardException InvalidPin() =>
+        new(CardErrorKind.InvalidPinFormat, $"Invalid {TokenName} PIN format.");
+    private CardException Blocked() =>
+        new(CardErrorKind.PinBlocked, $"{TokenName} PIN blocked.", remainingAttempts: 0);
     private static void Check(uint result)
     {
-        if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding, "SafeNet client operation failed.");
+        if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding, "PKCS#11 client operation failed.");
     }
 
     [LibraryImport("kernel32.dll", EntryPoint = "LoadLibraryExW", StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial nint LoadLibraryEx(string path, nint reserved, uint flags);
 
+    // Windows constructs the PC/SC name from vendor, device type and unit. A removable
+    // ACOS5-64 smart card in another ACS reader can present the same token metadata.
+    private static bool IsCryptoMateReader(string reader)
+    {
+        const string prefix = "ACS CryptoMate64 ";
+        return reader.StartsWith(prefix, StringComparison.Ordinal) &&
+            uint.TryParse(reader.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+    }
+
     private T WithSession<T>(string reader, Func<Session, T> operation)
     {
         if (string.IsNullOrWhiteSpace(reader) || reader.Contains('\0') || Encoding.UTF8.GetByteCount(reader) > 64)
             throw Changed();
+        if (_isCryptoMate && !IsCryptoMateReader(reader)) throw Unsupported();
         lock (s_gate)
         {
             if (_testFunctions != 0) return Run(_testFunctions, reader, operation);
@@ -83,7 +123,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             const uint LoadLibrarySearchSystem32 = 0x800;
             var directory = Environment.SystemDirectory;
             if (!Path.IsPathFullyQualified(directory)) throw Unsupported();
-            var module = LoadLibraryEx(Path.Combine(directory, "eTPKCS11.dll"), 0, LoadLibrarySearchSystem32);
+            var module = LoadLibraryEx(Path.Combine(directory, ModuleName), 0, LoadLibrarySearchSystem32);
             if (module == 0) throw Unsupported();
             try
             {
@@ -96,7 +136,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         }
     }
 
-    private static T Run<T>(nint table, string reader, Func<Session, T> operation)
+    private T Run<T>(nint table, string reader, Func<Session, T> operation)
     {
         // A pre-initialized client can have sessions belonging to another consumer. Never finalize those.
         if (table == 0 || Marshal.ReadByte(table) is not (2 or 3)) throw Unsupported();
@@ -112,13 +152,14 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             if (handle == 0) throw Changed();
             try
             {
-                var session = new Session(api, slot, handle, reader, token);
+                var session = new Session(this, api, slot, handle, reader, token);
                 session.RequireState(PublicSession);
                 result = operation(session);
             }
             finally { close = api.CloseSession(handle); }
         }
         finally { finalize = api.FinalizeModule(0); }
+        if ((close != Ok || finalize != Ok) && result is ClientCertificates discovery) discovery.Dispose();
         Check(close);
         Check(finalize);
         return result;
@@ -127,7 +168,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
     private static ReadOnlySpan<byte> Field(ReadOnlySpan<byte> data) =>
         data.TrimEnd(" \0"u8);
 
-    private static uint ReaderSlot(Functions api, string reader)
+    private uint ReaderSlot(Functions api, string reader)
     {
         const uint TokenPresent = 1, HardwareSlot = 4;
         var expected = Encoding.UTF8.GetBytes(reader);
@@ -149,12 +190,24 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             if (!description.SequenceEqual(expected)) continue;
             if (found.HasValue || (slot.Flags & (TokenPresent | HardwareSlot)) != (TokenPresent | HardwareSlot))
                 throw Changed();
+            if (_isCryptoMate && !Field(slot.Manufacturer).SequenceEqual("ACS"u8)) throw Unsupported();
             found = slots.Items[i];
         }
         return found ?? throw Changed();
     }
 
-    private static TokenInfo ReadToken(Functions api, uint slot)
+    private bool MatchesToken(ReadOnlySpan<byte> manufacturer, ReadOnlySpan<byte> model)
+    {
+        if (_isCryptoMate)
+            return manufacturer.SequenceEqual("Advanced Card Systems Ltd."u8) && model.SequenceEqual("ACOS5-64"u8);
+        return (manufacturer.SequenceEqual("SafeNet, Inc."u8) || manufacturer.SequenceEqual("SafeNet"u8) ||
+                manufacturer.SequenceEqual("Thales"u8) || manufacturer.SequenceEqual("Gemalto"u8) ||
+                manufacturer.SequenceEqual("Aladdin Knowledge Systems Ltd."u8)) &&
+               (model.SequenceEqual("eToken"u8) || model.SequenceEqual("eToken 5110"u8) ||
+                model.SequenceEqual("eToken 5110 SC"u8));
+    }
+
+    private TokenInfo ReadToken(Functions api, uint slot)
     {
         const uint LoginRequired = 4, PinInitialized = 8, ProtectedPath = 0x100, TokenInitialized = 0x400;
         const uint FinalTry = 0x20000, Locked = 0x40000, ChangeRequired = 0x80000, ErrorState = 0x1000000;
@@ -162,17 +215,11 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         using var info = new Pinned<TokenInfo>([default]);
         Check(api.GetTokenInfo(slot, info.Address));
         ref var token = ref info.Items[0];
-        var manufacturer = Field(token.Manufacturer);
-        var model = Field(token.Model);
-        if (!(manufacturer.SequenceEqual("SafeNet, Inc."u8) || manufacturer.SequenceEqual("SafeNet"u8) ||
-              manufacturer.SequenceEqual("Thales"u8) || manufacturer.SequenceEqual("Gemalto"u8) ||
-              manufacturer.SequenceEqual("Aladdin Knowledge Systems Ltd."u8)) ||
-            !(model.SequenceEqual("eToken"u8) || model.SequenceEqual("eToken 5110"u8) ||
-              model.SequenceEqual("eToken 5110 SC"u8)) || Field(token.Serial).IsEmpty)
+        if (!MatchesToken(Field(token.Manufacturer), Field(token.Model)) || Field(token.Serial).IsEmpty)
             throw Unsupported();
         if ((token.Flags & Locked) != 0) throw Blocked();
         if ((token.Flags & FinalTry) != 0)
-            throw new CardException(CardErrorKind.UnsupportedToken, "SafeNet has one PIN attempt left. Check the token before continuing.");
+            throw new CardException(CardErrorKind.UnsupportedToken, $"{TokenName} has one PIN attempt left. Check the token before continuing.");
         if ((token.Flags & Required) != Required || (token.Flags & (ProtectedPath | ChangeRequired | ErrorState)) != 0)
             throw Unsupported();
         using var mechanism = new Pinned<MechanismInfo>([default]);
@@ -183,8 +230,15 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
 
     private sealed record PublicCertificate(byte[] Der, byte[] Id);
 
-    private readonly struct Session(Functions api, uint slot, uint handle, string reader, TokenInfo original)
+    private readonly struct Session(SafeNetClientProvider provider, Functions api, uint slot, uint handle,
+        string reader, TokenInfo original)
     {
+        internal bool MatchesSerial(ReadOnlySpan<byte> serial)
+        {
+            var previous = original;
+            return serial.SequenceEqual(previous.Serial);
+        }
+
         internal void RequireState(uint state)
         {
             using var info = new Pinned<SessionInfo>([default]);
@@ -192,6 +246,13 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             var session = info.Items[0];
             if (session.Slot != slot || session.State != state || session.Flags != SerialSession)
                 throw Changed();
+        }
+
+        internal ClientCertificates Discover()
+        {
+            var certificates = PublicCertificates().Select(entry => entry.Der).ToArray();
+            var token = RecheckPublicToken();
+            return new ClientCertificates(certificates, token.Serial);
         }
 
         internal List<PublicCertificate> PublicCertificates()
@@ -265,15 +326,19 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             return key;
         }
 
+        private TokenInfo RecheckPublicToken()
+        {
+            if (provider.ReaderSlot(api, reader) != slot) throw Changed();
+            var token = provider.ReadToken(api, slot);
+            if (!MatchesSerial(token.Serial)) throw Changed();
+            RequireState(PublicSession);
+            return token;
+        }
+
         private void Login(string pin)
         {
-            if (ReaderSlot(api, reader) != slot) throw Changed();
-            var token = ReadToken(api, slot);
-            var previous = original;
-            if (!((ReadOnlySpan<byte>)token.Serial).SequenceEqual(previous.Serial))
-                throw Changed();
-            if (pin.Length < token.MinPin || pin.Length > token.MaxPin) throw InvalidPin();
-            RequireState(PublicSession);
+            var token = RecheckPublicToken();
+            if (pin.Length < token.MinPin || pin.Length > token.MaxPin) throw provider.InvalidPin();
             using var encoded = new Pinned<byte>(new byte[pin.Length]);
             uint result;
             try
@@ -283,11 +348,11 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             }
             finally { CryptographicOperations.ZeroMemory(encoded.Items); }
             if (result is >= PinIncorrect and <= PinExpired)
-                throw new CardException(CardErrorKind.WrongPin, "SafeNet PIN rejected.");
-            if (result == PinLocked) throw Blocked();
-            if (result == AlreadyLoggedIn) throw Unsupported();
+                throw new CardException(CardErrorKind.WrongPin, $"{provider.TokenName} PIN rejected.");
+            if (result == PinLocked) throw provider.Blocked();
+            if (result == AlreadyLoggedIn) throw provider.Unsupported();
             if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding,
-                "SafeNet PIN outcome unknown. Stop and check the token before another attempt.");
+                $"{provider.TokenName} PIN outcome unknown. Stop and check the token before another attempt.");
         }
 
         internal byte[] SignOnce(byte[] id, string pin, byte[] digestInfo)
@@ -393,7 +458,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         private static T Bind<T>(nint table, int index) where T : Delegate
         {
             var address = Marshal.ReadIntPtr(table, 2 + index * IntPtr.Size);
-            if (address == 0) throw Unsupported();
+            if (address == 0) throw new CardException(CardErrorKind.UnsupportedToken, "Incomplete PKCS#11 client.");
             return Marshal.GetDelegateForFunctionPointer<T>(address);
         }
 

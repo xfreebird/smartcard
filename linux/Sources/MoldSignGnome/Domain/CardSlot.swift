@@ -2,7 +2,14 @@ import Foundation
 import MoldSignKit
 
 extension SigningService.CertificateSummary {
-    var requiresSingleDocument: Bool { usesSignaturePIN || isSafeNetClient }
+    var requiresSingleDocument: Bool { usesSignaturePIN || isSafeNetClient || isCryptoMateClient }
+
+    var tokenFamily: TokenFamily? {
+        if isCryptoMateClient { return .cryptoMate64 }
+        if isSafeNetClient { return .safeNetJava }
+        if isIDPrime { return .idPrime }
+        return isEPass2003 ? .ePass2003 : nil
+    }
 }
 
 /// One inserted card. `generation` comes from the reader monitor: a new value means a (re)inserted card.
@@ -16,11 +23,7 @@ struct CardSlot: Equatable {
     /// A multi-container token has no signing certificate until the owner chooses one.
     var certificateChoices: [SigningService.CertificateSummary] = []
     var needsCertificateChoice: Bool { !certificateChoices.isEmpty && certificate == nil }
-    var tokenFamily: TokenFamily? {
-        guard let cert = certificate ?? certificateChoices.first, cert.isUSBToken else { return nil }
-        if cert.isSafeNetClient { return .safeNetJava }
-        return cert.isIDPrime ? .idPrime : .ePass2003
-    }
+    var tokenFamily: TokenFamily? { (certificate ?? certificateChoices.first)?.tokenFamily }
     var isUSBToken: Bool { tokenFamily != nil }
     var availableCertificates: [SigningService.CertificateSummary] {
         certificateChoices.isEmpty ? (certificate.map { [$0] } ?? []) : certificateChoices

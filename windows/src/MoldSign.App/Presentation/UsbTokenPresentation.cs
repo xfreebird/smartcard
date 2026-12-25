@@ -12,14 +12,18 @@ internal static class UsbTokenPresentation
         if (card is null) return null;
         var selected = card.Certificate;
         // Before selection all choices have the same physical source. Never infer it from the issuer or reader text.
-        static bool IsSafeNet(CertificateSummary c) => c.IsIDPrime || c.IsSafeNetClient;
-        var safeNet = selected is null ? card.Certificates.Any(IsSafeNet) : IsSafeNet(selected);
-        if (!safeNet && selected?.IsEPass2003 != true && !card.Certificates.Any(c => c.IsEPass2003)) return null;
+        var source = selected ?? card.Certificates.FirstOrDefault();
+        if (source is not { IsUsbToken: true }) return null;
+        (string Brand, string Product, string? Image) face = source switch
+        {
+            { IsCryptoMateClient: true } => ("ACS", "CryptoMate64", null),
+            { IsIDPrime: true } or { IsSafeNetClient: true } => ("THALES", "SafeNet eToken", "ms-appx:///Assets/SafeNet.png"),
+            { IsEPass2003: true } => ("FEITIAN", "ePass2003", "ms-appx:///Assets/EPass2003.png"),
+            _ => throw new InvalidOperationException("Unknown USB token family."),
+        };
         return new UsbTokenContent(Math.Max(1, card.Certificates.Count), text("Token_SigningCertificates"),
             selected?.CommonName, selected?.IssuerName, selected is null ? null : Expiry(selected),
-            text("Card_LabelIssuer"), text("Card_LabelValidUntil"),
-            safeNet ? "THALES" : "FEITIAN", safeNet ? "SafeNet eToken" : "ePass2003",
-            safeNet ? "ms-appx:///Assets/SafeNet.png" : "ms-appx:///Assets/EPass2003.png");
+            text("Card_LabelIssuer"), text("Card_LabelValidUntil"), face.Brand, face.Product, face.Image);
     }
 
     internal static string Fingerprint(string sha256) => $"SHA-256 {sha256[..16]}";

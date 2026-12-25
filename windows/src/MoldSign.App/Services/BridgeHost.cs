@@ -208,7 +208,8 @@ public sealed class BridgeHost(
     private static CardEntry RemoteEntry(BridgeRemoteCard remote) => new("", remote.Certificate);
 
     private bool Enabled(CertificateSummary certificate) => !certificate.IsUsbToken ||
-        signing.ExperimentalTokens && (!certificate.IsSafeNetClient || signing.SafeNetClientEnabled);
+        signing.ExperimentalTokens && (!certificate.IsSafeNetClient || signing.SafeNetClientEnabled) &&
+        (!certificate.IsCryptoMateClient || signing.CryptoMateClientEnabled);
 
     private IReadOnlyList<CardEntry> OfferedCards()
     {
@@ -412,13 +413,13 @@ public sealed class BridgeHost(
             var card = document.Certificate.Resolve(available);
             if (!Enabled(card.Certificate)) throw new InvalidDataException("USB token support is disabled.");
             // A portal algorithm applies only to XAdES. PAdES always uses SHA-256.
-            if ((card.Certificate.IsIDPrime || card.Certificate.IsSafeNetClient) && !document.IsPdf &&
+            if ((card.Certificate.IsIDPrime || card.Certificate.UsesInstalledClient) && !document.IsPdf &&
                 !document.Algorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !document.Algorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("SafeNet signing requires SHA-256.");
-            if ((card.Certificate.UsesSignaturePin || card.Certificate.IsSafeNetClient) &&
+                throw new InvalidDataException("This token requires SHA-256.");
+            if ((card.Certificate.UsesSignaturePin || card.Certificate.UsesInstalledClient) &&
                 document.FileRequest is { Files.Count: > 1 })
-                throw new InvalidDataException("This SafeNet token requires a fresh PIN for each document.");
+                throw new InvalidDataException("This token requires a fresh PIN for each document.");
             if (_sessions.Count >= 128) { context.Response.StatusCode = 429; return; }
             var id = Guid.NewGuid().ToString();
             var origin = context.Request.Headers.Origin.ToString();

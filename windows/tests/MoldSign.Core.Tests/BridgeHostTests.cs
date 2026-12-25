@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -606,16 +607,30 @@ public sealed class BridgeHostTests : IAsyncLifetime
         Assert.Equal(0, signer.Calls);
     }
 
-    [Fact]
-    public async Task InstalledClientNeedsBothOptInsAndANewDecisionForEverySignature()
+    [Theory]
+    [InlineData(TokenFamily.SafeNetJava)]
+    [InlineData(TokenFamily.CryptoMate64)]
+    public async Task InstalledClientNeedsBothOptInsAndANewDecisionForEverySignature(TokenFamily family)
     {
         using var identity = new SigningCoreTests.TestIdentity();
         using var pki = new SigningCoreTests.FakePki(identity);
-        var provider = new SafeNetClientTests.Provider(identity);
-        var service = SafeNetClientTests.Service(identity, pki, provider);
+        var acs = family == TokenFamily.CryptoMate64;
+        var cryptoMate = new CryptoMateClientTests.Provider(identity);
+        var safeNet = new SafeNetClientTests.Provider(identity);
+        var service = acs ? CryptoMateClientTests.Service(identity, pki, cryptoMate)
+                          : SafeNetClientTests.Service(identity, pki, safeNet);
+        var reader = acs ? CryptoMateClientTests.Reader : SafeNetClientTests.Reader;
+        var pin = acs ? CryptoMateClientTests.Pin : SafeNetClientTests.Pin;
+        int Logins() => acs ? cryptoMate.LoginCount : safeNet.LoginCount;
+        void Enable(bool enabled)
+        {
+            // Leave the other installed client enabled. Neither opt-in authorizes the other.
+            service.CryptoMateClientEnabled = !acs || enabled;
+            service.SafeNetClientEnabled = acs || enabled;
+        }
         await RestartWithSigningAsync(service);
-        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsSafeNetClient = true };
-        _cards = [new(SafeNetClientTests.Reader, selected)];
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsSafeNetClient = !acs, IsCryptoMateClient = acs };
+        _cards = [new(reader, selected)];
         var der = Convert.ToBase64String(selected.Der);
         string Body(string algorithm) => JsonSerializer.Serialize(new
         {
@@ -627,24 +642,24 @@ public sealed class BridgeHostTests : IAsyncLifetime
         foreach (var (usb, client) in new[] { (false, true), (true, false) })
         {
             service.ExperimentalTokens = usb;
-            service.SafeNetClientEnabled = client;
+            Enable(client);
             Assert.DoesNotContain("certificateBase64", await _client.GetStringAsync("/certificates"));
             using var rejected = await PostAsync(body);
             Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
         }
-        service.SafeNetClientEnabled = true;
+        Enable(true);
         Assert.Contains("certificateBase64", await _client.GetStringAsync("/certificates"));
         using var sha1 = await PostAsync(Body("SHA-1"));
         using var malformed = await PostAsync(Body("SHA--256"));
         Assert.Equal(HttpStatusCode.BadRequest, sha1.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
         Assert.Equal(0, _consents);
-        Assert.Equal(0, provider.LoginCount);
+        Assert.Equal(0, Logins());
 
         _consent = request =>
         {
             selected.EnsureSameCard(request.Certificate);
-            return ConsentResult.WithPin(SafeNetClientTests.Pin);
+            return ConsentResult.WithPin(pin);
         };
         using var first = await PostAsync(body);
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
@@ -657,45 +672,67 @@ public sealed class BridgeHostTests : IAsyncLifetime
         using var repeated = await _client.GetAsync(next.Headers.Location);
         repeated.EnsureSuccessStatusCode();
         Assert.Equal(2, _consents);
-        Assert.Equal(2, provider.LoginCount);
+        Assert.Equal(2, Logins());
         Assert.Equal(2, identity.SignCalls);
+
+        // A matching DER on a different token family cannot authorize a PIN prompt.
+        _cards = [new(reader, selected with { IsSafeNetClient = acs, IsCryptoMateClient = !acs })];
+        using var swapped = await PostAsync(body);
+        Assert.Equal(HttpStatusCode.Created, swapped.StatusCode);
+        using var refused = await _client.GetAsync(swapped.Headers.Location);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(2, _consents);
+        Assert.Equal(2, Logins());
+        _cards = [new(reader, selected)];
 
         // The authorization can be revoked while the user is deciding.
         _consent = _ =>
         {
-            service.SafeNetClientEnabled = false;
-            return ConsentResult.WithPin(SafeNetClientTests.Pin);
+            Enable(false);
+            return ConsentResult.WithPin(pin);
         };
         using var pending = await PostAsync(body);
         Assert.Equal(HttpStatusCode.Created, pending.StatusCode);
         using var cancelled = await _client.GetAsync(pending.Headers.Location);
         Assert.Equal(HttpStatusCode.BadRequest, cancelled.StatusCode);
         Assert.Equal(3, _consents);
-        Assert.Equal(2, provider.LoginCount);
+        Assert.Equal(2, Logins());
         Assert.Equal(2, identity.SignCalls);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SafeNetPerDocumentConsentRefusesCombinedFilesAndAllowsFixedDigestPdf(bool client)
+    [InlineData(TokenFamily.IdPrime)]
+    [InlineData(TokenFamily.SafeNetJava)]
+    [InlineData(TokenFamily.CryptoMate64)]
+    public async Task PerDocumentConsentRefusesCombinedFilesAndAllowsFixedDigestPdf(TokenFamily family)
     {
         using var identity = new SigningCoreTests.TestIdentity(withSecond: true);
         using var pki = new SigningCoreTests.FakePki(identity);
         var signer = new RecordingFileSigner();
-        var service = client
-            ? SafeNetClientTests.Service(identity, pki, new SafeNetClientTests.Provider(identity))
-            : IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki);
+        var (service, reader, pin) = family switch
+        {
+            TokenFamily.CryptoMate64 => (CryptoMateClientTests.Service(identity, pki, new CryptoMateClientTests.Provider(identity)),
+                CryptoMateClientTests.Reader, CryptoMateClientTests.Pin),
+            TokenFamily.SafeNetJava => (SafeNetClientTests.Service(identity, pki, new SafeNetClientTests.Provider(identity)),
+                SafeNetClientTests.Reader, SafeNetClientTests.Pin),
+            TokenFamily.IdPrime => (IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki),
+                SimulatedIDPrime.Name, IDPrimeTests.SignaturePin),
+            _ => throw new ArgumentOutOfRangeException(nameof(family)),
+        };
         await RestartWithSigningAsync(service, signer);
         _server.AllowsLegacyDesktopClient = true;
         _client.DefaultRequestHeaders.Remove("Origin");
-        var selected = CertificateSummary.FromDer(identity.Second!.Certificate)
-            with { IsSafeNetClient = client, IsIDPrime = !client, UsesSignaturePin = !client };
-        _cards = [new(client ? SafeNetClientTests.Reader : SimulatedIDPrime.Name, selected)];
+        var der = family == TokenFamily.CryptoMate64 ? identity.Certificate : identity.Second!.Certificate;
+        var selected = CertificateSummary.FromDer(der) with
+        {
+            IsSafeNetClient = family == TokenFamily.SafeNetJava, IsCryptoMateClient = family == TokenFamily.CryptoMate64,
+            IsIDPrime = family == TokenFamily.IdPrime, UsesSignaturePin = family == TokenFamily.IdPrime,
+        };
+        _cards = [new(reader, selected)];
         _consent = request =>
         {
             selected.EnsureSameCard(request.Certificate);
-            return ConsentResult.WithPin(client ? SafeNetClientTests.Pin : IDPrimeTests.SignaturePin);
+            return ConsentResult.WithPin(pin);
         };
         var certificate = new { certificateBase64 = Convert.ToBase64String(selected.Der) };
         var files = new[] { Path.Combine(Path.GetTempPath(), "fixture.pdf"), Path.Combine(Path.GetTempPath(), "second.pdf") };
@@ -919,8 +956,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
             lock (asked) asked.Add((digestInfo, request));
             return phone.Sign(digestInfo);
         });
-        var outcomes = new List<BridgeOutcome>();
-        _server.Completed += (_, outcome) => { lock (outcomes) outcomes.Add(outcome); };
+        var (outcomes, reported) = ObserveOutcomes(4);
 
         // The card in the reader is not offered beside the phone's.
         var listed = await _client.GetStringAsync("/certificates");
@@ -971,6 +1007,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
         // Nothing was asked on this computer and no reader was opened (the test transport throws); the app hears
         // whose card signed.
         Assert.Equal(0, _consents);
+        await reported.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(4, outcomes.Count);
         Assert.All(outcomes, outcome => Assert.True(outcome.Remote && outcome.Error is null));
     }
@@ -991,8 +1028,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
                 Interlocked.Increment(ref asked);
                 return answer is { } failure ? throw failure : signer(digestInfo);
             });
-        var outcomes = new List<BridgeOutcome>();
-        _server.Completed += (_, outcome) => { lock (outcomes) outcomes.Add(outcome); };
+        var (outcomes, reported) = ObserveOutcomes(1);
         const string body = """{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","signatureType":"Embedded"}""";
 
         // The phone is chosen but away: no card is listed, the reader's neither, and a request says why.
@@ -1010,6 +1046,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
         using (var result = await _client.GetAsync(created.Headers.Location))
         {
             Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            await reported.WaitAsync(TimeSpan.FromSeconds(10));
             var outcome = Assert.Single(outcomes);
             Assert.True(outcome.Remote);
             Assert.Equal(CardErrorKind.WrongPin, Assert.IsType<CardException>(outcome.Error).Kind);
@@ -1041,6 +1078,19 @@ public sealed class BridgeHostTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal(before, asked);
         Assert.Equal(0, _consents);
+    }
+
+    // The HTTP result is released before the worker notifies the app. The poll can win that race.
+    private (ConcurrentQueue<BridgeOutcome> Outcomes, Task Reported) ObserveOutcomes(int expected)
+    {
+        var outcomes = new ConcurrentQueue<BridgeOutcome>();
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.Completed += (_, outcome) =>
+        {
+            outcomes.Enqueue(outcome);
+            if (outcomes.Count >= expected) reported.TrySetResult();
+        };
+        return (outcomes, reported.Task);
     }
 
     private Task<HttpResponseMessage> PostAsync(string body) =>

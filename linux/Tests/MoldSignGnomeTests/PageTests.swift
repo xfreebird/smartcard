@@ -302,10 +302,15 @@ final class PageTests: GnomeTestCase {
         try checkTokenWallet(choices: Fixtures.safeNetChoices)
     }
 
+    func testCryptoMateWalletRequiresAnExplicitChoiceAndShowsExpiryAndFingerprint() throws {
+        try checkTokenWallet(choices: Fixtures.cryptoMateChoices)
+    }
+
     private func checkTokenWallet(choices: [SigningService.CertificateSummary]) throws {
         let (h, main) = window(cards: 1)
         h.cardData.multiple[Fixtures.readers[0]] = choices
         h.controller.setExperimentalTokensEnabled(true)
+        if choices[0].isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
         GTKTest.pump()
         let wallet = main.signPage.wallet.root
         let row = try XCTUnwrap(GTKTest.widgets(wallet, ofType: gtk_drop_down_get_type()).first)

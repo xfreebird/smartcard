@@ -3,15 +3,33 @@ import Foundation
 
 extension CardArt {
     enum USBToken {
-        case ePass2003, safeNet
+        case ePass2003, safeNet, cryptoMate64
 
-        var brand: String { self == .safeNet ? "THALES" : "FEITIAN" }
-        var title: String { self == .safeNet ? "SafeNet eToken" : "ePass2003" }
+        var brand: String {
+            switch self {
+            case .ePass2003: return "FEITIAN"
+            case .safeNet: return "THALES"
+            case .cryptoMate64: return "ACS"
+            }
+        }
+        var title: String {
+            switch self {
+            case .ePass2003: return "ePass2003"
+            case .safeNet: return "SafeNet eToken"
+            case .cryptoMate64: return "CryptoMate64"
+            }
+        }
 
         /// One immutable surface per illustration, loaded lazily on the GTK thread.
         private static let ePassImage = loadKey("epass2003.png")
         private static let safeNetImage = loadKey("safenet.png")
-        var illustration: OpaquePointer? { self == .safeNet ? Self.safeNetImage : Self.ePassImage }
+        var illustration: OpaquePointer? {
+            switch self {
+            case .ePass2003: return Self.ePassImage
+            case .safeNet: return Self.safeNetImage
+            case .cryptoMate64: return nil
+            }
+        }
     }
 
     private static func loadKey(_ file: String) -> OpaquePointer? {
@@ -26,6 +44,33 @@ extension CardArt {
             cairo_surface_destroy(image)
         }
         return nil
+    }
+
+    /// Neutral USB glyph for a token without a model-specific illustration.
+    private static func drawUSBGlyph(_ cr: OpaquePointer) {
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.72)
+        roundedRect(cr, -54, -15, 29, 30, 2)
+        cairo_fill(cr)
+        cairo_set_source_rgb(cr, 0.12, 0.28, 0.64)
+        cairo_rectangle(cr, -46, -9, 6, 5)
+        cairo_rectangle(cr, -46, 4, 6, 5)
+        cairo_fill(cr)
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.94)
+        roundedRect(cr, -26, -20, 80, 40, 9)
+        cairo_fill(cr)
+
+        cairo_set_source_rgb(cr, 0.12, 0.28, 0.64)
+        cairo_set_line_width(cr, 2.6)
+        cairo_move_to(cr, -4, 0); cairo_line_to(cr, 30, 0)
+        cairo_move_to(cr, 3, 0); cairo_line_to(cr, 11, -9); cairo_line_to(cr, 17, -9)
+        cairo_move_to(cr, 11, 0); cairo_line_to(cr, 19, 9); cairo_line_to(cr, 25, 9)
+        cairo_stroke(cr)
+        cairo_arc(cr, -4, 0, 4.4, 0, 2 * .pi)
+        cairo_new_sub_path(cr)
+        cairo_arc(cr, 17, -9, 3, 0, 2 * .pi)
+        cairo_rectangle(cr, 22, 6, 6, 6)
+        cairo_move_to(cr, 29, -4); cairo_line_to(cr, 36, 0); cairo_line_to(cr, 29, 4)
+        cairo_fill(cr)
     }
 
     static func drawUSBToken(_ cr: OpaquePointer, width w: Double, height h: Double, token: USBToken,
@@ -79,18 +124,21 @@ extension CardArt {
             pango_cairo_show_layout(cr, title)
             cairo_restore(cr)
         }
+        cairo_save(cr)
+        cairo_translate(cr, w * 0.753, h * 0.211)
+        cairo_rotate(cr, -.pi / 18)
         if let key = token.illustration {
             let width = Double(cairo_image_surface_get_width(key)), height = Double(cairo_image_surface_get_height(key))
             let scale = 0.37 * w / width
-            cairo_save(cr)
-            cairo_translate(cr, w * 0.753, h * 0.211)
-            cairo_rotate(cr, -.pi / 18)
             cairo_scale(cr, scale, scale)
             cairo_set_source_surface(cr, key, -width / 2, -height / 2)
             cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST)
             cairo_paint(cr)
-            cairo_restore(cr)
+        } else {
+            cairo_scale(cr, w / 340, w / 340)
+            drawUSBGlyph(cr)
         }
+        cairo_restore(cr)
 
         let middle = h * 0.554
         if let holder = face.tokenHolder {

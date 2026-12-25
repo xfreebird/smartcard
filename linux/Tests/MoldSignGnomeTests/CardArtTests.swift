@@ -98,6 +98,13 @@ final class CardArtTests: GnomeTestCase {
         checkTokenWallet(family: .safeNetJava, choices: Fixtures.safeNetClientChoices, artwork: .safeNet)
     }
 
+    func testCryptoMate64UsesACSBrandAndGenericGlyphBeforeAndAfterSelection() {
+        XCTAssertNil(CardArt.USBToken.cryptoMate64.illustration)
+        XCTAssertEqual(CardArt.USBToken.cryptoMate64.brand, "ACS")
+        XCTAssertEqual(CardArt.USBToken.cryptoMate64.title, "CryptoMate64")
+        checkTokenWallet(family: .cryptoMate64, choices: Fixtures.cryptoMateChoices, artwork: .cryptoMate64)
+    }
+
     private func checkTokenWallet(family: TokenFamily, choices: [SigningService.CertificateSummary], artwork: CardArt.USBToken) {
         let original = L10n.language
         defer { L10n.language = original }

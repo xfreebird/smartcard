@@ -49,7 +49,8 @@ class AndroidUsbHostTest {
                 UsbInterface::class.java.getMethod("setEndpoints", Array<Parcelable>::class.java).invoke(it, arrayOf<Parcelable>(*endpoints))
             }
 
-    private fun device(name: String, productName: String?, vararg interfaces: UsbInterface): UsbDevice {
+    private fun device(name: String, productName: String?, vararg interfaces: UsbInterface,
+                       vendorId: Int = 0x25DD, productId: Int = 0x1101): UsbDevice {
         val configuration = UsbConfiguration::class.java.getConstructor(Int::class.java, String::class.java, Int::class.java, Int::class.java)
             .newInstance(1, "configuration", 0, 100)
         UsbConfiguration::class.java.getMethod("setInterfaces", Array<Parcelable>::class.java).invoke(configuration, arrayOf<Parcelable>(*interfaces))
@@ -62,7 +63,7 @@ class AndroidUsbHostTest {
         val constructor = UsbDevice::class.java.getDeclaredConstructor(String::class.java, i, i, i, i, i, String::class.java, String::class.java,
             String::class.java, Array<UsbConfiguration>::class.java, serialReader, b, b, b, b, b)
         constructor.isAccessible = true
-        return constructor.newInstance(name, 0x25DD, 0x1101, 0, 0, 0, "bit4id", productName, "1.0", arrayOf(configuration), reader,
+        return constructor.newInstance(name, vendorId, productId, 0, 0, 0, "bit4id", productName, "1.0", arrayOf(configuration), reader,
             false, false, false, false, false)
     }
 
@@ -87,6 +88,18 @@ class AndroidUsbHostTest {
         assertTrue(CcidTransport.isCcidReader(vendor))
         assertFalse(CcidTransport.isCcidReader(keyboard))
         assertNull(CcidTransport.findCcidInterface(vendorWithoutBulk))
+    }
+
+    @Test fun onlyTheDedicatedCryptoMateUsesACanonicalUsbName() {
+        val iface = usbInterface(0, 0x0B, bulkIn, bulkOut, interruptIn)
+        val token = device("/dev/bus/usb/001/010", "USB token 112233445566", iface, vendorId = 0x072F, productId = 0x90DB)
+        val reader = device("/dev/bus/usb/001/011", "Other ACS", iface, vendorId = 0x072F, productId = 0x90DA)
+        listOf(token, reader).forEach { shadowOf(usbManager).addOrUpdateUsbDevice(it, false) }
+        val slots = host.readers().sortedBy { it.id }
+        assertEquals("ACS CryptoMate64", slots[0].name)
+        assertTrue(slots[0].dedicatedToken)
+        assertEquals("Other ACS", slots[1].name)
+        assertFalse(slots[1].dedicatedToken)
     }
 
     @Test fun openingNeedsPermissionAndClaimsTheInterface() {

@@ -6,21 +6,25 @@ struct PinRequest {
     /// The PIN belongs to the approved certificate's key, even when the same
     /// SafeNet token also holds keys protected by a different PIN.
     enum TokenPIN {
-        case ePass2003, safeNetUser, safeNetSignature, safeNetClient
+        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient
 
         init?(_ certificate: SigningService.CertificateSummary) {
-            guard certificate.isUSBToken else { return nil }
-            if certificate.isSafeNetClient {
-                self = .safeNetClient
-            } else if certificate.isIDPrime {
-                self = certificate.usesSignaturePIN ? .safeNetSignature : .safeNetUser
-            } else {
-                self = .ePass2003
+            switch certificate.tokenFamily {
+            case .ePass2003: self = .ePass2003
+            case .idPrime: self = certificate.usesSignaturePIN ? .safeNetSignature : .safeNetUser
+            case .safeNetJava: self = .safeNetClient
+            case .cryptoMate64: self = .cryptoMateClient
+            case nil: return nil
             }
         }
 
         func enabled(in settings: AppSettings) -> Bool {
-            settings.experimentalTokensEnabled && (self != .safeNetClient || settings.safeNetClientEnabled)
+            guard settings.experimentalTokensEnabled else { return false }
+            switch self {
+            case .safeNetClient: return settings.safeNetClientEnabled
+            case .cryptoMateClient: return settings.cryptoMateClientEnabled
+            case .ePass2003, .safeNetUser, .safeNetSignature: return true
+            }
         }
     }
 
@@ -40,6 +44,7 @@ struct PinRequest {
         case .ePass2003: return ExperimentalTokens.acceptsPIN(pin)
         case .safeNetUser, .safeNetSignature: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
+        case .cryptoMateClient: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
         case nil: return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
         }
     }

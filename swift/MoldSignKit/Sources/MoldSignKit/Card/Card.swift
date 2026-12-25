@@ -223,6 +223,10 @@ public final class CosmoXCard {
 
     private func authenticateOnce() throws {
         channel = nil
+        // Direct SDK callers and a reader returning after a reset can bypass service discovery.
+        if let family = TokenRecognizer.family(atr: transport?.atr), family.usesInstalledClient {
+            throw UnsupportedTokenError(family: family)
+        }
         func checked(_ command: Data) throws -> Data {
             let (data, status) = try transmitFull(command)
             try checkSW(status)

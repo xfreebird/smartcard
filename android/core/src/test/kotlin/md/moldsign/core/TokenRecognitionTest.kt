@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** Phase TOK: the Kotlin table equals spec/tokens/token-families.json, its vectors hold, and the gate sends no APDU. */
@@ -42,19 +43,49 @@ class TokenRecognitionTest {
         assertNull(TokenRecognizer.family(null))
     }
 
-    @Test fun diagnosticLogMasksOnlyIdPrimeVariableBytes() {
+    @Test fun diagnosticLogMasksOnlyVariableIdentifierBytes() {
         val serial = "3BFF1800008131804380318065B0A1B2C3D412021082900055"
         val masked = "3BFF0000008131004380318065B00000000012021082900000"
+        val cryptoMate = "3BBE18000041052000A1B2C3D4E5F600009000"
+        val cryptoMateMasked = "3BBE0000004105200000000000000000009000"
         val exact = "3BFF9600008131FE4380318065B00000000012917882900069"
         val safeNetUsb = "3BFF9600008131FE4380318065B085A1B2C3120178829000AC"
         val safeNetMasked = "3BFF0000008131004380318065B08500000012017882900000"
         val ePass = "3B9F958131FE9F006646530501001171DF00000000005A"
         val other = "3B00"
-        for ((input, expected) in listOf(serial to masked, safeNetUsb to safeNetMasked, exact to exact, ePass to ePass, other to other)) {
+        for ((input, expected) in listOf(serial to masked, safeNetUsb to safeNetMasked, cryptoMate to cryptoMateMasked,
+            exact to exact, ePass to ePass, other to other)) {
             val bytes = input.decodeHex()
             val line = DiagnosticLog.line("card.session", listOf("atr" to DiagnosticValue.hex(bytes)))
             assertEquals("\"e\":\"card.session\",\"atr\":\"$expected\"", line)
             assertEquals(input, bytes.toHex())
+        }
+    }
+
+    @Test fun cryptoMate64NeverStartsSigningCertificateOrEidOperations() {
+        val atr = "3BBE18000041052000A1B2C3D4E5F600009000".decodeHex()
+        assertTrue(TokenRecognizer.isCryptoMate64(atr))
+        assertFalse(TokenRecognizer.supportsIDPrimeT0(atr))
+        for (enabled in listOf(false, true)) {
+            fun refused(operation: (CardSigningService, TransportProvider) -> Unit) {
+                val device = RecordingTransport(atr)
+                val provider = TransportProvider { device }
+                val service = CardSigningService(provider, MutableStateFlow(ReaderState.NoReader),
+                    experimentalTokens = { enabled })
+                val error = assertThrows(UnsupportedTokenException::class.java) { operation(service, provider) }
+                assertEquals(TokenFamily.CRYPTOMATE64, error.family)
+                assertEquals("card.unsupported-token", DiagnosticLog.codeFor(error))
+                assertTrue(device.sent.isEmpty() && device.closed)
+            }
+            refused { service, _ -> service.certificates("token") }
+            refused { service, _ -> service.encryptionIdentities("token") }
+            refused { service, _ ->
+                service.signDigestInfo(DigestInfo.sha256(ByteArray(1)), "test", Consent { error("Unexpected PIN") },
+                    reader = "token", expectedCertificateSha1 = "synthetic")
+            }
+            refused { _, provider ->
+                CardSigningService.withReaderSession(provider, "token") { error("Unexpected document read") }
+            }
         }
     }
 

@@ -11,6 +11,7 @@ import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.WalletCard
 import md.moldsign.core.WalletState
+import md.moldsign.core.UnsupportedTokenException
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -24,7 +25,8 @@ internal val CertificateSummary.tokenBrand: UsbTokenBrand?
 @Composable
 fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
     val content = cards.mapIndexed { index, card ->
-        cardContent(card, card.certificate, index, cards.size, busy && card.readerId == selectedCard?.readerId)
+        cardContent(card, card.certificate, index, cards.size, busy && card.readerId == selectedCard?.readerId,
+            dedicatedToken = readers.any { it.id == card.readerId && it.dedicatedToken })
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }
@@ -40,7 +42,7 @@ fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
 
 @Composable
 internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: Int, count: Int,
-                         busy: Boolean = false): IdentityCardContent {
+                         busy: Boolean = false, dedicatedToken: Boolean = false): IdentityCardContent {
     val problem = reader?.problem?.let { errorText(it) }
     val name = reader?.readerName.orEmpty()
     val (surname, given) = cert?.nameParts ?: ("" to "")
@@ -49,7 +51,13 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
     val tokenCount = if (token != null) reader?.certificates?.size ?: 0 else 0
     val tokenBusy = token != null && busy
     val expiry = cert?.let { SimpleDateFormat(if (token != null) "dd.MM.yyyy" else "dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
+    val usbStatus = when {
+        reader?.problem is UnsupportedTokenException -> problem
+        dedicatedToken && token == null && cert == null -> problem ?: stringResource(R.string.status_reading)
+        else -> null
+    }
     val description = when {
+        usbStatus != null -> if (usbStatus.contains(name, ignoreCase = true)) usbStatus else "$name. $usbStatus"
         problem != null -> stringResource(R.string.wallet_problem_description, name, problem, index + 1, count)
         reader?.needsCertificateChoice == true -> "$tokenCount ${stringResource(R.string.token_signing_certificates)}. ${stringResource(R.string.token_choose_certificate)}"
         cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
@@ -66,7 +74,7 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
     return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
         surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
         cardHueShift(cert?.sha1Hex), if (token != null) "$readerName. $description" else description,
-        savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token)
+        savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus)
 }
 
 internal fun cardHueShift(sha1: String?): Float =

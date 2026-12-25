@@ -201,8 +201,7 @@ final class AppController {
         }
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
         phone.onChange = { [weak self] in self?.cardsChanged() }
-        service.experimentalTokens = settings.experimentalTokensEnabled
-        service.safeNetClientEnabled = offersSafeNetClient && settings.experimentalTokensEnabled && settings.safeNetClientEnabled
+        applyTokenSettings()
     }
     private let bridge: any BridgeHosting
     private let authorization = BridgeAuthorizationCoordinator()
@@ -222,8 +221,11 @@ final class AppController {
     /// The interactive demo has no card, keyring or bridge I/O.
     private let demo: DemoMode?
     var isDemo: Bool { demo != nil }
-    /// Flatpak has its own /usr and cannot load a client installed on the host.
-    var offersSafeNetClient: Bool { !isDemo && !LoginStartup.sandboxed }
+    /// Sandboxed packages cannot use token clients installed on the host.
+    var offersTokenClients: Bool {
+        !isDemo && !LoginStartup.sandboxed && !FileManager.default.fileExists(atPath: "/.flatpak-info")
+            && ProcessInfo.processInfo.environment["SNAP"] == nil
+    }
     var requestDemoMode: ((Bool) -> Void)?
     #if MOLDSIGN_DEMO
     private var demoDocuments: DemoDocuments?
@@ -1474,23 +1476,40 @@ final class AppController {
         preferences.update { $0.browserStampsEnabled = on }; changed()
     }
 
+    private func applyTokenSettings() {
+        service.experimentalTokens = settings.experimentalTokensEnabled
+        let clients = offersTokenClients && settings.experimentalTokensEnabled
+        service.safeNetClientEnabled = clients && settings.safeNetClientEnabled
+        service.cryptoMateClientEnabled = clients && settings.cryptoMateClientEnabled
+    }
+
     /// Re-read inserted cards after changing token support so the selected credential reflects the new setting.
     func setExperimentalTokensEnabled(_ on: Bool) {
         guard on != settings.experimentalTokensEnabled else { return }
         preferences.update {
             $0.experimentalTokensEnabled = on
-            if !on { $0.safeNetClientEnabled = false }
+            if !on {
+                $0.safeNetClientEnabled = false
+                $0.cryptoMateClientEnabled = false
+            }
         }
-        service.experimentalTokens = on
-        if !on { service.safeNetClientEnabled = false }
+        applyTokenSettings()
         readers.tokenSettingsChanged()
         changed()
     }
 
     func setSafeNetClientEnabled(_ on: Bool) {
-        guard offersSafeNetClient, settings.experimentalTokensEnabled, on != settings.safeNetClientEnabled else { return }
+        guard offersTokenClients, settings.experimentalTokensEnabled, on != settings.safeNetClientEnabled else { return }
         preferences.update { $0.safeNetClientEnabled = on }
-        service.safeNetClientEnabled = on
+        applyTokenSettings()
+        readers.tokenSettingsChanged()
+        changed()
+    }
+
+    func setCryptoMateClientEnabled(_ on: Bool) {
+        guard offersTokenClients, settings.experimentalTokensEnabled, on != settings.cryptoMateClientEnabled else { return }
+        preferences.update { $0.cryptoMateClientEnabled = on }
+        applyTokenSettings()
         readers.tokenSettingsChanged()
         changed()
     }
@@ -1746,11 +1765,13 @@ final class AppController {
         // Browser selection is independent of the wallet. Bind it to the insertion and DER the core discovered.
         if request.isUSBToken {
             guard !request.isSafeNetClient || service.safeNetClientEnabled,
+                  !request.isCryptoMateClient || service.cryptoMateClientEnabled,
                   let der = request.tokenCertificateDER, let reader = request.tokenReader,
                   var slot = cards.first(where: { $0.reader == reader }),
                   let cert = slot.availableCertificates.first(where: { $0.der == der }),
                   cert.isEPass2003 == request.isEPass2003, cert.isIDPrime == request.isIDPrime,
                   cert.isSafeNetClient == request.isSafeNetClient,
+                  cert.isCryptoMateClient == request.isCryptoMateClient,
                   cert.usesSignaturePIN == request.usesSignaturePIN,
                   cert.sha1Hex == request.certificateSHA1 else { return nil }
             slot.certificate = cert

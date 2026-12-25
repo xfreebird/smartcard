@@ -163,7 +163,8 @@ public sealed class CardWallet
         var choices = certificates.ToArray();
         if (choices.Length == 0 || choices.Length > 1 &&
             (choices.Any(c => !c.IsUsbToken || c.IsIDPrime != choices[0].IsIDPrime ||
-                              c.IsSafeNetClient != choices[0].IsSafeNetClient) ||
+                              c.IsSafeNetClient != choices[0].IsSafeNetClient ||
+                              c.IsCryptoMateClient != choices[0].IsCryptoMateClient) ||
              choices.Select(c => c.Sha256).Distinct().Count() != choices.Length))
             return FailRead(requested, CardErrorKind.UnexpectedResponse);
         return Replace(requested, c => c with

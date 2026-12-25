@@ -102,8 +102,12 @@ final class ReaderSession {
             guard let self, self.pendingReads[card.reader] == id else { return }
             self.pendingReads[card.reader] = nil
             guard let index = self.cards.firstIndex(where: { $0.key == card.key }) else { return }
-            if !self.service.safeNetClientEnabled && result.certificates.contains(where: \.isSafeNetClient) {
-                self.cards[index].problem = UserFacingError.describe(UnsupportedTokenError(family: .safeNetJava)).message
+            let disabled = result.certificates.first {
+                ($0.isSafeNetClient && !self.service.safeNetClientEnabled)
+                    || ($0.isCryptoMateClient && !self.service.cryptoMateClientEnabled)
+            }
+            if let family = disabled?.tokenFamily {
+                self.cards[index].problem = UserFacingError.describe(UnsupportedTokenError(family: family)).message
                 self.recomputeStatus()
                 return
             }

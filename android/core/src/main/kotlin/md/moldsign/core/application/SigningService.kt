@@ -294,6 +294,8 @@ class CardSigningService(
                     diagnostics.record("card.session", "reader" to DiagnosticValue.code(DiagnosticLog.readerCode(transport.readerName)),
                         "atr" to DiagnosticValue.hex(atr ?: ByteArray(0)))
                 }
+                // CryptoMate64 has no command profile, even when experimental signing is off.
+                if (TokenRecognizer.isCryptoMate64(atr)) throw UnsupportedTokenException(TokenFamily.CRYPTOMATE64)
                 val enabled = experimentalTokens()
                 if (EPass2003Card.matches(atr)) {
                     if (!enabled || token == null || !transport.supportsExtendedApdus())

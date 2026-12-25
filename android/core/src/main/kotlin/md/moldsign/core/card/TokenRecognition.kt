@@ -9,6 +9,7 @@ enum class TokenFamily(val id: String, val displayName: String) {
     EPASS2003("epass2003", "Feitian ePass2003"),
     SAFENET_JAVA("safenet-etoken-java", "SafeNet eToken"),
     IDPRIME("idprime", "SafeNet IDPrime"),
+    CRYPTOMATE64("cryptomate64", "ACS CryptoMate64"),
 }
 
 /** A candidate of the same length matches when `(candidate & mask) == (atr & mask)` byte by byte. */
@@ -55,6 +56,12 @@ object TokenRecognizer {
     fun supportsIDPrimeT0(atr: ByteArray): Boolean =
         atr.size == 20 && atr.u8(1) == 0x7F && idPrimeProfile(atr) != null
 
+    // ACOS5 v2 only. Recognition never grants permission to issue commands.
+    private val cryptoMate64 = AtrPattern("3BBE9600004105200000000000000000009000",
+        "FFFF00FFFFFFFFFFFF000000000000FFFFFFFF")
+
+    fun isCryptoMate64(atr: ByteArray?): Boolean = atr != null && cryptoMate64.matches(atr)
+
     /** Keep in sync with the spec file (TokenRecognitionTest compares them). */
     val patterns: List<Pair<TokenFamily, AtrPattern>> = listOf(
         TokenFamily.EPASS2003 to AtrPattern("3B9F958131FE9F006646530500000071DF000000000000",
@@ -71,7 +78,7 @@ object TokenRecognizer {
             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"),
         TokenFamily.IDPRIME to AtrPattern("3BFF0000008131004380318065B00000000012021082900000",
             "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00"),
-    ) + idPrimeProfiles.map { TokenFamily.IDPRIME to it.first }
+    ) + idPrimeProfiles.map { TokenFamily.IDPRIME to it.first } + (TokenFamily.CRYPTOMATE64 to cryptoMate64)
 
     /** The token family for this ATR, or null (an eID card, another card, or no ATR). */
     fun family(atr: ByteArray?): TokenFamily? {
@@ -79,10 +86,10 @@ object TokenRecognizer {
         return patterns.firstOrNull { it.second.matches(atr) }?.first
     }
 
-    /** IDPrime can include a chip serial. Preserve other families' diagnostic bytes, including ePass COS. */
+    /** Mask IDPrime and CryptoMate64 identifiers. Preserve the ePass COS version. */
     fun diagnosticAtr(atr: ByteArray): ByteArray {
         val match = patterns.firstOrNull { (family, pattern) ->
-            family == TokenFamily.IDPRIME && pattern.matches(atr)
+            (family == TokenFamily.IDPRIME || family == TokenFamily.CRYPTOMATE64) && pattern.matches(atr)
         } ?: return atr
         return ByteArray(atr.size) { (atr.u8(it) and match.second.mask.u8(it)).toByte() }
     }

@@ -97,6 +97,20 @@ internal sealed class UsbTokenFace : Grid
         brand.CharacterSpacing = 150;
         var product = Text(token.Product, 26);
         product.FontWeight = FontWeights.Bold;
+        FrameworkElement artwork = token.ImagePath is { } path
+            ? new Image
+            {
+                Source = new BitmapImage(new Uri(path)),
+                Width = DesignWidth * 0.37, Height = 56, Stretch = Stretch.Uniform,
+                Margin = new Thickness(0, 0, 4, 0),
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -10 },
+            }
+            : new FontIcon
+            {
+                Glyph = "\uE88E", FontSize = 48, Foreground = new SolidColorBrush(Ink(White)),
+                Margin = new Thickness(0, 0, 18, 0),
+            };
+        artwork.HorizontalAlignment = HorizontalAlignment.Right;
         return new Grid
         {
             Children =
@@ -106,13 +120,7 @@ internal sealed class UsbTokenFace : Grid
                     HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 190, StretchDirection = StretchDirection.DownOnly,
                     Child = new StackPanel { Children = { brand, product } },
                 },
-                new Image
-                {
-                    Source = new BitmapImage(new Uri(token.ImagePath)),
-                    Width = DesignWidth * 0.37, Height = 56, Stretch = Stretch.Uniform,
-                    Margin = new Thickness(0, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right,
-                    RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -10 },
-                },
+                artwork,
             },
         };
     }

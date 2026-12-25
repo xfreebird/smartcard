@@ -16,7 +16,10 @@ public final class SigningService: @unchecked Sendable {
         public let isEPass2003: Bool
         public let isIDPrime: Bool
         public let isSafeNetClient: Bool
-        public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient }
+        public let isCryptoMateClient: Bool
+        /// Used only to compare desktop selections across sessions. Never included in bridge responses.
+        private(set) var tokenBinding: Int?
+        public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
         public let usesSignaturePIN: Bool
         public let holder: String
         public let subjectDN: String
@@ -27,6 +30,16 @@ public final class SigningService: @unchecked Sendable {
         public let sha1Hex: String
         public let notAfter: Date?
         public var isCurrentlyValid: Bool { (try? X509Validity(der).isCurrent) == true }
+
+        /// Check the operation before a host prompts, including requests from the browser.
+        func checkTokenSignature(sha256: Bool, documentCount: Int = 1) throws {
+            guard isIDPrime || isSafeNetClient || isCryptoMateClient else { return }
+            let name = isCryptoMateClient ? TokenFamily.cryptoMate64.displayName : "SafeNet"
+            guard sha256 else { throw CardError.signFailed("\(name) requires SHA-256") }
+            if documentCount > 1 && (usesSignaturePIN || isSafeNetClient || isCryptoMateClient) {
+                throw CardError.signFailed("\(name) requires a fresh PIN for each document")
+            }
+        }
         /// For the ID-card face: the subject's SN / GN, else `holder` split at the first space
         /// (Moldovan CNs are "Surname Given").
         public let surname: String
@@ -66,10 +79,11 @@ public final class SigningService: @unchecked Sendable {
         }
 
         public init(der: Data, isEPass2003: Bool = false, isIDPrime: Bool = false,
-                    isSafeNetClient: Bool = false, usesSignaturePIN: Bool = false) {
+                    isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
             self.isEPass2003 = isEPass2003
             self.isIDPrime = isIDPrime
             self.isSafeNetClient = isSafeNetClient
+            self.isCryptoMateClient = isCryptoMateClient
             self.usesSignaturePIN = usesSignaturePIN
             self.der = der
             holder = Validator.subjectCN(der) ?? "—"
@@ -88,14 +102,21 @@ public final class SigningService: @unchecked Sendable {
             notAfter = Self.notAfter(der)
         }
 
+        init(der: Data, clientFamily: TokenFamily, tokenBinding: Int?) {
+            self.init(der: der, isSafeNetClient: clientFamily == .safeNetJava, isCryptoMateClient: clientFamily == .cryptoMate64)
+            self.tokenBinding = tokenBinding
+        }
+
         /// Explicit values (SwiftUI previews, debug demo cards, tests).
         public init(der: Data, holder: String, subjectDN: String, issuer: String, issuerName: String,
                     serialDecimal: String, sha1Hex: String, notAfter: Date?,
                     surname: String? = nil, givenNames: String? = nil, isEPass2003: Bool = false,
-                    isIDPrime: Bool = false, isSafeNetClient: Bool = false, usesSignaturePIN: Bool = false) {
+                    isIDPrime: Bool = false, isSafeNetClient: Bool = false,
+                    isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
             self.isEPass2003 = isEPass2003
             self.isIDPrime = isIDPrime
             self.isSafeNetClient = isSafeNetClient
+            self.isCryptoMateClient = isCryptoMateClient
             self.usesSignaturePIN = usesSignaturePIN
             self.der = der
             self.holder = holder
@@ -141,6 +162,7 @@ public final class SigningService: @unchecked Sendable {
     private let optionsLock = NSLock()
     private var tokensEnabled = false
     private var clientEnabled = false
+    private var cryptoMateEnabled = false
 
     /// Experimental USB token support (Phase TOK), off by default and switched from the apps' settings.
     /// Only discovery and signing accept the supported STISC USB tokens. Other recognized
@@ -161,8 +183,25 @@ public final class SigningService: @unchecked Sendable {
         }
     }
 
+    /// Independent permission to use the installed ACS client on desktops.
+    public var cryptoMateClientEnabled: Bool {
+        get { optionsLock.withLock { cryptoMateEnabled } }
+        set {
+            #if os(macOS) || os(Linux)
+            optionsLock.withLock { cryptoMateEnabled = newValue }
+            #endif
+        }
+    }
+
     private func tokenEnabled(_ family: TokenFamily) -> Bool {
-        optionsLock.withLock { tokensEnabled && (family != .safeNetJava || clientEnabled) }
+        optionsLock.withLock {
+            guard tokensEnabled else { return false }
+            switch family {
+            case .safeNetJava: return clientEnabled
+            case .cryptoMate64: return cryptoMateEnabled
+            case .ePass2003, .idPrime: return true
+            }
+        }
     }
     private var certificatesByReader: [String: [CertificateSummary]] = [:]
 
@@ -171,6 +210,17 @@ public final class SigningService: @unchecked Sendable {
 
     /// Fixture issuers are internal. The shared service always uses the pinned MDQSign chain.
     init(tokenIssuers: [Data]) { self.tokenIssuers = tokenIssuers }
+
+    #if os(macOS) || os(Linux)
+    /// Keep synthetic client sessions off PC/SC and bind the fixture to its intended family.
+    private var clientFixture: (family: TokenFamily, provider: SafeNetClientProvider, currentATR: (String) -> Data?)?
+
+    convenience init(tokenIssuers: [Data], clientFamily: TokenFamily, provider: SafeNetClientProvider,
+                     currentATR: @escaping (String) -> Data?) {
+        self.init(tokenIssuers: tokenIssuers)
+        clientFixture = (clientFamily, provider, currentATR)
+    }
+    #endif
 
     /// Runs `body` with a freshly authenticated card (secure channel up), serialized with every other card call.
     public func withCard<T>(reader: String? = nil, progress: ((Step) -> Void)? = nil,
@@ -190,17 +240,19 @@ public final class SigningService: @unchecked Sendable {
     enum Route: Equatable {
         case automatic, eid, token(TokenFamily)
 
-        init(ePass2003: Bool, idPrime: Bool, safeNetClient: Bool = false) throws {
-            guard [ePass2003, idPrime, safeNetClient].filter({ $0 }).count <= 1 else { throw CardError.cardChanged }
+        init(ePass2003: Bool, idPrime: Bool, safeNetClient: Bool = false, cryptoMateClient: Bool = false) throws {
+            guard [ePass2003, idPrime, safeNetClient, cryptoMateClient].filter({ $0 }).count <= 1 else { throw CardError.cardChanged }
             if ePass2003 { self = .token(.ePass2003) }
             else if idPrime { self = .token(.idPrime) }
             else if safeNetClient { self = .token(.safeNetJava) }
+            else if cryptoMateClient { self = .token(.cryptoMate64) }
             else { self = .eid }
         }
 
         init(expected: CertificateSummary?) throws {
             try self.init(ePass2003: expected?.isEPass2003 == true, idPrime: expected?.isIDPrime == true,
-                          safeNetClient: expected?.isSafeNetClient == true)
+                          safeNetClient: expected?.isSafeNetClient == true,
+                          cryptoMateClient: expected?.isCryptoMateClient == true)
             if expected?.usesSignaturePIN == true && self != .token(.idPrime) { throw CardError.cardChanged }
         }
     }
@@ -208,7 +260,7 @@ public final class SigningService: @unchecked Sendable {
     private static func supportedToken(atr: Data?) -> TokenFamily? {
         if atr == EPass2003Channel.atr { return .ePass2003 }
         if IDPrimeCard.matches(atr) { return .idPrime }
-        if TokenRecognizer.family(atr: atr) == .safeNetJava { return .safeNetJava }
+        if let family = TokenRecognizer.family(atr: atr), family.usesInstalledClient { return family }
         return nil
     }
 
@@ -232,7 +284,9 @@ public final class SigningService: @unchecked Sendable {
             if let family = Self.supportedToken(atr: atr) {
                 guard enabled, tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
                 guard route == .automatic || route == .token(family) else { throw CardError.cardChanged }
-                if family == .safeNetJava, let reader, reader != transport.readerName { throw CardError.cardChanged }
+                if family.usesInstalledClient, let reader, !reader.utf8.elementsEqual(transport.readerName.utf8) {
+                    throw CardError.cardChanged
+                }
                 progress?(.authenticating)
                 result = try body(trustedToken(family, on: transport))
             } else {
@@ -271,9 +325,12 @@ public final class SigningService: @unchecked Sendable {
             return .ePass2003(try EPass2003Card(transport: transport, eligible: eligible, signingEnabled: enabled))
         case .idPrime:
             return .idPrime(try IDPrimeCard(transport: transport, eligible: eligible, signingEnabled: enabled))
-        case .safeNetJava:
+        case .safeNetJava, .cryptoMate64:
             #if os(macOS) || os(Linux)
-            return .safeNetClient(try SafeNetClientCard(transport: transport, eligible: eligible, signingEnabled: enabled))
+            if let clientFixture, clientFixture.family != family { throw CardError.cardChanged }
+            return .installedClient(try SafeNetClientCard(transport: transport, family: family,
+                eligible: eligible, signingEnabled: enabled, provider: clientFixture?.provider,
+                currentATR: clientFixture?.currentATR ?? PCSCTransport.atr(reader:)))
             #else
             throw UnsupportedTokenError(family: family)
             #endif
@@ -281,16 +338,16 @@ public final class SigningService: @unchecked Sendable {
     }
 
     #if os(macOS) || os(Linux)
-    /// Native drivers reserve the exact reader. The SafeNet client takes over after ATR identification.
+    /// Native drivers reserve the exact reader. Installed clients take over after ATR identification.
     private func withUSBToken<T>(reader: String, family: TokenFamily,
                                  _ body: (SigningCredential) throws -> T) throws -> T {
         guard tokenEnabled(family), !reader.isEmpty else { throw UnsupportedTokenError(family: family) }
         cardLock.lock()
         defer { cardLock.unlock() }
-        let transport = try PCSCTransport(readerName: reader, exclusive: family != .safeNetJava)
+        let transport = try PCSCTransport(readerName: reader, exclusive: !family.usesInstalledClient)
         defer { transport.disconnect() }
         guard Self.supportedToken(atr: transport.atr) == family else { throw CardError.cardChanged }
-        transport.unpowerOnDisconnect = family != .safeNetJava
+        transport.unpowerOnDisconnect = !family.usesInstalledClient
         return try body(trustedToken(family, on: transport))
     }
 
@@ -303,7 +360,8 @@ public final class SigningService: @unchecked Sendable {
                                          askingPIN: (Bool) throws -> String,
                                          _ body: (Data, (Data) throws -> Data) throws -> T) throws -> T {
         try withUSBToken(reader: reader, family: family) { token in
-            try token.withSignature(expectedSHA256: expectedSHA256, expectedSignaturePIN: nil,
+            try token.withSignature(expectedSHA256: expectedSHA256, expectedTokenBinding: token.tokenBinding,
+                                    expectedSignaturePIN: nil,
                                     askingPIN: askingPIN, body)
         }
     }
@@ -561,6 +619,7 @@ public final class SigningService: @unchecked Sendable {
             let signed = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
                                                        expectedSHA256: expectedCertificateSHA256,
                                                        expectedDER: expectedCertificate?.der,
+                                                       expectedTokenBinding: expectedCertificate?.tokenBinding,
                                                        expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
                                                        askingPIN: { _ in try askingPIN() }, progress: progress) { cert, sign in
                 try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { info in
@@ -581,15 +640,11 @@ public final class SigningService: @unchecked Sendable {
                           expectedCertificate: CertificateSummary? = nil,
                           progress: ((Step) -> Void)? = nil) throws -> Data {
         let route = try Route(expected: expectedCertificate)
-        if (route == .token(.idPrime) || route == .token(.safeNetJava)) && digest != .sha256 {
-            throw CardError.signFailed("SafeNet requires SHA-256")
-        }
-        if (expectedCertificate?.usesSignaturePIN == true || route == .token(.safeNetJava)) && files.count > 1 {
-            throw CardError.signFailed("SafeNet requires a fresh PIN for each document")
-        }
+        try expectedCertificate?.checkTokenSignature(sha256: digest == .sha256, documentCount: files.count)
         return try withCredential(reader: reader, route: route, progress: progress) { credential in
             let xml = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
                                                     expectedDER: expectedCertificate?.der,
+                                                    expectedTokenBinding: expectedCertificate?.tokenBinding,
                                                     expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
                                                     askingPIN: { _ in pin }, progress: progress) { cert, sign in
                 try XAdESSigner().sign(

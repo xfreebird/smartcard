@@ -139,6 +139,72 @@ final class EPass2003BridgeTests: XCTestCase {
         return report.signer
     }
 
+    #if os(macOS)
+    func testCryptoMateBridgeRequiresFreshNativeConsentForEachSHA256Signature() throws {
+        final class Client: SafeNetClientProvider {
+            let identity: TestIdentity
+            let password = String(repeating: "Ab!", count: 4)
+            var tokenBinding: Int? = 1
+            var submissions = 0
+            init(_ identity: TestIdentity) { self.identity = identity }
+            func certificates(reader: String) throws -> [Data] { [identity.certDER] }
+            func sign(digestInfo: Data, certificate: Data, pin: String, reader: String) throws -> Data {
+                XCTAssertEqual(reader, "Simulated IDPrime")
+                XCTAssertEqual(certificate, identity.certDER)
+                XCTAssertTrue(pin == password)
+                submissions += 1
+                return identity.sign(digestInfo: digestInfo)
+            }
+        }
+        let identity = try TestIdentity(signing: true)
+        let portal = try Portal(identities: [identity])
+        let client = Client(identity)
+        let selection = ["certificateBase64": identity.certDER.base64EncodedString()]
+        let transport = SimulatedIDPrime(certificates: [])
+        transport.atr = Data(hex: "3BBE96000041052000A1B2C3D4E5F600009000")
+        let service = SigningService(tokenIssuers: [identity.certDER], clientFamily: .cryptoMate64,
+                                     provider: client, currentATR: { _ in transport.atr })
+        service.experimentalTokens = true
+        service.cryptoMateClientEnabled = true
+        service.safeNetClientEnabled = true
+        service.readersWithCards = { [transport.readerName] }
+        service.transportFactory = { _ in transport }
+        portal.server.bridgeSigningService = service
+        var prompts = 0
+        portal.server.authorize = { request in
+            prompts += 1
+            XCTAssertTrue(request.isUSBToken && request.isCryptoMateClient && request.requiresNativePIN)
+            XCTAssertFalse(request.isSafeNetClient || request.isEPass2003 || request.isIDPrime || request.usesSignaturePIN)
+            XCTAssertEqual(request.tokenReader, transport.readerName)
+            XCTAssertEqual(request.tokenCertificateDER, identity.certDER)
+            if prompts == 3 { client.tokenBinding = 2 }
+            return .allow(pin: prompts == 2 ? "bad" : client.password, certificateSHA1: request.certificateSHA1)
+        }
+        try start(portal)
+        try portal.discover()
+        let unsupported = try portal.sign(selection: selection, websitePIN: client.password, algorithm: "SHA-1")
+        XCTAssertTrue(unsupported.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(prompts, 0)
+        let first = try portal.sign(selection: selection, websitePIN: "wrong", algorithm: "SHA-256")
+        XCTAssertEqual(try verifiedSigner(first.response, digest: .sha256), "TEST SEMNATAR")
+        let again = try portal.sign(selection: selection, websitePIN: client.password, algorithm: "SHA-256",
+                                    reusing: XCTUnwrap(first.session))
+        XCTAssertTrue(again.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(prompts, 2)
+        // Only the provider's token serial changes during consent. The reader, family, ATR and DER stay put.
+        let replaced = try portal.sign(selection: selection, websitePIN: "", algorithm: "SHA-256")
+        XCTAssertTrue(replaced.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(prompts, 3)
+        XCTAssertEqual(client.submissions, 1)
+        client.tokenBinding = 1
+        transport.atr = Data(hex: "3BD5180081313A7D8073C8211030")
+        let swapped = try portal.sign(selection: selection, websitePIN: "", algorithm: "SHA-256")
+        XCTAssertTrue(swapped.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(client.submissions, 1)
+        XCTAssertEqual(transport.calls, 0)
+    }
+    #endif
+
     func testSafeNetBindsNativeConsentToTheFamilyAndPINRole() throws {
         let identity = try TestIdentity(signing: true)
         let portal = try Portal(identities: [identity])

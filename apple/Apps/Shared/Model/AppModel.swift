@@ -573,7 +573,9 @@ final class AppModel {
         guard !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
             throw PhoneSignerFailure(.busy)
         }
-        guard let certificate = signingCertificate, !certificate.isSafeNetClient else { throw PhoneSignerFailure(.noCard) }
+        guard let certificate = signingCertificate, !certificate.isSafeNetClient, !certificate.isCryptoMateClient else {
+            throw PhoneSignerFailure(.noCard)
+        }
         guard certificate.der.sha256().hexString.lowercased() == request.certificateSHA256 else {
             throw PhoneSignerFailure(.cardChanged)
         }
@@ -1286,6 +1288,9 @@ final class AppModel {
             #if os(macOS)
             if !experimentalTokens { safeNetClientEnabled = false }
             #endif
+            #if os(macOS) && !APP_STORE
+            if !experimentalTokens { cryptoMateClientEnabled = false }
+            #endif
             rereadCards()
         }
     }
@@ -1304,6 +1309,24 @@ final class AppModel {
             if experimentalTokens { rereadCards() }
         }
     }
+    #endif
+
+    #if os(macOS) && !APP_STORE
+    private var cryptoMateClientOptIn = false
+    var cryptoMateClientEnabled: Bool {
+        get { cryptoMateClientOptIn }
+        set {
+            let enabled = experimentalTokens && newValue
+            guard enabled != cryptoMateClientOptIn else { return }
+            cryptoMateClientOptIn = enabled
+            AppPreferencesStore.defaults.set(enabled, forKey: "cryptoMateClientEnabled")
+            service.cryptoMateClientEnabled = enabled
+            if experimentalTokens { rereadCards() }
+        }
+    }
+    #else
+    // Store and iOS builds recognize the token but never use an installed ACS provider.
+    private var cryptoMateClientEnabled: Bool { false }
     #endif
 
     /// macOS brings the auth panel forward (the request may come from the menu bar or the browser).
@@ -1547,6 +1570,13 @@ final class AppModel {
         let client = tokens && AppPreferencesStore.defaults.bool(forKey: "safeNetClientEnabled")
         safeNetClientOptIn = client
         service.safeNetClientEnabled = client
+        #if APP_STORE
+        service.cryptoMateClientEnabled = false
+        #else
+        let cryptoMate = tokens && AppPreferencesStore.defaults.bool(forKey: "cryptoMateClientEnabled")
+        cryptoMateClientOptIn = cryptoMate
+        service.cryptoMateClientEnabled = cryptoMate
+        #endif
         #endif
         library = DocumentLibraryModel(store: demo ? demoActivityStore : self.liveActivityStore,
                                        onDocumentsChanged: demo ? {} : { DocumentDiscovery.refresh() })
@@ -1828,6 +1858,9 @@ final class AppModel {
         defer { recomputeStatus() }
         do {
             let certificates = try result.get()
+            guard cryptoMateClientEnabled || !certificates.contains(where: \.isCryptoMateClient) else {
+                throw UnsupportedTokenError(family: .cryptoMate64)
+            }
             guard service.safeNetClientEnabled || !certificates.contains(where: \.isSafeNetClient) else {
                 throw CardError.cardChanged
             }
@@ -2022,6 +2055,7 @@ final class AppModel {
         guard canChangeSigningMethod, !batchRunner.isRunning, status != .unavailable, experimentalTokens,
               let index = cards.firstIndex(of: slot), slot.problemText == nil, certificate.isUSBToken,
               !certificate.isSafeNetClient || service.safeNetClientEnabled,
+              !certificate.isCryptoMateClient || cryptoMateClientEnabled,
               certificate.isCurrentlyValid, slot.tokenCertificates.contains(certificate) else { return false }
         #if os(iOS)
         guard signingMethod == .reader else { return false }
@@ -2241,6 +2275,7 @@ final class AppModel {
         guard let cert = remote ? phoneSigner.certificate : card?.certificate, remote || status.canSign else {
             throw AgentSigningError.noCard
         }
+        guard !cert.isCryptoMateClient || cryptoMateClientEnabled else { throw AgentSigningError.noCard }
         signing = true
         if let card {
             signingCards = cards
@@ -2422,6 +2457,7 @@ final class AppModel {
         }
         #endif
         guard let card = selectedCard, let cert = card.certificate else { throw CardError.cardNotResponding }
+        guard !cert.isCryptoMateClient || cryptoMateClientEnabled else { throw UnsupportedTokenError(family: .cryptoMate64) }
         return BatchContext(reader: card.reader, certificate: cert, signer: documentSigner)
     }
 
@@ -2458,6 +2494,9 @@ final class AppModel {
         guard tokenPIN == nil || experimentalTokens else { return nil }
         #if os(macOS)
         guard !readingIdentityDocument, tokenPIN != .safeNetClient || safeNetClientEnabled else { return nil }
+        #if !APP_STORE
+        guard tokenPIN != .cryptoMateClient || cryptoMateClientEnabled else { return nil }
+        #endif
         #else
         guard !computerSigner.sharingPreview else { return nil }
         #endif
@@ -2968,6 +3007,7 @@ final class AppModel {
             #endif
             guard experimentalTokens, status != .unavailable,
                   !request.isSafeNetClient || service.safeNetClientEnabled,
+                  !request.isCryptoMateClient || cryptoMateClientEnabled,
                   let slot = cards.first(where: { $0.reader == request.tokenReader }),
                   let token = slot.browserToken(request), let kind = token.tokenPIN else { return .deny }
             // Web selection is independent of the local picker. Bind to this insertion through both sheets.
@@ -3095,8 +3135,12 @@ final class AppModel {
             return PresentedError(messageText: .localized(.error_pdf_damaged), recoveryText: .localized(.error_pdf_damaged_recovery))
         case CardError.signFailed(PDFSigningFailure.emblem):
             return PresentedError(messageText: .localized(.error_stamp_picture), recoveryText: .localized(.error_stamp_picture_recovery))
+        case CardError.signFailed("CryptoMate64 PIN rejected"):
+            // The installed client does not report a remaining-attempt count.
+            return PresentedError(messageText: .localized(.ui_incorrect_pin), recoveryText: .localized(.ui_))
         case CardError.signFailed(let message) where message.hasPrefix("ePass2003 PIN outcome unknown") ||
-                                                   message.hasPrefix("SafeNet PIN outcome unknown"):
+                                                   message.hasPrefix("SafeNet PIN outcome unknown") ||
+                                                   message.hasPrefix("CryptoMate64 PIN outcome unknown"):
             return PresentedError(messageText: .localized(.token_epass_pin_unknown), recoveryText: .localized(.ui_))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return PresentedError(messageText: .localized(.ui_the_timestamp_service_is_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))

@@ -7,7 +7,12 @@ enum SigningCredential {
     case ePass2003(EPass2003Card)
     case idPrime(IDPrimeCard)
     #if os(macOS) || os(Linux)
-    case safeNetClient(SafeNetClientCard)
+    case installedClient(SafeNetClientCard)
+
+    var tokenBinding: Int? {
+        if case .installedClient(let client) = self { return client.tokenBinding }
+        return nil
+    }
     #endif
 
     func certificates() throws -> [SigningService.CertificateSummary] {
@@ -23,8 +28,10 @@ enum SigningCredential {
                 .init(der: $0.certificate, isIDPrime: true, usesSignaturePIN: $0.usesSignaturePIN)
             }
         #if os(macOS) || os(Linux)
-        case .safeNetClient(let token):
-            return token.certificates.map { .init(der: $0, isSafeNetClient: true) }
+        case .installedClient(let token):
+            return token.certificates.map {
+                .init(der: $0, clientFamily: token.family, tokenBinding: token.tokenBinding)
+            }
         #endif
         }
     }
@@ -33,7 +40,7 @@ enum SigningCredential {
     /// its complete input before invoking the single-use signature callback.
     func withSignature<T>(
         expectedSHA1: String? = nil, expectedSHA256: String? = nil, expectedDER: Data? = nil,
-        expectedSignaturePIN: Bool? = false, askingPIN: (Bool) throws -> String,
+        expectedTokenBinding: Int? = nil, expectedSignaturePIN: Bool? = false, askingPIN: (Bool) throws -> String,
         progress: ((SigningService.Step) -> Void)? = nil,
         _ body: (Data, (Data) throws -> Data) throws -> T
     ) throws -> T {
@@ -45,7 +52,8 @@ enum SigningCredential {
             if let expectedSHA256, candidate.der.sha256().hexString.lowercased() != expectedSHA256.lowercased() { return false }
             return true
         }
-        guard matching.count == 1, let selected = matching.first else { throw CardError.cardChanged }
+        guard matching.count == 1, let selected = matching.first,
+              selected.tokenBinding == expectedTokenBinding else { throw CardError.cardChanged }
         // The CLI prompts from this live identity. App and bridge prompts have already
         // named a PIN, so a replacement with a different PIN role must be rejected.
         if let expectedSignaturePIN, selected.usesSignaturePIN != expectedSignaturePIN { throw CardError.cardChanged }
@@ -57,9 +65,7 @@ enum SigningCredential {
             return try body(cert) { digestInfo in
                 guard !used else { throw CardError.cardChanged }
                 used = true
-                if (selected.isIDPrime || selected.isSafeNetClient) && PhoneSignerDigestPolicy.algorithm(of: digestInfo) != .sha256 {
-                    throw CardError.signFailed("SafeNet requires SHA-256")
-                }
+                try selected.checkTokenSignature(sha256: PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha256)
                 switch self {
                 case .eid(let card):
                     let pin = try askingPIN(false)
@@ -76,7 +82,7 @@ enum SigningCredential {
                     return try token.sign(digestInfo, certificate: cert,
                                           askingPIN: { try askingPIN(selected.usesSignaturePIN) }, progress: progress)
                 #if os(macOS) || os(Linux)
-                case .safeNetClient(let token):
+                case .installedClient(let token):
                     return try token.sign(digestInfo, certificate: cert, askingPIN: { try askingPIN(false) }, progress: progress)
                 #endif
                 }

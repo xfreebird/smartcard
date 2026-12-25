@@ -102,7 +102,7 @@ public sealed partial class AppServices
         {
             var signed = await Task.Run(() =>
             {
-                // The installed client and dedicated signature PIN require fresh approval per document. The job
+                // Installed clients and dedicated signature PINs require fresh approval per document. The job
                 // transitions to signing only once, after the first accepted prompt.
                 var started = false;
                 ConsentResult Authorize(ConsentRequest request)

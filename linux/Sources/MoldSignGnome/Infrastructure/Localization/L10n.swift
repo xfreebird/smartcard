@@ -558,6 +558,10 @@ enum L10n {
         case token_safenet_client_detail
         case token_safenet_client_pin_hint
         case token_safenet_client_pin_description
+        case token_cryptomate_client_title
+        case token_cryptomate_client_detail
+        case token_cryptomate_client_pin_hint
+        case token_cryptomate_client_pin_description
         case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked
@@ -3559,6 +3563,26 @@ enum L10n {
     "ro": "Introdu PIN-ul de utilizator SafeNet (Token Password) din 4–64 de caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
     "en": "Enter your SafeNet user PIN (Token Password) using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.",
     "ru": "Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+  },
+  "token_cryptomate_client_title": {
+    "ro": "Folosește clientul ACS pentru CryptoMate64",
+    "en": "Use the ACS client for CryptoMate64",
+    "ru": "Использовать клиент ACS для CryptoMate64"
+  },
+  "token_cryptomate_client_detail": {
+    "ro": "Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document.",
+    "en": "Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document.",
+    "ru": "Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа."
+  },
+  "token_cryptomate_client_pin_hint": {
+    "ro": "PIN utilizator CryptoMate64",
+    "en": "CryptoMate64 user PIN",
+    "ru": "PIN-код пользователя CryptoMate64"
+  },
+  "token_cryptomate_client_pin_description": {
+    "ro": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare.",
+    "en": "Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку."
   },
   "token_epass_pin_unknown": {
     "ro": "Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.",

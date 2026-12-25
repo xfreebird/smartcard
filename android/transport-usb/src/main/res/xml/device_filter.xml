@@ -7,6 +7,9 @@
     <!-- Feitian ePass2003 (096E:0807) with a vendor-class USB interface. -->
     <usb-device vendor-id="2414" product-id="2055" />
 
+    <!-- ACS CryptoMate64 (072F:90DB). Recognition only. -->
+    <usb-device vendor-id="1839" product-id="37083" />
+
     <!-- bit4id (miniLector POCKET EVO). TODO(AND-03): verify vendor id 0x25DD (= 9693) and add the
          product id on a real device (`adb shell dumpsys usb` / lsusb). Some bit4id firmwares expose
          a vendor-specific interface class instead of 0x0B, which this entry still catches. -->

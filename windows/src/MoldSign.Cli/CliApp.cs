@@ -88,7 +88,9 @@ internal static class CliApp
           --epass2003       Select Feitian ePass2003.
           --safenet         Select a supported SafeNet IDPrime token (SHA-256 only).
           --safenet-client  Use the installed SafeNet Authentication Client for supported eToken
-                            devices (SHA-256 only). Requires explicit --experimental-tokens even for cert.
+                            devices (SHA-256 only).
+          --cryptomate-client  Use the installed ACS client for CryptoMate64 v2 (SHA-256 only).
+                            Both clients require explicit --experimental-tokens even for cert.
                             Choose one token flag with --experimental-tokens --reader NAME (exact).
                             List token certificates with cert.
                             Use --signing-certificate SHA256 to display or export one with --out.
@@ -412,7 +414,7 @@ internal static class CliApp
             host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
             host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
             host.Out.WriteLine($"SHA-256: {summary.Sha256}");
-            if (summary.IsIDPrime || summary.IsSafeNetClient)
+            if (summary.IsIDPrime || summary.UsesInstalledClient)
                 host.Out.WriteLine(summary.UsesSignaturePin ? "PIN:     Signature PIN" : "PIN:     User PIN");
         }
         if (options.Out is { } path)
@@ -572,10 +574,10 @@ internal static class CliApp
         {
             var transport = host.Cards.Connect(options.Reader);
             if (tokens && !options.IsUsbToken && (TokenRecognizer.SupportsSigning(transport.Atr) ||
-                TokenRecognizer.Family(transport.Atr) == TokenFamily.SafeNetJava))
+                TokenRecognizer.Family(transport.Atr) is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64))
             {
                 transport.Dispose();
-                throw new UsageException("Select --epass2003, --safenet or --safenet-client explicitly with --reader NAME.");
+                throw new UsageException("Select --epass2003, --safenet, --safenet-client or --cryptomate-client explicitly with --reader NAME.");
             }
             return transport;
         }
@@ -586,6 +588,8 @@ internal static class CliApp
             RequiredIDPrimeReader = options.SafeNet ? options.Reader : null,
             SafeNetClientEnabled = options.SafeNetClient,
             RequiredSafeNetClientReader = options.SafeNetClient ? options.Reader : null,
+            CryptoMateClientEnabled = options.CryptoMateClient,
+            RequiredCryptoMateClientReader = options.CryptoMateClient ? options.Reader : null,
         };
         if (options.Mode == CliMode.Verbose)
             service.Progress += (_, step) => host.Error.WriteLine($"debug: step={step.ToString().ToLowerInvariant()}");

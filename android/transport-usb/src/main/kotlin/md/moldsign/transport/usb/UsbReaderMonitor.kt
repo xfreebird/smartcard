@@ -254,7 +254,7 @@ class UsbReaderMonitor internal constructor(
                 val n = (seen[s.productName] ?: 0) + 1
                 seen[s.productName] = n
                 val name = if (n == 1) s.productName else "${s.productName} #$n"
-                ReaderSlot(s.id, name, s.presence, s.generation) to s.sessionActive
+                ReaderSlot(s.id, name, s.presence, s.generation, dedicatedToken = s.device.dedicatedToken) to s.sessionActive
             }
         }
         val list = snapshot.map { it.first }
@@ -278,7 +278,7 @@ class UsbReaderMonitor internal constructor(
 /** The Android USB host as the monitor uses it; tests substitute simulated readers. */
 internal interface UsbHost {
     /** An attached CCID reader: [id] is the USB device path, [device] the platform object. */
-    class Reader(val id: String, val name: String, val device: Any? = null)
+    class Reader(val id: String, val name: String, val device: Any? = null, val dedicatedToken: Boolean = false)
 
     interface Events {
         fun attached(reader: Reader)
@@ -301,7 +301,8 @@ internal class AndroidUsbHost(private val context: Context) : UsbHost {
     private val usbManager: UsbManager = context.getSystemService(UsbManager::class.java)
     private var receiver: BroadcastReceiver? = null
 
-    private fun reader(device: UsbDevice) = UsbHost.Reader(device.deviceName, CcidTransport.displayName(device), device)
+    private fun reader(device: UsbDevice) = UsbHost.Reader(device.deviceName, CcidTransport.displayName(device), device,
+        dedicatedToken = CcidTransport.isCryptoMateReader(device))
     private val UsbHost.Reader.usbDevice get() = device as UsbDevice
 
     override fun readers() = usbManager.deviceList.values.filter { CcidTransport.isCcidReader(it) }.map(::reader)

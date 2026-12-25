@@ -4,7 +4,13 @@ import MoldSignKit
 extension CardItemContent {
     init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
         let cert = card.certificate
-        let token: CardArt.USBToken? = card.tokenFamily.map { $0 == .ePass2003 ? .ePass2003 : .safeNet }
+        let token: CardArt.USBToken? = card.tokenFamily.map { family in
+            switch family {
+            case .ePass2003: return .ePass2003
+            case .idPrime, .safeNetJava: return .safeNet
+            case .cryptoMate64: return .cryptoMate64
+            }
+        }
         let state: CardArt.Face.State
         if cert != nil { state = busy ? .busy : .ready }
         else if card.needsCertificateChoice { state = .chooseCertificate }

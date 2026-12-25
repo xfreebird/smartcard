@@ -40,11 +40,14 @@ internal sealed record CliOptions
     public bool EPass2003 => UsbFamily == TokenFamily.EPass2003;
     public bool SafeNet => UsbFamily == TokenFamily.IdPrime;
     public bool SafeNetClient => UsbFamily == TokenFamily.SafeNetJava;
-    public bool RequiresSha256 => SafeNet || SafeNetClient;
+    public bool CryptoMateClient => UsbFamily == TokenFamily.CryptoMate64;
+    private bool UsesInstalledClient => SafeNetClient || CryptoMateClient;
+    public bool RequiresSha256 => SafeNet || UsesInstalledClient;
 
     internal bool MatchesFamily(CertificateSummary certificate) =>
         certificate.IsEPass2003 == EPass2003 && certificate.IsIDPrime == SafeNet &&
-        certificate.IsSafeNetClient == SafeNetClient && (!SafeNetClient || !certificate.UsesSignaturePin);
+        certificate.IsSafeNetClient == SafeNetClient && certificate.IsCryptoMateClient == CryptoMateClient &&
+        (!UsesInstalledClient || !certificate.UsesSignaturePin);
 
     /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
     public string? DiagnosticLog { get; init; }
@@ -132,11 +135,12 @@ internal sealed record CliOptions
                 case "--experimental-tokens" when inlineValue is null && !experimentalTokens:
                     experimentalTokens = true;
                     break;
-                case "--epass2003" or "--safenet" or "--safenet-client" when inlineValue is null:
+                case "--epass2003" or "--safenet" or "--safenet-client" or "--cryptomate-client" when inlineValue is null:
                     if (usbFamily is not null)
-                        throw new UsageException("Choose exactly one of --epass2003, --safenet or --safenet-client.");
+                        throw new UsageException("Choose exactly one of --epass2003, --safenet, --safenet-client or --cryptomate-client.");
                     usbFamily = name switch
                     {
+                        "--cryptomate-client" => TokenFamily.CryptoMate64,
                         "--safenet-client" => TokenFamily.SafeNetJava,
                         "--safenet" => TokenFamily.IdPrime,
                         _ => TokenFamily.EPass2003,
@@ -235,16 +239,16 @@ internal sealed record CliOptions
         if (IsUsbToken)
         {
             if (string.IsNullOrWhiteSpace(Reader) || Command is not ("cert" or "sign" or "xades" or "sign-hex" or "cms-for-hash"))
-                throw new UsageException("Use --epass2003, --safenet or --safenet-client with --reader NAME for cert or signing.");
-            if (SafeNetClient && !ExperimentalTokens)
-                throw new UsageException("--safenet-client requires explicit --experimental-tokens.");
+                throw new UsageException("Use --epass2003, --safenet, --safenet-client or --cryptomate-client with --reader NAME for cert or signing.");
+            if (UsesInstalledClient && !ExperimentalTokens)
+                throw new UsageException("Installed clients require explicit --experimental-tokens.");
             if (Command == "cert" && PinStdin)
                 throw new UsageException("Reading a token certificate does not use a PIN.");
             if (Command != "cert" && (!ExperimentalTokens || SigningCertificate is null))
                 throw new UsageException("USB token signing requires --experimental-tokens and --signing-certificate SHA256.");
         }
         if (RequiresSha256 && Digest == "SHA-1")
-            throw new UsageException("SafeNet signing requires SHA-256.");
+            throw new UsageException("This token requires SHA-256.");
         var acceptsFingerprint = Command is "sign" or "xades" || IsUsbToken && Command is ("cert" or "sign-hex" or "cms-for-hash");
         if (SigningCertificate is not null &&
             (!acceptsFingerprint || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))

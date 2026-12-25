@@ -18,7 +18,7 @@ class IDPrimeT0Test {
     private val verify = "0020001104".decodeHex() + ByteArray(4)
 
     private fun transport(reader: SimulatedCcidReader, descriptor: Ccid.Descriptor = tpdu) =
-        CcidTransport(reader, null, "synthetic CCID", descriptor, timeoutMs = 100)
+        CcidTransport(reader, null, "synthetic CCID", descriptor, timeoutMs = 100, readerId = "usb-1")
 
     @Test fun contactProfilesUseOneBlockPerCommandAndDropOnlyCaseFourLe() {
         val hash = "002A90A0229020".decodeHex() + ByteArray(32) + byteArrayOf(32)

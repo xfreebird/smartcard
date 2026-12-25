@@ -35,6 +35,7 @@ import md.moldsign.app.presentation.toCardWalletContent
 import md.moldsign.app.ui.components.CardWallet
 import md.moldsign.app.ui.components.IdCardFace
 import md.moldsign.app.ui.components.UsbTokenFace
+import md.moldsign.app.ui.components.UsbStatusFace
 import md.moldsign.app.presentation.cardContent
 import md.moldsign.app.ui.components.SigningCardPager
 import md.moldsign.app.ui.components.EmptyWalletContent
@@ -118,8 +119,9 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                         onAllowUsb = vm::requestUsbPermission, selectionEnabled = enabled && active)
                 }
             } else {
-                val base = cardContent(page.reader, certificate, index, cards.pages.size, busy = active && status.busy)
-                val face = if (active && base.tokenCertificateCount == 0 && document != null && expiry != null) base.copy(
+                val base = cardContent(page.reader, certificate, index, cards.pages.size, busy = active && status.busy,
+                    dedicatedToken = status.wallet.readers.any { it.id == page.reader?.readerId && it.dedicatedToken })
+                val face = if (active && base.tokenBrand == null && base.usbStatus == null && document != null && expiry != null) base.copy(
                     surname = document.surname, givenNames = document.givenNames,
                     portrait = portrait, validUntil = expiry, documentExpiry = true,
                     issuer = if (nfc || page.reader == null) document.issuingState else base.issuer,
@@ -127,7 +129,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                 ) else base
                 val label = if (face.savedCopy) face.description + ", " + stringResource(R.string.home_card_saved)
                     else face.description
-                val action = active && canOffer && certificate != null && face.tokenCertificateCount == 0
+                val action = active && canOffer && certificate != null && face.tokenBrand == null && face.usbStatus == null
                 val tap = when {
                     !active -> Modifier.clickable(enabled = enabled) { choosePage(index) }
                     page.reader?.problem != null -> Modifier.clickable(enabled = enabled,
@@ -138,7 +140,8 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                     else -> Modifier
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (face.tokenCertificateCount > 0) UsbTokenFace(face, tap.semantics { contentDescription = label })
+                    if (face.usbStatus != null) UsbStatusFace(face, tap.semantics { contentDescription = label })
+                    else if (face.tokenBrand != null) UsbTokenFace(face, tap.semantics { contentDescription = label })
                     else IdCardFace(face, showReader = !face.savedCopy && maxWidth >= 330.dp,
                         reserveDisclosure = action,
                         modifier = tap.semantics { contentDescription = label }

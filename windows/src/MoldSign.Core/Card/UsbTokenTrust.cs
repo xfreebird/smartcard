@@ -49,7 +49,7 @@ internal sealed class UsbTokenTrust(byte[] issuerDer, byte[] rootDer)
     private static CardException InvalidIdentity() =>
         new(CardErrorKind.UnexpectedResponse, "Invalid MDQSign USB token certificate.");
 
-    /// <summary>Only signing-capable RSA leaf keys supported by the SafeNet profiles.</summary>
+    /// <summary>Only signing-capable RSA leaf keys supported by IDPrime and installed clients.</summary>
     internal static int SignatureSize(byte[] der, int expectedBits = 0)
     {
         try
@@ -73,7 +73,7 @@ internal sealed class UsbTokenTrust(byte[] issuerDer, byte[] rootDer)
     {
         var algorithm = PhoneSignerDigestPolicy.Algorithm(digestInfo);
         if (sha256Only && algorithm != HashAlgorithmName.SHA256)
-            throw new CardException(CardErrorKind.Format, "SafeNet requires a SHA-256 DigestInfo.");
+            throw new CardException(CardErrorKind.Format, "This token requires a SHA-256 DigestInfo.");
         if (algorithm is null)
             throw new CardException(CardErrorKind.Format, "Expected a SHA-256 or SHA-1 DigestInfo.");
     }

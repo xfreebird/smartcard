@@ -19,6 +19,7 @@ esemnbun cert [--out <file.der>]                   Read the signing certificate 
 esemnbun cert --experimental-tokens --epass2003 --reader NAME
 esemnbun cert --experimental-tokens --safenet --reader NAME
 esemnbun cert --experimental-tokens --safenet-client --reader NAME
+esemnbun cert --experimental-tokens --cryptomate-client --reader NAME
          [--signing-certificate SHA256] [--out NEW.der]
 esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
 esemnbun pin status                                Attempts left on the card's PIN and unblocking code (no PIN is sent, no attempt is spent)
@@ -60,6 +61,7 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | `--epass2003` | Select the [STISC ePass2003 profile](../docs/epass2003.md) on a named reader. Use with `cert`, `sign`, `xades`, `sign-hex` or `cms-for-hash`. See the required flags below. |
 | `--safenet` | Select a supported native [IDPrime](../docs/safenet.md) USB profile for certificate discovery or signing. |
 | `--safenet-client` | Select the installed SafeNet Authentication Client for the original 5110 Java profile. Requires explicit `--experimental-tokens` even for certificate discovery. |
+| `--cryptomate-client` | Select a compatible installed [ACS client](../docs/cryptomate64.md) for CryptoMate64 v2 only. Requires explicit `--experimental-tokens` even for certificate discovery. |
 
 Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply an eID PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
 
@@ -83,7 +85,7 @@ The same options apply to `xades`, `sign-hex` and `cms-for-hash`. The ePass2003 
 
 ### Experimental SafeNet eToken
 
-On macOS, Linux and Windows use exactly one of `--epass2003`, `--safenet` or `--safenet-client` and specify the exact reader. For compatible Fusion Type A, Type C and 5110 series IDPrime devices, use the native driver.
+Choose exactly one USB token selector and specify the exact reader. For compatible Fusion Type A, Type C and 5110 series IDPrime devices, use the native driver.
 
 ```sh
 esemnbun readers --experimental-tokens
@@ -97,6 +99,18 @@ For an original Java 5110 with the [installed desktop client](../docs/safenet.md
 The same certificate listing, exact fingerprint, export, hidden prompt and redirected input rules apply as for ePass2003. Do not pass a PIN to `cert`. Before signing, check whether the selected certificate needs the user PIN or a dedicated signature PIN. Native IDPrime accepts 4–16 ASCII digits. The installed client takes the user PIN (Token Password) with 4–64 printable ASCII characters. Follow the issuer's policy. A wrong entry may consume a retry.
 
 Both SafeNet paths support `sign`, `xades`, `sign-hex` and `cms-for-hash` with SHA-256 only. Supply a canonical SHA-256 DigestInfo to `sign-hex` and a 32-byte SHA-256 content digest to `cms-for-hash`. An unrecognized profile, a certificate outside the existing issuer policy or an ambiguous identity stops the operation.
+
+### Experimental ACS CryptoMate64
+
+The desktop CLIs can use an installed ACS PKCS#11 client for [CryptoMate64](../docs/cryptomate64.md) on compatible systems. Run `readers --experimental-tokens` first. Select the exact reader and use the SHA-256 fingerprint from the certificate listing.
+
+```sh
+esemnbun cert --experimental-tokens --cryptomate-client --reader "<reader name>"
+esemnbun sign input.pdf signed.pdf --experimental-tokens --cryptomate-client --reader "<reader name>" \
+  --signing-certificate "<SHA-256 fingerprint>"
+```
+
+Use a single selector and the explicit opt-in for each invocation. The environment switch alone cannot load a client. Listing certificates needs no PIN. Use the fingerprint to choose a certificate for export when several are present. For `sign`, `xades`, `sign-hex` and `cms-for-hash`, only SHA-256 is supported. Each signature requires a fresh user PIN via the hidden prompt or redirected `--pin-stdin`. The app accepts 4–64 printable ASCII characters subject to the token's own bounds. Never use an eID PIN or try an alternative PIN after an uncertain result.
 
 ### Browser bridge on macOS and Linux
 
