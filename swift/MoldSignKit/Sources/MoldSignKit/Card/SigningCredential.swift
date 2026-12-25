@@ -45,11 +45,16 @@ enum SigningCredential {
         _ body: (Data, (Data) throws -> Data) throws -> T
     ) throws -> T {
         progress?(.readingCertificate)
+        // Require a strong selector for the driver itself, even if a provider omitted
+        // the token family from its certificate metadata. SHA-1 is a legacy lookup ID.
+        if expectedDER == nil && expectedSHA256 == nil {
+            guard case .eid = self else { throw CardError.cardChanged }
+        }
+        let fingerprint = expectedSHA256?.uppercased()
         let matching = try certificates().filter { candidate in
-            if candidate.isUSBToken && expectedDER == nil && expectedSHA256 == nil { return false }
             if let expectedDER, candidate.der != expectedDER { return false }
+            if let fingerprint, candidate.sha256Hex != fingerprint { return false }
             if let expectedSHA1, candidate.sha1Hex != expectedSHA1.lowercased() { return false }
-            if let expectedSHA256, candidate.der.sha256().hexString.lowercased() != expectedSHA256.lowercased() { return false }
             return true
         }
         guard matching.count == 1, let selected = matching.first,
