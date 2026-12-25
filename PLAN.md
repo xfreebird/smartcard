@@ -2803,3 +2803,9 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The owner confirmed that a PIN set with MoldSign 2.4.12 worked in eSemnBun. The private capture confirmed the seven PIN operations. It did not identify the extra data reads, so the shared command sequence is unchanged. The owner still needs to validate a change initiated in eSemnBun before release.
 - On iPhone and iPad, a ready reader card now offers Change PIN directly on Sign before document selection and on its matching page in Settings → Saved cards. The form opens in the current navigation stack. A saved card alone cannot start a change.
 - On the iPad mini simulator, opening and cancelling the new PIN form before rotating left the document button over the Sign heading. The same reader and rotation test on the v0.2.21 tag showed the button above the tabs. Release keyboard focus on cancellation and keep the idle Sign screen anchored to the tab bar. Check the position after rotation as well as whether the button can be tapped.
+
+### 2026-12-25 — Saved cards on Sign (PR #27, UX-10)
+
+- Extend the reader carousel on iPhone, iPad, Android phones and tablets, macOS, Windows and GNOME. Keep the current card centered, show the edges of neighboring cards, and offer dots and wide-screen arrows.
+- Distinguish an inserted card from a saved identity. A disconnected selection keeps document signing unavailable until the matching card arrives or the user selects another. Keep the reader requirement for changing a PIN.
+- On mobile, keep the NFC method explicit. The carousel includes saved signing certificates and an option to use another card. Changing pages does not start a scan.
