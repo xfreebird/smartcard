@@ -70,7 +70,7 @@ final class CardArtTests: GnomeTestCase {
     }
 
     func testEPass2003UsesTokenArtworkAndAccessibleName() {
-        let certificate = SigningService.CertificateSummary(der: Data("Test token".utf8), isEPass2003: true)
+        let certificate = Fixtures.certificate(sha1: "token", isEPass2003: true)
         let slot = CardSlot(reader: "Reader", generation: 1, certificate: certificate)
         for expanded in [true, false] {
             let content = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: expanded)
