@@ -319,8 +319,13 @@ export class FakeElement {
   }
 
   animate(keyframes, options) {
-    const animation = {keyframes, options, cancelled: false, cancel() {
+    const animation = {keyframes, options, cancelled: false, paused: false, played: 0, cancel() {
       this.cancelled = true;
+    }, pause() {
+      this.paused = true;
+    }, play() {
+      this.paused = false;
+      this.played++;
     }};
     this.calls.push(['animate', animation]);
     return animation;
