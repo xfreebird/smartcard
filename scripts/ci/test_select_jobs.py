@@ -53,8 +53,9 @@ class SelectionTests(unittest.TestCase):
     def test_ci_tools_run_only_the_jobs_that_use_them(self):
         for path in ('scripts/ci/test_workflow_contracts.py', 'scripts/ci/select_jobs.py', 'scripts/tests/test_ci_tools.py',
                      'scripts/agents/test_agents.py', 'apple/Tests/Scripts/test_apple_scripts.py',
-                     'scripts/ci/sonar-lcov.py', 'scripts/test_play_publish.py', 'scripts/play_publish.py',
+                     'scripts/ci/sonar-lcov.py', 'scripts/ci/sonar_reports.py', 'scripts/test_play_publish.py', 'scripts/play_publish.py',
                      'scripts/app_store_submit.py', 'scripts/test_app_store_submit.py', '.sonarcloud.properties',
+                     'scripts/download_stats.py', 'scripts/test_download_stats.py', '.github/workflows/download-stats.yml',
                      '.github/dependabot.yml'):
             self.assertEqual(chosen(path), set(), path)
         self.assertEqual(chosen('scripts/ci/robolectric-cache.sh'), {'android'})

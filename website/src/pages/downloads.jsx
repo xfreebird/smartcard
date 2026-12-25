@@ -5,6 +5,8 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import PlatformIcon from '../components/PlatformIcon';
 import useText from '../i18n/useText';
 import release from '../data/release.json';
+import downloadStats from '../data/download-stats.json';
+import DownloadStats from '../components/DownloadStats';
 import PackageDownloads from '../components/PackageDownloads';
 import {StoreBadge} from '../components/MobileStores';
 import {isCLI, platformAssets} from '../components/downloadAssets.mjs';
@@ -39,6 +41,7 @@ export default function DownloadsPage() {
     <span className="downloads-eyebrow">eSemnBun <span aria-hidden="true">/</span> {release.version}</span>
     <h1>{t('downloadsTitle')}</h1><p>{t('downloadsDescription')}</p>
    </header>
+   <DownloadStats stats={downloadStats} platforms={platforms}/>
    <nav ref={navRef} className="download-platform-nav" aria-label={t('choosePlatform')}
     style={{'--download-platform-count': platforms.length}}>
     {platforms.map(platform => <a key={platform.id} href={`#${platform.id}`}

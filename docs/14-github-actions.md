@@ -150,13 +150,14 @@ Configured values are managed under [repository Actions secrets](https://github.
 
 | Repository secret(s) | Consumer / purpose | Owner backup location relative to external folder |
 | --- | --- | --- |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | Apple TestFlight, Mac Store, Apple App Review, Release: App Store Connect auth, match, notarization, review submission | `secrets.env`; `apple/AuthKey_<KEY_ID>.p8` (`ASC_KEY_PATH` is the local file alternative) |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | Apple TestFlight, Mac Store, Apple App Review, Release: App Store Connect auth, match, notarization, review submission. Download statistics: sales reports (read-only) | `secrets.env`; `apple/AuthKey_<KEY_ID>.p8` (`ASC_KEY_PATH` is the local file alternative) |
+| `ASC_VENDOR_NUMBER` | Download statistics: the account number App Store Connect asks for with its sales reports (Payments and Financial Reports shows it) | `secrets.env` |
 | `APPLE_TEAM_ID` | Release macOS signing identity/team | `secrets.env`; public team identifier, stored as a secret for existing workflow compatibility |
 | `MATCH_PASSWORD` | Decrypt Apple signing storage | `secrets.env`; Apple certificates/profiles are encrypted in `github.com/xfreebird/fastlanecerts`, branch `master` |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Android build/Release: sign upload APK/AAB | `android/esemnbun-upload.jks` and `secrets.env` |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Play artifact, closed-track and production submission (production permission granted 27 November 2026); no use in normal CI | `google/GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.json` |
-| `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON` | Huawei draft API | `huawei/HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON.json` |
-| `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, `MSSTORE_SELLER_ID` | Windows credential check; explicitly opted-in Store submission. Client ID also supplies package identity integration. | `windows/MSSTORE_CREDENTIALS.json` (legacy notes in `windows/secrets.txt`) |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Play artifact, closed-track and production submission (production permission granted 27 November 2026); no use in normal CI. Download statistics: the install reports in Google's bucket (read-only; needs the account permission "View app information and download bulk reports") | `google/GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.json` |
+| `HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON` | Huawei draft API. Download statistics: the download report (read-only) | `huawei/HUAWEI_APPGALLERY_SERVICE_ACCOUNT_JSON.json` |
+| `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, `MSSTORE_SELLER_ID` | Windows credential check; explicitly opted-in Store submission. Client ID also supplies package identity integration. Download statistics: the acquisitions report (read-only, without the seller ID) | `windows/MSSTORE_CREDENTIALS.json` (legacy notes in `windows/secrets.txt`) |
 | `WINDOWS_MSI_CERTIFICATE_PFX_BASE64`, `WINDOWS_MSI_CERTIFICATE_PASSWORD` | Windows build/Release: current optional self-signed MSI signing | `windows/esemnbun-msi-self-signed.pfx`, `windows/esemnbun-msi-password.txt`; `.cer` is the public certificate |
 | `RELEASE_BRIDGE_P12_BASE64` | Release packaging restores the PKCS#12 approved for distribution with the browser bridge | Maintainer-provisioned runtime resource |
 | `PACKAGE_SIGNING_KEY` | CLI package repositories: sign APT metadata/RPM packages | `packages/signing-private.asc`; revocation certificate beside it |
@@ -205,6 +206,29 @@ Addresses that stop answering: `/release-downloads/<tag>/<file>` and `/packages/
 
 After the build, `npm run verify:downloads` (`website/scripts/verify-downloads.mjs`) reads the built pages in the three languages: every offered file must be a link to its release file on GitHub, no link may point at a copy on the site, and no installer may be in the output outside the table above.
 
+### Download counts on the website
+
+`download-stats.yml` counts downloads per platform about every third day (and on a manual run from `main`) and the Website workflow builds the site again when it completes. `scripts/download_stats.py` asks five sources, each for totals only, and changes nothing in any store:
+
+| Source | What is counted | Platforms |
+| --- | --- | --- |
+| GitHub releases | The download count of every installer and CLI archive (`.dmg`, `.msi`, `.msix`, `.apk`, `.deb`, `.rpm`, `.flatpak`, the CLI archives and the Chocolatey package). Checksums, the certificate and the package feeds are left out. | macOS, Windows, Linux, Android |
+| App Store Connect sales reports | First downloads (product types `1`, `1F`, `1T`, `F1`); updates and downloads again are not counted. One daily report per day, up to two days back. | iOS, macOS |
+| Microsoft Store analytics | Acquisitions | Windows |
+| AppGallery Connect | New downloads | Android |
+| Google Play install reports | `Daily User Installs` from the monthly overview files in Google's bucket | Android |
+
+APT, RPM, Homebrew, Scoop and Arch installs are not counted: those feeds report no numbers.
+
+The run keeps two files on the `stats` branch, one commit per run and nothing else on it: `state.json` (what was learned: the last count of every release file, the last day read from Apple, each source's last answer) and `downloads.json` (what the site shows). The rules:
+
+- **A platform is published only when every source of it has a count.** A count that leaves a store out would be read as the whole. A source that cannot be asked yet starts from `BASELINE` in the script: Google Play counts with the 217 installs its public store page reported on 24 December 2026, until Google lets the service account read the install reports. The first real answer replaces that value once it is higher.
+- **A source that fails keeps its last count, and no count goes down.** GitHub forgets a deleted release file's downloads, so a file's last known count stays in the state. Run the workflow by hand before deleting release files, so the last downloads are counted.
+- **The run fails when a source that answered before stops answering** (the counts stay published from its last answer). A source still on its starting value is a warning. The run's summary lists every source.
+- **Only checked numbers reach the site.** The website build takes `downloads.json` with `gh api` and passes it through `download_stats.py site`, which lets through a date and positive whole numbers for known platforms and nothing else. `website/src/data/download-stats.json` in the repository holds the starting counts of 24 December 2026 (a local run of the collector, with Google Play's public figure); a pull request build and a build before the first run show those.
+
+A look before publishing: `python3 scripts/download_stats.py collect --state <file> --output <file>` with the same variables as the workflow writes local files and touches nothing on GitHub (`ASC_KEY_PATH` works in place of `ASC_KEY_P8`). The failure texts are status codes and fixed words only: an answer's own text can carry account names.
+
 ### Temporary website runner recovery
 
 If a hosted Actions spending limit blocks Pages deployment, the Website manual dispatch accepts `runner=esemnbun-recovery`. Automatic pushes and pull requests still use `ubuntu-latest`. Start a repository-scoped ephemeral runner with that label on an owner-controlled Mac; register a fresh ephemeral runner for each of the build and deployment jobs, then remove its local workspace and credentials. Do not install a persistent service or use this label for untrusted pull requests. The workflow retains its Pages environment and OIDC permissions. No signing or Store secrets are needed. Verify the final Pages job and live routes; successful local rendering alone is not publication.
@@ -242,6 +266,8 @@ This task resolves external artifacts, including the AGP-matched lint tools and 
 | Android core, app and USB unit tests | JaCoCo XML from each module, enabled with `-PsonarCoverage=true` |
 | Windows portable solution on Windows | Microsoft `dotnet-coverage` XML, with source paths rebased and checksums checked on the Linux scanner host. |
 | Website Node tests | LCOV for `website/src` components, hooks and pages (JSX loaded through the Babel test hook in `website/tests/support`) |
+
+Each report is measured only when its files changed. `scripts/ci/sonar_reports.py` names a report after the files it is measured from: every tracked path and the id of its contents that the CI routing (`select_jobs.py`) sends to that platform, plus the measuring tools (`scripts/ci/sonar-*`), which count for every report, and from the coverage workflow its header and the job that measures that report. A change to the jobs that select, keep or analyze renames no report, so nothing is measured again to change how reports are stored. A path the routing does not know also counts for every report. The `select` job looks each name up in the Actions cache and starts a measuring job only for a name that is not there, so a website change measures the website report alone (the Website Node tests have a job of their own, apart from Android) and a documentation change measures nothing. `Keep the measured reports` stores what the run measured, and `analyze` takes all five reports from the cache, so every analysis still has the complete coverage. A pull request that changes nothing the scanner reads (no report's files and not `.sonarcloud.properties`, compared with its target) is not analyzed; `main` is analyzed on every push from the kept reports. A manual run measures every report again. Reports are kept and taken on Linux jobs only: a cache written on macOS, on Windows or inside a container is not always found on Linux. GitHub removes a cache nobody read for seven days and keeps a pull request's caches for that pull request alone, so the first run after a quiet week, and the first run on `main` after a merge, measure what they do not find. When `analyze` fails with a report missing from the cache, re-run all jobs, not only the failed one: only `select` decides again what to measure.
 
 The reports measure the listed suites. Native UI journeys, physical card operations and other language/tooling tests still have their own validation. The Bluetooth radio adapters of the phone signer (BlueZ, CoreBluetooth, WinRT and Android's GATT server) are listed in `sonar.coverage.exclusions`, with the Android phone's Keystore-backed seal and camera adapter: no runner has a Bluetooth stack, an Android Keystore or a camera, so they stay analyzed for issues but do not count as uncovered. The rules above them are tested against in-memory links, a key held by the test and drawn camera frames. SonarQube Cloud computes project and new-code measurements over the analyzed source scope, including uncovered lines. The workflow supplies no coverage threshold. The project quality gate remains the authority.
 

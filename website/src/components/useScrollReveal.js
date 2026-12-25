@@ -11,7 +11,7 @@ export default function useScrollReveal() {
   const animations = new Map();
   const seen = new WeakSet();
   const targets = container.querySelectorAll(
-   '.features > h2, .feature-intro, .feature-grid article, .trust-section > *, .final-cta > *'
+   '.scenes-intro > *, .scene-copy > *, .scene-visual, .features > h2, .feature-intro, .feature-grid article, .trust-section > *, .final-cta > *'
   );
   const observer = new IntersectionObserver(entries => {
    for (const {target, isIntersecting} of entries) {
