@@ -10,13 +10,14 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 import md.moldsign.core.ApduTransport
 import md.moldsign.core.CardError
+import md.moldsign.core.TokenRecognizer
 
 /**
  * [ApduTransport] over a USB CCID reader using the Android USB host API (AND-02).
  *
  * Owns the [UsbDeviceConnection] and the claimed CCID interface. Extended-APDU readers can chain an APDU
- * over multiple PC_to_RDR_XfrBlock messages. At TPDU level (the miniLector POCKET EVO: `dwFeatures` 0x000100B6) the reader only
- * handles the physical layer, so [T1] frames the APDU into T=1 blocks, each sent as an XfrBlock. Responses are
+ * over multiple PC_to_RDR_XfrBlock messages. At TPDU level (miniLector POCKET EVO, `dwFeatures` 0x000100B6),
+ * [T1] frames T=1 blocks and [exchangeT0] maps short commands for known IDPrime contact cards. Responses are
  * RDR_to_PC_DataBlock; time-extension replies (bmCommandStatus = 2) are skipped by re-reading.
  *
  * Thread-safe at the message level: every CCID command/response pair holds [lock], so status
@@ -39,6 +40,7 @@ class CcidTransport internal constructor(
 
     /** T=1 engine of the current card session; only at TPDU level, null otherwise or while the card is off. */
     private var t1: T1? = null
+    @Volatile private var t0 = false
 
     /** ATR of the last successful power-on, or null when the card is not powered. */
     @Volatile var atr: ByteArray? = null
@@ -63,8 +65,7 @@ class CcidTransport internal constructor(
      */
     fun resetCard(): ByteArray = synchronized(lock) {
         runCatching { exchange { Ccid.iccPowerOff(SLOT, it) } }
-        atr = null
-        t1 = null
+        clearSession()
         val r = exchange { Ccid.iccPowerOn(SLOT, it, powerSelect) }
         if (r.isFailed || r.data.isEmpty()) {
             throw when {
@@ -73,20 +74,48 @@ class CcidTransport internal constructor(
                 else -> CardError.CardNotResponding("IccPowerOn failed: $r")
             }
         }
-        if (descriptor?.exchangeLevel == Ccid.ExchangeLevel.Tpdu) t1 = openT1(r.data)
+        if (descriptor?.exchangeLevel == Ccid.ExchangeLevel.Tpdu) {
+            val info = try {
+                Atr.parse(r.data)
+            } catch (_: IllegalArgumentException) {
+                throw CardError.CardNotResponding("Unreadable ATR")
+            }
+            when {
+                info.firstProtocol == 1 -> t1 = openT1(info)
+                info.firstProtocol == 0 && descriptor.supportsT0 && TokenRecognizer.supportsIDPrimeT0(r.data) -> {
+                    if (r.type != Ccid.RDR_TO_PC_DATA_BLOCK || r.slot != SLOT || r.commandStatus != Ccid.CMD_OK ||
+                        r.iccStatus != Ccid.ICC_PRESENT_ACTIVE || r.specific != 0)
+                        throw CardError.CardNotResponding("Invalid T=0 activation response")
+                    configureT0(descriptor, info)
+                    t0 = true
+                }
+                else -> throw CardError.CardNotResponding("Unsupported T=${info.firstProtocol} card on TPDU reader")
+            }
+        }
         r.data.also { atr = it }
     }
 
+    private fun clearSession() {
+        atr = null
+        t1 = null
+        t0 = false
+    }
+
+    /** CCID 1.1 §6.1.7. 3B 7F has TC1 but no TD1 or TC2. Keep default Fi/Di and WI=10. */
+    private fun configureT0(reader: Ccid.Descriptor, info: Atr.Info) {
+        // A short response can contain 256 bytes plus status. Reject incompatible readers before VERIFY.
+        if (reader.maxMessageLength < Ccid.HEADER_SIZE + 258)
+            throw CardError.CardNotResponding("Reader cannot carry a full T=0 response")
+        if (reader.features and 0x40 != 0) return // reader has already negotiated the parameters
+        val parameters = byteArrayOf(0x11, 0, (info.guardTime ?: 0).toByte(), 10, 0)
+        val reply = exchange { Ccid.setParameters(SLOT, it, protocol = 0, parameters) }
+        if (reply.type != Ccid.RDR_TO_PC_PARAMETERS || reply.slot != SLOT || reply.commandStatus != Ccid.CMD_OK ||
+            reply.iccStatus != Ccid.ICC_PRESENT_ACTIVE || reply.specific != 0 || !reply.data.contentEquals(parameters))
+            throw CardError.CardNotResponding("T=0 SetParameters failed")
+    }
+
     /** T=1 for a TPDU-level reader: the card's IFSC comes from the ATR, then the host IFSD is raised from 32. */
-    private fun openT1(atr: ByteArray): T1 {
-        val info = try {
-            Atr.parse(atr)
-        } catch (e: IllegalArgumentException) {
-            throw CardError.CardNotResponding("Unreadable ATR")
-        }
-        if (info.firstProtocol != 1) {
-            throw CardError.CardNotResponding("TPDU reader with a T=${info.firstProtocol} card: only T=1 is supported")
-        }
+    private fun openT1(info: Atr.Info): T1 {
         // a block (NAD, PCB, LEN, INF, LRC) must fit one CCID message
         val blockCap = (descriptor?.maxMessageLength ?: 0).let { if (it > Ccid.HEADER_SIZE + 4) it - Ccid.HEADER_SIZE - 4 else 254 }
         if (info.crc) throw CardError.CardNotResponding("T=1 with CRC error detection is not supported")
@@ -138,8 +167,7 @@ class CcidTransport internal constructor(
             } catch (error: Exception) {
                 if (requireConfirmation) throw error
             } finally {
-                atr = null
-                t1 = null
+                clearSession()
             }
         }
     }
@@ -161,24 +189,52 @@ class CcidTransport internal constructor(
             val response = try {
                 engine.transmit(apdu)
             } catch (e: CardError) {
-                atr = null
-                t1 = null
+                clearSession()
                 throw e
             }
             if (response.size < 2) throw CardError.CardNotResponding("Response without status word")
             return@synchronized response
         }
         val response = try {
-            exchangeApdu(apdu)
+            if (t0) exchangeT0(apdu) else exchangeApdu(apdu)
         } catch (e: CardError) {
-            atr = null
+            clearSession()
             throw e
         }
         if (response.size < 2) throw CardError.CardNotResponding("Response without status word")
         response
     }
 
-    override fun supportsExtendedApdus(): Boolean = descriptor?.exchangeLevel != Ccid.ExchangeLevel.ShortApdu
+    override fun supportsExtendedApdus(): Boolean = !t0 && descriptor?.exchangeLevel != Ccid.ExchangeLevel.ShortApdu
+
+    /**
+     * One short ISO 7816 T=0 TPDU. Case 1 adds P3=0, case 2 carries Le, case 3 carries Lc and
+     * data, and case 4 drops Le. Return 61xx to the card driver for a bounded GET RESPONSE.
+     * Never repeat a command, even on 6Cxx or an interrupted VERIFY.
+     */
+    private fun exchangeT0(apdu: ByteArray): ByteArray {
+        fun invalid(): Nothing = throw CardError.CardNotResponding("Invalid short T=0 command")
+        if (apdu.size !in 4..261) invalid()
+        val p3 = if (apdu.size == 4) 0 else apdu[4].toInt() and 0xFF
+        val command = when {
+            apdu.size == 4 -> apdu.copyOf(5)
+            apdu.size == 5 -> apdu
+            p3 == 0 -> invalid() // extended length
+            apdu.size == 5 + p3 -> apdu
+            apdu.size == 6 + p3 -> apdu.copyOf(apdu.size - 1)
+            else -> invalid()
+        }
+        val reply = try {
+            if (command.size + Ccid.HEADER_SIZE > requireNotNull(descriptor).maxMessageLength) invalid()
+            dataBlock(command, 0)
+        } finally {
+            if (command !== apdu) command.fill(0)
+        }
+        val limit = if (apdu.size == 5) (if (p3 == 0) 256 else p3) else 0
+        if (reply.specific != 0 || reply.iccStatus != Ccid.ICC_PRESENT_ACTIVE || reply.data.size !in 2..(limit + 2))
+            throw CardError.CardNotResponding("Invalid T=0 response")
+        return reply.data
+    }
 
     /** CCID 1.1 §6.1.4 and §6.2.1. A continuation fetch never reissues a command APDU. */
     private fun exchangeApdu(apdu: ByteArray): ByteArray {
@@ -190,14 +246,18 @@ class CcidTransport internal constructor(
         if (!extended && apdu.size > capacity)
             throw CardError.CardNotResponding("Reader cannot transfer an extended command")
 
+        fun fragment(start: Int, end: Int, parameter: Int): Ccid.Response {
+            val data = apdu.copyOfRange(start, end)
+            return try { dataBlock(data, parameter) } finally { data.fill(0) }
+        }
         var offset = 0
         while (offset + capacity < apdu.size) {
-            val ack = dataBlock(apdu.copyOfRange(offset, offset + capacity), if (offset == 0) 1 else 3)
+            val ack = fragment(offset, offset + capacity, if (offset == 0) 1 else 3)
             if (ack.specific != 0x10 || ack.data.isNotEmpty())
                 throw CardError.CardNotResponding("Invalid CCID continuation acknowledgement")
             offset += capacity
         }
-        var response = if (offset == 0) dataBlock(apdu, 0) else dataBlock(apdu.copyOfRange(offset, apdu.size), 2)
+        var response = if (offset == 0) dataBlock(apdu, 0) else fragment(offset, apdu.size, 2)
         if (response.specific == 0) return response.data
         if (!extended || response.specific != 1 || response.data.isEmpty())
             throw CardError.CardNotResponding("Unexpected CCID response chain")
@@ -251,7 +311,7 @@ class CcidTransport internal constructor(
             if (closed) return
             runCatching { exchange { Ccid.iccPowerOff(SLOT, it) } }
             closed = true
-            atr = null
+            clearSession()
         }
         link.release()
     }
@@ -262,7 +322,8 @@ class CcidTransport internal constructor(
         val expectedSeq = seq
         seq = Ccid.nextSeq(seq)
         val command = build(expectedSeq)
-        val sent = link.send(command, timeoutMs)
+        // The CCID frame owns a copy of the APDU, including the plaintext IDPrime VERIFY body.
+        val sent = try { link.send(command, timeoutMs) } finally { command.fill(0) }
         if (sent != command.size) throw CardError.CardNotResponding("USB bulk OUT failed ($sent of ${command.size} B)")
 
         var extensions = 0

@@ -13,12 +13,16 @@ public struct BridgeRequest: Sendable {
     /// local file.  The authorization UI must not claim a size it cannot establish.
     public let contentBytes: Int?
     public let format: String?
-    /// The caller already sent a PIN (typed into the web page); the host should not ask for one.
+    /// The caller included a PIN. A native prompt always takes precedence for USB tokens and NFC.
     public let pinIncluded: Bool
     /// An on-demand card requires a native PIN prompt; webpage PIN fields are ignored.
     public internal(set) var requiresNativePIN = false
     /// Set from a locally discovered certificate. The website cannot opt itself into a token PIN.
     public internal(set) var isEPass2003 = false
+    public internal(set) var isIDPrime = false
+    public internal(set) var isSafeNetClient = false
+    public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient }
+    public internal(set) var usesSignaturePIN = false
     /// Only set for a local token after resolving the request to one exact live credential.
     public internal(set) var tokenCertificateDER: Data?
     public internal(set) var tokenReader: String?
@@ -40,7 +44,8 @@ public struct BridgeRequest: Sendable {
     public init(origin: String?, operation: Operation, documentName: String?,
                 documentNames: [String] = [], contentBytes: Int? = nil,
                 format: String?, pinIncluded: Bool, algorithm: String? = nil,
-                batchSession: String? = nil) {
+                batchSession: String? = nil, isEPass2003: Bool = false, isIDPrime: Bool = false,
+                isSafeNetClient: Bool = false, usesSignaturePIN: Bool = false) {
         self.origin = origin
         self.operation = operation
         self.documentName = documentName
@@ -50,5 +55,10 @@ public struct BridgeRequest: Sendable {
         self.pinIncluded = pinIncluded
         self.algorithm = algorithm
         self.batchSession = batchSession
+        self.isEPass2003 = isEPass2003
+        self.isIDPrime = isIDPrime
+        self.isSafeNetClient = isSafeNetClient
+        self.usesSignaturePIN = usesSignaturePIN
+        self.requiresNativePIN = isEPass2003 || isIDPrime || isSafeNetClient
     }
 }

@@ -77,7 +77,7 @@ the device where it can.
 
 **Plan**, in this order:
 
-1. `atr`, and `family` from `spec/tokens/token-families.json`.
+1. `atr`, and `family` from `spec/tokens/token-families.json`. For a recognized IDPrime ATR the probe and structured log clear all variable bits in the matching pattern, including possible chip serial bytes. Recognition uses the original in memory.
 2. `# data objects`: GET DATA `00CA0186`, `80CA0186`, `00CA9F7F`, `80CA9F7F`, `00CA0066`, `00CADF30` (Le `00`).
 3. `# files`: SELECT `3F00`; SELECT `2F00` and read it; SELECT `3F00`, `5015`, `5031` (object directory) and read
    it; SELECT `3F00`, `5015`, `5032` (token information) and read it; then each path the object directory names
@@ -91,8 +91,10 @@ the device where it can.
    (PKCS#15, PIV, OpenPGP, GIDS, IDPrime, the GlobalPlatform manager, IAS-ECC, and four owners' prefixes).
 5. `# summary` lists the ATR match, token signing status, application statuses and probe result.
    `atr-match` describes the family table pattern. A masked family match can still be the exact
-   [STISC ePass2003](../docs/epass2003.md) ATR. Only that ATR reports `token-signing experimental`.
-   Other recognized families report `unsupported` and other devices report `not-tested`.
+   [STISC ePass2003](../docs/epass2003.md) ATR. That ATR and the eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing experimental`.
+   Other recognized profiles report `unsupported`, including the original eToken Java profile.
+   This field describes native drivers only. The probe never loads an installed client.
+   Other devices report `not-tested`.
    The probe never tests login, certificate eligibility or signing.
 6. `# end`, `commands <n>`, `power-cycle yes|no`.
 

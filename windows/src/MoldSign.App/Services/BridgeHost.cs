@@ -34,7 +34,11 @@ public sealed class BridgeHost(
 {
     private sealed record Result(string? Base64, string? Error, string? Payload = null, string ContentType = "application/json");
     private sealed record Document(byte[] Bytes, string ContentType, string Format, string Packaging,
-        string Algorithm, CertificateSelection Certificate, BridgeFileSigningRequest? FileRequest = null);
+        string Algorithm, CertificateSelection Certificate, BridgeFileSigningRequest? FileRequest = null)
+    {
+        public bool IsPdf => ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
+                             ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
+    }
     private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch,
         BridgeRemoteCard? Remote = null);
     /// <summary>A portal batch signed by a remote card: the session that started it, for which origin and card.</summary>
@@ -203,9 +207,12 @@ public sealed class BridgeHost(
     /// <summary>A remote card has no reader on this computer.</summary>
     private static CardEntry RemoteEntry(BridgeRemoteCard remote) => new("", remote.Certificate);
 
+    private bool Enabled(CertificateSummary certificate) => !certificate.IsUsbToken ||
+        signing.ExperimentalTokens && (!certificate.IsSafeNetClient || signing.SafeNetClientEnabled);
+
     private IReadOnlyList<CardEntry> OfferedCards()
     {
-        try { return RemoteCard?.Invoke() is { } remote ? [RemoteEntry(remote)] : cards(); }
+        try { return RemoteCard?.Invoke() is { } remote ? [RemoteEntry(remote)] : cards().Where(c => Enabled(c.Certificate)).ToArray(); }
         // The phone is chosen but cannot be asked now: no card, and no reader's card in its place.
         catch (Exception) { return []; }
     }
@@ -331,9 +338,9 @@ public sealed class BridgeHost(
             }
             if (available.Count != 1) throw new InvalidDataException("Select an available signing certificate");
             var card = available[0];
-            if (Id is not null && card.Certificate.IsEPass2003 && string.IsNullOrWhiteSpace(Base64))
+            if (Id is not null && card.Certificate.IsUsbToken && string.IsNullOrWhiteSpace(Base64))
                 throw new InvalidDataException("A token certificate ID requires its exact certificate");
-            if (Id is not null && (card.Certificate.IsEPass2003 || Id.Length > 0) &&
+            if (Id is not null && (card.Certificate.IsUsbToken || Id.Length > 0) &&
                 !card.Certificate.Sha1.Equals(Id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The certificate ID does not match the signing certificate");
             return card;
@@ -403,6 +410,15 @@ public sealed class BridgeHost(
             catch (Exception error) { throw new InvalidDataException(RemoteErrorMessage?.Invoke(error) ?? error.Message, error); }
             IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
             var card = document.Certificate.Resolve(available);
+            if (!Enabled(card.Certificate)) throw new InvalidDataException("USB token support is disabled.");
+            // A portal algorithm applies only to XAdES. PAdES always uses SHA-256.
+            if ((card.Certificate.IsIDPrime || card.Certificate.IsSafeNetClient) && !document.IsPdf &&
+                !document.Algorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
+                !document.Algorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("SafeNet signing requires SHA-256.");
+            if ((card.Certificate.UsesSignaturePin || card.Certificate.IsSafeNetClient) &&
+                document.FileRequest is { Files.Count: > 1 })
+                throw new InvalidDataException("This SafeNet token requires a fresh PIN for each document.");
             if (_sessions.Count >= 128) { context.Response.StatusCode = 429; return; }
             var id = Guid.NewGuid().ToString();
             var origin = context.Request.Headers.Origin.ToString();
@@ -490,9 +506,9 @@ public sealed class BridgeHost(
                     {
                         token.ThrowIfCancellationRequested();
                         job.Card.Certificate.EnsureSameCard(request.Certificate);
-                        if (request.Certificate.IsEPass2003 && !signing.ExperimentalTokens)
-                            throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
-                        if (!request.Certificate.IsEPass2003 && job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
+                        if (!Enabled(request.Certificate))
+                            throw new CardException(CardErrorKind.UnsupportedToken, "USB token support is disabled.");
+                        if (!request.Certificate.IsUsbToken && job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
                             stored.Origin == job.Origin &&
                             stored.Certificate.Equals(request.Certificate.Sha1, StringComparison.OrdinalIgnoreCase) &&
                             DateTimeOffset.UtcNow - stored.LastUse < TimeSpan.FromMinutes(5))
@@ -517,7 +533,7 @@ public sealed class BridgeHost(
                         // a local client must not bypass the app's explicit authorization UI.
                         // A queued file request can outlive a token swap. Confirm the exact live identity
                         // before showing a PIN prompt, then check it again while signing the approved file.
-                        var presented = job.Card.Certificate.IsEPass2003
+                        var presented = job.Card.Certificate.IsUsbToken
                             ? signing.Certificate(job.Card.Reader, job.Card.Certificate.Sha256)
                             : job.Card.Certificate;
                         var decision = Authorize(new ConsentRequest
@@ -526,13 +542,18 @@ public sealed class BridgeHost(
                             Documents = fileRequest.Files.Append(fileRequest.Destination).ToArray(),
                             Format = fileRequest.Format,
                             Certificate = presented,
-                            RemainingAttempts = presented.IsEPass2003 ? signing.TokenRemainingAttempts(job.Card.Reader) : null,
+                            RemainingAttempts = presented.IsUsbToken
+                                ? signing.TokenRemainingAttempts(job.Card.Reader, presented.UsesSignaturePin) : null,
                         });
                         if (decision.IsCancelled) throw new OperationCanceledException("Signing cancelled");
+                        var used = 0;
                         ConsentResult Approved(ConsentRequest request)
                         {
                             job.Card.Certificate.EnsureSameCard(request.Certificate);
                             token.ThrowIfCancellationRequested();
+                            if (!Enabled(request.Certificate) ||
+                                request.Certificate.IsUsbToken && Interlocked.Exchange(ref used, 1) != 0)
+                                return ConsentResult.Cancelled;
                             return decision;
                         }
                         if (fileRequest.Pdf && PreviewPdf is not null)
@@ -546,11 +567,10 @@ public sealed class BridgeHost(
                     }
                     else
                     {
-                        var isPdf = job.Document.ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) || job.Document.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
-                        var placement = isPdf ? await StampAsync(job, job.Document.Bytes, token) : null;
+                        var placement = job.Document.IsPdf ? await StampAsync(job, job.Document.Bytes, token) : null;
                         result = new Result(Convert.ToBase64String(Sign(job, Authorize, placement)), null);
                     }
-                    if (!job.Card.Certificate.IsEPass2003 && !token.IsCancellationRequested && accepted is { IsCancelled: false })
+                    if (!job.Card.Certificate.IsUsbToken && !token.IsCancellationRequested && accepted is { IsCancelled: false })
                         _pins[job.Id] = new PinSession(job.Origin, job.Card.Certificate.Sha1, accepted, DateTimeOffset.UtcNow);
                     session.Completion.TrySetResult(result);
                 }
@@ -612,9 +632,7 @@ public sealed class BridgeHost(
                 payload = new XElement("XadesSignatureModelContainer", new XElement("fileLocation", path), new XElement("signatures")).ToString(SaveOptions.DisableFormatting);
             return new Result(null, null, payload, fileRequest.XmlResponse && !fileRequest.Pdf ? "application/xml" : "application/json");
         }
-        var pdf = job.Document.ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
-                  job.Document.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
-        if (pdf)
+        if (job.Document.IsPdf)
         {
             var placement = await StampAsync(job, job.Document.Bytes, token);
             return new Result(Convert.ToBase64String(signing.SignPdfRemote(job.Document.Bytes, certificate,
@@ -646,8 +664,7 @@ public sealed class BridgeHost(
         var dir = Directory.CreateTempSubdirectory("MoldSign-");
         try
         {
-            var pdf = job.Document.ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
-                      job.Document.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
+            var pdf = job.Document.IsPdf;
             var input = Path.Combine(dir.FullName, pdf ? "document.pdf" : "document.xml");
             var output = Path.Combine(dir.FullName, pdf ? "signed.pdf" : "signed.xml");
             File.WriteAllBytes(input, job.Document.Bytes);

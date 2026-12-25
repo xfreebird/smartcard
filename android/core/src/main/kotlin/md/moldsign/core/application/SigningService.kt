@@ -126,12 +126,14 @@ class CardSigningService(
     private val onCardSignature: () -> Unit = {},
     private val onProgress: (SigningStep) -> Unit = {},
     /**
-     * Enable the supported USB token profile on this reader service. Always false for NFC.
+     * Enable the supported USB token profiles on this reader service. Always false for NFC.
      */
     private val experimentalTokens: () -> Boolean = { false },
 ) : SigningService {
     /** Test fixtures inject a synthetic issuer in this module. App sessions use the bundled trust anchors. */
     internal var openEPass2003: (ApduTransport) -> EPass2003Card = { EPass2003Card(it) }
+
+    internal var openIDPrime: (ApduTransport) -> IDPrimeCard = { IDPrimeCard(it) }
 
     private val progressFlow = MutableStateFlow(SigningStep.Idle)
     override val progress: StateFlow<SigningStep> = progressFlow.asStateFlow()
@@ -147,11 +149,11 @@ class CardSigningService(
     }
 
     override fun certificate(reader: String?): CertificateSummary =
-        certificates(reader).singleOrNull() ?: throw CardError.Protocol("Select an ePass2003 certificate")
+        certificates(reader).singleOrNull() ?: throw CardError.Protocol("Select a USB token certificate")
 
     override fun certificates(reader: String?): List<CertificateSummary> =
         withCard(reader, token = { token, _ ->
-            token.certificates.map { CertificateSummary.parse(it).copy(isEPass2003 = true) }
+            token.certificates.map(token::summary)
         }) { card -> listOf(CertificateSummary.parse(readEIDCertificate(card))) }
 
     private fun readEIDCertificate(card: CosmoXCard): ByteArray {
@@ -230,7 +232,7 @@ class CardSigningService(
     // ------------------------------------------------------------------ card session
 
     /** Only signing and certificate discovery opt in to token sessions. */
-    private fun <T> withCard(reader: String?, token: ((EPass2003Card, () -> Unit) -> T)? = null,
+    private fun <T> withCard(reader: String?, token: ((UsbSigningToken, () -> Unit) -> T)? = null,
                              block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
         step(SigningStep.Connecting)
         val diagnostics = DiagnosticLog.shared
@@ -257,6 +259,10 @@ class CardSigningService(
                         throw UnsupportedTokenException(TokenFamily.EPASS2003)
                     step(SigningStep.ReadingCertificate)
                     openEPass2003(transport).use { token(it, ::disconnect) }
+                } else if (IDPrimeCard.matches(atr)) {
+                    if (!enabled || token == null) throw UnsupportedTokenException(TokenFamily.IDPRIME)
+                    step(SigningStep.ReadingCertificate)
+                    openIDPrime(transport).use { token(it, ::disconnect) }
                 } else {
                     if (enabled) TokenRecognizer.family(atr)?.let { throw UnsupportedTokenException(it) }
                     val card = CosmoXCard(transport, log)
@@ -273,7 +279,7 @@ class CardSigningService(
         }.also { diagnostics.record("card.session.done", "ms" to elapsed()) }
     }
 
-    /** Both card types supply the same document formats with one authenticated signature. */
+    /** All card types supply the same document formats with one authenticated signature. */
     private class SigningCard(val certificate: CertificateSummary, val sign: (ByteArray, CharArray) -> ByteArray)
 
     private fun <T> withSigningCard(reader: String?, expectedSha1: String?, block: (SigningCard) -> T): T =
@@ -284,11 +290,11 @@ class CardSigningService(
             // SHA-1 is the existing wallet/bridge routing identifier. The approved DER binds the actual key.
             val der = token.certificates.singleOrNull { Sha.sha1(it).toHex().equals(expectedSha1.trim(), ignoreCase = true) }
                 ?: throw CardError.CardChanged(expectedSha1, "")
-            val summary = CertificateSummary.parse(der.copyOf()).copy(isEPass2003 = true)
+            val summary = token.summary(der)
             block(SigningCard(summary) { digestInfo, pin ->
-                if (!experimentalTokens()) throw UnsupportedTokenException(TokenFamily.EPASS2003)
+                if (!experimentalTokens()) throw UnsupportedTokenException(token.family)
                 if (!der.contentEquals(summary.der)) throw CardError.CardChanged(expectedSha1, "")
-                val signature = token.sign(digestInfo, der, pin)
+                val signature = token.sign(digestInfo, der, pin, experimentalTokens)
                 // Remove token power before timestamping or any network call, also on exceptional exit.
                 disconnect()
                 step(SigningStep.Signing)
@@ -313,15 +319,19 @@ class CardSigningService(
         return RawSigner { digestInfo ->
             if (invoked) throw CardError.Protocol("A signing session can sign only once")
             invoked = true
-            if (request.certificate.isEPass2003 && PhoneSignerDigestPolicy.algorithm(digestInfo) == null)
-                throw CardError.Protocol("Unsupported token signature input")
+            val input = digestInfo.copyOf()
+            if (request.certificate.isUsbToken) {
+                val algorithm = PhoneSignerDigestPolicy.algorithm(input)
+                if (algorithm == null || request.certificate.isIDPrime && algorithm != XadesDigest.SHA256)
+                    throw CardError.Protocol("Unsupported token signature input")
+            }
             val pin = when (val answer = consent.obtain(request)) {
                 is ConsentResult.Pin -> answer.pin
                 ConsentResult.Cancelled -> throw CardError.Cancelled()
             }
             try {
                 step(SigningStep.VerifyingPin)
-                card.sign(digestInfo, pin).also { onCardSignature() }
+                card.sign(input, pin).also { onCardSignature() }
             } finally {
                 pin.fill('\u0000')
             }

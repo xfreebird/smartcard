@@ -33,6 +33,8 @@ public sealed class UsbTokenPresentationTests
         Assert.Single(wallet.Cards);
         var choice = UsbTokenPresentation.Face(wallet.Selected, key => strings[key]);
         Assert.NotNull(choice);
+        Assert.Equal(("FEITIAN", "ePass2003", "ms-appx:///Assets/EPass2003.png"),
+            (choice.Brand, choice.Product, choice.ImagePath));
         Assert.Equal(2, choice.CertificateCount);
         Assert.Equal(strings["Token_SigningCertificates"], choice.CountLabel);
         Assert.False(string.IsNullOrWhiteSpace(choice.CountLabel));
@@ -50,6 +52,41 @@ public sealed class UsbTokenPresentationTests
         Assert.Equal(strings["Card_LabelValidUntil"], selected.ValidUntilLabel);
         Assert.Equal(StatusLight.Ready, wallet.Light(busy: false));
         Assert.Equal(StatusLight.Busy, wallet.Light(busy: true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SafeNet_face_follows_the_live_family_and_keeps_the_selected_PIN_role(bool client)
+    {
+        var wallet = new CardWallet();
+        var user = s_first with { IsEPass2003 = false, IsIDPrime = !client, IsSafeNetClient = client };
+        var signature = s_renewal with { IsEPass2003 = false, IsIDPrime = !client, IsSafeNetClient = client, UsesSignaturePin = !client };
+        var card = Assert.Single(wallet.Apply([new("USB", SlotState.Card, 1)]));
+        Assert.True(wallet.CompleteRead(card, [user, signature]));
+        var before = UsbTokenPresentation.Face(wallet.Selected, key => key);
+        Assert.NotNull(before);
+        Assert.Equal(("THALES", "SafeNet eToken", "ms-appx:///Assets/SafeNet.png"),
+            (before.Brand, before.Product, before.ImagePath));
+        Assert.Null(before.Holder);
+        Assert.Equal(2, before.CertificateCount);
+        Assert.True(wallet.SelectCertificate(card, signature.Sha256));
+        Assert.Equal(!client, wallet.Selected!.Certificate!.UsesSignaturePin);
+        Assert.Equal(client, wallet.Selected.Certificate.IsSafeNetClient);
+        var selected = UsbTokenPresentation.Face(wallet.Selected, key => key);
+        Assert.NotNull(selected);
+        Assert.Equal(before.Product, selected.Product);
+        Assert.Equal(signature.IssuerName, selected.Issuer);
+        Assert.True(wallet.SelectCertificate(card, user.Sha256));
+        Assert.False(wallet.Selected!.Certificate!.UsesSignaturePin);
+        Assert.Equal(user.IssuerName, UsbTokenPresentation.Face(wallet.Selected, key => key)!.Issuer);
+        // Changing the client opt-in causes a new read. An old menu cannot restore a stale choice.
+        var fresh = Assert.Single(wallet.Reread());
+        Assert.False(wallet.SelectCertificate(card, signature.Sha256));
+        Assert.Null(UsbTokenPresentation.Face(wallet.Selected, key => key));
+        Assert.False(wallet.CompleteRead(card, user));
+        Assert.True(wallet.CompleteRead(fresh, user));
+        Assert.Equal(client, wallet.Selected!.Certificate!.IsSafeNetClient);
     }
 
     [Fact]

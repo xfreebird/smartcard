@@ -1,3 +1,5 @@
+using MoldSign.Core;
+
 namespace MoldSign.Cli;
 
 /// <summary>Bad command line; exit code 1.</summary>
@@ -33,7 +35,17 @@ internal sealed record CliOptions
     public bool StampNoAppName { get; init; }
     /// <summary>Separate opt-in and driver selection: an existing environment variable cannot authorize token signing.</summary>
     public bool ExperimentalTokens { get; init; }
-    public bool EPass2003 { get; init; }
+    public TokenFamily? UsbFamily { get; init; }
+    public bool IsUsbToken => UsbFamily is not null;
+    public bool EPass2003 => UsbFamily == TokenFamily.EPass2003;
+    public bool SafeNet => UsbFamily == TokenFamily.IdPrime;
+    public bool SafeNetClient => UsbFamily == TokenFamily.SafeNetJava;
+    public bool RequiresSha256 => SafeNet || SafeNetClient;
+
+    internal bool MatchesFamily(CertificateSummary certificate) =>
+        certificate.IsEPass2003 == EPass2003 && certificate.IsIDPrime == SafeNet &&
+        certificate.IsSafeNetClient == SafeNetClient && (!SafeNetClient || !certificate.UsesSignaturePin);
+
     /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
     public string? DiagnosticLog { get; init; }
 
@@ -71,7 +83,8 @@ internal sealed record CliOptions
         var positionals = new List<string>();
         var values = new Dictionary<string, string>();
         var overrides = new List<string>();
-        bool mrzStdin = false, noAppName = false, ePass2003 = false;
+        bool mrzStdin = false, noAppName = false;
+        TokenFamily? usbFamily = null;
         string? reader = null, output = null, diagnosticLog = null;
         bool pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
@@ -119,8 +132,15 @@ internal sealed record CliOptions
                 case "--experimental-tokens" when inlineValue is null && !experimentalTokens:
                     experimentalTokens = true;
                     break;
-                case "--epass2003" when inlineValue is null && !ePass2003:
-                    ePass2003 = true;
+                case "--epass2003" or "--safenet" or "--safenet-client" when inlineValue is null:
+                    if (usbFamily is not null)
+                        throw new UsageException("Choose exactly one of --epass2003, --safenet or --safenet-client.");
+                    usbFamily = name switch
+                    {
+                        "--safenet-client" => TokenFamily.SafeNetJava,
+                        "--safenet" => TokenFamily.IdPrime,
+                        _ => TokenFamily.EPass2003,
+                    };
                     break;
                 case "--reader" when reader is null:
                     reader = inlineValue ?? Next(args, ref i, name);
@@ -149,7 +169,7 @@ internal sealed record CliOptions
             command = positionals[0];
             rest = positionals.Skip(1).ToArray();
         }
-        else if (!ePass2003 && positionals.Count == 2 && positionals[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        else if (usbFamily is null && positionals.Count == 2 && positionals[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
         {
             command = "sign"; // legacy form: esemnbun <in.pdf> <out.pdf>
             rest = positionals;
@@ -180,7 +200,7 @@ internal sealed record CliOptions
             StampEmblem = values.GetValueOrDefault("--stamp-emblem"),
             StampNoAppName = noAppName,
             ExperimentalTokens = experimentalTokens,
-            EPass2003 = ePass2003,
+            UsbFamily = usbFamily,
             DiagnosticLog = diagnosticLog,
         };
         options.Validate();
@@ -208,16 +228,20 @@ internal sealed record CliOptions
             throw new UsageException($"format must be one of {string.Join(", ", XadesFormats)}");
         if (Command != "card" && (PhotoOut != null || MrzStdin) || Command == "card" && PinStdin)
             throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
-        if (EPass2003)
+        if (IsUsbToken)
         {
             if (string.IsNullOrWhiteSpace(Reader) || Command is not ("cert" or "sign" or "xades" or "sign-hex" or "cms-for-hash"))
-                throw new UsageException("Use --epass2003 with --reader NAME for cert or signing.");
+                throw new UsageException("Use --epass2003, --safenet or --safenet-client with --reader NAME for cert or signing.");
+            if (SafeNetClient && !ExperimentalTokens)
+                throw new UsageException("--safenet-client requires explicit --experimental-tokens.");
             if (Command == "cert" && PinStdin)
                 throw new UsageException("Reading a token certificate does not use a PIN.");
             if (Command != "cert" && (!ExperimentalTokens || SigningCertificate is null))
-                throw new UsageException("ePass2003 signing requires --experimental-tokens and --signing-certificate SHA256.");
+                throw new UsageException("USB token signing requires --experimental-tokens and --signing-certificate SHA256.");
         }
-        var acceptsFingerprint = Command is "sign" or "xades" || EPass2003 && Command is ("cert" or "sign-hex" or "cms-for-hash");
+        if (RequiresSha256 && Digest == "SHA-1")
+            throw new UsageException("SafeNet signing requires SHA-256.");
+        var acceptsFingerprint = Command is "sign" or "xades" || IsUsbToken && Command is ("cert" or "sign-hex" or "cms-for-hash");
         if (SigningCertificate is not null &&
             (!acceptsFingerprint || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
             throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for signing.");

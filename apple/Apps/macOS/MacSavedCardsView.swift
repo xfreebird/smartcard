@@ -87,7 +87,7 @@ private struct MacCardRow: View {
     private var isExpanded: Bool { expanded == record.id }
     private var certificate: SigningService.CertificateSummary? {
         model.knownSigningCertificates.first { $0.sha1Hex == record.id }
-            ?? model.cards.compactMap(\.certificate).first { $0.sha1Hex == record.id }
+            ?? model.cards.filter { !$0.isToken }.compactMap(\.certificate).first { $0.sha1Hex == record.id }
     }
 
     var body: some View {

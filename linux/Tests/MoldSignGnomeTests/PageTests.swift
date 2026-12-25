@@ -295,8 +295,15 @@ final class PageTests: GnomeTestCase {
     }
 
     func testEPass2003WalletRequiresAnExplicitChoiceAndShowsExpiryAndFingerprint() throws {
+        try checkTokenWallet(choices: Fixtures.tokenChoices)
+    }
+
+    func testSafeNetWalletRequiresAnExplicitChoiceAndShowsExpiryAndFingerprint() throws {
+        try checkTokenWallet(choices: Fixtures.safeNetChoices)
+    }
+
+    private func checkTokenWallet(choices: [SigningService.CertificateSummary]) throws {
         let (h, main) = window(cards: 1)
-        let choices = Fixtures.tokenChoices
         h.cardData.multiple[Fixtures.readers[0]] = choices
         h.controller.setExperimentalTokensEnabled(true)
         GTKTest.pump()
@@ -328,6 +335,9 @@ final class PageTests: GnomeTestCase {
         let hash = try XCTUnwrap(GTKTest.rows(details, titled: L10n.text(.cert_label_sha_256_fingerprint)).first)
         XCTAssertTrue(gtk_widget_get_visible(hash) != 0)
         XCTAssertEqual(String(cString: try XCTUnwrap(adw_action_row_get_subtitle(hash.cast()))), choices[1].der.sha256().hexString)
+        for row in GTKTest.rows(details, titled: L10n.text(.linux_pin_not_saved)) {
+            XCTAssertEqual(gtk_widget_is_visible(row), 0)
+        }
         GTKTest.dismissDialogs(main.window)
         gtk_drop_down_set_selected(row.opaque, 1)
         GTKTest.pump()

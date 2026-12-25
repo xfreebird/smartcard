@@ -580,14 +580,15 @@ public sealed partial class SigningCoreTests
 
     internal sealed class TestIdentity : IDisposable
     {
-        internal RSA Key { get; } = RSA.Create(2048);
+        internal RSA Key { get; }
         internal X509Certificate2 PrivateCertificate { get; }
         internal byte[] Certificate => PrivateCertificate.RawData;
         internal IReadOnlyList<byte[]> Chain { get; }
         internal int SignCalls { get; private set; }
         internal TestIdentity? Second { get; }
-        internal TestIdentity(bool withSecond = false, bool expired = false)
+        internal TestIdentity(bool withSecond = false, bool expired = false, int keyBits = 2048)
         {
+            Key = RSA.Create(keyBits);
             using var rootKey = RSA.Create(2048);
             using var issuerKey = RSA.Create(2048);
             var now = DateTimeOffset.UtcNow;
@@ -603,6 +604,7 @@ public sealed partial class SigningCoreTests
         }
         private TestIdentity(X509Certificate2 issuer, IReadOnlyList<byte[]> chain)
         {
+            Key = RSA.Create(2048);
             Chain = chain;
             PrivateCertificate = Issue(issuer, [4, 5, 7], expired: false);
         }

@@ -7,6 +7,7 @@ final class GatedCardTransport: CardTransport {
     private var connected = true
     var readerName: String { base.readerName }
     var atr: Data? { connected ? base.atr : nil }
+    var usesPCSCT0: Bool { connected && base.usesPCSCT0 }
     init(base: CardTransport, gate: DemoHardwareGate) { self.base = base; self.gate = gate }
     func prepareForTokenSigning() throws {
         guard connected else { throw CardError.noCard }

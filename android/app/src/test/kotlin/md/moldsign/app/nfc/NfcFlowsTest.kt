@@ -30,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +81,25 @@ class NfcFlowsTest {
         while (broker.pending.value == null && System.currentTimeMillis() < end) Thread.sleep(5)
         broker.pending.value?.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()))
     }.apply { start() }
+
+    @Test fun aUsbTokenIsNeverAnNfcIdentityForSigningOrTheBrowser() {
+        val browser = NfcBrowserCoordinator(controller, app)
+        val certificate = CertificateSummary.parse(der)
+        for (token in listOf(certificate.copy(isEPass2003 = true), certificate.copy(isIDPrime = true))) {
+            browser.seed(token)
+            assertNull(browser.certificate.value)
+            browser.choose(token)
+            assertNull(browser.certificate.value)
+            browser.select(token)
+            assertNull(browser.certificate.value)
+            assertTrue(browser.cards().isEmpty())
+            assertThrows(CardError.NoCard::class.java) {
+                NfcSignDocuments(controller, broker, inputs, outputs).execute(listOf(item("a.pdf")), token, {}, {})
+            }
+            assertNull(broker.pending.value)
+            assertTrue(radio.calls.isEmpty())
+        }
+    }
 
     @Test fun authenticationFailureStopsTheBatchAfterBindingTheCard() {
         radio.cardOnEnable = FakeTag("eid", card())

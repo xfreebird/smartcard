@@ -89,10 +89,12 @@ int32_t c_scard_release(void *ctx) {
     return (int32_t)SCardReleaseContext((SCARDCONTEXT)*(int64_t *)ctx);
 }
 
-int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len) {
+int32_t c_scard_transmit(void *card, uint32_t active_proto, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len) {
+    if (active_proto != SCARD_PROTOCOL_T0 && active_proto != SCARD_PROTOCOL_T1)
+        return (int32_t)SCARD_E_PROTO_MISMATCH;
     SCARDHANDLE h = (SCARDHANDLE)*(int64_t *)card;
     SCARD_IO_REQUEST send_pci;
-    send_pci.dwProtocol = SCARD_PROTOCOL_T1;
+    send_pci.dwProtocol = active_proto;
     send_pci.cbPciLength = sizeof(SCARD_IO_REQUEST);
     SCARD_IO_REQUEST recv_pci;
     recv_pci.dwProtocol = 0;
@@ -147,8 +149,8 @@ int32_t c_scard_disconnect(void *card, uint32_t disposition) { (void)card; (void
 int32_t c_scard_begin_transaction(void *card) { (void)card; return -1; }
 int32_t c_scard_end_transaction(void *card, uint32_t disposition) { (void)card; (void)disposition; return -1; }
 int32_t c_scard_release(void *ctx) { (void)ctx; return -1; }
-int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len) {
-    (void)card; (void)send; (void)send_len; (void)recv; *recv_len = 0; return -1;
+int32_t c_scard_transmit(void *card, uint32_t active_proto, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len) {
+    (void)card; (void)active_proto; (void)send; (void)send_len; (void)recv; *recv_len = 0; return -1;
 }
 int32_t c_scard_reader_state(void *ctx, const char *reader, uint32_t *state_out) { (void)ctx; (void)reader; *state_out = 0; return -1; }
 int32_t c_scard_reader_atr(void *ctx, const char *reader, uint8_t *atr, uint32_t *atr_len) {

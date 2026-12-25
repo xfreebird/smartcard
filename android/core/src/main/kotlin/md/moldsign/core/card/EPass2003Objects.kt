@@ -2,7 +2,6 @@ package md.moldsign.core
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
 private typealias CastleAttributes = Map<Int, ByteArray>
@@ -158,7 +157,7 @@ internal class EPass2003Objects private constructor(
                 (EXPONENT in priv && !priv[EXPONENT].contentEquals(exponent))
             ) invalidIdentity()
 
-            val leaf = parseCertificate(cert[VALUE] ?: invalidIdentity())
+            val leaf = UsbTokenTrust.certificate(cert[VALUE] ?: invalidIdentity())
             val rsaKey = Der.seq(Der.tlv(2, bytesOf(0) + modulus), Der.tlv(2, exponent))
             val expectedKey = Der.seq("300D06092A864886F70D0101010500".decodeHex(), Der.tlv(3, bytesOf(0) + rsaKey))
             if (leaf.version != 3 || !leaf.publicKey.encoded.contentEquals(expectedKey)) {
@@ -186,16 +185,6 @@ internal class EPass2003Objects private constructor(
                 pos += 24
             }
             if (remaining.isNotEmpty() || (pos until bytes.size).any { bytes[it].toInt() != 0 }) invalidIdentity()
-        }
-
-        fun parseCertificate(der: ByteArray): X509Certificate {
-            val certificate = try {
-                CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
-            } catch (_: Exception) {
-                invalidIdentity()
-            }
-            if (!certificate.encoded.contentEquals(der)) invalidIdentity()
-            return certificate
         }
     }
 }

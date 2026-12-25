@@ -7,8 +7,9 @@ struct CardTroubleshooting: View {
     let usesReader: Bool
 
     var body: some View {
-        if usesReader && model.signingCertificate?.isEPass2003 == true {
-            Label(L10n.text(.token_epass_pin_description), systemImage: "lock.shield")
+        if usesReader, model.selectedCard?.isToken == true {
+            Label(L10n.text(model.signingCertificate?.tokenPIN?.instructions ?? .token_choose_certificate),
+                  systemImage: "lock.shield")
         } else {
             if usesReader {
                 Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
@@ -148,7 +149,7 @@ struct CardScreen: View {
     #if os(iOS)
     @ViewBuilder
     private var expandedDetails: some View {
-        if !model.demoMode && model.signingCertificate?.isEPass2003 != true {
+        if !model.demoMode && !(showsReaderCard && model.selectedCard?.isToken == true) {
             Section {
                 Button { presentedSetting = .identity } label: {
                     HStack {
@@ -163,9 +164,9 @@ struct CardScreen: View {
             }
         }
         if let cert = model.signingCertificate {
-            if cert.isEPass2003 {
+            if let kind = cert.tokenPIN {
                 Section {
-                    Label(L10n.text(.token_epass_pin_description), systemImage: "key")
+                    Label(L10n.text(kind.instructions), systemImage: "key")
                         .accessibilityIdentifier("card.pin.status")
                 }
             } else {
@@ -221,8 +222,8 @@ struct CardScreen: View {
                             pinRow(symbol: "iphone", status: .phone_pin_on_phone) {
                                 EmptyView()
                             }.accessibilityIdentifier("card.pin.phone")
-                        } else if cert.isEPass2003 {
-                            pinRow(symbol: "key", status: .token_epass_pin_description) {
+                        } else if let kind = cert.tokenPIN {
+                            pinRow(symbol: "key", status: kind.instructions) {
                                 EmptyView()
                             }
                         } else if let card = model.selectedCard, card.certificate?.der == cert.der {
@@ -263,7 +264,7 @@ struct CardScreen: View {
     }
 
     private func canForget(_ certificate: SigningService.CertificateSummary) -> Bool {
-        guard !certificate.isEPass2003 else { return false }
+        guard !certificate.isUSBToken else { return false }
         let id = certificate.sha1Hex
         return model.knownSigningCertificates.contains { $0.der == certificate.der } ||
             model.hasStoredPIN(certID: id) || model.hasStoredIdentityAccess(certID: id) ||

@@ -6,11 +6,19 @@ import md.moldsign.app.R
 import md.moldsign.app.ui.components.CardWalletContent
 import md.moldsign.app.ui.components.EmptyWalletContent
 import md.moldsign.app.ui.components.IdentityCardContent
+import md.moldsign.app.ui.components.UsbTokenBrand
+import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ReaderSlot
-import md.moldsign.core.TokenFamily
 import md.moldsign.core.WalletState
 import java.text.SimpleDateFormat
 import java.util.Locale
+
+internal val CertificateSummary.tokenBrand: UsbTokenBrand?
+    get() = when {
+        isIDPrime -> UsbTokenBrand.SAFENET
+        isEPass2003 -> UsbTokenBrand.EPASS2003
+        else -> null
+    }
 
 @Composable
 fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
@@ -18,7 +26,8 @@ fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
         val cert = card.certificate
         val problem = card.problem?.let { errorText(it) }
         val (surname, given) = cert?.nameParts ?: ("" to "")
-        val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true || card.needsCertificateChoice }
+        // A token with several certificates has one brand before a credential is selected.
+        val token = card.certificates.map { it.tokenBrand }.distinct().singleOrNull()
         val count = if (token != null) card.certificates.size else 0
         val tokenBusy = token != null && busy && card.readerId == selectedCard?.readerId
         val expiry = cert?.let { SimpleDateFormat(if (token != null) "dd.MM.yyyy" else "dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
@@ -31,13 +40,16 @@ fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
                 stringResource(if (tokenBusy) R.string.step_signing else R.string.card_ready_to_sign)).joinToString(". ")
             else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, cards.size)
         }
-        val reader = if (token == null || card.readerName.contains("ePass2003", ignoreCase = true)) card.readerName
-            else "$token · ${card.readerName}"
+        val reader = when {
+            token == null || card.readerName.contains(token.product, ignoreCase = true) -> card.readerName
+            token == UsbTokenBrand.SAFENET -> "${token.product} · ${card.readerName}"
+            else -> "Feitian ${token.product} · ${card.readerName}"
+        }
         IdentityCardContent(card.readerId, reader, cert?.commonName ?: card.readerName,
             surname, given, expiry,
             cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex),
             if (token != null) "$reader. $description" else description,
-            tokenCertificateCount = count, tokenBusy = tokenBusy)
+            tokenCertificateCount = count, tokenBusy = tokenBusy, tokenBrand = token)
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }

@@ -26,13 +26,14 @@ final class BatchSigningService: BatchSigning {
     func sign(_ items: [SignItem], pin: String, remember: Bool, cert: SigningService.CertificateSummary,
               reader: String, progress: @escaping (SigningService.Step) -> Void,
               completed: (SignItem, Result<URL, Error>, Bool) -> Void) -> Error? {
+        guard !cert.requiresSingleDocument || items.count == 1 else { return CancellationError() }
         var savedPIN = false
         var triedSavingPIN = false
         for item in items {
             do {
                 let output = try signer.sign(item, pin: pin, reader: reader, expectedCertificate: cert, progress: progress)
                 // Persist only after acceptance by the card, and attempt it at most once per batch.
-                if !cert.isEPass2003 && remember && !triedSavingPIN {
+                if !cert.isUSBToken && remember && !triedSavingPIN {
                     triedSavingPIN = true
                     savedPIN = (try? vault.save(pin, certID: cert.sha1Hex, holder: cert.holder)) != nil
                 }
@@ -40,7 +41,7 @@ final class BatchSigningService: BatchSigning {
             } catch {
                 // A failed token operation may have consumed an attempt, even after a transport error.
                 // Do not submit the PIN on a later document or touch an eID's keyring entry.
-                if cert.isEPass2003 {
+                if cert.isUSBToken {
                     completed(item, .failure(error), false)
                     return error
                 }

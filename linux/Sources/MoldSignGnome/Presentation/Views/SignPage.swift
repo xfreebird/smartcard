@@ -136,8 +136,9 @@ final class SignPage {
         renderFiles()
         renderSteps()
 
-        setVisible(errorGroup, c.lastError != nil && !c.isSigning && !c.signItems.contains { $0.error != nil })
-        if let error = c.lastError {
+        let error = c.needsSingleDocument ? (message: L10n.text(.token_safenet_signature_pin_single), recovery: "") : c.lastError
+        setVisible(errorGroup, error != nil && !c.isSigning && (c.needsSingleDocument || !c.signItems.contains { $0.error != nil }))
+        if let error {
             adw_preferences_row_set_title(errorRow.cast(), escapeMarkup(error.message))
             adw_action_row_set_subtitle(errorRow.cast(), escapeMarkup(error.recovery))
         }
@@ -169,6 +170,7 @@ final class SignPage {
         let c = controller
         if c.isSigning { return L10n.text(.ui_signing) }
         if c.signItems.isEmpty { return L10n.text(.ui_add_documents_first) }
+        if c.needsSingleDocument { return L10n.text(.token_safenet_signature_pin_single) }
         return c.signStatusLight.text
     }
 

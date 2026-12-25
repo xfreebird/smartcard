@@ -27,6 +27,7 @@ import md.moldsign.core.ContactlessCertificateReader
 import md.moldsign.core.ReaderState
 import md.moldsign.core.SigningService
 import md.moldsign.core.TransportProvider
+import md.moldsign.core.XadesDigest
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import md.moldsign.core.phonesigner.PhoneSignerFailure
@@ -41,8 +42,8 @@ import java.util.concurrent.atomic.AtomicReference
 class ComputerSigningCard(val certificate: CertificateSummary, val readerId: String?)
 
 /**
- * One card signature for a paired computer (spec/phone-signer.md §5, PS-09). Approval and PIN once per batch,
- * the card once per document. The PIN and the card never leave this phone; the computer receives the signature.
+ * One card signature for a paired computer (spec/phone-signer.md §5, PS-09). Approval and PIN once per eID batch
+ * or per USB token signature. The PIN and the card never leave this phone; the computer receives the signature.
  *
  * The card conversation follows the rules of local signing (docs/17): the card is identified and its exact
  * certificate compared before authentication and again before VERIFY; one VERIFY; nothing is retried.
@@ -102,7 +103,9 @@ class ComputerSigning(
         if (!idle() || isBusy() || consent.pending.value != null) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
         val card = card() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         val certificate = card.certificate
-        if (certificate.isEPass2003 && card.readerId == null) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        if (certificate.isUsbToken && card.readerId.isNullOrBlank()) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        if (certificate.isIDPrime && PhoneSignerDigestPolicy.algorithm(request.digestInfo) != XadesDigest.SHA256)
+            throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
         val der = certificate.der?.copyOf() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         if (PhoneSignerDigestPolicy.certificateHash(der) != request.certificateSHA256) {
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
@@ -110,7 +113,7 @@ class ComputerSigning(
         val name = request.documents[request.index]
         val key = listOf(computer.id, request.batch, certificate.sha1Hex).joinToString("|")
         return whileBusy {
-            val pin = if (certificate.isEPass2003) ask(request, computer, certificate)
+            val pin = if (certificate.isUsbToken) ask(request, computer, certificate)
                 else batchPin(key) ?: ask(request, computer, certificate)
             try {
                 progress(PhoneSignerStage.WaitingForCard)
@@ -125,11 +128,11 @@ class ComputerSigning(
                     }
                 } catch (error: Throwable) {
                     forgetBatch()
-                    if (error is CardError.WrongPin && !certificate.isEPass2003) wrongPin(certificate.sha1Hex)
+                    if (error is CardError.WrongPin && !certificate.isUsbToken) wrongPin(certificate.sha1Hex)
                     if (error !is CancellationException && error !is CardError.Cancelled) _failures.tryEmit(name to error)
                     throw reported(error)
                 }
-                if (!certificate.isEPass2003) {
+                if (!certificate.isUsbToken) {
                     keep(key, pin)
                     rememberCard(certificate)
                 }
@@ -141,13 +144,14 @@ class ComputerSigning(
         }
     }
 
-    /** The one sheet of a batch: who asks, for which documents, for whose card; then the PIN. */
+    /** Each token approval names only the document about to be signed. An eID approval covers the batch. */
     private suspend fun ask(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, certificate: CertificateSummary): CharArray {
         val requester = request.origin?.let { "${computer.name} · $it" } ?: computer.name
+        val documents = if (certificate.isUsbToken) listOf(request.documents[request.index]) else request.documents
         val typed = AtomicReference<ConsentResult?>()
         val answer = try {
             blocking(onCancel = consent::cancelPending) {
-                consent.obtainPin(PinRequest(requester, request.documents, format = "", certificate = certificate)).also(typed::set)
+                consent.obtainPin(PinRequest(requester, documents, format = "", certificate = certificate)).also(typed::set)
             }
         } catch (error: CancellationException) {
             // Withdrawn at the moment the owner confirmed: the PIN is not used and not kept.
@@ -180,11 +184,12 @@ class ComputerSigning(
     /** Hands the PIN only to the card with exactly this certificate; asked once, right before VERIFY. */
     private fun bound(certificate: CertificateSummary, der: ByteArray, pin: CharArray,
                       readerId: String? = null) = Consent { live ->
-        if (certificate.isEPass2003) {
+        if (certificate.isUsbToken) {
             val selected = card()?.takeIf { it.readerId == readerId && readerId != null } ?: throw CardError.NoCard()
             certificate.requireSameCard(selected.certificate)
         }
-        if (live.certificate.isEPass2003 != certificate.isEPass2003 || live.certificate.der?.contentEquals(der) != true) {
+        certificate.requireSameCard(live.certificate)
+        if (live.certificate.der?.contentEquals(der) != true) {
             throw CardError.CardChanged(certificate.sha1Hex, live.certificate.sha1Hex)
         }
         ConsentResult.Pin(pin.copyOf())

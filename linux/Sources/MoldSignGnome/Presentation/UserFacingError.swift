@@ -86,7 +86,11 @@ enum UserFacingError {
             return (L10n.text(.error_pdf_damaged), L10n.text(.error_pdf_damaged_recovery))
         case CardError.signFailed(PDFSigningFailure.emblem):
             return (L10n.text(.error_stamp_picture), L10n.text(.error_stamp_picture_recovery))
-        case CardError.signFailed(let message) where message.hasPrefix("ePass2003 PIN outcome unknown"):
+        case CardError.signFailed("SafeNet PIN rejected"):
+            // The installed client may not report a remaining attempt count.
+            return (L10n.text(.ui_incorrect_pin), "")
+        case CardError.signFailed(let message) where message.hasPrefix("ePass2003 PIN outcome unknown")
+                                               || message.hasPrefix("SafeNet PIN outcome unknown"):
             return (L10n.text(.token_epass_pin_unknown), "")
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return (L10n.text(.ui_the_timestamp_service_is_not_responding), L10n.text(.ui_check_the_connection_and_try_again))

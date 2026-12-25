@@ -28,7 +28,16 @@ class TokenRecognitionTest {
         for (vector in vectors) {
             val v = vector as Map<String, Any?>
             val atr = Hex.decode(v["atr"] as String)
-            assertEquals(v["comment"] as String, v["family"] as String?, TokenRecognizer.family(atr)?.id)
+            val label = v["comment"] as String
+            assertEquals(label, v["family"] as String?, TokenRecognizer.family(atr)?.id)
+            val profile = when (TokenRecognizer.idPrimeProfile(atr)) {
+                IDPrimeProfile.MD930 -> "md930"
+                IDPrimeProfile.MD930_PLUS -> "md930Plus"
+                IDPrimeProfile.MD940 -> "md940"
+                null -> null
+            }
+            assertEquals(label, v["profile"] as String?, profile)
+            assertEquals(label, v["profile"] != null, IDPrimeCard.matches(atr))
         }
         assertNull(TokenRecognizer.family(null))
     }
@@ -37,9 +46,11 @@ class TokenRecognitionTest {
         val serial = "3BFF1800008131804380318065B0A1B2C3D412021082900055"
         val masked = "3BFF0000008131004380318065B00000000012021082900000"
         val exact = "3BFF9600008131FE4380318065B00000000012917882900069"
+        val safeNetUsb = "3BFF9600008131FE4380318065B085A1B2C3120178829000AC"
+        val safeNetMasked = "3BFF0000008131004380318065B08500000012017882900000"
         val ePass = "3B9F958131FE9F006646530501001171DF00000000005A"
         val other = "3B00"
-        for ((input, expected) in listOf(serial to masked, exact to exact, ePass to ePass, other to other)) {
+        for ((input, expected) in listOf(serial to masked, safeNetUsb to safeNetMasked, exact to exact, ePass to ePass, other to other)) {
             val bytes = input.decodeHex()
             val line = DiagnosticLog.line("card.session", listOf("atr" to DiagnosticValue.hex(bytes)))
             assertEquals("\"e\":\"card.session\",\"atr\":\"$expected\"", line)

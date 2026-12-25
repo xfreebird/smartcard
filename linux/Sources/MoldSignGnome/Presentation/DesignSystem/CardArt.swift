@@ -104,7 +104,7 @@ enum CardArt {
         var chosen = false
         var documentExpiry: String?
         var reservesDetails = false
-        var tokenName: String?
+        var token: USBToken?
         var tokenHolder: String?
         var tokenCertificateCount = 0
     }
@@ -123,8 +123,8 @@ enum CardArt {
 
     /// `font`: the widget's font description (system font family; sizes are set here, relative to W).
     static func drawIDCard(_ cr: OpaquePointer, width W: Double, height H: Double, face: Face, font: OpaquePointer?) {
-        if face.tokenName != nil {
-            return drawUSBToken(cr, width: W, height: H, face: face, font: font)
+        if let token = face.token {
+            return drawUSBToken(cr, width: W, height: H, token: token, face: face, font: font)
         }
         let corner = 0.045 * W
         roundedRect(cr, 0, 0, W, H, corner)

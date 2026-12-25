@@ -12,6 +12,9 @@ struct USBTokenContent {
         let busy: Bool
     }
 
+    let brand: String
+    let title: String
+    let artwork: String
     let reader: String
     let certificatesLabel: String
     let count: Int
@@ -38,14 +41,15 @@ struct USBTokenFace: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2 * scale) {
-                    Text(verbatim: "FEITIAN")
+                    Text(verbatim: token.brand)
                         .font(.system(size: max(10, 12 * scale), weight: .semibold))
                         .tracking(2 * scale).foregroundStyle(secondaryInk)
-                    Text(verbatim: "ePass2003")
+                    Text(verbatim: token.title)
                         .font(.system(size: 26 * scale, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.78)
                 }
                 Spacer(minLength: 0)
-                Image("EPass2003", bundle: Self.artworkBundle)
+                Image(token.artwork, bundle: Self.artworkBundle)
                     .resizable().scaledToFit()
                     .frame(width: 148 * scale)
                     .rotationEffect(.degrees(-10))

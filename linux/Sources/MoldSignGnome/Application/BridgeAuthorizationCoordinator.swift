@@ -21,7 +21,7 @@ final class BridgeAuthorizationCoordinator {
         pending = (id, completion)
         let proceed: () -> Void = { [weak self] in
             guard let self, self.pending?.id == id else { return }
-            if request.pinIncluded && !request.requiresNativePIN && !request.isEPass2003 {
+            if request.pinIncluded && !request.requiresNativePIN && !request.isUSBToken {
                 self.finish(.allow(pin: nil, certificateSHA1: certID), id: id)
                 return
             }
@@ -30,13 +30,13 @@ final class BridgeAuthorizationCoordinator {
                 self?.finish(pin.map { .allow(pin: $0, certificateSHA1: certID) } ?? .deny, id: id)
             }
         }
-        if !request.isEPass2003 && !policy.requiresConsent(origin: request.origin) { proceed(); return }
+        if !request.isUSBToken && !policy.requiresConsent(origin: request.origin) { proceed(); return }
         var consentAnswered = false
         ask(ConsentRequest(request: request, holder: holder, hasStoredPIN: hasStoredPIN)) { [weak self] approved, trust in
             guard let self, self.pending?.id == id, !consentAnswered else { return }
             consentAnswered = true
             guard approved else { self.finish(.deny, id: id); return }
-            if trust && !request.isEPass2003 { self.policy.trust(origin: request.origin) }
+            if trust && !request.isUSBToken { self.policy.trust(origin: request.origin) }
             proceed()
         }
     }

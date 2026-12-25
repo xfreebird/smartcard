@@ -32,7 +32,7 @@ internal sealed record CardDetailsTarget(CertificateSummary Certificate, string?
                 ? new CardDetailsTarget(fictional) : null;
         if (services.UsePhone)
             return services.PhoneOffer(services.Phone.Certificate) is { } offer ? FromPhone(services, offer) : null;
-        return AppState.Current is { SelectedReader: { } reader, Certificate: { Der.Length: > 0, IsEPass2003: false } certificate }
+        return AppState.Current is { SelectedReader: { } reader, Certificate: { Der.Length: > 0, IsUsbToken: false } certificate }
             ? new CardDetailsTarget(certificate, Reader: reader) : null;
     }
 }

@@ -319,7 +319,7 @@ struct NFCDocumentSigner: DocumentSigning {
 
     func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
-        guard expectedCertificate?.isEPass2003 != true else { throw CardError.cardChanged }
+        guard expectedCertificate?.isUSBToken != true else { throw CardError.cardChanged }
         guard hardwareGate.begin() else { throw NFCSigningError.unavailable }
         defer { hardwareGate.end() }
         return try await withTaskCancellationHandler {

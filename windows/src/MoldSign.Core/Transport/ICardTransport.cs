@@ -11,6 +11,9 @@ public interface ICardTransport : IDisposable
     /// <summary>Answer-to-reset of the connected card, when the transport knows it (token recognition, Phase TOK).</summary>
     byte[]? Atr => null;
 
+    /// <summary>The active PC/SC protocol requires short case-4 commands without the trailing Le byte.</summary>
+    bool UsesT0 => false;
+
     byte[] Transmit(byte[] apdu);
 
     /// <summary>

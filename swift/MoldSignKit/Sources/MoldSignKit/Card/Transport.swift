@@ -10,6 +10,8 @@ public protocol CardTransport: AnyObject {
     var readerName: String { get }
     /// Answer-to-reset of the card, when the transport knows it (token recognition, TOK-04). nil by default.
     var atr: Data? { get }
+    /// Only raw PC/SC T=0 needs case-4 commands without Le. Other transports take the full APDU.
+    var usesPCSCT0: Bool { get }
     func transmit(_ apdu: Data) throws -> Data
     func disconnect()
     /// Require an isolated reader session and clear token login state on disconnect.
@@ -21,6 +23,7 @@ public protocol CardTransport: AnyObject {
 
 extension CardTransport {
     public var atr: Data? { nil }
+    public var usesPCSCT0: Bool { false }
     public func prepareForTokenSigning() throws {}
     public func powerCycle() -> Bool { false }
 }
@@ -70,6 +73,7 @@ public final class PCSCTransport: CardTransport {
 
     public let readerName: String
     public private(set) var activeProtocol: UInt32 = 0
+    public var usesPCSCT0: Bool { activeProtocol == 1 } // SCARD_PROTOCOL_T0
     private var ctx: Int64 = 0
     private var hCard: Int64 = 0
     private var shareMode: UInt32 = 2
@@ -229,7 +233,7 @@ public final class PCSCTransport: CardTransport {
         let sendBytes = [UInt8](apdu)
         var recvBuf = [UInt8](repeating: 0, count: 65536)
         var recvLen: UInt32 = UInt32(recvBuf.count)
-        let rv = c_scard_transmit(&hCard, sendBytes, UInt32(sendBytes.count), &recvBuf, &recvLen)
+        let rv = c_scard_transmit(&hCard, activeProtocol, sendBytes, UInt32(sendBytes.count), &recvBuf, &recvLen)
         guard rv == 0, recvLen >= 2 else { throw CardError.cardNotResponding }
         return Data(recvBuf[0..<Int(recvLen)])
     }

@@ -19,6 +19,7 @@ object Ccid {
     // Reader → host (bulk IN / interrupt IN)
     const val RDR_TO_PC_DATA_BLOCK = 0x80
     const val RDR_TO_PC_SLOT_STATUS = 0x81
+    const val RDR_TO_PC_PARAMETERS = 0x82
     const val RDR_TO_PC_NOTIFY_SLOT_CHANGE = 0x50
 
     // bmICCStatus (bStatus bits 0..1)
@@ -167,6 +168,9 @@ object Ccid {
                 (features and 0x00010000) != 0 -> ExchangeLevel.Tpdu
                 else -> ExchangeLevel.Character
             }
+
+        /** T=0 supported (dwProtocols bit 0). */
+        val supportsT0: Boolean get() = (protocols and 0x01) != 0
 
         /** T=1 supported (dwProtocols bit 1). */
         val supportsT1: Boolean get() = (protocols and 0x02) != 0

@@ -54,7 +54,7 @@ sealed class CardError(message: String, cause: Throwable? = null) : Exception(me
     open class Protocol(detail: String) : CardError(detail)
 
     /** No authenticated outcome after sending the token PIN. Never retry or infer remaining attempts. */
-    class TokenPinOutcomeUnknown : Protocol("ePass2003 PIN outcome unknown. Check the token before another attempt.")
+    class TokenPinOutcomeUnknown(product: String = "ePass2003") : Protocol("$product PIN outcome unknown. Check the token before another attempt.")
 
     companion object {
         /**

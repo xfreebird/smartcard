@@ -64,7 +64,7 @@ public sealed class WalletCardItem(WalletItemKind kind, string? reader)
         if (Kind != WalletItemKind.Card) return $"{PlaceholderTitle}. {PlaceholderMessage}";
         if (Problem is { } problem)
             return Loc.Format("Wallet_CardErrorName", Reader ?? "", AppState.ErrorText(problem), index, count);
-        if (Card?.NeedsSelection == true) return $"ePass2003, {Reader}, {Loc.Get("Token_ChooseCertificate")}";
+        if (Card?.NeedsSelection == true) return $"{Reader}, {Loc.Get("Token_ChooseCertificate")}";
         if (Certificate is not { } cert || expiry is null) return Loc.Format("Wallet_CardReadingName", Reader ?? "", index, count);
         return Loc.Format("Wallet_CardName", cert.SigningLabel,
                           $"{Loc.Get(expiry.LabelKey)} {expiry.Date}", index, count);

@@ -8,7 +8,7 @@ final class PINCoordinator {
     private(set) var isObtaining = false
     @ObservationIgnored private let pinDecision = DecisionChannel<(pin: String, remember: Bool)?>()
 
-    func obtain(certID: String?, holder: String, allowRemember: Bool, isEPass2003: Bool = false,
+    func obtain(certID: String?, holder: String, allowRemember: Bool, tokenPIN: USBTokenPIN? = nil,
                 documentNames: [String] = [], vault: any PinStoring,
                 attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
         // A browser request may arrive while the manual batch is authorizing. Never replace its continuation.
@@ -23,14 +23,14 @@ final class PINCoordinator {
                 : L10n.text(.ui_sign_count_documents, documentNames.count)
             reason = [action, documentNames.joined(separator: ", "), holder].joined(separator: " · ")
         }
-        if !isEPass2003, let certID, vault.hasPIN(certID: certID) {
+        if tokenPIN == nil, let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
             guard let stored = try? await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
             return (stored, false)
         }
         return await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft, canRemember: allowRemember,
-                                 documentNames: documentNames, isEPass2003: isEPass2003)
+                                 documentNames: documentNames, tokenPIN: tokenPIN)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
     }

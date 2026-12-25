@@ -33,7 +33,7 @@ internal sealed class UsbTokenFace : Grid
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(35) });
-        body.Children.Add(Header(small));
+        body.Children.Add(Header(token, small));
         var details = token.Holder is null ? Count(token) : Holder(token, small);
         details.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetRow(details, 1);
@@ -91,11 +91,11 @@ internal sealed class UsbTokenFace : Grid
         return canvas;
     }
 
-    private static Grid Header(double small)
+    private static Grid Header(UsbTokenContent token, double small)
     {
-        var brand = Text("FEITIAN", Math.Max(12, small - 1.5), Secondary, bold: true);
+        var brand = Text(token.Brand, Math.Max(12, small - 1.5), Secondary, bold: true);
         brand.CharacterSpacing = 150;
-        var product = Text("ePass2003", 26);
+        var product = Text(token.Product, 26);
         product.FontWeight = FontWeights.Bold;
         return new Grid
         {
@@ -108,8 +108,8 @@ internal sealed class UsbTokenFace : Grid
                 },
                 new Image
                 {
-                    Source = new BitmapImage(new Uri("ms-appx:///Assets/EPass2003.png")),
-                    Width = DesignWidth * 0.37, Height = 52, Stretch = Stretch.Uniform,
+                    Source = new BitmapImage(new Uri(token.ImagePath)),
+                    Width = DesignWidth * 0.37, Height = 56, Stretch = Stretch.Uniform,
                     Margin = new Thickness(0, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right,
                     RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -10 },
                 },

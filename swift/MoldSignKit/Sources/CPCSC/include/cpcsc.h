@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "sac_client.h"
 
 #ifdef __linux__
 #include <zlib.h>
@@ -26,7 +27,7 @@ extern int32_t c_scard_disconnect(void *card, uint32_t disposition);
 extern int32_t c_scard_begin_transaction(void *card);
 extern int32_t c_scard_end_transaction(void *card, uint32_t disposition);
 extern int32_t c_scard_release(void *ctx);
-extern int32_t c_scard_transmit(void *card, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len);
+extern int32_t c_scard_transmit(void *card, uint32_t active_proto, const uint8_t *send, uint32_t send_len, uint8_t *recv, uint32_t *recv_len);
 /// Non-blocking reader state (SCardGetStatusChange, timeout 0). *state_out gets SCARD_STATE_* bits
 /// (0x10 EMPTY, 0x20 PRESENT, 0x200 MUTE…). Returns the PC/SC status code.
 extern int32_t c_scard_reader_state(void *ctx, const char *reader, uint32_t *state_out);

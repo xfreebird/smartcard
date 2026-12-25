@@ -225,7 +225,7 @@ internal sealed class SavedCardsPanel : StackPanel
             foreach (var (certificate, glyph) in found)
             {
                 // Only eID cards support stored PINs and saved chip details.
-                if (certificate is not { Der.Length: > 0, IsEPass2003: false } || !known.Add(certificate.Sha1)) continue;
+                if (certificate is not { Der.Length: > 0, IsUsbToken: false } || !known.Add(certificate.Sha1)) continue;
                 var item = new MenuFlyoutItem { Text = certificate.CommonName, Icon = new FontIcon { Glyph = glyph } };
                 item.Click += (_, _) =>
                 {

@@ -545,6 +545,177 @@ public sealed class BridgeHostTests : IAsyncLifetime
         Assert.Equal(1, sessions.Sum(s => s.PinAttempts));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SafeNetRequiresTheLivePinRoleAndFreshConsentEvenForAPortalBatch(bool dedicated)
+    {
+        using var identity = new SigningCoreTests.TestIdentity(withSecond: true);
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var service = IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki);
+        var signer = new RecordingFileSigner();
+        await RestartWithSigningAsync(service, signer);
+        var selected = CertificateSummary.FromDer((dedicated ? identity.Second! : identity).Certificate)
+            with { IsIDPrime = true, UsesSignaturePin = dedicated };
+        _cards = [new(SimulatedIDPrime.Name, selected)];
+        var selector = new { certificateBase64 = Convert.ToBase64String(selected.Der), certificateId = selected.Sha1 };
+        _consent = request =>
+        {
+            selected.EnsureSameCard(request.Certificate);
+            return ConsentResult.WithPin(dedicated ? IDPrimeTests.SignaturePin : IDPrimeTests.UserPin);
+        };
+        string Body(string algorithm, object certificate) => JsonSerializer.Serialize(new
+        {
+            data = "PGRvYy8+", contentType = "Xml", signFormat = "XAdES-BES", signatureType = "Embedded",
+            algorithm, certificate, pin = "ignored",
+        });
+
+        using var wrongDigest = await PostAsync(Body("SHA-1", selector));
+        using var idOnly = await PostAsync(Body("SHA-256", new { certificateId = selected.Sha1 }));
+        Assert.Equal(HttpStatusCode.BadRequest, wrongDigest.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, idOnly.StatusCode);
+        Assert.Equal(0, _consents);
+
+        var body = Body("SHA-256", selector);
+        using var first = await PostAsync(body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var session = Assert.Single(first.Headers.GetValues("sessionId"));
+        using var firstResult = await _client.GetAsync(first.Headers.Location + "?keep_pin_session=1");
+        firstResult.EnsureSuccessStatusCode();
+        using var next = await _client.PostAsync($"/sign/data?use_pin_session={session}",
+            new StringContent(body, Encoding.UTF8, "application/json"));
+        using var nextResult = await _client.GetAsync(next.Headers.Location);
+        nextResult.EnsureSuccessStatusCode();
+        Assert.Equal(2, _consents);
+        Assert.Equal(2, (dedicated ? identity.Second! : identity).SignCalls);
+        Assert.Equal(0, (dedicated ? identity : identity.Second!).SignCalls);
+
+        // Keep the DER identical but change the role reported by the wallet. Both the portal and
+        // native preflight must reject the discrepancy before asking for a PIN or opening the file.
+        _cards = [new(SimulatedIDPrime.Name, selected with { UsesSignaturePin = !dedicated })];
+        using var stale = await PostAsync(body);
+        using var refused = await _client.GetAsync(stale.Headers.Location);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        _server.AllowsLegacyDesktopClient = true;
+        _client.DefaultRequestHeaders.Remove("Origin");
+        var file = JsonSerializer.Serialize(new { originalFile = Path.Combine(Path.GetTempPath(), "fixture.pdf"), certificate = selector });
+        using var native = await _client.PostAsync("/sign/pdf", new StringContent(file, Encoding.UTF8, "application/json"));
+        using var nativeResult = await _client.GetAsync(native.Headers.Location);
+        Assert.Equal(HttpStatusCode.BadRequest, nativeResult.StatusCode);
+        Assert.Equal(2, _consents);
+        Assert.Equal(0, signer.Calls);
+    }
+
+    [Fact]
+    public async Task InstalledClientNeedsBothOptInsAndANewDecisionForEverySignature()
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var provider = new SafeNetClientTests.Provider(identity);
+        var service = SafeNetClientTests.Service(identity, pki, provider);
+        await RestartWithSigningAsync(service);
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsSafeNetClient = true };
+        _cards = [new(SafeNetClientTests.Reader, selected)];
+        var der = Convert.ToBase64String(selected.Der);
+        string Body(string algorithm) => JsonSerializer.Serialize(new
+        {
+            data = "PGRvYy8+", contentType = "Xml", signFormat = "XAdES-BES", signatureType = "Embedded",
+            algorithm, certificate = new { certificateBase64 = der, certificateId = selected.Sha1 }, pin = "ignored",
+        });
+        var body = Body("SHA-256");
+        // A stale wallet entry must expire from both discovery and signing when either opt-in changes.
+        foreach (var (usb, client) in new[] { (false, true), (true, false) })
+        {
+            service.ExperimentalTokens = usb;
+            service.SafeNetClientEnabled = client;
+            Assert.DoesNotContain("certificateBase64", await _client.GetStringAsync("/certificates"));
+            using var rejected = await PostAsync(body);
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        }
+        service.SafeNetClientEnabled = true;
+        Assert.Contains("certificateBase64", await _client.GetStringAsync("/certificates"));
+        using var sha1 = await PostAsync(Body("SHA-1"));
+        using var malformed = await PostAsync(Body("SHA--256"));
+        Assert.Equal(HttpStatusCode.BadRequest, sha1.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal(0, _consents);
+        Assert.Equal(0, provider.LoginCount);
+
+        _consent = request =>
+        {
+            selected.EnsureSameCard(request.Certificate);
+            return ConsentResult.WithPin(SafeNetClientTests.Pin);
+        };
+        using var first = await PostAsync(body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var session = Assert.Single(first.Headers.GetValues("sessionId"));
+        using var result = await _client.GetAsync(first.Headers.Location + "?keep_pin_session=1");
+        result.EnsureSuccessStatusCode();
+        using var next = await _client.PostAsync($"/sign/data?use_pin_session={session}",
+            new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, next.StatusCode);
+        using var repeated = await _client.GetAsync(next.Headers.Location);
+        repeated.EnsureSuccessStatusCode();
+        Assert.Equal(2, _consents);
+        Assert.Equal(2, provider.LoginCount);
+        Assert.Equal(2, identity.SignCalls);
+
+        // The authorization can be revoked while the user is deciding.
+        _consent = _ =>
+        {
+            service.SafeNetClientEnabled = false;
+            return ConsentResult.WithPin(SafeNetClientTests.Pin);
+        };
+        using var pending = await PostAsync(body);
+        Assert.Equal(HttpStatusCode.Created, pending.StatusCode);
+        using var cancelled = await _client.GetAsync(pending.Headers.Location);
+        Assert.Equal(HttpStatusCode.BadRequest, cancelled.StatusCode);
+        Assert.Equal(3, _consents);
+        Assert.Equal(2, provider.LoginCount);
+        Assert.Equal(2, identity.SignCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SafeNetPerDocumentConsentRefusesCombinedFilesAndAllowsFixedDigestPdf(bool client)
+    {
+        using var identity = new SigningCoreTests.TestIdentity(withSecond: true);
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var signer = new RecordingFileSigner();
+        var service = client
+            ? SafeNetClientTests.Service(identity, pki, new SafeNetClientTests.Provider(identity))
+            : IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki);
+        await RestartWithSigningAsync(service, signer);
+        _server.AllowsLegacyDesktopClient = true;
+        _client.DefaultRequestHeaders.Remove("Origin");
+        var selected = CertificateSummary.FromDer(identity.Second!.Certificate)
+            with { IsSafeNetClient = client, IsIDPrime = !client, UsesSignaturePin = !client };
+        _cards = [new(client ? SafeNetClientTests.Reader : SimulatedIDPrime.Name, selected)];
+        _consent = request =>
+        {
+            selected.EnsureSameCard(request.Certificate);
+            return ConsentResult.WithPin(client ? SafeNetClientTests.Pin : IDPrimeTests.SignaturePin);
+        };
+        var certificate = new { certificateBase64 = Convert.ToBase64String(selected.Der) };
+        var files = new[] { Path.Combine(Path.GetTempPath(), "fixture.pdf"), Path.Combine(Path.GetTempPath(), "second.pdf") };
+        var combined = JsonSerializer.Serialize(new { filesToSign = files, certificate });
+        using var rejected = await _client.PostAsync("/sign/file", new StringContent(combined, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal(0, _consents);
+        Assert.Equal(0, signer.Calls);
+
+        var pdf = JsonSerializer.Serialize(new { originalFile = files[0], certificate, algorithm = "SHA-1" });
+        using var accepted = await _client.PostAsync("/sign/pdf", new StringContent(pdf, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+        using var result = await _client.GetAsync(accepted.Headers.Location);
+        result.EnsureSuccessStatusCode();
+        Assert.Equal(1, _consents);
+        Assert.Equal(1, signer.Calls);
+        Assert.True(signer.ConsentAccepted);
+        Assert.True(signer.LastRequest!.Pdf);
+    }
+
     private sealed class RecordingFileSigner : IBridgeFileSigner
     {
         public int Calls { get; private set; }

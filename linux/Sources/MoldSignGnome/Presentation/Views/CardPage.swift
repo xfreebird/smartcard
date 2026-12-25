@@ -122,7 +122,7 @@ final class CardPage {
             return
         }
         gtk_stack_set_visible_child_name(stack, "cards")
-        setVisible(cardTips, c.selectedCard?.isEPass2003 != true)
+        setVisible(cardTips, c.selectedCard?.isUSBToken != true)
 
         guard let card = c.selectedCard, let cert = card.certificate else {
             setVisible(certGroup, false)
@@ -130,16 +130,16 @@ final class CardPage {
             return
         }
         setVisible(certGroup, true)
-        setVisible(pinGroup, !cert.isEPass2003)
+        setVisible(pinGroup, !cert.isUSBToken)
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
         adw_action_row_set_subtitle(issuerRow.cast(), escapeMarkup(cert.issuerName))
         adw_action_row_set_subtitle(validRow.cast(), cert.notAfter.map(Format.longDate) ?? "—")
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))
-        setVisible(sha1Row, !cert.isEPass2003)
-        setVisible(sha256Row, cert.isEPass2003)
-        if cert.isEPass2003 { adw_action_row_set_subtitle(sha256Row.cast(), cert.der.sha256().hexString) }
+        setVisible(sha1Row, !cert.isUSBToken)
+        setVisible(sha256Row, cert.isUSBToken)
+        if cert.isUSBToken { adw_action_row_set_subtitle(sha256Row.cast(), cert.der.sha256().hexString) }
         else { adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex) }
         adw_action_row_set_subtitle(readerRow.cast(), escapeMarkup(card.reader))
 

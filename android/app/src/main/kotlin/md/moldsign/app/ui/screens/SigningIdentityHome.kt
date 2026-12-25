@@ -56,7 +56,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val id = selected?.sha1Hex
     val der = selected?.der
     // The reader may have been swapped since another identity was unlocked.
-    val hasSaved = selected?.isEPass2003 != true && id != null && id in saved && der != null &&
+    val hasSaved = selected?.isUsbToken != true && id != null && id in saved && der != null &&
         known.any { it.sha1Hex == id && it.der.contentEquals(der) }
     val document = sample?.document ?: if (id != null && hasSaved && vm.identityPreviewAvailable) unlocked[id] else null
     val portrait = sample?.portrait ?: rememberIdentityPortrait(document)
@@ -64,7 +64,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var showing by remember { mutableStateOf(false) }
     var requestedId by remember { mutableStateOf<String?>(null) }
-    val canOffer = nfc || sample != null || (vm.identityPreviewAvailable && id != null && selected?.isEPass2003 != true)
+    val canOffer = nfc || sample != null || (vm.identityPreviewAvailable && id != null && !selected.isUsbToken)
     val eligible = canOffer && idle && consent == null && pairing == null && stamp == null && !showing
     // Let incoming files, browser requests, and navigation settle. A declined prompt is
     // never retried on recomposition. The badge remains available for manual unlock.
@@ -88,7 +88,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
         // Reserve the reader face footprint while showing the NFC illustration, too.
         val cardHeight = (maxWidth - Tokens.S4 * 2 - 10.dp) / Tokens.IdCardRatio + 10.dp
         val shortWindow = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
-        val token = !nfc && (reader?.certificate?.isEPass2003 == true || status.wallet.selectedCard?.needsCertificateChoice == true)
+        val token = !nfc && (reader?.certificate?.isUsbToken == true || status.wallet.selectedCard?.needsCertificateChoice == true)
         Spacer(Modifier.height(if (shortWindow || token) cardHeight else cardHeight.coerceAtLeast(244.dp)))
         if (!nfc) {
             val wallet = status.wallet.toCardWalletContent(status.busy)

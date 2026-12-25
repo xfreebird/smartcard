@@ -40,6 +40,27 @@ public sealed class BatchConsentSessionTests
         Assert.True(batch.Request(Request("a.pdf")).IsCancelled); // no operations beyond the frozen batch
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dedicated_IDPrime_and_installed_client_pins_are_requested_fresh_for_each_document(bool installedClient)
+    {
+        var requests = new List<string>();
+        using var batch = Session(request =>
+        {
+            requests.Add(Assert.Single(request.Documents));
+            return requests.Count == 1 ? ConsentResult.WithPin(IDPrimeTests.SignaturePin) : ConsentResult.Cancelled;
+        });
+        var selected = Certificate with
+        {
+            IsIDPrime = !installedClient, UsesSignaturePin = !installedClient, IsSafeNetClient = installedClient,
+        };
+        Assert.Equal(IDPrimeTests.SignaturePin, batch.Request(Request("a.pdf") with { Certificate = selected }).Pin);
+        Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);
+        Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);
+        Assert.Equal(["a.pdf", "b.pdf"], requests);
+    }
+
     [Fact]
     public void A_different_certificate_ends_the_session_before_releasing_a_cached_pin()
     {

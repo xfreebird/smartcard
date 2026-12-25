@@ -576,11 +576,16 @@ eSemnBun</string>
   <string name="computer_scan_other_code">This is not an eSemnBun connection code.</string>
   <string name="computer_scan_unavailable">The camera cannot be used right now. Scan the code with your phone\'s Camera app.</string>
   <string name="token_experimental_title">USB tokens (experimental)</string>
-  <string name="token_experimental_detail">Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.</string>
+  <string name="token_experimental_detail">Sign with a compatible STISC ePass2003 or SafeNet eToken with IDPrime. Enter the PIN for each request. It won’t be saved. Other models may only be recognized.</string>
   <string name="token_signing_certificates">Signing certificates</string>
   <string name="token_choose_certificate">Choose a signing certificate</string>
   <string name="token_epass_pin_hint">ePass2003 PIN (4–16 characters)</string>
   <string name="token_epass_pin_description">Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.</string>
+  <string name="token_safenet_pin_hint">SafeNet user PIN (4–16 digits)</string>
+  <string name="token_safenet_pin_description">Enter your SafeNet user PIN using 4–16 digits. An incorrect PIN costs one attempt.</string>
+  <string name="token_safenet_signature_pin_hint">SafeNet signature PIN (4–16 digits)</string>
+  <string name="token_safenet_signature_pin_description">This certificate uses a separate PIN for signing. Enter your 4–16 digit SafeNet signature PIN. An incorrect PIN costs one attempt.</string>
+  <string name="token_safenet_signature_pin_single">This key requires a fresh signature PIN for each document. Sign one document at a time.</string>
   <string name="token_epass_pin_unknown">Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</string>
   <string name="token_recognized_unsupported">%1$s recognized. This operation is unavailable for this token.</string>
   <string name="bridge_name_blocked">The router’s DNS Rebind Protection blocks browsers</string>

@@ -32,12 +32,12 @@ struct PinEntryView: View {
                 if !shortViewport { Image(systemName: "lock.fill").font(.system(size: 28)).foregroundStyle(Theme.brand) }
                 if shortViewport {
                     HStack {
-                        Text(L10n.text(request.isEPass2003 ? .ui_pin : .ui_qscd_pin)).font(.headline)
+                        Text(L10n.text(request.isUSBToken ? .ui_pin : .ui_qscd_pin)).font(.headline)
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }.font(.subheadline)
                 } else {
                     VStack(spacing: 4) {
-                        Text(L10n.text(request.isEPass2003 ? .ui_pin : .ui_qscd_pin)).font(.title3.weight(.semibold))
+                        Text(L10n.text(request.isUSBToken ? .ui_pin : .ui_qscd_pin)).font(.title3.weight(.semibold))
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }
                 }
@@ -70,8 +70,8 @@ struct PinEntryView: View {
                     }
                     .font(.caption)
                 }
-                if request.isEPass2003 {
-                    tokenPIN
+                if let kind = request.tokenPIN {
+                    tokenPIN(kind)
                 } else {
                     cardPIN
                 }
@@ -115,13 +115,13 @@ struct PinEntryView: View {
         .onAppear { focused = true }
     }
 
-    private var tokenPIN: some View {
+    private func tokenPIN(_ kind: USBTokenPIN) -> some View {
         VStack(spacing: 8) {
             // Never truncate or filter a pasted password into a different, valid PIN.
-            SecureField(L10n.text(.token_epass_pin_hint), text: $pin)
+            SecureField(L10n.text(kind.hint), text: $pin)
                 .focused($focused)
                 #if os(iOS)
-                .keyboardType(.asciiCapable)
+                .keyboardType(kind == .ePass2003 ? .asciiCapable : .asciiCapableNumberPad)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 #endif
@@ -130,7 +130,7 @@ struct PinEntryView: View {
                 .frame(maxWidth: 376)
                 .accessibilityIdentifier("pin.input")
                 .onSubmit { submit() }
-            Text(L10n.text(.token_epass_pin_description))
+            Text(L10n.text(kind.instructions))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -232,7 +232,7 @@ struct ConsentView: View {
                 }
                 .font(.subheadline)
             }
-            if !consent.request.isEPass2003 {
+            if !consent.request.isUSBToken {
                 Toggle(L10n.text(.ui_trust_this_site_for_10_minutes), isOn: $trust)
             }
             HStack {
@@ -242,7 +242,7 @@ struct ConsentView: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button {
-                    onAnswer(true, trust && !consent.request.isEPass2003)
+                    onAnswer(true, trust && !consent.request.isUSBToken)
                 } label: {
                     Label(L10n.text(.ui_sign), systemImage: consent.hasStoredPIN ? "touchid" : "lock")
                 }

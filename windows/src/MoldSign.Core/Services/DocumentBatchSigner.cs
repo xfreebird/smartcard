@@ -64,7 +64,7 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
                 }
                 catch (Exception error) when (error is IOException || error is FormatException || error is CardException { Kind: CardErrorKind.Format or CardErrorKind.Network })
                 {
-                    if (failed is null || selectedCertificate?.IsEPass2003 == true)
+                    if (failed is null || selectedCertificate?.IsUsbToken == true)
                         return new DocumentBatchResult(results.AsReadOnly(), error);
                     consent.SkipFailedDocument(job.Path);
                     failed(job, error);

@@ -14,6 +14,8 @@ public sealed class AppSettings : DesktopPreferences
     public bool SignWithPhone { get; set; }
     /// <summary>Phase TOK: recognize USB signing tokens (experimental, off by default).</summary>
     public bool ExperimentalTokensEnabled { get; set; }
+    /// <summary>Explicit additional opt-in to the installed SafeNet Authentication Client.</summary>
+    public bool SafeNetClientEnabled { get; set; }
     internal static string PreferencesPath
     {
         get

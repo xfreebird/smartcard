@@ -78,7 +78,7 @@ object DeviceProbe {
         session.lines += "# summary"
         session.lines += "atr-match $match"
         session.lines += "token-signing " + when {
-            EPass2003Card.matches(atr) -> "experimental"
+            EPass2003Card.matches(atr) || IDPrimeCard.matches(atr) -> "experimental"
             token != null -> "unsupported"
             else -> "not-tested"
         }

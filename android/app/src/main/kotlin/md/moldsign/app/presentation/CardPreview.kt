@@ -21,7 +21,7 @@ internal class CardPreviewReader(private val container: AppContainer) {
         expectedHolderId: String? = null): CardPreview {
         val selected = container.wallet.value.selectedCard ?: throw CardError.NoCard()
         val certificate = selected.certificate ?: throw CardError.NoCard()
-        if (certificate.isEPass2003) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
+        if (certificate.isUsbToken) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
         checkCertificate(certificate, expected)
         return CardSigningService.withReaderSession(container.readerMonitor.transportProvider, selected.readerId) { transport ->
             // Also check the selected card's exact DER on this connection, even for a new entry.

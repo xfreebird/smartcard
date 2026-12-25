@@ -6,6 +6,25 @@ final class SigningBatchRunnerTests: XCTestCase {
     struct Context: Equatable { let reader: String; let certificate: String }
     enum Failure: Error { case rejectedPIN, disconnected }
 
+    func testPerFileAuthorizationStopsOnFailureAndDoesNotReuseAPreviousCredential() async {
+        let runner = SigningBatchRunner()
+        var prompted: [[Int]] = []
+        var completed: [Int] = []
+        let outcome = await runner.run(items: [1, 2, 3], context: (), authorizeEachItem: true,
+            authorize: { _, files in
+                prompted.append(files)
+                return prompted.count
+            }, sign: { item, _, credential in
+                XCTAssertEqual(item, credential)
+                if item == 2 { throw Failure.rejectedPIN }
+                return item
+            }, didSign: { item, _, _ in completed.append(item) },
+            didFail: { item, _ in XCTAssertEqual(item, 2) }, shouldContinue: { _ in true })
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(prompted, [[1], [2]])
+        XCTAssertEqual(completed, [1])
+    }
+
     func testDocumentFailureContinuesWithoutRepeatingAuthorization() async {
         let runner = SigningBatchRunner()
         var prompts = 0

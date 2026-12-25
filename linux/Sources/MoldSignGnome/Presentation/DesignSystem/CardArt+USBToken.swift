@@ -2,24 +2,34 @@ import CAdwaita
 import Foundation
 
 extension CardArt {
-    /// One immutable surface per process, loaded lazily on the GTK thread.
-    private static let usbKey: OpaquePointer? = {
+    enum USBToken {
+        case ePass2003, safeNet
+
+        var brand: String { self == .safeNet ? "THALES" : "FEITIAN" }
+        var title: String { self == .safeNet ? "SafeNet eToken" : "ePass2003" }
+
+        /// One immutable surface per illustration, loaded lazily on the GTK thread.
+        private static let ePassImage = loadKey("epass2003.png")
+        private static let safeNetImage = loadKey("safenet.png")
+        var illustration: OpaquePointer? { self == .safeNet ? Self.safeNetImage : Self.ePassImage }
+    }
+
+    private static func loadKey(_ file: String) -> OpaquePointer? {
         let prefix = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
-        let installed = prefix?.appendingPathComponent("share/moldsign/epass2003.png")
+        let installed = prefix?.appendingPathComponent("share/moldsign/" + file)
         var source = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { source.deleteLastPathComponent() }
-        let checkout = source.appendingPathComponent("design/usb-token/epass2003.png")
+        let checkout = source.appendingPathComponent("design/usb-token/" + file)
         for url in [installed, checkout].compactMap({ $0 }) {
             guard let image = cairo_image_surface_create_from_png(url.path) else { continue }
             if cairo_surface_status(image) == CAIRO_STATUS_SUCCESS { return image }
             cairo_surface_destroy(image)
         }
         return nil
-    }()
+    }
 
-    static var hasUSBTokenIllustration: Bool { usbKey != nil }
-
-    static func drawUSBToken(_ cr: OpaquePointer, width w: Double, height h: Double, face: Face, font: OpaquePointer?) {
+    static func drawUSBToken(_ cr: OpaquePointer, width w: Double, height h: Double, token: USBToken,
+                             face: Face, font: OpaquePointer?) {
         let inset = w * 0.055, usable = w - 2 * inset
         let pale = RGB(0xC5DAFF)
         cairo_save(cr)
@@ -51,11 +61,25 @@ extension CardArt {
         cairo_set_line_width(cr, 1)
         cairo_stroke(cr)
 
-        text(cr, "FEITIAN", x: inset, y: h * 0.107, size: max(10, w * 0.03), weight: PANGO_WEIGHT_SEMIBOLD,
+        text(cr, token.brand, x: inset, y: h * 0.107, size: max(10, w * 0.03), weight: PANGO_WEIGHT_SEMIBOLD,
              color: pale, letterSpacing: 0.005 * w, font: font)
-        text(cr, "ePass2003", x: inset, y: h * 0.178, size: w * 0.066, weight: PANGO_WEIGHT_BOLD,
-             color: .white, maxWidth: w * 0.49, font: font)
-        if let key = usbKey {
+        // Fit the measured layout as a whole. At a new font size, rounded glyph
+        // widths can otherwise make the last letters of “SafeNet eToken” disappear.
+        if let title = layout(cr, token.title, size: w * 0.066, weight: PANGO_WEIGHT_BOLD,
+                              letterSpacing: 0, maxWidth: nil, font: font) {
+            defer { g_object_unref(title.raw) }
+            var width: Int32 = 0
+            pango_layout_get_pixel_size(title, &width, nil)
+            let scale = min(1, 0.48 * w / max(1, Double(width)))
+            cairo_save(cr)
+            cairo_translate(cr, inset, h * 0.178)
+            cairo_scale(cr, scale, scale)
+            cairo_set_source_rgb(cr, 1, 1, 1)
+            cairo_move_to(cr, 0, 0)
+            pango_cairo_show_layout(cr, title)
+            cairo_restore(cr)
+        }
+        if let key = token.illustration {
             let width = Double(cairo_image_surface_get_width(key)), height = Double(cairo_image_surface_get_height(key))
             let scale = 0.37 * w / width
             cairo_save(cr)

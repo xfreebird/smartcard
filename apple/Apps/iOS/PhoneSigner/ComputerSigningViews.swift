@@ -120,13 +120,15 @@ struct ComputerSigningScreen: View {
                 Text(L10n.text(model.signingMethod == .nfc ? .computer_card_none_hint : .ui_insert_the_card))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Button { readingCard = true } label: {
-                Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
-                    .frame(maxWidth: .infinity, minHeight: 32)
+            if model.signingMethod != .reader || model.selectedCard?.isToken != true {
+                Button { readingCard = true } label: {
+                    Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .disabled(!model.canReadCardDetails || model.demoMode)
+                .accessibilityIdentifier("computer.readCard")
             }
-            .nativeButtonStyle(.prominent).tint(Theme.brand)
-            .disabled(!model.canReadCardDetails || model.demoMode)
-            .accessibilityIdentifier("computer.readCard")
         }.padding(16)
     }
 

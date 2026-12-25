@@ -26,6 +26,7 @@ import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
 import md.moldsign.app.testing.resetStaticAndroidState
+import md.moldsign.app.ui.components.UsbTokenBrand
 import md.moldsign.core.CardError
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ChainCerts
@@ -136,17 +137,28 @@ class SavedCardProfilesTest {
         assertEquals(second.sha1Hex, vm.defaultCardId.value)
     }
 
-    @Test fun tokenChoicesAreAvailableToTheBrowserBeforeLocalSelectionAndResetOnReread() {
+    @Test fun tokenChoicesAreAvailableToTheBrowserBeforeLocalSelectionAndResetOnReread() =
+        checkTokenChoices(UsbTokenBrand.EPASS2003)
+
+    @Test fun safeNetBrowserAndLocalChoicesKeepTheirPinRoleAndStayOutOfSavedCards() =
+        checkTokenChoices(UsbTokenBrand.SAFENET)
+
+    private fun checkTokenChoices(brand: UsbTokenBrand) {
         resetStaticAndroidState()
-        val choices = List(2) {
-            CertificateSummary.parse(TestEidCard("Synthetic renewal").certificate).copy(isEPass2003 = true)
+        val choices = List(2) { index ->
+            CertificateSummary.parse(TestEidCard("Synthetic renewal").certificate).copy(
+                isEPass2003 = brand == UsbTokenBrand.EPASS2003,
+                isIDPrime = brand == UsbTokenBrand.SAFENET,
+                usesSignaturePin = brand == UsbTokenBrand.SAFENET && index == 1,
+            )
         }
         val labels = choices.map { it.tokenDescription() }
         assertEquals(2, labels.distinct().size)
         for ((index, choice) in choices.withIndex()) {
             val prompt = ConsentRequest(null, listOf("sample.pdf"), "PAdES-T", choice).toPinPromptContent()
             assertTrue(prompt.holder.contains(labels[index]))
-            assertTrue(prompt.isEPass2003)
+            assertEquals(brand, prompt.tokenBrand)
+            assertEquals(choice.usesSignaturePin, prompt.usesSignaturePin)
         }
         val readerSigning = object : SigningService by signing {
             override fun certificates(reader: String?) = choices
@@ -163,7 +175,10 @@ class SavedCardProfilesTest {
         assertEquals(choices.map { it.sha1Hex }, container.bridgeCards().map { it.certificate.sha1Hex })
         vm.selectCertificate(card, choices.last())
         awaitMain { container.wallet.value.selectedCard?.certificate?.sha1Hex == choices.last().sha1Hex }
-        assertEquals(2, container.bridgeCards().size)
+        assertEquals(choices.map { it.usesSignaturePin }, container.bridgeCards().map { it.certificate.usesSignaturePin })
+        assertFalse(container.savedCardIdentities.save(choices.last()))
+        vm.useReaderCardForNfc(choices.last().sha1Hex)
+        assertNull(vm.nfcIdentity.value)
         assertTrue(vm.knownCards.value.isEmpty())
         assertNull(vm.defaultCardId.value)
         vm.rereadCards()

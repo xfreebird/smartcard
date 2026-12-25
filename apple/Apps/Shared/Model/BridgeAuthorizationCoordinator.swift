@@ -20,21 +20,23 @@ final class BridgeAuthorizationCoordinator {
                    obtainPIN: (String, String) async -> String?) async -> BridgeDecision {
         guard !decision.isPending else { return .deny }
         // Never let a stale or unrecognized reader request use an eID credential for a token.
-        guard incoming.isEPass2003 == (target?.isEPass2003 == true) else { return .deny }
-        if incoming.isEPass2003 {
-            guard incoming.requiresNativePIN, let target, incoming.certificateSHA1 == target.sha1Hex,
+        guard incoming.isUSBToken == (target?.isUSBToken == true) else { return .deny }
+        if incoming.isUSBToken {
+            guard incoming.requiresNativePIN, let target, incoming.matchesToken(target),
+                  target.tokenPIN != nil, !target.requiresPINPerSignature || incoming.documentCount == 1,
+                  incoming.certificateSHA1 == target.sha1Hex,
                   incoming.tokenCertificateDER == target.der, incoming.tokenReader != nil else { return .deny }
         }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
         let holder = target?.signingLabel ?? incoming.certificateHolder ?? "—"
-        if incoming.isEPass2003 || policy.requiresConsent(origin: incoming.origin) {
+        if incoming.isUSBToken || policy.requiresConsent(origin: incoming.origin) {
             let answer = await decision.request(fallback: (false, false), present: {
                 request = ConsentRequest(request: incoming, holder: holder,
-                                         hasStoredPIN: !incoming.isEPass2003 && (certID.map { vault.hasPIN(certID: $0) } ?? false))
+                                         hasStoredPIN: !incoming.isUSBToken && (certID.map { vault.hasPIN(certID: $0) } ?? false))
                 present()
             }, dismiss: { [weak self] in self?.request = nil })
             guard answer.approved, !Task.isCancelled else { return .deny }
-            if answer.trust && !incoming.isEPass2003 { policy.trust(origin: incoming.origin) }
+            if answer.trust && !incoming.isUSBToken { policy.trust(origin: incoming.origin) }
         }
         guard !Task.isCancelled else { return .deny }
         if incoming.pinIncluded && !incoming.requiresNativePIN { return .allow(pin: nil, certificateSHA1: certID) }

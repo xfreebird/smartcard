@@ -102,10 +102,17 @@ public sealed partial class AppServices
         {
             var signed = await Task.Run(() =>
             {
+                // The installed client and dedicated signature PIN require fresh approval per document. The job
+                // transitions to signing only once, after the first accepted prompt.
+                var started = false;
                 ConsentResult Authorize(ConsentRequest request)
                 {
                     var consent = Consent.Request(request, withdrawn);
-                    return !consent.IsCancelled && job.TryStartSigning(pdfs) ? consent : ConsentResult.Cancelled;
+                    if (consent.IsCancelled) return ConsentResult.Cancelled;
+                    withdrawn.ThrowIfCancellationRequested();
+                    job.ThrowIfRevoked();
+                    if (!started) started = job.TryStartSigning(pdfs);
+                    return started ? consent : ConsentResult.Cancelled;
                 }
                 var requester = pdfs.Count == 1 ? job.Client.Name : $"MCP · {job.Client.Name}";
                 using var batch = pdfs.Count == 1 ? null : new BatchConsentSession(certificate.Sha1, requester,
@@ -133,7 +140,7 @@ public sealed partial class AppServices
                 }
                 return null;
             }, CancellationToken.None);
-            if (!certificate.IsEPass2003)
+            if (!certificate.IsUsbToken)
             {
                 Consent.LastRemainingAttempts = null;
                 Cards.Remember(expected);

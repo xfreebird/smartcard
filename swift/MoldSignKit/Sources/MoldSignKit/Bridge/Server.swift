@@ -532,7 +532,7 @@ public final class MoldSignServer {
             // A renewed certificate can have the same subject as its predecessor.
             // Display a stable distinction while preserving the portal's exact DER selector.
             let cn: String
-            if entry.isEPass2003 {
+            if entry.isUSBToken {
                 let expiry = entry.notAfter.map { ISO8601DateFormatter().string(from: $0).prefix(10) } ?? "—"
                 cn = "\(entry.holder) · \(expiry) · SHA-256 \(cert.sha256().hexString.prefix(16))"
             } else {
@@ -540,7 +540,7 @@ public final class MoldSignServer {
             }
             return [
                 "certificateId": entry.sha1Hex,
-                "label": entry.isEPass2003 ? cn : cn + UUID().uuidString.prefix(4).lowercased(),
+                "label": entry.isUSBToken ? cn : cn + UUID().uuidString.prefix(4).lowercased(),
                 "providerId": "libbit4xpki.dylib-\(index)",
                 "policy": "1.2.498.3.32.1.1",
                 "certificateName": "\(cn) (null) (1.2.498.3.32.1.1)",
@@ -769,7 +769,8 @@ public final class MoldSignServer {
         let certificateSHA1: String?
         var contactless: Bool = false
         var approvedDER: Data?
-        var isEPass2003 = false
+        var tokenFamily: TokenFamily?
+        var usesSignaturePIN = false
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
         func expectedDER(requested: Data?) throws -> Data? {
@@ -781,22 +782,40 @@ public final class MoldSignServer {
 
     /// Keep the approved card with this request through completion, even when the
     /// website omitted it or a later document reuses the same batch decision.
-    private func authorization(for request: inout BridgeRequest, session: String?, requestPIN: String?) throws -> Authorization {
+    private func authorization(for request: inout BridgeRequest, session: String?, requestPIN: String?,
+                               xadesAlgorithm: String? = nil) throws -> Authorization {
         // Only a previously discovered USB certificate can opt in. Neither a website
         // PIN, an eID batch session nor MSIGN_PIN can authorize this request.
         if let target = request.certificateSHA1, readerCertificatesEnabled(),
            let entry = try bridgeSigningService.tokenEntry(for: target, requestedDER: request.requestedCertificateDER) {
             let token = entry.certificate
+            guard case .token(let family) = try SigningService.Route(expected: token) else { throw CardError.cardChanged }
             request.tokenReader = entry.reader
             request.tokenCertificateDER = token.der
-            request.isEPass2003 = true
+            request.isEPass2003 = token.isEPass2003
+            request.isIDPrime = token.isIDPrime
+            request.isSafeNetClient = token.isSafeNetClient
+            request.usesSignaturePIN = token.usesSignaturePIN
             request.requiresNativePIN = true
             request.certificateHolder = token.holder
+            if family != .ePass2003, let xadesAlgorithm, !["SHA-256", "SHA256"].contains(xadesAlgorithm.uppercased()) {
+                throw CardError.signFailed("SafeNet requires SHA-256")
+            }
+            if (token.usesSignaturePIN || token.isSafeNetClient) && request.documentCount > 1 {
+                throw CardError.signFailed("SafeNet requires a fresh PIN for each document")
+            }
+            let acceptsPIN: (String) -> Bool
+            switch family {
+            case .ePass2003: acceptsPIN = ExperimentalTokens.acceptsPIN
+            case .idPrime: acceptsPIN = ExperimentalTokens.acceptsSafeNetPIN
+            case .safeNetJava: acceptsPIN = ExperimentalTokens.acceptsSafeNetClientPIN
+            }
             guard let authorize,
                   case .allow(let pin?, let selected) = authorize(request),
-                  selected?.lowercased() == token.sha1Hex,
-                  ExperimentalTokens.acceptsPIN(pin) else { throw Denied() }
-            return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der, isEPass2003: true)
+                  selected?.lowercased() == token.sha1Hex, acceptsPIN(pin)
+            else { throw Denied() }
+            return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der,
+                                 tokenFamily: family, usesSignaturePIN: token.usesSignaturePIN)
         }
         let reused = session.flatMap { reusablePIN(session: $0, origin: request.origin) }
         let auth = try reused ?? authorizedPIN(request, requestPIN: requestPIN)
@@ -915,7 +934,8 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String)
+                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String,
+                                                  xadesAlgorithm: contentType.lowercased() == "pdf" ? nil : algorithm)
                 let out: SignedOutput
                 if contentType.lowercased() == "pdf" {
                     let tmp = FileManager.default.temporaryDirectory
@@ -1058,7 +1078,8 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
-                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: pinField)
+                let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: pinField,
+                                                  xadesAlgorithm: signAlgorithm)
                 let expectedDER = try auth.expectedDER(requested: certDER)
                 let signed = try self.withBridgeSignature(reader: try self.reader(for: auth, request),
                                                           auth: auth, expectedDER: expectedDER) { cardCert, sign in
@@ -1156,7 +1177,7 @@ public final class MoldSignServer {
             return "nfc:" + target.lowercased()
         }
         guard readerCertificatesEnabled() else { throw CardError.noCard }
-        if auth.isEPass2003 {
+        if auth.tokenFamily != nil {
             guard let reader = request.tokenReader, bridgeSigningService.readersWithCards().contains(reader),
                   request.tokenCertificateDER == auth.approvedDER else { throw CardError.cardChanged }
             return reader
@@ -1194,11 +1215,11 @@ public final class MoldSignServer {
         reader: String?, auth: Authorization, expectedDER: Data?,
         _ body: (Data, (Data) throws -> Data) throws -> SignedOutput
     ) throws -> SignedOutput {
-        if auth.isEPass2003 {
+        if let family = auth.tokenFamily {
             guard let reader, let expectedDER, !auth.contactless else { throw CardError.cardChanged }
-            return try bridgeSigningService.withCredential(reader: reader, route: .ePass2003) { credential in
+            return try bridgeSigningService.withCredential(reader: reader, route: .token(family)) { credential in
                 try credential.withSignature(expectedSHA1: auth.certificateSHA1, expectedDER: expectedDER,
-                                             askingPIN: { auth.pin }, body)
+                                             expectedSignaturePIN: auth.usesSignaturePIN, askingPIN: { _ in auth.pin }, body)
             }
         }
         return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card in
@@ -1219,7 +1240,7 @@ public final class MoldSignServer {
     }
 
     private func completeLocalSignature(_ output: SignedOutput, auth: Authorization, session: String, request: BridgeRequest) {
-        if auth.isEPass2003 {
+        if auth.tokenFamily != nil {
             // No eID enrollment callback or reusable PIN session for a USB token.
             onSignResult?(request, nil)
             return

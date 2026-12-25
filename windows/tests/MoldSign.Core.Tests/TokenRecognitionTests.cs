@@ -37,8 +37,15 @@ public class TokenRecognitionTests
         foreach (var vector in vectors)
         {
             var expected = vector.GetProperty("family").ValueKind == JsonValueKind.Null ? null : vector.GetProperty("family").GetString();
-            var actual = TokenRecognizer.Family(Hex.Decode(vector.GetProperty("atr").GetString()!))?.Id();
+            var atr = Hex.Decode(vector.GetProperty("atr").GetString()!);
+            var actual = TokenRecognizer.Family(atr)?.Id();
             Assert.Equal(expected, actual);
+            if (expected == "idprime")
+            {
+                var profile = vector.TryGetProperty("profile", out var value) ? value.GetString() : null;
+                Assert.Equal(profile, TokenRecognizer.IDPrimeProfileFor(atr)?.ToString(), ignoreCase: true);
+                Assert.Equal(profile is not null, TokenRecognizer.SupportsSigning(atr));
+            }
         }
         Assert.Null(TokenRecognizer.Family(null));
     }

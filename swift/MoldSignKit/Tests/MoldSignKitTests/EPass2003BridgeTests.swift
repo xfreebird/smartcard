@@ -8,7 +8,7 @@ final class EPass2003BridgeTests: XCTestCase {
         let server: MoldSignServer
         let port: UInt16
         private let desktop: Bool
-        let certificate = TestIdentity.shared.certDER
+        let certificate: Data
         let pin: String
         var attachedIdentities: [TestIdentity]
         private(set) var connections: [SimulatedEPass2003] = []
@@ -21,9 +21,10 @@ final class EPass2003BridgeTests: XCTestCase {
             pin = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url)).syntheticPIN
             self.port = port
             self.desktop = desktop
+            certificate = identities[0].certDER
             attachedIdentities = identities
             server = MoldSignServer(tlsP12: nil, httpPort: port, allowsFileSystemRoutes: desktop)
-            let service = SigningService(ePass2003Issuers: identities.map(\.certDER))
+            let service = SigningService(tokenIssuers: identities.map(\.certDER))
             service.experimentalTokens = true
             service.readersWithCards = { ["Simulated ePass2003"] }
             service.transportFactory = { [weak self] _ in
@@ -35,7 +36,7 @@ final class EPass2003BridgeTests: XCTestCase {
                 return token
             }
             server.bridgeSigningService = service
-            server.onLocalCardSigned = { _ in XCTFail("The host must not save an ePass2003 identity or PIN") }
+            server.onLocalCardSigned = { _ in XCTFail("The host must not save a USB token identity or PIN") }
         }
 
         private func request(_ path: String, body: Data? = nil, contentType: String = "application/json") throws -> String {
@@ -71,21 +72,23 @@ final class EPass2003BridgeTests: XCTestCase {
         }
 
         func sign(selection: [String: String]?, websitePIN: String, file: URL? = nil,
+                  additionalFile: URL? = nil, algorithm: String = "SHA-1",
                   reusing id: String? = nil) throws -> (session: String?, response: String) {
             let suffix = id.map { "?use_pin_session=" + $0 } ?? ""
             let created: String
             if let file {
                 let fields = (selection ?? [:]).map { "<\($0.key)>\(BridgeWireFormat.xmlEsc($0.value))</\($0.key)>" }.joined()
+                let files = [file, additionalFile].compactMap { $0 }.map { "<filesToSign>\(BridgeWireFormat.xmlEsc($0.path))</filesToSign>" }.joined()
                 let xml = """
-                <SignFileInputModel><filesToSign>\(BridgeWireFormat.xmlEsc(file.path))</filesToSign>
-                <signFormat>XAdES-BES</signFormat><type>Embedded</type><signAlgorithm>SHA-1</signAlgorithm>
+                <SignFileInputModel>\(files)
+                <signFormat>XAdES-BES</signFormat><type>Embedded</type><signAlgorithm>\(algorithm)</signAlgorithm>
                 <certificate>\(fields)</certificate><pin>\(BridgeWireFormat.xmlEsc(websitePIN))</pin></SignFileInputModel>
                 """
                 created = try request("/sign/file" + suffix, body: Data(xml.utf8), contentType: "application/xml")
             } else {
                 var fields: [String: Any] = [
                     "data": Data("<challenge/>".utf8).base64EncodedString(), "contentType": "Xml",
-                    "signFormat": "XAdES-BES", "signatureType": "Embedded", "algorithm": "SHA-1", "pin": websitePIN,
+                    "signFormat": "XAdES-BES", "signatureType": "Embedded", "algorithm": algorithm, "pin": websitePIN,
                 ]
                 fields["certificate"] = selection
                 created = try request("/sign/data" + suffix, body: JSONSerialization.data(withJSONObject: fields))
@@ -99,18 +102,109 @@ final class EPass2003BridgeTests: XCTestCase {
         }
     }
 
-    private func verifiedSigner(_ response: String) throws -> String {
+    private func verifiedSigner(_ response: String, digest: XAdESSigner.DigestAlgorithm = .sha1) throws -> String {
         XCTAssertTrue(response.hasPrefix("HTTP/1.1 200"))
         let body = try XCTUnwrap(response.components(separatedBy: "\r\n\r\n").last)
         let result = try XCTUnwrap(BridgeWireFormat.parseJSON(Data(body.utf8))["base64File"] as? String)
-        return try verifiedSigner(xml: XCTUnwrap(Data(base64Encoded: result)))
+        return try verifiedSigner(xml: XCTUnwrap(Data(base64Encoded: result)), digest: digest)
     }
 
-    private func verifiedSigner(xml: Data) throws -> String {
+    private func verifiedSigner(xml: Data, digest: XAdESSigner.DigestAlgorithm = .sha1) throws -> String {
         let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
         XCTAssertTrue(report.signatureValid && report.contentIntact)
-        XCTAssertTrue(String(decoding: xml, as: UTF8.self).contains("xmldsig#rsa-sha1"))
+        XCTAssertTrue(String(decoding: xml, as: UTF8.self).contains(digest.signatureURI))
         return report.signer
+    }
+
+    func testSafeNetBindsNativeConsentToTheFamilyAndPINRole() throws {
+        let identity = try TestIdentity(signing: true)
+        let portal = try Portal(port: 28882, identities: [identity])
+        let service = portal.server.bridgeSigningService
+        let certificate = portal.certificate
+        let selection = ["certificateBase64": certificate.base64EncodedString()]
+        let reader = "Simulated IDPrime"
+        var connections: [SimulatedIDPrime] = []
+        var signaturePIN = true
+        var discoveredRole = true
+        var replacement: SimulatedEPass2003?
+        service.readersWithCards = { [reader] }
+        service.transportFactory = { name in
+            XCTAssertEqual(name, reader)
+            if let replacement { return replacement }
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: signaturePIN)
+            connections.append(token)
+            return token
+        }
+        var prompts = 0
+        portal.server.authorize = { request in
+            prompts += 1
+            XCTAssertTrue(request.requiresNativePIN && request.isUSBToken && request.isIDPrime)
+            XCTAssertFalse(request.isEPass2003)
+            XCTAssertEqual(request.usesSignaturePIN, discoveredRole)
+            XCTAssertEqual(request.tokenCertificateDER, certificate)
+            XCTAssertEqual(request.tokenReader, reader)
+            return .allow(pin: prompts == 2 ? "invalid" : SimulatedIDPrime.pin, certificateSHA1: request.certificateSHA1)
+        }
+        try portal.server.start()
+        defer { portal.server.stop() }
+        try portal.discover()
+        for algorithm in ["SHA-1", "MD5"] {
+            let invalid = try portal.sign(selection: selection, websitePIN: SimulatedIDPrime.pin, algorithm: algorithm)
+            XCTAssertTrue(invalid.response.hasPrefix("HTTP/1.1 400"))
+            XCTAssertEqual(prompts, 0)
+        }
+        let first = try portal.sign(selection: selection, websitePIN: "wrong", algorithm: "SHA-256")
+        XCTAssertEqual(try verifiedSigner(first.response, digest: .sha256), "TEST SEMNATAR")
+        XCTAssertEqual(connections.last?.pinReference, 0x83)
+        let again = try portal.sign(selection: selection, websitePIN: SimulatedIDPrime.pin, algorithm: "SHA-256",
+                                    reusing: XCTUnwrap(first.session))
+        XCTAssertTrue(again.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(prompts, 2)
+
+        // Neither a role change nor a new family with identical certificate bytes may inherit the PIN.
+        signaturePIN = false
+        let changed = try portal.sign(selection: selection, websitePIN: "", algorithm: "SHA-256")
+        XCTAssertTrue(changed.response.hasPrefix("HTTP/1.1 400"))
+        replacement = try SimulatedEPass2003(identities: [identity])
+        let swapped = try portal.sign(selection: selection, websitePIN: "", algorithm: "SHA-256")
+        XCTAssertTrue(swapped.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(prompts, 4)
+        XCTAssertEqual(replacement?.calls, 0)
+        XCTAssertTrue(replacement?.disconnected == true)
+        XCTAssertEqual(connections.reduce(0) { $0 + $1.pinAttempts }, 1)
+        XCTAssertEqual(connections.reduce(0) { $0 + $1.signatures }, 1)
+
+        replacement = nil
+        discoveredRole = false
+        try portal.discover()
+        let user = try portal.sign(selection: selection, websitePIN: "wrong", algorithm: "SHA-256",
+                                   reusing: XCTUnwrap(first.session))
+        XCTAssertEqual(try verifiedSigner(user.response, digest: .sha256), "TEST SEMNATAR")
+        XCTAssertEqual(prompts, 5)
+        XCTAssertEqual(connections.last?.pinReference, 0x11)
+        XCTAssertTrue(connections.allSatisfy { $0.powerCycles == 0 && $0.disconnected })
+    }
+
+    func testSafeNetSignaturePINRejectsMultipleFilesBeforeConsent() throws {
+        let identity = try TestIdentity(signing: true)
+        let portal = try Portal(port: 28884, identities: [identity], desktop: true)
+        let service = portal.server.bridgeSigningService
+        service.readersWithCards = { ["Simulated IDPrime"] }
+        service.transportFactory = { _ in try SimulatedIDPrime(identities: [identity], signaturePIN: true) }
+        portal.server.authorize = { _ in XCTFail("A multi-file request reached consent"); return .deny }
+        try portal.server.start()
+        defer { portal.server.stop() }
+        try portal.discover()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = directory.appendingPathComponent("one.xml"), second = directory.appendingPathComponent("two.xml")
+        for file in [first, second] { try Data("<challenge/>".utf8).write(to: file) }
+        let selection = ["certificateBase64": portal.certificate.base64EncodedString()]
+        let result = try portal.sign(selection: selection, websitePIN: SimulatedIDPrime.pin,
+                                     file: first, additionalFile: second, algorithm: "SHA-256")
+        XCTAssertTrue(result.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path + ".xades"))
     }
 
     func testDesktopSelectorsMustAgreeWithThePortalCertificate() throws {
