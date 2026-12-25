@@ -94,8 +94,8 @@ public sealed class AppState : INotifyPropertyChanged
     public CertificateSummary? Certificate => _wallet.Selected?.Certificate;
 
     public IReadOnlyList<CardEntry> BridgeCards => _wallet.Cards
-        .Where(c => c.Certificate is not null && c.Problem is null)
-        .Select(c => new CardEntry(c.Reader, c.Certificate!)).ToArray();
+        .Where(c => c.Problem is null)
+        .SelectMany(c => c.Certificates, (card, certificate) => new CardEntry(card.Reader, certificate)).ToArray();
 
     public string? SelectedReader => _wallet.Selected?.Reader;
 
@@ -186,6 +186,7 @@ public sealed class AppState : INotifyPropertyChanged
             if (Source is { } source) return _sourceTray ?? source.Label;
             if (TrayConnected)
             {
+                if (_wallet.Selected is { NeedsSelection: true }) return Loc.Get("Token_ChooseCertificate");
                 var holder = (_wallet.Selected is { Problem: null, Certificate: { } selected } ? selected : null)
                              ?? _wallet.Cards.FirstOrDefault(c => c.Problem is null && c.Certificate is not null)?.Certificate;
                 return holder is null ? Loc.Get("Tray_ConnectedNoHolder") : Loc.Format("Tray_Connected", holder.CommonName);
@@ -280,6 +281,16 @@ public sealed class AppState : INotifyPropertyChanged
     public void CompleteRead(WalletCard card, CertificateSummary certificate)
     {
         if (_wallet.CompleteRead(card, certificate)) Refresh();
+    }
+
+    public void CompleteRead(WalletCard card, IReadOnlyList<CertificateSummary> certificates)
+    {
+        if (_wallet.CompleteRead(card, certificates)) Refresh();
+    }
+
+    public void SelectCertificate(WalletCard card, string sha256)
+    {
+        if (!IsBusy && _wallet.SelectCertificate(card, sha256)) Refresh();
     }
 
     public void FailRead(WalletCard card, CardErrorKind problem)
@@ -500,6 +511,7 @@ public sealed class AppState : INotifyPropertyChanged
                     ? Loc.Format("Light_ReadyMany", holder, _wallet.Cards.Count)
                     : Loc.Format("Light_Ready", holder);
             case StatusLight.Reader:
+                if (selected is { NeedsSelection: true }) return Loc.Get("Token_ChooseCertificate");
                 return Loc.Get(selected is { IsReading: true } ? "Light_Reading" : "Light_Reader");
             case StatusLight.Error:
                 return selected?.Problem is { } problem ? ErrorText(problem) : Loc.Get("Error_CardStuck");

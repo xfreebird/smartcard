@@ -16,6 +16,46 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     private ReaderState _readerState = new ReaderState.NoReader();
     private volatile bool _experimentalTokens;
 
+    // All keys on one token share the same PIN counter. A delayed completion from an old
+    // insertion can only update its old object, never the replacement token's warning.
+    private sealed class TokenInsertion(int? generation)
+    {
+        public int? Generation { get; } = generation;
+        public volatile int Attempts = -1;
+        public int? Remaining => Attempts is >= 0 and var count ? count : null;
+    }
+    private readonly Dictionary<string, TokenInsertion> _insertions = new(StringComparer.Ordinal);
+
+    /// <summary>Forget warnings on removal or swap. A wallet re-read keeps the same insertion.</summary>
+    public void UpdateReaderSlots(IReadOnlyList<ReaderSlot> slots)
+    {
+        // The UI must never wait for s_cardLock, which may be waiting for the PIN dialog.
+        lock (_insertions)
+        {
+            var present = slots.Where(slot => slot.State != SlotState.Empty).ToDictionary(slot => slot.Name);
+            foreach (var reader in _insertions.Keys.Where(name => !present.ContainsKey(name)).ToArray())
+                _insertions.Remove(reader);
+            foreach (var slot in present.Values)
+                if (!_insertions.TryGetValue(slot.Name, out var known) || known.Generation != slot.Generation)
+                    _insertions[slot.Name] = new TokenInsertion(slot.Generation);
+        }
+    }
+
+    public int? TokenRemainingAttempts(string reader)
+    {
+        lock (_insertions) return _insertions.GetValueOrDefault(reader)?.Remaining;
+    }
+
+    private TokenInsertion InsertionFor(string reader)
+    {
+        lock (_insertions)
+        {
+            if (!_insertions.TryGetValue(reader, out var insertion))
+                _insertions[reader] = insertion = new TokenInsertion(null);
+            return insertion;
+        }
+    }
+
     /// <summary>
     /// Opt in to the exact supported USB token profile. Never try a second driver after a failed exchange.
     /// </summary>
@@ -85,8 +125,13 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     /// <summary>PIN-less certificate read (full mutual auth, so it takes the card lock too).</summary>
     /// <param name="reader">Reader to read; null = the connect callback's default.</param>
-    public CertificateSummary Certificate(string? reader = null) =>
-        WithCard(reader, card => ReadCertificate(card, expectedCertificateSha1: null));
+    /// <param name="expectedCertificateSha256">Required if several eligible certificates are present.</param>
+    public CertificateSummary Certificate(string? reader = null, string? expectedCertificateSha256 = null) =>
+        WithCard(reader, card => ReadCertificate(card, null, expectedCertificateSha256));
+
+    /// <summary>All eligible identities on one reader, discovered in a single PIN-free session.</summary>
+    public IReadOnlyList<CertificateSummary> Certificates(string? reader = null) =>
+        WithCard(reader, ReadCertificates);
 
     /// <summary>
     /// <c>listCards()</c> (docs/09 §3.1b): every given reader that holds a readable card, with its PIN-less
@@ -100,7 +145,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             try
             {
-                entries.Add(new CardEntry(reader, Certificate(reader)));
+                foreach (var certificate in Certificates(reader))
+                    entries.Add(new CardEntry(reader, certificate));
             }
             catch (CardException e)
             {
@@ -115,6 +161,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// the PAdES/XAdES builders use). Runs: auth → certificate → identity guard → consent → ADF → VERIFY → sign.
     /// </summary>
     /// <param name="reader">Reader holding the card to sign with; null = the connect callback's default.</param>
+    /// <param name="expectedCertificateSha256">Full SHA-256 of the selected certificate, required for a multi-identity token.</param>
     /// <param name="expectedCertificateSha1">
     /// SHA-1 of the card the user chose (wallet selection, bridge <c>certificateId</c>). A different card in the
     /// reader fails with <see cref="CardErrorKind.CardChanged"/> before consent and before VERIFY.
@@ -122,20 +169,22 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     public (byte[] Signature, CertificateSummary Certificate) SignDigestInfo(byte[] digestInfo, ConsentProvider consent,
                                                                             string requester = "Tu", string format = "RAW",
                                                                             string? reader = null,
-                                                                            string? expectedCertificateSha1 = null)
+                                                                            string? expectedCertificateSha1 = null,
+                                                                            string? expectedCertificateSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(digestInfo);
         ArgumentNullException.ThrowIfNull(consent);
         return WithCard(reader, card =>
         {
-            var summary = ReadCertificate(card, expectedCertificateSha1);
+            var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var signature = SignWithConsent(card, summary, digestInfo, consent, requester, [], format);
             return (signature, summary);
         });
     }
 
     /// <summary>Builds a detached, timestamped CMS for a SHA-256 content digest in one reader session.</summary>
-    public byte[] SignCmsForHash(byte[] digest, ConsentProvider consent, string requester = "CLI", string? reader = null)
+    public byte[] SignCmsForHash(byte[] digest, ConsentProvider consent, string requester = "CLI", string? reader = null,
+                                 string? expectedCertificateSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(digest);
         ArgumentNullException.ThrowIfNull(consent);
@@ -143,7 +192,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var snapshot = (byte[])digest.Clone();
         return WithCard(reader, card =>
         {
-            var summary = ReadCertificate(card, expectedCertificateSha1: null);
+            var summary = ReadCertificate(card, null, expectedCertificateSha256);
             var der = summary.Der;
             return _pades.BuildCms(snapshot, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, [], "CMS"));
@@ -152,17 +201,18 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     /// <summary>PAdES-T signature of <paramref name="input"/> into <paramref name="output"/>.</summary>
     /// <param name="reader">Reader holding the card to sign with; null = the connect callback's default.</param>
+    /// <param name="expectedCertificateSha256">Full SHA-256 of the selected certificate, required for a multi-identity token.</param>
     /// <param name="expectedCertificateSha1">Identity guard, see <see cref="SignDigestInfo"/>.</param>
     /// <param name="reason">Written to the signature (/Reason); null = the standard one. A stamp that names its own reason overrides it.</param>
     public SignResult SignPdf(string input, string output, ConsentProvider consent, string requester = "Tu",
                               string? reader = null, string? expectedCertificateSha1 = null, PdfStampPlacement? placement = null,
-                              PdfSignatureReason? reason = null)
+                              PdfSignatureReason? reason = null, string? expectedCertificateSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(consent);
         var pdf = ReadBoundedDocument(input);
         return WithCard(reader, card =>
         {
-            var summary = ReadCertificate(card, expectedCertificateSha1);
+            var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var der = summary.Der;
             var signed = _pades.Sign(pdf, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, [Path.GetFileName(input)], "PAdES-T"), placement, reason);
@@ -176,7 +226,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>Signs an immutable in-memory PDF while retaining the shared card-operation lock.
     /// The consent callback sees the exact certificate before PIN verification and may reject it.</summary>
     public byte[] SignPdfBytes(byte[] pdf, ConsentProvider consent, string requester = "Local automation",
-                               string? reader = null, PdfSignatureReason? reason = null, PdfStampPlacement? placement = null)
+                               string? reader = null, PdfSignatureReason? reason = null, PdfStampPlacement? placement = null,
+                               string? expectedCertificateSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
@@ -184,7 +235,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var snapshot = (byte[])pdf.Clone();
         return WithCard(reader, card =>
         {
-            var summary = ReadCertificate(card, expectedCertificateSha1: null);
+            var summary = ReadCertificate(card, null, expectedCertificateSha256);
             var der = summary.Der;
             return _pades.Sign(snapshot, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), placement, reason);
@@ -193,17 +244,19 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     /// <summary>XAdES signature over <paramref name="files"/> written to <paramref name="output"/>.</summary>
     /// <param name="reader">Reader holding the card to sign with; null = the connect callback's default.</param>
+    /// <param name="expectedCertificateSha256">Full SHA-256 of the selected certificate, required for a multi-identity token.</param>
     /// <param name="expectedCertificateSha1">Identity guard, see <see cref="SignDigestInfo"/>.</param>
     public SignResult SignXades(IReadOnlyList<string> files, XadesFormat format, XadesPackaging packaging,
                                 string output, ConsentProvider consent, string requester = "Tu",
-                                string? reader = null, string? expectedCertificateSha1 = null, string? digestAlgorithm = null)
+                                string? reader = null, string? expectedCertificateSha1 = null, string? digestAlgorithm = null,
+                                string? expectedCertificateSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(consent);
         var label = format switch { XadesFormat.Bes => "XAdES-BES", XadesFormat.T => "XAdES-T", _ => "XAdES-C" };
         return WithCard(reader, card =>
         {
-            var summary = ReadCertificate(card, expectedCertificateSha1);
+            var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var der = summary.Der;
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
@@ -222,22 +275,33 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// </summary>
     public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
                            string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
-                           PdfSignatureReason? reason = null)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        if (!SignatureFormats.Allowed(input).Contains(format))
-            throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
-        var output = SignatureFormats.OutputPath(input, format);
-        return SignatureFormats.ToXades(format) is { } xades
-            ? SignXades([input], xades, packaging, output, consent, requester, reader, expectedCertificateSha1)
-            : SignPdf(input, output, consent, requester, reader, expectedCertificateSha1, reason: reason);
-    }
+                           PdfSignatureReason? reason = null) =>
+        SignDocument(new(input, format), packaging, consent, requester, reader, expectedCertificateSha1, null, reason);
 
     public SignResult SignVisible(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
         PdfStampPlacement placement, string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null)
     {
         if (format != SignatureFormat.PadesT) throw new ArgumentException("A visible stamp requires a PDF signature", nameof(format));
-        return SignPdf(input, SignatureFormats.OutputPath(input, format), consent, requester, reader, expectedCertificateSha1, placement);
+        return SignDocument(new(input, format, placement), packaging, consent, requester, reader, expectedCertificateSha1, null, null);
+    }
+
+    public SignResult SignDocument(SigningDocumentJob job, XadesPackaging packaging, ConsentProvider consent,
+        string reader, string certificateSha1, string? certificateSha256, PdfSignatureReason? reason) =>
+        SignDocument(job, packaging, consent, "Tu", reader, certificateSha1, certificateSha256, reason);
+
+    private SignResult SignDocument(SigningDocumentJob job, XadesPackaging packaging, ConsentProvider consent,
+        string requester, string? reader, string? expectedCertificateSha1, string? expectedCertificateSha256,
+        PdfSignatureReason? reason)
+    {
+        var (input, format, stamp) = job;
+        ArgumentNullException.ThrowIfNull(input);
+        if (!SignatureFormats.Allowed(input).Contains(format))
+            throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
+        var output = SignatureFormats.OutputPath(input, format);
+        return SignatureFormats.ToXades(format) is { } xades
+            ? SignXades([input], xades, packaging, output, consent, requester, reader, expectedCertificateSha1,
+                expectedCertificateSha256: expectedCertificateSha256)
+            : SignPdf(input, output, consent, requester, reader, expectedCertificateSha1, stamp, reason, expectedCertificateSha256);
     }
 
     /// <summary>
@@ -390,7 +454,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     // MARK: - Internals
 
-    private sealed record LocalCard(CosmoXCard? Eid, EPass2003Card? Token);
+    private sealed record LocalCard(CosmoXCard? Eid, EPass2003Card? Token, TokenInsertion? Insertion = null);
 
     private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly)
     {
@@ -401,7 +465,11 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
         var enabled = ExperimentalTokens;
         if (supported && !eidOnly && enabled)
-            return new LocalCard(null, OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled));
+        {
+            var insertion = InsertionFor(transport.ReaderName);
+            var token = OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled);
+            return new LocalCard(null, token, insertion);
+        }
 
         if ((supported || ExperimentalTokens || eidOnly) && TokenRecognizer.Family(atr) is { } family)
             throw new CardException(CardErrorKind.UnsupportedToken, $"{family.DisplayName()} is unavailable for this operation.");
@@ -443,6 +511,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                             ("atr", DiagnosticValue.Hex(TokenRecognizer.DiagnosticAtr(atr ?? []))));
                     PublishReaderState(new ReaderState.Busy(connected, SigningStep.Authenticating));
                     Report(SigningStep.Authenticating);
+                    // PC/SC also accepts substrings. A wallet selection must never drift to a similar reader name.
+                    if (reader is not null && EPass2003Card.Matches(atr) && !string.Equals(reader, connected, StringComparison.Ordinal))
+                        throw new CardException(CardErrorKind.CardChanged, "The selected token reader changed.");
                     var result = operation(OpenCard(transport, atr, eidOnly));
                     PublishReaderState(idle);
                     log.Record("card.session.done", ("ms", Elapsed()));
@@ -469,12 +540,25 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// Reads the certificate and applies the identity guard (docs/09 §3.1b) before anything else happens: the
     /// consent UI, the stored-PIN lookup and VERIFY all run only for the expected card.
     /// </summary>
-    private CertificateSummary ReadCertificate(LocalCard card, string? expectedCertificateSha1)
+    private CertificateSummary ReadCertificate(LocalCard card, string? expectedCertificateSha1,
+                                               string? expectedCertificateSha256)
+    {
+        var candidates = ReadCertificates(card);
+        // The legacy SHA-1 guard cannot select a container. Never choose by enumeration order.
+        var matches = expectedCertificateSha256 is null ? candidates :
+            candidates.Where(c => c.Sha256.Equals(expectedCertificateSha256, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Count != 1)
+            throw new CardException(CardErrorKind.CardChanged, "Select one available signing certificate by SHA-256.");
+        var summary = matches[0];
+        CosmoXCard.EnsureExpectedCard(summary.Der, expectedCertificateSha1);
+        return summary;
+    }
+
+    private IReadOnlyList<CertificateSummary> ReadCertificates(LocalCard card)
     {
         Report(SigningStep.ReadingCertificate);
-        var der = card.Token?.Certificate ?? card.Eid!.ReadCertificate();
-        CosmoXCard.EnsureExpectedCard(der, expectedCertificateSha1);
-        return CertificateSummary.FromDer(der) with { IsEPass2003 = card.Token is not null };
+        if (card.Token is not { } token) return [CertificateSummary.FromDer(card.Eid!.ReadCertificate())];
+        return token.Certificates.Select(der => CertificateSummary.FromDer(der) with { IsEPass2003 = true }).ToArray();
     }
 
     private static Func<string?, ICardTransport> AnyReader(Func<ICardTransport> connect)
@@ -492,15 +576,20 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             digestInfo = (byte[])digestInfo.Clone();
             EPass2003Card.ValidateDigestInfo(digestInfo);
         }
+        // Keep the DER used for signing separate from the copy given to the consent code.
+        var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
         var answer = consent(new ConsentRequest
         {
             Requester = requester,
             Documents = documents,
             Format = format,
-            Certificate = summary,
+            Certificate = presented,
+            RemainingAttempts = card.Insertion?.Remaining,
         });
         if (answer.IsCancelled)
             throw new CardException(CardErrorKind.Cancelled, "Signing cancelled by the user");
+
+        if (card.Token is not null) summary.EnsureSameCard(presented);
 
         // Never auto-retry a PIN (protects the retry counter): a WrongPin bubbles up to the caller,
         // which deletes the stored PIN and shows the remaining attempts.
@@ -510,7 +599,17 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             if (!ExperimentalTokens)
                 throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
             Report(SigningStep.Signing);
-            return token.Sign(digestInfo, answer.Pin!, summary.Der);
+            try
+            {
+                var signature = token.Sign(digestInfo, answer.Pin!, summary.Der);
+                card.Insertion!.Attempts = -1;
+                return signature;
+            }
+            catch (CardException error) when (error.Kind is CardErrorKind.WrongPin or CardErrorKind.PinBlocked)
+            {
+                if (error.RemainingAttempts is { } attempts) card.Insertion!.Attempts = attempts;
+                throw;
+            }
         }
         var eid = card.Eid!;
         eid.SelectGenericAdf();

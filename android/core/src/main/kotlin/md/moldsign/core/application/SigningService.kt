@@ -29,8 +29,11 @@ interface SigningService {
     val readerState: StateFlow<ReaderState>
     val progress: StateFlow<SigningStep>
 
-    /** Holder certificate summary of the card in [reader] (`null` = first card): mutual auth + EF 0001, no PIN. */
+    /** Only when [reader] has a single signing identity. Never choose a container by position. */
     fun certificate(reader: String? = null): CertificateSummary
+
+    /** All eligible signing certificates in one PIN-free reader session. */
+    fun certificates(reader: String? = null): List<CertificateSummary> = listOf(certificate(reader))
 
     /*
      * Signing calls take the card to use: [reader] routes the session (several cards can be connected,
@@ -144,7 +147,19 @@ class CardSigningService(
     }
 
     override fun certificate(reader: String?): CertificateSummary =
-        withSigningCard(reader, null) { it.certificate }
+        certificates(reader).singleOrNull() ?: throw CardError.Protocol("Select an ePass2003 certificate")
+
+    override fun certificates(reader: String?): List<CertificateSummary> =
+        withCard(reader, token = { token, _ ->
+            token.certificates.map { CertificateSummary.parse(it).copy(isEPass2003 = true) }
+        }) { card -> listOf(CertificateSummary.parse(readEIDCertificate(card))) }
+
+    private fun readEIDCertificate(card: CosmoXCard): ByteArray {
+        card.selectMF()
+        card.selectGenericADF()
+        step(SigningStep.ReadingCertificate)
+        return card.readCertificate()
+    }
 
     override fun signPdf(
         input: Document,
@@ -259,15 +274,20 @@ class CardSigningService(
     }
 
     /** Both card types supply the same document formats with one authenticated signature. */
-    private class SigningCard(val certificate: CertificateSummary, val selected: Boolean = true, val sign: (ByteArray, CharArray) -> ByteArray)
+    private class SigningCard(val certificate: CertificateSummary, val sign: (ByteArray, CharArray) -> ByteArray)
 
     private fun <T> withSigningCard(reader: String?, expectedSha1: String?, block: (SigningCard) -> T): T =
         withCard(reader, token = { token, disconnect ->
-            val der = token.certificate
-            CosmoXCard.checkIdentity(der, expectedSha1)
+            if (reader.isNullOrBlank() || expectedSha1.isNullOrBlank()) {
+                throw CardError.Protocol("Select the USB token and certificate first")
+            }
+            // SHA-1 is the existing wallet/bridge routing identifier. The approved DER binds the actual key.
+            val der = token.certificates.singleOrNull { Sha.sha1(it).toHex().equals(expectedSha1.trim(), ignoreCase = true) }
+                ?: throw CardError.CardChanged(expectedSha1, "")
             val summary = CertificateSummary.parse(der.copyOf()).copy(isEPass2003 = true)
-            block(SigningCard(summary, !reader.isNullOrBlank() && !expectedSha1.isNullOrBlank()) { digestInfo, pin ->
+            block(SigningCard(summary) { digestInfo, pin ->
                 if (!experimentalTokens()) throw UnsupportedTokenException(TokenFamily.EPASS2003)
+                if (!der.contentEquals(summary.der)) throw CardError.CardChanged(expectedSha1, "")
                 val signature = token.sign(digestInfo, der, pin)
                 // Remove token power before timestamping or any network call, also on exceptional exit.
                 disconnect()
@@ -275,10 +295,7 @@ class CardSigningService(
                 signature
             })
         }) { card ->
-            card.selectMF()
-            card.selectGenericADF()
-            step(SigningStep.ReadingCertificate)
-            val der = card.readCertificate()
+            val der = readEIDCertificate(card)
             CosmoXCard.checkIdentity(der, expectedSha1)
             block(SigningCard(CertificateSummary.parse(der)) { digestInfo, pin ->
                 card.selectGenericADF()
@@ -296,7 +313,6 @@ class CardSigningService(
         return RawSigner { digestInfo ->
             if (invoked) throw CardError.Protocol("A signing session can sign only once")
             invoked = true
-            if (!card.selected) throw CardError.Protocol("Select the USB token and certificate first")
             if (request.certificate.isEPass2003 && PhoneSignerDigestPolicy.algorithm(digestInfo) == null)
                 throw CardError.Protocol("Unsupported token signature input")
             val pin = when (val answer = consent.obtain(request)) {

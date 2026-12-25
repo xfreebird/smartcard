@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Security.Cryptography.Xml;
 using System.Xml;
+using System.Xml.Linq;
 using MoldSign.App.Services;
 using MoldSign.Core.PhoneSigner;
 
@@ -105,7 +106,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
         _client.DefaultRequestHeaders.Remove("Origin");
         var input = Path.Combine(Path.GetTempPath(), "input.pdf");
         var output = Path.Combine(Path.GetTempPath(), "signed.pdf");
-        var body = JsonSerializer.Serialize(new { originalFile = input, signedFile = output, pin = "untrusted-client-pin" });
+        var body = JsonSerializer.Serialize(new { originalFile = input, signedFile = output, certificateId = "", pin = "untrusted-client-pin" });
         // A submitted PIN cannot bypass consent; no file adapter is called when the user cancels.
         using var cancelled = await _client.PostAsync("/sign/pdf", new StringContent(body, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, cancelled.StatusCode);
@@ -436,12 +437,112 @@ public sealed class BridgeHostTests : IAsyncLifetime
     }
 
     /// <summary>The same host around another signing service, for a test that brings its own timestamp authority.</summary>
-    private async Task RestartWithSigningAsync(SigningService signing)
+    private async Task RestartWithSigningAsync(SigningService signing, IBridgeFileSigner? fileSigner = null)
     {
         await _server.DisposeAsync();
         _server = new BridgeHost(BridgeOriginPolicy.Default, () => _identity, () => _cards, signing,
-            request => { Interlocked.Increment(ref _consents); return _consent(request); }, _httpPort, _client.BaseAddress!.Port);
+            request => { Interlocked.Increment(ref _consents); return _consent(request); }, _httpPort, _client.BaseAddress!.Port,
+            fileSigner: fileSigner);
         await _server.StartAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EPass2003SelectorsMustAgreeWithTheExactLiveCertificateOnEveryRoute(bool xml)
+    {
+        using var pair = new SigningCoreTests.TestIdentity(withSecond: true);
+        using var pki = new SigningCoreTests.FakePki(pair);
+        var sessions = new List<SimulatedEPass2003>();
+        var swapped = false;
+        var service = EPass2003Tests.Service(() =>
+        {
+            var session = new SimulatedEPass2003(pair);
+            if (swapped) session.Objects = new EPass2003Files(pair.Certificate);
+            sessions.Add(session);
+            return session;
+        }, pair, pki);
+        var signer = new RecordingFileSigner();
+        await RestartWithSigningAsync(service, signer);
+        _server.AllowsLegacyDesktopClient = true;
+        var one = CertificateSummary.FromDer(pair.Certificate) with { IsEPass2003 = true };
+        var two = CertificateSummary.FromDer(pair.Second!.Certificate) with { IsEPass2003 = true };
+        var selected = Convert.ToBase64String(two.Der);
+        var stale = Convert.ToBase64String(one.Der);
+        var id = two.Sha1.ToLowerInvariant();
+        _consent = request =>
+        {
+            two.EnsureSameCard(request.Certificate);
+            return ConsentResult.WithPin(EPass2003Tests.SyntheticPin);
+        };
+
+        foreach (var route in new[] { "/sign/data", "/sign/file", "/sign/pdf" })
+        {
+            if (route != "/sign/data") _client.DefaultRequestHeaders.Remove("Origin");
+            var path = Path.Combine(Path.GetTempPath(), "test-input.pdf");
+            Task<HttpResponseMessage> Submit(string? der, string? legacyId, string? flatDer = null, string? flatId = null)
+            {
+                var fields = new Dictionary<string, object>();
+                if (route == "/sign/data")
+                {
+                    fields["data"] = "PGRvYy8+";
+                    fields["contentType"] = "Xml";
+                    fields["signFormat"] = "XAdES-BES";
+                }
+                else if (route == "/sign/file") fields["filesToSign"] = new[] { path };
+                else fields["originalFile"] = path;
+                if (flatDer != null) fields["certificateBase64"] = flatDer;
+                if (flatId != null) fields["certificateId"] = flatId;
+                var certificate = new Dictionary<string, string>();
+                if (der != null) certificate["certificateBase64"] = der;
+                if (legacyId != null) certificate["certificateId"] = legacyId;
+                if (xml)
+                {
+                    var document = new XElement("request", fields.Select(f => new XElement(f.Key, f.Value)),
+                        new XElement("certificate", certificate.Select(f => new XElement(f.Key, f.Value))));
+                    return _client.PostAsync(route, new StringContent(document.ToString(), Encoding.UTF8, "application/xml"));
+                }
+                fields["certificate"] = certificate;
+                return _client.PostAsync(route, new StringContent(JsonSerializer.Serialize(fields), Encoding.UTF8, "application/json"));
+            }
+            var opened = sessions.Count;
+            // A single available certificate must not become the default for a stale or ID-only selection.
+            _cards = [new(SimulatedEPass2003.Name, two)];
+            foreach (var (der, selector, flatDer, flatId) in new (string?, string?, string?, string?)[]
+            {
+                (null, id, null, null), (null, one.Sha1, null, null), (stale, null, null, null),
+                ("   ", null, null, null), (null, null, "   ", null),
+                (selected, one.Sha1, null, null), (selected, id, stale, null), (selected, id, null, one.Sha1),
+            })
+            {
+                using var rejected = await Submit(der, selector, flatDer, flatId);
+                Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            }
+            _cards = [new(SimulatedEPass2003.Name, one), new(SimulatedEPass2003.Name, two)];
+            using var ambiguous = await Submit(null, null);
+            Assert.Equal(HttpStatusCode.BadRequest, ambiguous.StatusCode);
+            Assert.Equal(opened, sessions.Count);
+            using var created = await Submit(selected, id);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            using var result = await _client.GetAsync(created.Headers.Location);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+
+            // The wallet still advertises both identities after the physical token changed.
+            swapped = true;
+            var prompts = _consents;
+            using var outdated = await Submit(selected, id);
+            Assert.Equal(HttpStatusCode.Created, outdated.StatusCode);
+            using var refused = await _client.GetAsync(outdated.Headers.Location);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(prompts, _consents);
+            Assert.Equal(0, sessions[^1].PinAttempts);
+            swapped = false;
+        }
+        Assert.Equal(3, _consents);
+        Assert.Equal(2, signer.Calls); // File routes use the recording adapter, data signs the XML in memory.
+        Assert.Equal(0, pair.SignCalls);
+        Assert.Equal(1, pair.Second.SignCalls);
+        Assert.Equal(1, sessions.Sum(s => s.PinAttempts));
     }
 
     private sealed class RecordingFileSigner : IBridgeFileSigner

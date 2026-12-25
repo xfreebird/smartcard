@@ -34,7 +34,7 @@ public sealed class BridgeHost(
 {
     private sealed record Result(string? Base64, string? Error, string? Payload = null, string ContentType = "application/json");
     private sealed record Document(byte[] Bytes, string ContentType, string Format, string Packaging,
-        string Algorithm, string? Certificate, BridgeFileSigningRequest? FileRequest = null);
+        string Algorithm, CertificateSelection Certificate, BridgeFileSigningRequest? FileRequest = null);
     private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch,
         BridgeRemoteCard? Remote = null);
     /// <summary>A portal batch signed by a remote card: the session that started it, for which origin and card.</summary>
@@ -216,10 +216,10 @@ public sealed class BridgeHost(
         return new CertificateModel
         {
             CertificateId = entry.Certificate.Sha1.ToLowerInvariant(),
-            Label = entry.Certificate.CommonName,
+            Label = entry.Certificate.SigningLabel,
             ProviderId = $"PKCS11-{index}",
             Policy = "1.2.498.3.32.1.1",
-            CertificateName = $"{entry.Certificate.CommonName} (null) (1.2.498.3.32.1.1)",
+            CertificateName = $"{entry.Certificate.SigningLabel} (null) (1.2.498.3.32.1.1)",
             SubjectDN = BrowserDN(certificate.SubjectName),
             IssuerDN = BrowserDN(certificate.IssuerName),
             Authority = false,
@@ -290,10 +290,61 @@ public sealed class BridgeHost(
         return HttpMethods.IsPost(request.Method) && (path is "/certificates/refresh" or "/sign/pdf" or "/sign/file");
     }
 
+    // A legacy certificateId is a SHA-1 identifier. It can confirm an exact selection but must
+    // never select a token container on its own or silently fall back to a renewed credential.
+    private sealed record CertificateSelection(string? Base64, string? Id)
+    {
+        public static CertificateSelection Read(JsonElement root)
+        {
+            // Both flat desktop fields and the portal's nested certificate object are in use.
+            var fields = root.EnumerateObject().ToList();
+            foreach (var property in root.EnumerateObject())
+                if (property.Name.Equals("certificate", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind != JsonValueKind.Null)
+                    fields.AddRange(property.Value.EnumerateObject());
+            string? Field(string name) => Unique(fields.Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.Value.GetString()));
+            return new(Field("certificateBase64"), Field("certificateId"));
+        }
+
+        public static CertificateSelection Read(XDocument xml)
+        {
+            string? Field(string name) => Unique(xml.Descendants()
+                .Where(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                .Select(e => e.HasElements ? throw new InvalidDataException("Invalid certificate selector") : e.Value));
+            return new(Field("certificateBase64"), Field("certificateId"));
+        }
+
+        private static string? Unique(IEnumerable<string?> values)
+        {
+            var distinct = values.Distinct().Take(2).ToArray();
+            if (distinct.Length > 1) throw new InvalidDataException("Conflicting certificate selectors");
+            return distinct.FirstOrDefault();
+        }
+
+        public CardEntry Resolve(IReadOnlyList<CardEntry> available)
+        {
+            if (!string.IsNullOrEmpty(Base64))
+            {
+                var selected = Convert.FromBase64String(Base64);
+                available = available.Where(c => c.Certificate.Der.AsSpan().SequenceEqual(selected)).ToArray();
+            }
+            if (available.Count != 1) throw new InvalidDataException("Select an available signing certificate");
+            var card = available[0];
+            if (Id is not null && card.Certificate.IsEPass2003 && string.IsNullOrWhiteSpace(Base64))
+                throw new InvalidDataException("A token certificate ID requires its exact certificate");
+            if (Id is not null && (card.Certificate.IsEPass2003 || Id.Length > 0) &&
+                !card.Certificate.Sha1.Equals(Id, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The certificate ID does not match the signing certificate");
+            return card;
+        }
+    }
+
     private static async Task<Document> ParseFileAsync(HttpContext context)
     {
         var xmlResponse = context.Request.ContentType?.Contains("xml", StringComparison.OrdinalIgnoreCase) == true;
         Dictionary<string, string?> fields;
+        CertificateSelection certificate;
         List<string> files;
         if (xmlResponse)
         {
@@ -303,6 +354,7 @@ public sealed class BridgeHost(
                 MaxCharactersInDocument = BridgeProtocol.MaxRequestBodyBytes,
             });
             var xml = await XDocument.LoadAsync(reader, LoadOptions.None, context.RequestAborted);
+            certificate = CertificateSelection.Read(xml);
             fields = xml.Descendants().Where(e => !e.HasElements).GroupBy(e => e.Name.LocalName)
                 .ToDictionary(g => g.Key, g => (string?)g.First().Value);
             files = xml.Descendants().Where(e => e.Name.LocalName == "filesToSign" && !e.HasElements).Select(e => e.Value).ToList();
@@ -313,8 +365,7 @@ public sealed class BridgeHost(
                 new JsonDocumentOptions { MaxDepth = 16 }, context.RequestAborted);
             fields = json.RootElement.EnumerateObject().Where(p => p.Value.ValueKind is JsonValueKind.String or JsonValueKind.Null)
                 .ToDictionary(p => p.Name, p => p.Value.GetString());
-            if (json.RootElement.TryGetProperty("certificate", out var cert) && cert.ValueKind == JsonValueKind.Object &&
-                cert.TryGetProperty("certificateBase64", out var value)) fields["certificateBase64"] = value.GetString();
+            certificate = CertificateSelection.Read(json.RootElement);
             files = json.RootElement.TryGetProperty("filesToSign", out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray().Select(e => e.GetString() ?? "").ToList() : [];
             if (fields.TryGetValue("signatureFile", out var signature) && !string.IsNullOrEmpty(signature))
@@ -337,8 +388,8 @@ public sealed class BridgeHost(
         var algorithm = Field("signAlgorithm") ?? Field("algorithm") ?? "SHA-256";
         if (algorithm is not ("SHA-1" or "SHA-256")) throw new InvalidDataException("Unsupported digest algorithm");
         var packaging = string.Equals(Field("type"), "Embedded", StringComparison.OrdinalIgnoreCase) ? XadesPackaging.Enveloping : XadesPackaging.Detached;
-        var fileRequest = new BridgeFileSigningRequest(files, destination, format, packaging, algorithm, Field("certificateBase64"), pdf, xmlResponse);
-        return new Document([], pdf ? "Pdf" : "Xml", format, "", algorithm, fileRequest.CertificateBase64, fileRequest);
+        var fileRequest = new BridgeFileSigningRequest(files, destination, format, packaging, algorithm, certificate.Base64, pdf, xmlResponse);
+        return new Document([], pdf ? "Pdf" : "Xml", format, "", algorithm, certificate, fileRequest);
     }
 
     private async Task CreateAsync(HttpContext context)
@@ -351,12 +402,7 @@ public sealed class BridgeHost(
             try { remote = RemoteCard?.Invoke(); }
             catch (Exception error) { throw new InvalidDataException(RemoteErrorMessage?.Invoke(error) ?? error.Message, error); }
             IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
-            var selected = string.IsNullOrWhiteSpace(document.Certificate) ? null :
-                Convert.FromBase64String(document.Certificate);
-            var card = selected is not null
-                ? available.FirstOrDefault(c => c.Certificate.Der.AsSpan().SequenceEqual(selected))
-                : available.Count == 1 ? available[0] : null;
-            if (card is null) throw new InvalidDataException("Select an available signing certificate");
+            var card = document.Certificate.Resolve(available);
             if (_sessions.Count >= 128) { context.Response.StatusCode = 429; return; }
             var id = Guid.NewGuid().ToString();
             var origin = context.Request.Headers.Origin.ToString();
@@ -469,12 +515,18 @@ public sealed class BridgeHost(
                     {
                         // Consent happens before reading any requested path. Ignore a submitted PIN:
                         // a local client must not bypass the app's explicit authorization UI.
+                        // A queued file request can outlive a token swap. Confirm the exact live identity
+                        // before showing a PIN prompt, then check it again while signing the approved file.
+                        var presented = job.Card.Certificate.IsEPass2003
+                            ? signing.Certificate(job.Card.Reader, job.Card.Certificate.Sha256)
+                            : job.Card.Certificate;
                         var decision = Authorize(new ConsentRequest
                         {
                             Requester = "MoldSign Desktop Suite",
                             Documents = fileRequest.Files.Append(fileRequest.Destination).ToArray(),
                             Format = fileRequest.Format,
-                            Certificate = job.Card.Certificate,
+                            Certificate = presented,
+                            RemainingAttempts = presented.IsEPass2003 ? signing.TokenRemainingAttempts(job.Card.Reader) : null,
                         });
                         if (decision.IsCancelled) throw new OperationCanceledException("Signing cancelled");
                         ConsentResult Approved(ConsentRequest request)
@@ -601,7 +653,8 @@ public sealed class BridgeHost(
             File.WriteAllBytes(input, job.Document.Bytes);
             var requester = Uri.TryCreate(job.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
             if (pdf)
-                signing.SignPdf(input, output, authorize, requester, job.Card.Reader, job.Card.Certificate.Sha1, placement);
+                signing.SignPdf(input, output, authorize, requester, job.Card.Reader, job.Card.Certificate.Sha1, placement,
+                    expectedCertificateSha256: job.Card.Certificate.Sha256);
             else
             {
                 var format = job.Document.Format switch
@@ -614,7 +667,8 @@ public sealed class BridgeHost(
                 var packaging = job.Document.Packaging.Equals("Embedded", StringComparison.OrdinalIgnoreCase)
                     ? XadesPackaging.Enveloping : XadesPackaging.Detached;
                 signing.SignXades([input], format, packaging, output, authorize, requester,
-                    job.Card.Reader, job.Card.Certificate.Sha1, digestAlgorithm: job.Document.Algorithm);
+                    job.Card.Reader, job.Card.Certificate.Sha1, digestAlgorithm: job.Document.Algorithm,
+                    expectedCertificateSha256: job.Card.Certificate.Sha256);
             }
             return File.ReadAllBytes(output);
         }
@@ -624,7 +678,7 @@ public sealed class BridgeHost(
     private static async Task<Document> ParseAsync(HttpContext context)
     {
         string data, contentType, format, packaging, algorithm;
-        string? certificate;
+        CertificateSelection certificate;
         if (context.Request.ContentType?.Contains("xml", StringComparison.OrdinalIgnoreCase) == true)
         {
             using var reader = XmlReader.Create(context.Request.Body, new XmlReaderSettings
@@ -639,7 +693,7 @@ public sealed class BridgeHost(
             format = Field("signFormat") ?? "XAdES-T";
             packaging = Field("signatureType") ?? "Embedded";
             algorithm = Field("algorithm") ?? "SHA-256";
-            certificate = Field("certificateBase64");
+            certificate = CertificateSelection.Read(xml);
         }
         else
         {
@@ -651,8 +705,7 @@ public sealed class BridgeHost(
             format = Field("signFormat") ?? "XAdES-T";
             packaging = Field("signatureType") ?? "Embedded";
             algorithm = Field("algorithm") ?? "SHA-256";
-            certificate = json.RootElement.TryGetProperty("certificate", out var cert) && cert.ValueKind == JsonValueKind.Object &&
-                cert.TryGetProperty("certificateBase64", out var value) ? value.GetString() : null;
+            certificate = CertificateSelection.Read(json.RootElement);
         }
         if (string.IsNullOrWhiteSpace(data)) throw new InvalidDataException("Missing document data");
         if (contentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||

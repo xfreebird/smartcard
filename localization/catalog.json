@@ -21302,6 +21302,15 @@
     },
     {
       "platform": "apple",
+      "key": "token_choose_certificate",
+      "translations": {
+        "ro": "Alege certificatul de semnare",
+        "en": "Choose a signing certificate",
+        "ru": "Выберите сертификат для подписи"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "token_epass_pin_hint",
       "translations": {
         "ro": "PIN ePass2003 (4–16 caractere)",
@@ -21356,6 +21365,15 @@
     },
     {
       "platform": "linux",
+      "key": "token_choose_certificate",
+      "translations": {
+        "ro": "Alege certificatul de semnare",
+        "en": "Choose a signing certificate",
+        "ru": "Выберите сертификат для подписи"
+      }
+    },
+    {
+      "platform": "linux",
       "key": "token_epass_pin_hint",
       "translations": {
         "ro": "PIN ePass2003 (4–16 caractere)",
@@ -21410,6 +21428,15 @@
     },
     {
       "platform": "android",
+      "key": "token_choose_certificate",
+      "translations": {
+        "ro": "Alege certificatul de semnare",
+        "en": "Choose a signing certificate",
+        "ru": "Выберите сертификат для подписи"
+      }
+    },
+    {
+      "platform": "android",
       "key": "token_epass_pin_hint",
       "translations": {
         "ro": "PIN ePass2003 (4–16 caractere)",
@@ -21460,6 +21487,15 @@
         "ro": "Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.",
         "en": "Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.",
         "ru": "Подписывайте документы с помощью совместимого токена STISC ePass2003. Вводите PIN-код токена при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ChooseCertificate",
+      "translations": {
+        "ro": "Alege certificatul de semnare",
+        "en": "Choose a signing certificate",
+        "ru": "Выберите сертификат для подписи"
       }
     },
     {

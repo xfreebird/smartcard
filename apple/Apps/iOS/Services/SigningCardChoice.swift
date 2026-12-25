@@ -75,6 +75,10 @@ struct SigningCardChoice: View {
                                   title: model.certificate?.holder ?? model.status.title,
                                   caption: model.certificate == nil ? nil : model.selectedCard?.reader)
                     }.disabled(!model.canChangeSigningMethod).accessibilityIdentifier("signing.reader.cards")
+                    if let selected = model.selectedCard, selected.tokenCertificates.count > 1 {
+                        Divider().padding(.leading, 56)
+                        TokenCertificateMenu(slot: selected).padding(.horizontal, 16).padding(.vertical, 8)
+                    }
                 }
             }
             .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 22))

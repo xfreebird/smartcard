@@ -14,6 +14,8 @@ class EPass2003Test {
     private val info = vectors.hex("digestInfo")
     private val pin get() = vectors.str("syntheticPIN").toCharArray()
     private val der get() = SimulatedEPass2003.certificate
+    private val issuer = SimulatedEPass2003.issuer
+    private val pair = listOf(SimulatedEPass2003.first, SimulatedEPass2003.second)
     private val expected = Sha.sha1(der).toHex()
 
     @Test fun sharedSecureMessagingVectors() {
@@ -63,7 +65,7 @@ class EPass2003Test {
             val token = SimulatedEPass2003()
             val privateFile = token.files.getValue(0x24A0)
             token.files[0x24A0] = privateFile.changed(index)
-            assertThrows(CardError.Protocol::class.java) { EPass2003Card(token, der) }
+            assertThrows(CardError.Protocol::class.java) { EPass2003Card(token, issuer) }
             assertEquals(0, token.pinAttempts)
         }
         val files = SimulatedEPass2003().files
@@ -75,7 +77,7 @@ class EPass2003Test {
     @Test fun guardChecksRunBeforeThePinChallengeAndConsumeTheSession() {
         fun refuse(digestInfo: ByteArray = info, certificate: ByteArray = der, login: CharArray = pin) {
             val token = SimulatedEPass2003()
-            EPass2003Card(token, der).use { card ->
+            EPass2003Card(token, issuer).use { card ->
                 val before = token.calls
                 val error = assertThrows(CardError::class.java) { card.sign(digestInfo, certificate, login) }
                 if (!der.contentEquals(certificate)) assertTrue(error is CardError.CardChanged)
@@ -94,7 +96,134 @@ class EPass2003Test {
                         tsa: TrustServices = OfflineValidatorTest.FakeTsa()) =
         CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
             pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), experimentalTokens = enabled
-        ).apply { openEPass2003 = { EPass2003Card(it, der) } }
+        ).apply { openEPass2003 = { EPass2003Card(it, issuer) } }
+
+    @Test fun bothCredentialsSignWithTheSelectedHandleDespiteReorderedFiles() {
+        // Same subject, different certificates and RSA keys. The cert suffix deliberately
+        // disagrees with the key suffix so matching by order cannot accidentally succeed.
+        fun present(mapped: Boolean) = SimulatedEPass2003(pair, includeMap = mapped).apply {
+            val a = files.getValue(0x24C0)
+            files[0x24C0] = files.getValue(0x24C1)
+            files[0x24C1] = a
+        }
+        val discovery = present(true)
+        val summaries = service(discovery).certificates(discovery.readerName)
+        assertEquals(pair.map { Sha.sha1(it.certificate).toHex() }.sorted(), summaries.map { it.sha1Hex }.sorted())
+        assertTrue(summaries.all { it.isEPass2003 })
+        assertEquals(0, discovery.pinAttempts)
+        assertTrue(discovery.closed)
+        for ((index, credential) in pair.withIndex()) {
+            val token = present(mapped = index == 1)
+            val selection = summaries.single { credential.certificate.contentEquals(it.der) }
+            val message = "Selected credential".toByteArray()
+            val result = service(token).signDigestInfo(DigestInfo.sha256(message), "test", Consent {
+                selection.requireSameCard(it.certificate)
+                ConsentResult.Pin(pin)
+            }, reader = token.readerName, expectedCertificateSha1 = selection.sha1Hex.lowercase())
+            assertArrayEquals(credential.certificate, result.certificateDer)
+            assertTrue(java.security.Signature.getInstance("SHA256withRSA").run {
+                initVerify(credential.publicKey)
+                update(message)
+                verify(result.signature)
+            })
+            assertEquals(if (index == 0) 0xA020 else 0xA040, token.selectedHandle)
+            assertEquals(1, token.pinAttempts)
+            assertEquals(1, token.signatures)
+        }
+    }
+
+    @Test fun expiredCredentialIsNeitherOfferedNorASigningFallback() {
+        val expired = SimulatedEPass2003.expired
+        val current = SimulatedEPass2003.second
+        fun present() = SimulatedEPass2003(listOf(expired, current), includeMap = true)
+        val discovery = present()
+        val summary = service(discovery).certificates(discovery.readerName).single()
+        assertArrayEquals(current.certificate, summary.der)
+        assertEquals(0, discovery.pinAttempts)
+        val token = present()
+        val result = service(token).signDigestInfo(info, "test", Consent { ConsentResult.Pin(pin) },
+            reader = token.readerName, expectedCertificateSha1 = summary.sha1Hex)
+        assertArrayEquals(current.certificate, result.certificateDer)
+        assertEquals(0xA040, token.selectedHandle)
+        val refused = present()
+        assertThrows(CardError.CardChanged::class.java) {
+            service(refused).signDigestInfo(info, "test", Consent { error("Unexpected PIN request") },
+                reader = refused.readerName, expectedCertificateSha1 = Sha.sha1(expired.certificate).toHex())
+        }
+        assertEquals(0, refused.pinAttempts)
+        val allExpired = SimulatedEPass2003(listOf(expired))
+        assertThrows(CardError.Protocol::class.java) { service(allExpired).certificates(allExpired.readerName) }
+        assertEquals(0, allExpired.pinAttempts)
+    }
+
+    @Test fun ambiguousOrStaleSelectionsNeverReachLogin() {
+        val singular = SimulatedEPass2003(pair)
+        assertThrows(CardError.Protocol::class.java) { service(singular).certificate(singular.readerName) }
+        assertEquals(0, singular.pinAttempts)
+        for (selector in listOf(null, "", Sha.sha1(der.changed(0)).toHex())) {
+            val token = SimulatedEPass2003(pair)
+            assertThrows(CardError::class.java) {
+                service(token).signDigestInfo(info, "test", Consent { error("Unexpected PIN request") },
+                    reader = token.readerName, expectedCertificateSha1 = selector)
+            }
+            assertEquals(0, token.pinAttempts)
+            assertFalse(token.confirmPowerOff)
+        }
+        val token = SimulatedEPass2003(pair)
+        EPass2003Card(token, issuer).use { card ->
+            assertThrows(CardError.Protocol::class.java) { card.certificate }
+            val stale = card.certificates.last()
+            stale[0] = stale[0] xor 1
+            assertThrows(CardError.CardChanged::class.java) { card.sign(info, stale, pin) }
+        }
+        assertEquals(0, token.pinAttempts)
+    }
+
+    @Test fun ineligibleNeighborNeverHidesTheUsableCredential() {
+        for (flag in listOf(324, 333)) { // CKA_SIGN off or CKA_ALWAYS_AUTHENTICATE on
+            val token = SimulatedEPass2003(pair, includeMap = true)
+            token.files[0x24A0] = token.files.getValue(0x24A0).changed(flag)
+            val available = service(token).certificates(token.readerName)
+            assertArrayEquals(pair.last().certificate, available.single().der)
+            assertEquals(0, token.pinAttempts)
+        }
+    }
+
+    @Test fun renewalWithTheSamePublicKeyStillUsesTheChosenCertificateAndHandle() {
+        val renewed = SimulatedEPass2003.Credential(4, reuseKeyOf = pair.first())
+        val token = SimulatedEPass2003(listOf(pair.first(), renewed), includeMap = true)
+        val result = service(token).signDigestInfo(info, "test", Consent {
+            assertArrayEquals(renewed.certificate, it.certificate.der)
+            ConsentResult.Pin(pin)
+        }, reader = token.readerName, expectedCertificateSha1 = Sha.sha1(renewed.certificate).toHex())
+        assertArrayEquals(renewed.certificate, result.certificateDer)
+        assertEquals(0xA040, token.selectedHandle)
+    }
+
+    @Test fun inconsistentMappingAndDuplicateCertificatesFailBeforeLogin() {
+        fun refuse(token: SimulatedEPass2003) {
+            assertThrows(CardError.Protocol::class.java) { service(token).certificates(token.readerName) }
+            assertEquals(0, token.pinAttempts)
+            assertTrue(token.closed)
+        }
+        refuse(SimulatedEPass2003(listOf(pair.first(), pair.first())))
+        // Duplicate the private handle, then separately cross the two map records.
+        refuse(SimulatedEPass2003(pair).apply {
+            val privateKey = files.getValue(0x24A1)
+            privateKey[privateKey.size - 4] = 0x20
+        })
+        refuse(SimulatedEPass2003(pair, includeMap = true).apply {
+            val map = files.getValue(0x2420)
+            map[36] = 0x20
+            map[60] = 0
+        })
+        // After two entries, reject nonzero padding in the empty record, a later record or a partial tail.
+        for (offset in listOf(88, 104, 1023)) {
+            refuse(SimulatedEPass2003(pair, includeMap = true).apply {
+                files.getValue(0x2420)[offset] = 1
+            })
+        }
+    }
 
     @Test fun unsupportedReadersAndDisabledTokensGetNoCommands() {
         val token = SimulatedEPass2003()
@@ -246,7 +375,7 @@ class EPass2003Test {
         val sha1Info = "3021300906052B0E03021A05000414".decodeHex() + Sha.sha1(message)
         for ((algorithm, input) in mapOf("SHA1withRSA" to sha1Info, "SHA256withRSA" to DigestInfo.sha256(message))) {
             val token = SimulatedEPass2003()
-            EPass2003Card(token, der).use { card ->
+            EPass2003Card(token, issuer).use { card ->
                 val signature = card.sign(input, der, pin)
                 assertTrue(java.security.Signature.getInstance(algorithm).run {
                     initVerify(SimulatedEPass2003.publicKey)

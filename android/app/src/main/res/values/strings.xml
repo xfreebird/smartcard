@@ -580,6 +580,7 @@ eSemnBun</string>
   <string name="computer_scan_unavailable">Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.</string>
   <string name="token_experimental_title">Token-uri USB (experimental)</string>
   <string name="token_experimental_detail">Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</string>
+  <string name="token_choose_certificate">Alege certificatul de semnare</string>
   <string name="token_epass_pin_hint">PIN ePass2003 (4–16 caractere)</string>
   <string name="token_epass_pin_description">Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</string>
   <string name="token_epass_pin_unknown">Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.</string>

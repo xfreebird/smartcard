@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,8 +28,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.presentation.toCardWalletContent
+import md.moldsign.app.presentation.tokenDescription
 import md.moldsign.app.ui.components.CardWallet
 import md.moldsign.app.ui.features.SigningMethodMenu
+import md.moldsign.core.TokenFamily
+import md.moldsign.core.WalletCard
 
 /** NFC stays compact; reader setup and connected cards are visible where the user needs them. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,9 +84,14 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
                     HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     ChoiceRow(Icons.Outlined.PersonOutline,
                         status.wallet.selectedCard?.certificate?.commonName
+                            ?: TokenFamily.EPASS2003.displayName.takeIf { status.wallet.selectedCard?.needsCertificateChoice == true }
                             ?: md.moldsign.app.presentation.statusLabel(androidx.compose.ui.platform.LocalContext.current, status),
                         caption = status.wallet.selectedCard?.readerName,
                         enabled = enabled, onClick = { readerCards = true }, modifier = Modifier.testTag("signing.reader.cards"))
+                }
+                if (!nfc) status.wallet.selectedCard?.takeIf { it.choices.isNotEmpty() }?.let { card ->
+                    HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    TokenCertificatePicker(vm, card, enabled)
                 }
                 if (nfc && compact && vm.demoMode) {
                     val certificate = status.wallet.selectedCard?.certificate
@@ -141,6 +150,36 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
                     Text(card.commonName, Modifier.weight(1f))
                     Text(card.serialHex.takeLast(8), style = MaterialTheme.typography.bodySmall)
                 }
+            }
+        }
+    }
+}
+
+/** Keep the reader carousel independent of the signing certificate selected on each token. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled: Boolean) {
+    var open by remember(card.readerId, card.generation, card.choices) { mutableStateOf(false) }
+    val title = stringResource(R.string.token_choose_certificate)
+    ChoiceRow(Icons.Outlined.Badge, card.certificate?.commonName ?: title,
+        caption = card.certificate?.tokenDescription() ?: TokenFamily.EPASS2003.displayName,
+        enabled = enabled, onClick = { open = true }, modifier = Modifier.testTag("token.certificate.choose"))
+    if (open) ModalBottomSheet(onDismissRequest = { open = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(card.readerName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                card.choices.forEachIndexed { index, certificate ->
+                    AuthenticationOption(certificate.commonName,
+                        selected = card.certificate?.der.contentEquals(certificate.der), enabled = enabled,
+                        detail = certificate.tokenDescription(), modifier = Modifier.testTag("token.certificate.$index"),
+                        onClick = { vm.selectCertificate(card, certificate); open = false })
+                }
+            }
+            TextButton(onClick = { open = false }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_close))
             }
         }
     }

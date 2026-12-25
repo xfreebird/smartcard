@@ -10,6 +10,15 @@ public interface IDocumentSigner
     SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
                     string requester = "Tu", string? reader = null, string? expectedCertificateSha1 = null,
                     PdfSignatureReason? reason = null);
+
+    /// <summary>Route a wallet job by its selected identity. Single-identity signers retain the legacy calls.</summary>
+    SignResult SignDocument(SigningDocumentJob job, XadesPackaging packaging, ConsentProvider consent,
+        string reader, string certificateSha1, string? certificateSha256, PdfSignatureReason? reason) =>
+        job.Stamp is not null && job.Format == SignatureFormat.PadesT
+            ? SignVisible(job.Path, job.Format, packaging, consent, job.Stamp with { Reason = job.Stamp.Reason ?? reason },
+                reader: reader, expectedCertificateSha1: certificateSha1)
+            : Sign(job.Path, job.Format, packaging, consent, reader: reader,
+                expectedCertificateSha1: certificateSha1, reason: reason);
 }
 
 public sealed record SigningDocumentJob(string Path, SignatureFormat Format, PdfStampPlacement? Stamp = null);
@@ -48,12 +57,8 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var result = job.Stamp is not null && job.Format == SignatureFormat.PadesT
-                        ? signer.SignVisible(job.Path, job.Format, packaging, Authorize,
-                            job.Stamp with { Reason = job.Stamp.Reason ?? reason }, reader: reader,
-                            expectedCertificateSha1: certificateSha1)
-                        : signer.Sign(job.Path, job.Format, packaging, Authorize, reader: reader,
-                            expectedCertificateSha1: certificateSha1, reason: reason);
+                    var result = signer.SignDocument(job, packaging, Authorize, reader, certificateSha1,
+                        selectedCertificate?.Sha256, reason);
                     results.Add(result);
                     completed?.Invoke(job, result);
                 }

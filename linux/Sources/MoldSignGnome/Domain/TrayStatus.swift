@@ -9,6 +9,7 @@ struct TrayStatus: Equatable {
     let text: String
 
     static func from(cards: [CardSlot], selected: CardSlot?, status: ReaderStatus) -> TrayStatus {
+        if case .chooseCertificate = status { return TrayStatus(connected: true, text: status.title) }
         // cards that are only "in error" count as not connected
         let usable = cards.filter { $0.certificate != nil || $0.problem == nil }
         if !usable.isEmpty {

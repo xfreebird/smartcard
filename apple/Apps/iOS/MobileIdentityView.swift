@@ -87,7 +87,7 @@ struct IdentitySession: View {
         return model.nfcAvailable
     }
     private var identityReaders: [CardSlot] {
-        model.cards.filter { $0.certificate?.isEPass2003 != true }
+        model.cards.filter { !$0.isToken }
     }
     private var reader: CardSlot? {
         #if DEBUG && targetEnvironment(simulator)

@@ -22,10 +22,11 @@ final class BridgeAuthorizationCoordinator {
         // Never let a stale or unrecognized reader request use an eID credential for a token.
         guard incoming.isEPass2003 == (target?.isEPass2003 == true) else { return .deny }
         if incoming.isEPass2003 {
-            guard incoming.requiresNativePIN, let target, incoming.certificateSHA1 == target.sha1Hex else { return .deny }
+            guard incoming.requiresNativePIN, let target, incoming.certificateSHA1 == target.sha1Hex,
+                  incoming.tokenCertificateDER == target.der, incoming.tokenReader != nil else { return .deny }
         }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
-        let holder = target?.holder ?? incoming.certificateHolder ?? "—"
+        let holder = target?.signingLabel ?? incoming.certificateHolder ?? "—"
         if incoming.isEPass2003 || policy.requiresConsent(origin: incoming.origin) {
             let answer = await decision.request(fallback: (false, false), present: {
                 request = ConsentRequest(request: incoming, holder: holder,

@@ -577,6 +577,7 @@ eSemnBun</string>
   <string name="computer_scan_unavailable">The camera cannot be used right now. Scan the code with your phone\'s Camera app.</string>
   <string name="token_experimental_title">USB tokens (experimental)</string>
   <string name="token_experimental_detail">Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.</string>
+  <string name="token_choose_certificate">Choose a signing certificate</string>
   <string name="token_epass_pin_hint">ePass2003 PIN (4–16 characters)</string>
   <string name="token_epass_pin_description">Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.</string>
   <string name="token_epass_pin_unknown">Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</string>

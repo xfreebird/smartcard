@@ -341,8 +341,9 @@ func usage(_ status: Int32 = 1) -> Never {
              --diagnostic-log <file>           append a diagnostic report without personal data
              --experimental-tokens             recognize USB tokens
              --epass2003                       use with --experimental-tokens and --reader NAME
-                                               cert reads the certificate without a PIN. For sign, xades,
-                                               sign-hex or cms-for-hash add --signing-certificate SHA256.
+                                               cert lists eligible certificates without a PIN. Select one
+                                               with --signing-certificate SHA256 to export when several exist.
+                                               The selector is required for sign, xades, sign-hex and cms-for-hash.
                                                Use redirected --pin-stdin or the hidden prompt. MSIGN_PIN is ignored.
                                                sign-hex accepts a SHA-256 or SHA-1 DigestInfo only.
     """)
@@ -429,7 +430,7 @@ if outputMode == .silent {
 var signingCertificate: String?
 if let i = args.firstIndex(of: "--signing-certificate") {
     let acceptsFingerprint = ["sign", "xades"].contains(args[1])
-        || (ePassReader != nil && ["sign-hex", "cms-for-hash"].contains(args[1]))
+        || (ePassReader != nil && ["cert", "sign-hex", "cms-for-hash"].contains(args[1]))
     guard acceptsFingerprint, i + 1 < args.count, args[i + 1].utf8.count == 64,
           args[i + 1].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     signingCertificate = args[i + 1].lowercased()
@@ -484,29 +485,48 @@ case "card":
 case "cert":
     guard args.count == 2 || (args.count == 4 && args[2] == "--out" && !args[3].hasPrefix("-")) else { usage() }
     do {
-        let der: Data
+        let destination = args.count == 4 ? args[3] : nil
+        let certificates: [Data]
         if let reader = ePassReader {
-            if args.count == 4, FileManager.default.fileExists(atPath: args[3]) { throw FileProtectionError.outputExists }
-            der = try SigningService.shared.ePass2003Certificate(reader: reader)
+            if let destination, FileManager.default.fileExists(atPath: destination) { throw FileProtectionError.outputExists }
+            let eligible = try SigningService.shared.ePass2003Certificates(reader: reader)
+            guard !eligible.isEmpty else {
+                commandFailure("NO_CERTIFICATE", "The token has no eligible signing certificate.")
+            }
+            if let signingCertificate {
+                certificates = eligible.filter { $0.sha256().hexString.lowercased() == signingCertificate }
+                guard certificates.count == 1 else {
+                    commandFailure("INVALID_ARGUMENT", "The fingerprint must match exactly one ePass2003 certificate.")
+                }
+            } else {
+                certificates = eligible
+            }
         } else {
             let card = try openCard()
             defer { card.disconnect() }
             try card.authenticate()
             try card.selectMF()
             try card.selectGenericADF()
-            der = try card.readCertificate()
+            certificates = [try card.readCertificate()]
         }
-        let s = SigningService.CertificateSummary(der: der)
-        print("Holder:   \(s.holder)")
-        print("Subject:  \(s.subjectDN)")
-        print("Issuer:   \(s.issuer)")
-        print("Serial:   \(s.serialDecimal)")
-        if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
-        print("SHA-1:    \(s.sha1Hex)")
-        print("SHA-256:  \(der.sha256().hexString)")
-        if let i = args.firstIndex(of: "--out"), i + 1 < args.count {
-            try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: args[i + 1]))
-            print("Saved:    \(args[i + 1])")
+        if destination != nil, certificates.count != 1 {
+            commandFailure("INVALID_ARGUMENT", "Multiple certificates found. Use --signing-certificate SHA256 with --out.")
+        }
+        for (index, der) in certificates.enumerated() {
+            if index > 0 { print() }
+            if certificates.count > 1 { print("Certificate \(index + 1) of \(certificates.count)") }
+            let s = SigningService.CertificateSummary(der: der)
+            print("Holder:   \(s.holder)")
+            print("Subject:  \(s.subjectDN)")
+            print("Issuer:   \(s.issuer)")
+            print("Serial:   \(s.serialDecimal)")
+            if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
+            print("SHA-1:    \(s.sha1Hex)")
+            print("SHA-256:  \(der.sha256().hexString)")
+        }
+        if let destination, let der = certificates.first {
+            try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: destination))
+            print("Saved:    \(destination)")
         }
     } catch {
         fail(error)

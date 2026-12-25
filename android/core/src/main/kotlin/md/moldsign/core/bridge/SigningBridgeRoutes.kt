@@ -3,6 +3,7 @@ package md.moldsign.core
 import java.io.Closeable
 import java.net.URLDecoder
 import java.security.SecureRandom
+import java.security.cert.CertificateFactory
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -128,13 +129,18 @@ class SigningBridgeRoutes(
     private fun certificates(): BridgeResponse {
         val models = cards().mapIndexed { index, card ->
             val c = card.certificate
-            val label = c.commonName + ByteArray(2).also(random::nextBytes).toHex()
+            // A renewal can leave two valid certificates with the same holder and issuer.
+            val name = if (c.isEPass2003) {
+                val expiry = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(c.notAfter)
+                "${c.commonName} · $expiry · SHA-256 ${Sha.sha256(card.der).toHex().take(16)}…"
+            } else c.commonName
+            val label = if (c.isEPass2003) name else name + ByteArray(2).also(random::nextBytes).toHex()
             "{" + listOf(
                 "certificateId" to MiniJson.quote(c.sha1Hex),
                 "label" to MiniJson.quote(label),
                 "providerId" to MiniJson.quote("libbit4xpki.so-$index"),
                 "policy" to MiniJson.quote("1.2.498.3.32.1.1"),
-                "certificateName" to MiniJson.quote("${c.commonName} (null) (1.2.498.3.32.1.1)"),
+                "certificateName" to MiniJson.quote("$name (null) (1.2.498.3.32.1.1)"),
                 "subjectDN" to MiniJson.quote(c.subjectDn),
                 "issuerDN" to MiniJson.quote(c.issuerDn),
                 "authority" to "false",
@@ -149,6 +155,39 @@ class SigningBridgeRoutes(
 
     // ------------------------------------------------------------------ /sign/data
 
+    /** A desktop client can send the certificate at the top level, in the model, or in both. */
+    private fun signingCertificate(body: Map<String, Any?>): ByteArray? {
+        fun decode(value: Any?): ByteArray {
+            require(value is String && value.isNotBlank())
+            return Base64.getDecoder().decode(value.filterNot { it.isWhitespace() })
+        }
+
+        val flat = if (body.containsKey("certificateBase64")) decode(body["certificateBase64"]) else null
+        val model = body["certificate"]
+        val nested = when (model) {
+            null, "" -> null
+            is Map<*, *> -> {
+                // Legacy clients send an empty model or a single empty field for no selection.
+                val encoded = model["certificateBase64"]
+                if (model.isEmpty() || (flat == null && model.size == 1 && encoded == "")) null else decode(encoded)
+            }
+            else -> throw IllegalArgumentException()
+        }
+        require(flat == null || nested == null || flat.contentEquals(nested))
+        val der = flat ?: nested
+        if (der != null) {
+            val certificate = CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream())
+            require(certificate.encoded.contentEquals(der))
+        }
+        // A certificate ID can corroborate the selection, but cannot choose a credential by itself.
+        for (fields in listOfNotNull(body, model as? Map<*, *>)) {
+            if (!fields.containsKey("certificateId")) continue
+            val id = fields["certificateId"]
+            require(id is String && der != null && id.equals(Sha.sha1(der).toHex(), ignoreCase = true))
+        }
+        return der
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun startSignData(request: BridgeRequest): BridgeResponse {
         val body = try {
@@ -160,20 +199,10 @@ class SigningBridgeRoutes(
             ?: return BridgeResponse.json(400, """{"error":"missing data"}""")
         val contentType = (body["contentType"] as? String).orEmpty()
         val signFormat = (body["signFormat"] as? String) ?: "XAdES-T"
-        // A missing or empty selection means the only connected card. Never fall back for malformed DER.
-        val certificateDer = when (val model = body["certificate"]) {
-            null, "" -> null
-            is Map<*, *> -> {
-                val encoded = model["certificateBase64"]
-                when {
-                    model.isEmpty() || (model.size == 1 && encoded == "") -> null
-                    encoded !is String -> return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
-                    else -> runCatching { Base64.getDecoder().decode(encoded.filterNot { it.isWhitespace() }) }
-                        .getOrNull()?.takeIf { it.isNotEmpty() }
-                        ?: return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
-                }
-            }
-            else -> return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
+        val certificateDer = try {
+            signingCertificate(body)
+        } catch (_: Exception) {
+            return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
         }
         val job = SignJob(
             origin = request.header("origin"),
@@ -231,6 +260,9 @@ class SigningBridgeRoutes(
             val sessionConsent = Consent { request ->
                 card.certificate.requireSameCard(request.certificate)
                 if (card.certificate.isEPass2003) {
+                    val current = pickCard(card.der)
+                    if (current.readerId != card.readerId) throw CardError.NoCard()
+                    card.certificate.requireSameCard(current.certificate)
                     consent.obtain(request)
                 } else if (reusable != null) {
                     ConsentResult.Pin(reusable.copyOf())
@@ -274,8 +306,9 @@ class SigningBridgeRoutes(
         if (certificateDer == null) {
             return available.singleOrNull() ?: throw CardError.Format("Several cards are connected: select a certificate")
         }
-        return available.firstOrNull { it.der.contentEquals(certificateDer) }
-            ?: throw CardError.NoCard("The card of the selected certificate is not connected")
+        val matches = available.filter { it.der.contentEquals(certificateDer) }
+        if (matches.isEmpty()) throw CardError.NoCard("The card of the selected certificate is not connected")
+        return matches.singleOrNull() ?: throw CardError.Format("The selected certificate is present in several readers")
     }
 
     private fun describe(e: Throwable): String = when (e) {

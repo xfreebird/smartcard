@@ -13,10 +13,12 @@ extension IdentityCardContent {
             ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
         let accessible: String
-        if let problem = card.problem {
+        if card.needsCertificateChoice {
+            accessible = [card.reader, L10n.text(.token_choose_certificate)].joined(separator: ", ")
+        } else if let problem = card.problem {
             accessible = "\(certificate?.holder ?? card.reader), \(problem)"
         } else if let certificate {
-            accessible = [certificate.holder, validityLabel, validity ?? "—"].joined(separator: ", ")
+            accessible = [certificate.signingLabel, validityLabel, validity ?? "—"].joined(separator: ", ")
         } else {
             accessible = L10n.text(.ui_card_in_value_reading, card.reader)
         }

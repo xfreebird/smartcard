@@ -70,6 +70,7 @@ import md.moldsign.core.Document
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
 import md.moldsign.core.Verdict
+import md.moldsign.core.WalletCard
 import java.io.File
 import java.util.UUID
 
@@ -245,7 +246,7 @@ class MainViewModel @JvmOverloads constructor(
         explicitReader = null
         val expected = knownCards.value.firstOrNull { it.sha1Hex == id }?.der ?: return
         if (!expected.contentEquals(wallet.selectedCard?.certificate?.der))
-            wallet.readyCards.firstOrNull { expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
+            wallet.readyCards.firstOrNull { it.certificate?.isEPass2003 != true && expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
     }
 
     fun setDefaultCard(id: String) {
@@ -712,10 +713,18 @@ class MainViewModel @JvmOverloads constructor(
         val selected = container.wallet.value.selectedCard?.takeIf { it.readerId == readerId } ?: return
         explicitReader = readerId to selected.generation
         // Browsing live reader slots must not quietly re-register a forgotten card.
-        selected.certificate?.let { card ->
+        selected.certificate?.takeUnless { it.isEPass2003 }?.let { card ->
             if (knownCards.value.any { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) })
                 applyDefault(card.sha1Hex)
         }
+    }
+
+    fun selectCertificate(card: WalletCard, certificate: CertificateSummary) {
+        if (_working.value || container.busy.value || container.isDemo || signingMethod.value != SigningMethod.Reader) return
+        container.selectCertificate(card, certificate)
+        val selected = container.wallet.value.selectedCard ?: return
+        if (selected.readerId == card.readerId && selected.generation == card.generation && selected.isReady)
+            explicitReader = card.readerId to card.generation
     }
 
     fun rereadCards() = container.rereadCards()
@@ -843,13 +852,14 @@ documents.copy(source, target)
         clearSignedResults()
         if (container.isDemo && !demoMode) return
         val status = container.status.value
-        val card = status.wallet.selectedCard
+        // The combined status can lag a certificate choice by one emission.
+        val card = container.wallet.value.selectedCard
         val certificate = card?.certificate
         // Demo explores both choices through the isolated simulated signing service.
         // It must never open a real NFC session or request a real PIN.
         val nfc = signingMethod.value == SigningMethod.NFC && !container.isDemo
         val selectedNfc = nfcIdentity.value
-        if ((!nfc && (card == null || certificate == null)) || status.busy) {
+        if ((!nfc && (card == null || certificate == null)) || container.busy.value) {
             _message.value = UiMessage.Status(status)
             return
         }

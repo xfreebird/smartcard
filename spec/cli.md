@@ -16,6 +16,8 @@ For agent requests use [the desktop MCP server](mcp.md). The desktop app owns th
 esemnbun capabilities [--json]                    Discover supported commands and formats without card/PIN access
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1 and SHA-256
+esemnbun cert --experimental-tokens --epass2003 --reader NAME
+         [--signing-certificate SHA256] [--out NEW.der]
 esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
          [--reason standard|approved|endorsed|<text>]            the signature reason
@@ -55,13 +57,17 @@ Use at most one output mode, including aliases. In silent mode, redirect input u
 
 ### Experimental Feitian ePass2003
 
-Use `readers --experimental-tokens` to find the exact reader name. Check the certificate locally before signing. The `cert` command requires no PIN and rejects `--pin-stdin`.
+Use `readers --experimental-tokens` to find the exact reader name. For ePass2003, `cert` lists all eligible signing certificates on the token without a PIN. It rejects `--pin-stdin`. Check the holder, validity and SHA-256 fingerprint locally before signing.
 
 ```sh
 esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>"
+esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>" \
+  --signing-certificate "<64 hexadecimal digits from cert>" --out selected.der
 esemnbun sign input.pdf signed.pdf --experimental-tokens --epass2003 --reader "<reader name>" \
   --signing-certificate "<64 hexadecimal digits from cert>"
 ```
+
+Add `--signing-certificate SHA256` to `cert` to display one certificate. The fingerprint must match exactly one eligible certificate, ignoring hexadecimal letter case. With `--out`, the CLI saves that certificate in DER format to a new file. Export without a fingerprint works only when the token has one eligible certificate.
 
 For **each** token signing command, supply all four options shown with `sign`. The reader and certificate must match before login. Use the hidden prompt or redirect the token PIN through `--pin-stdin`. Silent mode requires redirected input. The CLI ignores `MSIGN_PIN` for this token. A failed login may cost a PIN attempt. Stop if the result is uncertain.
 

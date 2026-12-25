@@ -76,6 +76,7 @@ final class FakeBridge: BridgeHosting {
 /// Answers certificate reads from a table: a certificate, or a problem when the reader is missing.
 final class FakeCardData: CardDataProviding {
     var certificates: [String: SigningService.CertificateSummary] = [:]
+    var multiple: [String: [SigningService.CertificateSummary]] = [:]
     var stored: Set<String> = []
     var deferred = false
     private(set) var reads: [String] = []
@@ -84,8 +85,9 @@ final class FakeCardData: CardDataProviding {
     func read(reader: String, completion: @escaping (CardReadResult) -> Void) {
         reads.append(reader)
         let certificate = certificates[reader]
-        let result = CardReadResult(certificate: certificate, problem: certificate == nil ? "Card unavailable" : nil,
-                                    hasStoredPIN: certificate.map { stored.contains($0.sha1Hex) } ?? false)
+        let available = multiple[reader] ?? certificate.map { [$0] } ?? []
+        let result = CardReadResult(certificates: available, problem: available.isEmpty ? "Card unavailable" : nil,
+                                    hasStoredPIN: available.contains { stored.contains($0.sha1Hex) })
         if deferred { pending.append { _ in completion(result) } } else { completion(result) }
     }
 
@@ -181,9 +183,12 @@ enum Fixtures {
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
                             notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000),
                             isEPass2003: Bool = false) -> SigningService.CertificateSummary {
-        .init(der: Data(holder.utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
+        .init(der: Data((isEPass2003 ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
               serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter, isEPass2003: isEPass2003)
     }
+
+    /// Same name and end date, so a person must be able to distinguish these by their fingerprints.
+    static let tokenChoices = ["111122223333", "444455556666"].map { certificate(sha1: $0, isEPass2003: true) }
 
     static let readers = ["Reader A 00 00", "Reader B 01 00", "Reader C 02 00"]
 

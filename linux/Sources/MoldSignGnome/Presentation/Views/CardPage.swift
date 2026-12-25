@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 
 /// docs/10 §4.2 + §0 "Card" (LNX-09, UX-02, UX-07): the card wallet (pick the card here as well), then the selected
 /// card's certificate, its stored PIN and troubleshooting. No card: an `AdwStatusPage` whose illustration is the
@@ -18,6 +19,7 @@ final class CardPage {
     private let validRow: Widget
     private let serialRow: Widget
     private let sha1Row: Widget
+    private let sha256Row: Widget
     private let readerRow: Widget
     private let pinGroup: Widget
     private let pinRow: Widget
@@ -57,9 +59,11 @@ final class CardPage {
         validRow = field(.ui_valid_until) { controller.selectedCard?.certificate?.notAfter.map(Format.longDate) }
         serialRow = field(.ui_serial_number) { controller.selectedCard?.certificate?.serialDecimal }
         sha1Row = field(.ui_sha_1_fingerprint) { controller.selectedCard?.certificate?.sha1Hex }
+        sha256Row = field(.cert_label_sha_256_fingerprint) { controller.selectedCard?.certificate?.der.sha256().hexString }
         readerRow = field(.ui_reader) { controller.selectedCard?.reader }
         addClasses(sha1Row, ["monospace-subtitle"])
-        for row in [issuerRow, validRow, serialRow, sha1Row, readerRow] {
+        addClasses(sha256Row, ["monospace-subtitle"])
+        for row in [issuerRow, validRow, serialRow, sha1Row, sha256Row, readerRow] {
             addClasses(row, ["property"])
             adw_expander_row_add_row(certificate.cast(), row)
         }
@@ -118,7 +122,7 @@ final class CardPage {
             return
         }
         gtk_stack_set_visible_child_name(stack, "cards")
-        setVisible(cardTips, c.selectedCard?.certificate?.isEPass2003 != true)
+        setVisible(cardTips, c.selectedCard?.isEPass2003 != true)
 
         guard let card = c.selectedCard, let cert = card.certificate else {
             setVisible(certGroup, false)
@@ -133,7 +137,10 @@ final class CardPage {
         adw_action_row_set_subtitle(issuerRow.cast(), escapeMarkup(cert.issuerName))
         adw_action_row_set_subtitle(validRow.cast(), cert.notAfter.map(Format.longDate) ?? "—")
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))
-        adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex)
+        setVisible(sha1Row, !cert.isEPass2003)
+        setVisible(sha256Row, cert.isEPass2003)
+        if cert.isEPass2003 { adw_action_row_set_subtitle(sha256Row.cast(), cert.der.sha256().hexString) }
+        else { adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex) }
         adw_action_row_set_subtitle(readerRow.cast(), escapeMarkup(card.reader))
 
         let pinText: String

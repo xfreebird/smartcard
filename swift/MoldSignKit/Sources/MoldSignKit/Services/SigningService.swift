@@ -22,6 +22,7 @@ public final class SigningService: @unchecked Sendable {
         public let serialDecimal: String
         public let sha1Hex: String
         public let notAfter: Date?
+        public var isCurrentlyValid: Bool { (try? X509Validity(der).isCurrent) == true }
         /// For the ID-card face: the subject's SN / GN, else `holder` split at the first space
         /// (Moldovan CNs are "Surname Given").
         public let surname: String
@@ -135,13 +136,14 @@ public final class SigningService: @unchecked Sendable {
         get { optionsLock.lock(); defer { optionsLock.unlock() }; return tokensEnabled }
         set { optionsLock.lock(); tokensEnabled = newValue; optionsLock.unlock() }
     }
-    private var certificateByReader: [String: CertificateSummary] = [:]
+    private var certificatesByReader: [String: [CertificateSummary]] = [:]
 
-    private let ePass2003Issuer: Data?
-    public init() { ePass2003Issuer = nil }
+    private let ePass2003Issuers: [Data]?
+    public init() { ePass2003Issuers = nil }
 
-    /// Internal fixture service, pinned to the test issuer. The shared service always uses MDQSign.
-    init(ePass2003Issuer: Data) { self.ePass2003Issuer = ePass2003Issuer }
+    /// Fixture issuers are internal. The shared service always uses the pinned MDQSign chain.
+    convenience init(ePass2003Issuer: Data) { self.init(ePass2003Issuers: [ePass2003Issuer]) }
+    init(ePass2003Issuers: [Data]) { self.ePass2003Issuers = ePass2003Issuers }
 
     /// Runs `body` with a freshly authenticated card (secure channel up), serialized with every other card call.
     public func withCard<T>(reader: String? = nil, progress: ((Step) -> Void)? = nil,
@@ -195,11 +197,15 @@ public final class SigningService: @unchecked Sendable {
     }
 
     private func trustedToken(on transport: CardTransport) throws -> EPass2003Card {
-        let token = try EPass2003Card(transport: transport) { self.experimentalTokens }
-        let valid = ePass2003Issuer.map { Validator.verifiesIssuer(of: token.certificate, issuer: $0) }
-            ?? Validator.verifiesOfflineChain(leafDER: token.certificate)
-        guard valid else { throw CardError.signFailed("Expected an MDQSign ePass2003 certificate") }
-        return token
+        try EPass2003Card(transport: transport, eligible: { der in
+            if let issuers = self.ePass2003Issuers {
+                return issuers.contains { Validator.verifiesIssuer(of: der, issuer: $0) }
+            }
+            let fields = try CertFields(der)
+            guard fields.issuerDER == (try CertFields(ChainCerts.mdQSign)).subjectDER else { return false }
+            guard Validator.verifiesOfflineChain(leafDER: der) else { throw CardError.cardChanged }
+            return true
+        }, signingEnabled: { self.experimentalTokens })
     }
 
     #if os(macOS) || os(Linux)
@@ -216,7 +222,13 @@ public final class SigningService: @unchecked Sendable {
     }
 
     public func ePass2003Certificate(reader: String) throws -> Data {
-        try withEPass2003(reader: reader) { $0.certificate }
+        let certificates = try ePass2003Certificates(reader: reader)
+        guard certificates.count == 1 else { throw CardError.cardChanged }
+        return certificates[0]
+    }
+
+    public func ePass2003Certificates(reader: String) throws -> [Data] {
+        try withEPass2003(reader: reader) { $0.identities.map(\.certificate) }
     }
 
     public func withEPass2003Signature<T>(reader: String, expectedSHA256: String,
@@ -379,47 +391,65 @@ public final class SigningService: @unchecked Sendable {
         func disconnect() {} // The service owns the connection.
     }
 
-    /// Certificate without a PIN (reader monitor greets the holder by name).
+    /// A single-certificate caller must never pick the first container implicitly.
     public func readCertificate(reader: String? = nil) throws -> CertificateSummary {
-        let summary = try withCredential(reader: reader) { credential in
-            CertificateSummary(der: try credential.certificate(), isEPass2003: credential.isEPass2003)
-        }
-        if let reader { remember(summary, in: reader) }
-        return summary
+        let summaries = try readCertificates(reader: reader)
+        guard summaries.count == 1 else { throw CardError.cardChanged }
+        return summaries[0]
     }
 
-    /// Every inserted card with its certificate (PIN-less reads; unreadable cards are skipped).
+    /// Enumerate all eligible identities in one reader session without logging in.
+    public func readCertificates(reader: String? = nil) throws -> [CertificateSummary] {
+        do {
+            return try withCredential(reader: reader) { credential in
+                let summaries = try credential.certificates().map {
+                    CertificateSummary(der: $0, isEPass2003: credential.isEPass2003)
+                }
+                if let reader { cacheLock.withLock { certificatesByReader[reader] = summaries } }
+                return summaries
+            }
+        } catch {
+            if let reader { cacheLock.withLock { certificatesByReader[reader] = nil } }
+            throw error
+        }
+    }
+
     public func listCards() -> [CardEntry] {
         let readers = readersWithCards()
-        let entries = readers.compactMap { reader in
-            (try? readCertificate(reader: reader)).map { CardEntry(reader: reader, certificate: $0) }
+        let entries = readers.flatMap { reader in
+            ((try? readCertificates(reader: reader)) ?? []).map { CardEntry(reader: reader, certificate: $0) }
         }
-        cacheLock.lock()
-        certificateByReader = certificateByReader.filter { readers.contains($0.key) }
-        cacheLock.unlock()
+        cacheLock.withLock { certificatesByReader = certificatesByReader.filter { readers.contains($0.key) } }
         return entries
     }
 
-    /// Reader holding the card with this certificate: cache first, then a fresh scan (cards move between readers).
+    /// Reader holding the requested certificate. A legacy fingerprint must identify
+    /// exactly one entry. Rescan on a cache miss because cards move between readers.
     public func reader(forCertificateSHA1 sha1: String) -> String? {
-        func cached() -> String? {
-            cacheLock.lock(); defer { cacheLock.unlock() }
-            return certificateByReader.first { $0.value.sha1Hex == sha1.lowercased() }?.key
-        }
-        if let reader = cached(), readersWithCards().contains(reader) { return reader }
-        return listCards().first { $0.certificate.sha1Hex == sha1.lowercased() }?.reader
+        let id = sha1.lowercased()
+        let cached = cachedCards(for: id)
+        if cached.count == 1, readersWithCards().contains(cached[0].reader) { return cached[0].reader }
+        let matches = listCards().filter { $0.certificate.sha1Hex == id }
+        return matches.count == 1 ? matches[0].reader : nil
     }
 
-    /// Only identities discovered locally can request a USB token consent prompt.
-    func tokenCertificate(for fingerprint: String) -> CertificateSummary? {
+    private func cachedCards(for id: String) -> [CardEntry] {
+        cacheLock.withLock {
+            certificatesByReader.flatMap { reader, certificates in
+                certificates.filter { $0.sha1Hex == id }.map { CardEntry(reader: reader, certificate: $0) }
+            }
+        }
+    }
+
+    /// A website cannot introduce an identity or redirect a PIN to another reader.
+    func tokenEntry(for fingerprint: String, requestedDER: Data?) throws -> CardEntry? {
         guard experimentalTokens else { return nil }
-        return cacheLock.withLock {
-            certificateByReader.values.first { $0.isEPass2003 && $0.sha1Hex == fingerprint.lowercased() }
-        }
-    }
-
-    private func remember(_ summary: CertificateSummary, in reader: String) {
-        cacheLock.lock(); certificateByReader[reader] = summary; cacheLock.unlock()
+        let candidates = cachedCards(for: fingerprint.lowercased())
+        guard candidates.contains(where: { $0.certificate.isEPass2003 }) else { return nil }
+        guard candidates.count == 1, let entry = candidates.first,
+              entry.certificate.der == requestedDER, entry.certificate.isCurrentlyValid,
+              readersWithCards().contains(entry.reader) else { throw CardError.cardChanged }
+        return entry
     }
 
     /// PAdES-T, same card sequence as `CosmoXCard.signPDF` (the CLI-proven path).
@@ -509,24 +539,40 @@ public final class SigningService: @unchecked Sendable {
 struct X509Validity {
     let notBefore: Date?
     let notAfter: Date?
+    var isCurrent: Bool {
+        guard let notBefore, let notAfter else { return false }
+        let now = Date()
+        return notBefore <= now && now <= notAfter
+    }
 
     init(_ cert: Data) throws {
-        var (h, _) = try DER.header(cert, at: 0)
-        var pos = h
-        (h, _) = try DER.header(cert, at: pos)
-        pos += h
-        func skip() throws { let (hh, len) = try DER.header(cert, at: pos); pos += hh + len }
-        if cert[pos] == 0xA0 { try skip() }   // version
-        try skip()                             // serial
-        try skip()                             // signature
-        try skip()                             // issuer
-        let (vh, _) = try DER.header(cert, at: pos)
-        pos += vh                              // into Validity
+        let der = Data(cert)
+        let outer = try DER.element(der, at: 0)
+        let tbs = try DER.element(der, at: outer.content.lowerBound)
+        guard outer.tag == 0x30, tbs.tag == 0x30, tbs.range.upperBound <= outer.content.upperBound else {
+            throw CardError.signFailed("Invalid certificate validity")
+        }
+        var pos = tbs.content.lowerBound
+        func take(_ tag: UInt8, through upper: Int) throws -> Range<Int> {
+            let field = try DER.element(der, at: pos)
+            guard field.tag == tag, field.range.upperBound <= upper else {
+                throw CardError.signFailed("Invalid certificate validity")
+            }
+            pos = field.range.upperBound
+            return field.content
+        }
+        let end = tbs.content.upperBound
+        if pos < end, der[pos] == 0xA0 { _ = try take(0xA0, through: end) }
+        _ = try take(0x02, through: end)
+        _ = try take(0x30, through: end)
+        _ = try take(0x30, through: end)
+        let validity = try take(0x30, through: end)
+        pos = validity.lowerBound
         func time() throws -> Date? {
-            let tag = cert[pos]
-            let (th, len) = try DER.header(cert, at: pos)
-            let text = String(decoding: cert.subdata(in: (pos + th)..<(pos + th + len)), as: UTF8.self)
-            pos += th + len
+            guard pos < validity.upperBound, der[pos] == 0x17 || der[pos] == 0x18 else { return nil }
+            let tag = der[pos]
+            let bytes = try take(tag, through: validity.upperBound)
+            let text = String(decoding: der[bytes], as: UTF8.self)
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")
             f.timeZone = TimeZone(identifier: "UTC")
@@ -535,5 +581,6 @@ struct X509Validity {
         }
         notBefore = try time()
         notAfter = try time()
+        guard pos == validity.upperBound else { throw CardError.signFailed("Invalid certificate validity") }
     }
 }

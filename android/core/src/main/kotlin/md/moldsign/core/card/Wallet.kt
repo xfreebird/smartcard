@@ -60,13 +60,17 @@ data class WalletCard(
     val readerId: String,
     val readerName: String,
     val generation: Long,
-    /** PIN-less certificate read; `null` while reading or after a failure. */
+    /** The sole or explicitly chosen certificate. Empty while reading or awaiting a choice. */
     val certificate: CertificateSummary? = null,
     /** Why the certificate read failed (the red error card). */
     val problem: Throwable? = null,
+    /** Multiple eligible token credentials in the same reader. The local selection stays separate. */
+    val choices: List<CertificateSummary> = emptyList(),
 ) {
+    val certificates: List<CertificateSummary> get() = choices.ifEmpty { listOfNotNull(certificate) }
+    val needsCertificateChoice: Boolean get() = choices.isNotEmpty() && certificate == null
     val isReady: Boolean get() = certificate != null && problem == null
-    val isReading: Boolean get() = certificate == null && problem == null
+    val isReading: Boolean get() = certificate == null && problem == null && choices.isEmpty()
 }
 
 /** The status light of docs/10 §0.1 (tray / notification / top app bar). Color is never the only signal. */
@@ -140,18 +144,38 @@ data class WalletState(
 
     /** Stores a certificate read; ignored when that card was removed or replaced meanwhile. */
     fun withCertificate(card: WalletCard, summary: CertificateSummary): WalletState =
-        replace(card) { it.copy(certificate = summary, problem = null) }
+        replace(card) { it.copy(certificate = summary, problem = null, choices = emptyList()) }
+
+    /** A browser can request any eligible certificate. Local signers need one unambiguous selection. */
+    fun withCertificates(card: WalletCard, summaries: List<CertificateSummary>): WalletState {
+        summaries.singleOrNull()?.let { return withCertificate(card, it) }
+        if (summaries.isEmpty() || summaries.any { !it.isEPass2003 || it.der == null || it.der.isEmpty() } ||
+            summaries.distinctBy { it.sha1Hex }.size != summaries.size)
+            return withProblem(card, CardError.Protocol("No unambiguous token credentials"))
+        return replace(card) { it.copy(certificate = null, problem = null, choices = summaries.toList()) }
+    }
+
+    /** Never apply a choice from a sheet for a previously attached card or a different reader. */
+    fun selectCertificate(card: WalletCard, certificate: CertificateSummary): WalletState {
+        if (selectedCard?.readerId != card.readerId || certificate.der == null) return this
+        return replace(card) { current ->
+            val choice = current.choices.singleOrNull {
+                it.isEPass2003 == certificate.isEPass2003 && it.der.contentEquals(certificate.der)
+            }
+            if (choice == null) current else current.copy(certificate = choice)
+        }
+    }
 
     /** Stores a failed certificate read; ignored when that card was removed or replaced meanwhile. */
     fun withProblem(card: WalletCard, problem: Throwable): WalletState =
-        replace(card) { it.copy(certificate = null, problem = problem) }
+        replace(card) { it.copy(certificate = null, problem = problem, choices = emptyList()) }
 
     fun select(readerId: String): WalletState =
         if (cards.any { it.readerId == readerId }) copy(selectedReaderId = readerId) else this
 
     /** "Recitește cardul": forget what is known about every inserted card and read them all again. */
     fun forgetCertificates(): Update {
-        val cleared = cards.map { it.copy(certificate = null, problem = null) }
+        val cleared = cards.map { it.copy(certificate = null, problem = null, choices = emptyList()) }
         return Update(copy(cards = cleared), cleared)
     }
 

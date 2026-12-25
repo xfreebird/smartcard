@@ -74,8 +74,9 @@ public sealed partial class AppServices : IAsyncDisposable
         _verifyDocument = new VerifyDocument(IsDemo ? _demo! : dependencies.Verifier ?? Signing,
             path => !IsDemo || IsDemoDocument(path));
         _cardData = IsDemo ? new DemoCardDataProvider(demoScenario)
-            : dependencies.CardData ?? new LiveCardDataProvider(
-                dependencies.Certificates ?? (reader => Task.Run(() => Signing.Certificate(reader))));
+            : dependencies.CardData ?? (dependencies.Certificates is { } single
+                ? new LiveCardDataProvider(single)
+                : new LiveCardDataProvider(reader => Task.Run(() => Signing.Certificates(reader))));
         var authorization = dependencies.Authorize ?? Consent.Request;
         _authorize = IsDemo ? _ => throw new InvalidOperationException("Demo mode never requests a real PIN.")
             : request => _disposed ? ConsentResult.Cancelled : authorization(request);
@@ -381,6 +382,7 @@ public sealed partial class AppServices : IAsyncDisposable
         {
             var inserted = _activationPolicy.Update(slots.Select(slot =>
                 new ReaderStatus(slot.Name, slot.State != SlotState.Empty, slot.State == SlotState.Mute, slot.Generation)).ToArray(), Settings);
+            Signing.UpdateReaderSlots(slots);
             if (State.IsBusy) { _pendingSlots = slots; return; }
             foreach (var card in State.ApplySlots(slots)) _ = ReadCertificateAsync(card);
             if (IsDemo && !_demoSelectionApplied)
@@ -409,6 +411,7 @@ public sealed partial class AppServices : IAsyncDisposable
             var result = await _cardData.ReadAsync(card.Reader);
             if (_disposed) return;
             if (result.Problem is { } problem) State.FailRead(card, problem);
+            else if (result.Certificates is { } choices) State.CompleteRead(card, choices);
             else if (result.Certificate is { } certificate)
             {
                 State.CompleteRead(card, certificate);
@@ -486,7 +489,7 @@ public sealed partial class AppServices : IAsyncDisposable
                     selectedCertificate: certificate);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
-            Consent.LastRemainingAttempts = null;
+            if (!certificate.IsEPass2003) Consent.LastRemainingAttempts = null;
             if (!IsDemo && outputs.Count > 0 && !certificate.IsEPass2003) Cards.Remember(certificate.Der);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
@@ -716,8 +719,11 @@ public sealed partial class AppServices : IAsyncDisposable
         {
             case CardErrorKind.WrongPin:
                 // Never auto-retry; drop the stored PIN; show the remaining attempts next time.
-                if (!certificate.IsEPass2003) Pins.Delete(certificate.Sha1);
-                Consent.LastRemainingAttempts = e.RemainingAttempts;
+                if (!certificate.IsEPass2003)
+                {
+                    Pins.Delete(certificate.Sha1);
+                    Consent.LastRemainingAttempts = e.RemainingAttempts;
+                }
                 return e.RemainingAttempts is { } n ? $"{AppState.ErrorText(e.Kind)} {Loc.Format("Pin_Attempts", n)}" : AppState.ErrorText(e.Kind);
             case CardErrorKind.PinBlocked:
                 if (!certificate.IsEPass2003) Pins.Delete(certificate.Sha1);

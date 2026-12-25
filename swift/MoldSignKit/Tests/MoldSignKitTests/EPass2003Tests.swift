@@ -84,8 +84,8 @@ final class EPass2003Tests: XCTestCase {
     private var certificate: Data { TestIdentity.shared.certDER }
 
     /// Only this test service trusts the simulated identity. One connection per request.
-    private func service(for token: SimulatedEPass2003) -> SigningService {
-        let service = SigningService(ePass2003Issuer: certificate)
+    private func service(for token: SimulatedEPass2003, issuers: [Data]? = nil) -> SigningService {
+        let service = SigningService(ePass2003Issuers: issuers ?? [certificate])
         service.experimentalTokens = true
         service.readersWithCards = { [token.readerName] }
         var opened = false
@@ -141,6 +141,110 @@ final class EPass2003Tests: XCTestCase {
         XCTAssertEqual(legacy.calls, 0)
         XCTAssertEqual(eidState.verifyAttempts, 0)
         XCTAssertTrue(token.disconnected && legacy.disconnected)
+    }
+
+    func testTwoSigningKeysOnOneReaderRequireExplicitSelection() throws {
+        let second = try TestIdentity(commonName: "TEST REÎNNOIT")
+        let identities = [TestIdentity.shared, second]
+        let issuers = identities.map(\.certDER)
+        let service = SigningService(ePass2003Issuers: issuers)
+        service.experimentalTokens = true
+        let reader = "Simulated ePass2003"
+        service.readersWithCards = { [reader] }
+        var connections: [SimulatedEPass2003] = []
+        service.transportFactory = { selectedReader in
+            XCTAssertEqual(selectedReader, reader)
+            let token = try SimulatedEPass2003(identities: identities, includeMap: true) { fixture in
+                fixture.reverseDirectory = connections.count.isMultiple(of: 2)
+                fixture.swapCertificateFiles()
+            }
+            connections.append(token)
+            return token
+        }
+        XCTAssertThrowsError(try service.readCertificate(reader: reader))
+        let summaries = try service.readCertificates(reader: reader)
+        XCTAssertEqual(Set(summaries.map(\.der)), Set(issuers))
+        XCTAssertTrue(summaries.allSatisfy(\.isEPass2003))
+        let entries = service.listCards()
+        XCTAssertEqual(entries.map(\.reader), [reader, reader])
+        XCTAssertEqual(Set(entries.map(\.certificate.der)), Set(issuers))
+        let discoveries = connections.count
+        for summary in summaries {
+            XCTAssertEqual(service.reader(forCertificateSHA1: summary.sha1Hex), reader)
+            let entry = try service.tokenEntry(for: summary.sha1Hex, requestedDER: summary.der)
+            XCTAssertEqual(entry?.certificate.der, summary.der)
+            XCTAssertEqual(entry?.reader, reader)
+            let otherDER = summary.der == certificate ? second.certDER : certificate
+            XCTAssertThrowsError(try service.tokenEntry(for: summary.sha1Hex, requestedDER: otherDER))
+            XCTAssertThrowsError(try service.tokenEntry(for: summary.sha1Hex, requestedDER: nil))
+        }
+        XCTAssertEqual(connections.count, discoveries, "Cache both identities from the same reader")
+        XCTAssertTrue(connections.allSatisfy { $0.pinAttempts == 0 && $0.disconnected })
+
+        let info = XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: Data("two keys".utf8))
+        let pin = try vectors().syntheticPIN
+        for (der, handle) in [(second.certDER, UInt16(0xA040)), (certificate, UInt16(0xA020))] {
+            let signature = try service.signDigestInfo(info, pin: pin, reader: reader,
+                                                       expectedCertificateDER: der, expectedEPass2003: true)
+            let token = try XCTUnwrap(connections.last)
+            XCTAssertEqual(token.selectedHandle, handle)
+            XCTAssertEqual(token.pinAttempts, 1)
+            XCTAssertEqual(token.signatures, 1)
+            XCTAssertTrue(PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: info, certificateDER: der))
+        }
+    }
+
+    func testRenewalShowsOnlyCurrentCertificateAndSignsWithItsKey() throws {
+        let expired = try TestIdentity(expired: true)
+        let identities = [expired, TestIdentity.shared]
+        let issuers = identities.map(\.certDER)
+        let discovery = try SimulatedEPass2003(identities: identities)
+        let summaries = try service(for: discovery, issuers: issuers).readCertificates(reader: discovery.readerName)
+        XCTAssertEqual(summaries.map(\.der), [certificate])
+        XCTAssertEqual(discovery.pinAttempts, 0)
+
+        let signing = try SimulatedEPass2003(identities: identities, includeMap: true)
+        let selected = try XCTUnwrap(summaries.first)
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        let requested = try Fixtures.data("unsigned.pdf")
+        let signed = try service(for: signing, issuers: issuers).signPDF(
+            requested, pin: vectors().syntheticPIN, reader: signing.readerName, expectedCertificate: selected)
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.signatureValid && report.contentIntact)
+        XCTAssertEqual(signing.selectedHandle, 0xA040)
+        XCTAssertEqual(signing.pinAttempts, 1)
+        XCTAssertEqual(tsa.requests.count, 1)
+
+        let stale = try SimulatedEPass2003(identities: identities)
+        let old = SigningService.CertificateSummary(der: expired.certDER, isEPass2003: true)
+        XCTAssertThrowsError(try service(for: stale, issuers: issuers).signPDF(requested, askingPIN: {
+            XCTFail("An expired selection must not select the renewed key")
+            return ""
+        }, reader: stale.readerName, expectedCertificate: old))
+        XCTAssertEqual(stale.pinAttempts, 0)
+        XCTAssertNil(stale.selectedHandle)
+        XCTAssertEqual(tsa.requests.count, 1)
+    }
+
+    func testAmbiguousOrConflictingKeySelectionsStopBeforePIN() throws {
+        let second = try TestIdentity(commonName: "SECOND HOLDER")
+        let issuers = [certificate, second.certDER]
+        let duplicate = try SimulatedEPass2003(identities: [.shared, second], includeMap: true) { files in
+            files.files[0x24A1] = files.files[0x24A0]
+        }
+        let conflict = try SimulatedEPass2003(identities: [.shared, second])
+        let pdf = try Fixtures.data("unsigned.pdf")
+        for token in [duplicate, conflict] {
+            XCTAssertThrowsError(try service(for: token, issuers: issuers).signPDF(pdf, askingPIN: {
+                XCTFail("An ambiguous identity must never cause a PIN prompt")
+                return ""
+            }, reader: token.readerName, expectedCertificate: selectedToken,
+               expectedCertificateSHA256: token === conflict ? second.certDER.sha256().hexString : expected))
+            XCTAssertEqual(token.pinAttempts, 0)
+            XCTAssertNil(token.selectedHandle)
+            XCTAssertTrue(token.disconnected)
+        }
     }
 
     func testTokenNeverEntersTheEIDOnlyPath() throws {
@@ -302,7 +406,7 @@ final class EPass2003Tests: XCTestCase {
     func testReadsCertificateWithoutLoginAndSignsOnePDF() throws {
         let token = try SimulatedEPass2003()
         let card = try EPass2003Card(transport: token)
-        XCTAssertEqual(card.certificate, TestIdentity.shared.certDER)
+        XCTAssertEqual(card.identities.map(\.certificate), [TestIdentity.shared.certDER])
         XCTAssertEqual(token.pinAttempts, 0)
         XCTAssertEqual(token.readOffsets, [0, 0, 0x738, 0, 0])
         let pdf = try Fixtures.data("unsigned.pdf")
@@ -392,7 +496,7 @@ final class EPass2003Tests: XCTestCase {
 #if canImport(Security)
 private extension EPass2003Card {
     convenience init(transport: SimulatedEPass2003) throws {
-        try self.init(transport: transport, signingEnabled: { true })
+        try self.init(transport: transport, eligible: { $0 == TestIdentity.shared.certDER }, signingEnabled: { true })
     }
 
     func signPDF(_ pdf: Data, expectedSHA256: String, askingPIN: () throws -> String) throws -> Data {

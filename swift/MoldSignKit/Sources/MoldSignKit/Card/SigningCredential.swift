@@ -11,14 +11,14 @@ enum SigningCredential {
         return false
     }
 
-    func certificate() throws -> Data {
+    func certificates() throws -> [Data] {
         switch self {
         case .eid(let card):
             try card.selectMF()
             try card.selectGenericADF()
-            return try card.readCertificate()
+            return [try card.readCertificate()]
         case .ePass2003(let token):
-            return token.certificate
+            return token.identities.map(\.certificate)
         }
     }
 
@@ -30,18 +30,14 @@ enum SigningCredential {
         _ body: (Data, (Data) throws -> Data) throws -> T
     ) throws -> T {
         progress?(.readingCertificate)
-        let cert = try certificate()
-        if let expectedDER, cert != expectedDER { throw CardError.cardChanged }
-        if let expectedSHA1, cert.sha1().hexString.lowercased() != expectedSHA1.lowercased() { throw CardError.cardChanged }
-        if let expectedSHA256, cert.sha256().hexString.lowercased() != expectedSHA256.lowercased() { throw CardError.cardChanged }
-        if isEPass2003 {
-            guard expectedDER != nil || expectedSHA256 != nil else { throw CardError.cardChanged }
-            let validity = try X509Validity(cert)
-            let now = Date()
-            guard let start = validity.notBefore, let end = validity.notAfter, start <= now, now <= end else {
-                throw CardError.signFailed("ePass2003 certificate is outside its validity period")
-            }
+        if isEPass2003 && expectedDER == nil && expectedSHA256 == nil { throw CardError.cardChanged }
+        let matching = try certificates().filter { der in
+            if let expectedDER, der != expectedDER { return false }
+            if let expectedSHA1, der.sha1().hexString.lowercased() != expectedSHA1.lowercased() { return false }
+            if let expectedSHA256, der.sha256().hexString.lowercased() != expectedSHA256.lowercased() { return false }
+            return true
         }
+        guard matching.count == 1, let cert = matching.first else { throw CardError.cardChanged }
         var used = false
         // Both callbacks are synchronous. The format writer may request its one signature
         // only while this reader session is held.
@@ -60,7 +56,7 @@ enum SigningCredential {
                     progress?(.signing)
                     return try card.sign(digestInfo: digestInfo)
                 case .ePass2003(let token):
-                    return try token.sign(digestInfo, askingPIN: askingPIN, progress: progress)
+                    return try token.sign(digestInfo, certificate: cert, askingPIN: askingPIN, progress: progress)
                 }
             }
         }

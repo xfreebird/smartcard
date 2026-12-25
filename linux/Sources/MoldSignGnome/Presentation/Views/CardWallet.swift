@@ -14,6 +14,11 @@ final class CardWallet {
     private let nextButton: Widget
     private var hovering = false
     private let pageDots: Widget
+    private let certificateList = boxedList()
+    private let certificateRow = adw_combo_row_new()!
+    private var choiceKey: String?
+    private var choiceDERs = [Data]()
+    private var updatingChoice = false
     private let leadingSpace: Widget
     private let trailingSpace: Widget
     private var centeredReader: String?
@@ -89,7 +94,14 @@ final class CardWallet {
         gtk_widget_set_halign(pageDots, GTK_ALIGN_CENTER)
         gtk_widget_set_margin_top(pageDots, 2)
         gtk_widget_set_margin_bottom(pageDots, 2)
-        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots])
+        adw_preferences_row_set_title(certificateRow.cast(), L10n.text(.ui_signing_certificate))
+        adw_combo_row_set_use_subtitle(certificateRow.cast(), 1)
+        gtk_list_box_append(certificateList.opaque, certificateRow)
+        gtk_widget_set_margin_start(certificateList, 24)
+        gtk_widget_set_margin_end(certificateList, 24)
+        gtk_widget_set_margin_top(certificateList, 6)
+        setVisible(certificateList, false)
+        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, certificateList])
         gtk_widget_set_margin_bottom(root, 6)
 
         // Context menu: actions live on the wallet (`wallet.*`); the popover is a child of `root`.
@@ -111,6 +123,12 @@ final class CardWallet {
         gtk_widget_add_controller(cardOverlay, motion)
         onSignal(previousButton, "clicked") { [weak self] in self?.selectAdjacent(-1) }
         onSignal(nextButton, "clicked") { [weak self] in self?.selectAdjacent(1) }
+        onSignal(certificateRow, "notify::selected") { [weak self] _ in
+            guard let self, !self.updatingChoice, let key = self.choiceKey else { return }
+            let index = Int(adw_combo_row_get_selected(self.certificateRow.cast()))
+            guard index <= self.choiceDERs.count else { return }
+            self.controller.selectCertificate(index == 0 ? nil : self.choiceDERs[index - 1], on: key)
+        }
 
         onSignal(selectAction, "activate") { [weak self] value in
             guard let value else { return }
@@ -163,6 +181,7 @@ final class CardWallet {
     private func render() {
         let c = controller
         let cards = c.cards
+        renderCertificatePicker(c.selectedCard)
         while let child = gtk_widget_get_first_child(pageDots) { gtk_box_remove(pageDots.cast(), child) }
         setVisible(pageDots, cards.count > 1)
         if cards.count > 1 {
@@ -197,6 +216,36 @@ final class CardWallet {
             announce(root, localized(.ui_signing_with_the_card_of_value, holder))
         }
         lastSelected = selected
+    }
+
+    /// Row zero is a prompt. GTK initially selects the first model entry, which must never authorize a certificate.
+    private func renderCertificatePicker(_ card: CardSlot?) {
+        updatingChoice = true
+        defer { updatingChoice = false }
+        guard let card, !card.certificateChoices.isEmpty else {
+            setVisible(certificateList, false)
+            if choiceKey != nil {
+                choiceKey = nil
+                choiceDERs.removeAll()
+                adw_combo_row_set_model(certificateRow.cast(), nil)
+            }
+            return
+        }
+        let ders = card.certificateChoices.map(\.der)
+        if choiceKey != card.key || choiceDERs != ders {
+            choiceKey = card.key
+            choiceDERs = ders
+            let labels = [L10n.text(.token_choose_certificate)] + card.certificateChoices.map(card.certificateLabel)
+            withCStringArray(labels) { strings in
+                let model = gtk_string_list_new(strings)!
+                adw_combo_row_set_model(certificateRow.cast(), model.opaque)
+                g_object_unref(model.raw)
+            }
+        }
+        let selected = card.certificate.flatMap { ders.firstIndex(of: $0.der) }.map { $0 + 1 } ?? 0
+        adw_combo_row_set_selected(certificateRow.cast(), UInt32(selected))
+        setSensitive(certificateRow, !controller.isSigning && !controller.bridgeSigning && !controller.identityCards.busy)
+        setVisible(certificateList, true)
     }
 
     private func updateArrows() {

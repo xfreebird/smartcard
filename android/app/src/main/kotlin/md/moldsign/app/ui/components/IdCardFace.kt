@@ -89,7 +89,7 @@ private const val L_ISSUER = "Emitent/Issuer"
 val IdCardShape = RoundedCornerShape(percent = 7)
 
 /** What the status strip says (docs/10 §0.2b). [Used] = "✓ Folosit pentru semnare" on the selected card of the list. */
-private enum class Strip { Ready, Used, Reading, Problem, Saved }
+private enum class Strip { Ready, Used, Reading, Choice, Problem, Saved }
 
 /**
  * One card face. [usedForSigning] marks the selected card of the expanded wallet list: a ready card's strip then
@@ -109,6 +109,7 @@ fun IdCardFace(
     val problem = card.problem
     val strip = when {
         problem != null -> Strip.Problem
+        card.needsCertificateChoice -> Strip.Choice
         !card.hasIdentity -> Strip.Reading
         card.savedCopy -> Strip.Saved
         usedForSigning -> Strip.Used
@@ -119,6 +120,7 @@ fun IdCardFace(
         Strip.Ready -> stringResource(R.string.card_ready_to_sign)
         Strip.Used -> stringResource(R.string.wallet_used_for_signing)
         Strip.Reading -> stringResource(R.string.status_reading)
+        Strip.Choice -> stringResource(R.string.token_choose_certificate)
         Strip.Problem -> problem!!
     }
     val surname = card.surname
@@ -353,7 +355,7 @@ private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolea
     val color = when (strip) {
         Strip.Ready -> READY
         Strip.Used, Strip.Saved -> USED
-        Strip.Reading -> READING
+        Strip.Reading, Strip.Choice -> READING
         Strip.Problem -> PROBLEM
     }
     if (strip == Strip.Used) {

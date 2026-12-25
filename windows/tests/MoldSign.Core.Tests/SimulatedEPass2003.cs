@@ -6,34 +6,48 @@ using static MoldSign.Core.Tests.SigningCoreTests;
 
 namespace MoldSign.Core.Tests;
 
-/// <summary>One synthetic CardFS container. Only the certificate and public RSA metadata enter the files.</summary>
+/// <summary>Synthetic CardFS containers. Only the certificate and public RSA metadata enter the files.</summary>
 internal sealed class EPass2003Files
 {
     internal Dictionary<ushort, byte[]> Files { get; } = [];
 
-    internal EPass2003Files(byte[] certificate)
+    internal EPass2003Files(byte[] certificate, byte[]? second = null)
+    {
+        Add(certificate, 0);
+        if (second is null) return;
+        Add(second, 1);
+        // Put the second pair first to avoid relying on the map's order.
+        var map = new byte[1024];
+        BinaryPrimitives.WriteUInt32LittleEndian(map.AsSpan(32), 0xA040);
+        BinaryPrimitives.WriteUInt32LittleEndian(map.AsSpan(36), 0x8020);
+        BinaryPrimitives.WriteUInt32LittleEndian(map.AsSpan(56), 0xA020);
+        BinaryPrimitives.WriteUInt32LittleEndian(map.AsSpan(60), 0x8000);
+        Files[0x2420] = map;
+    }
+
+    private void Add(byte[] certificate, int slot)
     {
         using var cert = SigningAsn.Certificate(certificate);
         using var rsa = cert.GetRSAPublicKey()!;
         var key = rsa.ExportParameters(false);
-        var id = Attribute(0x102, Enumerable.Range(1, 20).Select(i => (byte)i).ToArray());
+        var id = Attribute(0x102, Enumerable.Range(1 + slot * 20, 20).Select(i => (byte)i).ToArray());
         byte[] shared = [.. Number(0x100, 0), .. id, .. Attribute(0x120, key.Modulus!)];
-        Files[0x2480] = [.. Number(0, 2), .. shared, .. Number(0x121, 2048), .. Attribute(0x122, key.Exponent!),
-                         .. Number(0x80000100, 0x8000)];
-        Files[0x24A0] = [.. Number(0, 3), .. shared, .. Attribute(0x108, [1]), .. Attribute(0x202, [0]),
-                         .. Number(0x80000100, 0xA020)];
+        Files[(ushort)(0x2480 + slot)] = [.. Number(0, 2), .. shared, .. Number(0x121, 2048), .. Attribute(0x122, key.Exponent!),
+                         .. Number(0x80000100, slot == 0 ? 0x8000u : 0x8020u)];
+        Files[(ushort)(0x24A0 + slot)] = [.. Number(0, 3), .. shared, .. Attribute(0x108, [1]), .. Attribute(0x202, [0]),
+                         .. Number(0x80000100, slot == 0 ? 0xA020u : 0xA040u)];
         byte[] leaf = [.. Number(0, 1), .. Attribute(0x11, certificate), .. Number(0x80, 0), .. id];
         // This EF requires two READ BINARY commands, even with a short fixture certificate.
-        Files[0x24C0] = [.. leaf, .. Attribute(0x80000001, new byte[2372 - 8 - leaf.Length])];
+        Files[(ushort)(0x24C0 + slot)] = [.. leaf, .. Attribute(0x80000001, new byte[2372 - 8 - leaf.Length])];
     }
 
     internal byte[] Directory()
     {
         var data = new byte[1500];
-        void Entry(int offset, ushort file, string name)
+        void Entry(int offset, ushort file, string name, string folder = "pkcs11")
         {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), file);
-            "pkcs11"u8.CopyTo(data.AsSpan(offset + 2));
+            Encoding.ASCII.GetBytes(folder, data.AsSpan(offset + 2));
             Encoding.ASCII.GetBytes(name, data.AsSpan(offset + 12));
             var size = checked((ushort)Files[file].Length);
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 26), size);
@@ -42,6 +56,13 @@ internal sealed class EPass2003Files
         Entry(0, 0x2480, "pubk0001");
         Entry(30, 0x24A0, "prvk0001");
         Entry(60, 0x24C0, "cert0001");
+        if (Files.ContainsKey(0x2481))
+        {
+            Entry(90, 0x24C1, "cert0002");
+            Entry(120, 0x24A1, "prvk0002");
+            Entry(150, 0x2481, "pubk0002");
+        }
+        if (Files.ContainsKey(0x2420)) Entry(180, 0x2420, "containermap", "internal");
         return data;
     }
 
@@ -69,15 +90,17 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
     private Phase _phase;
     private byte[] _key = [], _counter = [], _expectedHost = [], _selected = [];
 
-    public string ReaderName => "Simulated ePass2003";
+    internal const string Name = "Simulated ePass2003";
+    public string ReaderName => Name;
     public byte[] Atr { get; set; } = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
-    internal EPass2003Files Objects { get; set; } = new(identity.Certificate);
+    internal EPass2003Files Objects { get; set; } = new(identity.Certificate, identity.Second?.Certificate);
     internal List<int> ReadOffsets { get; } = [];
     internal int Transactions { get; private set; }
     internal bool Exclusive { get; private set; }
     internal int Unpowers { get; private set; }
     internal int Calls { get; private set; }
     internal int PinAttempts { get; private set; }
+    internal ushort? SelectedHandle { get; private set; }
     internal int PowerCycles { get; private set; }
     internal bool Disposed { get; private set; }
     internal bool LosePinResponse { get; set; }
@@ -216,7 +239,8 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
                 _phase = Phase.Verified;
                 return ([], 0x9000);
             case (Phase.Verified, "0C2241B8", null):
-                Assert.Equal(Hex.Decode("8001848102A020"), body);
+                Assert.Equal(Hex.Decode("8001848102"), body[..^2]);
+                SelectedHandle = BinaryPrimitives.ReadUInt16BigEndian(body.AsSpan(^2));
                 _phase = Phase.Selected;
                 return ([], 0x9000);
             case (Phase.Selected, "0C2A8086", 0):
@@ -229,7 +253,13 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
                 byte[] prefix = [0, 1, .. Enumerable.Repeat((byte)0xFF, 253 - info.Length), 0];
                 Assert.Equal(prefix, body[..^info.Length]);
                 _phase = Phase.Done;
-                var signature = identity.Sign(info);
+                var signer = SelectedHandle switch
+                {
+                    0xA020 => identity,
+                    0xA040 when identity.Second != null => identity.Second,
+                    _ => throw new InvalidOperationException("Unknown signing key handle"),
+                };
+                var signature = signer.Sign(info);
                 if (BadSignature) signature[0] ^= 1;
                 return (signature, 0x9000);
             default:

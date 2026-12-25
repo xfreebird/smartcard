@@ -71,6 +71,13 @@ def main():
             (['xades', 'XAdES-BES', unsigned, protected], ''),
             (['xades', 'XAdES-BES', unsigned, 'ignored', '--nfc'], ''),
             (['cert', '--phone'], ''),
+            (['cert', *fingerprint], ''),
+            (['cert', *token, '--signing-certificate'], ''),
+            (['cert', *token, '--signing-certificate', 'A0' * 31], ''),
+            (['cert', *token, '--signing-certificate', 'GG' * 32], ''),
+            (['cert', *token, *fingerprint, *fingerprint], ''),
+            (['cert', *token, *fingerprint, '--pin-stdin'], ''),
+            (['cert', *token, *fingerprint, '--out'], ''),
             (['cert', '--epass2003', '--reader', 'test'], ''),
             (['cert', '--epass2003', '--experimental-tokens'], ''),
             (['cert', '--epass2003', '--experimental-tokens', '--reader', 'test', '--pin-stdin'], ''),
@@ -101,6 +108,13 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
+        # Accepted selectors must reach the output check before opening the named reader.
+        selected = subprocess.run([str(cli), 'cert', *token, '--out', str(protected),
+                                   '--signing-certificate', 'a0B1' * 16],
+                                  cwd=root, stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=5,
+                                  env={'PATH': os.environ['PATH']})
+        assert selected.returncode == 1 and 'destination already exists' in selected.stderr, selected.stderr
+        assert not selected.stdout and protected.read_bytes() == b'original'
         # Environment defaults must never authorize a token PIN. Each case fails before opening a reader.
         token_rejections = [
             ([*token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens'),
@@ -114,7 +128,7 @@ def main():
                                            'MSIGN_PIN': 'private-value'})
             assert rejected.returncode == 1 and required in rejected.stderr, (flags, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr and not (root / 'ignored').exists()
-        print(f'CLI input checks passed: {len(cases) + len(token_rejections) + 3}')
+        print(f'CLI input checks passed: {len(cases) + len(token_rejections) + 4}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
             verbose = flag in ('--verbose', '--debug', '-v')

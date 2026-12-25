@@ -346,6 +346,10 @@ final class AppController {
     func rereadCard(reader: String) { readers.rereadCard(reader: reader) }
     func retryCard() { readers.retryCard() }
     func selectCard(_ reader: String) { readers.selectCard(reader) }
+    func selectCertificate(_ der: Data?, on key: String) {
+        guard settings.experimentalTokensEnabled, !bridgeSigning, !identityCards.busy else { return }
+        readers.selectCertificate(der, on: key)
+    }
 
     /// The panel retains a certificate while reconnecting. Only the link that
     /// actually announced this card can display or request its details.
@@ -378,7 +382,7 @@ final class AppController {
     func saveCurrentPIN() { savePINForCard(selectedCard) }
 
     func savePINForCard(_ card: CardSlot?) {
-        guard card?.certificate?.isEPass2003 != true else { return }
+        guard card?.isEPass2003 != true else { return }
         guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy,
               let card, let cert = card.certificate, vaultProblem == nil else {
             toast?(vaultProblem ?? L10n.text(.linux_cards_connect))
@@ -504,8 +508,9 @@ final class AppController {
         changed()
         for index in signItems.indices where items.contains(where: { $0.id == signItems[index].id }) { signItems[index].error = nil }
         let what = items.count == 1 ? items[0].url.lastPathComponent : localized(.ui_value_documents, String(items.count))
-        obtainPIN(certID: cert.sha1Hex, holder: cert.holder, isEPass2003: cert.isEPass2003,
-                  purpose: cert.holder + "\n" + items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: "\n"),
+        let holder = card.certificateLabel(cert)
+        obtainPIN(certID: cert.sha1Hex, holder: holder, isEPass2003: cert.isEPass2003,
+                  purpose: holder + "\n" + items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: "\n"),
                   confirmStored: (heading: localized(.ui_sign_value, what),
                                   body: localized(.ui_using_the_certificate_of_value_mdqsign_and_the_saved_pin_value, cert.holder,
                                         items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: ", "))),
@@ -1028,8 +1033,9 @@ final class AppController {
         let items = zip(documents, urls).map { document, url in
             agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp)
         }
+        let signingIdentity = card?.certificateLabel(cert) ?? cert.holder
         let details = documents.map { document in
-            var text = localized(.automation_mcp_approval, document.filename, cert.holder, document.hash, certificateHash)
+            var text = localized(.automation_mcp_approval, document.filename, signingIdentity, document.hash, certificateHash)
             if viaPhone, let device = phone.phones.first?.name {
                 text += "\n\n" + localized(.automation_approve_phone, device)
             }
@@ -1042,7 +1048,8 @@ final class AppController {
                 finish(0, AgentSigningError.cancelled); return
             }
             if let card {
-                self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder, isEPass2003: cert.isEPass2003, purpose: purpose,
+                self.obtainPIN(certID: cert.sha1Hex, holder: signingIdentity, isEPass2003: cert.isEPass2003,
+                               purpose: cert.isEPass2003 ? signingIdentity + "\n" + purpose : purpose,
                                confirmStored: nil, allowRemember: false, isCurrent: authorized) { entry in
                     guard let entry, authorized() else { finish(0, AgentSigningError.cancelled); return }
                     willSign()
@@ -1508,8 +1515,17 @@ final class AppController {
     }
 
     private func bridgeTarget(_ request: BridgeRequest) -> CardSlot? {
+        // Browser selection is independent of the wallet. Bind it to the insertion and DER the core discovered.
+        if request.isEPass2003 {
+            guard let der = request.tokenCertificateDER, let reader = request.tokenReader,
+                  var slot = cards.first(where: { $0.reader == reader }),
+                  let cert = slot.availableCertificates.first(where: { $0.isEPass2003 && $0.der == der }),
+                  cert.sha1Hex == request.certificateSHA1 else { return nil }
+            slot.certificate = cert
+            return slot
+        }
         guard let sha = request.certificateSHA1 else { return selectedCard }
-        return cards.first { $0.certificate?.sha1Hex == sha }
+        return cards.first { $0.availableCertificates.contains { $0.sha1Hex == sha } }
     }
 
     /// A token always needs a fresh native PIN, even for a trusted origin.
@@ -1517,13 +1533,13 @@ final class AppController {
         guard !isSigning, !identityCards.busy else { completion(.deny); return }
         let target = bridgeTarget(request)
         let token = request.isEPass2003
-        guard token == (target?.certificate?.isEPass2003 == true) else { return completion(.deny) }
+        guard token == (target?.isEPass2003 == true) else { return completion(.deny) }
         if token {
             guard settings.experimentalTokensEnabled, request.requiresNativePIN, let certificate = target?.certificate,
                   request.certificateSHA1 == certificate.sha1Hex else { return completion(.deny) }
         }
         let certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex
-        let holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
+        let holder = target.flatMap { slot in slot.certificate.map(slot.certificateLabel) } ?? request.certificateHolder ?? "—"
         authorization.authorize(request, certID: certID, holder: holder,
             hasStoredPIN: !token && target?.hasStoredPIN == true,
             ask: { [weak self] consent, answer in
@@ -1534,9 +1550,12 @@ final class AppController {
                 guard let self else { answer(nil); return }
                 let host = ConsentRequest(request: request, holder: holder, hasStoredPIN: false).originHost
                 let purpose = request.documentName.map { "\(host) · \($0)" } ?? localized(.ui_value_document, host)
-                self.obtainPIN(certID: certID, holder: holder, isEPass2003: token, purpose: purpose,
+                self.obtainPIN(certID: certID, holder: holder, isEPass2003: token,
+                               purpose: token ? holder + "\n" + purpose : purpose,
                                confirmStored: nil, allowRemember: false, fromBrowser: true,
-                               isCurrent: isCurrent) { answer($0?.pin) }
+                               isCurrent: { [weak self] in
+                                   isCurrent() && (!token || self?.bridgeTarget(request)?.key == target?.key)
+                               }) { answer($0?.pin) }
             }, completion: { [weak self] decision in
                 if case .allow = decision { self?.markBridgeSigning() }
                 completion(decision)

@@ -86,6 +86,7 @@ fun statusLabel(context: Context, status: AppStatus): String {
         StatusLight.Reader -> context.appString(
             when {
                 wallet.waitingForPermission() -> R.string.light_permission
+                wallet.selectedCard?.needsCertificateChoice == true -> R.string.token_choose_certificate
                 wallet.selectedCard?.isReading == true -> R.string.light_reading
                 else -> R.string.light_reader
             },

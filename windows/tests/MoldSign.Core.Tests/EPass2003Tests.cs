@@ -5,12 +5,12 @@ using static MoldSign.Core.Tests.SigningCoreTests;
 
 namespace MoldSign.Core.Tests;
 
-public sealed class EPass2003Tests
+public sealed partial class EPass2003Tests
 {
     private static readonly JsonElement Vectors = JsonDocument.Parse(
         File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec", "vectors", "epass2003.json"))).RootElement;
     private static byte[] Bytes(string field) => Hex.Decode(Vectors.GetProperty(field).GetString()!);
-    private static string SyntheticPin => Vectors.GetProperty("syntheticPIN").GetString()!;
+    internal static string SyntheticPin => Vectors.GetProperty("syntheticPIN").GetString()!;
 
     [Fact]
     public void Shared_vectors_cover_handshake_both_directions_and_tamper_detection()
@@ -150,10 +150,13 @@ public sealed class EPass2003Tests
         new(token, true, identity.Chain[0], identity.Chain[1]);
 
     private static SigningService Service(SimulatedEPass2003 token, TestIdentity identity, FakePki pki) =>
-        new(() => token, pki.Trust)
+        Service(() => token, identity, pki);
+
+    internal static SigningService Service(Func<SimulatedEPass2003> connect, TestIdentity identity, FakePki pki) =>
+        new(connect, pki.Trust)
         {
             ExperimentalTokens = true,
-            RequiredEPass2003Reader = token.ReaderName,
+            RequiredEPass2003Reader = SimulatedEPass2003.Name,
             OpenEPass2003 = (transport, enabled) => new EPass2003Card(transport, enabled, identity.Chain[0], identity.Chain[1]),
         };
 
@@ -192,6 +195,7 @@ public sealed class EPass2003Tests
     [InlineData("cancel", CardErrorKind.Cancelled)]
     [InlineData("disabled", CardErrorKind.UnsupportedToken)]
     [InlineData("wrong-certificate", CardErrorKind.CardChanged)]
+    [InlineData("changed-during-consent", CardErrorKind.CardChanged)]
     [InlineData("malformed-digest", CardErrorKind.Format)]
     public void Service_requires_consent_matching_identity_and_enabled_setting_before_login(string scenario,
         CardErrorKind expected)
@@ -207,8 +211,12 @@ public sealed class EPass2003Tests
             Assert.True(request.Certificate.IsEPass2003);
             Assert.False(token.Exclusive);
             if (scenario == "cancel") return ConsentResult.Cancelled;
-            Assert.Equal("disabled", scenario);
-            service.ExperimentalTokens = false;
+            if (scenario == "changed-during-consent") request.Certificate.Der[^1] ^= 1;
+            else
+            {
+                Assert.Equal("disabled", scenario);
+                service.ExperimentalTokens = false;
+            }
             return ConsentResult.WithPin(SyntheticPin);
         }, reader: token.ReaderName, expectedCertificateSha1: sha1));
         Assert.Equal(expected, error.Kind);
@@ -223,14 +231,17 @@ public sealed class EPass2003Tests
         using var identity = new TestIdentity();
         using var disabled = new SimulatedEPass2003(identity);
         using var other = new SimulatedEPass2003(identity);
+        using var similar = new SimulatedEPass2003(identity);
         using var encryption = new SimulatedEPass2003(identity);
         var disabledService = new SigningService(() => disabled);
         var wrongReader = new SigningService(() => other) { ExperimentalTokens = true, RequiredEPass2003Reader = "Simulated" };
+        var wallet = new SigningService(() => similar) { ExperimentalTokens = true };
         var encryptService = new SigningService(() => encryption) { ExperimentalTokens = true };
         Assert.Equal(CardErrorKind.UnsupportedToken, Assert.Throws<CardException>(() => disabledService.Certificate()).Kind);
         Assert.Equal(CardErrorKind.CardChanged, Assert.Throws<CardException>(() => wrongReader.Certificate()).Kind);
+        Assert.Equal(CardErrorKind.CardChanged, Assert.Throws<CardException>(() => wallet.Certificates("Simulated")).Kind);
         Assert.Equal(CardErrorKind.UnsupportedToken, Assert.Throws<CardException>(() => encryptService.EncryptionIdentities()).Kind);
-        Assert.Equal(0, disabled.Calls + other.Calls + encryption.Calls);
+        Assert.Equal(0, disabled.Calls + other.Calls + similar.Calls + encryption.Calls);
     }
 
     [Fact]

@@ -52,8 +52,16 @@ public sealed record CertificateSummary
     public required string Sha1 { get; init; }
     public required byte[] Der { get; init; }
 
+    /// <summary>Stable choice across reader reconnects and container reordering.</summary>
+    public string Sha256 => Convert.ToHexString(SHA256.HashData(Der));
+
     /// <summary>Source of this live identity. Never infer the PIN policy from the certificate's issuer.</summary>
     public bool IsEPass2003 { get; init; }
+
+    /// <summary>Identify a specific token certificate even when a holder has renewed with the same name.</summary>
+    public string SigningLabel => IsEPass2003
+        ? $"{CommonName} · {NotBefore:yyyy-MM-dd} – {NotAfter:yyyy-MM-dd} · SHA-256 {Sha256[..16]}"
+        : CommonName;
 
     /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
     public void EnsureSameCard(CertificateSummary actual)

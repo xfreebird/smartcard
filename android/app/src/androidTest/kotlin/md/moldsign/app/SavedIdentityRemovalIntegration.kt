@@ -31,6 +31,7 @@ internal class SavedIdentityRemovalIntegration(private val runner: Instrumentati
                     reads.incrementAndGet()
                     return card
                 }
+                override fun certificates(reader: String?) = listOf(certificate(reader))
             } })
         check(container.savedCardIdentities.read().none { it.sha1Hex == card.sha1Hex })
         check(runBlocking { container.pinVault.accounts.first() }.none { it == card.sha1Hex })

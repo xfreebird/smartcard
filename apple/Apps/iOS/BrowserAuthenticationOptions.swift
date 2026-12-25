@@ -65,6 +65,9 @@ struct BrowserAuthenticationOptions: View {
                                     if model.selectedCard == card { Image(systemName: "checkmark") }
                                 }
                             }.disabled(card.certificate == nil || card.problemText != nil)
+                            if card.tokenCertificates.count > 1 {
+                                TokenCertificateMenu(slot: card)
+                            }
                         }
                     }
                 } else {

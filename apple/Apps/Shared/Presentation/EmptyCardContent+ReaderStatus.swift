@@ -6,6 +6,7 @@ extension EmptyCardContent {
         switch status {
         case .noReader: (symbol, isError, isReading) = ("cable.connector", false, false)
         case .reading: (symbol, isError, isReading) = ("creditcard.viewfinder", false, true)
+        case .choosingCertificate: (symbol, isError, isReading) = ("checkmark.seal", false, false)
         case .error, .unavailable: (symbol, isError, isReading) = ("exclamationmark.triangle", true, false)
         default: (symbol, isError, isReading) = ("creditcard", false, false)
         }

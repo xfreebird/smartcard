@@ -85,7 +85,10 @@ public sealed class ReaderGenerationTracker
 public sealed record WalletCard(string Reader, int Generation, int ReadToken,
                                 CertificateSummary? Certificate = null, CardErrorKind? Problem = null)
 {
-    public bool IsReading => Certificate is null && Problem is null;
+    /// <summary>All choices for this insertion. A new read invalidates the previous choice.</summary>
+    public IReadOnlyList<CertificateSummary> Certificates { get; init; } = [];
+    public bool NeedsSelection => Problem is null && Certificate is null && Certificates.Count > 1;
+    public bool IsReading => Certificate is null && Problem is null && Certificates.Count == 0;
 }
 
 /// <summary>
@@ -151,7 +154,32 @@ public sealed class CardWallet
     public bool CompleteRead(WalletCard requested, CertificateSummary certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        return Replace(requested, c => c with { Certificate = certificate, Problem = null });
+        return CompleteRead(requested, [certificate]);
+    }
+
+    public bool CompleteRead(WalletCard requested, IReadOnlyList<CertificateSummary> certificates)
+    {
+        ArgumentNullException.ThrowIfNull(certificates);
+        var choices = certificates.ToArray();
+        if (choices.Length == 0 || choices.Length > 1 &&
+            (choices.Any(c => !c.IsEPass2003) || choices.Select(c => c.Sha256).Distinct().Count() != choices.Length))
+            return FailRead(requested, CardErrorKind.UnexpectedResponse);
+        return Replace(requested, c => c with
+        {
+            Certificate = choices.Length == 1 ? choices[0] : null,
+            Certificates = Array.AsReadOnly(choices),
+            Problem = null,
+        });
+    }
+
+    /// <summary>A menu opened before a re-read or a swap cannot select a certificate on the new token.</summary>
+    public bool SelectCertificate(WalletCard requested, string sha256)
+    {
+        var current = Selected;
+        if (current is null || current.Reader != requested.Reader || current.Generation != requested.Generation ||
+            current.ReadToken != requested.ReadToken || current.Problem is not null) return false;
+        var matches = current.Certificates.Where(c => c.Sha256.Equals(sha256, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return matches.Length == 1 && Replace(current, c => c with { Certificate = matches[0] });
     }
 
     /// <summary>Records a failed PIN-less read. False (ignored) when the card changed or was re-read meanwhile.</summary>

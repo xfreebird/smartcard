@@ -18,6 +18,8 @@ struct StatusLight: Equatable {
             return StatusLight(light: .ready, text: localized(.ui_card_ready_value, holder) + (cardCount > 1 ? " · " + localized(.ui_cards_value, String(cardCount)) : ""))
         case .reading:
             return StatusLight(light: .reader, text: L10n.text(.ui_reader_connected_reading_the_card))
+        case .chooseCertificate:
+            return StatusLight(light: .reader, text: L10n.text(.token_choose_certificate))
         case .empty:
             return StatusLight(light: .reader, text: L10n.text(.ui_reader_connected_insert_your_card))
         case .busy:
