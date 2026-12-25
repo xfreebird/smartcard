@@ -178,9 +178,11 @@ enum Fixtures {
         return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: dg11)
     }
 
-    static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11", notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000)) -> SigningService.CertificateSummary {
+    static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
+                            notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000),
+                            isEPass2003: Bool = false) -> SigningService.CertificateSummary {
         .init(der: Data(holder.utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
-              serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter)
+              serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter, isEPass2003: isEPass2003)
     }
 
     static let readers = ["Reader A 00 00", "Reader B 01 00", "Reader C 02 00"]

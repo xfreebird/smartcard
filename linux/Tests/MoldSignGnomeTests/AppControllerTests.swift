@@ -438,7 +438,7 @@ final class AppControllerTests: GnomeTestCase {
 
     private func tokenHarness() -> ControllerHarness {
         let h = make()
-        let cert = SigningService.CertificateSummary(der: Data("Synthetic token identity".utf8), isEPass2003: true)
+        let cert = Fixtures.certificate(sha1: "token", isEPass2003: true)
         h.cardData.certificates[Fixtures.readers[0]] = cert
         h.cardData.stored.insert(cert.sha1Hex)
         h.vault.stored[cert.sha1Hex] = "stale"
