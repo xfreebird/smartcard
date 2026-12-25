@@ -5,9 +5,8 @@ import android.content.Context
 import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import md.moldsign.app.MoldSignApp
@@ -25,6 +24,7 @@ import md.moldsign.app.testing.FakeReaderGateway
 import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
+import md.moldsign.app.testing.mainViewModel
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.app.ui.components.UsbTokenBrand
 import md.moldsign.core.CardError
@@ -54,6 +54,7 @@ class SavedCardProfilesTest {
     private val documents = FakeDocumentAccess()
     private val radio = FakeNfcRadio()
     private lateinit var container: AppContainer
+    private val models = ViewModelStore()
     private lateinit var vm: MainViewModel
 
     private val readers = FakeReaderGateway()
@@ -77,11 +78,11 @@ class SavedCardProfilesTest {
             nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 1_000) })
         container.start()
         awaitReadyCard(container)
-        vm = MainViewModel(app, documents, container)
+        vm = models.mainViewModel(app, documents, container)
     }
 
     @After fun stop() {
-        if (::vm.isInitialized) vm.viewModelScope.cancel()
+        models.clear()
         if (::container.isInitialized) container.stop()
     }
 
@@ -167,7 +168,7 @@ class SavedCardProfilesTest {
         container = AppContainer(app, signingFactory = { readerSigning }, readerFactory = { _, _ -> readers },
             nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 1_000) })
         container.start()
-        vm = MainViewModel(app, documents, container)
+        vm = models.mainViewModel(app, documents, container)
         vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
         awaitMain { container.wallet.value.selectedCard?.needsCertificateChoice == true }
         val card = requireNotNull(container.wallet.value.selectedCard)

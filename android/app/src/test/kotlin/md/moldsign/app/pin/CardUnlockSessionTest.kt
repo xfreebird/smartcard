@@ -4,9 +4,6 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import md.moldsign.core.IdentityDocument
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,9 +17,8 @@ import org.robolectric.annotation.Config
 class CardUnlockSessionTest {
     @Test fun screenOffClearsAllCachedDocumentsAndRejectsLateBiometricResults() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val scope = CoroutineScope(SupervisorJob())
         var locks = 0
-        val session = CardUnlockSession(app, scope) { locks++ }
+        val session = CardUnlockSession(app) { locks++ }
         val document = IdentityDocument("AA1111111", "TEST", "ANA", "MDA", "MDA", "F",
             "990301", "330901", byteArrayOf(1))
         val epoch = session.generation.value
@@ -37,7 +33,15 @@ class CardUnlockSessionTest {
         assertTrue(session.documents.value.isEmpty())
         assertFalse(session.cache("a", document, epoch))
         assertTrue(session.cache("a", document, session.generation.value))
-        scope.cancel()
+        val beforeClose = session.generation.value
+        session.close()
+        session.close()
         assertTrue(session.documents.value.isEmpty())
+        assertFalse(session.cache("a", document, beforeClose))
+        assertFalse(session.cache("a", document, session.generation.value))
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, locks)
+        assertEquals(beforeClose + 1, session.generation.value)
     }
 }

@@ -1,6 +1,7 @@
 package md.moldsign.app.presentation
 
 import android.app.Activity
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -23,6 +24,7 @@ import md.moldsign.app.testing.FakeMediaStore
 import md.moldsign.app.testing.FakeReaderGateway
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
+import md.moldsign.app.testing.mainViewModel
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
@@ -65,6 +67,7 @@ class ComputerSigningViewModelTest {
     private val nfcRadio = FakeNfcRadio()
     @Volatile private var radio: FakeRadio? = null
     private lateinit var container: AppContainer
+    private val models = ViewModelStore()
     private lateinit var vm: MainViewModel
 
     private fun start(nfc: Boolean = false, paired: Boolean = true) {
@@ -78,12 +81,15 @@ class ComputerSigningViewModelTest {
             phoneSignerRadio = { { availability, accepted -> FakeRadio(availability, accepted).also { radio = it } } })
         container.start()
         awaitReadyCard(container)
-        vm = MainViewModel(app, documents = FakeDocumentAccess(), container = container)
+        vm = models.mainViewModel(app, FakeDocumentAccess(), container)
         // MainActivity does this between onStart and onStop.
         container.setComputerSigningActive(true)
     }
 
-    @After fun tearDown() { if (::container.isInitialized) container.stop() }
+    @After fun tearDown() {
+        models.clear()
+        if (::container.isInitialized) container.stop()
+    }
 
     /** The computer's part runs on its own thread; the main looper keeps turning meanwhile. */
     private fun <T> later(block: suspend () -> T): () -> T {

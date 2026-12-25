@@ -179,7 +179,7 @@ class MainViewModel @JvmOverloads constructor(
     val defaultCardId: StateFlow<String?> = if (container.isDemo) MutableStateFlow(null) else directory.defaultCardId
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    private val unlockSession = CardUnlockSession(app, viewModelScope) {
+    private val unlockSession = CardUnlockSession(app) {
         container.phoneSigner.preview.value?.let(container.phoneSigner::cancelPreview)
         container.computerSigning.forgetBatch()
     }
@@ -1072,7 +1072,7 @@ documents.copy(source, target)
         // No screen is left to ask the owner: computers are answered "busy" and told about no card.
         container.phoneSigner.sign = null
         container.phoneSigner.previewAvailable = null
-        unlockSession.lock()
+        unlockSession.close()
         container.phoneSigner.certificate = { null }
         container.computerSigning.card = { null }
         container.computerSigning.idle = { false }
