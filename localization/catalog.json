@@ -22274,6 +22274,15 @@
     },
     {
       "platform": "apple",
+      "key": "token_signing_certificates",
+      "translations": {
+        "ro": "Certificate de semnare",
+        "en": "Signing certificates",
+        "ru": "Сертификаты для подписи"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "token_choose_certificate",
       "translations": {
         "ro": "Alege certificatul de semnare",

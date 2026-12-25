@@ -17557,6 +17557,28 @@
         }
       }
     },
+    "token_signing_certificates": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate de semnare"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing certificates"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификаты для подписи"
+          }
+        }
+      }
+    },
     "token_choose_certificate": {
       "localizations": {
         "ro": {
